@@ -826,8 +826,9 @@ fun Modifier.shapedWordBloom(
                             overhangPx = bleed,
                             ink = ink,
                             grainLevels = if (layer == 0) GLOW_VEIL_GRAIN else 0f,
-                            // No light on the words around this one.
-                            reachPx = bloom.glowRadius.dp.toPx(),
+                            // The light may spill under the words around this
+                            // one and fade out there; see [glowReachPx].
+                            reachPx = glowReachPx(bloom.glowRadius.dp.toPx(), scale),
                         ) ?: continue
                         val glowColor = if (layer == 0 && bloom.veilColor != Color.Unspecified) {
                             bloom.veilColor
@@ -1607,12 +1608,28 @@ internal fun ditherAlphaMask(pixels: ByteArray, levels: Float) {
 }
 
 /**
+ * How far past the word's own ink a glow layer may reach before
+ * [confineAlphaMask] has taken it to nothing.
+ *
+ * Each layer blurs with radius `haloRadiusPx * layerScale`, and a blur has run
+ * out by about twice its radius (past three sigma). The reach is that extent, so
+ * the smoothstep taper lands where the blur is already faint and the light fades
+ * under the neighbouring words and lines instead of stopping on a box around the
+ * word: a fixed few-dp reach cut the wide veil square (docs/GLIMMER.md forbids a
+ * box edge). It is never tighter than [haloRadiusPx], what the tight bloom
+ * layer was always allowed.
+ *
+ * The confinement itself stays: it is what ends the veil's ~45 dp tail instead
+ * of leaving it to the bitmap's rectangular edge (#842).
+ */
+internal fun glowReachPx(haloRadiusPx: Float, layerScale: Float): Float =
+    maxOf(haloRadiusPx, haloRadiusPx * layerScale * 2f)
+
+/**
  * Fades a glow mask to nothing within [reach] of the word's own ink box
- * ([left]..[right] x [top]..[bottom], mask pixels). The widest glow blurs
- * out ~45 dp, over the read words on either side and the lines above and
- * below; lifting their paper took their contrast and read as a smoky shadow
- * on dry text. The light belongs to the word being said. Smoothstep, so the
- * glow still ends softly and never on a box edge (docs/GLIMMER.md).
+ * ([left]..[right] x [top]..[bottom], mask pixels); see [glowReachPx] for how
+ * far that is per layer. Smoothstep, so the glow ends softly and never on a box
+ * edge (docs/GLIMMER.md).
  */
 internal fun confineAlphaMask(
     pixels: ByteArray,
@@ -1725,7 +1742,7 @@ private class GlyphHaloCache {
         overhangPx: Float,
         ink: WordInkCache.WordInk? = null,
         grainLevels: Float = 0f,
-        /** How far past the word's own ink the light may reach; see [confineAlphaMask]. */
+        /** How far past the word's own ink the light may reach; see [glowReachPx]. */
         reachPx: Float = 0f,
     ): Halo? {
         if (radiusPx <= 0f) return null

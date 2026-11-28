@@ -568,7 +568,7 @@ The halo is a slight, realistically blurred extension of the glyph silhouette:
 
 - white gold, not saturated yellow or white;
 - visible against Nightfall, but subordinate to the text;
-- tight enough that neighbouring words do not share a light field;
+- free to spill under neighbouring words and fade out there — never clipped to the word's own box (the veil reaches its full blur extent);
 - soft at the outside edge, with no hard stroke;
 - strongest only at the completed-word peak;
 - fully receded with the glimmer fade.
@@ -736,7 +736,7 @@ Check a real Arabic word in Nightfall at three points:
 | Moment | What to verify |
 |---|---|
 | Formation, about 35% | Light is beginning to follow the formed glyphs; unrevealed space has no rectangular or radial field. |
-| Peak, 100% | The halo is visible but tight, the tint is white gold, and neighbouring words remain separate. |
+| Peak, 100% | The halo is visible but soft, the tint is white gold, and the light fades out under neighbouring words with no box edge around the lit word. |
 | Fade, about 20% remaining | Tint and halo recede together without a lingering box edge or sudden cutoff. |
 
 Also verify a first-pass word, a multi-word repeat chain, a same-word repeat,
