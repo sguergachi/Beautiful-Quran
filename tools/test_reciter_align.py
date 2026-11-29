@@ -218,6 +218,10 @@ def test_a_verse_ending_in_tanwin_keeps_its_nasal_at_a_run_together_seam():
         return end * SAMPLES_PER_FRAME * 1000 / RATE
     assert 2500 < seam_ms(frozenset()) < 2660, seam_ms(frozenset())  # without: cut in the nasal
     assert 2700 < seam_ms({"82:13"}) < 2860, seam_ms({"82:13"})      # with: cut at the joint
+    # Where the next verse's first word follows at once (Tawfeek 4:62 tawfiqan ula'ika), the n is
+    # carried onto it: the nasal is kept only up to that word's attack, never cut into it.
+    units[1] = (2400, 5900, "verse", "82:14", 2520, 5800)
+    assert seam_ms({"82:13"}) <= 2520, seam_ms({"82:13"})
     # Which verses keep it: tanwin said as a nasal (82:13 before wa-), not one assimilated whole
     # into a following lam (56:32 kathiratin, then la).
     from build_verse_index import tanwin_endings

@@ -22,11 +22,6 @@ class RangeReciter:
     key: str            # short file prefix in timing_sources/
     source_url: str     # one surah MP3, `{surah:03d}`
     host: str           # credited in-app
-    # Where a verse ending in tanwin runs into the next, its slice keeps the nasal (see
-    # build_verse_index.TANWIN_TAIL_MS). Tawfeek's committed index predates this: turning it on
-    # for him moves 63 of his slices by up to 100 ms, a change to shipped timing rows that goes
-    # through the timing-delta review (tools/timing_delta.py) on its own.
-    tanwin_tail: bool = True
 
     @property
     def alignment(self) -> Path:
@@ -41,8 +36,7 @@ QURANICAUDIO = "https://download.quranicaudio.com/quran/{path}/{{surah:03d}}.mp3
 
 RANGE_RECITERS = (
     RangeReciter(20, "Tawfeek_As-Sawaigh_128kbps", "Tawfeek As-Sawaigh", "tawfeek",
-                 "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/{surah:03d}.mp3", "mp3quran.net",
-                 tanwin_tail=False),
+                 "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/{surah:03d}.mp3", "mp3quran.net"),
     # 21-24: the most-listened reciters the app lacked (Assabile listen counts, Nov 2026),
     # in the best complete 44.1 kHz recordings found (QuranicAudio).
     RangeReciter(21, "Saad_Al-Ghamdi_256kbps", "Saad Al-Ghamdi", "ghamdi",

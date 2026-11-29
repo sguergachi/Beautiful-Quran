@@ -265,8 +265,11 @@ inside a stream by its first frame's bitrate, so a slice never holds two bitrate
 the indexer moves its start or end past them, never into the verse's words, and the
 verifier fails any slice that mixes them. Where two verses run together and the first
 ends in tanween said as a nasal, the seam keeps 200 ms of it (`TANWIN_TAIL_MS`; not
-before lam or ra, where the n assimilates whole). Tawfeek's index predates that rule
-and keeps its cuts until a reviewed timing delta moves them. Maher Al-Muaiqly's best
+before lam or ra, where the n assimilates whole), but never reaches the next word's
+attack: where that follows at once the n is carried onto it and already inside the
+aligned word. Re-cutting a shipped reciter's seams moves no word in the recording but
+re-clocks its rows; `tools/audit_slice_reclock.py` proves that and records the
+two-model review the timing-delta gate needs (Tawfeek's 28 rows, 2026-11-29). Maher Al-Muaiqly's best
 complete recording is EveryAyah's own 128 kbps clips, so he streams like the other
 EveryAyah voices and only his timings are ours: `reciter_align join` lays a surah's
 clips end to end with a second of digital silence between them, `align --clips` aligns

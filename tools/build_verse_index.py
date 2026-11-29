@@ -364,10 +364,15 @@ def plan_cuts(surah, pcm, units, frames, tanwin=frozenset()):
                 # before the next word's attack, at the quietest frame between them.
                 # A verse ending in tanwin, read on into the next, ends on its nasal: the aligned word
                 # stops at its last letter, and the quieter n after it is no seam (Ghamdi 82:13
-                # na'imin wa-inna cut there heard "n-wa-inna").
-                tail = TANWIN_TAIL_MS if seq[i][3] in tanwin else 30
-                after_last = -(-ms_to_samples(seq[i][5] + tail) // F)
+                # na'imin wa-inna cut there heard "n-wa-inna"). The nasal never reaches past the next
+                # word's attack, though: where that follows at once the n is carried onto it and the
+                # aligned word already holds it (Tawfeek 4:62 tawfiqan ula'ika, 20 ms apart, would
+                # have been cut 56 ms into "u").
+                after_last = -(-ms_to_samples(seq[i][5] + 30) // F)
                 before_next = ms_to_samples(seq[i + 1][4] - 30) // F
+                if seq[i][3] in tanwin:
+                    after_last = max(after_last, min(-(-ms_to_samples(seq[i][5] + TANWIN_TAIL_MS) // F),
+                                                     before_next))
                 if before_next < after_last:
                     after_last = before_next = (after_last + before_next) // 2
                 best = min(range(after_last, before_next + 1),
@@ -399,7 +404,7 @@ def plan_cuts(surah, pcm, units, frames, tanwin=frozenset()):
     return cuts
 
 
-def index_surah(surah, source_dir, record, tanwin_tail=True):
+def index_surah(surah, source_dir, record):
     path = source_dir / f"{surah:03d}.mp3"
     offsets, begin, payload = scan_frames(path)
     frames = len(offsets) - 1
@@ -426,7 +431,7 @@ def index_surah(surah, source_dir, record, tanwin_tail=True):
 
     out = {}
     for key, (wanted, last) in plan_cuts(surah, pcm, units, frames,
-                                          tanwin_endings(surah) if tanwin_tail else frozenset()).items():
+                                          tanwin_endings(surah)).items():
         wanted = min(wanted, frames - 1)
         warm, first = first_of(wanted)
         if len(set(rates[first:last])) > 1:
@@ -504,7 +509,7 @@ def main():
 
     clips = {}
     with ThreadPoolExecutor(args.jobs) as pool:
-        futures = [pool.submit(index_surah, s, args.source, aligned["surahs"][str(s)], reciter.tanwin_tail) for s in surahs]
+        futures = [pool.submit(index_surah, s, args.source, aligned["surahs"][str(s)]) for s in surahs]
         for future in futures:
             surah, result = future.result()
             sources[surah]["audioBytes"] = result["sourceBytes"]
