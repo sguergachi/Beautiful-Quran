@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.ui.reader.AyahBlock
+import com.beautifulquran.ui.reader.ProvideHighlightTimeline
 import com.beautifulquran.ui.theme.ArabicWordStyle
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.QuranAccents
@@ -161,29 +162,35 @@ fun TimingsLabScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     // The stage IS the reader: same block, same fade, same
-                    // repeat wash, driven by the edited marks.
-                    AyahBlock(
-                        ayah = ui.ayahData!!,
-                        readingMode = settings.readingMode,
-                        activeWord = activeWord,
-                        playbackSpeed = ui.speed,
-                        isActiveAyah = ui.isPlaying || activeWord != null,
-                        dimmed = false,
-                        obscuredBySelector = false,
-                        fontScale = settings.fontScale,
-                        showGloss = settings.showWordGloss,
-                        showTransliteration = settings.showTransliteration,
-                        showTranslation = settings.showTranslation,
-                        verseNumberScript = settings.verseNumberScript,
-                        keepActiveWordInView = ui.isPlaying,
-                        onWordClick = { word ->
-                            if (ui.mode == LabMode.RECORD) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            viewModel.tapWord(word.position)
-                        },
-                        onAyahClick = viewModel::closeTune,
-                    )
+                    // repeat wash, driven by the edited marks — on the same
+                    // media-time draw clock, so the wash sweeps exactly as
+                    // it does on the page instead of snapping words on.
+                    ProvideHighlightTimeline(viewModel.highlightSyncState) {
+                        AyahBlock(
+                            ayah = ui.ayahData!!,
+                            readingMode = settings.readingMode,
+                            activeWord = activeWord,
+                            playbackSpeed = ui.speed,
+                            isActiveAyah = ui.isPlaying || activeWord != null,
+                            dimmed = false,
+                            obscuredBySelector = false,
+                            fontScale = settings.fontScale,
+                            showGloss = settings.showWordGloss,
+                            showTransliteration = settings.showTransliteration,
+                            showTranslation = settings.showTranslation,
+                            verseNumberScript = settings.verseNumberScript,
+                            keepActiveWordInView = ui.isPlaying,
+                            onWordClick = { word ->
+                                if (ui.mode == LabMode.RECORD) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                viewModel.tapWord(word.position)
+                            },
+                            onAyahClick = viewModel::closeTune,
+                            // A paused audition dries the wet-ink glint, as on the page.
+                            reciting = ui.isPlaying,
+                        )
+                    }
                 }
             }
         }
@@ -784,8 +791,8 @@ private fun HintLine(ui: TimingsLabUiState, accents: QuranAccents) {
             "Tap each word the moment it's recited — tap earlier words again for repeats"
         ui.passes.isEmpty() && !ui.isLoading ->
             "No timings yet for this ayah — hit Re-sync and tap along"
-        ui.selectedPass != null ->
-            "Slide to adjust — Reset returns this word to its default · ＋ Add repeat to mark a repetition"
+        // The adjust panel's own controls say what they do.
+        ui.selectedPass != null -> return
         else -> "Play to follow along · tap a word (or a marker) to adjust its timing"
     }
     Text(
