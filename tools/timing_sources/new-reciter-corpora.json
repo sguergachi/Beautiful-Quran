@@ -600,7 +600,7 @@
       "reciter": "Saad_Al-Ghamdi_256kbps",
       "verdict": "accept",
       "expectedRows": 6236,
-      "corpusPayloadSha256": "b7f0d80b05bfbb97f11652ecc54369301254fd8f2c4701a2ca90d750d3fa80d5",
+      "corpusPayloadSha256": "932228ba5c073d8a99e0aeeaefc31202f52a5145ed222a424b0406ff7ef65966",
       "evidence": {
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",
@@ -1069,7 +1069,7 @@
       "reciter": "Ahmed_Al-Ajmi_160kbps",
       "verdict": "accept",
       "expectedRows": 6236,
-      "corpusPayloadSha256": "320f5cb9bd3635aee436a51a6254e042b6e8c111b3a3193e277c6571a0236e42",
+      "corpusPayloadSha256": "56ea60c0e98a91bf427e4cecd0ee86acc27851c56c5fa7955890724a32c25a9a",
       "evidence": {
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",

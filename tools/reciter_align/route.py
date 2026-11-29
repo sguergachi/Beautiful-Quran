@@ -45,6 +45,7 @@ class RouteConfig:
     merge_gap: int = 3         # suspects this close (in words) belong to one region
     max_points: int = 30       # insertion points tried per region
     inner_excess: int = 4      # a word holding this many more speech runs than tokens hides extra speech
+    check_min_gain: float = 30.0   # what the check model must gain for a repeat the primary barely hears
 
 
 @dataclass
@@ -197,6 +198,8 @@ def _verse_span_repeat(emissions, backend, placements, route, region, stride_s, 
 def _score(emissions, backend, placements, route, after, inserted, window, stride_s, cfg: RouteConfig):
     """Total CTC score of route[first:after+1] + inserted + route[after+1:last] over a fixed audio window."""
     first, last, lo, hi = window
+    scale = stride_s / backend.stride_s  # the window is in the primary model's frames
+    lo, hi = int(lo * scale), min(len(emissions), int(hi * scale))
     words = route[first:after + 1] + inserted + route[after + 1:last]
     tokens = [backend.tokens(w.text) for w in words]
     try:
@@ -226,16 +229,20 @@ def _window(emissions, placements, region, cfg: RouteConfig, stride_s):
 
 
 def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=AlignConfig(),
-                  cfg=RouteConfig(), log=lambda *_: None):
+                  cfg=RouteConfig(), log=lambda *_: None, check=None):
     """Align `route`, insert whatever extra speech the audio holds, and re-align.
 
+    `check`, (emissions, backend) of an independent model, settles a region the primary
+    model leaves unexplained: see the end of the region loop.
     Returns (route, placements, RouteReport).
     """
     report = RouteReport()
     before = None  # the route, changes and inserts of the last round, before it inserted them
     fallback = None  # a route known to fit, should the last inserts leave too much text
     made = set()     # (insert, where) of the last round
-    for round_no in range(cfg.max_rounds):
+    # Rounds past max_rounds only make what the check model carries (below), once the primary's
+    # own search is done.
+    for round_no in range(cfg.max_rounds * (2 if check is not None else 1)):
         tokens = [backend.tokens(w.text) for w in route]
         try:
             placements = align_route(emissions, backend.blank, backend.star, tokens, stride_s, align_cfg)
@@ -252,6 +259,7 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
         runs = gap_runs(emissions, backend.blank, placements, stride_s, cfg)
         report.unresolved = []
         inserts = []
+        carried = []  # what the check model carries, made only in a round the primary makes nothing
         extra = inner_excess(emissions, backend.blank, placements, tokens, cfg)
         for region in _regions(placements, runs, cfg, extra):
             a, b = region
@@ -264,17 +272,59 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
             if len(points) > cfg.max_points:
                 points = sorted(points, key=lambda j: abs(j - (a + b) / 2))[:cfg.max_points]
             best = (cfg.min_gain, None, None, None)
+            leaning = []  # hypotheses the primary prefers, if not by min_gain
             for after in points:
                 base = _score(emissions, backend, placements, route, after, [], window, stride_s, cfg)
                 if base is None:
                     continue
-                for name, words in _hypotheses(route, after, cfg, any_back=after >= b).items():
+                own = _hypotheses(route, after, cfg, any_back=after >= b)
+                # The check model below chooses among phrases ending anywhere in the window: the speech
+                # an unexplained region holds is often a phrase said again a few words before it
+                # (Ghamdi 22:2, words 8-12 again, the region at 14; 3:7, the restart "ayatun muhkamatun"
+                # held inside muhkamatun and hunna). Offered to the primary's own search, they won
+                # where the primary hears the repeat less well than its neighbours (7:19-22, a 4-word
+                # repeat after 22 taken as 3 words after 21).
+                wider = _hypotheses(route, after, cfg, any_back=True) if check is not None else {}
+                for name, words in {**wider, **own}.items():
                     score = _score(emissions, backend, placements, route, after, words, window, stride_s, cfg)
-                    if score is not None and score - base > best[0]:
+                    if score is not None and name in own and score - base > best[0]:
                         best = (score - base, name, words, after)
+                    # Only what the primary prefers: one it disfavours (Ghamdi 29:33, "wa-daqa bihim
+                    # dhar'an" said again, -0.5 on MMS and 92.5 on XLSR) the support test drops anyway.
+                    if score is not None and score > base:
+                        leaning.append((score - base, name, words, after))
             span_repeat = best[1] is None
             if span_repeat:
                 best = _verse_span_repeat(emissions, backend, placements, route, region, stride_s, cfg)
+            if best[1] is None and check is not None and leaning:
+                # A repeat the primary model barely hears (Ghamdi 3:7, "ayatun muhkamatun" said
+                # again: MMS emits next to nothing for the restart, gain 2.8, while XLSR spells it
+                # out, gain 49). Of what the primary leans towards, the explanation the check model
+                # supports clearly is the one made; the support test then holds it to both.
+                check_em, check_backend = check
+                bases = {}
+                strongest, nearest = (cfg.check_min_gain, None), (float("-inf"), None)
+                for item in leaning:
+                    after = item[3]
+                    if after not in bases:
+                        bases[after] = _score(check_em, check_backend, placements, route, after, [], window,
+                                              stride_s, cfg)
+                    if bases[after] is None:
+                        continue
+                    score = _score(check_em, check_backend, placements, route, after, item[2], window, stride_s, cfg)
+                    if score is not None and score - bases[after] > strongest[0]:
+                        strongest = (score - bases[after], item)
+                    if score is not None and score - bases[after] > nearest[0]:
+                        nearest = (score - bases[after], item)
+                if strongest[1] is not None:
+                    gain, name, words, after = strongest[1]
+                    if (name, round(seconds, 1), _at(route, after)) not in made:
+                        kind, _, detail = name.partition(":")
+                        carried.append((after, words, False, strongest[0],
+                                        Change(after, kind, detail, round(gain, 1), round(seconds, 1)), region))
+                elif nearest[1] is not None:
+                    log(f"  round {round_no}: {nearest[1][1]} after word {nearest[1][3]} below the check bar "
+                        f"(gain {nearest[1][0]:.1f}, check {nearest[0]:.0f}, {seconds:.1f}s)")
             gain, name, words, after = best
             if name and (name, round(seconds, 1), _at(route, after)) in made:
                 # The last round made this very insert here and the gap is still there: it does not
@@ -300,6 +350,23 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
                 log(f"  round {round_no}: +{name} after word {after} (region {a}..{b}, {seconds:.1f}s, gain {gain:.0f})")
             else:
                 report.unresolved.append((a, round(seconds, 1), max(runs.get(g, 0) for g in range(a, b + 1))))
+        if round_no >= cfg.max_rounds:
+            inserts = []  # the primary's rounds are spent
+        if not inserts and carried:
+            # The primary has made all it can: a region it left unexplained may yet be a repeat it
+            # will find itself once a neighbour is in place (Ghamdi 23:33, words 10-13 said again,
+            # found in round 1; carried in round 0 it went to a wrong span, 13-17). Neighbouring
+            # regions can carry the same speech; the check model's stronger reading is kept.
+            for item in sorted(carried, key=lambda c: -c[3]):
+                after, words = item[0], item[1]
+                if any(_rivals(o, after, words, False) for o in inserts):
+                    continue
+                inserts.append(item[:5])
+                report.changes.append(item[4])
+                report.unresolved = [u for u in report.unresolved if u[0] != item[5][0]]
+                log(f"  round {round_no}: +{item[4].kind}:{item[4].detail} after word {after} carried by the "
+                    f"check model (region {item[5][0]}..{item[5][1]}, {item[4].seconds:.1f}s, "
+                    f"gain {item[4].gain}, check {item[3]:.0f})")
         if not inserts:
             break
         made = {(f"{i[4].kind}:{i[4].detail}", i[4].seconds, _at(route, i[0])) for i in inserts}

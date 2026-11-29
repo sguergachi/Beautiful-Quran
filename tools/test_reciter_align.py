@@ -33,25 +33,27 @@ class FakeBackend:
         return [ord(c) - 0x620 for c in letters(word)]
 
 
-def speak(backend, script, tail_s=3.0):
-    """script: [(word_text, silence_before_s)] -> (emissions, [first-token frame per word])."""
+def speak(backend, script, tail_s=3.0, faint=frozenset(), faint_prob=0.95):
+    """script: [(word_text, silence_before_s)] -> (emissions, [first-token frame per word]).
+
+    Words whose index is in `faint` are heard only at `faint_prob`."""
     frames, starts, t = [], [], 0.0
     plan = []
-    for text, gap in script:
+    for i, (text, gap) in enumerate(script):
         t += gap
         start = round(t / STRIDE)
         starts.append(start)
         toks = backend.tokens(text)
         for k, tok in enumerate(toks):
-            plan.append((start + 2 * k, tok))
+            plan.append((start + 2 * k, tok, faint_prob if i in faint else 0.95))
         t += (2 * len(toks) + 3) * STRIDE
     total = round((t + tail_s) / STRIDE)
     em = np.full((total, V + 1), np.log(0.03 / (V - 1)), dtype=np.float32)
     em[:, backend.blank] = np.log(0.97)
-    for f, tok in plan:
+    for f, tok, prob in plan:
         em[f, :] = np.log(0.01 / (V - 1))
-        em[f, tok] = np.log(0.95)
-        em[f, backend.blank] = np.log(0.04)
+        em[f, tok] = np.log(prob)
+        em[f, backend.blank] = np.log(0.99 - prob)
     em[:, V] = 0.0  # star
     return em, starts
 
@@ -137,6 +139,34 @@ def test_verses_said_again_as_a_pass_are_recovered():
     route, placed, report = resolve_route(em, backend, verse, STRIDE, AlignConfig(window_s=60.0))
     assert words_of(route) == words_of(spoken), [c.detail for c in report.changes]
     assert [p.start for p in placed] == starts
+
+
+def test_a_repeat_the_primary_barely_hears_is_carried_by_the_check_model():
+    # Ghamdi 3:7: "ayatun muhkamatun" said again, which MMS all but misses (gain 2.8 where 12 is
+    # needed) and XLSR spells out (gain 49). The primary leans to it; the check model makes it.
+    backend = FakeBackend()
+    verse = surah_words(112)
+    ayah3 = [w for w in verse if w.ayah == 3]
+    spoken = [w for w in verse if w.ayah <= 3] + ayah3 + [w for w in verse if w.ayah >= 4]
+    script = [(w.text, 0.05) for w in spoken]
+    first = sum(1 for w in verse if w.ayah <= 2)  # the first reading of 3 is the faint one
+    faint, _ = speak(backend, script, faint=set(range(first, first + len(ayah3))), faint_prob=0.55)
+    clear, starts = speak(backend, script)
+    alone, _, _ = resolve_route(faint, backend, verse, STRIDE, AlignConfig(window_s=60.0))
+    assert words_of(alone) == words_of(verse), "the faint reading alone must not pass min_gain"
+    route, placed, report = resolve_route(faint, backend, verse, STRIDE, AlignConfig(window_s=60.0),
+                                          check=(clear, backend))
+    assert words_of(route) == words_of(spoken), [c.detail for c in report.changes]
+    assert [p.start for p in placed] == starts
+
+
+def test_ghamdi_3_7_holds_both_readings_of_ayatun_muhkamatun():
+    # Issue #961 (Timings Lab, Pixel 10): 7, 8 said again before 9, and 19-22 said again.
+    aligned = artifact.load(Path(__file__).resolve().parent / "timing_sources" / "ghamdi-alignment.json.gz")
+    record = aligned["surahs"]["3"]
+    run = next(r for r in record["runs"] if r["ayah"] == 7)
+    order = [w[1] for w in record["words"][run["first"]:run["last"] + 1]]
+    assert order == list(range(1, 9)) + [7] + list(range(8, 23)) + list(range(19, 47)), order
 
 
 def test_one_reading_said_again_is_inserted_once():

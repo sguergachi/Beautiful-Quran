@@ -37,15 +37,15 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
     # starts, and fed to the route search or the support test below they also tip close
     # calls between explanations of the same audio (a repeated verse read as a basmala, a
     # repeat across two verses that no verse slice can hold).
+    if check is not None and check_emissions is None:
+        check_emissions = check.emissions(audio)
     route, placements, report = resolve_route(
         emissions, primary, [w for w in surah_words(surah, db_path, merged=False) if ayahs is None or w.ayah in ayahs],
-        stride, align_cfg, route_cfg, log
+        stride, align_cfg, route_cfg, log, check=None if check is None else (check_emissions, check)
     )
 
     # An insertion both models do not support (each must explain the audio better with it than
     # without) was an artefact of the search: take it out and align again.
-    if check is not None and check_emissions is None:
-        check_emissions = check.emissions(audio)
     for _ in range(3):
         unsupported = []
         for block in inserted_blocks(route):
