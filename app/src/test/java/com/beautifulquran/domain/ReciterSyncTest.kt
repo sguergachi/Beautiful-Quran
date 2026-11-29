@@ -16,6 +16,11 @@ class ReciterSyncTest {
     }
 
     @Test
+    fun `Ghamdi, Maher, Ajmi, Fares Abbad and Hudhaify highlights run 100 ms ahead`() {
+        for (reciterId in 21..25) assertEquals(100L, ReciterSync.highlightAdvanceMs(reciterId))
+    }
+
+    @Test
     fun `Alafasy keeps the presentation clock and ordered highlights at every reader speed`() {
         val segments = listOf(
             Segment(position = 1, startMs = 210, endMs = 490),
@@ -42,7 +47,7 @@ class ReciterSyncTest {
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 7, 14, 16, 17, 18, 19)) {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 7, 14, 16, 17, 18, 19, 26)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

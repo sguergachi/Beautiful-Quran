@@ -38,6 +38,17 @@ class TarjiTest {
     }
 
     @Test
+    fun `supplied Fares Abbad tuning is the exported one and still pulses on its capture`() {
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/abbad_3_7_w36_tuned.json")!!
+            .bufferedReader().use { it.readText() })
+        assertEquals(24, tuned.reciterId)
+        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.FARES_ABBAD_TUNING)
+        val trace = com.beautifulquran.tarjilab.analyzeTarjiCapture(TarjiLabCodec.toCapture(tuned),
+            com.beautifulquran.tarjilab.FARES_ABBAD_TUNING, TarjiDetectorMode.Recording, reciterId = 24)
+        assertTrue("ءَامَنَّا's held note must pulse", trace.reverberating.count { it } >= 30)
+    }
+
+    @Test
     fun `supplied Hani tuning reaches a bright crest through the live word gate`() {
         // The tuning shipped for Hani is the one exported with 2:14 w16; it
         // must still carry the 1:7 capture it replaced the tuning of.

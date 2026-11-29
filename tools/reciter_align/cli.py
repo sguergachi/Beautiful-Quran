@@ -1,4 +1,4 @@
-"""python -m reciter_align {align,pack,report} ..."""
+"""python -m reciter_align {join,align,pack,report} ..."""
 
 from __future__ import annotations
 
@@ -36,8 +36,15 @@ def cmd_align(args):
             print(f"surah {surah}: done", flush=True)
             continue
         started = time.time()
-        record = align_surah(surah, audio_for(args, surah), primary, check, third, args.db,
-                             log=lambda *a: print(*a, flush=True))
+        if args.clips:
+            from .clips import align_clips
+
+            source = json.loads((args.audio / f"{surah:03d}.clips.json").read_text())
+            record = align_clips(surah, args.audio / f"{surah:03d}.wav", source, primary, check, third, args.db,
+                                 log=lambda *a: print(*a, flush=True))
+        else:
+            record = align_surah(surah, audio_for(args, surah), primary, check, third, args.db,
+                                 log=lambda *a: print(*a, flush=True))
         artifact.save_surah(args.work, surah, record)
         extra = record.get("check", {})
         print(f"surah {surah}: {len(record['words'])} words, {len(record['openings'])} openings, "
@@ -47,10 +54,28 @@ def cmd_align(args):
               f"({time.time() - started:.0f}s)", flush=True)
 
 
+def cmd_join(args):
+    import sqlite3
+
+    from .clips import join_surah
+
+    db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    counts = dict(db.execute("SELECT surah_id, COUNT(*) FROM ayahs GROUP BY surah_id"))
+    for surah in parse_surahs(args.surahs):
+        if (args.audio / f"{surah:03d}.clips.json").exists() and not args.force:
+            continue
+        source = join_surah(args.clips, surah, counts[surah], args.audio)
+        print(f"surah {surah}: {len(source['clips'])} clips joined", flush=True)
+
+
 def cmd_pack(args):
     surahs = parse_surahs(args.surahs)
     sources = {}
     for s in surahs:
+        if args.clips:
+            # Verse clips joined by `join`: the pins are the clips themselves, not the join.
+            sources[s] = json.loads((Path(args.audio) / f"{s:03d}.clips.json").read_text())
+            continue
         path = audio_for(args, s)
         sources[s] = {"bytes": path.stat().st_size, "sha256": artifact.sha256_file(path)}
     models = {"primary": args.model_name, "check": args.check_name}
@@ -76,6 +101,13 @@ def cmd_report(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="reciter_align", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
+    j = sub.add_parser("join", help="join a reciter's verse clips into per-surah recordings")
+    j.add_argument("--clips", type=Path, required=True, help="directory of SSSAAA.mp3 verse clips")
+    j.add_argument("--audio", type=Path, required=True, help="where the joined NNN.wav files go")
+    j.add_argument("--surahs", default="1-114")
+    j.add_argument("--db", type=Path, default=DEFAULT_DB)
+    j.add_argument("--force", action="store_true")
+    j.set_defaults(func=cmd_join)
     for name in ("align", "pack", "report"):
         p = sub.add_parser(name)
         p.add_argument("--work", type=Path, required=True, help="directory of per-surah records")
@@ -89,12 +121,15 @@ def main(argv=None):
     a.add_argument("--third", default="mms1b", help="arbiter when the two models disagree by over 500 ms ('' to skip)")
     a.add_argument("--db", type=Path, default=DEFAULT_DB)
     a.add_argument("--force", action="store_true")
+    a.add_argument("--clips", action="store_true",
+                   help="--audio holds recordings made by `join`: align each verse clip alone")
     a.set_defaults(func=cmd_align)
     k = sub.choices["pack"]
     k.add_argument("--reciter", required=True, help="catalogue slug, e.g. Tawfeek_As-Sawaigh_128kbps")
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--model-name", default="MahmoudAshraf/mms-300m-1130-forced-aligner")
     k.add_argument("--check-name", default="jonatasgrosman/wav2vec2-large-xlsr-53-arabic")
+    k.add_argument("--clips", action="store_true", help="--audio holds recordings made by `join`")
     k.set_defaults(func=cmd_pack)
     sub.choices["report"].set_defaults(func=cmd_report)
     args = parser.parse_args(argv)

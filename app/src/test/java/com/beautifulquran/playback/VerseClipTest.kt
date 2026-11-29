@@ -40,7 +40,7 @@ class VerseClipTest {
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     @Test fun silencerMatchesTheBuildToolsTransformByteForByte() {
-        // The digests come from tools/build_tawfeek_verse_index.py's silence_lead on the same bytes.
+        // The digests come from tools/build_verse_index.py's silence_lead on the same bytes.
         val (data, lead) = threeLeadFramesAndOne()
         assertEquals(1252, lead)
         assertEquals("81944a7dd6b99dabcd6b668373cf105b8a02b25618cf55e931f13ab954e4e40c", sha256(data))

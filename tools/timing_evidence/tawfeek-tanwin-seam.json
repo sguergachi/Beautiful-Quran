@@ -1,0 +1,737 @@
+{
+ "schemaVersion": 1,
+ "kind": "range_slice_reclock_review",
+ "reciter": "Tawfeek_As-Sawaigh_128kbps",
+ "baseRef": "0024c235a",
+ "method": "A range reciter's row is its words' times in the surah recording minus where the verse's slice begins (build_db.load_range_timings). Re-cutting a seam (build_verse_index.plan_cuts) moves a slice's origin and so every time in the row, without moving a word in the recording. This audit proves that for each changed row and records the two-model boundary evidence the timing-delta gate asks for (tools/timing_verdicts/README.md):",
+ "rows": {
+  "18:5": {
+   "maxWordMoveMs": 0.22,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 21.9,
+     "candidateResidualMs": 21.8,
+     "baselineScore": -21.9,
+     "candidateScore": -21.8,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 8.1,
+     "candidateResidualMs": 8.1,
+     "baselineScore": -8.1,
+     "candidateScore": -8.1,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "19:91": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 26,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 17.5,
+     "candidateResidualMs": 17.5,
+     "baselineScore": -17.5,
+     "candidateScore": -17.5,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 47.8,
+     "candidateResidualMs": 47.8,
+     "baselineScore": -47.8,
+     "candidateScore": -47.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "19:92": {
+   "maxWordMoveMs": 0.12,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 14.7,
+     "candidateResidualMs": 14.7,
+     "baselineScore": -14.7,
+     "candidateScore": -14.7,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 33.7,
+     "candidateResidualMs": 33.7,
+     "baselineScore": -33.7,
+     "candidateScore": -33.7,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "20:100": {
+   "maxWordMoveMs": 0.24,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 37.5,
+     "candidateResidualMs": 37.3,
+     "baselineScore": -37.5,
+     "candidateScore": -37.3,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 35.0,
+     "candidateResidualMs": 34.8,
+     "baselineScore": -35.0,
+     "candidateScore": -34.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "26:97": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 143.2,
+     "candidateResidualMs": 143.2,
+     "baselineScore": -143.2,
+     "candidateScore": -143.2,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 147.0,
+     "candidateResidualMs": 147.0,
+     "baselineScore": -147.0,
+     "candidateScore": -147.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "26:98": {
+   "maxWordMoveMs": 0.86,
+   "finalEndMoveMs": 1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 129.5,
+     "candidateResidualMs": 129.1,
+     "baselineScore": -129.5,
+     "candidateScore": -129.1,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 39.2,
+     "candidateResidualMs": 39.7,
+     "baselineScore": -39.2,
+     "candidateScore": -39.7,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "35:29": {
+   "maxWordMoveMs": 0.37,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 53.6,
+     "candidateResidualMs": 53.4,
+     "baselineScore": -53.6,
+     "candidateScore": -53.4,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 48.5,
+     "candidateResidualMs": 48.4,
+     "baselineScore": -48.5,
+     "candidateScore": -48.4,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "44:5": {
+   "maxWordMoveMs": 0.39,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 98.7,
+     "candidateResidualMs": 98.9,
+     "baselineScore": -98.7,
+     "candidateScore": -98.9,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 86.7,
+     "candidateResidualMs": 86.9,
+     "baselineScore": -86.7,
+     "candidateScore": -86.9,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "51:5": {
+   "maxWordMoveMs": 0.63,
+   "finalEndMoveMs": -1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 22.0,
+     "candidateResidualMs": 21.8,
+     "baselineScore": -22.0,
+     "candidateScore": -21.8,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 6.0,
+     "candidateResidualMs": 5.8,
+     "baselineScore": -6.0,
+     "candidateScore": -5.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "52:9": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 105,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 17.8,
+     "candidateResidualMs": 17.8,
+     "baselineScore": -17.8,
+     "candidateScore": -17.8,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 26.2,
+     "candidateResidualMs": 26.2,
+     "baselineScore": -26.2,
+     "candidateScore": -26.2,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "52:10": {
+   "maxWordMoveMs": 0.51,
+   "finalEndMoveMs": -1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 14.7,
+     "candidateResidualMs": 15.2,
+     "baselineScore": -14.7,
+     "candidateScore": -15.2,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 60.7,
+     "candidateResidualMs": 60.8,
+     "baselineScore": -60.7,
+     "candidateScore": -60.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "56:4": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 2,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 59.5,
+     "candidateResidualMs": 59.5,
+     "baselineScore": -59.5,
+     "candidateScore": -59.5,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 89.5,
+     "candidateResidualMs": 89.5,
+     "baselineScore": -89.5,
+     "candidateScore": -89.5,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "56:5": {
+   "maxWordMoveMs": 0.51,
+   "finalEndMoveMs": -1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 43.7,
+     "candidateResidualMs": 44.2,
+     "baselineScore": -43.7,
+     "candidateScore": -44.2,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 31.3,
+     "candidateResidualMs": 31.2,
+     "baselineScore": -31.3,
+     "candidateScore": -31.2,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "56:30": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 365,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 262.0,
+     "candidateResidualMs": 262.0,
+     "baselineScore": -262.0,
+     "candidateScore": -262.0,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 262.0,
+     "candidateResidualMs": 262.0,
+     "baselineScore": -262.0,
+     "candidateScore": -262.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "56:31": {
+   "maxWordMoveMs": 0.71,
+   "finalEndMoveMs": 1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 237.0,
+     "candidateResidualMs": 236.3,
+     "baselineScore": -237.0,
+     "candidateScore": -236.3,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 226.5,
+     "candidateResidualMs": 225.8,
+     "baselineScore": -226.5,
+     "candidateScore": -225.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "56:32": {
+   "maxWordMoveMs": 0.63,
+   "finalEndMoveMs": -1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 16.5,
+     "candidateResidualMs": 17.1,
+     "baselineScore": -16.5,
+     "candidateScore": -17.1,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 11.5,
+     "candidateResidualMs": 11.5,
+     "baselineScore": -11.5,
+     "candidateScore": -11.5,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "68:2": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 104,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 21.4,
+     "candidateResidualMs": 21.4,
+     "baselineScore": -21.4,
+     "candidateScore": -21.4,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 8.6,
+     "candidateResidualMs": 8.6,
+     "baselineScore": -8.6,
+     "candidateScore": -8.6,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "68:3": {
+   "maxWordMoveMs": 0.51,
+   "finalEndMoveMs": -1,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 12.6,
+     "candidateResidualMs": 12.5,
+     "baselineScore": -12.6,
+     "candidateScore": -12.5,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 65.2,
+     "candidateResidualMs": 65.5,
+     "baselineScore": -65.2,
+     "candidateScore": -65.5,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "69:35": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 287,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 30.2,
+     "candidateResidualMs": 30.2,
+     "baselineScore": -30.2,
+     "candidateScore": -30.2,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 25.8,
+     "candidateResidualMs": 25.8,
+     "baselineScore": -25.8,
+     "candidateScore": -25.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "69:36": {
+   "maxWordMoveMs": 0.35,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 24.6,
+     "candidateResidualMs": 24.4,
+     "baselineScore": -24.6,
+     "candidateScore": -24.4,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 3.0,
+     "candidateResidualMs": 2.9,
+     "baselineScore": -3.0,
+     "candidateScore": -2.9,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "74:11": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 130,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 17.8,
+     "candidateResidualMs": 17.8,
+     "baselineScore": -17.8,
+     "candidateScore": -17.8,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 16.8,
+     "candidateResidualMs": 16.8,
+     "baselineScore": -16.8,
+     "candidateScore": -16.8,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "74:12": {
+   "maxWordMoveMs": 0.39,
+   "finalEndMoveMs": 53,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 140.0,
+     "candidateResidualMs": 140.0,
+     "baselineScore": -140.0,
+     "candidateScore": -140.0,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 140.0,
+     "candidateResidualMs": 140.0,
+     "baselineScore": -140.0,
+     "candidateScore": -140.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "74:13": {
+   "maxWordMoveMs": 0.24,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 13.0,
+     "candidateResidualMs": 13.0,
+     "baselineScore": -13.0,
+     "candidateScore": -13.0,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 13.0,
+     "candidateResidualMs": 13.0,
+     "baselineScore": -13.0,
+     "candidateScore": -13.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "77:27": {
+   "maxWordMoveMs": 0.12,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 111.3,
+     "candidateResidualMs": 111.2,
+     "baselineScore": -111.3,
+     "candidateScore": -111.2,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 100.4,
+     "candidateResidualMs": 100.3,
+     "baselineScore": -100.4,
+     "candidateScore": -100.3,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "80:28": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 209,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 23.0,
+     "candidateResidualMs": 23.0,
+     "baselineScore": -23.0,
+     "candidateScore": -23.0,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 25.0,
+     "candidateResidualMs": 25.0,
+     "baselineScore": -25.0,
+     "candidateScore": -25.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "80:29": {
+   "maxWordMoveMs": 0.02,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 34.0,
+     "candidateResidualMs": 34.0,
+     "baselineScore": -34.0,
+     "candidateScore": -34.0,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 34.0,
+     "candidateResidualMs": 34.0,
+     "baselineScore": -34.0,
+     "candidateScore": -34.0,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "89:2": {
+   "maxWordMoveMs": 0.0,
+   "finalEndMoveMs": 27,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 21.5,
+     "candidateResidualMs": 21.5,
+     "baselineScore": -21.5,
+     "candidateScore": -21.5,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 21.5,
+     "candidateResidualMs": 21.5,
+     "baselineScore": -21.5,
+     "candidateScore": -21.5,
+     "sameForcedBoundaries": true
+    }
+   ]
+  },
+  "89:3": {
+   "maxWordMoveMs": 0.12,
+   "finalEndMoveMs": 0,
+   "models": [
+    {
+     "name": "arabic-xlsr-ctc",
+     "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 14.5,
+     "candidateResidualMs": 14.4,
+     "baselineScore": -14.5,
+     "candidateScore": -14.4,
+     "sameForcedBoundaries": true
+    },
+    {
+     "name": "mms-uroman-ctc",
+     "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+     "metric": "meanAbsStartResidualMs",
+     "baselineResidualMs": 14.5,
+     "candidateResidualMs": 14.4,
+     "baselineScore": -14.5,
+     "candidateScore": -14.4,
+     "sameForcedBoundaries": true
+    }
+   ]
+  }
+ }
+}

@@ -83,7 +83,7 @@ tools/timing_patch_cases/ Unit tests for systematic cleaner / span-protect fixes
 tools/timing_repairs/   CTC auto-repairs rebased onto current source timing
 tools/audio_onsets/     Generated leading-silence evidence from everyayah audio
 tools/reciter_align/    Generic CTC word alignment of whole-surah audio (any reciter); see its README
-tools/build_tawfeek_verse_index.py  Cuts Tawfeek's surah MP3s into per-verse byte ranges (audio_clips)
+tools/build_verse_index.py  Cuts range-sourced reciters' surah MP3s into per-verse byte ranges (audio_clips; list in tools/range_reciters.py)
 tools/detect_audio_onsets.py  Opening-range scanner that regenerates that evidence
 scripts/                Linux emulator setup / run helpers
 docs/                   Architecture, design language, performance, timings docs

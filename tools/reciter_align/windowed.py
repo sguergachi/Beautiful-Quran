@@ -27,6 +27,9 @@ class AlignConfig:
     min_commit: int = 4           # every window must be able to commit at least this many words
     lead_s: float = 0.4           # next window starts this long before its first uncommitted word
     word_stars: bool = False      # a wildcard before every word: lets words slide to look-alike sounds far away, so off by default
+    max_lead_speech: int = 5      # confident speech runs a later window's leading wildcard may swallow...
+    lead_skip_cost: float = 2.0   # ...unless placing the words there instead costs at most this per skipped second
+    first_lead_redo: bool = False  # also for the first window: a verse clip, where nothing but silence may lead
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,23 @@ def place_words(emissions, blank, star, token_lists, t0, t1, word_stars=True, le
     return placed, float(scores.sum())
 
 
+def _speech_runs(emissions, blank, star, lo, hi, min_prob=0.5):
+    """Distinct confident non-blank tokens in frames [lo, hi)."""
+    if hi <= lo:
+        return 0
+    block = np.delete(emissions[lo:hi], star, axis=1) if star < emissions.shape[1] else emissions[lo:hi]
+    best = block.argmax(axis=1)
+    sure = block.max(axis=1) >= np.log(min_prob)
+    count, prev = 0, -1
+    for tok, ok in zip(best, sure):
+        if ok and tok != blank:
+            count += tok != prev
+            prev = tok
+        else:
+            prev = -1
+    return count
+
+
 def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfig()):
     """Placements for every word of a route (None for a word with no tokens)."""
     n, frames = len(token_lists), len(emissions)
@@ -84,7 +104,7 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
     lead = int(config.lead_s / stride_s)
     per_frame = stride_s * config.min_tokens_per_s * config.fill
     result: list[Placement | None] = [None] * n
-    w, t0 = 0, 0
+    w, t0, resume = 0, 0, 0
     while w < n:
         t1 = min(frames, t0 + window)
         budget = max(1, int((t1 - t0) * per_frame))
@@ -95,9 +115,26 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
             k += 1
         while True:
             try:
-                placed, _ = place_words(
+                placed, total = place_words(
                     emissions, blank, star, token_lists[w:k], t0, t1, config.word_stars
                 )
+                first = next((p for p in placed if p), None)
+                if (w or config.first_lead_redo) and first and _speech_runs(emissions, blank, star, resume, first.start) > config.max_lead_speech:
+                    # The leading wildcard took recitation, not just the overlap. Usually that is a
+                    # phrase said again, which the route search inserts later: forcing the window's
+                    # words onto it costs 3.5-12 log-prob per skipped second. But if the words fit
+                    # the skipped stretch about as well (Ajmi 63:10-11, read and then read again:
+                    # ~1.1/s), they are said there and again further on, and the wildcard skipped a
+                    # whole reading: start at the committed word's end, without it.
+                    try:
+                        direct, direct_total = place_words(
+                            emissions, blank, star, token_lists[w:k], resume, t1, config.word_stars, lead_star=False
+                        )
+                        skipped_s = (first.start - resume) * stride_s
+                        if direct_total >= total - config.lead_skip_cost * skipped_s:
+                            placed = direct
+                    except (ValueError, RuntimeError):
+                        pass
                 break
             except ValueError:
                 if k - w <= 1:
@@ -113,5 +150,6 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
         # and look-alike sounds further on can tempt a word away, so its position is not trusted.
         anchor = next((p for p in reversed(placed[:keep]) if p), None)
         w += keep
+        resume = max(t0 + 1, anchor.end if anchor else t0)
         t0 = max(t0 + 1, (anchor.end if anchor else t0) - lead)
     return result
