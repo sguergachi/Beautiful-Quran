@@ -98,6 +98,24 @@ internal val TAWFEEK_TUNING = TarjiLabKnobs(
     glintBrightness = 2f,
 )
 
+/**
+ * Exact settings exported in tarji_24_3_7_w36.json (Fares Abbad, ءَامَنَّا in
+ * 3:7).
+ */
+internal val FARES_ABBAD_TUNING = TarjiLabKnobs(
+    maxTremoloHz = 8.2f,
+    minTremoloHz = 2.6999998f,
+    holdMinMs = 643.6617f,
+    minTremoloDepth = 0.010000005f,
+    minPeriodicity = 0.15000004f,
+    minVolume = 0.094565704f,
+    minDrama = 0.42149037f,
+    maxPitchDrift = 0.3f,
+    attackMs = 50f,
+    releaseMs = 100f,
+    glintBrightness = 2f,
+)
+
 /** A tuning a reciter ships with, installed once under [appliedKey]. A new
  * key re-installs it over that reciter's saved profile, once. */
 internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, val appliedKey: String)
@@ -105,6 +123,7 @@ internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, 
 internal val SHIPPED_TARJI_TUNINGS = listOf(
     ShippedTarjiTuning(7, HANI_TUNING, "hani_2_14_w16_tuning_applied"),
     ShippedTarjiTuning(20, TAWFEEK_TUNING, "tawfeek_114_2_w2_tuning_applied"),
+    ShippedTarjiTuning(24, FARES_ABBAD_TUNING, "abbad_3_7_w36_tuning_applied"),
 )
 
 @Serializable

@@ -10,8 +10,13 @@ describe('ReciterSync', () => {
     expect(highlightAdvanceMs(20)).toBe(100)
   })
 
+  it('runs the five own-alignment reciters 100 ms ahead', () => {
+    for (const id of [21, 22, 23, 24, 25]) expect(highlightAdvanceMs(id)).toBe(100)
+  })
+
   it('leaves other reciters on their source clock', () => {
     expect(highlightAdvanceMs(1)).toBe(0)
     expect(highlightAdvanceMs(19)).toBe(0)
+    expect(highlightAdvanceMs(26)).toBe(0)
   })
 })
