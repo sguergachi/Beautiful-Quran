@@ -106,15 +106,17 @@ describe('fetchVerseClip', () => {
   const expected = slice.slice()
   silenceLead(expected, lead)
 
-  const serving = (opts: { total?: number; status?: number; length?: number } = {}) => {
+  const serving = (opts: { total?: number; status?: number; length?: number; hidden?: boolean; shift?: number } = {}) => {
     const calls: { url: string; range: string | undefined }[] = []
     const upstream = async (url: string, init?: RequestInit) => {
       const range = (init?.headers as Record<string, string> | undefined)?.Range
       calls.push({ url, range })
       const [, a, b] = /bytes=(\d+)-(\d+)/.exec(range ?? '')!
-      return new Response(file.slice(Number(a), Number(b) + 1).slice(0, opts.length), {
+      const shift = opts.shift ?? 0
+      return new Response(file.slice(Number(a) + shift, Number(b) + 1 + shift).slice(0, opts.length), {
         status: opts.status ?? 206,
-        headers: { 'Content-Range': `bytes ${a}-${b}/${opts.total ?? file.length}` },
+        // A CDN that keeps Content-Range from cross-origin pages (QuranicAudio's) reads as none.
+        headers: opts.hidden ? {} : { 'Content-Range': `bytes ${a}-${b}/${opts.total ?? file.length}` },
       })
     }
     return { calls, upstream }
@@ -135,6 +137,16 @@ describe('fetchVerseClip', () => {
     await expect(fetchVerseClip(url, lookup, serving({ status: 200 }).upstream)).rejects.toThrow(/HTTP 200/)
     await expect(fetchVerseClip(url, lookup, serving({ length: 100 }).upstream)).rejects.toThrow(/bytes, expected/)
     await expect(fetchVerseClip(url, () => undefined, serving().upstream)).rejects.toThrow(/No audio range/)
+  })
+
+  it('checks the frames themselves when the host hides Content-Range', async () => {
+    const url = 'https://verse-clips.invalid/data/x/002005.mp3'
+    const response = await fetchVerseClip(url, lookup, serving({ hidden: true }).upstream)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(expected)
+    // Another recording at that URL: the same byte range no longer falls on its frames.
+    await expect(fetchVerseClip(url, lookup, serving({ hidden: true, shift: 7 }).upstream)).rejects.toThrow(
+      /not the verse's frames/,
+    )
   })
 
   describe('the global fetch shim', () => {

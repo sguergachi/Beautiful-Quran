@@ -2059,7 +2059,7 @@ def load_clip_alignment_timings(rid, word_counts, timing_dir=None):
     range-sourced reciters. A verse whose words are not all covered fails the build.
     """
     from reciter_align import artifact as alignment
-    from reciter_align.clips import clip_windows
+    from reciter_align.artifact import clip_windows
 
     slug, _name, file_name = CLIP_ALIGNED_RECITERS[rid]
     path = (timing_dir or Path(__file__).resolve().parent / "timing_sources") / file_name
@@ -2094,6 +2094,8 @@ def load_clip_alignment_timings(rid, word_counts, timing_dir=None):
             for run, words in sorted(passes.get(ayah, []), key=lambda item: item[0]["first"]):
                 for i, (_ayah, pos, start, _end, _score) in enumerate(words):
                     start = max(round(start - origin), last_start + 1, 0)  # starts strictly increase
+                    if start >= duration:
+                        break  # past the clip's sound (kept within slack above): never heard, so never lit
                     last_start = start
                     after = words[i + 1][2] - origin if i + 1 < len(words) else min(run["offsetMs"], hi) - origin
                     selected.append([pos, start, min(duration, max(start + 1, round(after)))])

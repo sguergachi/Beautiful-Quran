@@ -7,7 +7,7 @@ and each clip is then aligned on its own, to its own verse's text
 in another. Aligned as one recording instead, the words did cross: EveryAyah's
 Maher 2:258 file also holds all of 2:259, and the aligner took that copy for the
 verse and the one in 2:259's own clip for a repeat. The records come back on the
-joined clock, which `clip_windows` takes back to each clip's own. The join is
+joined clock, which `artifact.clip_windows` takes back to each clip's own. The join is
 written as 16 kHz mono, the rate every model reads.
 
 Each clip is pinned by its byte size, and each surah by one SHA-256 over its
@@ -65,12 +65,6 @@ def join_surah(clips_dir: Path, surah: int, ayahs: int, out_dir: Path, gap_s: fl
               "clips": clips, "sha256": clips_digest(hashes)}
     (out_dir / f"{surah:03d}.clips.json").write_text(json.dumps(source, separators=(",", ":")))
     return source
-
-
-def clip_windows(source: dict) -> dict[int, tuple[float, float]]:
-    """ayah -> (start_ms, end_ms) of its clip inside the joined recording."""
-    rate = source["rate"] / 1000
-    return {a: (at / rate, (at + n) / rate) for a, at, n, _bytes in source["clips"]}
 
 
 CLIP_PAD_S = 0.2  # of the silence either side, so a clip's edges are aligned with some context

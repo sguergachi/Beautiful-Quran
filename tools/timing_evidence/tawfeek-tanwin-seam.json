@@ -3,7 +3,7 @@
  "kind": "range_slice_reclock_review",
  "reciter": "Tawfeek_As-Sawaigh_128kbps",
  "baseRef": "0024c235a",
- "method": "A range reciter's row is its words' times in the surah recording minus where the verse's slice begins (build_db.load_range_alignment_timings). Re-cutting a seam (build_verse_index.plan_cuts) moves a slice's origin and so every time in the row, without moving a word in the recording. This audit proves that for each changed row and records the two-model boundary evidence the timing-delta gate asks for (tools/timing_verdicts/README.md):",
+ "method": "A range reciter's row is its words' times in the surah recording minus where the verse's slice begins (build_db.load_range_timings). Re-cutting a seam (build_verse_index.plan_cuts) moves a slice's origin and so every time in the row, without moving a word in the recording. This audit proves that for each changed row and records the two-model boundary evidence the timing-delta gate asks for (tools/timing_verdicts/README.md):",
  "rows": {
   "18:5": {
    "maxWordMoveMs": 0.22,

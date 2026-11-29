@@ -2,7 +2,7 @@
 """Review timing rows that change only because a range-sourced verse slice was re-cut.
 
 A range reciter's row is its words' times in the surah recording minus where the verse's slice
-begins (build_db.load_range_alignment_timings). Re-cutting a seam (build_verse_index.plan_cuts)
+begins (build_db.load_range_timings). Re-cutting a seam (build_verse_index.plan_cuts)
 moves a slice's origin and so every time in the row, without moving a word in the recording.
 This audit proves that for each changed row and records the two-model boundary evidence the
 timing-delta gate asks for (tools/timing_verdicts/README.md):

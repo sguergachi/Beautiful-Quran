@@ -57,6 +57,9 @@ def slice_bitrates(data):
     while pos + 4 <= len(data):
         h = int.from_bytes(data[pos:pos + 4], "big")
         kbps = index_tool.BITRATES_K[(h >> 12) & 15]
+        if h >> 21 != 0x7FF or not kbps:
+            rates.add(None)  # not on a frame header: the slice's bytes are not the frames measured
+            break
         rates.add(kbps)
         pos += 144 * kbps * 1000 // index_tool.RATE + ((h >> 9) & 1)
     return rates
@@ -85,6 +88,9 @@ def verify_surah(surah, source_dir, index, record):
             continue
         data = bytearray(raw[clip["startByte"]:clip["endByte"]])
         rates = slice_bitrates(data)
+        if None in rates:
+            problems.append((key, "does not walk as MP3 frames from its first byte"))
+            continue
         if len(rates) > 1:
             # Android's MP3 extractor seeks inside a stream by the bitrate of its first frame.
             problems.append((key, f"mixes bitrates {sorted(rates)} kbps: a seek inside it would land off"))

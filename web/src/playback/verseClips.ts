@@ -115,6 +115,17 @@ export function headBytes(data: Uint8Array, samples: number): number {
   return pos
 }
 
+/** Whether [data] is MP3 frames end to end, the last ending on its final byte. */
+export function wholeFrames(data: Uint8Array): boolean {
+  let pos = 0
+  while (pos < data.length) {
+    const length = mp3FrameLength(data, pos)
+    if (length <= 0) return false
+    pos += length
+  }
+  return pos === data.length && data.length > 0
+}
+
 export type VerseClipLookup = (ref: VerseClipRef) => VerseClip | undefined
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -140,8 +151,9 @@ export async function fetchVerseClip(
   if (response.status !== 206) {
     throw new Error(`HTTP ${response.status} for a byte range of ${clip.sourceUrl}`)
   }
-  const total = Number(/\/(\d+)\s*$/.exec(response.headers.get('content-range') ?? '')?.[1])
-  if (total !== clip.sourceBytes) {
+  const range = response.headers.get('content-range')
+  const total = Number(/\/(\d+)\s*$/.exec(range ?? '')?.[1])
+  if (range !== null && total !== clip.sourceBytes) {
     throw new Error(
       `Surah recording is ${Number.isFinite(total) ? total : 'of unknown size'} bytes, expected ${clip.sourceBytes}`,
     )
@@ -149,6 +161,12 @@ export async function fetchVerseClip(
   const bytes = new Uint8Array(await response.arrayBuffer())
   if (bytes.length !== clip.endByte - clip.startByte) {
     throw new Error(`Verse is ${bytes.length} bytes, expected ${clip.endByte - clip.startByte}`)
+  }
+  // A host may keep Content-Range from the page (QuranicAudio's CDN leaves it out of
+  // Access-Control-Expose-Headers). Then the range itself must be what was measured: whole
+  // frames from its first byte to exactly its last, which another recording's bytes are not.
+  if (range === null && !wholeFrames(bytes)) {
+    throw new Error(`Bytes ${clip.startByte}-${clip.endByte} of ${clip.sourceUrl} are not the verse's frames`)
   }
   silenceLead(bytes, headBytes(bytes, clip.trimSamples))
   return new Response(bytes, {

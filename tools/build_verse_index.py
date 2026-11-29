@@ -94,6 +94,12 @@ def is_vbr_header(data, pos):
     return data[pos + 36:pos + 40] in (b"Xing", b"Info", b"VBRI")
 
 
+def is_vbr(data, pos):
+    """Whether the tag frame at `pos` says variable bitrate: Xing or VBRI. "Info" is the same tag
+    written by LAME/Lavc for a constant-bitrate file (Ajmi 47)."""
+    return data[pos + 36:pos + 40] in (b"Xing", b"VBRI")
+
+
 def scan_frames(path):
     """Return (frame_offsets, main_data_begin, payload_bytes) for an MP3.
 
@@ -430,6 +436,7 @@ def index_surah(surah, source_dir, record):
         return ms_to_samples(ms) // SAMPLES_PER_FRAME
 
     out = {}
+    spans = assign_passes(units)
     for key, (wanted, last) in plan_cuts(surah, pcm, units, frames,
                                           tanwin_endings(surah)).items():
         wanted = min(wanted, frames - 1)
@@ -439,8 +446,10 @@ def index_surah(surah, source_dir, record):
             # 2:158: two 32 kbps frames in 128). Android seeks inside a slice by its first frame's
             # bitrate, so the slice must not hold both: start after them, or end before them,
             # never past the verse's own words.
-            own = [u for u in units if u[3] == key]
-            words_from, words_to = frame_of(min(u[4] for u in own)), -(-ms_to_samples(max(u[5] for u in own)) // SAMPLES_PER_FRAME)
+            # The words this slice holds: its block of passes (assign_passes), which may hold a
+            # neighbour's reading ahead of its own and leave one of its own to a neighbour.
+            _lo, _hi, block_first, block_last = spans[key]
+            words_from, words_to = frame_of(block_first), -(-ms_to_samples(block_last) // SAMPLES_PER_FRAME)
             start = next((w for w in range(wanted, words_from + 1)
                           if len(set(rates[first_of(w)[1]:last])) == 1), None)
             if start is not None:
@@ -452,6 +461,9 @@ def index_surah(surah, source_dir, record):
                     raise SystemExit(f"{path}: {key} cannot be cut without mixing bitrates "
                                      f"{sorted({BITRATES_K[r] for r in rates[first:last]})}")
                 last = end
+        if wanted * SAMPLES_PER_FRAME < skip:
+            raise SystemExit(f"{path}: {key} would begin {skip - wanted * SAMPLES_PER_FRAME} samples before "
+                             "the recording (its gapless skip)")
         out[key] = {
             "startByte": offsets[first],
             "endByte": offsets[last],
@@ -470,7 +482,10 @@ def bitrate_summary(source_dir, surahs):
         data = (source_dir / f"{s:03d}.mp3").read_bytes()
         pos = id3_size(data)
         kbps = BITRATES_K[(int.from_bytes(data[pos:pos + 4], "big") >> 12) & 15]
-        label = "VBR" if is_vbr_header(data, pos) else f"{kbps} kbps CBR"
+        if is_vbr_header(data, pos):  # the tag frame's own header is no guide to the bitrate
+            pos += 144 * kbps * 1000 // RATE + ((int.from_bytes(data[pos:pos + 4], "big") >> 9) & 1)
+            kbps = BITRATES_K[(int.from_bytes(data[pos:pos + 4], "big") >> 12) & 15]
+        label = "VBR" if is_vbr(data, id3_size(data)) else f"{kbps} kbps CBR"
         counts[label] = counts.get(label, 0) + 1
     return ", ".join(f"{n} at {label}" for label, n in sorted(counts.items(), key=lambda kv: -kv[1]))
 

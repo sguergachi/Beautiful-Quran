@@ -50,3 +50,11 @@ def load(path: Path) -> dict:
     if payload.get("schema") != SCHEMA:
         raise ValueError(f"{path}: unsupported alignment schema {payload.get('schema')}")
     return payload
+
+
+def clip_windows(source: dict) -> dict[int, tuple[float, float]]:
+    """ayah -> (start_ms, end_ms) of its clip inside the joined recording.
+
+    Here, not in clips.py, so build_db reads clip alignments with the standard library alone."""
+    rate = source["rate"] / 1000
+    return {a: (at / rate, (at + n) / rate) for a, at, n, _bytes in source["clips"]}

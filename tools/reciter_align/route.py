@@ -326,6 +326,8 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
                     log(f"  round {round_no}: {nearest[1][1]} after word {nearest[1][3]} below the check bar "
                         f"(gain {nearest[1][0]:.1f}, check {nearest[0]:.0f}, {seconds:.1f}s)")
             gain, name, words, after = best
+            if round_no >= cfg.max_rounds:
+                name = None  # the primary's rounds are spent: its region stays unexplained
             if name and (name, round(seconds, 1), _at(route, after)) in made:
                 # The last round made this very insert here and the gap is still there: it does not
                 # explain this audio (Maher 48:11: a repeat after word 5 offered, round after round,
@@ -350,8 +352,6 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
                 log(f"  round {round_no}: +{name} after word {after} (region {a}..{b}, {seconds:.1f}s, gain {gain:.0f})")
             else:
                 report.unresolved.append((a, round(seconds, 1), max(runs.get(g, 0) for g in range(a, b + 1))))
-        if round_no >= cfg.max_rounds:
-            inserts = []  # the primary's rounds are spent
         if not inserts and carried:
             # The primary has made all it can: a region it left unexplained may yet be a repeat it
             # will find itself once a neighbour is in place (Ghamdi 23:33, words 10-13 said again,
