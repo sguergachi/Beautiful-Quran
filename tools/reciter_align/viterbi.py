@@ -41,13 +41,20 @@ def _numpy_align(log_probs: np.ndarray, targets: np.ndarray, blank: int):
 def forced_align(log_probs: np.ndarray, targets, blank: int):
     """Most likely CTC path for `targets`: (label per frame, log-prob per frame).
 
-    Needs at least len(targets) + (adjacent equal targets) frames.
+    Needs more than len(targets) + (adjacent equal targets) frames. Exactly that many is a
+    feasible path in theory, but ctc_forced_aligner's native code segfaults on it.
     """
+    # The native code also corrupts memory on windows only a little longer than their text
+    # (fuzzed: crashes up to ~1.3 frames per token, data-dependent, sometimes silently, then a
+    # later call returns a path that skips a token). Those trellises are small, so they go to
+    # the exact numpy path instead.
     log_probs = np.ascontiguousarray(log_probs, dtype=np.float32)
     targets = np.asarray(targets, dtype=np.int64)
     repeats = int(np.sum(targets[1:] == targets[:-1])) if len(targets) > 1 else 0
-    if len(targets) == 0 or log_probs.shape[0] < len(targets) + repeats:
+    if len(targets) == 0 or log_probs.shape[0] <= len(targets) + repeats:
         raise ValueError(f"{log_probs.shape[0]} frames cannot hold {len(targets)} tokens")
+    if log_probs.shape[0] < 2 * (len(targets) + repeats):
+        return _numpy_align(log_probs, targets, blank)
     try:
         from ctc_forced_aligner.ctc_forced_aligner import forced_align as native
     except ImportError:

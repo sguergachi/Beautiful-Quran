@@ -194,7 +194,8 @@ only when its word timings match the exact EveryAyah recording the app streams.
 The 2026 expansion therefore keeps Yasser Al-Dosari, Abu Bakr Al-Shatri,
 Mohammad Al-Tablawi, and the available Mujawwad / Muallim performances while
 excluding popular voices whose complete timing corpus uses a different audio
-clock. The result is 14 recitations, all with word highlighting. New corpora
+clock. Six more carry our own alignment of their audio (below). The result is 19
+recitations, all with word highlighting. New corpora
 are pinned by source SHA-256 and by one hash over all 6,236 output rows; later
 edits to any shipped row still require the ordinary per-row acoustic verdict.
 
@@ -207,7 +208,7 @@ use committed two-model forced-alignment evidence instead.
 **Tawfeek As-Sawaigh** is on no per-verse source. His public whole-surah MP3s
 (mp3quran.net) are never re-hosted or re-encoded: each verse is a byte range of
 the one source file, listed in the `audio_clips` table (`start_byte`, `end_byte`,
-`lead_bytes`, `trim_samples`; `reciters.rangeSourced`). `tools/build_tawfeek_verse_index.py`
+`lead_bytes`, `trim_samples`; `reciters.rangeSourced`). `tools/build_verse_index.py`
 cuts only at MP3 frame boundaries, in silence where the recording has any. The
 player asks the CDN for that range (`VerseClipDataSource` on Android,
 `installVerseClipFetch` on web). Each range starts with the frames that seed the
@@ -226,7 +227,7 @@ the processor trims the same encoder delay itself (`seekTrimFrames`), or the
 recording would run 40–80 ms behind the words. The web has no such trim and
 silences the whole head instead, so it delays that reciter's word times by the
 head (`verseClipHeadMs`). The URL pinned for each surah carries its byte size,
-and playback refuses a source that has changed. `tools/verify_tawfeek_slices.py`
+and playback refuses a source that has changed. `tools/verify_verse_slices.py`
 proves the exactness for all 6,236 slices, and `VerseClipSeamCaptureTest` with
 `tools/check_verse_seams.py` (back to back) and `tools/check_verse_seek.py`
 (a seek inside Āyat al-Kursī) prove it for the real player and decoder on a
@@ -246,6 +247,32 @@ files for three of our other reciters, it matches their word starts to a median
 of 30-40 ms with no constant bias. The one systematic miss it had was idgham: the
 word a tanween or nun merges into started after its ghunna, up to 0.8 s late. That
 is fixed in its text form (see the aligner README).
+
+**Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad and Ali
+Al-Hudhaify** (ids 21-25) are the five most-listened reciters the app lacked, by
+Assabile's listen counts (November 2026; Abdullah Al-Matrood ranked above
+Al-Hudhaify but no recording of his above 22 kHz exists). EveryAyah carries some
+of them only at 40-64 kbps, so four come from QuranicAudio's whole-surah
+recordings (160-256 kbps, 44.1 kHz stereo) and stream exactly as Tawfeek does:
+`tools/range_reciters.py` lists the range-sourced reciters, and the index
+builder, the slice verifier and `build_db.py` read that list. A few of those files
+start with a Xing/Info frame, which ffmpeg and the players drop, so the index skips
+it too. One (Ajmi 47) also carries a gapless tag, so ffmpeg, whose decode the word
+times are measured on, starts 1,105 samples into the frames; the index reads that
+skip and keeps `originSamples` on the word times' clock. One (Fares Abbad 2) is VBR,
+dropping to 32 kbps for two near-silent frames, and Android's MP3 extractor seeks
+inside a stream by its first frame's bitrate, so a slice never holds two bitrates:
+the indexer moves its start or end past them, never into the verse's words, and the
+verifier fails any slice that mixes them. Where two verses run together and the first
+ends in tanween said as a nasal, the seam keeps 200 ms of it (`TANWIN_TAIL_MS`; not
+before lam or ra, where the n assimilates whole). Tawfeek's index predates that rule
+and keeps its cuts until a reviewed timing delta moves them. Maher Al-Muaiqly's best
+complete recording is EveryAyah's own 128 kbps clips, so he streams like the other
+EveryAyah voices and only his timings are ours: `reciter_align join` lays a surah's
+clips end to end with a second of digital silence between them, `align --clips` aligns
+each clip on its own to its own verse (aligned as one recording, words crossed into
+neighbouring clips: EveryAyah's 2:258 file also holds all of 2:259), and
+`load_clip_alignment_timings` takes every word back to its own clip's clock.
 
 The **canonical word segmentation** is the space-split of the Uthmani text.
 The other two sources are mapped onto it by position:

@@ -53,7 +53,7 @@ describe('silenceLead', () => {
     expect(sha(data)).toBe('81944a7dd6b99dabcd6b668373cf105b8a02b25618cf55e931f13ab954e4e40c')
     const out = data.slice()
     silenceLead(out, lead)
-    // Digests from tools/build_tawfeek_verse_index.py silence_lead on the same bytes.
+    // Digests from tools/build_verse_index.py silence_lead on the same bytes.
     expect(sha(out)).toBe('2c4fe229aebe82d3ec614cf42b26b6ba9ae7d537fd7673ac170e69dc52a49a01')
     expect(out.subarray(lead)).toEqual(data.subarray(lead))
   })

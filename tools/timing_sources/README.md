@@ -31,4 +31,11 @@ are our own, from `tools/reciter_align` (`tawfeek-alignment.json.gz`, pinned to 
 SHA-256 of all 114 recordings). Every inserted opening or repeat is supported by two
 acoustic models; a word two models place more than half a second apart is decided by a
 third, and kept for review when all three differ. Regenerate with `python -m
-reciter_align align` then `pack`, then `build_tawfeek_verse_index.py`.
+reciter_align align` then `pack`, then `build_verse_index.py --reciter tawfeek`.
+
+Saad Al-Ghamdi, Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify are streamed and timed
+the same way from QuranicAudio's whole-surah recordings (`<key>-verse-index.json`,
+`<key>-alignment.json.gz`; keys in `tools/range_reciters.py`). Maher Al-Muaiqly streams
+from EveryAyah's 128 kbps clips; `muaiqly-alignment.json.gz` is our alignment of those
+exact clips, each aligned alone to its own verse (`reciter_align join`, then `align
+--clips`; each clip pinned by its size and each surah by a hash over its clips' hashes).

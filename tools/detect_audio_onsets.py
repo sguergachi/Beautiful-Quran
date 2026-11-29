@@ -170,11 +170,18 @@ def analyze_prefix(audio):
     return parse_onset(log, result.stdout.decode(errors="replace"))
 
 
-def detect_onset(slug, verse):
+def detect_onset(slug, verse, audio_root=None):
     """Return this verse's (onset ms, playable duration ms)."""
     url = audio_url(slug, *verse)
     for range_bytes in (INITIAL_RANGE_BYTES, RETRY_RANGE_BYTES):
-        prefix, total_bytes = fetch_prefix(url, range_bytes)
+        if audio_root is None:
+            prefix, total_bytes = fetch_prefix(url, range_bytes)
+        else:
+            # The same opening bytes, from an exact cached copy of the file.
+            path = local_path(audio_root, slug, verse)
+            with path.open("rb") as audio:
+                prefix = audio.read(range_bytes)
+            total_bytes = path.stat().st_size
         try:
             return analyze_prefix(prefix), duration_ms(prefix, total_bytes)
         except IncompletePrefix:
@@ -190,11 +197,18 @@ def measure_duration(slug, verse):
     return duration_ms(prefix, total_bytes)
 
 
-def measure_local_duration(audio_root, slug, verse):
-    """Read the same MPEG-header duration from an exact cached EveryAyah MP3."""
+def local_path(audio_root, slug, verse):
     path = audio_root / f"{slug}_{verse[0]:03d}{verse[1]:03d}.mp3"
     if not path.is_file():
+        path = audio_root / f"{verse[0]:03d}{verse[1]:03d}.mp3"  # a reciter's own clip folder
+    if not path.is_file():
         raise FileNotFoundError(path)
+    return path
+
+
+def measure_local_duration(audio_root, slug, verse):
+    """Read the same MPEG-header duration from an exact cached EveryAyah MP3."""
+    path = local_path(audio_root, slug, verse)
     with path.open("rb") as audio:
         prefix = audio.read(DURATION_RANGE_BYTES)
     return duration_ms(prefix, path.stat().st_size)
@@ -282,14 +296,12 @@ def main():
     parser.add_argument(
         "--audio-root",
         type=Path,
-        help="exact cached EveryAyah MP3 directory for an offline duration refresh",
+        help="exact cached EveryAyah MP3 directory (SLUG_SSSAAA.mp3 or SSSAAA.mp3), read instead of fetching",
     )
     parser.add_argument("--workers", type=int, default=12)
     args = parser.parse_args()
     if not OUT.exists():
         raise SystemExit(f"{OUT} is missing")
-    if args.audio_root and not args.durations_only:
-        raise SystemExit("--audio-root requires --durations-only")
     if args.audio_root and not args.audio_root.is_dir():
         raise SystemExit(f"--audio-root is not a directory: {args.audio_root}")
 
@@ -312,7 +324,8 @@ def main():
 
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is required")
-    measured = scan(args.reciter, work, args.workers, detect_onset)
+    measured = scan(args.reciter, work, args.workers,
+                    lambda slug, verse: detect_onset(slug, verse, args.audio_root))
     onsets = {
         verse_key(verse): onset
         for verse, (onset, _) in measured.items()

@@ -42,7 +42,7 @@ class ReciterSyncTest {
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 7, 14, 16, 17, 18, 19)) {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 7, 14, 16, 17, 18, 19, 21, 22, 23, 24, 25)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

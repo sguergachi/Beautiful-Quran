@@ -13,7 +13,7 @@ package com.beautifulquran.playback
  *
  * Needs MPEG-1 Layer III stereo frames without CRC; the verse index is built
  * from files that are verified to be exactly that. This is the same transform
- * as `silence_lead` in tools/build_tawfeek_verse_index.py, which the build
+ * as `silence_lead` in tools/build_verse_index.py, which the build
  * uses to measure what the player will hear.
  */
 internal object Mp3LeadSilencer {

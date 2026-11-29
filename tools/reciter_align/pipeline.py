@@ -24,8 +24,11 @@ def _ms(frames, stride_s):
 
 def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFAULT_DB,
                 align_cfg=AlignConfig(), route_cfg=RouteConfig(), log=lambda *_: None,
-                emissions=None, check_emissions=None):
-    audio = decode_audio(audio_path)
+                emissions=None, check_emissions=None, audio=None, ayahs=None):
+    """One surah's alignment record. `audio` (16 kHz, already decoded) replaces `audio_path`, and
+    `ayahs` limits the text to those verses: one verse clip (see align_clips)."""
+    if audio is None:
+        audio = decode_audio(audio_path)
     stride = primary.stride_s
     if emissions is None:
         emissions = primary.emissions(audio)
@@ -35,7 +38,8 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
     # calls between explanations of the same audio (a repeated verse read as a basmala, a
     # repeat across two verses that no verse slice can hold).
     route, placements, report = resolve_route(
-        emissions, primary, surah_words(surah, db_path, merged=False), stride, align_cfg, route_cfg, log
+        emissions, primary, [w for w in surah_words(surah, db_path, merged=False) if ayahs is None or w.ayah in ayahs],
+        stride, align_cfg, route_cfg, log
     )
 
     # An insertion both models do not support (each must explain the audio better with it than
@@ -163,4 +167,6 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
                             row[3] = max(row[3], row[2] + 20)
             record["check"]["adjusted"] = adjusted
             record["check"]["thirdModel"] = third.name
+    if check is not None and ayahs is not None:
+        record["check"]["diffsS"] = [float(d) for d in diffs]  # align_clips merges the summary from these
     return record

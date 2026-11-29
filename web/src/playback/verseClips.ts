@@ -82,7 +82,7 @@ export function mp3FrameLength(data: Uint8Array, offset: number): number {
  * Zeros the granule data of every frame in `data[0, leadBytes)`, in place, so
  * those frames decode as silence while their bytes still feed the bit
  * reservoir. Same transform as `silence_lead` in
- * tools/build_tawfeek_verse_index.py and `Mp3LeadSilencer` on Android.
+ * tools/build_verse_index.py and `Mp3LeadSilencer` on Android.
  */
 export function silenceLead(data: Uint8Array, leadBytes: number): Uint8Array {
   let pos = 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Prove Tawfeek's verses, played back to back, are the surah recording.
+"""Prove a range-sourced reciter's verses, played back to back, are the surah recording.
 
-For each verse in tools/timing_sources/tawfeek-verse-index.json this takes the
+For each verse in tools/timing_sources/<key>-verse-index.json this takes the
 byte range the app will request, silences its reservoir-only lead as the app
 does, decodes it on its own, drops the first `trimSamples` (as the player's
 gapless trim does) and compares what is left with the same stretch of the fully
@@ -9,7 +9,7 @@ decoded surah. It must be bit-identical from its first sample to its last, and
 each verse must begin exactly where the one before it ended: no sample heard
 twice, none skipped, so a seam inside connected recitation is inaudible.
 
-    tools/verify_tawfeek_slices.py --source DIR_OF_NNN.mp3 [--surahs 1-114]
+    tools/verify_verse_slices.py --reciter KEY --source DIR_OF_NNN.mp3 [--surahs 1-114]
 """
 
 import argparse
@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_tawfeek_verse_index as index_tool  # noqa: E402
+import build_verse_index as index_tool  # noqa: E402
+from range_reciters import BY_KEY  # noqa: E402
 from reciter_align import artifact as alignment_artifact  # noqa: E402
 
 SPF = index_tool.SAMPLES_PER_FRAME
@@ -50,6 +51,17 @@ def cut_level_db(heard, rate=index_tool.RATE):
     return float(db[0] - level), float(db[-1] - level)
 
 
+def slice_bitrates(data):
+    """The bitrates (kbps) of the frames a slice holds."""
+    rates, pos = set(), 0
+    while pos + 4 <= len(data):
+        h = int.from_bytes(data[pos:pos + 4], "big")
+        kbps = index_tool.BITRATES_K[(h >> 12) & 15]
+        rates.add(kbps)
+        pos += 144 * kbps * 1000 // index_tool.RATE + ((h >> 9) & 1)
+    return rates
+
+
 def verify_surah(surah, source_dir, index, record):
     path = source_dir / f"{surah:03d}.mp3"
     raw = path.read_bytes()
@@ -65,10 +77,17 @@ def verify_surah(surah, source_dir, index, record):
         if gap < 0:
             problems.append((kb, f"begins {round(-gap * 1000 / index_tool.RATE)} ms before {ka} ends: "
                                  "that sound would play twice"))
+    slices = {k: (c["originSamples"] * 1000 / index_tool.RATE,
+                  (c["originSamples"] + c["durationSamples"]) * 1000 / index_tool.RATE)
+              for k, c in index["clips"].items() if c["surah"] == surah}
     for key, clip in index["clips"].items():
         if clip["surah"] != surah:
             continue
         data = bytearray(raw[clip["startByte"]:clip["endByte"]])
+        rates = slice_bitrates(data)
+        if len(rates) > 1:
+            # Android's MP3 extractor seeks inside a stream by the bitrate of its first frame.
+            problems.append((key, f"mixes bitrates {sorted(rates)} kbps: a seek inside it would land off"))
         index_tool.silence_lead(data, clip["leadBytes"])
         out = decode(bytes(data), "stdin")
         trim, origin, duration = clip["trimSamples"], clip["originSamples"], clip["durationSamples"]
@@ -84,11 +103,14 @@ def verify_surah(surah, source_dir, index, record):
             diff = np.nonzero(heard != ref)[0]
             problems.append((key, f"differs from the recording at {len(diff)} samples, first at {diff[0]}"
                                   f" (max error {int(np.abs(heard.astype(int) - ref.astype(int)).max())})"))
-        # Every sound of the verse, as the alignment measured it, must lie inside what is heard.
+        # Every pass of the verse, as the alignment measured it, must lie whole inside a slice:
+        # its own, or (a pass said again across verses, see build_verse_index.assign_passes)
+        # another verse's, where it is heard unhighlighted. And at least one is in its own.
         all_runs = record["runs"]
         begin_ms = origin * 1000 / index_tool.RATE
         finish_ms = (origin + duration) * 1000 / index_tool.RATE
         words = record["words"]
+        own_passes = 0
         for i, r in enumerate(all_runs):
             if f"{surah}:{r['ayah']}" != key:
                 continue
@@ -100,9 +122,15 @@ def verify_surah(surah, source_dir, index, record):
                 onset = max(onset, all_runs[i - 1]["offsetMs"])
             if i + 1 < len(all_runs):
                 offset = min(offset, all_runs[i + 1]["onsetMs"])
-            if onset < begin_ms - SEAM_TOLERANCE_MS or offset > finish_ms + SEAM_TOLERANCE_MS:
+            if begin_ms - SEAM_TOLERANCE_MS <= onset and offset <= finish_ms + SEAM_TOLERANCE_MS:
+                own_passes += 1
+                continue
+            if not any(lo - SEAM_TOLERANCE_MS <= onset and offset <= hi + SEAM_TOLERANCE_MS
+                       for k, (lo, hi) in slices.items() if k != key):
                 problems.append((key, f"sound {onset}-{offset} ms outside slice "
                                       f"{begin_ms:.0f}-{finish_ms:.0f} ms"))
+        if not own_passes:
+            problems.append((key, "no pass of the verse lies inside its own slice"))
         cut_in, cut_out = cut_level_db(heard)
         stats[key] = {"trimMs": round(trim * 1000 / index_tool.RATE), "cutIn": cut_in, "cutOut": cut_out}
     return surah, problems, stats
@@ -110,12 +138,15 @@ def verify_surah(surah, source_dir, index, record):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--reciter", required=True, choices=sorted(BY_KEY), help="tools/range_reciters.py key")
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--surahs", default="1-114")
     parser.add_argument("--jobs", type=int, default=6)
-    parser.add_argument("--index", type=Path, default=index_tool.INDEX)
-    parser.add_argument("--alignment", type=Path, default=index_tool.ALIGNMENT)
+    parser.add_argument("--index", type=Path, help="default: the committed index")
+    parser.add_argument("--alignment", type=Path, help="default: the committed alignment")
     args = parser.parse_args()
+    args.index = args.index or BY_KEY[args.reciter].index
+    args.alignment = args.alignment or BY_KEY[args.reciter].alignment
     index = json.loads(args.index.read_text())
     aligned = alignment_artifact.load(args.alignment)
     surahs = []
