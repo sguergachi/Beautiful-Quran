@@ -125,12 +125,66 @@ data class ActiveWord(
 private data class BasmalahInk(val calligraphy: Float, val prose: Float)
 
 /** Reuses the immutable UI snapshot while the 33 ms poll stays in one word. */
+/**
+ * The reader's ink calibration for [reciterId]: the Ink Lab output lag, plus the
+ * word lead, the reciter's source-clock advance ([ReciterSync]) and, in English
+ * reading, the English lead. The reader and the Timings Lab both take it from
+ * here so the Lab previews exactly the ink the page draws.
+ */
+internal fun readerHighlightCalibration(reciterId: Int, readingMode: ReadingMode): HighlightCalibration =
+    HighlightCalibration(
+        outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
+        wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
+            ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+    )
+
+/** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
+internal fun englishInkLeadMs(readingMode: ReadingMode): Long =
+    if (readingMode == ReadingMode.ENGLISH_ONLY) InkEngine.tuning.englishLeadMs.toLong().coerceAtLeast(0L) else 0L
+
+/**
+ * Hands the sampled media position to the live voice analysis (the glint and
+ * tarjīʿ shimmer read it), before any word-only lead. Shared by the reader and
+ * the Timings Lab so both shimmer on the same clock.
+ */
+internal fun feedVoiceEnergy(sample: HighlightPlaybackSample): com.beautifulquran.playback.VoiceEnergy? {
+    val voice = com.beautifulquran.playback.VoiceEnergy.active ?: return null
+    // Both the pulse and word clock already follow actual presentation.
+    voice.outputLatencyMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L
+    voice.updatePlaybackPosition(sample.positionMs, playing = sample.isPlaying)
+    return voice
+}
+
 internal class ActiveWordPollCache {
     private var info: HighlightEngine.ActiveInfo? = null
     private var ayah = 0
     private var activation = 0L
     private var washStartMs = Long.MIN_VALUE
     private var word: ActiveWord? = null
+
+    /**
+     * The active word for one highlight observation: [info] at ink time
+     * [positionMs], with the verse opening washed from the voice
+     * ([openingWashStartMs]) — null while the first word's voice has not begun.
+     */
+    fun observed(
+        ayah: Int,
+        info: HighlightEngine.ActiveInfo?,
+        positionMs: Long,
+        segments: List<Segment>,
+        voiceMs: Long,
+        activation: Long,
+        reciterId: Int? = null,
+    ): ActiveWord? {
+        val washStart = info?.let { openingWashStartMs(it.startMs, it.position, segments, positionMs, voiceMs) }
+        return activeWord(
+            ayah = ayah,
+            info = if (washStart == null) null else info,
+            activation = activation,
+            washStartMs = washStart ?: Long.MIN_VALUE,
+            reciterId = reciterId,
+        )
+    }
 
     fun activeWord(
         ayah: Int,
@@ -566,11 +620,8 @@ class ReaderViewModel(
      * before word-only lead. Its presentation-clock ownership is unchanged.
      */
     private fun updateVoicePosition(sample: HighlightPlaybackSample) {
-        val voice = com.beautifulquran.playback.VoiceEnergy.active
-        // Both the pulse and word clock already follow actual presentation.
-        voice?.outputLatencyMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L
+        val voice = feedVoiceEnergy(sample)
         if (voice != null) {
-            voice.updatePlaybackPosition(sample.positionMs, playing = sample.isPlaying)
             val now = System.nanoTime()
             if (DevProfiling.captureStart.get() != null && now - lastTarjiReport >= 100_000_000L) {
                 lastTarjiReport = now
@@ -656,12 +707,6 @@ class ReaderViewModel(
         return (np.ayah..minOf(np.ayah + 2, last)).mapNotNull { audioUrlFor(np.reciterId, np.surahId, it) }
     }
 
-    /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
-    private fun englishLeadMs(): Long =
-        if (settings.settings.value.readingMode == ReadingMode.ENGLISH_ONLY) {
-            InkEngine.tuning.englishLeadMs.toLong().coerceAtLeast(0L)
-        } else 0L
-
     private data class HighlightPoll(
         val playback: HighlightPlaybackSample,
         val timing: HighlightTimingContext,
@@ -679,11 +724,7 @@ class ReaderViewModel(
             val prepared = preparedTimings[np.ayah] ?: emptyPreparedTimings
             val voiceMs = firstWordVoiceMs(np.ayah, np.reciterId, prepared.segments)
             updateVoicePosition(playback)
-            val calibration = HighlightCalibration(
-                outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
-                wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
-                    ReciterSync.highlightAdvanceMs(np.reciterId) + englishLeadMs(),
-            )
+            val calibration = readerHighlightCalibration(np.reciterId, settings.settings.value.readingMode)
             val timing = HighlightTimingContext(timingPublicationRevision, prepared, voiceMs)
             val observation = highlightSession.observe(playback, timing, calibration, DevProfiling.captureStart.get())
             DevProfiling.recordHighlight(playback, timing, calibration, observation)
@@ -715,26 +756,13 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
-            val segments = it.timing.timings.segments
-            val voiceMs = it.timing.voiceStartMs
-            val clockMs = it.observation.visiblePositionMs
-            val info = it.observation.visibleActive
-            val washStart = if (info == null) {
-                null
-            } else {
-                openingWashStartMs(
-                    startMs = info.startMs,
-                    position = info.position,
-                    segments = segments,
-                    positionMs = clockMs,
-                    voiceMs = voiceMs,
-                )
-            }
-            activeWordPollCache.activeWord(
+            activeWordPollCache.observed(
                 ayah = playback.item.ayah,
-                info = if (washStart == null) null else info,
+                info = it.observation.visibleActive,
+                positionMs = it.observation.visiblePositionMs,
+                segments = it.timing.timings.segments,
+                voiceMs = it.timing.voiceStartMs,
                 activation = playback.inkGeneration,
-                washStartMs = washStart ?: Long.MIN_VALUE,
                 reciterId = playback.item.reciter,
             )
         }

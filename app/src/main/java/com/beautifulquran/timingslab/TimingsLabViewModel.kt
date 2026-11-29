@@ -4,28 +4,25 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beautifulquran.data.QuranRepository
-import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.observeTimingGeneration
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightEngineVersion
 import com.beautifulquran.domain.HighlightSession
 import com.beautifulquran.domain.HighlightSyncState
 import com.beautifulquran.domain.HighlightTimingContext
-import com.beautifulquran.domain.ReciterSync
 import com.beautifulquran.domain.firstWordHighlightMs
 import com.beautifulquran.domain.isHizbStop
-import com.beautifulquran.domain.openingWashStartMs
 import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.reader.ActiveWord
 import com.beautifulquran.ui.reader.ActiveWordPollCache
-import com.beautifulquran.ui.reader.InkEngine
+import com.beautifulquran.ui.reader.feedVoiceEnergy
+import com.beautifulquran.ui.reader.readerHighlightCalibration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -217,18 +214,17 @@ class TimingsLabViewModel(
     }
 
     /**
-     * One reader-identical highlight observation: the same calibration (Ink
-     * Lab lead + per-reciter [ReciterSync] advance + English lead), the same
-     * first-word voice gate and opening wash start, the same active-word
-     * projection — only the marks are the Lab's working copy.
+     * One highlight observation on the reader's terms: the same calibration
+     * ([readerHighlightCalibration]), first-word voice gate, opening wash and
+     * active-word projection, and the same voice-energy feed for the shimmer —
+     * only the marks are the Lab's working copy. (English reading's pinned
+     * stop-mark pauses are not reproduced here.)
      */
     private fun publishInk(st: TimingsLabUiState) {
-        val nowPlaying = player.state.value.nowPlaying
-        val sample = nowPlaying?.let(player::highlightSample)
-        if (sample == null) {
-            _activeWord.value = null
-            return
-        }
+        val nowPlaying = player.state.value.nowPlaying ?: return
+        // An incoherent read (item changing under the poll) is skipped, as the
+        // reader's poll skips it: blanking the word would restart its wash.
+        val sample = player.highlightSample(nowPlaying) ?: return
         val segments = st.passes
         if (segments !== preparedFor) {
             preparedFor = segments
@@ -237,36 +233,34 @@ class TimingsLabViewModel(
         }
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)
-        val englishLeadMs = if (settings.value.readingMode == ReadingMode.ENGLISH_ONLY) {
-            InkEngine.tuning.englishLeadMs.toLong().coerceAtLeast(0L)
-        } else 0L
-        val calibration = HighlightCalibration(
-            outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
-            wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
-                ReciterSync.highlightAdvanceMs(reciterId) + englishLeadMs,
-        )
+        feedVoiceEnergy(sample)
         val observation = highlightSession.observe(
-            sample, HighlightTimingContext(timingRevision, prepared, voiceMs), calibration,
+            sample,
+            HighlightTimingContext(timingRevision, prepared, voiceMs),
+            readerHighlightCalibration(reciterId, settings.value.readingMode),
         )
         _highlightSyncState.value = observation.syncState
-        val info = observation.visibleActive
-        val washStart = info?.let {
-            openingWashStartMs(it.startMs, it.position, segments, observation.visiblePositionMs, voiceMs)
-        }
-        _activeWord.value = activeWordCache.activeWord(
+        _activeWord.value = activeWordCache.observed(
             ayah = st.ayah,
-            info = if (washStart == null) null else info,
+            info = observation.visibleActive,
+            positionMs = observation.visiblePositionMs,
+            segments = segments,
+            voiceMs = voiceMs,
             activation = sample.inkGeneration,
-            washStartMs = washStart ?: Long.MIN_VALUE,
             reciterId = reciterId,
         )
     }
 
-    /** The reader's first-word gate: only a ۞ verse waits for the measured voice. */
+    /**
+     * The reader's ۞ first-word gate: wait for the measured voice. The reader
+     * gates only while it skips silence, which it always does; the Lab plays
+     * the raw file (silence kept), so it gates unconditionally to ink where
+     * the page inks.
+     */
     private fun firstWordVoiceMs(st: TimingsLabUiState, reciterId: Int, segments: List<Segment>): Long {
         val stored = segments.firstOrNull()?.startMs ?: return 0L
         val text = st.ayahData?.text ?: return stored
-        if (!player.skipSilenceGaps || !isHizbStop(text)) return stored
+        if (!isHizbStop(text)) return stored
         return firstWordHighlightMs(segments, player.audibleSilence(reciterId, st.surahId, st.ayah))
     }
 
@@ -380,11 +374,13 @@ class TimingsLabViewModel(
         // the player clamps out-of-range seeks itself.
         val ms = positionMs.coerceIn(0L, st.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE)
         // Like a reader word tap: always restart the ink, even when the same
-        // word stays active or the seek is shorter than the jitter hold.
-        highlightSession.acceptNextSample()
+        // word stays active or the seek is shorter than the jitter hold. Only
+        // armed when a seek or start actually happens.
         if (matchesLab(player.state.value)) {
+            highlightSession.acceptNextSample()
             if (play) player.seekToWordAndPlay(st.ayah, ms) else player.seekToWord(st.ayah, ms)
         } else if (play) {
+            highlightSession.acceptNextSample()
             startLabPlayback(startMs = ms, loop = st.mode == LabMode.LISTEN)
         }
     }
