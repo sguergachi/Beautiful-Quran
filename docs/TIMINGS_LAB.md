@@ -163,8 +163,14 @@ TimingOverrides[key]      ─┴─►  Map<ayah, List<Segment>>  ─►  Highli
                                 (edit wins; whole row rebased to MP3 clock)
 ```
 
-The Lab's live preview additionally runs `HighlightEngine` directly over its
-in-memory working copy, so you see edits *before* they're persisted.
+The Lab's live preview additionally runs the reader's own `HighlightSession`
+over its in-memory working copy, so you see edits *before* they're persisted.
+It uses the reader's calibration (`readerHighlightCalibration`: Ink Lab lead,
+per-reciter `ReciterSync` advance, English lead), its ۞ first-word voice gate,
+and the same media-time draw clock (`ProvideHighlightTimeline`), so the wash
+sweeps exactly as it does on the page. Without that clock every word snapped on
+whole. Note that the ink therefore leads the raw marks by the same amount it
+leads them in the reader: tune by what the page shows, not by the timeline.
 
 ## Screen anatomy
 
@@ -187,7 +193,8 @@ in-memory working copy, so you see edits *before* they're persisted.
 ├──────────────────────────────────────────────┤
 │  ▶   ⟲   1×                      [● Re-sync] │  transport: play, restart,
 │                                              │  speed + record pill
-│  "Slide to adjust · zooms in while you work" │  contextual hint line
+│  "Play to follow along · tap a word …"       │  hint line (hidden while
+│                                              │  a word is selected)
 │  This ayah · 3 on device · Submit this · all │  pending-corrections ribbon
 └──────────────────────────────────────────────┘
 ```
