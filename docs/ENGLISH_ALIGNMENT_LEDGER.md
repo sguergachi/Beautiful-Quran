@@ -124,16 +124,21 @@ completeness and binding; linguistic correctness and this source attestation
 remain AI judgments. Silver agreement, drafts, disputed or unresolved decisions
 do not qualify. The default compiler still rejects model review as human approval.
 
-The AI artifact covers **all 64 An-Nur verses / 2,613 printed tokens** and
+The original artifact covered **all 64 An-Nur verses / 2,613 printed tokens** and
 **all 77 Al-Furqan verses / 1,847 tokens**, **all 18 At-Taghabun verses / 503 tokens**, plus the retained regression verses
-9:4, 9:25 and 23:83: **162 verses / 5,074 tokens**
-in total. One Codex model (`gpt-6.1-sol`) annotated every token using
-fetched Quran.ai Arabic text, Sahih International, word morphology and Jalalayn
-commentary. This was not an independent second-model review or a blind sample.
-`english_ai_review_evidence.json` retains source digests and fetched citation URLs;
-raw replies remain in the private artifact archive. The ledger stores the model's
-decisions, including explicit cues for null-linked additions. Review every token
-against the actual printed edition; bracketed wording can have an Arabic source.
+9:4, 9:25 and 23:83: **162 verses / 5,074 tokens**.
+`gpt-6.1-sol` annotated every token using fetched Quran.ai Arabic text, Sahih
+International, word morphology and Jalalayn commentary; this was not an
+independent second-model review or a blind sample. The chapter runner has since
+published further `gpt-6.1-terra` reviews incrementally, so the packaged artifact
+is now **1,852 verses / 63,211 tokens**, with **4,384 verses left at baseline** —
+each of those falls back to the mapper, which is why partial publication is safe.
+The two passes were not a blind cross-check of each other.
+`english_ai_review_evidence.json` keeps the original pass's fields intact and adds
+an `incremental_run` section with one hash-and-citation receipt per new verse;
+raw MCP replies are never written down. The ledger stores the model's decisions,
+including explicit cues for null-linked additions. Review every token against
+the actual printed edition; bracketed wording can have an Arabic source.
 
 The chapters' 1,316 and 893 actual reader slots were cross-checked in order
 with the fetched surfaces. Source comparison decomposes canonical Unicode forms

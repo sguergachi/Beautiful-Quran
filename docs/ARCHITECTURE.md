@@ -74,8 +74,9 @@ developer mode is active. Valid human-reviewed records take precedence; absent
 or stale AI rows retain the mapper. Both English wash and tap/follow use the
 same selection. AI decisions never count as human review or blind gold.
 The AI corpus covers every An-Nur, Al-Furqan and At-Taghabun translation verse, plus three
-retained regression verses (162 verses / 5,074 printed tokens). Word-by-word mode keeps
-its existing mapping path.
+retained regression verses, and is published incrementally as the chapter runner banks
+reviews (1,852 verses / 63,211 printed tokens so far). Verses without an approved row
+fall back to the mapper. Word-by-word mode keeps its existing mapping path.
 
 > **Quran Foundation Content API.** Android and web use authenticated
 > Production Content Sync through a narrow Cloudflare Worker. QF credentials
