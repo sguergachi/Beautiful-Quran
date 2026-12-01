@@ -3191,7 +3191,6 @@ fun AyahBlock(
     playbackSpeed: Float,
     isActiveAyah: Boolean,
     dimmed: Boolean,
-    obscuredBySelector: Boolean,
     fontScale: Float,
     showGloss: Boolean,
     showTransliteration: Boolean,
@@ -3274,21 +3273,14 @@ fun AyahBlock(
     // Non-active ayahs recede while another is being recited. Dim is applied
     // at the word level (Upcoming ink / paper cover) in every mode so ayah
     // handoff does not brighten the verse — block alpha stays at 1 except
-    // when the selector obscures the page. Soft tween when receding; snap
-    // when becoming the lyric line.
+    // while writing on a verse. The ayah selector never fades the page; its
+    // own edge wash puts clean paper under its labels and leaves the rest of
+    // the sheet inked (DESIGN "The rail").
     val blockAlpha = animateFloatAsState(
-        targetValue = when {
-            obscuredBySelector -> 0.07f
-            // Writing on a verse quiets the rest of the sheet so the page is
-            // only the verse being annotated and the hand writing on it.
-            recededForAnnotationEdit -> 0.14f
-            else -> 1f
-        },
-        animationSpec = when {
-            obscuredBySelector -> tween(600)
-            recededForAnnotationEdit -> tween(ANNOTATION_FADE_MS)
-            else -> tween(ANNOTATION_FADE_MS)
-        },
+        // Writing on a verse quiets the rest of the sheet so the page is
+        // only the verse being annotated and the hand writing on it.
+        targetValue = if (recededForAnnotationEdit) 0.14f else 1f,
+        animationSpec = tween(ANNOTATION_FADE_MS),
         label = "ayahAlpha",
     )
 

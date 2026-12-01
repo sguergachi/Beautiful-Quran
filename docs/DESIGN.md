@@ -1658,9 +1658,11 @@ on the row by their ink so they sit at the words' x-height. While the wheel is o
 clean paper — the theme's own paper, never a dark scrim — so the small ticks,
 numbers and annotations read on paper rather than across the Arabic strokes
 they reach over. It holds solid about 125dp in, across the longest label, then
-feathers away on a long smoothstep to nothing by 300dp, so no edge shows. The
-rest of the screen is left untouched: no veil or dim over the page or the
-bars. The fade is read only at draw. A tap anywhere off the wheel — the page,
+feathers away on a short smoothstep to nothing by 170dp, so no edge shows and
+the strip is only as wide as the labels need. The rest of the page stays
+fully inked: scrubbing the rail is not recitation, and nothing else on the
+sheet recedes for it — only playback or a tapped word fades ink.
+The fade is read only at draw. A tap anywhere off the wheel — the page,
 the top bar or the player bar, the pinned one included — closes it, and so
 does Back, before it would leave the reader. A surah
 with fewer verses than the rail has height keeps its ladder of ticks centred

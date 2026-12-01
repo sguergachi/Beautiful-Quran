@@ -173,7 +173,6 @@ fun TimingsLabScreen(
                             playbackSpeed = ui.speed,
                             isActiveAyah = ui.isPlaying || activeWord != null,
                             dimmed = false,
-                            obscuredBySelector = false,
                             fontScale = settings.fontScale,
                             showGloss = settings.showWordGloss,
                             showTransliteration = settings.showTransliteration,

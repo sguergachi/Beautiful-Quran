@@ -474,16 +474,17 @@ internal fun AyahSelectorRail(
             // Under the open wheel's labels the page fades to clean paper: the
             // ticks, numbers and annotations reach in over the verse text, and
             // small type can't read across Arabic strokes, so the text there
-            // recedes fully and returns along a long feather. Only this edge
-            // fades; the rest of the screen is left as it is.
+            // recedes — only as far as the longest label reaches. The page
+            // stays inked beyond the strip: scrubbing the rail is not
+            // recitation, and nothing else on the sheet fades for it.
             val wash = washAlpha.value
             if (wash > 0.004f) {
                 // Solid across the labels (the longest, "p. N ۞ JUZ N", ends
-                // near 120dp), then a long smoothstep feather to nothing: no
+                // near 120dp), then a short smoothstep feather to nothing: no
                 // visible edge where the clean paper starts to thin, and none
                 // where it meets the page.
                 val solidWidth = 125.dp.toPx()
-                val washWidth = 300.dp.toPx()
+                val washWidth = 170.dp.toPx()
                 val edgeX = if (mirrored) size.width else 0f
                 val farX = if (mirrored) size.width - washWidth else washWidth
                 val solidStop = solidWidth / washWidth

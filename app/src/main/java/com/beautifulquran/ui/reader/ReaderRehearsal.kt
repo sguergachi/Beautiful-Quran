@@ -84,7 +84,6 @@ internal fun ReaderRehearsal(
                 playbackSpeed = 1f,
                 isActiveAyah = false,
                 dimmed = false,
-                obscuredBySelector = false,
                 fontScale = settings.fontScale,
                 showGloss = settings.showWordGloss,
                 showTransliteration = settings.showTransliteration,

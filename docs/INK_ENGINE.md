@@ -642,8 +642,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   retains its directional wash.
 - Every **highlight** duration, alpha and easing still comes from
   `InkEngine.tuning` — no literal ink-tuning values remain. Motion outside the
-  word highlight stays local (for example the block fade while the ayah-selector
-  rail obscures the page); those values are not `Tuning`'s job.
+  word highlight stays local (for example the block fade while a verse is being
+  annotated); those values are not `Tuning`'s job.
 - **Draw primitives stayed in `ui/theme/Fade.kt`** per Step 3; the feather and
   the reveal fraction became parameters (`letterFadeIn` / `shapedWordBloom` take
   `feather`; `letterFadeIn` and `ShapedWordBloom.ColorReveal` take

@@ -3473,10 +3473,7 @@ fun ReaderScreen(
                                     recessingAyahs && !policyActive
                                 },
                                 // Keep the page readable the moment a jump
-                                // commits — the decelerating scroll is the cue,
-                                // and a 7 % fade would hide it.
-                                obscuredBySelector =
-                                    ayahSelectorExpanded && requestedJumpAyah == 0,
+                                // commits — the decelerating scroll is the cue.
                                 fontScale = settings.fontScale,
                                 showGloss = settings.showWordGloss,
                                 showTransliteration = settings.showTransliteration,
