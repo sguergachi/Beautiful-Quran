@@ -340,17 +340,16 @@ export function matchWordSearch(
   if (!state || maxHits <= 0) return []
   scanLexical(state, 0, index.length, false, lexicalCaches())
   scanAyahText(state, false)
-  scanConcepts(state, concepts, false)
+  scanConceptsForQuery(state, concepts, false)
   if (state.ranked.size < 3) {
-    const key = thesaurusLookupKey(state.parsed)
-    const related = key ? (thesaurus.get(key) ?? []) : []
+    const related = relatedForQuery(state, thesaurus)
     scanRelatedWords(state, related, 0, index.length, new Map())
     scanRelatedAyahs(state, related)
   }
   if (state.ranked.size === 0) {
     scanLexical(state, 0, index.length, true, lexicalCaches())
     scanAyahText(state, true)
-    scanConcepts(state, concepts, true)
+    scanConceptsForQuery(state, concepts, true)
   }
   scanRoots(state, 0, index.length)
   return finishRanking(state, maxHits)
@@ -376,6 +375,8 @@ interface RankingState {
   firstIndex: Map<number, number>
   matchedRoots: Set<string>
   sources: WordSearchSources
+  seedGlosses: Set<string>
+  seedTranslations: Set<string>
 }
 
 interface LexicalCaches {
@@ -406,7 +407,11 @@ function createRanking(
     ranked: new Map(),
     firstIndex: new Map(),
     matchedRoots: new Set(),
-    sources,
+    // An Arabic query searches the Arabic text itself, whatever English
+    // surface the reader shows; its literal matches bridge semantically.
+    sources: arabic ? { ...sources, arabic: true } : sources,
+    seedGlosses: new Set(),
+    seedTranslations: new Set(),
   }
 }
 
@@ -463,9 +468,17 @@ function scanLexical(
   }
   for (let i = from; i < to; i++) {
     const entry = state.index[i]!
-    const arabic = state.sources.arabic && state.arabic
+    const arabicRaw = state.sources.arabic && state.arabic
       ? cached(entry.arabicNorm, arabicQuery, caches.arabic)
       : null
+    // Arabic words carry clitics (ال، و، ب، ل) the typist omits.
+    const arabic = arabicRaw != null && arabicRaw <= 0 && entry.arabicNorm.includes(state.arabic)
+      ? 2_000
+      : arabicRaw
+    if (arabic != null && arabic > 0) {
+      state.seedGlosses.add(entry.translationLower)
+      state.seedTranslations.add(entry.ayahTranslation)
+    }
     const gloss = state.sources.wordGloss
       ? cached(entry.translationLower, state.latin, caches.gloss)
       : null
@@ -577,10 +590,103 @@ function scanRoots(state: RankingState, from: number, to: number): void {
   }
 }
 
+/** English queries carrying an Arabic word to its semantic tiers. */
+function arabicSeedQueries(state: RankingState): ParsedSearchQuery[] {
+  if (state.seedGlosses.size === 0 && !state.parsed.exactOnly) {
+    const tokens = state.parsed.text
+      .split(/[^\p{L}\p{N}]+/u)
+      .map(normalizeArabicForSearch)
+      .filter(Boolean)
+    if (tokens.length > 1) {
+      for (const entry of state.index) {
+        if (tokens.some((token) => entry.arabicNorm.includes(token))) {
+          state.seedGlosses.add(entry.translationLower)
+          state.seedTranslations.add(entry.ayahTranslation)
+        }
+      }
+    }
+  }
+  const seeds = new Set<string>()
+  for (const gloss of state.seedGlosses) {
+    const trimmed = gloss.trim()
+    if (trimmed.includes(' ')) seeds.add(trimmed)
+    for (const word of trimmed.split(/[^\p{L}\p{N}]+/u)) {
+      if (word.length >= 3 && !HIGHLIGHT_FILLERS.has(word.toLowerCase())) seeds.add(word)
+    }
+  }
+  if (seeds.size === 0) {
+    // No word gloss yet (bundled DB withholds it until sync): bridge
+    // through the matched ayahs' bundled verse translations, keeping only
+    // words repeated across them and rare in the whole Quran.
+    const counts = new Map<string, number>()
+    for (const translation of state.seedTranslations) {
+      const words = new Set(
+        translation.toLowerCase().split(/[^\p{L}\p{N}]+/u)
+          .filter((word) => word.length >= 3 && !HIGHLIGHT_FILLERS.has(word)),
+      )
+      for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
+    }
+    // The meaning word repeats in most matched verses; subjects
+    // mentioned once or twice, and Quran-common words, do not seed.
+    const candidates = [...counts.keys()]
+      .filter((word) => (counts.get(word) ?? 0) * 2 >= state.seedTranslations.size)
+    if (candidates.length === 0) return []
+    const translations = [
+      ...new Set(
+        [...state.firstIndex.values()].map((at) => state.index[at]!.ayahTranslation.toLowerCase()),
+      ),
+    ]
+    return candidates
+      .map((word) => ({
+        word,
+        df: translations.filter((text) => text.includes(word)).length,
+      }))
+      .filter(({ df }) => df >= 1 && df <= 200)
+      .sort((a, b) => a.df - b.df)
+      .slice(0, 4)
+      .map(({ word }) => ({ text: word, exactOnly: false }))
+  }
+  return [...seeds].slice(0, 12).map((text) => ({ text, exactOnly: false }))
+}
+
+/** Concept tier for either query language; Arabic reaches it via seeds. */
+function scanConceptsForQuery(
+  state: RankingState,
+  concepts: SearchConcept[],
+  allowFuzzy: boolean,
+): void {
+  if (state.arabic) {
+    if (!state.parsed.exactOnly) {
+      scanConcepts(state, concepts, false, arabicSeedQueries(state))
+    }
+  } else {
+    scanConcepts(state, concepts, allowFuzzy)
+  }
+}
+
+/** Related terms for either query language; Arabic reaches them via seeds. */
+function relatedForQuery(
+  state: RankingState,
+  thesaurus: Map<string, RelatedSearchTerm[]>,
+): RelatedSearchTerm[] {
+  if (state.parsed.exactOnly) return []
+  if (state.arabic) {
+    return [...new Map(
+      arabicSeedQueries(state)
+        .flatMap((seed) => seed.text.split(' ').filter((word) => word.length >= 3))
+        .flatMap((word) => thesaurus.get(word) ?? [])
+        .map((term) => [term.text.toLowerCase(), term]),
+    ).values()]
+  }
+  const key = thesaurusLookupKey(state.parsed)
+  return key ? (thesaurus.get(key) ?? []) : []
+}
+
 function scanConcepts(
   state: RankingState,
   concepts: SearchConcept[],
   allowFuzzy: boolean,
+  seedQueries?: ParsedSearchQuery[],
 ): void {
   if (state.parsed.exactOnly) return
   const semantic = new Map<
@@ -588,18 +694,32 @@ function scanConcepts(
     { best: number; bonus: number; label: string; correction: string | null; terms: string[] }
   >()
   for (const concept of concepts) {
-    const score = conceptRelevance(concept, state.parsed, allowFuzzy)
+    const score = seedQueries
+      ? seedQueries.reduce(
+          (best, seed) => Math.max(best, conceptRelevance(concept, seed, false)),
+          0,
+        )
+      : conceptRelevance(concept, state.parsed, allowFuzzy)
     if (score <= 0) continue
-    const correction = allowFuzzy
+    const correction = seedQueries ? null : allowFuzzy
       ? [concept.name, ...concept.primaryTerms, ...concept.secondaryTerms]
           .map((term) => fuzzyWordMatch(term.toLowerCase(), state.parsed.text.toLowerCase()))
           .find((term) => term != null) ?? null
       : null
     const terms = conceptHighlightTerms(concept)
-    const evidenceQuery = { text: correction ?? state.parsed.text, exactOnly: false }
+    const evidenceQueries = seedQueries ?? [
+      { text: correction ?? state.parsed.text, exactOnly: false },
+    ]
     for (const key of concept.ayahKeys) {
       const indexAt = state.firstIndex.get(key)
-      const hasVisibleEvidence = indexAt != null && Math.max(
+      const hasVisibleEvidence = indexAt != null && evidenceQueries.some((evidenceQuery) => Math.max(
+        state.sources.arabic && state.arabic
+          ? searchTextRelevance(
+              normalizeArabicForSearch(state.index[indexAt]!.ayahText),
+              { ...state.parsed, text: state.arabic },
+              false,
+            )
+          : 0,
         state.sources.verseTranslation
           ? searchTextRelevance(state.index[indexAt]!.ayahTranslation, evidenceQuery, false)
           : 0,
@@ -609,7 +729,7 @@ function scanConcepts(
         state.sources.transliteration
           ? searchTextRelevance(sameAyahTransliterationLine(state.index, indexAt), evidenceQuery, false)
           : 0,
-      ) > 0
+      ) > 0)
       const groundedScore = score + (hasVisibleEvidence ? VISIBLE_CONCEPT_EVIDENCE_BONUS : 0)
       const current = semantic.get(key)
       semantic.set(
@@ -880,6 +1000,11 @@ function toHitWithDisplayTranslation(
     candidates.push({ text: sameAyahTransliterationLine(index, at), source: 'transliteration' })
   }
   if (sources.arabic) candidates.push({ text: entry.ayahText, source: 'arabic' })
+  // An Arabic query's snippet is its Arabic ayah even for semantic hits.
+  const arabicDisplay = normalizeArabicForSearch(query)
+    ? candidates.find(({ source }) => source === 'arabic')
+    : undefined
+  if (arabicDisplay) return { ...base, displayText: arabicDisplay.text, displaySource: 'arabic' }
   const display = candidates.find(({ text, source }) =>
     highlightNeedles(
       text,
@@ -921,15 +1046,24 @@ function visibleSearchTargetIndices(
     .map(normalizeArabicForSearch)
     .filter(Boolean)
   if (arabicTerms.length) {
-    return Array.from({ length: hi - lo + 1 }, (_, offset) => lo + offset)
+    const arabicTargets = Array.from({ length: hi - lo + 1 }, (_, offset) => lo + offset)
       .filter((i) => arabicTerms.some((term) => index[i]!.arabicNorm.includes(term)))
+    // Semantic ayahs may lack the typed word: ground them by gloss below.
+    if (arabicTargets.length) return arabicTargets
   }
 
   const needles = highlightNeedles(displayText, query, '', semanticLabel, semanticTerms)
   const terms = [...new Set(
-    needles
-      .flatMap((needle) => [needle, ...(needle.match(/[\p{L}\p{N}]+/gu) ?? []),
-        ...(mayExpandContractions(needle) ? contractionWords(needle) : [])])
+    [
+      ...needles.flatMap((needle) => [needle, ...(needle.match(/[\p{L}\p{N}]+/gu) ?? []),
+        ...(mayExpandContractions(needle) ? contractionWords(needle) : [])]),
+      // Arabic display can never show the English semantic terms.
+      ...(arabicTerms.length
+        ? [...semanticTerms, semanticLabel].flatMap(
+            (text) => text.match(/[\p{L}\p{N}]+/gu) ?? [],
+          )
+        : []),
+    ]
       .filter((term) => term.length >= 3 && !HIGHLIGHT_FILLERS.has(term.toLowerCase()))
       .map((term) => term.toLowerCase()),
   )]
@@ -1107,10 +1241,9 @@ export async function matchWordSearchAsync(
   const exactCaches = lexicalCaches()
   if (!(await scanChunks((from, to) => scanLexical(state, from, to, false, exactCaches)))) return []
   scanAyahText(state, false)
-  scanConcepts(state, concepts, false)
+  scanConceptsForQuery(state, concepts, false)
   if (state.ranked.size < 3) {
-    const key = thesaurusLookupKey(state.parsed)
-    const related = key ? (thesaurus.get(key) ?? []) : []
+    const related = relatedForQuery(state, thesaurus)
     const relatedCache = new Map<string, ReturnType<typeof bestRelated>>()
     if (!(await scanChunks((from, to) => scanRelatedWords(state, related, from, to, relatedCache)))) {
       return []
@@ -1121,7 +1254,7 @@ export async function matchWordSearchAsync(
     const fuzzyCaches = lexicalCaches()
     if (!(await scanChunks((from, to) => scanLexical(state, from, to, true, fuzzyCaches)))) return []
     scanAyahText(state, true)
-    scanConcepts(state, concepts, true)
+    scanConceptsForQuery(state, concepts, true)
   }
   if (state.matchedRoots.size > 0) {
     if (!(await scanChunks((from, to) => scanRoots(state, from, to)))) return []
@@ -1330,6 +1463,23 @@ function highlightNeedleSpecs(
   }
   const parsed = parseSearchQuery(query)
   add(parsed.text, parsed.exactOnly, !parsed.exactOnly)
+  // Typed Arabic has no tashkeel, the page does: gold the surface word.
+  const arabicNeedle = normalizeArabicForSearch(parsed.text)
+  if (arabicNeedle) {
+    const arabicTokens = parsed.text
+      .split(/[^\p{L}\p{N}]+/u)
+      .map(normalizeArabicForSearch)
+      .filter(Boolean)
+    for (const match of haystack.matchAll(/\S+/gu)) {
+      const surface = normalizeArabicForSearch(match[0])
+      if (
+        surface.includes(arabicNeedle) ||
+        arabicTokens.some((token) => surface.includes(token))
+      ) {
+        add(match[0], false)
+      }
+    }
+  }
   if (!parsed.exactOnly) {
     for (const match of contractionRanges(haystack, parsed.text)) add(haystack.slice(match.start, match.end))
   }

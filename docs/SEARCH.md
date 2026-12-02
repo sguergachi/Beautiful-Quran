@@ -6,8 +6,10 @@ signals rather than a general-purpose language model:
 
 1. **Literal text** — whole word or phrase in the English source belonging to
    the selected layout. Scroll searches the timed word-gloss prose; Mushaf
-   searches its flowing English translation. Search results are never Arabic,
-   and the other English source never contributes a hidden result. An exact field match leads an
+   searches its flowing English translation. For English queries the other
+   English source never contributes a hidden result. A query in Arabic
+   searches the Arabic text itself (see "Arabic queries" below) and is shown
+   its Arabic ayah. An exact field match leads an
    embedded phrase, reordered multi-word coverage, and a plain substring.
    Unquoted English contractions also match their expansions in either direction:
    `doesn't love` finds `does not love`, including `(does) not love`. Straight
@@ -139,6 +141,35 @@ Arabic word. Ayah-level phrase and concept hits are resolved back to the word
 gloss behind the visible gold term before navigation, so a preview highlight
 such as `hearts` is also the word that breathes in the reader.
 
+## Arabic queries
+
+A query holding Arabic letters runs the same five tiers over the Arabic
+text, whatever English surface the reader shows:
+
+1. **Literal Arabic** — typed Arabic is stripped of tashkeel and matched
+   against each word's stripped form. The English word-edge rule does not
+   apply: Arabic words carry clitics the typist omits (`الرحيم` finds
+   `ٱلرَّحِيمِ`, and `رحيم` finds it too, ranked below the exact form).
+2. **Gloss bridge to concepts and related terms** — every literally matched
+   word carries its English gloss into the English tiers: the gloss (and
+   each content word in it) is scored against QSAC concept vocabulary, and
+   when fewer than three results exist, its WordNet related terms are
+   scanned the same way an English query scans them. `رحمة` thus reaches
+   `Concept · Divine Mercy` ayahs that never contain the word, grounded in
+   the reader on the Arabic word whose gloss speaks the concept term.
+   Before the QF word gloss has synced, the bundled verse translations of
+   the matched ayahs bridge instead: only words repeated in most of them
+   and rare across the Quran (≤200 ayahs) may seed, so a verse's other
+   subjects never seed concepts.
+3. **QAC roots** — literal Arabic matches seed their root exactly as
+   English gloss matches do (`Same Arabic root`).
+4. **Spelling fallback** — the same one-edit tier, over stripped Arabic.
+
+Quoted Arabic stays literal, like quoted English. Arabic snippets show the
+Arabic ayah with the surface word gold; semantic ayahs with no precise word
+go gold as a whole excerpt and breathe the whole ayah in the reader, as
+English semantic hits do.
+
 ## In-chapter search
 
 Starting recitation dismisses an open chapter search. The keyboard loses focus
@@ -193,6 +224,8 @@ search. Attribution is retained in
 ## Tests
 
 Pure Android and web tests lock quote parsing, phrase ranking, semantic-before-
-spelling tiers, root expansion, concept retrieval, and parity.
+spelling tiers, root expansion, concept retrieval, parity, and the Arabic
+tiers (literal clitic matching, gloss and verse-translation bridges, related
+terms, quoted-literal Arabic, and surface-word snippet gold).
 `SearchConceptRepositoryTest` also checks the committed asset's concept,
 assignment, and complete-ayah counts plus a known vocabulary/ayah witness.

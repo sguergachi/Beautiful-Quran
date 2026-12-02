@@ -191,6 +191,106 @@ describe('matchWordSearch', () => {
     expect(hits.some((h) => h.surahId === 55 && h.position === 1)).toBe(true)
   })
 
+  it('reaches concepts and related terms from an Arabic query through its gloss', () => {
+    const entries = [
+      entry(2, 29, 1, 'رَحْمَةٍ', 'mercy', '', 'رَحْمَةٍ لِلْعَالَمِينَ'),
+      entry(39, 53, 1, 'مَغْفِرَةٌ', 'forgiveness', '', 'مَغْفِرَةٌ وَأَجْرٌ'),
+      entry(9, 26, 1, 'سَكِينَةً', 'tranquility', '', 'سَكِينَةً فِي قُلُوبِهِمْ'),
+      entry(2, 208, 1, 'سِلْمٍ', 'peace', '', 'ادْخُلُوا فِي السِّلْمِ'),
+    ]
+    const concept = {
+      name: 'Divine Mercy',
+      primaryTerms: ['mercy of Allah', 'divine compassion'],
+      secondaryTerms: ['clemency', 'forgiveness'],
+      category: 'Divine Attributes and Signs',
+      domain: 'Aqeedah',
+      ayahKeys: [39_053],
+    }
+    const sources = { arabic: false, wordGloss: true, transliteration: false, verseTranslation: false }
+    const hits = matchWordSearch(entries, 'رحمة', 400, [concept], new Map(), sources)
+    expect(hits.find((h) => h.surahId === 2)).toMatchObject({
+      matchReason: 'Text match', displaySource: 'arabic',
+    })
+    expect(hits.find((h) => h.surahId === 39)).toMatchObject({
+      matchReason: 'Concept · Divine Mercy', displaySource: 'arabic',
+      displayText: 'مَغْفِرَةٌ وَأَجْرٌ', targetPositions: [1],
+    })
+    const related = matchWordSearch(
+      entries, 'سكينة', 400, [],
+      new Map([['tranquility', [{ text: 'peace', distance: 2 }]]]),
+    )
+    expect(related.find((h) => h.surahId === 2 && h.ayahNumber === 208)).toMatchObject({
+      matchReason: 'Related · peace', displaySource: 'arabic', targetPositions: [1],
+    })
+  })
+
+  it('bridges through verse translations when gloss is absent', () => {
+    const entries = [
+      { ...entry(2, 29, 1, 'رَحْمَةٍ', '', '', 'رَحْمَةٍ لِلْعَالَمِينَ'), ayahTranslation: 'a mercy for the worlds and mercy to all' },
+      { ...entry(3, 107, 1, 'رَحْمَةٍ', '', '', 'رَحْمَةٍ لِلْعَالَمِينَ'), ayahTranslation: 'We sent you only as mercy for the worlds' },
+      entry(39, 53, 1, 'مَغْفِرَةٌ', 'forgiveness', '', 'مَغْفِرَةٌ وَأَجْرٌ'),
+    ]
+    const concept = {
+      name: 'Divine Mercy',
+      primaryTerms: ['mercy of Allah', 'divine compassion'],
+      secondaryTerms: ['clemency', 'forgiveness'],
+      category: 'Divine Attributes and Signs',
+      domain: 'Aqeedah',
+      ayahKeys: [39_053],
+    }
+    const hits = matchWordSearch(entries, 'رحمة', 400, [concept])
+    expect(hits.find((h) => h.surahId === 39)?.matchReason).toBe('Concept · Divine Mercy')
+  })
+
+  it('reaches Arabic concepts through the async ranker too', async () => {
+    const entries = [
+      entry(2, 29, 1, 'رَحْمَةٍ', 'mercy', '', 'رَحْمَةٍ لِلْعَالَمِينَ'),
+      entry(39, 53, 1, 'مَغْفِرَةٌ', 'forgiveness', '', 'مَغْفِرَةٌ وَأَجْرٌ'),
+    ]
+    const concept = {
+      name: 'Divine Mercy',
+      primaryTerms: ['mercy of Allah'],
+      secondaryTerms: ['forgiveness'],
+      category: 'Divine Attributes and Signs',
+      domain: 'Aqeedah',
+      ayahKeys: [39_053],
+    }
+    const hits = await matchWordSearchAsync(entries, 'رحمة', 400, () => false, [concept])
+    expect(hits.find((h) => h.surahId === 39)?.matchReason).toBe('Concept · Divine Mercy')
+  })
+
+  it('seeds same-root words from Arabic and keeps quoted Arabic literal', () => {
+    const entries = [
+      { ...entry(1, 1, 4, 'ٱلرَّحِيمِ', 'the Most Merciful'), root: 'رحم' },
+      { ...entry(2, 29, 1, 'رَحْمَةٍ', 'mercy'), root: 'رحم' },
+      { ...entry(39, 53, 1, 'مَغْفِرَةٌ', 'forgiveness'), root: 'غفر' },
+    ]
+    const concept = {
+      name: 'Divine Mercy',
+      primaryTerms: ['merciful', 'mercy of Allah'],
+      secondaryTerms: ['forgiveness'],
+      category: 'Divine Attributes and Signs',
+      domain: 'Aqeedah',
+      ayahKeys: [39_053],
+    }
+    const hits = matchWordSearch(entries, 'رحيم', 400, [concept])
+    expect(hits.find((h) => h.surahId === 2)?.matchReason).toBe('Same Arabic root')
+    expect(hits.some((h) => h.surahId === 39 && h.matchReason === 'Concept · Divine Mercy')).toBe(true)
+    const quoted = matchWordSearch(entries, '"رحيم"', 400, [concept])
+    expect(quoted.map((h) => h.surahId)).toEqual([1])
+    expect(quoted.every((h) => h.matchReason === 'Text match')).toBe(true)
+  })
+
+  it('golds the Arabic surface word in the snippet', () => {
+    const hit = matchWordSearch(index, 'الرحمن').find((h) => h.surahId === 1)!
+    expect(hit.displaySource).toBe('arabic')
+    expect(
+      searchHitHighlightSpans(hit, 'الرحمن')
+        .filter((s) => s.highlighted)
+        .map((s) => normalizeArabicForSearch(s.text)),
+    ).toEqual(['الرحمن'])
+  })
+
   it('falls back to fuzzy matches for one edit and a transposition', () => {
     const corrected = matchWordSearch(index, 'mercifl')
     expect(corrected.map((h) => [h.surahId, h.position])).toEqual([
