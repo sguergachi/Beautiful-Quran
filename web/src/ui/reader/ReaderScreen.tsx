@@ -304,8 +304,6 @@ export function ReaderScreen({
   const initialFocusSettled = !mushaf && settledOpenRevision === state.readerOpenRevision
   const [ayahRailTipOpen, setAyahRailTipOpen] = useState(false)
   const [ayahRailTipCenterY, setAyahRailTipCenterY] = useState(Number.NaN)
-  /** Open ayah wheel: the page's verses fade back (Android obscuredBySelector). */
-  const [railOpen, setRailOpen] = useState(false)
   const [bookmarkTipOpen, setBookmarkTipOpen] = useState(false)
   const [bookmarkTipRendered, setBookmarkTipRendered] = useState(false)
   const [bookmarkTipAyah, setBookmarkTipAyah] = useState(0)
@@ -1396,7 +1394,6 @@ export function ReaderScreen({
       receded={receded || editingNote != null}
       onJump={jumpToAyah}
       onExpandedChange={(expanded) => {
-        setRailOpen(expanded)
         if (expanded && ayahRailTipOpenRef.current) dismissAyahRailTip()
       }}
       onCollapsedCenterY={setAyahRailTipCenterY}
@@ -1681,7 +1678,6 @@ export function ReaderScreen({
               className="scroll"
               ref={scrollRef}
               data-reciting={recessingAyahs || undefined}
-              data-rail-open={(railOpen && !mushaf) || undefined}
               data-stream-wait={streamWait || undefined}
               data-search-flash={flashTarget != null || undefined}
               data-search-focus-active={flashTarget?.focusActive || undefined}

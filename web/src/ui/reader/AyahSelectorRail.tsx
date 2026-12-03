@@ -63,7 +63,7 @@ const SELECTED_NUMBER_PX = 15
 const MARK_PX = 10.5
 /** Clean-paper wash under the open wheel: solid, then a smoothstep feather. */
 const WASH_SOLID_PX = 125
-const WASH_PX = 300
+const WASH_PX = 170
 const WASH_STEPS = 10
 const WASH_MS = 240
 /** Pointer travel before a collapsed-stack press counts as a drag. */
@@ -146,8 +146,8 @@ type ReleaseRun = { cancelled: boolean; raf: number; controls: AnimationPlayback
  * Collapsed: a symbolic dash stack flush with the edge (green = reading
  * place, ruby = bookmark). A tap opens the wheel; a vertical drag opens and
  * scrubs it in one gesture. The open wheel carries every verse number plus
- * the page / ۞ / JUZ / ۩ marks over a clean-paper wash, and the page's verses
- * fade back. On release the wheel coasts, settles onto a verse, and a gold
+ * the page / ۞ / JUZ / ۩ marks over a clean-paper wash; the page itself never
+ * fades. On release the wheel coasts, settles onto a verse, and a gold
  * underline drains for 1.5s before the jump commits; touching the wheel
  * again hands it back. Tapping anywhere else commits at once.
  *

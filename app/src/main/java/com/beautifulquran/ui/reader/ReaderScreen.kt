@@ -3472,8 +3472,6 @@ fun ReaderScreen(
                                 } else {
                                     recessingAyahs && !policyActive
                                 },
-                                // Keep the page readable the moment a jump
-                                // commits — the decelerating scroll is the cue.
                                 fontScale = settings.fontScale,
                                 showGloss = settings.showWordGloss,
                                 showTransliteration = settings.showTransliteration,
