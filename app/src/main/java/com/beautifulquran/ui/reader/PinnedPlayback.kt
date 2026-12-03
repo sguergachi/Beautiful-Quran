@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.home.ReturnToAyahPill
 import com.beautifulquran.ui.theme.QuietButton
@@ -96,6 +97,9 @@ internal fun PinnedChapterPlayback(
     onCover: Boolean,
     onHeight: (Dp) -> Unit,
     modifier: Modifier = Modifier,
+    reciterPicks: ReciterQuickPicks? = null,
+    onSelectReciter: (Reciter) -> Unit = {},
+    onViewAllReciters: () -> Unit = {},
 ) {
     val state = host.player ?: return
     val density = LocalDensity.current
@@ -121,10 +125,7 @@ internal fun PinnedChapterPlayback(
     Box(
         modifier
             .fillMaxWidth()
-            .graphicsLayer { translationY = size.height * closeProgress.value }
-            .onGloballyPositioned { coords ->
-                onHeight(with(density) { coords.size.height.toDp() })
-            },
+            .graphicsLayer { translationY = size.height * closeProgress.value },
     ) {
         PlayerBar(
             state = state,
@@ -143,6 +144,14 @@ internal fun PinnedChapterPlayback(
             inkLabOpen = host.inkLabOpen,
             onInkLabClick = { host.inkLabOpen = !host.inkLabOpen },
             includeNavigationPadding = true,
+            reciterPicks = reciterPicks,
+            onSelectReciter = onSelectReciter,
+            onViewAllReciters = onViewAllReciters,
+            // The reader clears the bar's body only: the raised reciter
+            // picker lies over the verses rather than reflowing them.
+            bodyModifier = Modifier.onGloballyPositioned { coords ->
+                onHeight(with(density) { coords.size.height.toDp() })
+            },
             edgePad = edgePad,
             edgeChrome = {
                 AnimatedVisibility(

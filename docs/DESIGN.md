@@ -868,9 +868,18 @@ button, previous/next are 24 dp, repeat is 22 dp, and speed is 15 sp. The
 line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
 340 dp screen width so they clear Chapters and Settings at the edges.
 
-The reciter name carries a small disclosure chevron: Scroll and Mushaf share
-the same quiet button leading to reciter settings. Scroll places it above the
-transport; Mushaf places it below, keeping Play close to the leaf's hairline.
+The reciter name carries a small disclosure chevron. On Scroll's pinned bar
+(reader and cover) the chevron points up: tapping the name raises the bar's
+paper over the verses, at most half the screen tall, with the favourite voices
+as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
+the Reciters leaf). While open, the name reads **Close** and the arrow turns to
+point down; tapping it, Back, or choosing a voice folds the bar again (a choice
+holds ~260 ms so the nuqta is seen to move). The rise is a 340 ms ease with a
+24 dp dissolve at its top edge, so the page fades into the bar rather than
+being cut. The reading column keeps clearing only the bar's body, so the verses
+never reflow under the opening picker; longer favourite lists scroll inside it.
+Mushaf keeps the quiet button leading to reciter settings, placed below the
+transport so Play stays close to the leaf's hairline.
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the
 bar grows only by the panel's measured height, and the reading column clears

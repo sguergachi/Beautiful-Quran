@@ -100,6 +100,7 @@ import com.beautifulquran.ui.reader.BackToOriginPill
 import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.ui.reader.PinnedChapterPlayback
 import com.beautifulquran.ui.reader.PinnedPlaybackHost
+import com.beautifulquran.ui.reader.reciterQuickPicks
 import com.beautifulquran.ui.reader.ReaderPlaybackSnapshot
 import com.beautifulquran.ui.reader.ReaderRehearsal
 import com.beautifulquran.ui.reader.ReaderRehearsalState
@@ -732,6 +733,11 @@ private fun PaperStackApp(
         }
     }
     var pinnedPlaybackHeight by remember { mutableStateOf(0.dp) }
+    val reciterCatalog by settingsViewModel.reciters.collectAsStateWithLifecycle()
+    val reciterPicks = remember(reciterCatalog, settings.favoriteReciterIds, settings.reciterId) {
+        reciterQuickPicks(reciterCatalog, settings.favoriteReciterIds, settings.reciterId)
+            .takeIf { reciterCatalog.isNotEmpty() }
+    }
     // Booleans, not the live page: the bar must not recompose on every
     // frame of the turn. It only changes when it appears, or when the
     // cover pill and close take their place. The scrolling bar has no
@@ -1589,6 +1595,13 @@ private fun PaperStackApp(
                 host = pinnedPlayback,
                 onCover = playbackOnCover,
                 onHeight = { pinnedPlaybackHeight = it },
+                reciterPicks = reciterPicks,
+                onSelectReciter = settingsViewModel::selectReciter,
+                // The same Reciters leaf main Settings' "Show all" turns to.
+                onViewAllReciters = {
+                    settingsDetail = SettingsDetail.RECITERS
+                    animateTo(settingsLayer + 1)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(pinnedChapterBarZIndex(pinnedPlayback.coverSession))

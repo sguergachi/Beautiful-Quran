@@ -1,9 +1,17 @@
 package com.beautifulquran.ui.reader
 
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -13,45 +21,63 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
+import com.beautifulquran.ui.settings.ReciterChoiceRow
+import com.beautifulquran.ui.settings.ShowAllRecitersLink
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.typeScale
 
@@ -113,139 +139,200 @@ fun PlayerBar(
      * still meets the screen edge.
      */
     includeNavigationPadding: Boolean = true,
+    /**
+     * Favourite voices for the reciter button. When set, the button raises
+     * them above the bar instead of calling [onReciterClick].
+     */
+    reciterPicks: ReciterQuickPicks? = null,
+    onSelectReciter: (Reciter) -> Unit = {},
+    onViewAllReciters: () -> Unit = {},
+    /**
+     * The bar's own paper: reciter row and transport, without the raised
+     * picker. Callers that clear the bar measure this, so opening the picker
+     * lays it over the page instead of reflowing the verses every frame.
+     */
+    bodyModifier: Modifier = Modifier,
 ) {
     val compact = LocalConfiguration.current.screenWidthDp < 340
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (includeNavigationPadding) Modifier.navigationBarsPadding() else Modifier,
-                ),
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val pickerAvailable = reciterPicks != null && enabled && state.error == null && !inkLabOpen
+    // The band the button lives in is taken (an error, the Ink Lab) or the
+    // bar stopped taking taps: fold the picker away rather than hide it open.
+    LaunchedEffect(pickerAvailable) { if (!pickerAvailable) pickerOpen = false }
+    val pickerShown = pickerOpen && pickerAvailable
+    BackHandler(enabled = pickerShown) { pickerOpen = false }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = pickerShown,
+            enter = expandVertically(
+                animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Bottom,
+            ) + fadeIn(tween(ReciterPickerOpenMs - 80, delayMillis = 80)),
+            exit = shrinkVertically(
+                animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Bottom,
+            ) + fadeOut(tween(ReciterPickerCloseMs - 60)),
         ) {
-            Box(Modifier.fillMaxWidth()) {
-                if (inkLabOpen && state.error == null) {
-                    InkLabPanel(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad),
-                    )
-                } else {
-                    val centeredInset = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp)
-                    ReciterNameButton(
-                        name = reciterName,
-                        notice = state.error,
-                        onDismissNotice = onDismissError,
-                        noticeDismissAtStart = edgePad > 0.dp,
-                        onClick = onReciterClick,
-                        enabled = enabled,
-                        disclosure = true,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = if (state.error != null) 0.dp else centeredInset)
-                            .graphicsLayer { cachedAlpha(if (state.error != null) 1f else chromeAlpha()) },
-                    )
-                }
-                if (inkLabAvailable && state.error == null) {
-                    InkLabToggleButton(
-                        expanded = inkLabOpen,
-                        onClick = onInkLabClick,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer { cachedAlpha(chromeAlpha()) },
-                    )
-                }
-                edgeChrome()
+            if (reciterPicks != null) {
+                ReciterQuickPicker(
+                    picks = reciterPicks,
+                    maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp),
+                    onSelect = { reciter ->
+                        onSelectReciter(reciter)
+                        // Let the nuqta move to the new voice before the list folds.
+                        scope.launch {
+                            delay(ReciterPickerSettleMs)
+                            pickerOpen = false
+                        }
+                    },
+                    onViewAll = {
+                        pickerOpen = false
+                        onViewAllReciters()
+                    },
+                )
             }
-            belowReciter()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(
-                    if (compact) 4.dp else 12.dp,
-                    Alignment.CenterHorizontally,
-                ),
+        }
+        Surface(color = MaterialTheme.colorScheme.background, modifier = bodyModifier) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .padding(
-                        start = if (compact) 8.dp else 12.dp,
-                        end = if (compact) 8.dp else 12.dp,
-                        bottom = 4.dp,
+                    .then(
+                        if (includeNavigationPadding) Modifier.navigationBarsPadding() else Modifier,
                     ),
             ) {
-                val repeatActive = state.repeatActive
-                val speedActive = state.speedActive
-                QuietButton(
-                    onClick = onRepeatClick,
-                    enabled = enabled,
+                Box(Modifier.fillMaxWidth()) {
+                    if (inkLabOpen && state.error == null) {
+                        InkLabPanel(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad),
+                        )
+                    } else {
+                        val centeredInset = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp)
+                        ReciterNameButton(
+                            name = reciterName,
+                            notice = state.error,
+                            onDismissNotice = onDismissError,
+                            noticeDismissAtStart = edgePad > 0.dp,
+                            onClick = if (reciterPicks != null) {
+                                { pickerOpen = !pickerOpen }
+                            } else {
+                                onReciterClick
+                            },
+                            enabled = enabled,
+                            disclosure = true,
+                            expanded = if (reciterPicks != null) pickerShown else null,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = if (state.error != null) 0.dp else centeredInset)
+                                // An open picker's Close never recedes with the chrome.
+                                .graphicsLayer {
+                                    cachedAlpha(if (state.error != null || pickerShown) 1f else chromeAlpha())
+                                },
+                        )
+                    }
+                    if (inkLabAvailable && state.error == null) {
+                        InkLabToggleButton(
+                            expanded = inkLabOpen,
+                            onClick = onInkLabClick,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .graphicsLayer { cachedAlpha(chromeAlpha()) },
+                        )
+                    }
+                    edgeChrome()
+                }
+                belowReciter()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(
+                        if (compact) 4.dp else 12.dp,
+                        Alignment.CenterHorizontally,
+                    ),
                     modifier = Modifier
-                        .size(48.dp)
-                        .graphicsLayer { cachedAlpha(if (repeatActive) 1f else chromeAlpha()) },
-                ) {
-                    Icon(
-                        imageVector = state.repeatIcon,
-                        contentDescription = "Repeat",
-                        tint = if (repeatActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            QuranTheme.ink.furniture
-                        },
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                QuietButton(
-                    onClick = onFastBackward,
-                    enabled = enabled && isThisSurahLoaded,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.FastRewind,
-                        contentDescription = "Fast backward",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                QuietButton(
-                    onClick = onPlayPause,
-                    enabled = enabled,
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    PlayPauseGlyph(
-                        playing = state.isPlaying && isThisSurahLoaded,
-                        buffering = state.isBuffering && isThisSurahLoaded,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                QuietButton(
-                    onClick = onFastForward,
-                    enabled = enabled && isThisSurahLoaded,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.FastForward,
-                        contentDescription = "Fast forward",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                QuietButton(
-                    onClick = onSpeed,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .graphicsLayer { cachedAlpha(if (speedActive) 1f else chromeAlpha()) },
-                ) {
-                    Text(
-                        text = state.speedLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = typeScale(15.sp),
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (compact) 8.dp else 12.dp,
+                            end = if (compact) 8.dp else 12.dp,
+                            bottom = 4.dp,
                         ),
-                        color = if (speedActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            QuranTheme.ink.furniture
-                        },
-                    )
+                ) {
+                    val repeatActive = state.repeatActive
+                    val speedActive = state.speedActive
+                    QuietButton(
+                        onClick = onRepeatClick,
+                        enabled = enabled,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .graphicsLayer { cachedAlpha(if (repeatActive) 1f else chromeAlpha()) },
+                    ) {
+                        Icon(
+                            imageVector = state.repeatIcon,
+                            contentDescription = "Repeat",
+                            tint = if (repeatActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                QuranTheme.ink.furniture
+                            },
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    QuietButton(
+                        onClick = onFastBackward,
+                        enabled = enabled && isThisSurahLoaded,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.FastRewind,
+                            contentDescription = "Fast backward",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    QuietButton(
+                        onClick = onPlayPause,
+                        enabled = enabled,
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        PlayPauseGlyph(
+                            playing = state.isPlaying && isThisSurahLoaded,
+                            buffering = state.isBuffering && isThisSurahLoaded,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    QuietButton(
+                        onClick = onFastForward,
+                        enabled = enabled && isThisSurahLoaded,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.FastForward,
+                            contentDescription = "Fast forward",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    QuietButton(
+                        onClick = onSpeed,
+                        enabled = enabled,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .graphicsLayer { cachedAlpha(if (speedActive) 1f else chromeAlpha()) },
+                    ) {
+                        Text(
+                            text = state.speedLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = typeScale(15.sp),
+                            ),
+                            color = if (speedActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                QuranTheme.ink.furniture
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -269,9 +356,10 @@ internal fun InkLabToggleButton(
 }
 
 /**
- * Opens reciter settings. The press wash hugs the name and, when [disclosure]
- * is set, the chevron. The hit target stays 48dp. The name stays on the page
- * center; the chevron hangs to its right.
+ * Opens reciter settings, or — when [expanded] is set — raises and folds the
+ * bar's favourite reciters. The press wash hugs the name and, when
+ * [disclosure] is set, the chevron. The hit target stays 48dp. The name stays
+ * on the page center; the chevron hangs to its right.
  *
  * A playback [notice] takes the name's place until dismissed or recovered,
  * using the same band so it never shifts the page.
@@ -287,6 +375,12 @@ internal fun ReciterNameButton(
     onDismissNotice: () -> Unit = {},
     /** Cover bars keep error dismissal opposite their session Close control. */
     noticeDismissAtStart: Boolean = false,
+    /**
+     * Non-null when the button raises a picker above it: the chevron points
+     * up toward it, and while it is open the name reads "Close" over a
+     * chevron pointing back down.
+     */
+    expanded: Boolean? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -302,7 +396,16 @@ internal fun ReciterNameButton(
                 role = Role.Button,
                 interactionSource = interactions,
                 onClick = onClick,
-            ) else Modifier),
+            ) else Modifier)
+            .then(
+                if (expanded != null) {
+                    Modifier.semantics {
+                        stateDescription = if (expanded) "Favourite reciters shown" else "Choose reciter"
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         AnimatedContent(
             targetState = notice,
@@ -335,14 +438,52 @@ internal fun ReciterNameButton(
                     }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = QuranTheme.ink.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (disclosure) {
+                if (expanded == null) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = QuranTheme.ink.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    // Name and Close cross in place; the band's width eases
+                    // between them so the chevron glides rather than jumps.
+                    AnimatedContent(
+                        targetState = if (expanded) "Close" else name,
+                        contentAlignment = Alignment.Center,
+                        transitionSpec = {
+                            fadeIn(tween(180, delayMillis = 60)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "reciterPickerLabel",
+                    ) { label ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = QuranTheme.ink.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (expanded != null) {
+                    // One arrow that turns over, in step with the picker.
+                    val turn by animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+                        label = "reciterPickerArrow",
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = null,
+                        tint = QuranTheme.ink.furniture,
+                        modifier = Modifier
+                            .padding(start = ReciterChevronGap)
+                            .size(ReciterChevronSize)
+                            .offset(y = (-1).dp)
+                            .graphicsLayer { rotationZ = turn },
+                    )
+                } else if (disclosure) {
                     DisclosureChevron(
                         expanded = false,
                         // A pixel above the name's optical centre; the arrow's
@@ -411,6 +552,56 @@ internal fun PlaybackErrorNotice(
                 tint = QuranTheme.ink.muted,
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+/** Fade from the page into the picker's paper: the bar rises, it does not cut. */
+private val ReciterPickerDissolve = 24.dp
+
+/**
+ * Favourite voices raised above the player bar, on the bar's own paper: the
+ * same nuqta rows as main Settings, then the link to the whole catalog.
+ * Capped by [maxHeight]; longer lists scroll inside it.
+ */
+@Composable
+private fun ReciterQuickPicker(
+    picks: ReciterQuickPicks,
+    maxHeight: Dp,
+    onSelect: (Reciter) -> Unit,
+    onViewAll: () -> Unit,
+) {
+    val paper = MaterialTheme.colorScheme.background
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(ReciterPickerDissolve)
+                .background(Brush.verticalGradient(oneSpace(listOf(paper.copy(alpha = 0f), paper)))),
+        )
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(paper),
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight - ReciterPickerDissolve)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp),
+            ) {
+                picks.favorites.forEach { reciter ->
+                    ReciterChoiceRow(
+                        reciter = reciter,
+                        selected = reciter.id == picks.selectedId,
+                        onSelect = { onSelect(reciter) },
+                    )
+                }
+                ShowAllRecitersLink(total = picks.total, onClick = onViewAll)
+            }
         }
     }
 }
