@@ -436,6 +436,16 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
+        label = "120 Hz ink",
+        checked = settings.highFrameRateInk,
+        onChange = { enabled -> viewModel.settings.update { it.copy(highFrameRateInk = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On asks the panel for its top rate while the scrolling reader follows the voice. Off asks for the normal rate, so the overlay shows the difference.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
         label = "Contextual feature guides",
         checked = settings.educationGuidesEnabled,
         onChange = { enabled ->

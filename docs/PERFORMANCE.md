@@ -907,6 +907,13 @@ text, redrawn twice a second, shows as a couple of fps). The maths is
 `domain/FrameRateMeter.kt`; the overlay is `ui/dev/FpsOverlay.kt`. Use it
 before and after any change claimed to improve smoothness.
 
+Beside it, **120 Hz ink** (same section, default on) governs the scrolling
+reader's refresh-rate vote while the voice is followed: on asks for the
+panel's top rate (`FrameRateCategory.High`), off asks explicitly for the
+normal rate. Off is a vote, not an absence: with no vote an adaptive panel may
+hold 120 Hz anyway, which made the A/B show nothing. Outside developer mode
+the high vote is always cast.
+
 ## Deliberate trade-offs
 
 - **The 33 ms poll** instead of frame-callback syncing: audio position is
