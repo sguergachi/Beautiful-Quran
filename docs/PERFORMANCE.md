@@ -894,12 +894,14 @@ and must pick Scroll vs Mushaf explicitly. See [Profiling](PROFILING.md).
 ### 10. The developer frame-rate overlay
 
 Settings → Developer → **Frame rate overlay** (developer mode only) draws two
-lines in the top corner of every screen: `118 fps · 120 Hz` and
+lines in the top corner of every screen: `118 fps · mode 120 Hz` and
 `worst 9.3 ms · late 2`. It listens to the platform's per-frame metrics for
 the window (`Window.OnFrameMetricsAvailableListener`, on its own thread), so
 the figure is frames the app **presented** in the last second, not a timer's
-guess: a display holding the app at 60 Hz reads 60, and a frame that took
-longer than one refresh interval counts as late. The listener is passive, it
+guess: a display holding the app at 60 Hz reads 60. `mode` is the display
+mode's rate, which an adaptive panel may run below; a frame counts as late
+when it took longer than the shortest vsync spacing seen in the window (the
+rate actually being shown), so a 60 Hz tier is not called late against 120. The listener is passive, it
 never requests a frame, so a still screen reads near 0 (the overlay's own
 text, redrawn twice a second, shows as a couple of fps). The maths is
 `domain/FrameRateMeter.kt`; the overlay is `ui/dev/FpsOverlay.kt`. Use it
