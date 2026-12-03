@@ -891,6 +891,20 @@ user journeys on stable hardware. Reader interaction journeys (long-ayah
 recitation, mushaf page turn, distant dial jump, cold search) live there too
 and must pick Scroll vs Mushaf explicitly. See [Profiling](PROFILING.md).
 
+### 10. The developer frame-rate overlay
+
+Settings → Developer → **Frame rate overlay** (developer mode only) draws two
+lines in the top corner of every screen: `118 fps · 120 Hz` and
+`worst 9.3 ms · late 2`. It listens to the platform's per-frame metrics for
+the window (`Window.OnFrameMetricsAvailableListener`, on its own thread), so
+the figure is frames the app **presented** in the last second, not a timer's
+guess: a display holding the app at 60 Hz reads 60, and a frame that took
+longer than one refresh interval counts as late. The listener is passive, it
+never requests a frame, so a still screen reads near 0 (the overlay's own
+text, redrawn twice a second, shows as a couple of fps). The maths is
+`domain/FrameRateMeter.kt`; the overlay is `ui/dev/FpsOverlay.kt`. Use it
+before and after any change claimed to improve smoothness.
+
 ## Deliberate trade-offs
 
 - **The 33 ms poll** instead of frame-callback syncing: audio position is

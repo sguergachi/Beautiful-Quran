@@ -426,6 +426,16 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
+        label = "Frame rate overlay",
+        checked = settings.fpsOverlayEnabled,
+        onChange = { enabled -> viewModel.settings.update { it.copy(fpsOverlayEnabled = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Frames per second the app presents, the panel's rate, and frames that missed it, in the top corner.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
         label = "Contextual feature guides",
         checked = settings.educationGuidesEnabled,
         onChange = { enabled ->
