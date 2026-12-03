@@ -2189,7 +2189,7 @@ fun ReaderScreen(
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
     Box(Modifier.fillMaxSize()) {
-    if (!mushafMode && settings.highFrameRateInk) InkFrameRateVote()
+    if (!mushafMode) InkFrameRateVote(high = settings.highFrameRateInk || !settings.developerModeEnabled)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -4108,11 +4108,15 @@ private fun AyahWheelDismissHost(
  * stall) restarts only this scope and never the reader around it.
  */
 @Composable
-private fun InkFrameRateVote() {
+private fun InkFrameRateVote(high: Boolean) {
     val advancing = LocalHighlightTimeline.current.advancing
+    // [high] is only ever false from the developer "120 Hz ink" switch, which
+    // casts an explicit normal-rate vote: merely withdrawing the high vote
+    // leaves the platform free to hold 120 Hz anyway, so the A/B shows nothing.
+    val category = if (high) FrameRateCategory.High else FrameRateCategory.Normal
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (advancing) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier),
+            .then(if (advancing) Modifier.preferredFrameRate(category) else Modifier),
     )
 }

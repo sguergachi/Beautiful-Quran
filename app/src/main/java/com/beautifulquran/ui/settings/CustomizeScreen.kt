@@ -440,17 +440,6 @@ internal fun CustomizeScreen(
             )
         }
 
-        CustomizeReveal(settings.readingLayout == ReadingLayout.SCROLL) {
-            Section("Motion")
-            ToggleRow(
-                label = "Smooth ink at 120 Hz",
-                checked = settings.highFrameRateInk,
-                onChange = { value -> onUpdate { it.copy(highFrameRateInk = value) } },
-                checkParams = checkParams,
-                checkPaintToken = checkPaintToken,
-            )
-        }
-
         Section("Sound")
         ToggleRow(
             label = "Sound effects",

@@ -891,6 +891,16 @@ user journeys on stable hardware. Reader interaction journeys (long-ayah
 recitation, mushaf page turn, distant dial jump, cold search) live there too
 and must pick Scroll vs Mushaf explicitly. See [Profiling](PROFILING.md).
 
+### 10. The scrolling reader's refresh-rate vote
+
+While the voice is followed in the scrolling reader it asks the panel for its
+top rate (`FrameRateCategory.High`, `InkFrameRateVote` in `ReaderScreen.kt`),
+because an adaptive panel may otherwise hold the wash at its normal tier.
+Settings → Developer → **120 Hz ink** (default on) turns that off: off asks
+explicitly for the normal rate. Off is a vote, not an absence: with no vote an
+adaptive panel may hold 120 Hz anyway, which made the comparison show nothing.
+Outside developer mode the high vote is always cast.
+
 ## Deliberate trade-offs
 
 - **The 33 ms poll** instead of frame-callback syncing: audio position is

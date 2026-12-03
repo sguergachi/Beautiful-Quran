@@ -139,7 +139,7 @@ data class Settings(
     val annotationsEnabled: Boolean = true,
     /** Page-turn and cover-open sound effects; on for every reader until turned off. */
     val soundEffectsEnabled: Boolean = true,
-    /** Ask the panel for its top refresh rate while the Scroll reader follows the voice. */
+    /** Developer switch: top refresh-rate vote (true) or a normal-rate vote (false) while the Scroll reader follows the voice. */
     val highFrameRateInk: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val ayahSelectorSide: AyahSelectorSide = AyahSelectorSide.LEFT,
