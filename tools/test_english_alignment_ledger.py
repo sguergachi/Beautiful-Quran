@@ -90,7 +90,7 @@ class LedgerTest(unittest.TestCase):
         artifact, coverage = ledger.compile_ledger(source, manifest, allow_partial=True, ai_reviewed=True)
         self.assertEqual((data / "english-ai-alignments.tsv").read_text(), artifact)
         self.assertEqual(json.loads((data / "english_ai_alignment_coverage.json").read_text()), coverage)
-        self.assertEqual((2227, 73495, 4009), (coverage["ai_reviewed_verses"], coverage["approved_tokens"], coverage["fallback_verses"]))
+        self.assertEqual((2532, 76469, 3704), (coverage["ai_reviewed_verses"], coverage["approved_tokens"], coverage["fallback_verses"]))
         self.assertFalse(coverage["semantic_accuracy_established"])
         _, human = ledger.compile_ledger(source, manifest, allow_partial=True)
         self.assertEqual(0, human["approved_verses"])

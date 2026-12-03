@@ -3,15 +3,15 @@
   "arabic_slots": 77429,
   "printed_tokens": 158066,
   "manifest_sha256": "b44d3a8955cc59146e89fcebdc249d0f79fe1c473eed3c6bdfd4c838f6ff5bbb",
-  "approved_verses": 2227,
-  "approved_tokens": 73495,
-  "fallback_verses": 4009,
+  "approved_verses": 2532,
+  "approved_tokens": 76469,
+  "fallback_verses": 3704,
   "statuses": {
-    "model_reviewed": 73495,
-    "unresolved": 84571
+    "model_reviewed": 76469,
+    "unresolved": 81597
   },
   "approval_policy": "ai_reviewed",
-  "ai_reviewed_verses": 2227,
+  "ai_reviewed_verses": 2532,
   "semantic_accuracy_established": false,
-  "artifact_sha256": "133c93443db7a709ace324c5e3958c238fb327f4ad74aa161380045fbe037a6a"
+  "artifact_sha256": "6e4df64a911a558ae2659fc78a96ac788dac7473d029c7112945c36d3439b92b"
 }

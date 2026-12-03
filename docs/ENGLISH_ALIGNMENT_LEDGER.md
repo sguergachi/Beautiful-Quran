@@ -131,9 +131,12 @@ The original artifact covered **all 64 An-Nur verses / 2,613 printed tokens** an
 International, word morphology and Jalalayn commentary; this was not an
 independent second-model review or a blind sample. The chapter runner has since
 published further `gpt-6.1-terra` reviews incrementally, so the packaged artifact
-is now **2,227 verses / 73,495 tokens**, with **4,009 verses left at baseline** —
+is now **2,532 verses / 76,469 tokens**, with **3,704 verses left at baseline** —
 each of those falls back to the mapper, which is why partial publication is safe.
-The two passes were not a blind cross-check of each other.
+The playback audit additionally withholds 168 reviewed verses whose mappings
+introduced a collapsed letter core with positive baseline exposure; those stay
+at baseline until their pacing conflict is resolved, and the gate is never
+relaxed to admit them. The two passes were not a blind cross-check of each other.
 `english_ai_review_evidence.json` keeps the original pass's fields intact and adds
 an `incremental_run` section with one hash-and-citation receipt per new verse;
 raw MCP replies are never written down. The ledger stores the model's decisions,
