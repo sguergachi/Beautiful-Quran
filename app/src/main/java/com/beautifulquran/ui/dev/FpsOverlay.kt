@@ -44,6 +44,7 @@ fun FpsOverlay(modifier: Modifier = Modifier) {
 
     DisposableEffect(activity) {
         val window: Window? = activity?.window
+        if (window == null) return@DisposableEffect onDispose { }
         val thread = HandlerThread("bq-fps-overlay").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             meter.add(
@@ -51,9 +52,9 @@ fun FpsOverlay(modifier: Modifier = Modifier) {
                 metrics.getMetric(FrameMetrics.TOTAL_DURATION),
             )
         }
-        window?.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+        window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
         onDispose {
-            window?.removeOnFrameMetricsAvailableListener(listener)
+            window.removeOnFrameMetricsAvailableListener(listener)
             thread.quitSafely()
         }
     }

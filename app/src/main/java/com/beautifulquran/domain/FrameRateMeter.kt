@@ -12,13 +12,14 @@ data class FrameRateReading(
     val fps: Int,
     /** The slowest frame's total duration in the window, in milliseconds. */
     val worstMs: Float,
-    /** Frames that took longer than one refresh interval. */
+    /** Frames that took longer than one refresh interval (see [FrameRateMeter.reading]). */
     val lateFrames: Int,
-    val refreshHz: Float,
+    /** The display mode's rate, which an adaptive panel may be running below. */
+    val modeHz: Float,
 ) {
     /** Two short lines, small enough to sit in a corner. */
     fun lines(): List<String> = listOf(
-        "$fps fps · ${refreshHz.toInt()} Hz",
+        "$fps fps · mode ${modeHz.toInt()} Hz",
         "worst ${String.format(Locale.US, "%.1f", worstMs)} ms · late $lateFrames",
     )
 }
@@ -46,20 +47,49 @@ class FrameRateMeter(
         if (size < starts.size) size++
     }
 
+    /**
+     * The window's frames up to [nowNanos]. A frame is *late* when it took longer
+     * than the shortest vsync spacing seen in the window, which is the rate the
+     * panel is really running at: an adaptive panel in a 120 Hz mode may be
+     * showing 60 Hz frames, and the mode's 8.3 ms would call every one of them
+     * late. With too few frames to see a spacing it falls back to [modeHz].
+     */
     @Synchronized
-    fun reading(nowNanos: Long, refreshHz: Float): FrameRateReading {
-        val intervalNanos = if (refreshHz > 0f) (1_000_000_000.0 / refreshHz).toLong() else Long.MAX_VALUE
+    fun reading(nowNanos: Long, modeHz: Float): FrameRateReading {
         var count = 0
-        var late = 0
         var worst = 0L
-        for (back in 1..size) {
+        var spacing = Long.MAX_VALUE
+        var previousStart = -1L
+        // Oldest to newest. Metrics arrive on another thread, so start times are
+        // not guaranteed monotonic: out-of-window frames are skipped, never a
+        // reason to stop.
+        for (back in size downTo 1) {
             val index = (next - back + starts.size) % starts.size
-            if (nowNanos - starts[index] > windowNanos) break
+            val start = starts[index]
+            if (nowNanos - start > windowNanos || start > nowNanos + windowNanos) continue
             count++
-            if (totals[index] > intervalNanos) late++
             if (totals[index] > worst) worst = totals[index]
+            if (previousStart >= 0L && start > previousStart) {
+                spacing = minOf(spacing, start - previousStart)
+            }
+            previousStart = start
+        }
+        val modeInterval = if (modeHz > 0f) (1_000_000_000.0 / modeHz).toLong() else Long.MAX_VALUE
+        val interval = if (spacing >= MIN_SPACING_NANOS && spacing < Long.MAX_VALUE) spacing else modeInterval
+        var late = 0
+        for (back in size downTo 1) {
+            val index = (next - back + starts.size) % starts.size
+            if (nowNanos - starts[index] > windowNanos || starts[index] > nowNanos + windowNanos) continue
+            // Half a millisecond of slack: totals and vsync stamps are not exact.
+            if (totals[index] > interval + SLACK_NANOS) late++
         }
         val fps = (count * 1_000_000_000.0 / windowNanos).toInt()
-        return FrameRateReading(fps, worst / 1_000_000f, late, refreshHz)
+        return FrameRateReading(fps, worst / 1_000_000f, late, modeHz)
+    }
+
+    private companion object {
+        /** Shorter than any real panel's vsync (250 Hz), so a duplicate stamp is not a spacing. */
+        const val MIN_SPACING_NANOS = 4_000_000L
+        const val SLACK_NANOS = 500_000L
     }
 }
