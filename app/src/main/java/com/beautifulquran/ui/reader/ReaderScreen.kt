@@ -2188,7 +2188,8 @@ fun ReaderScreen(
             }
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
-    Box(Modifier.fillMaxSize().then(inkFrameRateVote(mushafMode))) {
+    Box(Modifier.fillMaxSize()) {
+    if (!mushafMode) InkFrameRateVote()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -4101,11 +4102,17 @@ private fun AyahWheelDismissHost(
  * advances (audio playing), so a paused or idle reader still lets the panel
  * drop. The Mushaf keeps its own rule (it votes only while a leaf turns, see
  * TurningFrameRate), so listening there is unchanged.
+ *
+ * Its own composable, and an empty node, so that reading
+ * [HighlightTimeline.advancing] (which flips on every play, pause and buffering
+ * stall) restarts only this scope and never the reader around it.
  */
 @Composable
-private fun inkFrameRateVote(mushafMode: Boolean): Modifier =
-    if (!mushafMode && LocalHighlightTimeline.current.advancing) {
-        Modifier.preferredFrameRate(FrameRateCategory.High)
-    } else {
+private fun InkFrameRateVote() {
+    val advancing = LocalHighlightTimeline.current.advancing
+    Box(
         Modifier
-    }
+            .fillMaxSize()
+            .then(if (advancing) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier),
+    )
+}
