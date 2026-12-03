@@ -509,6 +509,7 @@ class PlayerController(private val context: Context) {
                 // Re-check after connect: stop/playSurah may have invalidated
                 // while we were awaiting the MediaController.
                 if (!commands.isCurrent(epoch)) return@runIfCurrent
+                if (positionIntent) repeatBackGrace.clear()
                 block(c)
             }
         }
