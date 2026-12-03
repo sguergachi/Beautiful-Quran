@@ -486,6 +486,8 @@ internal fun ReadingPreview(
     /** Scroll-layout toggles, mirrored live like every other choice. */
     showTranslation: Boolean = true,
     showTransliteration: Boolean = false,
+    /** Customize keeps its framed miniature; Style Kit studies the type at full ink. */
+    showFrame: Boolean = true,
 ) {
     // Every sp inside the preview, marks and folio included, rides the
     // reader's text-size dial — the miniature is the reader at one glance.
@@ -531,8 +533,10 @@ internal fun ReadingPreview(
             .heightIn(max = maxPreviewHeight)
             .clip(PreviewLeaf)
             .background(leaf, PreviewLeaf)
-            .border(0.5.dp, gold.copy(alpha = 0.28f), PreviewLeaf)
-            .graphicsLayer { alpha = 0.74f },
+            .then(if (showFrame) {
+                Modifier.border(0.5.dp, gold.copy(alpha = 0.28f), PreviewLeaf)
+                    .graphicsLayer { alpha = 0.74f }
+            } else Modifier),
     ) {
         // The height lock lives OUTSIDE the scaled density: the preview box
         // keeps one fixed height (measured at the base text size), and the

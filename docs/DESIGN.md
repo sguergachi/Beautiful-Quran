@@ -698,19 +698,27 @@ get the shipped baseline by default; only the Component kit passes its own, and
 baseline changes.
 
 **Style Kit** (Settings → Developer → Style Kit, Android;
-`ui/settings/StyleKitScreen.kt`) gathers English and Scroll Arabic font
-comparisons, chapter banners, ink tuning, Component kit, Ornaments Lab and the
-Android 13+ paper-ink study. The reader's existing text preview stays above the
-scrolling controls. Its theme, Scroll/Mushaf layout and Arabic/English/Both
-switches are local auditions and do not change reading preferences; Mushaf
-uses only Arabic or English, like the real leaf. Picking a font or banner
-applies the existing developer setting throughout the app and brings the
-matching preview into view. Scroll previews use the chosen Arabic face at its
-calibrated letter height, keeping verse marks in Hafs. Mushaf also previews the
-selected chapter banner. Ink tuning reuses the live reader's panel and stores;
-its playbar shortcuts remain available for judging motion during recitation.
-Component kit returns to Style Kit with both its preview mode and scroll
-position preserved. The other developer tools remain on the Settings page.
+`ui/settings/StyleKitScreen.kt`) has four persistent text tabs: Typography,
+Banners, Ink and Tools. A short ink underline and selected semantics identify
+the active tab. The compact header uses the theme's strong ink explicitly,
+including on Royal green. Each content tab owns its scroll position, and
+component Back returns to the Tools tab where it was left.
+
+Typography holds the English and Scroll Arabic comparisons; Banners holds the
+chapter ornament choice and a preview in either language. Their preview
+summary opens labelled theme, layout and language choices that wrap at the
+available width. These are local auditions, never reading preferences; Mushaf
+still offers only Arabic or English. The preview scrolls with its controls so
+it cannot pin the controls into a narrow strip on short screens. It uses the
+reader's own sample at full ink, without Customize's faded frame or notes.
+Font and banner selections keep their existing app settings. Scroll samples
+use the selected Arabic face at calibrated height, with Hafs verse marks.
+
+Ink reuses the live reader's panel and stores, expanding the dial well to fill
+its tab instead of nesting a 220 dp scroll area inside another scroll. The
+playbar shortcuts remain for judging motion during recitation. Tools holds
+Component kit, Ornaments Lab and the Android 13+ paper-ink study. Other developer
+tools stay on Settings.
 
 **Component kit** (Settings → Developer → Style Kit → Component kit, Android;
 `ui/settings/ComponentKitScreen.kt`) is where these marks are tuned: one
