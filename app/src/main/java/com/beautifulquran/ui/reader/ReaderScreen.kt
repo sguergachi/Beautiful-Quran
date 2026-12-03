@@ -2189,7 +2189,7 @@ fun ReaderScreen(
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
     Box(Modifier.fillMaxSize()) {
-    if (!mushafMode) InkFrameRateVote()
+    if (!mushafMode && settings.highFrameRateInk) InkFrameRateVote()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {

@@ -139,6 +139,8 @@ data class Settings(
     val annotationsEnabled: Boolean = true,
     /** Page-turn and cover-open sound effects; on for every reader until turned off. */
     val soundEffectsEnabled: Boolean = true,
+    /** Ask the panel for its top refresh rate while the Scroll reader follows the voice. */
+    val highFrameRateInk: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val ayahSelectorSide: AyahSelectorSide = AyahSelectorSide.LEFT,
     /** Last verse recited — shared by Continue Listening and the green ribbon. */
@@ -242,6 +244,7 @@ class SettingsRepository(context: Context) {
         showTranslation = prefs.getBoolean("showTranslation", false),
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
         soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
+        highFrameRateInk = prefs.getBoolean("highFrameRateInk", true),
         themeMode = prefs.enum("themeMode", ThemeMode.SYSTEM),
         ayahSelectorSide = prefs.enum("ayahSelectorSide", AyahSelectorSide.LEFT),
         lastSurah = prefs.getInt("lastSurah", 0),
@@ -389,6 +392,7 @@ class SettingsRepository(context: Context) {
             putBoolean("showTranslation", next.showTranslation)
             putBoolean("annotationsEnabled", next.annotationsEnabled)
             putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
+            putBoolean("highFrameRateInk", next.highFrameRateInk)
             putInt("themeMode", next.themeMode.ordinal)
             putInt("ayahSelectorSide", next.ayahSelectorSide.ordinal)
             putInt("lastSurah", next.lastSurah)
