@@ -697,7 +697,22 @@ get the shipped baseline by default; only the Component kit passes its own, and
 `SHIPPED_BRUSH_REVISION` / `SHIPPED_CHECK_REVISION` force it to reseed when a
 baseline changes.
 
-**Component kit** (Settings → Developer → Component kit, Android;
+**Style Kit** (Settings → Developer → Style Kit, Android;
+`ui/settings/StyleKitScreen.kt`) gathers English and Scroll Arabic font
+comparisons, chapter banners, ink tuning, Component kit, Ornaments Lab and the
+Android 13+ paper-ink study. The reader's existing text preview stays above the
+scrolling controls. Its theme, Scroll/Mushaf layout and Arabic/English/Both
+switches are local auditions and do not change reading preferences; Mushaf
+uses only Arabic or English, like the real leaf. Picking a font or banner
+applies the existing developer setting throughout the app and brings the
+matching preview into view. Scroll previews use the chosen Arabic face at its
+calibrated letter height, keeping verse marks in Hafs. Mushaf also previews the
+selected chapter banner. Ink tuning reuses the live reader's panel and stores;
+its playbar shortcuts remain available for judging motion during recitation.
+Component kit returns to Style Kit with both its preview mode and scroll
+position preserved. The other developer tools remain on the Settings page.
+
+**Component kit** (Settings → Developer → Style Kit → Component kit, Android;
 `ui/settings/ComponentKitScreen.kt`) is where these marks are tuned: one
 component per page — nuqta, ink check, brush circle — with the mark held in a
 preview that stays put while its dials scroll beneath it. Swipe sideways (or
@@ -1016,7 +1031,7 @@ not the app's.
 - **Display face**: Junicode, served one weight step lighter than asked
   (SemiBold by Medium's 520), with the long-tailed Q.
 - **UI sans**: the system sans for Material's sans slots (see UI text below).
-- **Developer comparison**: Settings → Developer can switch to the previous
+- **Developer comparison**: Settings → Developer → Style Kit can switch to the previous
   EB Garamond / Cormorant / system-sans profile and its original type sizes
   and leading. The English leaf measures and paginates against the selected
   book face, using whole-word justification and full-column bismillah fit.

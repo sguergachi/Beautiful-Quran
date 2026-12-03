@@ -114,6 +114,7 @@ import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
 import com.beautifulquran.ui.theme.HafsFontFamily
+import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.InkExpandEasing
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -949,6 +950,8 @@ private fun PreviewArabicLine(
     glossVisible: Boolean = showGloss,
     modifier: Modifier = Modifier,
 ) {
+    val arabicType = LocalScrollArabicType.current
+    val arabicSize = PreviewArabicSize * arabicType.sizeScale
     val gold = LocalQuranAccents.current.gold
     val ink = MaterialTheme.colorScheme.onSurface
     val bookFontFamily = TranslationFontFamily
@@ -964,8 +967,8 @@ private fun PreviewArabicLine(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = arabic,
-                            fontFamily = HafsFontFamily,
-                            fontSize = PreviewArabicSize,
+                            fontFamily = arabicType.fontFamily,
+                            fontSize = arabicSize,
                             lineHeight = 1.4.em,
                             color = ink,
                         )
@@ -994,7 +997,9 @@ private fun PreviewArabicLine(
         return
     }
     val run = buildAnnotatedString {
-        withStyle(SpanStyle(color = ink)) { append(text) }
+        withStyle(SpanStyle(color = ink, fontFamily = arabicType.fontFamily, fontSize = arabicSize)) {
+            append(text)
+        }
         append("\u00a0")
         appendAyahNumberMark(
             number = number,
