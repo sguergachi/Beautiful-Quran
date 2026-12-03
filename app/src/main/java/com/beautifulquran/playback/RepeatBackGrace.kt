@@ -21,6 +21,6 @@ internal class RepeatBackGrace {
     fun clear() { wrap = null }
 
     companion object {
-        const val GRACE_MS = 1_500L
+        const val GRACE_MS = 2_000L
     }
 }

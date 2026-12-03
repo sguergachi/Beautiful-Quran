@@ -16,9 +16,9 @@ class RepeatBackGraceTest {
     @Test
     fun `the grace includes its deadline and expires immediately after`() {
         grace.record(9, 5, 10_000)
-        assertEquals(9, grace.take(5, 11_500))
+        assertEquals(9, grace.take(5, 12_000))
         grace.record(9, 5, 10_000)
-        assertNull(grace.take(5, 11_501))
+        assertNull(grace.take(5, 12_001))
     }
 
     @Test

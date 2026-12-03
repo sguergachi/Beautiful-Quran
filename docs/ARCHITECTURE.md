@@ -375,7 +375,7 @@ per-item derivedStateOf in the reader list  ──►  one ayah recomposes
   controller's listener: whenever the player crosses past the range's last item
   (auto-advance, "next", or end of playlist) it seeks back to the range's first
   item.
-- Android Back has 1.5 seconds of coyote time after an actual repeat wrap:
+- Android Back has 2 seconds of coyote time after an actual repeat wrap:
   it restarts the loop's last verse instead of stepping before the first.
   This uses monotonic elapsed time, independent of playback speed or opening
   silence. The first press consumes it; another seek, a new queue, or a repeat
