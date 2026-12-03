@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { highlightAdvanceMs } from '../ReciterSync'
 
 describe('ReciterSync', () => {
+  it('runs Hani Ar-Rifai highlight 100 ms ahead', () => {
+    expect(highlightAdvanceMs(7)).toBe(100)
+  })
+
   it('runs Yasser highlight 200 ms ahead', () => {
     expect(highlightAdvanceMs(9)).toBe(200)
   })
