@@ -86,7 +86,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -2186,7 +2188,7 @@ fun ReaderScreen(
             }
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(inkFrameRateVote(mushafMode))) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -4087,3 +4089,23 @@ private fun AyahWheelDismissHost(
         }
     }
 }
+
+/**
+ * The high frame-rate vote that keeps the ink wash and glimmer at the panel's
+ * top rate while the voice is being followed in the scrolling reader.
+ *
+ * Their motion is drawn every frame from the frame clock, but with no vote the
+ * platform may hold a panel with an adaptive rate at its normal (60 Hz) tier
+ * when nothing is being touched, and a wash sampled sixty times a second reads
+ * as stutter next to one at 120. The vote is cast only while the clock
+ * advances (audio playing), so a paused or idle reader still lets the panel
+ * drop. The Mushaf keeps its own rule (it votes only while a leaf turns, see
+ * TurningFrameRate), so listening there is unchanged.
+ */
+@Composable
+private fun inkFrameRateVote(mushafMode: Boolean): Modifier =
+    if (!mushafMode && LocalHighlightTimeline.current.advancing) {
+        Modifier.preferredFrameRate(FrameRateCategory.High)
+    } else {
+        Modifier
+    }
