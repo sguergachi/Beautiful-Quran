@@ -1253,6 +1253,9 @@ class ReaderViewModel(
     /** Returns the verse restart so its leaf can start turning before the clock lands. */
     fun fastBackward(): ReaderInteraction.MushafPlayTarget? {
         val np = transportPosition() ?: return null
+        player.consumeRepeatBackAyah(np.ayah)?.let { lastAyah ->
+            return transportTarget(lastAyah).also { player.seekToAyah(lastAyah) }
+        }
         if (np.ayah == BASMALAH_PLAYLIST_AYAH) {
             return transportTarget(BASMALAH_PLAYLIST_AYAH).also { player.seekToBasmalah() }
         }
