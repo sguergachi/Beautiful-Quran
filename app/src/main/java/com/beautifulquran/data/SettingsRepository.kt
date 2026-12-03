@@ -155,6 +155,8 @@ data class Settings(
     /** Developer-only gate for contextual feature lessons. Off until their
      * visual language is approved for readers. Enabling rearms every lesson. */
     val educationGuidesEnabled: Boolean = false,
+    /** Developer-only: draw the frame-rate readout over every screen. */
+    val fpsOverlayEnabled: Boolean = false,
     /** Developer-only: which ink-brush circle to paint around selected enums. */
     val brushCircleStyle: BrushCircleStyle = BrushCircleStyle.BASELINE,
 ) {
@@ -255,6 +257,7 @@ class SettingsRepository(context: Context) {
         ),
         scrollArabicFace = ScrollArabicFace.forCode(prefs.getInt("scrollArabicFace", ScrollArabicFace.HAFS.code)),
         educationGuidesEnabled = prefs.getBoolean("educationGuidesEnabled", false),
+        fpsOverlayEnabled = prefs.getBoolean("fpsOverlayEnabled", false),
         brushCircleStyle = prefs.enum("brushCircleStyle", BrushCircleStyle.BASELINE),
     )
 
@@ -395,6 +398,7 @@ class SettingsRepository(context: Context) {
             remove("timelessTypographyEnabled")
             putInt("scrollArabicFace", next.scrollArabicFace.code)
             putBoolean("educationGuidesEnabled", next.educationGuidesEnabled)
+            putBoolean("fpsOverlayEnabled", next.fpsOverlayEnabled)
             remove("inkLabEnabled")
             // Developer experiments that have been taken out: clear what
             // they left behind rather than carry it forever.

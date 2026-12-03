@@ -164,6 +164,7 @@ import kotlin.math.roundToInt
 import com.beautifulquran.ui.theme.LocalQuranInk
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.dev.FpsOverlay
 import com.beautifulquran.ui.theme.applyWideGamutIfFree
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.oneSpace
@@ -425,6 +426,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 modifier = Modifier.zIndex(1f),
                             )
+                        }
+                        if (settings.developerModeEnabled && settings.fpsOverlayEnabled) {
+                            FpsOverlay(Modifier.align(Alignment.TopEnd).zIndex(2f))
                         }
                     }
                 }
