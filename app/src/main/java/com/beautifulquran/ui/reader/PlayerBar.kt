@@ -52,12 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -89,6 +84,7 @@ import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.typeScale
+import com.beautifulquran.ui.theme.verticalFadingEdges
 
 /** Gap before the disclosure chevron, matched by [ReciterNameButton]'s centering offset. */
 private val ReciterChevronGap = 2.dp
@@ -584,27 +580,8 @@ private val ReciterPickerCloseAt = 72.dp
 /** Downward flick speed (per second) that closes from any pull. */
 private val ReciterPickerCloseFling = 1100.dp
 
-/**
- * The list's inner shadow: [color] at the viewport's top and bottom edges,
- * drawn over the rows so they scroll in and out of a shallow recess. The top
- * lip is deeper, as if lit from above.
- */
-private fun Modifier.innerShade(color: Color): Modifier = drawWithCache {
-    val top = 14.dp.toPx()
-    val bottom = 10.dp.toPx()
-    val clear = color.copy(alpha = 0f)
-    val topBrush = Brush.verticalGradient(oneSpace(listOf(color, clear)), startY = 0f, endY = top)
-    val bottomBrush = Brush.verticalGradient(
-        oneSpace(listOf(clear, color.copy(alpha = color.alpha * 0.6f))),
-        startY = size.height - bottom,
-        endY = size.height,
-    )
-    onDrawWithContent {
-        drawContent()
-        drawRect(topBrush, size = Size(size.width, top))
-        drawRect(bottomBrush, topLeft = Offset(0f, size.height - bottom), size = Size(size.width, bottom))
-    }
-}
+/** Paper-coloured fade at the list's top and bottom edges. */
+private val ReciterPickerEdgeFade = 18.dp
 
 /**
  * Favourite voices raised above the player bar, on the bar's own paper: the
@@ -633,8 +610,6 @@ private fun ReciterQuickPicker(
             )
         }
     }
-    // Dark paper needs a deeper shade to read as the same recess.
-    val shade = Color.Black.copy(alpha = if (paper.luminance() < 0.4f) 0.42f else 0.11f)
     Column(
         Modifier
             .fillMaxWidth()
@@ -656,7 +631,12 @@ private fun ReciterQuickPicker(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(paper)
-                .innerShade(shade)
+                // Rows dissolve into the paper at both edges as they scroll.
+                .verticalFadingEdges(
+                    color = paper,
+                    top = ReciterPickerEdgeFade,
+                    bottom = ReciterPickerEdgeFade,
+                )
                 .nestedScroll(pull),
         ) {
             Column(

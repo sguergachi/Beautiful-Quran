@@ -881,10 +881,9 @@ also played). The rise is a 340 ms ease with a
 24 dp dissolve at its top edge, so the page fades into the bar rather than
 being cut. The reading column keeps clearing only the bar's body, so the verses
 never reflow under the opening picker; longer favourite lists scroll inside it.
-The list sits in a shallow recess: a soft inner shade along its top (14 dp)
-and bottom (10 dp) edges that the rows scroll under. This is the one requested
-exception to "no shadows". It is drawn over the paper, inside it, and never
-lifts anything off the page. Pulling down
+The list's top and bottom edges fade into the paper (18 dp, in the paper's
+own colour via `verticalFadingEdges`), so rows dissolve as they scroll out.
+It is an edge fade, never a dark inner shadow. Pulling down
 from the top of the list draws the whole panel down on a rubber band (the
 first pull follows the finger at 55 %, stiffening toward 220 dp) and fades it
 slightly as it nears the close line. Released past 72 dp, or flicked down, it
