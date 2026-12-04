@@ -116,14 +116,27 @@ internal fun englishReadingPlan(
     if (alignment.phrases == null) return anchors
     fun fallback(reason: String) = anchors.copy(readingFlowFallback = reason)
     if (anchors.sourceOverlapFallbacks > 0) return fallback("source_overlap")
-    if (segments.zipWithNext().any { (a, b) -> b.position <= a.position }) return fallback("source_repeat")
+    // A backward or same-word repeat re-says words the English first pass has
+    // already reached. Read only the forward speech: a repeated stretch is quiet
+    // to the first pass, which holds there (the repeat has its own tint), and
+    // the steady clock carries the rest. This used to fall back to the legacy
+    // occurrence windows, which ink a word in a fraction of its period and then
+    // stand still (57 of 63 sampled fallbacks; the stop-start Fares Abbad 4:140).
+    val repeated = englishRepeatSpans(segments)
+    val heardSegments = if (repeated.isEmpty()) segments else {
+        var highWater = Int.MIN_VALUE
+        segments.sortedBy { it.startMs }.filter { segment ->
+            (segment.position > highWater).also { highWater = maxOf(highWater, segment.position) }
+        }
+    }
+    if (heardSegments.isEmpty()) return fallback("source_repeat")
     if (anchors.spans.isEmpty() || anchors.spans.any {
         anchors.windows[it.position]?.let { window -> window.endMs <= window.startMs } != false
     }) return fallback("source_window")
-    val start = maxOf(segments.first().startMs, voiceStartMs)
+    val start = maxOf(heardSegments.first().startMs, voiceStartMs)
     val end = anchors.windows.getValue(anchors.spans.last().position).endMs
     // Every source owner contributes speech, including swallowed/weak owners.
-    val speech = normalizedIntervals(segments.map { it.startMs..it.endMs }, start, end)
+    val speech = normalizedIntervals(heardSegments.map { it.startMs..it.endMs }, start, end)
     val quiet = normalizedIntervals(silence.map { it.startMs..it.endMs }, start, end)
     val heard = buildList {
         for (span in speech) {
@@ -160,7 +173,7 @@ internal fun englishReadingPlan(
     if (extent?.hasInk == false) return fallback("zero_printed_ink")
     val clock = EnglishWashWindow(start, end, audible)
     val exact = EnglishReadingFlow(clock, extent, if (normalizedSpacing) "normalized_spacing" else null,
-        englishReadingPace(alignment, segments, clock, extent) { clock.progress(tempo?.forward(it) ?: it) }, tempo)
+        englishReadingPace(alignment, heardSegments, clock, extent) { clock.progress(tempo?.forward(it) ?: it) }, tempo)
     val flow = EnglishSmoothTrack.of(start, end, smoothMs, pauses, easeMs, exact::exactInk)
         ?.let { exact.copy(smooth = it) } ?: exact
     val windows = anchors.spans.associate { span ->
@@ -171,7 +184,7 @@ internal fun englishReadingPlan(
     }
     if (windows.values.any { it.endMs <= it.startMs }) return fallback("zero_reading_window")
     val tails = windows.mapValues { (owner, window) ->
-        segments.lastOrNull { it.startMs < window.endMs }?.position ?: owner
+        heardSegments.lastOrNull { it.startMs < window.endMs }?.position ?: owner
     }
     return anchors.copy(windows = windows, tailOwners = tails, readingFlow = flow)
 }

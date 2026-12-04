@@ -265,76 +265,59 @@ boundary to 1.6× was tried and rejected: it moved ordinary words off their
 Arabic (gloss-middle to Arabic-middle p90 35 → 180 ms). Targeted, the median
 stays at 10 ms and p90 is 115 ms — the fast glosses themselves.
 
-## 10. Flow on the glow themes: blur the edge where the plan steps
+## 10. The conductor: one verse, re-timed as a whole
 
-Steady-reading plans already flow (over 669 sampled verse rows, 0.2% of speech
-time moves below a quarter of its mean speed). A verse that keeps its legacy
-occurrence windows (a source repeat or overlap, mostly the newer reciters')
-inks each word in a fraction of its Arabic owner's period and then stands
-still: 21.8% of speech time below a quarter speed over 80 sampled fallback
-rows, 21% on Fares Abbad 4:140, which a screen recording showed as word-by-word
-steps (about 190 ms to ink a word, then ~290 ms still).
+What a reader sees standing still is the *drawn light*, not the plan's edge.
+Two things made the English leaf start and stop word by word, and a third is the
+tool that removes what is left.
 
-On the glow themes (Royal Green, Nightfall) the leaf blurs the wash edge's
-speed with `englishFlowEdge`: 17 taps over ±2σ, σ = 200 ms
-(`ENGLISH_FLOW_SIGMA_MS`), narrowing to a third of the distance to the voice's
-start, the plan's end and each real pause (`englishFlowStops`) so every stop is
-still exact. A symmetric kernel adds no delay: the worst word's midpoint moves
-75 ms at the median fallback verse (p90 122 ms) and 20 ms on steady plans.
-Fallback idle time falls from 21.8% to 4.6% and the peak speed by about a
-quarter; steady verses are unchanged (peak speed ×0.95). σ = 140 ms, the
-plans' own smoothing, leaves a 1.7× speed ripple on a 450 ms step train; 200 ms
-leaves 1.02×. Taps a quarter σ apart are needed: eight sparser taps alias
-against a 150 ms fill. Paper's liquid ink keeps the plan's edge.
-Measured offline with `tools/` plan code over the QF cache plus the bundled
-reciters; not an acoustic or readability score.
+**Repeats used to drop the steady clock.** A verse in which the reciter goes
+back over words (`source_repeat`) fell back to the legacy occurrence windows,
+which ink a word in a fraction of its period and then stand still: 21% of
+speech time idle on Fares Abbad 4:140, 57 of the 63 fallbacks in a 499-row
+sample. The steady clock now reads only the *forward* speech: a repeated
+stretch (`englishRepeatSpans`) is quiet to the English first pass, which holds
+there while the repeat tint plays, and the clock carries the rest. The phrase
+plan's own repeat splitting is unchanged. Source-overlap partitions still keep
+their occurrence bands (6 of 500 rows).
 
-**The edge flowing is not the light flowing.** A second screen recording, of
-Fares Abbad 4:139 (a steady plan, whose edge has no idle time), still read as
-word-by-word steps: about 250 ms of light per short word, then ~300 ms of
-nothing. The cover is one ramp per printed word (a smootherstep with zero slope
-at both ends), and each ramp runs 0 to 1 over its own word, so one word's ramp
-settles to rest in the same instant the next word's ramp starts from rest, and
-the zero-time space between them is a stall. Summing letter brightness along the
-real 4:139 edge: 21.3% of the path below a quarter of the mean rate. The blur
-above cannot reach that (it moves the edge, and the edge was never the problem).
+**Butted word ramps stall at every space.** Each printed word's cover is its own
+smootherstep ramp; one eases to rest just as the next eases in, so the zero-time
+space was a stall (21.3% of the path on 4:139, whose edge never stopped). On the
+glow themes a connected word's progress *trails* the edge by its ramp width
+(`englishTrailedWordProgress`, `englishWordTrails`; three letters, or the whole
+word if shorter): the cover's head is the edge, neighbouring ramps overlap, and
+the light runs through the space (0.6%). A shift of time, never light ahead of
+the edge. A word before a pause, or the last of a verse, has no trail.
 
-So on the glow themes a connected word's cover progress *trails* the edge by the
-ramp's own width (`englishTrailedWordProgress`, `englishWordTrails`; three
-letters, or the whole word if shorter): `p = (edge − start) / (length + trail)`.
-Then the cover's head equals the edge exactly. A letter begins to brighten as
-the edge reaches it and is fully lit a ramp later, neighbouring ramps overlap,
-and the light runs through the space like one soft edge. Idle: 21.3% → 0.6% on
-4:139 (trail only, no lead; lead 1 + trail 1 reaches 0.3%). It is a shift of
-time, so nothing of the next word shows ahead of the edge (fence below). A word
-before a pause, or the last of a verse, has no trail and is fully lit as the
-edge stops; a trail never outruns the end of its connected run. The glimmer uses
-the same progress. The paper theme keeps its half-letter lead (liquid fields).
+**The conductor (`EnglishConductor`, `englishConductedPlan`).** Between each
+pair of stops (the voice's start, the plan's end, every real pause of
+`ENGLISH_PAUSE_MS` or more, each end of a repeated stretch) it draws the
+straightest monotone path that stays within a tube `[plan(t − τ), plan(t + τ)]`
+(`englishTautString`), rounds its corners (σ 60 ms) inside the tube, and turns
+it into a time warp, media → plan time. The tube narrows to nothing as a stop
+nears, so a stop and the plan's ease into and out of it are exact. τ is chosen
+*per phrase*, the smallest of 0/100/150/200/250/300 ms under which the phrase's
+drawn light (creep ramps trailing the edge) moves below a quarter of its mean
+speed less than 2% of the time (600 ms windows, not within 300 ms of a stop).
+A phrase that already flows keeps τ = 0 and is untouched. No word is ever moved
+more than its phrase's τ, by construction (the Gaussian blur this replaced
+moved one word 530 ms).
 
-**One conductor for the whole verse, every plan.** The trail first shipped on
-steady plans only, and Fares Abbad 4:140 (a `source_repeat` fallback, windows of
-the legacy occurrence clock) still stepped: with the fixed 200 ms blur and the
-generic 1.6-word feather its light idled 43.6% of the path. The glow themes now
-draw the same continuous ramp (creep feather, trailing the edge, glimmer on the
-same progress) for *every* plan, and the blur is no longer a fixed constant:
-`englishFlowSigma` picks, once per plan, the narrowest σ in 200/300/400/550 ms
-under which the verse's edge idles below 2% (`englishFlowIdle`: 600 ms windows,
-speed over 140 ms, windows within 300 ms of a stop not scored, because the blur
-narrows there on purpose). A plan that already runs on keeps 200 ms and moves
-nothing; a stepping one is blurred only as much as it needs, never across a stop.
-Over 499 verse rows (436 steady, 63 fallback): steady edge idle 0.0% at σ 200,
-fallback 9.5% raw, 3.0% at the old fixed σ, 1.4% conducted (σ 200/300/400/550
-on 20/14/14/15 verses; 3 stay above 2%). 4:140 picks 300 ms: 1.7% edge idle,
-word midpoints move at most 130 ms. The cost is timing: fallback midpoints
-move a median 70 ms per verse (p90 180 ms, worst single word 530 ms on a
-550 ms verse); steady verses 10 ms (worst 160 ms).
+Every layer reads the conducted time: the glow cover and glimmer, and Paper's
+liquid ink together with its freshness and drying clocks, so the themes share
+one orchestration. It is built once per plan on `Dispatchers.Default`; until
+it arrives the plan is read as is (they agree near the voice's start). A
+per-verse analysis inside the draw pass froze the reader once (about 1.1 s
+frames); do not move it back.
 
-The choice is made once, where the plan is built (`englishConductedPlan`),
-never in the draw pass: it samples the plan's edge on a 20 ms grid and scores
-each width on those samples (~1.7k edge reads for a 31 s verse). The first
-version scored by re-reading the edge through every span (~70k reads, 11 ms on
-a warm desktop JIT, far more on a phone running it cold) inside the frame that
-started each verse, and froze the reader.
+Over 500 sampled rows (QF cache plus the bundled reciters, tempo off): 494
+steady, 6 overlap fallbacks. Drawn-light idle 0.4% as planned, 0.3% conducted;
+478 verses keep τ = 0 everywhere; 10 still exceed 2% (short single-phrase
+verses, worst 36:4 at 5.7% with τ capped at 300 ms). Conducting a verse takes a
+median 0.2 ms (max 18 ms) on a desktop JIT. 4:140 is now steady with 0.01%
+idle and needs no re-timing. Measured offline with the production plan code;
+not an acoustic or readability score.
 
 ## Fences
 

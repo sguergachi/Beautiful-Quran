@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import androidx.compose.runtime.produceState
 import com.beautifulquran.ui.theme.paperink.PaperInk
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -635,7 +636,7 @@ internal fun rememberEnglishWashWindows(
         tuning.englishLeadMs, tuning.englishEaseMs,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
         tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep)
-    return remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
+    val plans = remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
         verse?.takeIf { it.first == content.surah.id }?.let { key ->
             val alignment = alignments.alignment(key.second)
             val words = content.ayahs.firstOrNull { it.number == key.second }?.words.orEmpty()
@@ -648,11 +649,26 @@ internal fun rememberEnglishWashWindows(
                         words.getOrNull(index - 1)?.arabic)
                 }
             }
-            mapOf(key to (alignment?.let { englishConductedPlan(englishPresentationPlan(it, segments, voiceStart, silence,
-                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs), voiceStart, silence) }
+            mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence,
+                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs) }
                 ?: EnglishWashPlan(emptyList(), englishWashWindows(positions, segments))))
         }.orEmpty()
     }
+    // The conductor re-times the whole verse once per plan, off the main thread
+    // (never in a frame: a per-verse analysis in the draw pass froze the reader).
+    // Until it arrives the plan is read as is; near the voice's start the two agree.
+    val voiceStartNow = voiceStart
+    val silenceNow = silence
+    val segmentsNow = segments
+    val conducted by produceState<Pair<Map<Pair<Int, Int>, EnglishWashPlan>, Map<Pair<Int, Int>, EnglishWashPlan>>?>(
+        null, plans,
+    ) {
+        val text = plans.keys.associateWith { alignments.alignment(it.second)?.readingText }
+        value = plans to withContext(Dispatchers.Default) {
+            plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key]) }
+        }
+    }
+    return conducted?.takeIf { it.first === plans }?.second ?: plans
 }
 
 /** Projects the continuous wash or semantic ownership through asides and page cuts. */
@@ -1581,7 +1597,7 @@ private fun EnglishProseBlock(
                                 clock = clock.value,
                                 windows = washWindows[verse.surahId to verse.ayah]?.windows.orEmpty(),
                                 steadyReading = washWindows[verse.surahId to verse.ayah]?.readingFlow != null,
-                                flowSigmaMs = washWindows[verse.surahId to verse.ayah]?.flowSigmaMs ?: ENGLISH_FLOW_SIGMA_MS,
+                                conductor = washWindows[verse.surahId to verse.ayah]?.conductor,
                                 presentationSpans = presentationSpans[verse.range],
                                 wordFinishes = wordFinishes,
                                 wordLeads = wordLeads,
@@ -1676,7 +1692,8 @@ private fun englishVerseBlooms(
     clock: EnglishWashClock?,
     windows: Map<Int, EnglishWashWindow>,
     steadyReading: Boolean,
-    flowSigmaMs: Float,
+    /** The verse re-timed as a whole ([englishConductedPlan]); every layer reads its plan time. */
+    conductor: EnglishConductor?,
     presentationSpans: List<EnglishInkSpan>?,
     wordFinishes: Map<Int, Long>,
     wordLeads: Map<Int, EnglishWordLead>,
@@ -1705,7 +1722,10 @@ private fun englishVerseBlooms(
     val washSpans = presentationSpans ?: verse.washSpans ?: spans
     val performing = word?.takeIf { motions.any { motion -> motion.isActive } }
     val sample = performing?.let { active -> clock?.takeIf { it.matches(active, verse.surahId) } }
+    // The conductor re-times the verse as a whole: the glow cover, the glimmer and
+    // Paper's liquid ink (with its drying clocks) all read the same plan time.
     val positionMs = performing?.let { englishWashPositionMs(it, sample, verse.surahId) }
+        ?.let { conductor?.presentedMs(it) ?: it }
     fun progress(span: EnglishInkSpan, motion: InkMotion): Float =
         if (positionMs != null && windows[span.position] != null) {
             englishWashFragmentProgress(span, windows.getValue(span.position).progress(positionMs), verse.washProgress)
@@ -1729,26 +1749,6 @@ private fun englishVerseBlooms(
             val motion = motions.getOrNull(span.position - 1) ?: continue
             val progress = progress(span, motion)
             if (progress > 0f) washEdge = span.range.first + (span.range.last + 1 - span.range.first) * progress
-        }
-        // The glow themes read the plan's own edge as steps: a word inks in a
-        // fraction of its period and the ink then stands still, word after word.
-        // Blur the edge's speed (never across a stop) so it flows. Paper's liquid
-        // ink keeps the plan's edge: its wet material already carries the motion.
-        if (palette.paperInk == null && positionMs != null && washSpans.all { windows[it.position] != null }) {
-            val clockSample = sample
-            val stops = washEntry.flowStops(
-                windows, clockSample?.silence.orEmpty(), maxOf(clockSample?.voiceStartMs ?: 0L, windows.values.minOf { it.startMs }),
-            )
-            val edgeAt = { at: Long ->
-                var edge = verse.range.first.toFloat()
-                for (span in washSpans) {
-                    val window = windows[span.position] ?: continue
-                    val p = englishWashFragmentProgress(span, window.progress(at), verse.washProgress)
-                    if (p > 0f) edge = span.range.first + (span.range.last + 1 - span.range.first) * p
-                }
-                edge
-            }
-            washEdge = englishFlowEdge(positionMs, stops, flowSigmaMs, edgeAt)
         }
         performing?.let { washEntry.onFrame(it.playbackActivation, it.reciterId, washEdge) }
         // The material uses character progress within printed words. A phrase-

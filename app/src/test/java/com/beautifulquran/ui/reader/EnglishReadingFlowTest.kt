@@ -86,13 +86,23 @@ class EnglishReadingFlowTest {
     }
 
     @Test
-    fun `repeat and source overlap fallbacks retain their original clocks`() {
+    fun `a repeat reads only the forward speech and holds while it is re-said`() {
         val repeat = aligned(1, 2, 3)
+        // 1, 2, then 1 and 2 again, then 3: the English first pass holds through the repeat.
         val timings = listOf(1, 2, 1, 2, 3).mapIndexed { i, owner -> Segment(owner, i * 1000L, (i + 1) * 1000L) }
-        val anchor = englishPhrasePlan(repeat, timings)
         val plan = englishPresentationPlan(repeat, timings)
-        assertEquals(anchor.windows, plan.windows)
-        assertEquals("source_repeat", plan.readingFlowFallback)
+        assertNotNull("a repeat no longer drops the steady clock", plan.readingFlow)
+        assertNull(plan.readingFlowFallback)
+        val reached = englishWashThrough(plan, 2000)!!
+        assertEquals("the first pass reaches owner 2's English before the repeat", 2f / 3, reached, .02f)
+        for (at in listOf(2200L, 3000L, 3800L)) assertEquals(reached, englishWashThrough(plan, at)!!, .0001f)
+        assertTrue(englishWashThrough(plan, 4500)!! > reached)
+        assertEquals(1f, englishWashThrough(plan, 5000)!!, 0f)
+        assertEquals(listOf(2000L..4000L), englishRepeatSpans(timings))
+    }
+
+    @Test
+    fun `source overlap fallbacks retain their original clocks`() {
         val overlap = aligned(1, 2, 3).copy(phrases = listOf(EnglishPhrase(0f, .6f, 1, 2), EnglishPhrase(.6f, 1f, 2)))
         val forward = listOf(Segment(1, 0, 400), Segment(2, 400, 800), Segment(3, 800, 1200))
         assertEquals(englishPhrasePlan(overlap, forward).windows, englishPresentationPlan(overlap, forward).windows)
