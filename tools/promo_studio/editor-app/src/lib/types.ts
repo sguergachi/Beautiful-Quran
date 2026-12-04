@@ -58,13 +58,34 @@ export interface Meta {
   export: ExportMeta;
   apk: string;
   apk_exists: boolean;
+  apk_info: ApkInfo;
+}
+
+/** The release APK on disk: what it was built from, and what HEAD has since. */
+export interface ApkInfo {
+  path: string; exists: boolean;
+  version: string | null; commit: string | null; commit_message: string | null;
+  built_at: number | null; size_bytes: number | null; exact: boolean;
+  head_version: string | null; head_commit: string | null; head_commit_message: string | null;
+  head_dirty: boolean; up_to_date: boolean;
 }
 
 export interface PhoneGeometry { W: number; H: number; bw: number; bh: number; body_r: number; sx0: number; sy0: number; sw: number; sh: number; screen_r: number; k: number }
+/** An app build as the take recorded it. */
+export interface AppBuild { version?: string | null; commit?: string | null }
+/** `older`: the app has changed since the take; `untracked`: the take predates build tracking; `unknown`: recorded but cannot be ordered. */
+export interface BuildCheck {
+  state: "older" | "current" | "unknown" | "untracked";
+  take: AppBuild; current: AppBuild; behind: number | null; changes: string[];
+}
 export interface Geo {
   W: number; H: number; fps: number; g: PhoneGeometry;
-  take: { length: number; lead: number; capture_fps: number; active_fps?: number; frame_p90_ms?: number; width: number; height: number; recorded: string } | null;
+  take: { length: number; lead: number; capture_fps: number; active_fps?: number; frame_p90_ms?: number; width: number; height: number; recorded: string; app?: Spec["app"]; build?: AppBuild } | null;
+  /** The take's app build against the app now (emus.build_check); null with no take. */
+  build?: BuildCheck | null;
   frame: string; clip: string | null; audio: string | null; peaks: string | null;
+  /** The take's light preview copy (preview.py), once made; `preview_pending` while it is being made. */
+  preview?: string | null; preview_pending?: boolean;
   plate: { w: number; h: number; k: number };
 }
 /** The take's waveform: one 0..255 column (square-root scale) per 1/rate s. */
@@ -82,7 +103,7 @@ export interface VersePlan {
 
 export interface SpecStatus {
   name: string; title?: string; aspect?: string; fps?: number; error?: string;
-  app?: Spec["app"]; duration?: number; take?: boolean; take_length?: number | null; take_short?: boolean;
+  app?: Spec["app"]; duration?: number; take?: boolean; take_length?: number | null; take_short?: boolean; take_build?: BuildCheck["state"] | null;
   video?: boolean; video_mtime?: number | null; exports?: ExportFile[];
 }
 export interface ExportFile { file: string; bytes: number; mtime: number; revision: string }
@@ -90,7 +111,10 @@ export interface ExportFile { file: string; bytes: number; mtime: number; revisi
 // Export settings (formats.py): what the editor offers and what it sends.
 export type ExportFormat = "h264" | "hevc" | "av1" | "vp9" | "prores" | "gif";
 export type ExportQuality = "best" | "high" | "balanced" | "small";
-export interface ExportOptions { format: ExportFormat; quality: ExportQuality; scale: number; fps: number | null; audio_kbps: number }
+export type Accel = "auto" | "gpu" | "cpu";
+export interface ExportOptions { format: ExportFormat; quality: ExportQuality; scale: number; fps: number | null; audio_kbps: number; accel: Accel }
+/** What the server found when it probed the GPU export (gpu_env.status). */
+export interface GpuStatus { available: boolean; device: string | null; reason: string | null; nvenc: string[]; checking?: boolean }
 export interface ExportFormatInfo {
   label: string; ext: string; audio: "aac" | "opus" | "pcm" | null; hint: string;
   q: Record<ExportQuality, number>; q_label: string; q_names?: Record<ExportQuality, string>;
@@ -98,12 +122,12 @@ export interface ExportFormatInfo {
 }
 export interface ExportMeta {
   formats: Record<ExportFormat, ExportFormatInfo>; qualities: ExportQuality[]; fps: number[]; gif_fps: number[];
-  audio_kbps: number[]; scales: number[]; defaults: ExportOptions; h264_high_kbps: number;
+  audio_kbps: number[]; scales: number[]; accels: Accel[]; gpu: GpuStatus; defaults: ExportOptions; h264_high_kbps: number;
 }
 
 export type JobState = "queued" | "running" | "done" | "error" | "cancelled";
 export interface Job {
-  id: string; kind: "capture" | "render" | "emu-boot" | "emu-prepare"; name: string; title: string;
+  id: string; kind: "capture" | "render" | "emu-boot" | "emu-prepare" | "apk-build"; name: string; title: string;
   serial: string | null; state: JobState; stage: { key: string; msg: string } | null;
   stages: { key: string; msg: string; at: number }[]; progress: number; msg: string; log: string[];
   created: number; started: number | null; ended: number | null; result: unknown; error: string | null;
@@ -112,6 +136,7 @@ export interface Job {
 export interface Emulator {
   serial: string; port: number; kind: "capture" | "pool"; booted: boolean; app: boolean;
   cores: number | null; size: string | null; error: string | null; job: Job | null; ready: boolean;
+  app_version: string | null; app_commit: string | null;
 }
 
 export type Selection =

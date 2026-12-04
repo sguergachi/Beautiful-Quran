@@ -2,10 +2,12 @@ package com.beautifulquran
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -16,7 +18,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -43,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -58,6 +64,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
@@ -68,6 +76,7 @@ import com.beautifulquran.assistant.AssistantAction
 import com.beautifulquran.assistant.AssistantIntents
 import com.beautifulquran.assistant.ForegroundAppFunctions
 import com.beautifulquran.data.ReadingLayout
+import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.RuntimeCachePhase
 import com.beautifulquran.data.ThemeMode
@@ -88,19 +97,20 @@ import com.beautifulquran.ui.home.FloatingPlaybackListClearance
 import com.beautifulquran.ui.home.HomeScreen
 import com.beautifulquran.ui.home.HomeViewModel
 import com.beautifulquran.ui.reader.BackToOriginPill
+import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.ui.reader.PinnedChapterPlayback
 import com.beautifulquran.ui.reader.PinnedPlaybackHost
 import com.beautifulquran.ui.reader.ReaderPlaybackSnapshot
+import com.beautifulquran.ui.reader.ReaderRehearsal
+import com.beautifulquran.ui.reader.ReaderRehearsalState
 import com.beautifulquran.ui.reader.ReaderScreen
 import com.beautifulquran.ui.reader.pinnedBarTurn
 import com.beautifulquran.ui.reader.pinnedBarReveal
 import com.beautifulquran.ui.reader.pinnedChapterBarZIndex
 import com.beautifulquran.ui.reader.showPinnedChapterBar
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.beautifulquran.ui.reader.MushafBelowLeaf
 import com.beautifulquran.ui.reader.LocalMushafBannerStyle
 import com.beautifulquran.ui.reader.MushafPageMargin
@@ -117,6 +127,7 @@ import com.beautifulquran.ui.settings.AcknowledgementsPage
 import com.beautifulquran.ui.settings.CustomizeScreen
 import com.beautifulquran.ui.settings.DownloadManagerPage
 import com.beautifulquran.ui.settings.ComponentKitScreen
+import com.beautifulquran.ui.settings.PlaybackPage
 import com.beautifulquran.ui.settings.RecitersPage
 import com.beautifulquran.ui.settings.SettingsDetail
 import com.beautifulquran.ui.settings.SettingsInkPreviewState
@@ -141,15 +152,21 @@ import com.beautifulquran.ui.theme.SettingsPaper
 import com.beautifulquran.ui.theme.TimingsLabAccents
 import com.beautifulquran.ui.theme.absorbPointerEvents
 import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.beautifulquran.ui.theme.LocalQuranInk
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.theme.applyWideGamutIfFree
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
+import com.beautifulquran.ui.theme.oneSpace
 
 /** Grace after a concordance jump so the programmatic settle / page turn
  *  that lands the jump does not arm the "Back to …" dismiss timer. */
@@ -164,6 +181,19 @@ class MainActivity : ComponentActivity() {
     /** Assistant / deep-link / Routine actions waiting for the paper stack. */
     private val pendingAssistantAction = MutableStateFlow<AssistantAction?>(null)
     private var foregroundAppFunctions: ForegroundAppFunctions? = null
+
+    /**
+     * Whether this window draws the Display P3 accents (ui/theme/WideGamut.kt).
+     * State, not a launch-time constant: it is asked again on every
+     * configuration change, so a window that lands on an sRGB display falls
+     * back to the sRGB accents instead of drawing P3 ones clipped.
+     */
+    private var wideGamut by mutableStateOf(false)
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        wideGamut = applyWideGamutIfFree(this)
+    }
 
     override fun onStart() {
         super.onStart()
@@ -183,8 +213,20 @@ class MainActivity : ComponentActivity() {
         // deep-link launch has both drawn its sheets and warmed the Quran DB.
         var splashPending = true
         installSplashScreen().setKeepOnScreenCondition { splashPending }
-        enableEdgeToEdge()
+        // 3-button navigation: the default (auto) style lets Android lay a grey
+        // contrast scrim over the bar. A fixed-dark style with a transparent
+        // scrim turns contrast enforcement off, so the theme's paper
+        // (colorScheme.background) shows straight through. Icons start light
+        // for the dark entrance cover; the sheet theme sets them afterwards.
+        enableEdgeToEdge(
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
+        // Frame timings for the log export: the launch window, and any recording.
+        FrameLog.attach(window)
+        // Display P3 accents on a panel that composes P3 at 8 bits (free);
+        // sRGB everywhere else. See ui/theme/WideGamut.kt.
+        wideGamut = applyWideGamutIfFree(this)
         // The entrance cover is always dark. The sheet theme sets its own icon
         // appearance once Compose has its persisted settings.
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -318,6 +360,7 @@ class MainActivity : ComponentActivity() {
                     themeMode = settings.themeMode,
                     typeface = settings.activeBookTypeface,
                     scrollArabicFace = settings.activeScrollArabicFace,
+                    wideGamut = wideGamut,
                 ) {
                     // Cold start paints the closed mushaf first; the paper stack
                     // mounts under it after two board frames (onWarmStack),
@@ -327,7 +370,10 @@ class MainActivity : ComponentActivity() {
                     DisposableEffect(Unit) {
                         onDispose { coverSounds?.release() }
                     }
-                    Box(Modifier.fillMaxSize()) {
+                    // Test tags surface as resource ids, so the :baselineprofile
+                    // journeys can find controls that carry no text of their
+                    // own (the mushaf dial) without inventing a spoken label.
+                    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                         if (stackMounted) {
                             PaperStackApp(
                                 themeMode = settings.themeMode,
@@ -357,6 +403,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenBegan = {
                                     val sounds = coverSounds
                                         ?: PageTurnSounds(this@MainActivity).also { coverSounds = it }
+                                    sounds.enabled = settings.soundEffectsEnabled
                                     sounds.playCoverOpen()
                                 },
                                 onReady = {
@@ -385,6 +432,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        FrameLog.detach(window)
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -396,6 +448,13 @@ private const val BOOKMARKS_LAYER = -1
 private const val COVER_LAYER = 0
 private const val AYAH_LAYER = 1
 private const val SETTINGS_LAYER = 2
+/** Al-Baqarah: a chapter opening, a basmalah preface and ordinary verses. */
+private const val REHEARSAL_SURAH_ID = 2
+/** The verses it sets: enough to fill a phone's first screen. */
+private const val REHEARSAL_AYAHS = 3
+/** Settled and untouched this long before it starts: past a fling, past Home's arrival. */
+private const val REHEARSAL_QUIET_MS = 1_500L
+private const val REHEARSAL_POLL_MS = 250L
 private const val STACK_PAGE_DURATION_MS = 460
 private const val STACK_PAGE_TURN_THRESHOLD = 0.15f
 private const val STACK_PAGE_FLING_THRESHOLD = 0.30f
@@ -419,6 +478,11 @@ private fun PaperStackApp(
     val homeViewModel: HomeViewModel = viewModel(factory = AppViewModelFactory)
     val bookmarksViewModel: BookmarksViewModel = viewModel(factory = AppViewModelFactory)
     val readerViewModel: ReaderViewModel = viewModel(factory = AppViewModelFactory)
+    val readableChapter by remember(readerViewModel) {
+        readerViewModel.uiState.map { state ->
+            state.content?.surah?.id.takeUnless { state.isLoading }
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
     val settingsViewModel: SettingsViewModel = viewModel(factory = AppViewModelFactory)
     val timingsLabViewModel: TimingsLabViewModel = viewModel(factory = AppViewModelFactory)
     val ornamentsLabViewModel: OrnamentsLabViewModel = viewModel(factory = AppViewModelFactory)
@@ -449,11 +513,7 @@ private fun PaperStackApp(
     // fresh install — put the whole pagination back on the door of the mushaf,
     // where it is a wait the reader watches instead of one nobody sees.
     val leafDensity = LocalDensity.current
-    val leafResolver = LocalFontFamilyResolver.current
-    val leafLayoutDirection = LocalLayoutDirection.current
-    val leafMeasurer = remember(leafResolver, leafDensity, leafLayoutDirection) {
-        TextMeasurer(leafResolver, leafDensity, leafLayoutDirection)
-    }
+    val leafMeasurer = rememberTextMeasurer()
     val windowSize = LocalWindowInfo.current.containerSize
     // The paper the system bars take out of the window. The reader's body pads
     // by the status bar itself (ReaderScreen's topInset) and the scaffold holds
@@ -583,6 +643,9 @@ private fun PaperStackApp(
     var readerSession by rememberSaveable { mutableIntStateOf(0) }
     var settledLayer by rememberSaveable { mutableIntStateOf(COVER_LAYER) }
     var ayahSelectorExpanded by remember { mutableStateOf(false) }
+    // A tap on dim the root owns (over the pinned player bar) asks the reader to
+    // close its wheel, as a tap anywhere else on the dimmed screen does.
+    var ayahWheelDismissSignal by remember { mutableIntStateOf(0) }
     /** True while a verse annotation editor is open in the reader sheet. */
     var readerAnnotationEditing by remember { mutableStateOf(false) }
     /** True while a verse annotation editor is open in the bookmarks index. */
@@ -694,6 +757,9 @@ private fun PaperStackApp(
     val scrollSheetSettled by remember {
         derivedStateOf { abs(stackPosition.value - AYAH_LAYER) <= 0.01f }
     }
+    val readerVisitHeld by remember {
+        derivedStateOf { stackPosition.value >= AYAH_LAYER - 0.01f }
+    }
     val readerSheetOpen = selectedSurahId != 0 && settledLayer == AYAH_LAYER
     LaunchedEffect(readerSheetOpen) {
         if (!readerSheetOpen) shareViewModel.onLeaveReaderSheet()
@@ -716,6 +782,7 @@ private fun PaperStackApp(
 
     val context = LocalContext.current
     val pageTurnSounds = remember { PageTurnSounds(context) }
+    pageTurnSounds.enabled = settings.soundEffectsEnabled
     DisposableEffect(pageTurnSounds) {
         onDispose { pageTurnSounds.release() }
     }
@@ -917,6 +984,56 @@ private fun PaperStackApp(
         onAssistantActionConsumed()
     }
 
+    // Autoplay: a chapter that has played out hands on to the next chapter in
+    // book order.
+    //
+    // A scroll reader that is on screen showing the finished chapter takes the
+    // hand-off itself: the NEXT footer's header flies up, the new chapter
+    // lands, and only then does it start. Everything else — mushaf (which
+    // turns its own page), a reader that is closed, an app in the
+    // background where no frame would ever run the animation — loads at once.
+    var chapterHandOffNext by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    fun handOffByLoad(next: Int) {
+        readerViewModel.load(next, startPlaybackAtAyah = 1, keepContent = true)
+        if (selectedSurahId != 0) {
+            selectedSurahId = next
+            selectedStartAyah = 0
+            selectedStartPlayback = false
+            selectedStartWord = -1
+            selectedStartWords = emptyList()
+            selectedSearchText = null
+        }
+    }
+    LaunchedEffect(Unit) {
+        app.player.state.map { it.finishedSurahId }.distinctUntilChanged().filterNotNull()
+            .collect { finished ->
+                val prefs = app.settings.settings.value
+                if (!prefs.autoplayNextChapter) return@collect
+                val next = chapterAfter(finished, app.repository.surahs().map { it.id })
+                    ?: return@collect
+                // Only a reader that is the layer on screen runs the transition:
+                // under Settings or the cover it would play out unseen and hold
+                // the next chapter's start behind it.
+                val readerOnFinished = selectedSurahId == finished &&
+                    kotlin.math.abs(stackPosition.value - AYAH_LAYER) < 0.01f &&
+                    prefs.readingLayout == ReadingLayout.SCROLL &&
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                if (readerOnFinished) chapterHandOffNext = next else handOffByLoad(next)
+            }
+    }
+    // The reader answers in a frame or two (it claims the hand-off, or
+    // declines it); a reader that is not composed answers never, and the
+    // chapter must not wait on it.
+    LaunchedEffect(chapterHandOffNext) {
+        val next = chapterHandOffNext.takeIf { it != 0 } ?: return@LaunchedEffect
+        delay(1_000)
+        if (chapterHandOffNext == next) {
+            chapterHandOffNext = 0
+            handOffByLoad(next)
+        }
+    }
+
     fun onWordLongPress(surahId: Int, ayah: Int, wordPosition: Int) {
         if (developerModeEnabled) {
             pendingWord = Triple(surahId, ayah, wordPosition)
@@ -1025,10 +1142,12 @@ private fun PaperStackApp(
     // Read where the pinned bar draws, never in composition.
     val stackHeightPx = remember { mutableIntStateOf(0) }
     var dragSnapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val touchQuiet = remember { TouchQuiet() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .watchTouches(touchQuiet)
             .onSizeChanged { stackHeightPx.intValue = it.height }
             .paperStackDrag(
                 gestureKey = selectedSurahId,
@@ -1119,6 +1238,10 @@ private fun PaperStackApp(
                         settingsDetail = SettingsDetail.RECITERS
                         animateTo(settingsLayer + 1)
                     },
+                    onOpenPlayback = {
+                        settingsDetail = SettingsDetail.PLAYBACK
+                        animateTo(settingsLayer + 1)
+                    },
                     onOpenCustomize = {
                         settingsDetail = SettingsDetail.CUSTOMIZE
                         animateTo(settingsLayer + 1)
@@ -1155,6 +1278,11 @@ private fun PaperStackApp(
             ) {
                 SettingsPaper {
                     when (settingsDetail) {
+                        SettingsDetail.PLAYBACK -> PlaybackSheet(
+                            viewModel = settingsViewModel,
+                            inkPreview = settingsInkPreview,
+                            onBack = { animateTo(settingsLayer) },
+                        )
                         SettingsDetail.RECITERS -> RecitersSheet(
                             viewModel = settingsViewModel,
                             onBack = { animateTo(settingsLayer) },
@@ -1185,6 +1313,92 @@ private fun PaperStackApp(
             }
         }
 
+        // The first open of a chapter after launch hitched where every later
+        // open, of any chapter, did not: it was the first time this process
+        // drew a reader page. Draw one once, out of sight, so the real open is
+        // not the first — see ReaderRehearsal. Scroll only: the mushaf leaf
+        // draws other things.
+        //
+        // It must never cost a visible frame, so it only exists while Home lies
+        // settled on top of the stack — the one place the reader's slot is
+        // hidden (with no chapter open, Settings takes that slot as soon as the
+        // stack moves) — with no overlay or keyboard up and the screen
+        // untouched for REHEARSAL_QUIET_MS. A touch, a turn, an overlay or
+        // the keyboard takes it away at once; it tries again at the next
+        // quiet moment.
+        //
+        // Typing in Home's search happens in the keyboard's window, out of
+        // the touch watcher's sight: an open keyboard is not quiet either.
+        val imeInsets = WindowInsets.ime
+        val rehearsalDensity = LocalDensity.current
+        val rehearsalWindow by remember {
+            derivedStateOf {
+                settledLayer == COVER_LAYER &&
+                    abs(stackPosition.value - COVER_LAYER) < 0.001f &&
+                    imeInsets.getBottom(rehearsalDensity) == 0
+            }
+        }
+        val rehearsalWanted = selectedSurahId == 0 && !entranceVisible && rehearsalWindow &&
+            !overlayBlocking && settings.readingLayout == ReadingLayout.SCROLL
+        var rehearsalSource by remember { mutableStateOf<SurahContent?>(null) }
+        var rehearsing by remember { mutableStateOf(false) }
+        var rehearsalRetry by remember { mutableIntStateOf(0) }
+        LaunchedEffect(selectedSurahId, settings.readingLayout) {
+            // A real scroll open has done the rehearsal's work, or is about to.
+            if (selectedSurahId != 0 && settings.readingLayout == ReadingLayout.SCROLL) {
+                ReaderRehearsalState.done = true
+            }
+        }
+        LaunchedEffect(rehearsalWanted, rehearsalRetry) {
+            if (!rehearsalWanted || ReaderRehearsalState.done) {
+                rehearsing = false
+                return@LaunchedEffect
+            }
+            if (rehearsalSource == null) {
+                rehearsalSource = try {
+                    app.repository.surahContent(REHEARSAL_SURAH_ID, throughAyah = REHEARSAL_AYAHS)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // Nothing breaks without it; the first open is only slower.
+                    Log.w("ReaderRehearsal", "could not load the rehearsal page", failure)
+                    ReaderRehearsalState.done = true
+                    return@LaunchedEffect
+                }
+            }
+            // Quiet means Home itself has come to rest too, not only that
+            // nobody touched it: right after the cover the screen has had no
+            // touch at all, yet Home is still settling and drawing.
+            delay(REHEARSAL_QUIET_MS)
+            while (!touchQuiet.quietFor(REHEARSAL_QUIET_MS)) delay(REHEARSAL_POLL_MS)
+            rehearsing = true
+        }
+        val rehearsal = rehearsalSource
+        if (rehearsing && rehearsalWanted && rehearsal != null && !ReaderRehearsalState.done) {
+            PaperPage(
+                layer = PaperLayer.Ayah,
+                stackPosition = stackPositionProvider,
+                settingsLayer = settingsLayer,
+                modifier = Modifier.zIndex(1f),
+            ) {
+                ReaderRehearsal(
+                    content = rehearsal,
+                    settings = settings,
+                    shouldYield = { !touchQuiet.quietFor(REHEARSAL_QUIET_MS) },
+                    onYield = {
+                        // Back to waiting for quiet: re-key the effect above.
+                        rehearsing = false
+                        rehearsalRetry++
+                    },
+                    onDone = {
+                        ReaderRehearsalState.done = true
+                        rehearsing = false
+                        rehearsalSource = null
+                    },
+                )
+            }
+        }
+
         if (selectedSurahId != 0) {
             // While the root lexicon (or hold chooser) is open, lift this sheet
             // above the cover so the ink wash stays on the paper it soaks —
@@ -1209,6 +1423,14 @@ private fun PaperStackApp(
                         viewModel = readerViewModel,
                         onBack = { animateTo(COVER_LAYER) },
                         onOpenSettings = { animateTo(SETTINGS_LAYER) },
+                        chapterHandOffNext = chapterHandOffNext,
+                        onChapterHandOffClaimed = { chapterHandOffNext = 0 },
+                        // Also after a claim: a transition that fails part-way
+                        // still owes the chapter its start.
+                        onChapterHandOffDeclined = { nextId ->
+                            chapterHandOffNext = 0
+                            handOffByLoad(nextId)
+                        },
                         onOpenNextChapter = { nextId ->
                             // Content is already installed by the reader's
                             // continuous-scroll advance — only sync the sheet id.
@@ -1228,6 +1450,7 @@ private fun PaperStackApp(
                             selectedSearchText = null
                         },
                         onAyahSelectorExpandedChange = { ayahSelectorExpanded = it },
+                        ayahWheelDismissSignal = ayahWheelDismissSignal,
                         onEditingAnnotationChange = { readerAnnotationEditing = it },
                         onOpenRootViewer = { sid, a, word -> onWordLongPress(sid, a, word) },
                         onRootReturnUserMoved = { onRootReturnUserMovedLatest.value() },
@@ -1266,66 +1489,45 @@ private fun PaperStackApp(
                 // Root lexicon + hold chooser live ON this sheet — ink soaks
                 // the reader paper, not a full-screen layer above the stack.
                 // (Timings Lab stays stack-level: it can also open from Settings.)
-                val overlayColors = contrastingOverlayColorScheme(themeMode)
-                InkRevealOverlay(
+                ContrastingOverlay(
                     visible = chooserVisible,
-                    backgroundColor = overlayColors.background,
-                    modifier = Modifier.zIndex(3f),
+                    themeMode = themeMode,
+                    zIndex = 3f,
                     onRenderedChange = { chooserRendered = it },
                 ) {
-                    MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
-                        CompositionLocalProvider(
-                            LocalQuranAccents provides contrastingOverlayAccents(),
-                            LocalQuranInk provides contrastingOverlayInk(themeMode),
-                        ) {
-                            Box(Modifier.fillMaxSize()) {
-                                Box(Modifier.matchParentSize().absorbPointerEvents())
-                                WordHoldChooser(
-                                    onOpenRootViewer = {
-                                        val target = pendingWord ?: return@WordHoldChooser
-                                        pendingWord = null
-                                        openRootViewer(target.first, target.second, target.third)
-                                    },
-                                    onOpenTimingsLab = {
-                                        val target = pendingWord ?: return@WordHoldChooser
-                                        pendingWord = null
-                                        openTimingsLab(target.first, target.second, target.third)
-                                    },
-                                    onOpenTarjiLab = {
-                                        val target = pendingWord ?: return@WordHoldChooser
-                                        pendingWord = null
-                                        openTarjiLab(target.first, target.second, target.third)
-                                    },
-                                    onDismiss = {
-                                        chooserVisible = false
-                                        pendingWord = null
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    WordHoldChooser(
+                        onOpenRootViewer = {
+                            val target = pendingWord ?: return@WordHoldChooser
+                            pendingWord = null
+                            openRootViewer(target.first, target.second, target.third)
+                        },
+                        onOpenTimingsLab = {
+                            val target = pendingWord ?: return@WordHoldChooser
+                            pendingWord = null
+                            openTimingsLab(target.first, target.second, target.third)
+                        },
+                        onOpenTarjiLab = {
+                            val target = pendingWord ?: return@WordHoldChooser
+                            pendingWord = null
+                            openTarjiLab(target.first, target.second, target.third)
+                        },
+                        onDismiss = {
+                            chooserVisible = false
+                            pendingWord = null
+                        },
+                    )
                 }
-                InkRevealOverlay(
+                ContrastingOverlay(
                     visible = rootVisible,
-                    backgroundColor = overlayColors.background,
-                    modifier = Modifier.zIndex(4f),
+                    themeMode = themeMode,
+                    zIndex = 4f,
                     onRenderedChange = { rootRendered = it },
                 ) {
-                    MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
-                        CompositionLocalProvider(
-                            LocalQuranAccents provides contrastingOverlayAccents(),
-                            LocalQuranInk provides contrastingOverlayInk(themeMode),
-                        ) {
-                            Box(Modifier.fillMaxSize()) {
-                                Box(Modifier.matchParentSize().absorbPointerEvents())
-                                RootViewerScreen(
-                                    viewModel = rootViewerViewModel,
-                                    onBack = ::closeRootViewer,
-                                    onJumpToOccurrence = ::jumpFromConcordance,
-                                )
-                            }
-                        }
-                    }
+                    RootViewerScreen(
+                        viewModel = rootViewerViewModel,
+                        onBack = ::closeRootViewer,
+                        onJumpToOccurrence = ::jumpFromConcordance,
+                    )
                 }
             }
         }
@@ -1366,6 +1568,12 @@ private fun PaperStackApp(
                 // leaving for the reader — not only when nowPlaying flips.
                 coverSheetVisible = coverSheetVisible,
                 readerVisitActive = settledLayer == AYAH_LAYER,
+                readingChapterId = selectedSurahId,
+                // The visit runs from the reader settling until the way back to
+                // Chapters: Settings, overlays and editing over the reader are
+                // still the reader visit and keep the clock running.
+                readerReadingActive = readerVisitHeld && readableChapter == selectedSurahId &&
+                    !entranceVisible,
                 chapterRibbonReady = chapterRibbonReady,
                 bookmarkCount = bookmarkCount,
                 onOpenBookmarks = { animateTo(BOOKMARKS_LAYER) },
@@ -1389,6 +1597,30 @@ private fun PaperStackApp(
                         coverSession = pinnedPlayback.coverSession,
                         stackHeightPx = { stackHeightPx.intValue },
                     ),
+            )
+        }
+
+        // The pinned player bar sits above the reader stack, outside the
+        // reader's own tap catcher; while the ayah wheel is open a tap on it
+        // closes the wheel instead of reaching the transport.
+        // Only while the reader is the settled sheet: a wheel left open as the
+        // stack moves away must never leave Home's transport dead.
+        val wheelCoversPinnedBar = ayahSelectorExpanded && settledLayer == AYAH_LAYER
+        if (playbackPinned && wheelCoversPinnedBar) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(pinnedPlaybackHeight)
+                    .zIndex(pinnedChapterBarZIndex(pinnedPlayback.coverSession) + 0.01f)
+                    // Rides with the bar it covers, or the two part company
+                    // whenever the stack moves.
+                    .pinnedBarRidesReader(
+                        stackPosition = stackPositionProvider,
+                        coverSession = pinnedPlayback.coverSession,
+                        stackHeightPx = { stackHeightPx.intValue },
+                    )
+                    .absorbPointerEvents { ayahWheelDismissSignal += 1 },
             )
         }
 
@@ -1427,82 +1659,113 @@ private fun PaperStackApp(
         // same ink-bleed language as the notification prompt — and closes by
         // opening a hole back to the exact page it came from. Hosted above
         // the sheets because Settings can open it too (not only the reader).
-        val overlayColors = contrastingOverlayColorScheme(themeMode)
-        InkRevealOverlay(
+        ContrastingOverlay(
             visible = labVisible,
-            backgroundColor = overlayColors.background,
-            modifier = Modifier.zIndex(5f),
+            themeMode = themeMode,
+            zIndex = 5f,
             onRenderedChange = { labRendered = it },
         ) {
-            MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
-                CompositionLocalProvider(
-                    LocalQuranAccents provides contrastingOverlayAccents(),
-                    LocalQuranInk provides contrastingOverlayInk(themeMode),
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.matchParentSize().absorbPointerEvents())
-                        TimingsLabScreen(
-                            viewModel = timingsLabViewModel,
-                            onBack = ::closeTimingsLab,
-                        )
-                    }
-                }
-            }
+            TimingsLabScreen(
+                viewModel = timingsLabViewModel,
+                onBack = ::closeTimingsLab,
+            )
         }
 
         // The Ornaments Lab — same ink-bleed language, its own overlay slot
         // since it can rise independently of the Timings Lab (both are
         // Settings-only entry points, never simultaneous, but kept distinct
         // so each closes back to exactly the page it bloomed from).
-        InkRevealOverlay(
+        ContrastingOverlay(
             visible = ornamentsLabVisible,
-            backgroundColor = overlayColors.background,
-            modifier = Modifier.zIndex(5f),
+            themeMode = themeMode,
+            zIndex = 5f,
             onRenderedChange = { ornamentsLabRendered = it },
         ) {
-            MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
-                CompositionLocalProvider(
-                    LocalQuranAccents provides contrastingOverlayAccents(),
-                    LocalQuranInk provides contrastingOverlayInk(themeMode),
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.matchParentSize().absorbPointerEvents())
-                        OrnamentsLabScreen(
-                            viewModel = ornamentsLabViewModel,
-                            onBack = ::closeOrnamentsLab,
-                        )
-                    }
-                }
-            }
+            OrnamentsLabScreen(
+                viewModel = ornamentsLabViewModel,
+                onBack = ::closeOrnamentsLab,
+            )
         }
 
         // The Tarjīʿ Lab — the same ink-bleed language, its own slot: it can
         // rise from a word hold or Settings and owns its audio while open
         // (the captured word loops on its own track), so it must be able to
         // close back to exactly the page it bloomed from.
-        InkRevealOverlay(
+        ContrastingOverlay(
             visible = tarjiLabVisible,
-            backgroundColor = overlayColors.background,
-            modifier = Modifier.zIndex(5f),
+            themeMode = themeMode,
+            zIndex = 5f,
             onRenderedChange = { tarjiLabRendered = it },
         ) {
-            MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
-                CompositionLocalProvider(
-                    LocalQuranAccents provides contrastingOverlayAccents(),
-                    LocalQuranInk provides contrastingOverlayInk(themeMode),
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.matchParentSize().absorbPointerEvents())
-                        TarjiLabScreen(
-                            viewModel = tarjiLabViewModel,
-                            onBack = ::closeTarjiLab,
-                        )
-                    }
+            TarjiLabScreen(
+                viewModel = tarjiLabViewModel,
+                onBack = ::closeTarjiLab,
+            )
+        }
+    }
+
+}
+
+/**
+ * A full-screen sheet that blooms in as a contrasting ink spot over the paper
+ * stack (the ink-bleed language of the labs, the root viewer and the word-hold
+ * chooser) and closes by opening a hole back to the page beneath. It wears the
+ * theme's contrasting overlay palette and swallows touches so nothing reaches
+ * the sheets under it.
+ */
+@Composable
+private fun ContrastingOverlay(
+    visible: Boolean,
+    themeMode: ThemeMode,
+    zIndex: Float,
+    onRenderedChange: (Boolean) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val overlayColors = contrastingOverlayColorScheme(themeMode)
+    InkRevealOverlay(
+        visible = visible,
+        backgroundColor = overlayColors.background,
+        modifier = Modifier.zIndex(zIndex),
+        onRenderedChange = onRenderedChange,
+    ) {
+        MaterialTheme(colorScheme = overlayColors, typography = MaterialTheme.typography) {
+            CompositionLocalProvider(
+                LocalQuranAccents provides contrastingOverlayAccents(),
+                LocalQuranInk provides contrastingOverlayInk(themeMode),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.matchParentSize().absorbPointerEvents())
+                    content()
                 }
             }
         }
     }
+}
 
+@Composable
+private fun PlaybackSheet(
+    viewModel: com.beautifulquran.ui.settings.SettingsViewModel,
+    inkPreview: SettingsInkPreviewState,
+    onBack: () -> Unit,
+) {
+    val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
+    PlaybackPage(
+        settings = settings,
+        onToggleAutoplay = { on ->
+            viewModel.settings.update { it.copy(autoplayNextChapter = on) }
+        },
+        onToggleSkipRepeatedBasmalah = { on ->
+            viewModel.settings.update { it.copy(skipRepeatedBasmalah = on) }
+        },
+        onSetVerseGap = { seconds ->
+            viewModel.settings.update { it.copy(verseGapSeconds = seconds) }
+        },
+        checkParams = inkPreview.checkParams,
+        checkPaintToken = inkPreview.checkPaintToken,
+        brushParams = inkPreview.brushParams,
+        paintToken = inkPreview.paintToken,
+        onBack = onBack,
+    )
 }
 
 @Composable
@@ -1583,7 +1846,9 @@ private fun PaperPage(
             .fillMaxSize()
             .paperLayerTransform(layer, stackPosition, settingsLayer),
     ) {
-        content()
+        Box(Modifier.fillMaxSize().cachedWhileMoving(layer, stackPosition, settingsLayer)) {
+            content()
+        }
         // The cast is its own layer beside the sheet's content. Drawn on the
         // sheet itself, its read of the live position re-recorded every word
         // and ornament on the page for each frame of a turn.
@@ -1655,6 +1920,51 @@ private fun Modifier.paperLayerTransform(
     }
 }
 
+/**
+ * While a sheet moves — swinging away on its hinge, or settling up from
+ * beneath the sheet that swings — its content is drawn flat into a texture
+ * and only that texture is tilted or scaled, instead of every word and
+ * ornament on it being redrawn through the moving transform on each frame.
+ *
+ * Why: drawing through the turn's `rotationY` is a different GPU program for
+ * every kind of draw on the sheet (text, rects, path atlas, meshes, bitmaps),
+ * none of which the flat sheet at rest ever needed, and every scale the sheet
+ * beneath passes through re-rasterises each glyph on it. A release trace of a
+ * cold launch (emulator, 2026-11-07) put ~90 ms of shader compiles and ~50 ms
+ * of glyph uploads into the first frame of the first chapter open — Chapters
+ * swinging away over the reader rising beneath — on top of a glyph upload in
+ * most frames of every turn. A later open in the same process found the
+ * programs warm and ran smooth. Flat into a texture, a sheet reuses what
+ * drawing it at rest already compiled and rasterised, and each frame of a
+ * turn is one quad per sheet until something on that sheet changes.
+ *
+ * Only the content is cached. The sheet's own layer keeps its transform and
+ * shadow, and the cast beside it ([paperDropShadow]) spills past the sheet's
+ * edge, where an offscreen layer on the sheet itself would clip it. At rest,
+ * parked fully turned away, or lying under a sheet that is not moving, the
+ * content draws directly as before. Mirrors [paperLayerTransform].
+ */
+private fun Modifier.cachedWhileMoving(
+    layer: PaperLayer,
+    stackPosition: () -> Float,
+    settingsLayer: Int,
+): Modifier = graphicsLayer {
+    val p = stackPosition()
+    val s = settingsLayer.toFloat()
+    fun within(from: Float, to: Float) = p > from && p < to
+    val moving = when (layer) {
+        PaperLayer.Bookmarks -> within(-1f, 0f)
+        PaperLayer.Cover -> within(0f, 1f)
+        // Rises from under Chapters, then swings away to Settings.
+        PaperLayer.Ayah -> within(0f, 1f) || within(1f, 2f)
+        // Rises from under whichever sheet lies directly on it, then swings
+        // away to a detail sheet.
+        PaperLayer.Settings -> within(s - 1f, s) || within(s, s + 1f)
+        PaperLayer.Detail -> within(s, s + 1f)
+    }
+    compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
+
 // An unplayed bar is a strip of the reader sheet and shares its reveal.
 // After playback it stays fixed over Home; Settings still takes it away with
 // the reader. Both transforms pivot on the sheet's centre, not the bar's.
@@ -1706,11 +2016,11 @@ private fun Modifier.paperDropShadow(
 }.drawWithCache {
     val shadowWidth = 24.dp.toPx()
     val cast = Brush.horizontalGradient(
-        colors = listOf(
+        colors = oneSpace(listOf(
             ComposeColor.Black.copy(alpha = 0.26f),
             ComposeColor.Black.copy(alpha = 0.09f),
             ComposeColor.Transparent,
-        ),
+        )),
         startX = size.width,
         endX = size.width + shadowWidth,
     )
@@ -1720,6 +2030,32 @@ private fun Modifier.paperDropShadow(
             topLeft = Offset(size.width, 0f),
             size = Size(shadowWidth, size.height),
         )
+    }
+}
+
+/**
+ * When the screen was last touched — read by background work that must only run
+ * while nobody is using the app (the reader rehearsal). Plain fields, not
+ * Compose state: written on every pointer event, read only by polling, so it
+ * never recomposes anything.
+ */
+private class TouchQuiet {
+    @Volatile var pressed: Boolean = false
+    @Volatile var lastEventNanos: Long = System.nanoTime()
+
+    /** Nothing down, and no pointer event for [millis] (a fling has time to end). */
+    fun quietFor(millis: Long): Boolean =
+        !pressed && System.nanoTime() - lastEventNanos >= millis * 1_000_000L
+}
+
+/** Notes every pointer event for [quiet]; consumes nothing, so no gesture changes. */
+private fun Modifier.watchTouches(quiet: TouchQuiet): Modifier = pointerInput(quiet) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            quiet.pressed = event.changes.any { it.pressed }
+            quiet.lastEventNanos = System.nanoTime()
+        }
     }
 }
 

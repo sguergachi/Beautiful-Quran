@@ -22,6 +22,9 @@ class InkLabStoreTest {
         assertEquals(120, ink.waslPrefixMs)
         assertEquals(1.4185f, ink.cruiseCap, 0.0001f)
         assertEquals(0.3f, ink.holdCreep, 0.0001f)
+        assertEquals(0.28f, ink.paperInkPooling, 0f)
+        assertEquals(true, ink.paperInkFibreFringe)
+        assertEquals(0.53f, ink.tarjiMinDrama, 0f)
 
         val guide = ContextualGuideTuning()
         assertEquals(0.5f, guide.bodyEdge, 0.0001f)
@@ -39,6 +42,37 @@ class InkLabStoreTest {
         // The camera's lead is its own number, not a copy of the ink's.
         assertEquals(100, InkEngine.DEFAULT_SCROLL_LEAD_MS)
         assertNull(InkLabSnapshot().outputLatencyOverrideMs)
+    }
+
+    @Test
+    fun fibreFringeShipsOnAndAChoiceMadeSinceSurvives() {
+        assertEquals(true, InkLabSnapshot.decode("{}")!!.paperInkFibreFringe)
+        val off = InkLabSnapshot(paperInkFibreFringe = false)
+        val restored = InkLabSnapshot.decode(InkLabSnapshot.encode(off))!!
+        assertEquals(off, restored)
+        assertEquals(false, restored.toTuning().paperInkFibreFringe)
+        assertEquals(false, InkLabSnapshot.capture(restored.toTuning()).paperInkFibreFringe)
+    }
+
+    @Test
+    fun oldEnglishSmoothingDefault_adoptsTheGracefulDefaultButKeepsAChoice() {
+        val saved = InkLabSnapshot(schema = 9, englishSmoothMs = 100f, englishLeadMs = 250f)
+        val migrated = InkLabSnapshot.decode(InkLabSnapshot.encode(saved))!!
+        assertEquals(saved.copy(schema = InkLabSnapshot.SCHEMA, englishSmoothMs = 140f), migrated)
+        val chosen = InkLabSnapshot(schema = 9, englishSmoothMs = 60f)
+        assertEquals(chosen.copy(schema = InkLabSnapshot.SCHEMA),
+            InkLabSnapshot.decode(InkLabSnapshot.encode(chosen)))
+    }
+
+    @Test
+    fun oldExperimentOff_adoptsTheShippedFringeWithoutTouchingOtherKnobs() {
+        // Before 9 the fringe was an off-by-default experiment: "off" was the default.
+        val saved = InkLabSnapshot(schema = 8, paperInkFibreFringe = false,
+            tarjiMinDrama = 0.5f, paperInkPooling = 0.25f, scrollLeadMs = 444)
+        val migrated = InkLabSnapshot.decode(InkLabSnapshot.encode(saved))!!
+        assertEquals(saved.copy(schema = InkLabSnapshot.SCHEMA, paperInkFibreFringe = true), migrated)
+        val turnedOff = migrated.copy(paperInkFibreFringe = false)
+        assertEquals(turnedOff, InkLabSnapshot.decode(InkLabSnapshot.encode(turnedOff)))
     }
 
     @Test
@@ -64,6 +98,12 @@ class InkLabStoreTest {
             tajweedPacing = true,
             cruiseCap = 1.55f,
             holdGhunnah = true,
+            paperInk = false,
+            paperInkPooling = 0.6f,
+            paperInkReflection = 0.7f,
+            paperInkLeadFade = 0.3f,
+            paperInkFlowing = true,
+            paperInkFibreFringe = true,
             highlightLeadMs = 900,
             fadeLeadMs = 333,
             scrollLeadMs = 444,
@@ -108,6 +148,47 @@ class InkLabStoreTest {
         assertNull(InkLabSnapshot.decode(""))
         assertNull(InkLabSnapshot.decode("{"))
         assertNull(InkLabSnapshot.decode("not-json"))
+    }
+
+    @Test
+    fun oldStockPooling_adoptsNewDefaultWithoutRepeatingEarlierMigrations() {
+        val saved = InkLabSnapshot(schema = 6, paperInkPooling = 0.25f,
+            inkFadeMs = 400, ayahMarkFadeMs = 400, recessMs = 400,
+            scrollLeadMs = 444, paperInkReflection = 0.7f)
+        val migrated = InkLabSnapshot.decode(InkLabSnapshot.encode(saved))!!
+        assertEquals(saved.copy(schema = InkLabSnapshot.SCHEMA, paperInkPooling = 0.28f), migrated)
+
+        val custom = saved.copy(paperInkPooling = 0.4f)
+        assertEquals(custom.copy(schema = InkLabSnapshot.SCHEMA),
+            InkLabSnapshot.decode(InkLabSnapshot.encode(custom)))
+        // The old stock value is still a valid new audition after migration.
+        val retuned = migrated.copy(paperInkPooling = 0.25f)
+        assertEquals(retuned, InkLabSnapshot.decode(InkLabSnapshot.encode(retuned)))
+    }
+
+    @Test
+    fun retiredSoftness_isIgnoredAndDroppedFromTheNextSave() {
+        val raw = """{"schema":6,"paperInkSoftness":0.8,"paperInkPooling":0.4,
+            "paperInkReflection":0.7,"paperInkLeadFade":0.3,"paperInkFlowing":true}"""
+        val restored = InkLabSnapshot.decode(raw)!!
+        val expected = InkEngine.Tuning(paperInkPooling = 0.4f, paperInkReflection = 0.7f,
+            paperInkLeadFade = 0.3f, paperInkFlowing = true)
+        assertEquals(expected, restored.toTuning())
+        assertTrue(!InkLabSnapshot.encode(restored).contains("paperInkSoftness"))
+    }
+
+    @Test
+    fun oldStockDrama_adoptsNewDefaultWithoutRepeatingThePoolingMigration() {
+        val saved = InkLabSnapshot(schema = 7, tarjiMinDrama = 0.5f,
+            paperInkPooling = 0.25f, inkFadeMs = 400, scrollLeadMs = 444)
+        val migrated = InkLabSnapshot.decode(InkLabSnapshot.encode(saved))!!
+        assertEquals(saved.copy(schema = InkLabSnapshot.SCHEMA, tarjiMinDrama = 0.53f), migrated)
+
+        val custom = saved.copy(tarjiMinDrama = 0.7f)
+        assertEquals(custom.copy(schema = InkLabSnapshot.SCHEMA),
+            InkLabSnapshot.decode(InkLabSnapshot.encode(custom)))
+        val retuned = migrated.copy(tarjiMinDrama = 0.5f)
+        assertEquals(retuned, InkLabSnapshot.decode(InkLabSnapshot.encode(retuned)))
     }
 
     @Test

@@ -1,10 +1,8 @@
 package com.beautifulquran.ui.reader
 
-import com.beautifulquran.domain.EnglishTypography
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -46,7 +44,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tune
@@ -59,7 +60,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -76,6 +76,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,10 +87,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -103,14 +106,12 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -140,6 +141,8 @@ import com.beautifulquran.ui.reader.MushafQcfFonts
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.reader.focus.rememberReaderFocusController
 import com.beautifulquran.ui.share.ShareRibbon
+import com.beautifulquran.ui.theme.QuietButton
+import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.FloatingPaperControl
 import com.beautifulquran.ui.theme.InkRevealOverlay
 import com.beautifulquran.ui.theme.IslamicReturnToAyahButton
@@ -162,8 +165,12 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -251,11 +258,21 @@ fun ReaderScreen(
     viewModel: ReaderViewModel,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    /**
+     * The chapter autoplay is handing on to, or 0. The reader answers with
+     * [onChapterHandOffClaimed] when it runs the NEXT-footer transition itself,
+     * or [onChapterHandOffDeclined] when it cannot (the caller then just loads).
+     */
+    chapterHandOffNext: Int = 0,
+    onChapterHandOffClaimed: () -> Unit = {},
+    onChapterHandOffDeclined: (nextId: Int) -> Unit = {},
     /** Opens the following chapter from the end-of-chapter footer. */
     onOpenNextChapter: (surahId: Int) -> Unit = {},
     /** Opens the previous chapter from a top-of-chapter overscroll pull. */
     onOpenPreviousChapter: (surahId: Int) -> Unit = {},
     onAyahSelectorExpandedChange: (Boolean) -> Unit = {},
+    /** Bumped by the root when a tap lands on dim it owns (the pinned player bar). */
+    ayahWheelDismissSignal: Int = 0,
     /** Reports whether a verse annotation editor is open, so the paper stack
      *  can hold its page turn while the reader is writing. */
     onEditingAnnotationChange: (Boolean) -> Unit = {},
@@ -303,6 +320,8 @@ fun ReaderScreen(
      */
     playbackBarBodyHeight: () -> Dp = { ChapterPlaybackBodyHeight },
 ) {
+    // One hold for the whole reader: only one finger can hold a mark.
+    val markHoldHost = rememberMarkHoldHost()
     LaunchedEffect(surahId) { viewModel.load(surahId) }
     DisposableEffect(onAyahSelectorExpandedChange) {
         onDispose { onAyahSelectorExpandedChange(false) }
@@ -358,13 +377,10 @@ fun ReaderScreen(
     // of the phone. See EnglishLeafRuler.
     val mushafLeafMetrics = remember { mutableStateOf<FloatArray?>(null) }
     val rulerDensity = LocalDensity.current
-    val rulerResolver = LocalFontFamilyResolver.current
-    val rulerLayoutDirection = LocalLayoutDirection.current
-    // Its own measurer: the ruler lays out a thousand leaves off the main
-    // thread and must not share a cache with the one the leaves are drawn from.
-    val rulerMeasurer = remember(rulerResolver, rulerDensity, rulerLayoutDirection) {
-        TextMeasurer(rulerResolver, rulerDensity, rulerLayoutDirection)
-    }
+    // Its own measurer (rememberTextMeasurer makes a fresh instance per call
+    // site): the ruler lays out a thousand leaves off the main thread and must
+    // not share a cache with the one the leaves are drawn from.
+    val rulerMeasurer = rememberTextMeasurer()
     val rulerWindow = LocalWindowInfo.current.containerSize
     val leafMetrics = mushafLeafMetrics.value
     val inkLabOpen = playbackHost?.inkLabOpen == true
@@ -509,18 +525,6 @@ fun ReaderScreen(
     // and then fades in, which read as the whole screen flashing out and
     // back when play loaded another chapter.
     val activityContext = LocalContext.current
-    LaunchedEffect(mushafOpeningPage) {
-        val page = mushafOpeningPage ?: return@LaunchedEffect
-        if (mushafPagerState.currentPage == page) return@LaunchedEffect
-        val catalog = mushafCatalog ?: return@LaunchedEffect
-        withContext(Dispatchers.Default) {
-            MushafQcfFonts.preload(
-                activityContext,
-                mushafFontPreloadPages(page, catalog.pageCount),
-            )
-        }
-        mushafPagerState.scrollToPage(page)
-    }
     val bookmarkedAyahs by viewModel.bookmarkedAyahs.collectAsStateWithLifecycle()
     // Like bookmarkedAyahs: read per-ayah so a note change recomposes only
     // that one block.
@@ -539,7 +543,13 @@ fun ReaderScreen(
     var bookmarkNoteTipRibbonCenterY by remember { mutableFloatStateOf(Float.NaN) }
     var ayahRailTipOpen by rememberSaveable { mutableStateOf(false) }
     var ayahRailTipRendered by remember { mutableStateOf(false) }
+    // The rail's centre in root coordinates. A page turn scales and slides
+    // this sheet, so the rail reports a new centre on every frame of a turn:
+    // composition reads only whether there is one (and the value itself only
+    // while the lesson is up), or the whole reader recomposed per frame of
+    // every turn and its cached sheet layer re-rendered with it.
     var ayahRailTipCenterY by remember { mutableFloatStateOf(Float.NaN) }
+    val ayahRailTipHasTarget by remember { derivedStateOf { ayahRailTipCenterY.isFinite() } }
     /**
      * Commits the open draft and closes the editor. Called when the field loses
      * focus, *before* opening another verse's note (so a draft is never carried
@@ -628,7 +638,7 @@ fun ReaderScreen(
     var retainedRepeatChoice by rememberSaveable { mutableStateOf<RepeatChoice?>(null) }
     val bookmarkNoteTipVisible = bookmarkNoteTipOpen &&
         bookmarkNoteTipSurah != 0 && bookmarkNoteTipAyah != 0
-    val ayahRailTipVisible = ayahRailTipOpen && ayahRailTipCenterY.isFinite()
+    val ayahRailTipVisible = ayahRailTipOpen && ayahRailTipHasTarget
     // Guide **Got it** rests near the playback fold; mute transport while open
     // so an overlapping thumb cannot fire Repeat / Play instead of dismiss.
     val contextualGuideOpen = bookmarkNoteTipOpen || ayahRailTipOpen
@@ -690,21 +700,24 @@ fun ReaderScreen(
         mutableStateOf<Surah?>(null)
     }
 
-    // In-surah English search: matches are ayahs whose translation or any
-    // word gloss contains the query.
+    // In-surah search: matches are ayahs whose translation contains the query,
+    // or whose words it marks (English glosses and the words the translation's
+    // match aligns to, or the Arabic for an Arabic query). The marked words are
+    // marked on the page in every view. Aligning translations is real work on
+    // a long chapter, so it runs off the main thread; a result only counts for
+    // the query it was found for, so nothing navigates to a stale match.
     val search = rememberSurahSearchState()
     val activeQuery = search.activeQuery
-    val searchMatches = remember(uiState.content, activeQuery) {
+    val searchResult by produceState(InSurahSearchResult.None, uiState.content, activeQuery) {
         val content = uiState.content
-        if (activeQuery == null || content == null) {
-            emptyList()
+        value = if (activeQuery == null || content == null) {
+            InSurahSearchResult.None
         } else {
-            content.ayahs.filter { a ->
-                EnglishTypography.fold(a.translation).contains(activeQuery, ignoreCase = true) ||
-                    a.words.any { EnglishTypography.fold(it.translation).contains(activeQuery, ignoreCase = true) }
-            }.map { it.number }
+            withContext(Dispatchers.Default) { InSurahSearch.find(content.ayahs, activeQuery) }
         }
     }
+    val searchMarks = searchResult.takeIf { it.query == activeQuery }?.marks.orEmpty()
+    val searchMatches = searchResult.takeIf { it.query == activeQuery }?.matches.orEmpty()
     val currentMatch = search.index.coerceIn(0, (searchMatches.size - 1).coerceAtLeast(0))
 
     // The chapter actually on the page, which is not always the navigation
@@ -787,8 +800,9 @@ fun ReaderScreen(
         }
     }
     val view = LocalView.current
+    val activityWindow = LocalActivity.current?.window
     DisposableEffect(view, recitingActive, keepStatusBarVisible) {
-        val window = view.context.findActivity()?.window
+        val window = activityWindow
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         if (recitingActive) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -872,6 +886,25 @@ fun ReaderScreen(
     // marker can reach. Derived once from the (stable) item list.
     val lastAyahNumber = remember(readerItems) {
         readerItems.count { it is LazyItem.AyahItem }.coerceAtLeast(1)
+    }
+    // An open onto a verse mid-chapter (Continue, a bookmark, a search hit)
+    // puts the list on that verse before its first layout. Left at the top,
+    // the list first composed and measured the chapter's opening — header
+    // art, basmalah, first verses — that nobody sees, then the settle below
+    // forced two synchronous remeasures to reach the verse, all in the middle
+    // of the page turn (a 113 ms frame on a Pixel 10, 2026-11-07). The settle
+    // still owns the exact anchor; it now finds the verse already laid out.
+    val prePositioned = remember { booleanArrayOf(false) }
+    val prePositionIndex = startAyah
+        ?.takeIf {
+            !prePositioned[0] && !didInitialScroll && !mushafMode && requestedJumpAyah == 0 &&
+                it in 1..(uiState.content?.ayahs?.size ?: 0)
+        }
+        ?.let { itemIndexOfAyah[it] }
+    if (prePositionIndex != null) {
+        prePositioned[0] = true
+        // After this composition applies, before the list's first measure.
+        SideEffect { listState.requestScrollToItem(prePositionIndex) }
     }
     // Bottom reading band above the player bar / edge fade. Used as the focus
     // engine's bottom guard (verse anchors never park lines there) and as the
@@ -1012,6 +1045,13 @@ fun ReaderScreen(
     // Two numbers for one handoff, on purpose: see [InkEngine.scrollLeadMs].
     // During the basmalah lead-in the target is ayah 0 (its dedicated item).
     val listeningAyah = playerState.nowPlaying?.ayah
+    // English reading holds the reciter's real pauses: work them out from the
+    // audio ahead of the voice (EnglishPauses).
+    if (settings.readingMode == ReadingMode.ENGLISH_ONLY) {
+        LaunchedEffect(playerState.nowPlaying?.surahId, listeningAyah, settings.reciterId) {
+            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url) }
+        }
+    }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(
         playingAyah = (scrollLeadAyah ?: listeningAyah)
@@ -1246,6 +1286,56 @@ fun ReaderScreen(
     val labFocusEnabled = InkEngine.focusEngineEnabled
     val followPlayback =
         ReaderInteraction.shouldFollowPlayback(interaction) && labFocusEnabled
+    // The chapter the voice is leaving, read before the content swaps: a
+    // chapter that plays out hands on to the next while the reader follows it,
+    // and that arrival is a page turn, not a jump.
+    val leavingSurahId = rememberUpdatedState(renderedSurahId)
+    // A chapter that has played out has no now-playing at all (the player
+    // clears it on STATE_ENDED), so the voice that was following is named by
+    // the chapter that just finished, remembered until the hand-off uses it.
+    var finishedSurahSeen by remember { mutableIntStateOf(0) }
+    LaunchedEffect(playerState.finishedSurahId, playerState.nowPlaying?.surahId) {
+        val finished = playerState.finishedSurahId
+        val playing = playerState.nowPlaying?.surahId
+        when {
+            // Only a hand-off turns for a finished voice; with Play on off a
+            // finished chapter is just a chapter, and nothing is following it.
+            finished != null && settings.autoplayNextChapter -> finishedSurahSeen = finished
+            // New playback has begun: the finished voice is history.
+            playing != null && playing != finishedSurahSeen -> finishedSurahSeen = 0
+        }
+    }
+    val followingVoiceNow = rememberUpdatedState(
+        followPlayback && (
+            playerState.nowPlaying?.surahId.let { it == renderedSurahId || it == surahId } ||
+                finishedSurahSeen == renderedSurahId
+            ),
+    )
+    var mushafChapterTurnLeaf by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(mushafOpeningPage) {
+        val page = mushafOpeningPage ?: return@LaunchedEffect
+        if (mushafPagerState.currentPage == page) return@LaunchedEffect
+        val catalog = mushafCatalog ?: return@LaunchedEffect
+        // Whether this is a chapter change under a following reader is read
+        // before the content can swap; whether the turn is still wanted is
+        // asked again after the font wait, below.
+        val chapterChanged = mushafMode && leavingSurahId.value != surahId
+        withContext(Dispatchers.Default) {
+            MushafQcfFonts.preload(
+                activityContext,
+                mushafFontPreloadPages(page, catalog.pageCount),
+            )
+        }
+        val handOff = chapterChanged &&
+            mushafPagerState.currentPage != page &&
+            mushafChapterHandOffTurns(
+                currentLeafIndex = mushafPagerState.currentPage,
+                targetLeafIndex = page,
+                followingVoice = followingVoiceNow.value,
+            )
+        finishedSurahSeen = 0
+        if (handOff) mushafChapterTurnLeaf = page else mushafPagerState.scrollToPage(page)
+    }
     // Each layout hands the other the location under the reader. Without this,
     // switching to the mushaf reopened the route's original leaf, while
     // switching back exposed the hidden list's stale position.
@@ -1441,21 +1531,24 @@ fun ReaderScreen(
 
     // Offer the rail lesson only as a chapter settles. Enabling the developer
     // gate over an already-open reader waits for the next chapter opening.
+    // Still restarted by every move of the rail — the lesson waits for it to
+    // sit still — but the centre is followed here, not as a composition key.
     LaunchedEffect(
         uiState.content?.surah?.id,
         initialFocusSettled,
-        ayahRailTipCenterY,
         chapterAdvancing,
         verseRevealForSurah,
     ) {
-        if (!initialFocusSettled || !ayahRailTipCenterY.isFinite() ||
-            chapterAdvancing || verseRevealForSurah != 0 || recitingActive
-        ) {
-            return@LaunchedEffect
-        }
-        delay(320)
-        if (viewModel.shouldShowAyahRailTip() && !bookmarkNoteTipOpen) {
-            ayahRailTipOpen = true
+        snapshotFlow { ayahRailTipCenterY }.collectLatest { centerY ->
+            if (!initialFocusSettled || !centerY.isFinite() ||
+                chapterAdvancing || verseRevealForSurah != 0 || recitingActive
+            ) {
+                return@collectLatest
+            }
+            delay(320)
+            if (viewModel.shouldShowAyahRailTip() && !bookmarkNoteTipOpen) {
+                ayahRailTipOpen = true
+            }
         }
     }
 
@@ -1669,7 +1762,7 @@ fun ReaderScreen(
     val bookmarkGuidePresent = (bookmarkNoteTipVisible || bookmarkNoteTipRendered) &&
         bookmarkTipHasTarget
     val railGuidePresent = (ayahRailTipVisible || ayahRailTipRendered) &&
-        ayahRailTipCenterY.isFinite()
+        ayahRailTipHasTarget
     val contextualGuideVisible =
         (bookmarkNoteTipVisible && bookmarkTipHasTarget) || ayahRailTipVisible
     val contextualGuideRendered = bookmarkGuidePresent || railGuidePresent
@@ -1728,11 +1821,29 @@ fun ReaderScreen(
             }
         }
     }
-    ProvideHighlightTimeline(viewModel.highlightSyncState) {
-    Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = topBar@{
+    // Hoisted out of the Scaffold content so a tap on the bars, which the
+    // content slot does not reach, can close the open wheel too.
+    var ayahSelectorExpanded by remember { mutableStateOf(false) }
+    var ayahSelectorDismissRequests by remember { mutableIntStateOf(0) }
+    // Back closes the wheel before it leaves the reader. Registered after the
+    // root's stack handlers, so it wins while the wheel is open.
+    BackHandler(enabled = ayahSelectorExpanded) { ayahSelectorDismissRequests += 1 }
+    // The rail is composed only with content, outside the Mushaf and outside a
+    // note being written. Whenever it cannot be, the wheel is closed too, or the
+    // hoisted flag would leave the bars dimmed with no rail to clear it.
+    val railComposable = uiState.content != null && !mushafMode && editingAnnotationAyah == 0
+    LaunchedEffect(railComposable) {
+        if (!railComposable) ayahSelectorExpanded = false
+    }
+    // Outside the content slot, so a reset while content is away (above) still
+    // reaches the root.
+    LaunchedEffect(ayahSelectorExpanded) {
+        onAyahSelectorExpandedChange(ayahSelectorExpanded)
+    }
+    LaunchedEffect(ayahWheelDismissSignal) {
+        if (ayahWheelDismissSignal > 0 && ayahSelectorExpanded) ayahSelectorDismissRequests += 1
+    }
+    val readerTopBar: @Composable () -> Unit = topBar@{
             if (mushafMode) return@topBar
             if (editingAnnotationAyah != 0) {
                 // Reclaim the app bar while writing, but keep ink below a
@@ -1761,20 +1872,19 @@ fun ReaderScreen(
                 title = {
                     if (search.active) {
                         BasicTextField(
-                            value = search.query,
-                            onValueChange = { search.query = it },
-                            singleLine = true,
+                            state = search.queryField,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                            decorationBox = { inner ->
+                            onKeyboardAction = { keyboard?.hide() },
+                            decorator = { inner ->
                                 Box(contentAlignment = Alignment.CenterStart) {
-                                    if (search.query.isEmpty()) {
+                                    if (search.queryField.text.isEmpty()) {
                                         Text(
-                                            text = "Find an English word…",
+                                            text = "Find a word…",
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 .copy(alpha = 0.5f),
@@ -1786,6 +1896,11 @@ fun ReaderScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // The close mark is nudged onto the text rule
+                                // without moving its slot, so the query takes
+                                // its own air instead of starting under the
+                                // mark's trailing edge.
+                                .padding(start = 12.dp)
                                 .focusRequester(searchFocus),
                         )
                     } else {
@@ -1847,18 +1962,25 @@ fun ReaderScreen(
                                 nameTransliteration = shown.nameTransliteration,
                                 ayahCount = shown.ayahCount,
                                 sheen = sheen,
-                                modifier = Modifier.graphicsLayer {
-                                    val t = if (followsHeader) {
-                                        FastOutSlowInEasing.transform(headerExit.value)
-                                    } else {
-                                        1f
-                                    }
-                                    alpha = topTitleAlpha * t
-                                    translationY = (1f - t) * arrivalLift
-                                    val scale = 0.9f + 0.1f * t
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
+                                modifier = Modifier
+                                    // The bar's name is a way back to the top of the chapter.
+                                    .quietClickable(
+                                        enabled = !mushafMode && topTitleAlpha > 0.5f && scrolledPastHeader,
+                                        role = Role.Button,
+                                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                                    )
+                                    .graphicsLayer {
+                                        val t = if (followsHeader) {
+                                            FastOutSlowInEasing.transform(headerExit.value)
+                                        } else {
+                                            1f
+                                        }
+                                        alpha = topTitleAlpha * t
+                                        translationY = (1f - t) * arrivalLift
+                                        val scale = 0.9f + 0.1f * t
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
                             )
                         }
                     }
@@ -1868,7 +1990,7 @@ fun ReaderScreen(
                     // and search change its ink or action.
                     Row {
                         if (search.active || mushafMode) {
-                            IconButton(
+                            QuietButton(
                                 onClick = { if (search.active) search.close() else onBack() },
                                 enabled = search.active || !recitingActive,
                                 modifier = Modifier.offset(x = topBarStartShift),
@@ -1886,10 +2008,18 @@ fun ReaderScreen(
                                     },
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         .copy(alpha = 0.55f),
+                                    // Centred on the query's cap height, not its
+                                    // line box: the descender pulls the box's
+                                    // middle ~2 dp below the line the eye reads.
+                                    modifier = if (search.active) {
+                                        Modifier.offset(y = (-2).dp)
+                                    } else {
+                                        Modifier
+                                    },
                                 )
                             }
                         } else {
-                            IconButton(
+                            QuietButton(
                                 onClick = onBack,
                                 enabled = !recitingActive,
                                 // Ink on the left text rule. Offset, not padding:
@@ -1911,49 +2041,60 @@ fun ReaderScreen(
                 },
                 actions = {
                     if (search.active) {
-                        Text(
-                            text = if (searchMatches.isEmpty()) {
-                                if (activeQuery == null) "" else "0/0"
-                            } else {
-                                "${currentMatch + 1}/${searchMatches.size}"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = QuranTheme.ink.muted,
-                        )
-                        IconButton(
-                            onClick = {
-                                if (searchMatches.isNotEmpty()) {
-                                    keyboard?.hide()
-                                    search.index =
-                                        (currentMatch - 1 + searchMatches.size) % searchMatches.size
-                                }
-                            },
-                            enabled = searchMatches.isNotEmpty(),
+                        // The match group ends on the text rule, like the
+                        // settings mark, and reserves the count's slot so the
+                        // field's measure never jumps when the tally changes.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = topBarEndShift),
                         ) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowUp,
-                                contentDescription = "Previous match",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Text(
+                                text = if (searchMatches.isEmpty()) {
+                                    if (activeQuery == null) "" else "0/0"
+                                } else {
+                                    "${currentMatch + 1}/${searchMatches.size}"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = QuranTheme.ink.muted,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                modifier = Modifier.widthIn(min = 40.dp),
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (searchMatches.isNotEmpty()) {
-                                    keyboard?.hide()
-                                    search.index = (currentMatch + 1) % searchMatches.size
-                                }
-                            },
-                            enabled = searchMatches.isNotEmpty(),
-                        ) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Next match",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            QuietButton(
+                                onClick = {
+                                    if (searchMatches.isNotEmpty()) {
+                                        keyboard?.hide()
+                                        search.index =
+                                            (currentMatch - 1 + searchMatches.size) % searchMatches.size
+                                    }
+                                },
+                                enabled = searchMatches.isNotEmpty(),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = "Previous match",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            QuietButton(
+                                onClick = {
+                                    if (searchMatches.isNotEmpty()) {
+                                        keyboard?.hide()
+                                        search.index = (currentMatch + 1) % searchMatches.size
+                                    }
+                                },
+                                enabled = searchMatches.isNotEmpty(),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Next match",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     } else {
                         if (!mushafMode) {
-                            IconButton(
+                            QuietButton(
                                 onClick = { search.active = true },
                                 enabled = !recitingActive,
                                 modifier = Modifier.offset(x = -topBarEndShift),
@@ -1997,8 +2138,8 @@ fun ReaderScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
-        },
-        bottomBar = bottomBar@{
+        }
+    val readerBottomBar: @Composable () -> Unit = bottomBar@{
             if (mushafMode) return@bottomBar
             Column {
                 // Errors take the reciter name's place in the bar (see
@@ -2042,6 +2183,35 @@ fun ReaderScreen(
                         onDismissError = viewModel.player::clearError,
                     )
                 }
+            }
+        }
+    ProvideHighlightTimeline(viewModel.highlightSyncState) {
+    Box(Modifier.fillMaxSize()) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AyahWheelDismissHost(
+                expanded = ayahSelectorExpanded,
+                onDismiss = { ayahSelectorDismissRequests += 1 },
+                content = readerTopBar,
+            )
+        },
+        bottomBar = {
+            // The Mushaf sets its own transport on the paper, so this slot
+            // must stay *empty* there, not hold an empty host: Scaffold takes
+            // any bottom bar it is given — even a zero-height one — as the
+            // thing that clears the navigation bar, and drops the inset. The
+            // reading sheet then ran under the gesture pill (or the three
+            // buttons), and the leaf was a navigation bar taller than the one
+            // MainActivity paginates the English book for.
+            if (!mushafMode) {
+                AyahWheelDismissHost(
+                    // A pinned bar is hosted (and its taps caught) by the root;
+                    // this slot only holds its height.
+                    expanded = ayahSelectorExpanded && !playbackPinned,
+                    onDismiss = { ayahSelectorDismissRequests += 1 },
+                    content = readerBottomBar,
+                )
             }
         },
     ) { padding ->
@@ -2099,11 +2269,6 @@ fun ReaderScreen(
             return@Scaffold
         }
 
-        var ayahSelectorExpanded by remember { mutableStateOf(false) }
-        var ayahSelectorDismissRequests by remember { mutableIntStateOf(0) }
-        LaunchedEffect(ayahSelectorExpanded) {
-            onAyahSelectorExpandedChange(ayahSelectorExpanded)
-        }
         LaunchedEffect(editingAnnotationAyah) {
             if (editingAnnotationAyah != 0) ayahSelectorExpanded = false
             dispatch(ReaderInteractionEvent.SetAnnotating(editingAnnotationAyah != 0))
@@ -2190,12 +2355,23 @@ fun ReaderScreen(
             }
         }
 
-        fun advanceToNextChapter(nextId: Int) {
-            if (chapterAdvancing) return
-            val next = uiState.nextSurah?.takeIf { it.id == nextId } ?: return
+        fun advanceToNextChapter(nextId: Int, playOnArrival: Boolean = false) {
+            if (chapterAdvancing) {
+                if (playOnArrival) onChapterHandOffDeclined(nextId)
+                return
+            }
+            val next = uiState.nextSurah?.takeIf { it.id == nextId } ?: run {
+                if (playOnArrival) onChapterHandOffDeclined(nextId)
+                return
+            }
             // Pointer release and pre-fling may arrive before the next frame.
             chapterAdvancing = true
             scope.launch {
+                // Autoplay's hand-off owes the next chapter its start; if this
+                // coroutine ends before it has been given (the reader closed
+                // mid-flight), the caller loads it instead.
+                var handedOn = false
+                try {
                 // Pin the top-nav title while we still have the previous surah
                 // (user is usually past the header at the chapter end).
                 val prev = uiState.content?.surah
@@ -2230,6 +2406,7 @@ fun ReaderScreen(
                     nextChapterPull = 0f
                     headerMorph.snapTo(0f)
                     chapterAdvancing = false
+                    if (playOnArrival) { handedOn = true; onChapterHandOffDeclined(nextId) }
                     return@launch
                 }
 
@@ -2295,6 +2472,13 @@ fun ReaderScreen(
                 chapterAdvancing = false
                 // Top-nav pin has finished fading (or was never set).
                 pinnedTopNavTitle = null
+                // Autoplay's hand-off: the chapter has arrived, so it starts —
+                // with its basmalah, following the voice from the first word.
+                if (playOnArrival) {
+                    handedOn = true
+                    dispatch(ReaderInteractionEvent.EnableFollow)
+                    viewModel.playFromAyahWord(1, null)
+                }
 
                 // Verses fade and rise in as soon as the header has landed.
                 if (verseRevealForSurah != nextId) return@launch
@@ -2307,6 +2491,49 @@ fun ReaderScreen(
                 )
                 if (verseRevealForSurah == nextId) {
                     verseRevealForSurah = 0
+                }
+                } finally {
+                    if (playOnArrival && !handedOn) {
+                        chapterAdvancing = false
+                        onChapterHandOffDeclined(nextId)
+                    }
+                }
+            }
+        }
+
+        // Autoplay reached the end of this chapter: take the same transition
+        // a pull takes, and start the next chapter once it has landed.
+        LaunchedEffect(chapterHandOffNext) {
+            val nextId = chapterHandOffNext.takeIf { it != 0 } ?: return@LaunchedEffect
+            if (content.surah.id == nextId || uiState.nextSurah?.id != nextId || chapterAdvancing) {
+                onChapterHandOffDeclined(nextId)
+                return@LaunchedEffect
+            }
+            // Claiming clears the request, which is this effect's own key and
+            // cancels it: the transition runs in the screen's scope instead.
+            onChapterHandOffClaimed()
+            scope.launch {
+                // Once claimed, the chapter is owed its start however this
+                // ends: a hand that stops the scroll must not strand playback,
+                // and neither may the reader leaving before the flight begins.
+                var started = false
+                try {
+                    // The footer's opening is what the header flies up from, so
+                    // it has to be on the glass: bring the list's end into view.
+                    if (listState.canScrollForward) {
+                        try {
+                            listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
+                        } catch (e: CancellationException) {
+                            // A touch took the list; only the scope ending stops us.
+                            coroutineContext.ensureActive()
+                        }
+                        withFrameNanos { }
+                        withFrameNanos { }
+                    }
+                    started = true
+                    advanceToNextChapter(nextId, playOnArrival = true)
+                } finally {
+                    if (!started) onChapterHandOffDeclined(nextId)
                 }
             }
         }
@@ -2531,7 +2758,15 @@ fun ReaderScreen(
                 .padding(bottom = padding.calculateBottomPadding())
                 .fillMaxSize()
                 .clipToBounds()
-                .graphicsLayer { alpha = readerContentAlpha.value }
+                // Cached while it fades in: as plain alpha the whole page was
+                // a fresh offscreen render pass every frame of the entrance —
+                // and those frames are the sheet's own turn, so the turn's
+                // cached sheet re-rendered the page each frame as well.
+                // No softer for it: while the sheet turns, its whole content is
+                // already one texture under the turn's scale and slide
+                // (MainActivity's cachedWhileMoving), and this layer is drawn
+                // into that texture 1:1; at rest the sheet has no transform.
+                .graphicsLayer { cachedAlpha(readerContentAlpha.value) }
                 .onGloballyPositioned { readerRootY = it.positionInRoot().y },
         ) {
             val selectorSide = settings.ayahSelectorSide
@@ -2983,6 +3218,10 @@ fun ReaderScreen(
                         searchFocusActive = searchFocusActive,
                         heldPage = mushafTappedPage,
                         onTappedLeaf = { mushafTappedPage = it },
+                        chapterTurnLeaf = mushafChapterTurnLeaf,
+                        onChapterTurnShown = { shown ->
+                            if (mushafChapterTurnLeaf == shown) mushafChapterTurnLeaf = null
+                        },
                         transportTarget = mushafTransportTarget,
                         onTransportTargetShown = { target ->
                             if (mushafTransportTarget == target) mushafTransportTarget = null
@@ -3014,7 +3253,7 @@ fun ReaderScreen(
                     )
                     }
                     }
-                } else LazyColumn(
+                } else CompositionLocalProvider(LocalMarkHoldHost provides markHoldHost) { LazyColumn(
                     state = listState,
                     userScrollEnabled = !chapterAdvancing,
                     contentPadding = PaddingValues(
@@ -3118,7 +3357,10 @@ fun ReaderScreen(
                             bottom = listFadeBottom,
                             // List is already below the top bar — no status-bar inset.
                             topInset = 0.dp,
-                        ),
+                        )
+                        // The hold-to-gather shamsa, over every verse's layers
+                        // and under the list's own paper fades.
+                        .markHoldOverlay(markHoldHost),
                 ) {
                 items(
                     count = readerItems.size,
@@ -3231,17 +3473,13 @@ fun ReaderScreen(
                                 } else {
                                     recessingAyahs && !policyActive
                                 },
-                                // Keep the page readable the moment a jump
-                                // commits — the decelerating scroll is the cue,
-                                // and a 7 % fade would hide it.
-                                obscuredBySelector =
-                                    ayahSelectorExpanded && requestedJumpAyah == 0,
                                 fontScale = settings.fontScale,
                                 showGloss = settings.showWordGloss,
                                 showTransliteration = settings.showTransliteration,
                                 showTranslation = settings.showTranslation,
                                 verseNumberScript = settings.verseNumberScript,
                                 searchQuery = activeQuery,
+                                searchMarks = searchMarks[ayah.number].orEmpty(),
                                 flashWordPosition = searchFlashWord
                                     ?.takeIf { searchFlashAyah == ayah.number },
                                 flashWordPositions = searchFlashWords
@@ -3330,11 +3568,23 @@ fun ReaderScreen(
                                 },
                                 gatherOrdinal = gatheredHere,
                                 gathering = gathering,
+                                // Gather is entered by holding ﴿N﴾ (its shamsa fills,
+                                // then pops). Once gathering, a tap on the mark adds
+                                // or drops the verse like a tap anywhere on it; idle,
+                                // a tap only flickers the shamsa — a hint to hold.
                                 onAyahMarkClick = {
-                                    view.paperToggleHaptic(
-                                        turningOn = gatheredHere == null,
-                                    )
-                                    onShareMarkTap(ayah.surahId, ayah.number)
+                                    if (gathering) {
+                                        view.paperToggleHaptic(
+                                            turningOn = gatheredHere == null,
+                                        )
+                                        onShareMarkTap(ayah.surahId, ayah.number)
+                                    }
+                                },
+                                // The hold plays its own haptic at the pop.
+                                onAyahMarkHold = if (gathering) {
+                                    null
+                                } else {
+                                    { onShareMarkTap(ayah.surahId, ayah.number) }
                                 },
                                 onWordClick = if (gathering) {
                                     {
@@ -3400,11 +3650,15 @@ fun ReaderScreen(
                                     bookmarked &&
                                     settings.annotationsEnabled &&
                                     editingAnnotationAyah == ayah.number,
-                                onAnnotationChange = { editingAnnotationText = it },
-                                // Guarded by identity: switching verses makes the
-                                // old field lose focus *after* the new one opened,
-                                // and that stale callback must not close the new
-                                // editor or write the new draft to the old verse.
+                                // Both guarded by identity: switching verses makes
+                                // the old field lose focus *after* the new one
+                                // opened, and its stale callbacks — the final-text
+                                // handover, then the commit — must not write the
+                                // old note into the new draft or close the new
+                                // editor.
+                                onAnnotationChange = {
+                                    if (editingAnnotationAyah == ayah.number) editingAnnotationText = it
+                                },
                                 onAnnotationEditDone = {
                                     if (editingAnnotationAyah == ayah.number) commitOpenAnnotation()
                                 },
@@ -3493,6 +3747,7 @@ fun ReaderScreen(
                     }
                 }
                 } // LazyColumn
+                } // LocalMarkHoldHost
             } // Column pull viewport (below top bar)
             // Flying next-chapter opening: continuous slide from footer → header.
             if (flying != null) {
@@ -3524,6 +3779,11 @@ fun ReaderScreen(
                     )
                 }
             }
+            // While the wheel is open a tap anywhere off it closes the wheel
+            // (committing the verse under the finger) instead of reaching the
+            // page. Nothing is drawn: only the rail's own edge fades to paper.
+            // Each Scaffold bar catches its taps itself (AyahWheelDismissHost),
+            // and the root catches a pinned player bar's.
             if (ayahSelectorExpanded) {
                 Box(
                     Modifier
@@ -3552,6 +3812,9 @@ fun ReaderScreen(
             }
             // Page-boundary marks for the expanded selector wheel.
             val railPageStarts = remember(content.surah.id) { pageStartByAyah(content.ayahs) }
+            val railHizbAyahs = remember(content.surah.id) { hizbAyahs(content.ayahs) }
+            val railJuzStarts = remember(content.surah.id) { juzStartByAyah(content.ayahs) }
+            val railSajdaAyahs = remember(content.surah.id) { sajdaAyahs(content.ayahs) }
             if (!mushafMode && editingAnnotationAyah == 0) {
                 AyahSelectorRail(
                     ayahCount = content.surah.ayahCount,
@@ -3561,6 +3824,9 @@ fun ReaderScreen(
                     placeAyah = parkedPlaceAyah,
                     bookmarkedAyahs = bookmarkedAyahs,
                     pageStarts = railPageStarts,
+                    hizbAyahs = railHizbAyahs,
+                    juzStarts = railJuzStarts,
+                    sajdaAyahs = railSajdaAyahs,
                     chromeAlpha = { topBarAlpha.value },
                     interactive = !recitingActive,
                     onJumpToAyah = { ayah ->
@@ -3578,6 +3844,9 @@ fun ReaderScreen(
                     },
                     onExpandedChange = { expanded ->
                         ayahSelectorExpanded = expanded
+                        // Told now, not on the next LaunchedEffect pass, so the
+                        // root's dim over a pinned bar starts on the same frame.
+                        onAyahSelectorExpandedChange(expanded)
                         if (expanded && ayahRailTipOpen) {
                             viewModel.dismissAyahRailTip()
                             ayahRailTipOpen = false
@@ -3639,10 +3908,18 @@ fun ReaderScreen(
             )
         }
 
+        // Read only while the lesson shows; see ayahRailTipCenterY. Otherwise
+        // the last centre it showed at: the tip starts drawing a frame before
+        // onRenderedChange reports it, and a NaN target (Dp.Unspecified) would
+        // reach its lane's offset and fail to round in layout.
+        val railTipTargetY = remember { FloatArray(1) }
+        if ((ayahRailTipVisible || ayahRailTipRendered) && ayahRailTipCenterY.isFinite()) {
+            railTipTargetY[0] = ayahRailTipCenterY
+        }
         AyahRailTip(
             visible = ayahRailTipVisible && !mushafMode,
             railSide = settings.ayahSelectorSide,
-            targetCenterY = with(density) { ayahRailTipCenterY.toDp() },
+            targetCenterY = with(density) { railTipTargetY[0].toDp() },
             onDismiss = {
                 viewModel.dismissAyahRailTip()
                 ayahRailTipOpen = false
@@ -3752,12 +4029,6 @@ fun ReaderScreen(
 private const val REPEAT_BLEED_ORIGIN_X = 0.5f
 private const val REPEAT_BLEED_ORIGIN_Y = 0.88f
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 /** Chrome / rail / bookmark fade while recitation starts or stops. */
 private const val ChromeRecedeMs = InkEngine.CHROME_RECEDE_MS
 
@@ -3768,11 +4039,12 @@ private const val ChromeRecedeMs = InkEngine.CHROME_RECEDE_MS
  */
 private class SurahSearchState(
     activeState: MutableState<Boolean>,
-    queryState: MutableState<String>,
+    /** The search field's own text state; typing edits it in place. */
+    val queryField: TextFieldState,
     indexState: MutableState<Int>,
 ) {
     var active by activeState
-    var query by queryState
+    val query: String get() = queryField.text.toString()
     var index by indexState
 
     /** Non-null while a usable query is live (search open, ≥ 2 chars). */
@@ -3781,7 +4053,7 @@ private class SurahSearchState(
 
     fun close() {
         active = false
-        query = ""
+        queryField.clearText()
         index = 0
     }
 }
@@ -3789,7 +4061,25 @@ private class SurahSearchState(
 @Composable
 private fun rememberSurahSearchState(): SurahSearchState {
     val active = rememberSaveable { mutableStateOf(false) }
-    val query = rememberSaveable { mutableStateOf("") }
+    val query = rememberTextFieldState()
     val index = rememberSaveable { mutableIntStateOf(0) }
     return remember { SurahSearchState(active, query, index) }
+}
+
+/**
+ * A Scaffold bar that, while the ayah wheel is open, closes the wheel on a tap
+ * instead of passing it to the bar's controls.
+ */
+@Composable
+private fun AyahWheelDismissHost(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box {
+        content()
+        if (expanded) {
+            Box(Modifier.matchParentSize().absorbPointerEvents { onDismiss() })
+        }
+    }
 }

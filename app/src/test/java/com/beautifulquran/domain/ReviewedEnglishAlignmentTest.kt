@@ -115,7 +115,8 @@ class ReviewedEnglishAlignmentTest {
         assertFalse(human.usesAiReviewedRecord)
         java.io.File("../data/english-ai-alignments.tsv").bufferedReader().use { reader ->
             val records = ReviewedEnglishAlignment.read(reader.lineSequence())
-            assertEquals(2532, records.size)
+            assertEquals(2526, records.size)
+            assertTrue(setOf("2:75", "3:93", "9:31", "45:32", "60:4", "67:9").none(records::containsKey))
             assertEquals((1..64).map { "24:$it" }.toSet(), records.keys.filter { it.startsWith("24:") }.toSet())
             assertEquals((1..77).map { "25:$it" }.toSet(), records.keys.filter { it.startsWith("25:") }.toSet())
             assertEquals((1..18).map { "64:$it" }.toSet(), records.keys.filter { it.startsWith("64:") }.toSet())

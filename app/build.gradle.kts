@@ -62,10 +62,11 @@ val qcfAssetsDir = layout.buildDirectory.dir("generated/qcfAssets/qcf-v2-fonts")
 
 android {
     namespace = "com.beautifulquran"
-    // API 37 ships as platforms/android-37.0; pin the minor so AGP resolves it.
+    // API 37 ships as platforms/android-37.N; pin the minor so AGP resolves it.
+    // Compose 1.13 requires compileSdk 37.1+.
     compileSdk {
         version = release(37) {
-            minorApiLevel = 0
+            minorApiLevel = 1
         }
     }
 
@@ -73,11 +74,16 @@ android {
         applicationId = "com.beautifulquran"
         minSdk = 30
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.12"
+        versionCode = 14
+        versionName = "0.13"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "QF_CONTENT_BASE_URL", "\"$qfContentBaseUrl\"")
         buildConfigField("String", "CAPTURE_SOURCE_REVISION", "\"${captureSourceRevision.get()}\"")
         buildConfigField("boolean", "CAPTURE_SOURCE_DIRTY", captureSourceDirty.get().toString())
+        // Lets the benchmark build force a Madinah leaf to draw from its turn
+        // picture, so MushafPictureFidelityTest can compare it with the live
+        // leaf. False in every shipped build, where R8 drops the probe.
+        buildConfigField("boolean", "MUSHAF_PICTURE_PROBE", "false")
     }
 
     signingConfigs {
@@ -326,6 +332,15 @@ tasks.withType<Test>().configureEach {
         }
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("benchmarkRelease")) { variant ->
+        variant.buildConfigFields?.put(
+            "MUSHAF_PICTURE_PROBE",
+            com.android.build.api.variant.BuildConfigField("boolean", "true", "MushafPictureFidelityTest"),
+        )
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.splashscreen)
@@ -351,5 +366,7 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

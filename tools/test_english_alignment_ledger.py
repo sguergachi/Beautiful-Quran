@@ -90,11 +90,13 @@ class LedgerTest(unittest.TestCase):
         artifact, coverage = ledger.compile_ledger(source, manifest, allow_partial=True, ai_reviewed=True)
         self.assertEqual((data / "english-ai-alignments.tsv").read_text(), artifact)
         self.assertEqual(json.loads((data / "english_ai_alignment_coverage.json").read_text()), coverage)
-        self.assertEqual((2532, 76469, 3704), (coverage["ai_reviewed_verses"], coverage["approved_tokens"], coverage["fallback_verses"]))
+        self.assertEqual((2526, 76178, 3710), (coverage["ai_reviewed_verses"], coverage["approved_tokens"], coverage["fallback_verses"]))
         self.assertFalse(coverage["semantic_accuracy_established"])
         _, human = ledger.compile_ledger(source, manifest, allow_partial=True)
         self.assertEqual(0, human["approved_verses"])
         rows = {r["verse"]: r for r in map(json.loads, source.read_text().splitlines())}
+        self.assertTrue({"2:75", "3:93", "9:31", "45:32", "60:4", "67:9"}.isdisjoint(rows),
+                        "Mappings withheld by the expanded playback audit must not be republished")
         for surah, verses, tokens in [(24, 64, 2613), (25, 77, 1847), (64, 18, 503)]:
             chapter = {k: v for k, v in rows.items() if k.startswith(f"{surah}:")}
             self.assertEqual({f"{surah}:{i}" for i in range(1, verses + 1)}, set(chapter))

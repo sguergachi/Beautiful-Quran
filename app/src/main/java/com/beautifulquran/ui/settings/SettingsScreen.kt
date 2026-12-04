@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -20,19 +19,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import com.beautifulquran.ui.theme.rememberMirroredSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -101,6 +103,7 @@ import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.shippedCheckParams
+import com.beautifulquran.ui.theme.themePreviewAccents
 import com.beautifulquran.ui.theme.themePreviewColors
 import com.beautifulquran.ui.theme.verticalFadingEdges
 import com.beautifulquran.ui.theme.typeScale
@@ -114,7 +117,7 @@ private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f
 
-internal enum class SettingsDetail { RECITERS, CUSTOMIZE, DOWNLOADS, COMPONENT_KIT, ACKNOWLEDGEMENTS }
+internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, DOWNLOADS, COMPONENT_KIT, ACKNOWLEDGEMENTS }
 
 /** Session-only brush lab state shared by Settings and its Customize leaf. */
 internal class SettingsInkPreviewState(initialStyle: BrushCircleStyle) {
@@ -159,6 +162,7 @@ internal fun SettingsScreen(
     inkPreview: SettingsInkPreviewState,
     onBack: () -> Unit,
     onOpenReciters: () -> Unit = {},
+    onOpenPlayback: () -> Unit = {},
     onOpenCustomize: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenAcknowledgements: () -> Unit = {},
@@ -264,7 +268,7 @@ internal fun SettingsScreen(
             Spacer(Modifier.height(36.dp))
 
             SectionLabel("Reciter")
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
             favoriteReciters.forEach { reciter ->
                 ReciterChoiceRow(
                     reciter = reciter,
@@ -274,12 +278,20 @@ internal fun SettingsScreen(
             }
             if (favoriteReciters.isEmpty()) {
                 Caption("No favorites yet — keep them from the full list.")
-                Spacer(Modifier.height(8.dp))
             }
+            ShowAllRecitersLink(total = reciters.size, onClick = onOpenReciters)
+
+            // The reciter section stands apart from the page rows by the same
+            // visible air as the colophon below Acknowledgements (76 dp ink to
+            // ink on screen), so the sheet has one large break, used twice.
+            Spacer(Modifier.height(48.dp))
             NavigateRow(
-                label = "All reciters",
-                note = "${reciters.size} reciters total",
-                onClick = onOpenReciters,
+                label = "Playback",
+                note = playbackSummary(
+                    autoplayNextChapter = settings.autoplayNextChapter,
+                    verseGapSeconds = settings.verseGapSeconds,
+                ),
+                onClick = { onOpenPlayback() },
             )
 
             Spacer(Modifier.height(20.dp))
@@ -290,27 +302,11 @@ internal fun SettingsScreen(
             )
 
             Spacer(Modifier.height(20.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .quietClickable { onOpenDownloads() }
-                    .padding(vertical = 8.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Download manager",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = usage?.let(::formatUsage) ?: "…",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuranTheme.ink.quiet,
-                    )
-                }
-                DisclosureChevron(expanded = false)
-            }
+            NavigateRow(
+                label = "Download manager",
+                note = usage?.let(::formatUsage) ?: "…",
+                onClick = { onOpenDownloads() },
+            )
 
             Spacer(Modifier.height(20.dp))
             NavigateRow(
@@ -377,7 +373,7 @@ private fun DeveloperSection(
     var educationRearmed by remember { mutableStateOf(false) }
 
     SectionLabel("Developer")
-    Spacer(Modifier.height(2.dp))
+    Spacer(Modifier.height(4.dp))
     Caption("Tools for testing work in progress.")
 
     if (Build.VERSION.SDK_INT >= 33) {
@@ -386,8 +382,9 @@ private fun DeveloperSection(
             "Paper ink study",
             Modifier.fillMaxWidth().quietClickable {
                 context.startActivity(android.content.Intent(context, com.beautifulquran.ui.reader.PaperInkStudyActivity::class.java))
-            }.padding(vertical = 6.dp),
+            }.padding(vertical = 8.dp),
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.primary,
         )
         Caption("Al-Fatihah 1:1–3 with a repeat. Compare inside-out and bottom-up ink filling.")
@@ -403,8 +400,7 @@ private fun DeveloperSection(
     )
     Caption("Experimental prose highlighting. Only AI-reviewed verses use it; the rest keep the mapper. Accuracy is not independently certified.")
 
-    Spacer(Modifier.height(20.dp))
-    SectionLabel("English type")
+    Section("English type")
     BookTypeface.entries.forEach { face ->
         SelectRow(
             label = face.label,
@@ -414,8 +410,7 @@ private fun DeveloperSection(
     }
     Caption("Readers get Junicode, set to Garamond's size, measure and colour. The earlier EB Garamond stays for comparison.")
 
-    Spacer(Modifier.height(20.dp))
-    SectionLabel("Scroll Arabic")
+    Section("Scroll Arabic")
     ScrollArabicFace.entries.forEach { face ->
         SelectRow(
             label = face.label,
@@ -425,8 +420,7 @@ private fun DeveloperSection(
     }
     Caption("Readers get Hafs. The others are set to Hafs's letter height; verse marks stay in Hafs, and Mushaf leaves keep their own faces.")
 
-    Spacer(Modifier.height(20.dp))
-    SectionLabel("Chapter banner")
+    Section("Chapter banner")
     MushafBannerStyle.entries.forEach { style ->
         SelectRow(
             label = style.label,
@@ -462,6 +456,7 @@ private fun DeveloperSection(
     Text(
         text = "Replay feature guides",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable {
@@ -469,7 +464,7 @@ private fun DeveloperSection(
                 viewModel.settings.update { it.copy(educationGuidesEnabled = true) }
                 educationRearmed = true
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption(
@@ -488,10 +483,11 @@ private fun DeveloperSection(
             else -> "Log export"
         },
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(enabled = !logExport.preparing, onClick = onLogExport)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption(
@@ -505,19 +501,35 @@ private fun DeveloperSection(
         Text(
             text = "Share latest log",
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.fillMaxWidth().quietClickable(onClick = onShareLogExport).padding(vertical = 6.dp),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.fillMaxWidth().quietClickable(onClick = onShareLogExport).padding(vertical = 8.dp),
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+    // A crash restarts the app, so its trace is the only evidence left.
+    if (remember(context) { com.beautifulquran.CrashTrace.hasTrace(context) }) {
+        Text(
+            text = "Share last crash",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .quietClickable { com.beautifulquran.CrashTrace.share(context) }
+                .padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Caption("The app stopped unexpectedly. Share what killed it.")
     }
 
     Spacer(Modifier.height(20.dp))
     Text(
         text = "Timings Lab",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(onClick = onOpenTimingsLab)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption("Edit word-level timing marks; also opens from a word long-press.")
@@ -526,10 +538,11 @@ private fun DeveloperSection(
     Text(
         text = "Tarjīʿ Lab",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(onClick = onOpenTarjiLab)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption(
@@ -541,10 +554,11 @@ private fun DeveloperSection(
     Text(
         text = "Ornaments Lab",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(onClick = onOpenOrnamentsLab)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption("Explore, design, and save seeds for the procedural star-and-cross ornament generator.")
@@ -553,10 +567,11 @@ private fun DeveloperSection(
     Text(
         text = "Component kit",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(onClick = onOpenComponentKit)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary,
     )
     Caption("Tune the nuqta, ink check and brush circle live, one component per page.")
@@ -617,13 +632,40 @@ private fun Colophon(
                 append("Version ${BuildConfig.VERSION_NAME}")
                 if (developerModeEnabled) append(" · developer mode")
             },
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = QuranTheme.ink.quiet,
         )
     }
 }
 
 // ── Selection vocabulary ───────────────────────────────────────────────────
+
+/** Under the favourites: a link, not another option. Sans labelLarge (Home
+ * search's "Show N more" voice) started in the names' column, so it belongs to
+ * the list without posing as a voice. Quiet ink with the page rows' green
+ * chevron right after the words: green text would compete with the selected
+ * voice's nuqta, the one thing in this section that should hold the eye. */
+@Composable
+internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .quietClickable(role = Role.Button, onClick = onClick)
+            .padding(
+                start = LocalNuqtaParams.current.sizeDp.dp + 16.dp,
+                top = 12.dp,
+                bottom = 12.dp,
+            ),
+    ) {
+        Text(
+            text = "Show all $total reciters",
+            style = MaterialTheme.typography.labelLarge,
+            color = QuranTheme.ink.muted,
+        )
+        DisclosureChevron(expanded = false)
+    }
+}
 
 /** Opens a sub-page on this same sheet — label, quiet summary, chevron. */
 @Composable
@@ -643,6 +685,7 @@ private fun NavigateRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -684,6 +727,7 @@ internal fun SelectRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
             )
             if (note != null) {
@@ -726,6 +770,7 @@ internal fun ToggleRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -942,9 +987,8 @@ internal fun BrushTuningSlider(
             modifier = Modifier.width(104.dp),
         )
         Slider(
-            value = value,
+            state = rememberMirroredSliderState(value, range),
             onValueChange = onChange,
-            valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -1208,27 +1252,32 @@ internal fun TextSizeControl(scale: Float, onScale: (Float) -> Unit) {
     }
 }
 
-/** Theme preview: main paper fill in a round rect with a gilded gold rim. */
+/**
+ * Theme preview: a slip of the theme's paper edged with the same gold hairline
+ * as the Customize preview leaf (0.5dp, gold at 0.28) — in the theme's own
+ * gold (`Theme.kt`), so each slip carries the paper and gilt it will draw.
+ */
 @Composable
 internal fun ThemeColorPreview(mode: ThemeMode) {
-    val colors = themePreviewColors(mode)
-    val fill = colors.first()
-    // Paper gilt on light surfaces; warmer gilt on dark (matches Theme.kt accents).
-    val gilt = when (mode) {
-        ThemeMode.DARK, ThemeMode.ROYAL_GREEN -> Color(0xFFD9B44A)
-        ThemeMode.LIGHT -> Color(0xFFC9A227)
-        ThemeMode.SYSTEM -> {
-            val c = colors.first()
-            if (c.red + c.green + c.blue < 1.5f) Color(0xFFD9B44A) else Color(0xFFC9A227)
-        }
+    val fill = themePreviewColors(mode).first()
+    val gold = themePreviewAccents(mode).gold
+    Canvas(Modifier.size(width = 64.dp, height = 22.dp)) {
+        val corner = CornerRadius(6.dp.toPx())
+        drawRoundRect(fill, cornerRadius = corner)
+        val hairline = 0.5.dp.toPx()
+        val inset = hairline / 2f
+        drawRoundRect(
+            color = gold.copy(alpha = ThemeSwatchHairlineAlpha),
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - hairline, size.height - hairline),
+            cornerRadius = CornerRadius(corner.x - inset),
+            style = Stroke(width = hairline),
+        )
     }
-    Box(
-        modifier = Modifier
-            .size(width = 64.dp, height = 22.dp)
-            .border(1.5.dp, gilt, RoundedCornerShape(6.dp))
-            .background(fill, RoundedCornerShape(6.dp)),
-    )
 }
+
+/** The Customize preview leaf's hairline weight (CustomizeScreen `ReadingPreview`). */
+private const val ThemeSwatchHairlineAlpha = 0.28f
 
 internal val ThemeMode.label: String
     get() = themeLabel(this)
@@ -1240,6 +1289,7 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
     Text(
         text = "Quran Foundation word & QCF cache",
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurface,
     )
     if (cache == null) {
@@ -1282,6 +1332,7 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
             "Force Quran cache update"
         },
         style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(
@@ -1292,7 +1343,7 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
                     timings.refresh()
                 },
             )
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary.copy(
             alpha = if (status.phase == RuntimeCachePhase.REFRESHING) 0.4f else 1f,
         ),
@@ -1334,14 +1385,28 @@ internal fun Section(text: String) {
     Spacer(Modifier.height(10.dp))
 }
 
-/** Letterspaced, low-ink label — a whisper that never competes with the
- * reading (docs/DESIGN.md). */
+/** Letterspaced small-caps label. SemiBold on the secondary ink rung so the
+ * sections can be found at a glance (#897) — still below row names and never
+ * competing with the reading (docs/DESIGN.md). */
 @Composable
 internal fun SectionLabel(text: String) {
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall.forCaps(),
+        style = MaterialTheme.typography.labelMedium.forCaps(),
         letterSpacing = 2.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = QuranTheme.ink.secondary,
+    )
+}
+
+/** A leaf's opening sentence, under its title. It is read, not scanned, so it
+ * takes the reading size (bodyMedium 15 / 22, as Acknowledgements' prose)
+ * rather than a 12 sp caption. */
+@Composable
+internal fun LeafIntro(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
         color = QuranTheme.ink.muted,
     )
 }

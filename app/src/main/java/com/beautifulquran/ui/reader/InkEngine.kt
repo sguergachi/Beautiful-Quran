@@ -38,6 +38,18 @@ object InkEngine {
     /** Shared duration for playback chrome and the surrounding verse ink. */
     const val CHROME_RECEDE_MS = 520
 
+    /**
+     * How long read ink takes to leave: the paper ink's rewind evaporation and
+     * the verse just recited fading back as the next begins are one effect, so
+     * one pace. Slower than [CHROME_RECEDE_MS], which still paces verses that
+     * were only waiting when play starts; the orange repeat ink's 1.8 s is a
+     * deliberate slow move of its own.
+     */
+    const val INK_DEPARTURE_MS = 850
+
+    /** A fade's duration: [ownMs] normally, [INK_DEPARTURE_MS] for the verse just recited. */
+    fun fadeMs(ownMs: Int, leaving: Boolean): Int = if (leaving) INK_DEPARTURE_MS else ownMs
+
     /** The four ink states every reading mode shares. */
     enum class State {
         /** Idle page, no recitation touching this ayah: full ink. */
@@ -91,6 +103,12 @@ object InkEngine {
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
         val minSweepMs: Int = 140,
         val maxSweepMs: Int = 8_000,
+        /**
+         * Tempo floor for short Arabic words, in voiced letters: a word's wash
+         * runs at least this many of its own letters' worth of the reciter's
+         * time ([tempoSweepMs]). 0 turns it off. See docs/INK_ENGINE.md.
+         */
+        val tempoSweepLetters: Float = 3f,
         /** Repeat sweep fallback when no live active-word timing exists. */
         val repeatSweepMs: Int = 450,
         /** Dissolve of the orange wash once the repeat chain releases. */
@@ -152,6 +170,20 @@ object InkEngine {
          *  constant rate. On by default; still auditionable via the Ink Lab.
          *  See docs/TAJWEED_PACING.md. */
         val tajweedPacing: Boolean = true,
+        /** How much of the reciter's tajweed tempo English ink follows: 0 is
+         *  a steady pace, 1 the full Arabic letter map (which parks on a madd).
+         *  See [TajweedPacing.Curve.tempo]. */
+        val englishTajweedTempo: Float = 0.6f,
+        /** Gaussian σ (ms) blending English ink's speed across word boundaries
+         *  and tempo kinks — see [EnglishSmoothTrack]. 0 reads the exact clock. */
+        val englishSmoothMs: Float = 140f,
+        /** English ink eases to rest before a stop and from rest after it over
+         *  this long, leaving half of it ahead of the voice's return. */
+        val englishEaseMs: Float = 260f,
+        /** How far English ink runs ahead of the voice (media ms), in English
+         *  reading. A reader takes in the meaning as the word is heard; ink that
+         *  only finishes as the Arabic word ends reads as behind. */
+        val englishLeadMs: Float = 200f,
         /** Feather of a paced word. Slightly sharper than [washFeather] so
          *  holds read clearly while the edge stays soft (see
          *  docs/TAJWEED_PACING.md). */
@@ -233,17 +265,18 @@ object InkEngine {
         /**
          * Paper ink (docs/PAPER_INK.md): on Paper, Android 13+, every reader
          * surface draws words through the swelling-channel ink shader. Off
-         * keeps the paper-cover wash. The dials are the study's tuned defaults.
+         * keeps the paper-cover wash.
          */
         val paperInk: Boolean = true,
         /** Wet stroke-weight gain (study "Ink pooling"). */
-        val paperInkPooling: Float = 0.25f,
+        val paperInkPooling: Float = 0.28f,
         val paperInkReflection: Float = 0.5f,
-        val paperInkSoftness: Float = 0f,
         /** Fade-in ahead of the wet edge: 0.5 is one letter, 1 is two. */
         val paperInkLeadFade: Float = 0.5f,
         /** Flowing ink (quicker, cleaner swell) instead of Inside out. */
         val paperInkFlowing: Boolean = false,
+        /** The paper's fibres shape the wet contact line (the plain paper tooth when off). */
+        val paperInkFibreFringe: Boolean = true,
     )
 
     /**
@@ -524,6 +557,109 @@ object InkEngine {
      * lifetime no longer flickers Arabic-only paper cover. Long holds are
      * capped by [Tuning.maxSweepMs]. Null when nothing is lit.
      */
+    /**
+     * [sweepMs] stretched so a short Arabic word's letters bloom at the
+     * reciter's pace instead of the word's.
+     *
+     * Each letter blooms over a fixed share of its word's sweep (the feather),
+     * so a two-letter word like إِذۡ (3:8, ~500 ms) inked each letter in ~300 ms
+     * while its six-letter neighbour هَدَيۡتَنَا took ~740 ms — at the same
+     * per-letter speech rate. The sweep is floored at
+     * [Tuning.tempoSweepLetters] × (its own duration ÷ voiced letters), at most
+     * [MAX_TEMPO_STRETCH]×. The wash simply finishes after the next word takes
+     * over; renderers already continue an incomplete wash past handoff.
+     *
+     * Visual only: clocks that must meet the voice — the wasl carry-in
+     * window, Paper's next-word lead-in — keep the unstretched [sweepMs].
+     * Tajweed-paced words keep it too: their holds are laid out in the word's
+     * voiced time.
+     */
+    fun tempoSweepMs(sweepMs: Int?, arabic: String?, paced: Boolean): Int? {
+        val base = sweepMs ?: return null
+        val letters = tuning.tempoSweepLetters
+        if (paced || arabic == null || letters <= 0f) return base
+        val voiced = TajweedPacing.voicedLetters(arabic)
+        if (voiced <= 0 || voiced >= letters) return base
+        val stretch = (letters / voiced).coerceAtMost(MAX_TEMPO_STRETCH)
+        return maxOf(base, (base * stretch).toInt()).coerceAtMost(tuning.maxSweepMs)
+    }
+
+    /** One-letter words would otherwise trail for three letters' time. */
+    const val MAX_TEMPO_STRETCH = 2f
+
+    /**
+     * How a short next word borrows its extra bloom time from the end of the
+     * active word, instead of trailing past its own end (out of sync with the
+     * voice): the active word's wash finishes [borrowMs] early and the short
+     * word starts washing then, on its own eased curve, so by the handoff it
+     * has reached [reach] and it finishes when the reciter does.
+     *
+     * [share] is [borrowMs] over the short word's whole visual sweep.
+     */
+    data class ShortWordLead(val borrowMs: Int, val share: Float, val reach: Float) {
+        /** Lead-in progress of the short word at [u] (0..1 across the borrowed tail). */
+        fun at(u: Float): Float = sweepEasing.transform(u.coerceIn(0f, 1f) * share)
+    }
+
+    /** The active word gives up at most this share of its own sweep. */
+    const val MAX_LEAD_SHARE = 0.35f
+    /** Below this a lead-in is imperceptible; don't reshape anything. */
+    const val MIN_LEAD_MS = 40
+
+    /** The next word's sweep as [sweepMs] would give it, from [ActiveWord.nextDurationMs]. */
+    fun nextSweepMs(activeWord: ActiveWord?, playbackSpeed: Float): Int? {
+        val next = activeWord?.nextDurationMs ?: return null
+        val raw = (next / playbackSpeed).toInt().coerceAtLeast(0)
+        return raw.coerceIn(minSweepFloorMs(), tuning.maxSweepMs)
+    }
+
+    /**
+     * The lead a short next word takes from the active one ([ShortWordLead]),
+     * or null: no short adjacent next word, a repeat or paced active word
+     * (its holds are laid out in voiced time), a paced next word, a wasl
+     * connection (that carry-in already pre-inks the opening), or too little
+     * to borrow.
+     */
+    fun shortWordLead(
+        activeSweepMs: Int?,
+        activePaced: Boolean,
+        activeRepeat: Boolean,
+        nextArabic: String?,
+        nextSweepMs: Int?,
+        nextPaced: Boolean,
+        connected: Boolean,
+    ): ShortWordLead? {
+        if (activeSweepMs == null || nextSweepMs == null || nextArabic == null) return null
+        if (activePaced || activeRepeat || nextPaced || connected) return null
+        val visual = tempoSweepMs(nextSweepMs, nextArabic, paced = false) ?: return null
+        val want = visual - nextSweepMs
+        val borrow = minOf(want, (activeSweepMs * MAX_LEAD_SHARE).toInt())
+        if (borrow < MIN_LEAD_MS) return null
+        val share = borrow.toFloat() / (nextSweepMs + borrow)
+        return ShortWordLead(borrow, share, sweepEasing.transform(share))
+    }
+
+    /**
+     * The active Arabic word's visual wash: its voiced [sweepMs] if a lead-in
+     * already gave it its bloom time ([ledIn]), else the trailing
+     * [tempoSweepMs] fallback (nothing before it to borrow from); shortened by
+     * whatever it lends to a short next word ([lending]).
+     */
+    fun visualSweepMs(
+        sweepMs: Int?,
+        arabic: String?,
+        paced: Boolean,
+        ledIn: Boolean,
+        lending: ShortWordLead?,
+    ): Int? {
+        val base = (if (ledIn) sweepMs else tempoSweepMs(sweepMs, arabic, paced)) ?: return null
+        return lending?.let { (base - it.borrowMs).coerceAtLeast(minSweepFloorMs()) } ?: base
+    }
+
+    /** Whether [arabic] would be tajweed-paced as the active word (gate only). */
+    fun paces(arabic: String, isAyahFinal: Boolean, prevArabic: String?): Boolean =
+        letterPacing(arabic, 1f, isAyahFinal, prevArabic) != null
+
     fun sweepMs(activeWord: ActiveWord?, playbackSpeed: Float): Int? {
         val word = activeWord ?: return null
         val raw = (word.durationMs / playbackSpeed).toInt().coerceAtLeast(0)
@@ -558,12 +694,28 @@ object InkEngine {
         activeWord: ActiveWord,
         isAyahFinal: Boolean,
         prevArabic: String? = null,
+    ): TajweedPacing.Curve? =
+        letterPacing(arabic, spokenFraction(activeWord), isAyahFinal, prevArabic)?.forWash(tuning.pacedFeather)
+
+    /** One spoken Arabic word's tempo across exactly its own voiced span, for the English leaf's clock. */
+    fun englishSegmentTempo(arabic: String, isAyahFinal: Boolean, prevArabic: String? = null): TajweedPacing.Curve? {
+        val strength = tuning.englishTajweedTempo
+        if (strength <= 0f) return null
+        return letterPacing(arabic, 1f, isAyahFinal, prevArabic)?.tempo(strength, 1f)
+    }
+
+    private fun spokenFraction(activeWord: ActiveWord): Float =
+        if (activeWord.durationMs <= 0L) 1f else activeWord.spokenMs.toFloat() / activeWord.durationMs
+
+    /** The letter map before any wash feather: where on the Arabic letters the voice is. */
+    private fun letterPacing(
+        arabic: String,
+        spokenFraction: Float,
+        isAyahFinal: Boolean,
+        prevArabic: String?,
     ): TajweedPacing.Curve? {
         val t = tuning
         if (!t.tajweedPacing) return null
-        val spokenFraction =
-            if (activeWord.durationMs <= 0L) 1f
-            else activeWord.spokenMs.toFloat() / activeWord.durationMs
         return TajweedPacing.curve(
             arabic = arabic,
             spokenFraction = spokenFraction,
@@ -579,7 +731,7 @@ object InkEngine {
                 creep = t.holdCreep,
             ),
             prevArabic = prevArabic,
-        )?.forWash(t.pacedFeather)
+        )
     }
 
     private var detectorMode by mutableStateOf(com.beautifulquran.playback.TarjiDetectorMode.DEFAULT)

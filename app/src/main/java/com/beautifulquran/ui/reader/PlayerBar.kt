@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,18 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,8 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
 import com.beautifulquran.playback.PlayerUiState
+import com.beautifulquran.ui.theme.QuietButton
+import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.quietClickable
@@ -151,7 +144,7 @@ fun PlayerBar(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(horizontal = if (state.error != null) 0.dp else centeredInset)
-                            .graphicsLayer { alpha = if (state.error != null) 1f else chromeAlpha() },
+                            .graphicsLayer { cachedAlpha(if (state.error != null) 1f else chromeAlpha()) },
                     )
                 }
                 if (inkLabAvailable && state.error == null) {
@@ -160,7 +153,7 @@ fun PlayerBar(
                         onClick = onInkLabClick,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .graphicsLayer { alpha = chromeAlpha() },
+                            .graphicsLayer { cachedAlpha(chromeAlpha()) },
                     )
                 }
                 edgeChrome()
@@ -181,22 +174,17 @@ fun PlayerBar(
                         bottom = 4.dp,
                     ),
             ) {
-                val repeatActive = state.repeatMode != Player.REPEAT_MODE_OFF || state.repeatRange != null
-                val speedActive = state.speed != 1f
-                val singleAyahRange = state.repeatRange?.let { it.first == it.last } == true
-                IconButton(
+                val repeatActive = state.repeatActive
+                val speedActive = state.speedActive
+                QuietButton(
                     onClick = onRepeatClick,
                     enabled = enabled,
                     modifier = Modifier
                         .size(48.dp)
-                        .graphicsLayer { alpha = if (repeatActive) 1f else chromeAlpha() },
+                        .graphicsLayer { cachedAlpha(if (repeatActive) 1f else chromeAlpha()) },
                 ) {
                     Icon(
-                        imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE || singleAyahRange) {
-                            Icons.Rounded.RepeatOne
-                        } else {
-                            Icons.Rounded.Repeat
-                        },
+                        imageVector = state.repeatIcon,
                         contentDescription = "Repeat",
                         tint = if (repeatActive) {
                             MaterialTheme.colorScheme.primary
@@ -206,7 +194,7 @@ fun PlayerBar(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                IconButton(
+                QuietButton(
                     onClick = onFastBackward,
                     enabled = enabled && isThisSurahLoaded,
                     modifier = Modifier.size(48.dp),
@@ -217,31 +205,18 @@ fun PlayerBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(
+                QuietButton(
                     onClick = onPlayPause,
                     enabled = enabled,
                     modifier = Modifier.size(56.dp),
                 ) {
-                    if (state.isBuffering && isThisSurahLoaded) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (state.isPlaying && isThisSurahLoaded) {
-                                Icons.Rounded.Pause
-                            } else {
-                                Icons.Rounded.PlayArrow
-                            },
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(34.dp),
-                        )
-                    }
+                    PlayPauseGlyph(
+                        playing = state.isPlaying && isThisSurahLoaded,
+                        buffering = state.isBuffering && isThisSurahLoaded,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                IconButton(
+                QuietButton(
                     onClick = onFastForward,
                     enabled = enabled && isThisSurahLoaded,
                     modifier = Modifier.size(48.dp),
@@ -252,16 +227,15 @@ fun PlayerBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(
+                QuietButton(
                     onClick = onSpeed,
                     enabled = enabled,
-                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .size(48.dp)
-                        .graphicsLayer { alpha = if (speedActive) 1f else chromeAlpha() },
+                        .graphicsLayer { cachedAlpha(if (speedActive) 1f else chromeAlpha()) },
                 ) {
                     Text(
-                        text = "${if (state.speed % 1f == 0f) state.speed.toInt() else state.speed}×",
+                        text = state.speedLabel,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = typeScale(15.sp),
@@ -284,7 +258,7 @@ internal fun InkLabToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
+    QuietButton(onClick = onClick, modifier = modifier.size(40.dp)) {
         Icon(
             imageVector = Icons.Rounded.Tune,
             contentDescription = if (expanded) "Close Ink Lab" else "Open Ink Lab",
@@ -371,7 +345,15 @@ internal fun ReciterNameButton(
                 if (disclosure) {
                     DisclosureChevron(
                         expanded = false,
-                        modifier = Modifier.padding(start = ReciterChevronGap).size(ReciterChevronSize),
+                        // A pixel above the name's optical centre; the arrow's
+                        // mass sits low in its box.
+                        modifier = Modifier
+                            .padding(start = ReciterChevronGap)
+                            .size(ReciterChevronSize)
+                            .offset(y = (-1).dp),
+                        // Chrome furniture grey, like the tune/speed controls;
+                        // primary would stand out as a second accent.
+                        tint = QuranTheme.ink.furniture,
                     )
                 }
             }

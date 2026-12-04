@@ -57,6 +57,9 @@ journeys:
   It chooses **Mushaf + Arabic + Mishary Rashid Alafasy** explicitly, waits for the
   mushaf reader (`Chapters` plus `Mushaf page N, …`), and plays Al-Fatihah
   from a **pre-cached Alafasy fixture with network off**. It does not stream.
+- `homeSearch` also contributes only to the Baseline Profile: a cold `peace`
+  query (word index, concept asset, ranking, the results' first layout), a
+  fling through the results, then a second, warm query. It needs no fixture.
 
 This keeps reader and scrolling code from bloating the primary DEX. Connect a
 stable API 33+ device, preferably the Android 17 physical device used for
@@ -104,7 +107,9 @@ sets **layout + Arabic view + Mishary Rashid Alafasy**. Scroll is ready on `Back
 | Test | Layout | Setup ready | Measured |
 |---|---|---|---|
 | `longAyahRecitation` | Scroll | `2:282` playing (`Pause` = `isPlaying`), network off | ~2 s karaoke frames |
-| `mushafPageTurn` | Mushaf | page description present | four rightward swipes, through full text leaves; assert each advances exactly one page |
+| `mushafPageTurn` | Mushaf | page description present | four rightward swipes, through full text leaves; assert each advances exactly one page, and let the leaf come to rest (plus a 1 s reading pause) before the next |
+| `mushafRapidFlip` | Mushaf | page description present | eight short rightward flicks 180 ms apart, each landing while the last turn still slides; assert at least four pages advanced after a 1.5 s rest |
+| `MushafPictureFidelityTest` | Mushaf | page description present | not a timing journey: pages 2 and 3 screenshotted live, then forced onto their turn pictures (sRGB, then P3) through the benchmark build's `MushafPictureProbe`; fails if a picture differs from the live leaf by more than 3/255 or was never drawn |
 | `distantDialJump` | Mushaf | page description present | dial swipe; assert the visible page moves at least 10 pages |
 | `coldSearch` | Scroll | cover already open, process-cold index | focused field, type `peace` → `In the Quran`; auxiliary latency log |
 
@@ -117,6 +122,44 @@ warms the compact concept asset, but the full word index remains cold.
 
 Page turns and dial jumps size the swipe from the display (no 400 px
 constants). They never click a guessed pixel for the return roundel.
+
+How the journeys find things (`Journeys.kt`), so a UI change can be matched:
+
+- **Cover.** A fresh install holds the cover until its first content fill
+  lands; the board's description names the download until it reads
+  `The Noble Quran — touch to open`. The harness waits for that (up to 3 min),
+  taps it, and waits for the cover to leave. It never taps into the splash.
+- **Settled taps.** The paper stack keeps neighbouring sheets composed, so a
+  sheet's rows are in the tree while it still turns. Every tap first waits for
+  its target's bounds to hold still (`waitForStable`), and a node the UI
+  replaces meanwhile (search results arriving) is looked up again.
+- **Section labels** are set in small caps (`SectionLabel` uppercases the
+  string), so `RECITER` / `LAYOUT` / `VIEW` are matched case-insensitively.
+- **Choices are confirmed.** Reciter rows and the Customize choice words carry
+  `selected` semantics (reported to accessibility as checked); each pick waits
+  for it. View's `Arabic` is found below the `VIEW` label, scrolling Customize.
+- **Search field.** `Search` is a contentDescription on a field that merges its
+  descendants, so Compose reports it on a child node of the EditText, not on
+  the EditText itself (true before and after the state-based field migration).
+  The harness sets text on the EditText that holds the label.
+- **Dial.** The mushaf dial's grab strip carries test tag `mushafPageDial`,
+  surfaced as a resource id (`testTagsAsResourceId` on the activity root); the
+  swipe runs along its centre line.
+
+Every measured and collected journey takes an iteration override. For a quick
+end-to-end check of the harness itself (emulator numbers are not evidence):
+
+```bash
+./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest \
+  -Pandroidx.benchmark.enabledRules=Macrobenchmark \
+  -Pandroid.testInstrumentationRunnerArguments.iterations=1 \
+  -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+```
+
+Gradle uninstalls the app after a run, which drops any recitation cache. To
+smoke-test `longAyahRecitation` on an emulator, install both APKs and drive it
+with `adb shell am instrument -e iterations 1 -e offlineRecitationFixture true …`
+so the 2:282 cache from a first, online play survives to the measured run.
 
 ```bash
 ./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest \
@@ -196,6 +239,21 @@ audio screen recording when physical output timing needs verification.
 Recording is bounded to 6,000 samples, 24,000 highlight frames and 12,000 named
 events, with truncation counts reported. Encoding and file writing run off the
 main thread. Only the three newest log files are retained in the share cache.
+
+Every export ends with **frame timing**, measured by the platform per frame
+(`FrameMetrics`, via `FrameLog`): for the recording, and for the **launch
+window**, the first 60 s of the process, which is recorded without being asked
+so a cold launch and its first chapter open are in the export even when Log
+export is only pressed afterwards. Each section gives percentiles and missed
+deadlines, one line per page turn (`stackSettleStart` to 400 ms after
+`stackSettleEnd`), the slowest frames split into UI thread (delay, input,
+animation/recomposition, layout, draw), render thread (sync, command issue —
+where shader compiles and glyph uploads land — swap) and GPU, each with the
+event just before it, then every frame as one CSV line. To capture a slow cold
+open: force-stop the app, launch it and open the chapter within a minute, then
+go to Settings and tap **Log export** twice (start, then stop and share); the
+launch window is kept for the life of the process. Outside the launch window
+and a recording nothing listens to frames.
 
 1. Enable Developer by tapping the app mark three times.
 2. Tap **Log export**, return to the reader, and reproduce the discrepancy.

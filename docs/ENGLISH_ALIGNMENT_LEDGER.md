@@ -106,6 +106,19 @@ unavailable. Settings → Developer → **AI-approved English mappings** is off 
 default. Triple-tap the Settings logo to expose Developer; disabling developer
 mode also disables the experiment without forgetting its preference.
 
+Phone test builds must include the current app base. The original long-lived
+ledger branch still identified as v0.12/code 13 after the app reached
+v0.13/code 14; Android rejects that APK over a newer installation. The ledger
+is now integrated with current `master`, retaining its v0.13/code 14 metadata,
+current playback/rendering code, settings migrations and database version.
+All 2,532 carried review records keep the same text/Arabic/token bindings. The
+expanded playback audit covers the current reciter set and withholds six more
+verses (2:75, 3:93, 9:31, 45:32, 60:4 and 67:9) that lose positive word exposure
+with newer reciters. Their reviews remain in private checkpoints. The current
+lookup contains 2,526 verses; the original 168 withheld verses also stay out.
+Update the actual base before publishing another build; changing a version
+number alone does not bring an old branch's code up to date.
+
 `--ai-reviewed` permits fully `model_reviewed` verses in a separate artifact:
 
 ```bash
@@ -131,9 +144,9 @@ The original artifact covered **all 64 An-Nur verses / 2,613 printed tokens** an
 International, word morphology and Jalalayn commentary; this was not an
 independent second-model review or a blind sample. The chapter runner has since
 published further `gpt-6.1-terra` reviews incrementally, so the packaged artifact
-is now **2,532 verses / 76,469 tokens**, with **3,704 verses left at baseline** —
+is now **2,526 verses / 76,178 tokens**, with **3,710 verses left at baseline** —
 each of those falls back to the mapper, which is why partial publication is safe.
-The playback audit additionally withholds 168 reviewed verses whose mappings
+The playback audit additionally withholds 174 reviewed verses whose mappings
 introduced a collapsed letter core with positive baseline exposure; those stay
 at baseline until their pacing conflict is resolved, and the gate is never
 relaxed to admit them. The two passes were not a blind cross-check of each other.

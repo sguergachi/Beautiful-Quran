@@ -395,6 +395,16 @@ internal object TarjiVersePulse {
         }
     }
 
+    /** Main thread: [url]'s audio from the shared decode cache (English pause detection reads it too). */
+    internal suspend fun decodedAudio(context: Context, url: String): Decoded = try {
+        audio.getOrPut(url) { scope.async { decoders.withPermit { decode(context.applicationContext, url) } } }.await()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failed: Throwable) {
+        audio.remove(url)
+        throw failed
+    }
+
     private fun failed(why: String): Outcome {
         lastFailure = why
         return Outcome.Failed
@@ -484,7 +494,10 @@ internal object TarjiVersePulse {
         val bytes = java.io.ByteArrayOutputStream(512 * 1024)
         val data = RecitationCache.playbackDataSourceFactory(
             context,
-            DefaultHttpDataSource.Factory().setUserAgent("BeautifulQuran/1.0"),
+            com.beautifulquran.playback.VerseClipDataSource.Factory(
+                DefaultHttpDataSource.Factory().setUserAgent("BeautifulQuran/1.0"),
+                (context.applicationContext as com.beautifulquran.QuranApp).repository.verseClips,
+            ),
         ).createDataSource()
         try {
             data.open(DataSpec(Uri.parse(url)))

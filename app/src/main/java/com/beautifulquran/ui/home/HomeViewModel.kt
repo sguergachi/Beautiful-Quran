@@ -1,5 +1,8 @@
 package com.beautifulquran.ui.home
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -162,12 +165,31 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
+
+    /**
+     * The search pill's text. The field edits it directly; [onQueryChange]
+     * (the assistant's search) writes it too. Every change, from either side,
+     * reaches [applyQuery] through the snapshot observer in `init`.
+     */
+    val queryField = TextFieldState()
     private val allSurahs = MutableStateFlow<List<Surah>>(emptyList())
     private val reciterNames = MutableStateFlow<Map<Int, String>>(emptyMap())
     private val wordHits = MutableStateFlow<List<WordSearchHit>>(emptyList())
     private val expandedSurahIds = MutableStateFlow<Set<Int>>(emptySet())
     private val wordSearchLoading = MutableStateFlow(false)
     private var searchWarmup: Job? = null
+    private val pinLesson = PinChapterLesson()
+    private val _pinTipChapter = MutableStateFlow<Int?>(null)
+    /** The qualifying visit's chapter, published only after returning to Chapters. */
+    val pinTipChapter: StateFlow<Int?> = _pinTipChapter
+
+    /** Developer-only: why the pinning guide did or did not qualify, shown as a toast. */
+    private val _pinTipDiagnostic = MutableStateFlow<String?>(null)
+    val pinTipDiagnostic: StateFlow<String?> = _pinTipDiagnostic
+    internal fun pinTipDiagnosticShown() { _pinTipDiagnostic.value = null }
+    private fun diagnose(message: String) {
+        if (settings.settings.value.developerModeEnabled) _pinTipDiagnostic.value = message
+    }
 
     val uiState: StateFlow<HomeUiState> =
         combine(
@@ -205,7 +227,7 @@ class HomeViewModel(
                 surahs = filtered,
                 allSurahs = base.surahs,
                 continueTarget = continueTarget,
-                pinned = base.surahs.filter { it.id in base.pinnedOrder },
+                pinned = base.pinnedOrder.mapNotNull { id -> base.surahs.firstOrNull { it.id == id } },
                 ayahTarget = ayahTarget,
                 floatingPlayback = floating,
                 playerState = base.playerState,
@@ -216,6 +238,9 @@ class HomeViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
+        viewModelScope.launch {
+            snapshotFlow { queryField.text.toString() }.collect(::applyQuery)
+        }
         viewModelScope.launch {
             allSurahs.value = repository.surahs()
             reciterNames.value = repository.reciters().associate { it.id to it.name }
@@ -248,7 +273,12 @@ class HomeViewModel(
         }
     }
 
+    /** Replaces the query from outside the field (the assistant's search). */
     fun onQueryChange(value: String) {
+        queryField.setTextAndPlaceCursorAtEnd(value)
+    }
+
+    private fun applyQuery(value: String) {
         val changed = value != query.value
         if (changed) {
             expandedSurahIds.value = emptySet()
@@ -279,10 +309,15 @@ class HomeViewModel(
         }
     }
 
-    /** Pins or unpins a chapter at the top of Chapters. */
+    /** Pins a chapter at the foot of the band, or unpins it. */
     fun togglePinned(surahId: Int) = settings.update {
         val ids = it.pinnedSurahIds
         it.copy(pinnedSurahIds = if (surahId in ids) ids - surahId else ids + surahId)
+    }
+
+    /** Keeps the band in the order a reader carried it to. */
+    fun setPinnedOrder(ids: List<Int>) = settings.update {
+        it.copy(pinnedSurahIds = acceptPinOrder(it.pinnedSurahIds, ids))
     }
 
     /** The pinning lesson runs behind the developer guide gate, once. */
@@ -293,7 +328,36 @@ class HomeViewModel(
             !settings.isEducationDismissed(EducationMoment.PIN_CHAPTER)
     }
 
-    fun dismissPinTip() = settings.dismissEducation(EducationMoment.PIN_CHAPTER)
+    /** Where the list was left, so a restart opens on the same chapter. */
+    internal fun chapterListAnchor(): Pair<Int, Int>? = settings.chapterListAnchor()
+
+    internal fun rememberChapterListAnchor(index: Int, offset: Int) =
+        settings.rememberChapterListAnchor(index, offset)
+
+    internal fun observePinTipVisit(chapterId: Int, reading: Boolean, onChapters: Boolean, nowMs: Long) {
+        if (!shouldShowPinTip()) {
+            pinLesson.dismiss()
+            _pinTipChapter.value = null
+            return
+        }
+        pinLesson.observe(chapterId, reading, onChapters, nowMs)
+        pinLesson.takeEndedVisitSeconds()?.let { seconds ->
+            val pinned = uiState.value.pinned.size
+            diagnose(
+                "Pin guide: read ${seconds}s (needs >60s), chapter $chapterId, " +
+                    "$pinned pinned" + if (pinLesson.offeredChapter != null) " — qualifies" else " — not enough time",
+            )
+        }
+        _pinTipChapter.value = pinLesson.offeredChapter
+    }
+
+    internal fun pausePinTipReading(nowMs: Long) = pinLesson.pauseReading(nowMs)
+
+    fun dismissPinTip() {
+        settings.dismissEducation(EducationMoment.PIN_CHAPTER)
+        pinLesson.dismiss()
+        _pinTipChapter.value = null
+    }
 
     fun togglePlayPause() = player.togglePlayPause()
 
@@ -333,7 +397,7 @@ private data class HomeCombineBase(
     val surahs: List<Surah>,
     val lastSurah: Int,
     val lastAyah: Int,
-    val pinnedOrder: Set<Int>,
+    val pinnedOrder: List<Int>,
     val reciterId: Int,
     val playerState: PlayerUiState,
     val names: Map<Int, String>,

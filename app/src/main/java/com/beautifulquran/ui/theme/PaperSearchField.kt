@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -33,16 +36,24 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private const val HINT_MIN_SP = 11f
+private const val HINT_STEP_SP = 0.5f
 
 /**
  * Shared paper search pill used on Home and Bookmarks — same height, radius,
  * wash, icon, and clear treatment so the two sheets feel like one product.
+ *
+ * The query lives in [state], owned by the sheet's ViewModel: typing edits it
+ * in place (no async round trip through UI state, so no dropped keystrokes or
+ * cursor jumps), and the ViewModel observes it to drive search.
  */
 @Composable
 fun PaperSearchField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     placeholder: String,
     modifier: Modifier = Modifier,
     onFocusChanged: (Boolean) -> Unit = {},
@@ -55,9 +66,8 @@ fun PaperSearchField(
     val ink = MaterialTheme.colorScheme.onBackground
     val mutedInk = MaterialTheme.colorScheme.onSurfaceVariant
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
@@ -80,7 +90,7 @@ fun PaperSearchField(
                     Modifier
                 },
             ),
-        decorationBox = { field ->
+        decorator = { field ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -95,16 +105,39 @@ fun PaperSearchField(
                 )
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) {
+                    if (state.text.isEmpty()) {
+                        // The pill is one line tall: the hint steps its size
+                        // down until it fits (narrow phone, large font scale)
+                        // rather than wrapping. Ellipsis is the last resort
+                        // below the floor.
+                        val base = MaterialTheme.typography.bodyLarge
+                        var hintSize by remember(placeholder, base.fontSize) {
+                            mutableStateOf(base.fontSize)
+                        }
                         Text(
                             placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = base.copy(fontSize = hintSize),
                             color = mutedInk.copy(alpha = 0.5f),
+                            maxLines = 1,
+                            softWrap = false,
+                            // Ellipsis hides overflow from the layout result, so
+                            // measure with Clip and only ellipsize at the floor.
+                            overflow = if (hintSize.value > HINT_MIN_SP) {
+                                TextOverflow.Clip
+                            } else {
+                                TextOverflow.Ellipsis
+                            },
+                            onTextLayout = { layout ->
+                                if (layout.didOverflowWidth && hintSize.value > HINT_MIN_SP) {
+                                    hintSize = (hintSize.value - HINT_STEP_SP)
+                                        .coerceAtLeast(HINT_MIN_SP).sp
+                                }
+                            },
                         )
                     }
                     field()
                 }
-                if (value.isNotEmpty()) {
+                if (state.text.isNotEmpty()) {
                     // Own the tap on Initial so BasicTextField cannot steal it
                     // while focused (plain quietClickable loses to the field).
                     Box(
@@ -112,7 +145,7 @@ fun PaperSearchField(
                         modifier = Modifier
                             .size(44.dp)
                             .ownedQuietClickable(role = Role.Button) {
-                                onValueChange("")
+                                state.clearText()
                                 focusRequester.requestFocus()
                                 keyboard?.show()
                             }

@@ -76,8 +76,8 @@ visible beneath the paper.
 
 Wet ink is optically fuller than dry ink, with a rounded liquid film across
 the stroke interior and localized window reflections. Fresh carbon pigment
-is a near-black `#060708`; it settles to the slightly lighter warm charcoal
-`#34322E` as it dries. Pooling can deepen the wet pigment further, while the
+is a near-black `#060708`; it settles to the page's own scripture ink
+(`#1C1B18`) as it dries. Pooling can deepen the wet pigment further, while the
 localized reflection still catches light. The wet orange repeat accent
 (`#C25F3B`, a warm orange terracotta)
 dries to a slightly paler, less saturated terracotta (about `#CA8164`)
@@ -239,8 +239,8 @@ The word half of the gate is:
 state == Active
 ```
 
-The theme half requires the white-gold glimmer accent (`#F8E9BE`) provided by
-Nightfall and Royal Green. Paper does not define that accent, so it does not
+The theme half requires the white-gold glimmer accent (`glintInk`: `#FFF0C7`
+on Nightfall, `#FFF4D5` on Royal Green) provided by those two themes. Paper does not define that accent, so it does not
 glimmer; on Paper the same wet/dry clock drives the paper ink instead
 ([PAPER_INK.md](PAPER_INK.md)).
 
@@ -568,7 +568,7 @@ The halo is a slight, realistically blurred extension of the glyph silhouette:
 
 - white gold, not saturated yellow or white;
 - visible against Nightfall, but subordinate to the text;
-- tight enough that neighbouring words do not share a light field;
+- free to spill under neighbouring words and fade out there — never clipped to the word's own box (the veil reaches its full blur extent);
 - soft at the outside edge, with no hard stroke;
 - strongest only at the completed-word peak;
 - fully receded with the glimmer fade.
@@ -707,7 +707,7 @@ on the clipboard (also written to Logcat under tag `InkLab`). Turn **Focus** off
 and inspect ink; the toggle is session-only and not part of `Tuning`.
 
 For the Paper theme's visual controls, use **Ink**: pooling, reflection,
-softness, Arabic lead fade, and **Dry-down ms**. Dry-down is another label for
+Arabic lead fade, and **Dry-down ms**. Dry-down is another label for
 the same saved value as Sweep's Glitter time. See [Paper ink tuning](PAPER_INK.md#tuning).
 
 | Slider | `InkEngine.Tuning` | Shipped value | Range | Effect |
@@ -736,7 +736,7 @@ Check a real Arabic word in Nightfall at three points:
 | Moment | What to verify |
 |---|---|
 | Formation, about 35% | Light is beginning to follow the formed glyphs; unrevealed space has no rectangular or radial field. |
-| Peak, 100% | The halo is visible but tight, the tint is white gold, and neighbouring words remain separate. |
+| Peak, 100% | The halo is visible but soft, the tint is white gold, and the light fades out under neighbouring words with no box edge around the lit word. |
 | Fade, about 20% remaining | Tint and halo recede together without a lingering box edge or sudden cutoff. |
 
 Also verify a first-pass word, a multi-word repeat chain, a same-word repeat,

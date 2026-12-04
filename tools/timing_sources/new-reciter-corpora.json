@@ -47,10 +47,12 @@
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete EveryAyah-matched quran-align corpus.",
         "artifact": "tools/timing_sources/README.md",
-        "sources": [{
-          "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
-          "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
-        }]
+        "sources": [
+          {
+            "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
+            "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
+          }
+        ]
       }
     },
     {
@@ -62,10 +64,12 @@
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete EveryAyah-matched quran-align corpus.",
         "artifact": "tools/timing_sources/README.md",
-        "sources": [{
-          "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
-          "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
-        }]
+        "sources": [
+          {
+            "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
+            "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
+          }
+        ]
       }
     },
     {
@@ -77,10 +81,12 @@
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete EveryAyah-matched quran-align corpus.",
         "artifact": "tools/timing_sources/README.md",
-        "sources": [{
-          "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
-          "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
-        }]
+        "sources": [
+          {
+            "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
+            "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
+          }
+        ]
       }
     },
     {
@@ -113,10 +119,2826 @@
         "kind": "pinned_corpus_bootstrap",
         "summary": "Complete EveryAyah-matched quran-align corpus.",
         "artifact": "tools/timing_sources/README.md",
-        "sources": [{
-          "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
-          "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
-        }]
+        "sources": [
+          {
+            "url": "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip",
+            "sha256": "5eeb045d8a7895208c94d2d7ec243567f8f550728835411527c4ffa1e789c9b7"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Tawfeek_As-Sawaigh_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "bc04c180a4548dd6123efc092143fc7f0ff7d82c0d3985880c7d65f0468b544a",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings and repeats, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public surah recordings; every insertion supported by two models.",
+        "artifact": "tools/timing_sources/tawfeek-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/001.mp3",
+            "sha256": "7ba3bc95b630498ad197742dd7380b82ea299ef62596a340d912e8b82baec821"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/002.mp3",
+            "sha256": "60a9e0d4920d0bac5372544944000d42d65f87412a9d90c879cd66491e36744a"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/003.mp3",
+            "sha256": "35fdfa09b99455b9d6262b2d6f8917cbaa77c3a1aba03064fdc3e4b5eb31a7e6"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/004.mp3",
+            "sha256": "4998ad81bfae38585af815e8b7a7117a5050f4052c8cc4cd8c4a1c661cb0b7ae"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/005.mp3",
+            "sha256": "60e7143407f49ecdf53e2d4f802b25b3832335b1fa1d4b29b9f32c93c65a1f7b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/006.mp3",
+            "sha256": "365743de115a7bee9d983fada0243d24fe2a61c13d0e3984953e76900316e285"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/007.mp3",
+            "sha256": "7e15c30fd155848c716b4e9a11b7b6044fa66f14f94dd2f8d113a9f6e9f4f0d3"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/008.mp3",
+            "sha256": "f26dfb13c0ac030105fb6f0c4355d0db8108097e4bd7aac399de1be48cc6aa72"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/009.mp3",
+            "sha256": "b629b7a0a898e89a2d153e4546dfeffa0d9afb9e1f53dcb0afa368ceceadc5b5"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/010.mp3",
+            "sha256": "018fd29e6108dbd6868f6992547d53ff0ed12e8cc56d44e3682b44dc351a702b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/011.mp3",
+            "sha256": "b49554fe8c6ee7005c9658b24cbc20991dd65be852e49b67d33ea920a612afc3"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/012.mp3",
+            "sha256": "3df0bed2f31d3ceddbc52876e10234268cf6634e6d027210fdee7ce4723ffd82"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/013.mp3",
+            "sha256": "733a21a874dca8017f428e31dd4b9caa28e756c9a13af165fdaf13347a0d229a"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/014.mp3",
+            "sha256": "865f744966a8498f17b55e912d1e617c508854b5d361f3862563c2ee062df3a6"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/015.mp3",
+            "sha256": "cfcfa68ed49b8b48ca5254344beb43a3ee84e4590f191414ba6ef37a60b16c9c"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/016.mp3",
+            "sha256": "64ef07fa72e10492c5f8103126d72304a65cf272cf06f059f6cc3e8cb4a64ee1"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/017.mp3",
+            "sha256": "baabec82cef9381bc8a69c2fcaf2b2e3f844f89d2ea4b46a0a65c6091d785be7"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/018.mp3",
+            "sha256": "34a5f239282935d493c43a5a6981e36f297549a59cbd5156ffa9b0c72d0373fb"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/019.mp3",
+            "sha256": "84823e92afeab8549e39d18b665eeff16ed8091160984664ed51524cda97f766"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/020.mp3",
+            "sha256": "b03f5be21f3e94ba6677978662175528d482f0310990512fe1af4ad4d3165808"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/021.mp3",
+            "sha256": "b636d6b5c8caf9cb691540f67bbd7b280d7b31ae955f7e68b621898e29aa47cc"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/022.mp3",
+            "sha256": "eaac7d106b76e8a3d2c861babff88883319fa89cca40a05b660d6eef1109b347"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/023.mp3",
+            "sha256": "054010a8666de1c3811f42f7ef4e18fe827a96bbdabcee21ffa7cc781c7b22a1"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/024.mp3",
+            "sha256": "e592603adf1cc6f667a01e74fdeb71586da427c2e3043c9d733657f4f3e8d7ac"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/025.mp3",
+            "sha256": "54891867aac6f324c3268d7a23d40bc1bcc0ea0fb41f85efc233ad06e35fe82e"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/026.mp3",
+            "sha256": "3dcc13f2b62460ab17e0c11745cc359e07d217158f262b258081499ae1b0de22"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/027.mp3",
+            "sha256": "f59e1f348821eee9be5a346243aee151fb3a7bae60b8b78e6f9196df7ec9e0f8"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/028.mp3",
+            "sha256": "926533df49b7899a00066d28f78b98a38ba897927ac7bd9090596497d5f67855"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/029.mp3",
+            "sha256": "c4d119dd46037ccd7f20dcdbb9a54d24a340afde8698bcbfc5a5c362feb739ca"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/030.mp3",
+            "sha256": "fed8faea7f0fd5a67c224826508703ec96666976f13ca0db569a1d9c5acdd2dd"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/031.mp3",
+            "sha256": "5bb55565bbee98aa87a530c8f0a4f53ca4a50c6ec89a2dddd9577de9236bbb34"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/032.mp3",
+            "sha256": "e4727083b27e15d9729fb9c9351f941f0acb3e827e4c3d5c8dea864ca4717a79"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/033.mp3",
+            "sha256": "7c5f7f8ea9bb9b2c5bad2f7f024cf56dff6a22c3211b9d18be61a4b7f835726b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/034.mp3",
+            "sha256": "e89a6aa36b6ca86d9fb5991552576eb82c13553b7315d55e09535f4319525776"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/035.mp3",
+            "sha256": "0a494f82b192ee4d5003583e7a6c732c96994f45f146683baef5418992438a79"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/036.mp3",
+            "sha256": "759301a9a118414b4ca80a78290542c7da6d64baa40a16dac13580df1c4422f3"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/037.mp3",
+            "sha256": "387c28cf11e0dfcb8dd23b836929cb1508425ec312380731c83ab18c2427405b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/038.mp3",
+            "sha256": "737e44caf8bd7460106615a458e02289bb6c95c87054873af4b7b25000753249"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/039.mp3",
+            "sha256": "383b7e9964ce64850789f593855b6dd47f852ba23f06ff492d658e246fc0a6dd"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/040.mp3",
+            "sha256": "47b5add85dda2f8effd41f498ebe6ed87a539463509e91042c0e2278b91d8f38"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/041.mp3",
+            "sha256": "4154181dd88c9e9da691302004070ab075fb61c7e86ca3e35a481297affea12e"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/042.mp3",
+            "sha256": "8e0514a0c2b8e687890bfd9716460f5bb4176bedf532ff6bd61c50c96a332524"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/043.mp3",
+            "sha256": "99ddae299338092c1ef68619bda146003b5388a281e3bfdff9d1602721a20468"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/044.mp3",
+            "sha256": "bc35717ecd92099f7fdeeddd160adb4eb1d9fa4d088c545af873d9e4a64eca95"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/045.mp3",
+            "sha256": "55b6e945bf0446aad6aa0e5cd9c63c2982d2282a4eb5682d5e3de85da16f5d75"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/046.mp3",
+            "sha256": "3ef116d88c96dcdab7bc7fc16f0884fbff210bd247253c86c640135336225456"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/047.mp3",
+            "sha256": "f1ec3572515d49babf99509b105b8878ffc22fe28b8d6d7559ba8a37fb19b9e3"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/048.mp3",
+            "sha256": "9dc4d45975a0f1067e44c2987d0e2cc93fad1e44a2063f3c20e83980bf96cf8a"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/049.mp3",
+            "sha256": "52844d7cf87bc1b652aa1106a8c3a20d1c5642bc9584e5d5f109c064bb9b757b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/050.mp3",
+            "sha256": "5d3d9171b71bb2c2630f52c6dcf5cac488fbec5746eb280124373e01b377705e"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/051.mp3",
+            "sha256": "7f55fe12be8c816c2fb9e0fa0710e60e3841158cb9ddc0949aa2c14e5d229589"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/052.mp3",
+            "sha256": "d1a82043f7f0962f8ab8adbdf1d0866f183b459bb741fdc9c52d7adf92aef0df"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/053.mp3",
+            "sha256": "0e2f5d819a7549d05a336bf833000f87628c74499e4fbb48077c979431fcb959"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/054.mp3",
+            "sha256": "ea9d6e43be014e5a6793d7d732497f0a59b20e7b316944afd10e5b55b983c93d"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/055.mp3",
+            "sha256": "f85f36ebf933dcf4f9bfa6a3078909a81394ad5bba67d80dd561256822ca1322"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/056.mp3",
+            "sha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/057.mp3",
+            "sha256": "8f10ed5c77a8ac1f6e7713c4459700842e886882d70e4a7c99c2b7b9830a09b0"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/058.mp3",
+            "sha256": "cd3d0679e28ebe2b1d2f6cccc1e161fc6f8e4906b8579ab665abe13e3d61dc65"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/059.mp3",
+            "sha256": "111aae892766854caa4f98d541acdacd0000feb7a825eb5debff2517d20146b9"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/060.mp3",
+            "sha256": "7fb653a6f63f0a92d716f6213ea0e50b03c445573ae019149f4d7c19c00f8919"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/061.mp3",
+            "sha256": "f1f160eb8b28460083d9556b4c6215b6f7effd9a548e7872c61b1d88b4fec904"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/062.mp3",
+            "sha256": "000aaaf0159fe1e7ef30baba8400eea5798d8756c3b64bc5cc1d818067827b43"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/063.mp3",
+            "sha256": "cf300a204f5f6bd0a06ccd307d315febe53ef5ae12b7b9f7ade1bad8bd963c87"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/064.mp3",
+            "sha256": "a96b0be54d51564660d3ce8d87d0cf199291937d057f4f7715a151ec1a61e7d1"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/065.mp3",
+            "sha256": "e2e49c1b641a7e82ae35d8d993a34965b9157af5f998c830409baaa0041c4344"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/066.mp3",
+            "sha256": "a7beb73d26d7a71a531b01d732d7d60e5f052cfd155a31f85e8804784651c297"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/067.mp3",
+            "sha256": "af5c42c8a06b00b36807af4244754e29059e959a5dee80bb574b387fda8930f8"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/068.mp3",
+            "sha256": "15d4a72b82b48043d314f7e75603600e8c6b4eadeb412a2182bd91aecd2aef7f"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/069.mp3",
+            "sha256": "3a7175d27b3ac0b5d0f70ebbe3d89404d91c4a328204775188932b66a7eb2b93"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/070.mp3",
+            "sha256": "51935855a52f3ca52d8958c012212c450c43c6d0421c78c7b1f1fa31a29fba76"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/071.mp3",
+            "sha256": "59f48d1063d9ead2e91f3875512e847dba6b9c253a415d2a4946ba5954b0f9ee"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/072.mp3",
+            "sha256": "940d7c3ba947f03e6666d2518132446cf675aee8ebefbd8c43dd58a7dff07668"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/073.mp3",
+            "sha256": "e7e9c57ffd0498dd70f6c18724c1c68e039b0d62e80415eea8ba81bbe541a638"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/074.mp3",
+            "sha256": "124d0cfa570dd644eabddb0e92b037f2e4b60632d9883fcd5aba7312b32475b6"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/075.mp3",
+            "sha256": "6b45a23bf4dccf6755db2ff015e8f1f1f82c1c7a803245cf89b674ec7de65295"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/076.mp3",
+            "sha256": "b6a07d88d81485440338a9670ceed3f7cb634465c38a20d69ce72edb8aa9b3f1"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/077.mp3",
+            "sha256": "469c00e6eddba8f8f67b18958a545b7aa47bf66fc4be2f50510f78c33995cbee"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/078.mp3",
+            "sha256": "55c44ee66c1f2c9882fd1e883119e7e76f48ce756bceeb9ecfcc1322dec7ed36"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/079.mp3",
+            "sha256": "0563cf11c042edbceb87366f6e239fc97db2cd9a75176c85990f591ef6034f8d"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/080.mp3",
+            "sha256": "f35d9119fdaa80498dd6f1701ee6598d2400f21af86ad4cca91696c044d25cf0"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/081.mp3",
+            "sha256": "25813f6f60a6ef1aec1af6fd133e897740e18c7c5734bae1a0fb4fe75b34e5d4"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/082.mp3",
+            "sha256": "fa0424df4ed0ba54d17ee0cdb1346b48fc49736f33ddae70a74e49043273cf72"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/083.mp3",
+            "sha256": "bfb80cf6b229d99acb8ca487e9eff81025e10a7fbef6aeecaee9fada2554e017"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/084.mp3",
+            "sha256": "8b98880222b25d9f3ffea2dc24d47d066228298591435e458135bda6690ae6bc"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/085.mp3",
+            "sha256": "e6bc1f308108a0d78fd569a317f873cce522b579b0b33353adf29c72be04a562"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/086.mp3",
+            "sha256": "52051277f59cc0d6885531ae37fafdf7e3a4849c1f8a727604711aef9d355eed"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/087.mp3",
+            "sha256": "079171a64956f730d1451a56de5259ddf7a3d3c9be0d517f562b8400aac66e7c"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/088.mp3",
+            "sha256": "99c499fcffbc186b2811d990571ad6f9cc01a6c18028b2aac2dcbe326b11b518"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/089.mp3",
+            "sha256": "a4753e56e176864a469794fd797643c6c53c990b6cb75727db2fd64e58641921"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/090.mp3",
+            "sha256": "f50a4693fea5021c37050991c5c7c1e5c4d1fcdda1b507e760ee0f1840d677a9"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/091.mp3",
+            "sha256": "f52420cef5fe2f0b6892ffb784c0f8fe0f0948d7b9e2f9bbde7239712302af51"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/092.mp3",
+            "sha256": "b903dd5713a031746cf770b7ba09d5576089c4b24fe7bd5903ffe5368294585d"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/093.mp3",
+            "sha256": "a708a5f40afe15b8cdff809d1f8330c34e3d8ac3fd5ce8043fce347aa5cd9d9b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/094.mp3",
+            "sha256": "a9764631ae6edb6704b1054a699410e28b03cb0df03ef9f4ac08d8aa08da7ef4"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/095.mp3",
+            "sha256": "ce230583ecd723bc96a2f253db9b2dd07bc55d2535829e0de567e7d09afc4153"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/096.mp3",
+            "sha256": "6b809b91e431cbbdc0c9a0b377a24a8fa58e94d7433696237590a75d43386b52"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/097.mp3",
+            "sha256": "67a73f9d8e7842075edfb1f0e778de957a2e370920d24aab171d5940602dde2f"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/098.mp3",
+            "sha256": "d6162255614497358ea040d747e1f239bd3f6e20fe9bc719b41d9fc5fd0c93b4"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/099.mp3",
+            "sha256": "b73b0ba77767cdb0e3c1cb472f62dcb753ac4b10a1eec286e6b315a2fe94765c"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/100.mp3",
+            "sha256": "2079b629c7e6dd88fbead66b1aaa1e3adbb0779983cbcfdd65c7b50fdc68aa43"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/101.mp3",
+            "sha256": "3506b9987e0abae7cefc15ad4f96f4163d5af29675efbda65303322312e25adf"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/102.mp3",
+            "sha256": "89cedf55900e5865ec36eea67c8dea7e2a318d4e49680f2f46765df5ddbb0221"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/103.mp3",
+            "sha256": "99121e133f5077e3d8b384a7c2a9ba9ddab12e3f7179d6711859676b67246c2b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/104.mp3",
+            "sha256": "f6af62dbefed2b42ff4110946273ba84ca2b1c224c5239c1da4e992915fd4a22"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/105.mp3",
+            "sha256": "049f81842d13d51e95ffb25a7b320741c111ee499ae06e53badbc6c5df60dffe"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/106.mp3",
+            "sha256": "e628abf72ebf3ac09bc4ef03207f336e55fc8e00031c610e425bcd9f76b18538"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/107.mp3",
+            "sha256": "f4c297851094c720d4b69a600feb630a27be64b6a54705ae5b4dcb70c6fd1bff"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/108.mp3",
+            "sha256": "4916cc251fe1f7f3378be31fcd45e9a874b21f4869779002362723efe2dd6774"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/109.mp3",
+            "sha256": "1149c0f4babda2eb3c7c6e2bce76edeb4e72393a55b7d1af7fb028f0bb689540"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/110.mp3",
+            "sha256": "90c59660ecb239b31b7fe5878a5c04f26a5ebea236fa69d3d2b16216b2c4368b"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/111.mp3",
+            "sha256": "45915997b90ccb22b6f5ff3217adc583524669f6cc00536544227f9b40bb5e63"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/112.mp3",
+            "sha256": "2107caf01439bdfd68f1c61e34b30f58b300d853b12694fe8e88b33ddedc96b0"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/113.mp3",
+            "sha256": "f91eeece7b5bd8ea6c2af4fc54babd5f4844e927cea72bd817c33429d1574bdb"
+          },
+          {
+            "url": "https://cdn.mp3quran.net/audio/tawfeeq-sayegh/r1/114.mp3",
+            "sha256": "4c3d0c0e6877d2328a2386f4b4bb11b8520250f7263ad9276319867334ba49dd"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Saad_Al-Ghamdi_256kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "932228ba5c073d8a99e0aeeaefc31202f52a5145ed222a424b0406ff7ef65966",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",
+        "artifact": "tools/timing_sources/ghamdi-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/001.mp3",
+            "sha256": "fd4e93c980ea791e655a64c3890db833c9b601359dff8c33f4b2e7b3816c3b64"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/002.mp3",
+            "sha256": "3a081737770e88f6c087ecc10009e92a3617081189ca4093f9a7f659189ac87d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/003.mp3",
+            "sha256": "801b9a43e6fd3f66bce46b25095e8124969c571505ba30d6660d7bd73817ef95"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/004.mp3",
+            "sha256": "4ed383c0e1b0b087d4467a591e1287c21b21a621edf10fe58751edf2f4e88210"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/005.mp3",
+            "sha256": "356bd08d69636c861bd114d79e15735c5f8422a56dd7d8470b482ec0168ce809"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/006.mp3",
+            "sha256": "d8bc1f00a6f688e1f60148daba6b7317968edc1a6867f8804b10508194ad02a9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/007.mp3",
+            "sha256": "305e95243381f3a08638babdc2356a557845306a512d2e12518f218d196c5ba8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/008.mp3",
+            "sha256": "e0f3886b06bd20c736d93302ee79e04a4df628812cef51f5c7ad1209e063c3d7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/009.mp3",
+            "sha256": "65ab74c44995d753eaadba96bda0a619779ac02f0387d675fbb4f441b16647b7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/010.mp3",
+            "sha256": "8cc83141e4728f1adffe7718be0994c35f600b6c46fbb7e6ffb2b54fa48aa790"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/011.mp3",
+            "sha256": "cf18738557ca17767f8c444cd2d6a8d130ad20952ddd8aa6b83b529a4cde6166"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/012.mp3",
+            "sha256": "e1f53e412aef159bef7895298b6b664e031bb346bcc4f211531767f838a560fc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/013.mp3",
+            "sha256": "21c0ac570ffe1c4759487ec43b878f8869fd1bdc75def2cfa22968c30e0e4059"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/014.mp3",
+            "sha256": "02806b76573d04c778538ba80924df8091610567c043e47b920eeb0cb259b72e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/015.mp3",
+            "sha256": "23bf8688db8332017c7618310209e0c0e19a945bdd784c0d08cba8e6774a651e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/016.mp3",
+            "sha256": "a7d5261693e6e19c03bb98f58294c0b249d8817e5a3ca7de989d0d500a9fb88e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/017.mp3",
+            "sha256": "e0f62fbde7e28fde70b6ae09c3f1f58a015ce2b8bac03792a0209686491a7112"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/018.mp3",
+            "sha256": "8854290312ae8aa915a58bb74a67d8d21eb47fede5274879d32a9a99596b9b09"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/019.mp3",
+            "sha256": "5ef74484bbd9b8db18cbc19b3046e10e67a440a4fd9191725e664b2f900d2736"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/020.mp3",
+            "sha256": "b0f9a13fbd922fa0cd10c1124ca90f6918e6fd8477ddf61eba7eb5dd885cee8e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/021.mp3",
+            "sha256": "ed1eb582fd3ab3ebe9b489c05946f90608a5a620b05b11b5d3422d2e490c11c1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/022.mp3",
+            "sha256": "3834f17fb3a794f27b2322235afcf47c38443b8ff70252852083515ee13595f2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/023.mp3",
+            "sha256": "b200e49f53cd615c5e91049bb877a2be1e27be044382255d61d96e66944156fa"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/024.mp3",
+            "sha256": "deeb8d7055546fb4c7be7fcb11b058abff539293ddb1333e3ab610c7025c5e36"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/025.mp3",
+            "sha256": "fd1391c2debe59affcf4b414e79696cba6205d96831616e4ecf23779d2aac8d7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/026.mp3",
+            "sha256": "85798247d4af782b36513cd1a1795f524512858ea1b3f366d67113785895edb8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/027.mp3",
+            "sha256": "0416f1389345fbd0d7e364f3e49577b18d5b84fd9b23c08dd029cb8bc630637f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/028.mp3",
+            "sha256": "c806f19b97b2f2e7032630b726a25c3e6cc7ee2a660646b6b2d17661a3b2d148"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/029.mp3",
+            "sha256": "1f70b768f8742d0a0ea6f7e3da845833782dd03dec4fd7e2cf4d52c3a603c6fc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/030.mp3",
+            "sha256": "cb8c76b605b077fa98293880c9cdc23d7b2a01df47db85f6c87cd4b1f61a1c11"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/031.mp3",
+            "sha256": "bea7fddbf27336991a50a639bff8fa38d7c8f11d229806402e7edd23953856b3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/032.mp3",
+            "sha256": "62415dc2f6265f31401eb6e99c0674a99e72d218a2cf922a22a1fab4b34dc7c5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/033.mp3",
+            "sha256": "79e7b7ddfc76d374d62bc45f5c791feffd725ed633aa377f736ec61c86796bb7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/034.mp3",
+            "sha256": "b8a2bbbe209b12302c193f05c8ee81546424de1131c9b3b2e6fbef3da358e090"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/035.mp3",
+            "sha256": "5135ff632770b5e4c2a6a1357197d161acee0f0e90d338ed54976a26ba171469"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/036.mp3",
+            "sha256": "4edb4a0ae6105847f53dda84b5ac13424b98d11df4d55c82cf958b9375133fe2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/037.mp3",
+            "sha256": "803b417dfd9396366e199b75d96a7199f9cb376b7d92d7c09e9f9e4aec099a42"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/038.mp3",
+            "sha256": "93cdb1c70833679df2db6c3b8e9780bdc206ce325da485656f4bab34f78c0354"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/039.mp3",
+            "sha256": "3cd34391a83d62ad796d1f977ca7520d8afce764a1fd486bd5610fe21d725690"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/040.mp3",
+            "sha256": "43bb41dca9a0dd4d0359d9a14736584ba664c5c6773e13998fe473305844eb29"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/041.mp3",
+            "sha256": "30fed97a5c9c1ee2addd442f67eff506a30241008d67225e2e7f79e8a2f6214b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/042.mp3",
+            "sha256": "3c2b8ea5ce6788d918155cfd999138979c1a60fdc62a3deafbf78dc764f49df8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/043.mp3",
+            "sha256": "4d1a1950481acc2ab1b100eb9eabe42f1357f5f871c87858e5993446d5e37e12"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/044.mp3",
+            "sha256": "f7cdd6049075985627bb15b37e62474e80f2f713c0e0e22d1bcfe1669b173bb0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/045.mp3",
+            "sha256": "2d5e230f5e7a2bc39b59cee613cc170d00b6d72f555ad7ba324b536af8eab973"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/046.mp3",
+            "sha256": "02ec0b15108c6cf472d958e96ffe5c713ed0d0f71e8ad2b588aa66ba05613bca"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/047.mp3",
+            "sha256": "ad3d216cad9dfdb093b5a0a9fff78e9fd9902b2eb0c7bd5a3cc85236a510f66b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/048.mp3",
+            "sha256": "7f9fd652a147bb31728b65692a8a22401484fb1d3c776d55dcda0afde28cf9c1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/049.mp3",
+            "sha256": "82c601b99f7a751fade0c322f2107d9336964ce5890d910ab7793396e00d7c4e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/050.mp3",
+            "sha256": "2f3700d6b7d30e96c0b59b03c89d50495e5e1ac61df778c5a2ee059caba982f7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/051.mp3",
+            "sha256": "27cc7ac0b37e647653b6744c0871cab33ca351c2677a8ee6abc30078d303fd39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/052.mp3",
+            "sha256": "eadcf20dcb7ac607f631027f557c7bb7dcf174fd9d92764a00c09ddfd5e48ff8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/053.mp3",
+            "sha256": "0685587ae16a54e47beadbf17bdf428a259c8cac6c12b36ff0f2bb6722e04fea"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/054.mp3",
+            "sha256": "5aa36a795d78144086f29063890501b25caea5be726a8e3a8727898c9033c59b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/055.mp3",
+            "sha256": "06e91f7bc920a14001238bde8c3b755701c8c23550cbe42b64cc6540470e6114"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/056.mp3",
+            "sha256": "17c708e534cf3cfdfc7a51de1d930a2c4b37db06d54f169efc6f955ea041082a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/057.mp3",
+            "sha256": "d8c576443784ccaa5572213a7c1e4a4daa519ffe3beabe0d104242807d1f2281"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/058.mp3",
+            "sha256": "327fa0092aa970b4b1a0d6bec332ce89ad44866995dbf60ef1198ca92fb1c970"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/059.mp3",
+            "sha256": "831bb7a6ca45656ddb5fdcbd852be736dee45370d08ad62aa3c4e0aca687767f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/060.mp3",
+            "sha256": "eff8d3d22c70902432d3cef24f94ab6433f7fbb59a01c385df046a1123c9a2bb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/061.mp3",
+            "sha256": "fb972454193feb284e38e171bccd0cf802fc60e4bc782c1d9af5cf732874b5c1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/062.mp3",
+            "sha256": "ba06b978783cc18e1e5947425de60f3d200ccf75762bf6fd7842f4b032ba3ec8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/063.mp3",
+            "sha256": "9c4f3927797158947ae76185796a8b6452b07d6d5c54a3b6fe9509440651a721"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/064.mp3",
+            "sha256": "bc300c0c3a58b305506405ae9ce8d7a626bf159da1913f7eb5a38dcc50f3ea42"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/065.mp3",
+            "sha256": "0353a102a6c588b353167b66a5aeba21b1b8e9bcdff288f9c381ef40bc9397a5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/066.mp3",
+            "sha256": "777d6f2920f185ff3550baf23e5c23a4e8d7bc5faf02da3bc17fd94d039652d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/067.mp3",
+            "sha256": "a40f03455424bdc3208370252801cf813e3a5a0139609026682d283083a6ec8a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/068.mp3",
+            "sha256": "74af1f3b78e75a2d869d800b768a78f24d146ff49598c1f22f1c98e4634641d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/069.mp3",
+            "sha256": "0535154383c63bb0c54c70bc0e6eb0822694ae1b84520c3139d8cd74fa832b04"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/070.mp3",
+            "sha256": "76b58d202a460c2470e954e5ba2d748a87e350dd5a017cecb3aa8b7105d075b0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/071.mp3",
+            "sha256": "54fca14b9d1880ef8c7236f5688d61c0fe247d7b24785026f42a7c5bcbe03edc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/072.mp3",
+            "sha256": "c74a61faab6fb5c6cfeeea3b92dca0c9650fe48a21643f18562b2d5eb0766913"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/073.mp3",
+            "sha256": "ddba8a14e4280b687ca8246b0eefda8d7324cc757039eb5834e682e6a9fab7e4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/074.mp3",
+            "sha256": "7f2d523893af8289ea2629f03f3a01a99d41aaf5875063929c06d7d28214d078"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/075.mp3",
+            "sha256": "eb5eb1434dddeb0a15b570c6f50ff7f9e6e90e37b91adab2f1249fd5f80cb481"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/076.mp3",
+            "sha256": "7909dc41a982fd2855e69064e44dda4651560b7e7cc49f1e7f789fbd9916557d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/077.mp3",
+            "sha256": "aac3855194d6198fc9e97ee22ce39daedc63d884308b557a0eef9b98ed262070"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/078.mp3",
+            "sha256": "0d444c79814f2278623a5b563d29f8b78650bd0baea57016509a98aa2cb52acf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/079.mp3",
+            "sha256": "8717bd6115d1d8b0656577c369698b6a664809ccb8aaa899d64361f3b7215f40"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/080.mp3",
+            "sha256": "d1e4c596fa41681ee03cdcee0439e0d0b5f55c273232c757a28624822becd9f7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/081.mp3",
+            "sha256": "d09165a8b1730b9fbb03a58e7b93126d5300c34d4a6731a7ff7550a8ce463d56"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/082.mp3",
+            "sha256": "90ebaaa975dc655b891391041a080a8b95f52cd0bc7b4f552f1c3ce59d9a7822"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/083.mp3",
+            "sha256": "a38649d5405477f994b9260bfa01e1422506292c74e53c4ae4e62fa4c9bcfa90"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/084.mp3",
+            "sha256": "a9b6241715812a1538b3707032ec8277f878a74a6c95858a2076fe76dd5c00f8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/085.mp3",
+            "sha256": "8ac3be5bc99bf930c2bd4ae5fa3f0ddd11ef575f678d80775c9db1636fc73e73"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/086.mp3",
+            "sha256": "f1039953e6da1d6593113827cb417fe9260706e684b0a681b7c8239dba574de8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/087.mp3",
+            "sha256": "3570824e6271ad5cd3105b263415176f70b7b624ff64dc4a6f403bb2dbd2ec61"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/088.mp3",
+            "sha256": "ef48f6f175bccd944484b2950af5b8d03d0963aca4e44bd1bc3f1f6ec0636993"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/089.mp3",
+            "sha256": "085f26c330b1405676cf08806f04b3c6e37e6628d1f2d51b210388ca6467d200"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/090.mp3",
+            "sha256": "fb70aaa4dc3ae8b398424dcc78a52664c72f89695859c05aee0855e1f31b4c81"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/091.mp3",
+            "sha256": "11080804027d1aec6052d162b5c6a47fe352e47996cfd40e0861d346e242afc8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/092.mp3",
+            "sha256": "edef7a0b8010106f7762cf2cea52970726f2568984734f67ae207462486fa2b2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/093.mp3",
+            "sha256": "d0bbe8cae088e93d05bf899b7f70fc249e7a91adf02031d50f8af41011c6e5f8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/094.mp3",
+            "sha256": "d971f98ccbc58c19fd5d62db039273be55e54b22eb77389051362c1a3c578ac3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/095.mp3",
+            "sha256": "43c5cfeda5081b577402006650ce45afb2ae43553a9fbdee61dc4bd5c6d5c60b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/096.mp3",
+            "sha256": "913c64e2bfb31503ea1cadf46cb63a8143ab552dc871eaad7e72642e8896a126"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/097.mp3",
+            "sha256": "ca118503a09641f4e9934ccb2e8df3d430eee2b9b6686383882a61b45a8c017e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/098.mp3",
+            "sha256": "650ed1254097501fbe3cfe4057d514b00e8deb13c61547da759201d4d23df01b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/099.mp3",
+            "sha256": "a12d3e8e52062aebf9dc2eab38757c7281adf818e74d5e65654db367506c5174"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/100.mp3",
+            "sha256": "d7512573578c5d0cecbbe1a39348b18ed7126e5c9a1e6c5ea07f77f1ae288023"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/101.mp3",
+            "sha256": "2ca4c4db19439c600a5bf1271342017fccf8ca3890f8258c955664a4e5e6ad00"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/102.mp3",
+            "sha256": "ebc98a21087cbbed55555f0bb209f138830b2d1801d57f9fe755f436c4442327"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/103.mp3",
+            "sha256": "d3d692d38d4e0e67c55e2612897cac40f5827c2ab33703c17715276cc23baa0e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/104.mp3",
+            "sha256": "4897a6a55b5bb178f559b0225047ec277e13d67453420447d6b6901e276da337"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/105.mp3",
+            "sha256": "88c0edd3c49f177edba932f4f5cddc3bbf21acdf339ff47c90a7f604eb8441c3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/106.mp3",
+            "sha256": "ffa2525d2f8628d68632dab3722313b697d08e2cc18ab67d795137572f1791a7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/107.mp3",
+            "sha256": "e5b43d4b2be54ed03b4f568473505770573af0439fd25d93ac7ca41e73a4a963"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/108.mp3",
+            "sha256": "878c3dded919f0b17d311672be65892f99793040aff0f165e3da2a2e632207a1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/109.mp3",
+            "sha256": "639f8ab1b78bc227f26382b81b27340aaa400b98effa31c3750212b95696b7f3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/110.mp3",
+            "sha256": "4beb02043db28acde9f0472729d638d913ccaa527f9f7b1f1582e84078a7a1e1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/111.mp3",
+            "sha256": "a12318e82a5dfbce48a08cd5c9398dba0a4aa2058d390db5a0ee4bf1b5f84fce"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/112.mp3",
+            "sha256": "c40e3d6c092150657b4df3cf7c7cb803e2ab5f1eed06999b58a06808aa7211cc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/113.mp3",
+            "sha256": "d3ab4c2e476bfe62a307c787f60468073046ff28665416a59aa8f1bc54814722"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/sa3d_al-ghaamidi/complete/114.mp3",
+            "sha256": "25d201492c44fb957f74a0dc95a6a4b94885d05b216d7582e149a7a029ce0f57"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Ahmed_Al-Ajmi_160kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "56ea60c0e98a91bf427e4cecd0ee86acc27851c56c5fa7955890724a32c25a9a",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",
+        "artifact": "tools/timing_sources/ajmi-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/001.mp3",
+            "sha256": "1ef6bc44ec2621f22430629b69a088f2b2b83c708ebdc3c33c7aad39f238de61"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/002.mp3",
+            "sha256": "5983f08fd3db5f7b7e878db30609e4c2a8ae5696ae981d9661670207762795be"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/003.mp3",
+            "sha256": "021583478a5f66582b228bf95d77f5e8ea62d7053fa70502074b1e0f9c789fc8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/004.mp3",
+            "sha256": "9d6ba50e86f9e23d406fabf87eb0b062daa4334490fb95087fdbd97a22365dbd"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/005.mp3",
+            "sha256": "44e18c2cb9a6784344785154804365095a8652f48c7b1325a9af701228f8f6c9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/006.mp3",
+            "sha256": "15b36bbc36f0db11e47d9ce9f4d5de88306a340d1c6843fcb9e6cb36cadbd2c7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/007.mp3",
+            "sha256": "0b9760192d18b6011bf1e1e926b603452d69d422bdb4ef892ed025efbdcab823"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/008.mp3",
+            "sha256": "942d70baafad15aac1b435ff6c02ee9cf08d2b8199fde33a39aed17c4928bd93"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/009.mp3",
+            "sha256": "4431583e32f1af13ab95f36ccf50b639849af87e5d91a21f7c249dc8ad1f50b8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/010.mp3",
+            "sha256": "c214b2648bd1a3b1fb5ac68ed7f99e922f39e414fd52fa97e6a17b21f272cda2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/011.mp3",
+            "sha256": "8850e16c1e1015491065c9f78cbebf6b2ef6bc827bb74f5d856a1143fbcb0163"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/012.mp3",
+            "sha256": "0f0a856309bb5b11f59c18d934bba1fd06c7a8b7e93dfa2a36bd63dcbc626c95"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/013.mp3",
+            "sha256": "e542ca0f300ba98049d3488b71a154c63d5c09b272de4e8b9f69e79038252a1a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/014.mp3",
+            "sha256": "d27a2ee9dd088f1a5c8bda06558f396d0fafb8ea7b082436acea3725502b2436"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/015.mp3",
+            "sha256": "144ac0d25af249cd4fbba3d2365113b219dfce33ddcc1037122ae8a788150177"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/016.mp3",
+            "sha256": "217fa1e587d42d02d5ff241c88b529261f7ae2b9d884405cbce1c865f55b7658"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/017.mp3",
+            "sha256": "a8c3154b123ece4d5954204d71ef672e6c19991ee902faa109a02f0665cbd662"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/018.mp3",
+            "sha256": "95f1428b502ad33c01360796912711a8ba15aa6ce7118f49d95820b3b43ff12c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/019.mp3",
+            "sha256": "123f77d3bb3ee990cfa416c8c30774f3eb860f7179ce725bb5b0f3ae942def79"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/020.mp3",
+            "sha256": "3751c11fbdc86dfd3032a93717d4934bcccdb2cca01e4f2b582e2750d2e48da6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/021.mp3",
+            "sha256": "d07a63502853e4d1cf091daab4a18ca2bdbe0666842952343d447003a947c2e7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/022.mp3",
+            "sha256": "c66a460b65dda1b553643cc7e867ce0e3d2e4424109d5426563133b097537072"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/023.mp3",
+            "sha256": "16339adabc34971fde7fb12b776b247d1fe26c14586e4fe4b32aabd8d7e57333"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/024.mp3",
+            "sha256": "6cd9ba5be53562d63fa39c2684541bab8ac67d90a62b96ce4cbd32b172052a22"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/025.mp3",
+            "sha256": "58a99786e447cc2059380ce3fc6d33b1abc0a8dee48d93a4b9822c9935b3ed16"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/026.mp3",
+            "sha256": "2a9c8615b61f42dc139f5b2a5836c06d1ff2dae46cb3c910ac009b507225d25b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/027.mp3",
+            "sha256": "2591144ddb9dfbf9b741c1df03a5b9a122ab951435dde87567611aeb79368b86"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/028.mp3",
+            "sha256": "1719ae5a1f485709a4636b46603e38f9d3ae8e3585cd127f8d985573e3caffb4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/029.mp3",
+            "sha256": "6cdf7dd2071c6188ca5517f94b834f3503ad4c406273b2a2cecad07b4238cf39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/030.mp3",
+            "sha256": "b965f8ca0ae88bb50047da4b282661edeacaf2d901ffb34c55df10745c69b4e4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/031.mp3",
+            "sha256": "e6293c2291740d8b50b99541a3d20abcd9408c70c19aa6c92db5ad78435dae33"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/032.mp3",
+            "sha256": "88f9e91d97e8eacbf205722039a52ac6fdd24c3bba5a61d7285ef5059eb8a0e4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/033.mp3",
+            "sha256": "a38439b4867d72df076b2371813b0151330b90c05968fe02ba9216e0420d7f97"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/034.mp3",
+            "sha256": "e18338e090b6fc446baebd590580772309c30c16f61f06623bbbb489f07f137e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/035.mp3",
+            "sha256": "b5c1cbb32cc88e72e9ab63578647bf9081fefaf110d07e7123393a2505f849a5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/036.mp3",
+            "sha256": "06c526de880eb47e5a54b234c82e985f4d122391dc8794d61e96eb4990550dbb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/037.mp3",
+            "sha256": "bce34feb0fea269c2fb40259353c5963bf702996065c8ca0e681c76572361aca"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/038.mp3",
+            "sha256": "22bf219f5d4161a4ea0decdb5fc2e07f2fba4614fdb03771d523f899c6842d3a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/039.mp3",
+            "sha256": "9979d8d89539f378361983b0d5165a3ced54ec43c99115c911e747b1571ed9a4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/040.mp3",
+            "sha256": "f30af28b7420a6676971fa413275145a4c2ff5f9f5a9bfeaacdf4fd3ada5b942"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/041.mp3",
+            "sha256": "2a52114eceef8256f65bde9673736f8e71bce2e30a9e8e7c4dae49423014626f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/042.mp3",
+            "sha256": "57cc741aadb3255361ab0dec36d992530d649ef5662201f2750275c9ff41fb88"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/043.mp3",
+            "sha256": "03c03587b4604a95920ce6e27da39d413b834b57701977ff4ef411069719d341"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/044.mp3",
+            "sha256": "5649ef5c5a301a2ad0275a9b16b5459c34c6af9aa7e3396ec0a9b924e9db84d0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/045.mp3",
+            "sha256": "4ca2f245d361cecd06fe3741a9b228826ba328f82fc301c98ee01a3c6dc8d4c8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/046.mp3",
+            "sha256": "1a7b66debeb32505ed27824e3b89ab227833a95af3680477cfbea679f253bad0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/047.mp3",
+            "sha256": "c9528b9d66f2b321741742ebfae6d16481f137eb98af3d0e49294cea72a84810"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/048.mp3",
+            "sha256": "4e403cb0b151393a859750691ae92f408dd5478f2de288debbbe59f361040ee0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/049.mp3",
+            "sha256": "a9184266b8b5a9a84d3f53a6f6a5076c547841d6beb27b863be79ba471f0ab94"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/050.mp3",
+            "sha256": "e2378ff8dcbcfae2e35464cc0807f508f3acb506c18f263b9b75b6539609b082"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/051.mp3",
+            "sha256": "5c9865f4c51e3bf3bbaf277ba413df01e344e092a023583f2282d3325e530a48"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/052.mp3",
+            "sha256": "25815ba901f62273812769fd26ea19c397896386e2c4ffee9b3ee51f378b71ba"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/053.mp3",
+            "sha256": "b8c34c24f2dfdf5ad253f3badb224217581758d0540ca911fa855dbc59457444"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/054.mp3",
+            "sha256": "62812c71108971cf32a63ac339834a1974bda1021ede3507d2b1ce0a8898c055"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/055.mp3",
+            "sha256": "014d2e072d4b1e509b1d256f8b1304b3878f9a76dccef19a262d3eee59ec9303"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/056.mp3",
+            "sha256": "5d50c9f38e5ecd546ae92d4af3c8deff20ba5480810a2ddfb897883158abbc4e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/057.mp3",
+            "sha256": "98785b48b6341d34346341e4196977aa54beba4366d91b03e7a5559014c02e88"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/058.mp3",
+            "sha256": "f027cd41e5850438e2e9ecd41a4ccb4187c3bf0dc35eae81929e16c15d8343bf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/059.mp3",
+            "sha256": "39ea8e5745336f471eb38469080efd89b3ce24b284b6ec29df2de7c93f3e74aa"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/060.mp3",
+            "sha256": "74871e3cd006a9dcec613b68c06c797e0e696debb2e9871ebf553d57a9ac3732"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/061.mp3",
+            "sha256": "d232408b4ec7b8493b562e229483e1087795ad18f5e6ed0dd64943fbb2a408a4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/062.mp3",
+            "sha256": "da05bb900c6db63eecef7e467dfea47c525d54b02e9958059e2a9ea8d7e9d194"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/063.mp3",
+            "sha256": "d0ea4420d92b51e04d9b9af7f649ac5738e6c1f75751b529f9bf41a492eeee84"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/064.mp3",
+            "sha256": "28b08f3f52192b208e211e5d077bfb5c1bf800818d938f48c8e52b0c77e5b308"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/065.mp3",
+            "sha256": "fa8311115ae66b732d62237f5a775f649a1a0d2e4d8de4edaa11f54e6eae15e0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/066.mp3",
+            "sha256": "3caebc87b79d479fd6417610090a6732e8edc697cdad23ed4841e8824e0bf534"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/067.mp3",
+            "sha256": "5d5745f86e76cd88bb3d09b27cb2e46180f6ac75e786186248a85fa5821a948f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/068.mp3",
+            "sha256": "1f1a8f85c4d848b91126128a8440a28ed1c86959891cde7dcf59dcb53155b7d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/069.mp3",
+            "sha256": "157daefd635b2f38fb645802a3f106a8525ccdb97c461a3fd96f01b98de189a0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/070.mp3",
+            "sha256": "08705c9e7fffc57ac2f436bd7ace08074761ec86528cac35bb91cfd7f29ab489"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/071.mp3",
+            "sha256": "ccf74ead97e3fe1c6d32d9438d7f7abedccded6ba0d6b7523b3efa720d4d73da"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/072.mp3",
+            "sha256": "489e4fbb19db55d458b907cb5d70fab35f5afb174d2987c69914136145736290"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/073.mp3",
+            "sha256": "9b70ede44dcf63e0032f8a6faa75f00884aeb07cea4cec61906dd7f897a90ea9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/074.mp3",
+            "sha256": "9f2b4459dfa5b1070df3698eeb56214d1210d0e5abf0eb85c25325756c81bda9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/075.mp3",
+            "sha256": "f75c546820c99bf0605c2f30c0f7dcaaa588a126b7e603d4560ad0f6ca42fb1b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/076.mp3",
+            "sha256": "53c85d303593453f4e10395b73f001389e5310af320fc290a9bc2fe8f66d1b25"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/077.mp3",
+            "sha256": "fa29a728c6daf60d6284005a151cc823a3cae4d844ccfa4a6cf419b4f95d7ecb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/078.mp3",
+            "sha256": "8c4f9139f18d5e6f294ed10ecfefe22152c2109debd01943888dd0ccd576aaef"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/079.mp3",
+            "sha256": "3baf719c01083d1b44d15afc7495c7263f556629a1f0dd022e3cc4676b2de501"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/080.mp3",
+            "sha256": "bc37c1f98098a059bf0ee096f14d63b6e8a7d761a7c5e170b97b4f204a9c6c39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/081.mp3",
+            "sha256": "d06a76913cd240f9ff52dd8fae7e9a0f06d0791c8b8350228854457527de2789"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/082.mp3",
+            "sha256": "e30b229c4a1742fc691a4fd5c0b66b18a5de31951daaf7adcc6fb9288a37551b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/083.mp3",
+            "sha256": "79c8577d63ed2f20c6980af8875ddea47d8c6f29a314de4f6a353f9230eb3319"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/084.mp3",
+            "sha256": "0d201b394adf3f71ee1028c1f0db221839109ad2fd2ddcc85ba8736505964b9e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/085.mp3",
+            "sha256": "76b11127043148815aff17bc8b686482066bd65fae5b4008338073a53d379182"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/086.mp3",
+            "sha256": "bc631d8cf07d17c6b044251b624374e68f3f168d497fc25dab096ad58b04ea75"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/087.mp3",
+            "sha256": "8411de5666d6622a39dfac6111405140fff13da45575ab4c9de36236778fe743"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/088.mp3",
+            "sha256": "d016442c586d37fadae5ec825d2cdf6c103a099dcf48f00b5c815a9abaa49284"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/089.mp3",
+            "sha256": "f609811191cd4161fc39ca2046b8c947e447fc16b01e2b80db4fe3b0a2996b08"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/090.mp3",
+            "sha256": "f00aca473c7a9c34fc893ea4522d9a36a041e80e45c61fe973cd7a5fa4c19b0d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/091.mp3",
+            "sha256": "25fea84a9abbaaf3b9a14ae3fd3a0b6eb0dd2619527f4774c3a16f96b5322b15"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/092.mp3",
+            "sha256": "b2e07970c1d942e37ddcb5587f85f0362f5dc26339a7bf30f0266d9add93f644"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/093.mp3",
+            "sha256": "931a6cce16fc527c6f75d24d4a7a00344d2e821e9b9238c187c4c74e9768e92b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/094.mp3",
+            "sha256": "0c26fccb6cf26a3cf5da29d82739fb96561075072aada299801a38a84cbfbd7d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/095.mp3",
+            "sha256": "2fe3f32ce72a62ed0b1a1aca75f7f822725833eeb08c1317c3c3fc80dafd2d63"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/096.mp3",
+            "sha256": "87b7a6fa693a9c3558018c07126e7ad8466ad93d1620ea0b31494f0157cefb0f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/097.mp3",
+            "sha256": "1238e14d1c744b74c8a5a669dcd9a991adb669b6a899dfd9893dbb370abe064e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/098.mp3",
+            "sha256": "c2d38ebd61363270e36f3972a693984be45a9a2ac0e6da2d5a6c4bad60042898"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/099.mp3",
+            "sha256": "21ce5bc41928b00b0d9d67ab7fd6f469acb98087da9618ba383d8c7e06cb409b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/100.mp3",
+            "sha256": "7bea63aebb358f2c9e6d28699266f5c634c8f578398eb68a5f5e8e1cb9282dd6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/101.mp3",
+            "sha256": "7fe9742cb341139644ad5d1fc56acb7b8ea9a504c508d4cc35f3b39aa0e64b48"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/102.mp3",
+            "sha256": "29b5276c716c96ecabff4853794c0670287b5b26213879f1d1d4d11b733482bc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/103.mp3",
+            "sha256": "3981e8a26558232e76ae5533dd95560dd9332e2b86e3bd4dcef710370b091fc0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/104.mp3",
+            "sha256": "4986f68ce45c7a04b6d50f4d79fee45248f5b460a28b005a2229f284eb3e30be"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/105.mp3",
+            "sha256": "277d9839d41f3598e4fd5c7714b7b8cfa98cfad0fa805eeec148fe471732a288"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/106.mp3",
+            "sha256": "19c1e0daf5e1761426ca662d92f77ae9d748b36c11076d09e8190bfd19dbff27"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/107.mp3",
+            "sha256": "9d41adee7d12572ab18c0c396c546a2d305f0e6e9abed7f2d44f56ea829f7e9b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/108.mp3",
+            "sha256": "99d6507632254dde72c71007f6709b2560e205f24f99e42b76ae5ca09c860764"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/109.mp3",
+            "sha256": "ea7ace6f33c2a0d875d4d544b099f0c71cebee0120b1a73d6bcf4404b6dbecf6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/110.mp3",
+            "sha256": "cbd9c64a53b3789d80ba4cace18540cde0e03bb0d3cc00c2387fa7671016e9bd"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/111.mp3",
+            "sha256": "188d6690380f68b7a0e620241004679e02d0900031b00efadacb0e9d5ab04c57"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/112.mp3",
+            "sha256": "e30cec0edbef9e4b47b5b355e5743797a1eda8d52c7294713522e9be2ddc66df"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/113.mp3",
+            "sha256": "0008fe3e5d9f8cb840c827977abef6893ebc44eee70d386825040e32059d2da9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/ahmed_ibn_3ali_al-3ajamy/114.mp3",
+            "sha256": "77fe0126104aed1203a09daf33e5c5d8959989707bd49e6e9f7c61a821bfdb7c"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Fares_Abbad_192kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "2ffa37d3501022d52ec6518d24425d779c65e2e9857dcaae997916da966d8bf6",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",
+        "artifact": "tools/timing_sources/abbad-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/001.mp3",
+            "sha256": "17c6a349d1cf0505e718da112385b081689c5f4bb23b42aeac170beb64bf93e8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/002.mp3",
+            "sha256": "04f8a86afb175029b0009bd7cb16fd6a4bbc84c49afbbbd921261dcf7f3dc860"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/003.mp3",
+            "sha256": "886032ff4db474d3dedd7abcb6948fdead6c7c71fdf848b8e423bb046db98343"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/004.mp3",
+            "sha256": "b5f3993c858d52ebc9a9b04a763792c9a2b319435f39f56feea90843521ee064"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/005.mp3",
+            "sha256": "3b33728519261fc67bbbed218381561f1b0131a3987def1f3d4180a840e6177f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/006.mp3",
+            "sha256": "4cd7db91fc00f5f566010d7466dd1e6f90b31e7f2aab61a023cd15b4a9777ce1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/007.mp3",
+            "sha256": "6aff6f8620f1747df860e052f341bc1f8777f450a6f925cb177cd1a876afa174"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/008.mp3",
+            "sha256": "03629436ed4f51eafe6c00277e871cadb41c41589d8c79802eb2c773ee6599a0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/009.mp3",
+            "sha256": "a0f4ae79445a76359f325443148f627f8f425cfbfc248410e85d2e6042dd1af7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/010.mp3",
+            "sha256": "4754457e8bee97815b40fcb2b65c658f3d6bc2e85b03eed31945a3ec24bd0d5b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/011.mp3",
+            "sha256": "5f8704ea88f5ff57f1847e08d6c1ee95075e89d660a222e3e2eadcfac7f9a5e1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/012.mp3",
+            "sha256": "2fb70134b96b9b938e9ffc4886fd6ddd0745501d60a6201ceca744d9ca098b74"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/013.mp3",
+            "sha256": "639857456101b2c77ff920fc44277d911a7ae44043c2c9d4c77b5b2932ad285d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/014.mp3",
+            "sha256": "44e78f5a1208da3e7c04ccb9da3b25a1f0fa34eb7f7c9d57952511dfb9b3a0ac"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/015.mp3",
+            "sha256": "b1ed024264dfea80475196ab0389e4f5f61de09e72c1f7e0a38fa04906c6e575"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/016.mp3",
+            "sha256": "b59afaa5a33274a1a865df0caaf60ecbc3c8abf85a3b876de0f46d0e91af8b7b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/017.mp3",
+            "sha256": "14170ae2f0a4cb39466527f0fdbc0a1d1f2bcc4d201194eb27174906ed0020f1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/018.mp3",
+            "sha256": "fb9e607415f4931184cf96822cde93d381f84fa76e86d6fa025c9a1ddda035e9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/019.mp3",
+            "sha256": "3ff4473c65786f4dad8f9e5e8806230b26dce152c6604aa9b4cde3cfcd9097bb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/020.mp3",
+            "sha256": "a42e4df4a7ef7b75e90feb2039013afa4d9f44f6d0e376df3873a441ebe87fbe"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/021.mp3",
+            "sha256": "af8a7662f840feb175fcfa58ed3c034394281041a953762a3d0e6db5f97cbef6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/022.mp3",
+            "sha256": "81302d4cf006518dc2e1a709e1a5eae8f27fa9d171757fa12fa7a3c4718e918f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/023.mp3",
+            "sha256": "bf9169251e5ecb3989a7fdb000e1275ca68157edab660b1aa2d49a9fbc7a8520"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/024.mp3",
+            "sha256": "aa899482f3f6288b8cf5f97ee98eb85f2bbfa3aeb75bfd4e6f0b6ec1673199e1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/025.mp3",
+            "sha256": "e581d77548a3d913d5b9d58443e22977ec516804c88e811614affb6d63783557"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/026.mp3",
+            "sha256": "20c110b3b47c76b3de482eb80c5ab758616668d4e9470d731ba3be84799b4537"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/027.mp3",
+            "sha256": "f9330ab69d18e3bcef56321e839473cd38f70491ee9da39be5bc2842018bd33f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/028.mp3",
+            "sha256": "8053741bddbe3e16a5c3cab39cd360056da0443d5a7cec2f25d52878e16088c0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/029.mp3",
+            "sha256": "ca58524a2662a9e16aced2ecbc4973ca0de6b34bbc67ea8ac81a29aad5ba2755"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/030.mp3",
+            "sha256": "a7468841d10032412d0500267925f5e5b52b990f9ed880f789c7452108215290"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/031.mp3",
+            "sha256": "227ece07c7b4d99f5c2f7ddbfda84694e280f70287a9be9f7e33fec930e1b72d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/032.mp3",
+            "sha256": "79d59d6e2bf4e338494c220db322868052657ad8fc135caebdbe0e81c681ae9b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/033.mp3",
+            "sha256": "eb9ccc6dae9d1a9e09ede21d27df3983764d147e76031fce44faedaab42e4bc2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/034.mp3",
+            "sha256": "e06cc89c747ea97b99a390ad906bf887b8f32a62d9c992c05af9cb931c8f3f86"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/035.mp3",
+            "sha256": "fbef4897bb4efb1e36b57d796cc1144120588a8d4a924c8cb8556dd616aceb14"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/036.mp3",
+            "sha256": "1c8239f2b2a7930d72b2f907816f48e029eaf94fb7653150ba2565620e2c867f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/037.mp3",
+            "sha256": "63c38089ec7653f6fbadc656d9a5a8d868e274e5e0a4061dc92786f41d5fb0a3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/038.mp3",
+            "sha256": "740517a317682abde2f349b12fbd6b0892daa5e47b80d197d0a7f4db707b4840"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/039.mp3",
+            "sha256": "24da5cd22608f5b95f6bf88fb0d1824d9b4ed9525ab0c151b1a97b6ba9cfc682"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/040.mp3",
+            "sha256": "1a2494615ea50283572314716d5ee6465a49d5223f50ee4133ca739158b480fd"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/041.mp3",
+            "sha256": "e5f427ac4fbefc6a9390cedb8239604dcc04e35805bb039a72b46c1fa4adb431"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/042.mp3",
+            "sha256": "6463a0d7666388438e0461e9c91544347c4ba861912f2911c5e2797a9191b261"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/043.mp3",
+            "sha256": "1ddf6d26ab46cbd6cd3fc8fd526bc2e6a55c86387698b6395123c34fbb6aac60"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/044.mp3",
+            "sha256": "ebc19da97e0553d846cef226836f89a06867a606e4b371b36d5922f6adc5595d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/045.mp3",
+            "sha256": "838ec016e5cc4b20a8f1d63a1723d687b6a13d6130e46418f6bfc3a80c897ea5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/046.mp3",
+            "sha256": "447c5a642fbe42468c4f0a543728a867a7ad418e26782047b76f3c9a25e16f04"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/047.mp3",
+            "sha256": "aba930904a6e66dc745e3529df195544d80bbc1b9653235a93770093127491a1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/048.mp3",
+            "sha256": "4e0f2b232bb28039fca6087525f4ac403946dfa30e250e3e586b0404893c451f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/049.mp3",
+            "sha256": "1199eb80a8b9d19fc5ef690032d33330b110d91162a3a5a659d5a3e12d6c936c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/050.mp3",
+            "sha256": "a9bcbb2299d6f2014a2a827fb958a27fed6d7876060925b2c4a16f0b712613be"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/051.mp3",
+            "sha256": "1a74c44953d64249d07165c28c5b60a10b164d6ca16cca68beb30d4942a3d22b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/052.mp3",
+            "sha256": "14b1cf58d1cdbc062400d815da4fc089f9a689197f3fe01358e900c8a575f372"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/053.mp3",
+            "sha256": "0df3587042c89dc853f07f142ba727859176971ef0f8f2c36068f8ab961cad63"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/054.mp3",
+            "sha256": "db49cb4334b99a9a3ec28022bdccef237cffdc4a1dfa023abdb19f68bbf82088"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/055.mp3",
+            "sha256": "3f7f0f70942e12f6bc5fe8f12e988fb09ff032c89e6fd72aec534efee53a2051"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/056.mp3",
+            "sha256": "6783497a1f2f7e4b1ff77f3d6bd50d824c2b6d45feb8e8b52ee47cf08868cfad"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/057.mp3",
+            "sha256": "650f2ded8d3be42391ecedbfe2e5ad5de0c16fe38be14b65a15e9112196c1f0f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/058.mp3",
+            "sha256": "8e2fc3d91bd3c414a9dfe97024c45c352fe64fbf5e3ae44a15cfc835483eb24b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/059.mp3",
+            "sha256": "423125f0bc68fdc5e2f589ddb1d1339f3db686e52f368571385144b44dd8c7b5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/060.mp3",
+            "sha256": "703c9e5c91d07cc9e394ce40ea059d3676aca57212588a60a417ce983605d892"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/061.mp3",
+            "sha256": "5b99e7370d1c574e94aede5840f5d29821ab38f8e1f9f8b1c0927fb020dc174f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/062.mp3",
+            "sha256": "d8ce96f170c80fbe122147f33bf1cef880049c46c3ad17209ec2e5b61c6c92b5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/063.mp3",
+            "sha256": "858d06dfccc5e9773da81dc1c5df293ac4e4e3ee165a5c6e92b10cb506e2d5f3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/064.mp3",
+            "sha256": "36e8924511f0c93e8744fed18e6ace15c0add17f4f842e5c56e1c030b3ed926d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/065.mp3",
+            "sha256": "1b9fe95e0dcc6f7ff5709d268a98beca966ce4d4566b987453666e5017b11beb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/066.mp3",
+            "sha256": "8964da4504f0456720eb35a851b2c9f6948c816530dd5f8af05165ab69204088"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/067.mp3",
+            "sha256": "0ab00c998bfe027522e5cb611c07349d9ddf07147d76a1b16baf9ac6a1ffe1ea"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/068.mp3",
+            "sha256": "f7d51427ed4e0f7a94b7659d045a3745789ac757272e980951350e677a295d6b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/069.mp3",
+            "sha256": "4970545c540381f92ad9f262a68df2c181716d93077caa80480086b748463185"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/070.mp3",
+            "sha256": "6c57b1e2662ea197ead3d5da9d841eb9884c641e7ca3f8e260daccce35102153"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/071.mp3",
+            "sha256": "3e106a19e02acd74bbd9cfac7d7841eedbb8c166bf0e43c928ca34c2712bc10d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/072.mp3",
+            "sha256": "d7f008ea70daeddccf81b5e8996f4c187e2040ad744db2bf2f62b29eecb3f980"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/073.mp3",
+            "sha256": "dee8708c1707920e1a0a832ea18170856ea48a8afb5dab649dc9f2661e225399"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/074.mp3",
+            "sha256": "83edd01bd6db677bcd0d906275b23a4a3b6dbb1b44f9b0579c2e0fea3bf747e7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/075.mp3",
+            "sha256": "e0e91517be48910306fc6a8d9abcefd3be1911552cc55255b6b7f4cf903430da"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/076.mp3",
+            "sha256": "c9d7255e27f50bbe84675a62231d524bf18251106a7b55f98be85c7707eb4f32"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/077.mp3",
+            "sha256": "0cad02a2385df276409e262550dd1f281451f5f49ec0878c65d97838645a3a81"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/078.mp3",
+            "sha256": "b8c200c5b28d14bad7ed6b2f5b68a0a148b64743d831d7ace106da8544104069"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/079.mp3",
+            "sha256": "5a9c56ad30c6a4a9173c98f913c80ba42c1d0e876a5f9a1baf943f368c97a862"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/080.mp3",
+            "sha256": "9e81dc55f9c83b452765b1e0562fc5e0784c412b1ef3910998281dddb870a350"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/081.mp3",
+            "sha256": "061e9e2d321d65cd6e86dc2a43618923534fb7950ac6afab42610b1626f62be3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/082.mp3",
+            "sha256": "d1901143d8555842a6474349e0edb56964639f47cc147c95de37b48093dcfcf8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/083.mp3",
+            "sha256": "aab94b5457e8acb7f10b29aa2c80d6426022551c9068671811e15c383017402b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/084.mp3",
+            "sha256": "08781c21cb741a596d361a67de912fbc685a6640a40254a1b3ec771a1c570561"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/085.mp3",
+            "sha256": "a50cb5ffc00b05151b3731ea11e5d018f0a86fbddb6ea46e5333efccea757025"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/086.mp3",
+            "sha256": "226ef07682630c55c76bc32c509fd515ab9e2ef8948c7ea3605209ff80a53cdb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/087.mp3",
+            "sha256": "0214ceb1af89cdb2b79888da0e4582ea572053b51b63175bc60b880702732350"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/088.mp3",
+            "sha256": "7b1822777b1ca2560f72f931c0b33915b808f557e8ff1457b25f6f638a6e846a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/089.mp3",
+            "sha256": "8cee2664ac6ea9fa9437336f26115da63f9ac26437e14b1717ce8d8fd4b30d3d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/090.mp3",
+            "sha256": "b0bcd53e7d779c35a92a228d1f079a16d84490acf18065b0f9953d766c81f782"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/091.mp3",
+            "sha256": "843b01dc430c1174a32d896ee45fd6121e74b1008538e5d9948d86af2f5e02ca"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/092.mp3",
+            "sha256": "80f5d8050a0a1942513089346434fcac68338d1a27e1fca8a8b8276934bc1374"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/093.mp3",
+            "sha256": "9c2306104c1794ffbb20b8b0279794894475ec3f50342d97974c5b1d4d272e14"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/094.mp3",
+            "sha256": "2f8e7d3d693a23e40d57a7bb8c1788345962a763919f0d14c09b9a77eed74144"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/095.mp3",
+            "sha256": "ea59e035666af81de5ae542d32e7f8b8a8ca7d3b5f4710f8b7879d775fdf6055"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/096.mp3",
+            "sha256": "3f68ab4e5fa1d94a168435dc9ec8bd4003322a370571bc317490352810d8e869"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/097.mp3",
+            "sha256": "cb39a4d005179370d1fc047759f12271366b596608a1efc7c1c751b4433c1f76"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/098.mp3",
+            "sha256": "d5a1e890179663943fa482235fa7cc09fd4582791eb5c133e6e2869e7e9914b6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/099.mp3",
+            "sha256": "c46b556faa8fb8e5e80fdcfe23d0040c933e58c87533e9188cf69fd4710b89b6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/100.mp3",
+            "sha256": "06d9003190b21f83662e41a61b78d62effe53208004c3b2b666e6e25515479fd"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/101.mp3",
+            "sha256": "690bda02dae7dc25c95d596bb73e9d221621a0ea7251bfe7b1636d56a9754a16"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/102.mp3",
+            "sha256": "38df7420d473301f59168306c870d0d60992d77e84b34e1e7741d8ac2f9eec0a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/103.mp3",
+            "sha256": "5ba8749a0deca838fc362f1ff355b46ae3ebe4f35696db647656c1710e0c2d39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/104.mp3",
+            "sha256": "f458db9fc1d3456d0663ba87676d0da21f27134f6f6a8bfaff5969fd5e4a4b1d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/105.mp3",
+            "sha256": "08fb9e01d52142725f1f9987f323b541e58834edd42dafaf62df096c2b4fcd89"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/106.mp3",
+            "sha256": "c0f4e5bc26b08095c39c84b3f81c24299b52dc3916aac714a26ce6e604d4e3fe"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/107.mp3",
+            "sha256": "4a2d44992a3abbd1ff7715fd81265fc6b4bc3421f6f5f54f3ed1a6c2384f19d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/108.mp3",
+            "sha256": "aa82fb360993cc2f5808a2f062b0aa5025d6c1ba517b678bc9d1a33aff92f05c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/109.mp3",
+            "sha256": "f78fef8f762cb760502a114ed7d98a1a489b23efcd4eb9a98d189ee6cae6627e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/110.mp3",
+            "sha256": "aa2bee1bec3520df66eba2a925352b5cc854213d939ec9e342de3c3f630484ae"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/111.mp3",
+            "sha256": "9b25e4e0ff632ccaff9d58d05a75a900ef4c199ae9f95a137341a54a35964752"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/112.mp3",
+            "sha256": "6326258d88c822fee6010334ccdb951ab0b628a9ddc2f3cbf5e6c362214c37d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/113.mp3",
+            "sha256": "6eb30adb1a8b6ca08481b7decea628f1b3fbcd1c571ba681b752042669e77e01"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/fares/114.mp3",
+            "sha256": "278abbefe10953889d186c7a7f634ff5b2ba64fea8de101c05e56e44a901d70b"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Ali_Al-Hudhaify_192kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "3b8a0e48e5103d6ace6a392507e594ed014afb6b69d2a0b1187704ac70396d6c",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings; every insertion supported by two models.",
+        "artifact": "tools/timing_sources/hudhaify-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/001.mp3",
+            "sha256": "6d3e374ee58cc2a928dd4c363074ed604721a4f8ab2aaaa9d097686bdae70019"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/002.mp3",
+            "sha256": "649cb2791b967e71c139e3b34d51a4390fe3c6e8e02f3a328d47f6a0839c8d83"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/003.mp3",
+            "sha256": "f8c947df45f754ca693be85c9f68bac8dff720301fbbfcbd8a50a90425c62e26"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/004.mp3",
+            "sha256": "406527262cf887836901f20a8aa849bd1e1a46b337b8dfd0dbd659118a7c85ce"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/005.mp3",
+            "sha256": "6f63504a2900af337c719e7f2ad3154e44a865f4f7163d264e1cfb7d129392f2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/006.mp3",
+            "sha256": "ada7acdf725db644c090a8a3c02cf11643c7eb5df9421abf93df482892901362"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/007.mp3",
+            "sha256": "c995e764bc50914ebf2e7f7357c54f45d12a6245c3b737137291d878e3764d5c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/008.mp3",
+            "sha256": "a11deb97e647e266ffd0f87a0b83dffbaeeb188f017c0fb6c21becf99ca17fb3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/009.mp3",
+            "sha256": "057a048b6f13e78fb5ba0af653101532c0275df35428241bd80b3809ea4231c5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/010.mp3",
+            "sha256": "a736f48870f794d6c5fb6ec2612944dada09604b54cd0b276370aa9c7f6f8f39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/011.mp3",
+            "sha256": "f0ff3f0de473c2bfddf72108f22f0ddb382ec834edea8f11f675b13eb701cd59"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/012.mp3",
+            "sha256": "aad616c8e8d212332a59efbe312b1d0a45a3b5dc43abc53a5d28cedfcc025d8e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/013.mp3",
+            "sha256": "882f4a33a6c5288b3fb08c9af83f4589e2d968f3113bbbc5044b002e83cf2a08"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/014.mp3",
+            "sha256": "4f3a7878bfb2bec48d9e0c46ba86383394f7c4a1166cf1e9311318c0f19a6cce"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/015.mp3",
+            "sha256": "85d9786fcfd9795c47a03d7bc27174257c602e427bb10b9f4ce3ac9e60bce106"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/016.mp3",
+            "sha256": "67d5e8213b25a9aacd06d0ec9758d47d06fa938852a7d4dda2af7bbe98512382"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/017.mp3",
+            "sha256": "b0c55cf69fc1dea86f60909f1ca561a62faae56552961eb03dc0896842afd990"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/018.mp3",
+            "sha256": "718b322aaa3d1c1032b6867b1be45c8af970a275aaa2d9c8fb79c93e0a8c8e08"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/019.mp3",
+            "sha256": "3453ec3088705871baa2e8bde46e86ccff6645beef02f26f8f94059063dc5c51"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/020.mp3",
+            "sha256": "4d1064093a2e71b88c4e8d2b1b47ac7d1391a8e57d53f6f9d401dee54596c7d1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/021.mp3",
+            "sha256": "5172cce72ee5b9c4e38335f2b2f801e030a9054884d6018b8b2f3c93db6155e2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/022.mp3",
+            "sha256": "51fd0cb8dcc05505aa3b1d8b249f01a4532db31fc9d110bee7adac729c8f6602"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/023.mp3",
+            "sha256": "5de3e4d4e5c37bad0b21b0ddc570bb36c35fbcc473ca3f0fafdca5481c9f4faa"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/024.mp3",
+            "sha256": "0a2480a4a7ac17e0e39bfdf2dd6a3bfb98013bd48cf5bb1bdb7214d52a326739"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/025.mp3",
+            "sha256": "b0861645f22d954dd570d9fa149ddbacd23b2fb94c398f2c704de48cdc98dfd2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/026.mp3",
+            "sha256": "3011590cfbd160850dfc3c1a1d0e19cfcb4b386cf2c280077c46dd1a1328a28c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/027.mp3",
+            "sha256": "fe5fb0fd84efc46a99ec89948ede8583199317312cd90a61be490eaa099817bc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/028.mp3",
+            "sha256": "6d1d70961360fcecfe54a98b835520792b6761a201cfdd0c8eb6bdc056023b36"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/029.mp3",
+            "sha256": "4bba9fc779e5d99728385102576fb6dab89a55c80a49f5f8d0b571460d0f0900"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/030.mp3",
+            "sha256": "45b8886bc2580e06fb8ee3858b85ee8a57bec76d7069fc3c8bd0a0e671e44456"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/031.mp3",
+            "sha256": "615d4b4850fb7f26d0ed71eb69aa9fa69e442be883268b0e509ae133df785147"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/032.mp3",
+            "sha256": "465a51b74e8e0a0dd89a1823ad1b7a643f1b3d3c1fff539406cd99229dae4068"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/033.mp3",
+            "sha256": "ba2065369bbf25a8d3b9626620a58eb3e1547f65e5309de04571147da6b713eb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/034.mp3",
+            "sha256": "256857a85895d45c085adf0c972d9e1f80ea309b007b3ac06c14c650b4722fb1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/035.mp3",
+            "sha256": "12a4de2d52252803c3c883e986587a3473c89afc803aa99562cf071130492331"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/036.mp3",
+            "sha256": "5cfcdcf1284d7626cb2a1991b5710070b9331f77a92eba558b71b2a0762b228b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/037.mp3",
+            "sha256": "27a96f29dc0e9ade1e31024790fa7d0fce87edd7ebe016d286295df0ad8848a9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/038.mp3",
+            "sha256": "1a76d4a34ba76000c758d80cf8997df417ee72183d8c97add889d2e900acf171"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/039.mp3",
+            "sha256": "b61eaecc94b1de507b43b5a91fd404c8711fea77209753ac3b2590a46fb7725c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/040.mp3",
+            "sha256": "4a4a294deb44235c7de50bcddbe31c9134871265a386d8d30a10e602f59fe28a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/041.mp3",
+            "sha256": "2dc6cd68c3769cc0b70877400447e9bbc28fc8e14423efe893b4876cab718603"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/042.mp3",
+            "sha256": "a4acd84bbf142d04c4eb5c996b39bea1a2b9b7df88460f8ef74df36b5664a5e7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/043.mp3",
+            "sha256": "41f165b25991932f65d1ed2a0dd5b3d54e339c7899db3680d3c9d3c62f3407a1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/044.mp3",
+            "sha256": "b15f8b8e4c1f94d0e6b748d8326c13b6e8aed3b09e4470dfb667cea698ea354d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/045.mp3",
+            "sha256": "41633767f0e984a84224dc78f40b9bb0781b9bed688ceb70644004e583ace4e9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/046.mp3",
+            "sha256": "3f91f2ec17d53d4c9644f5ee02c6fad80ebfdcf0a580a81bfb902d22ff0482db"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/047.mp3",
+            "sha256": "4a12df23439ac87a4f042965605f4c4e1accaf3605227ceb7ed4d16131bbd99f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/048.mp3",
+            "sha256": "c86f21045078d70bca8de80406d56431c7c45182c858df82c2b979b61d6d6051"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/049.mp3",
+            "sha256": "b1e4be9a8f7a46e7143fe92ec6ce547e10d74c57c5e5d49958da6cb6bd5c75c3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/050.mp3",
+            "sha256": "a5db82f27be571430f8046aed624483198d48337658cd36ab6b3831c2d23f2a8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/051.mp3",
+            "sha256": "b46615e8192ed62dda64f66daca51cefefdb1a9a2ab95a8fb3393a41a7c12ff3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/052.mp3",
+            "sha256": "35a157028f3b8f1a2461a6c53b74a521b50d275968aed1dacb1e8f227fc83b82"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/053.mp3",
+            "sha256": "eef0fc3034cf28602ee1f62494b34a113688e7d6686e2968c29b8861a1a594f6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/054.mp3",
+            "sha256": "34b31de07a555a088524b2a5377174d9cb75badc7f11802c95807ff90cbc7396"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/055.mp3",
+            "sha256": "a78b4a78988ba8690e4130d7a6a5ada86a687473281c463dc2abe3238e3c37b2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/056.mp3",
+            "sha256": "3e34867145b772853b1d9a974eac471b476a2ed421d03db0d147f7365b312dd1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/057.mp3",
+            "sha256": "9342627c53d87d595a0ff2f69bdb2cc0e4b55d6e2f856639d561416dcb1e4365"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/058.mp3",
+            "sha256": "7dea9bbe113953bfa110aa6b1352da0eb24bfde9ea274accd6c8e43f2a0fc87b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/059.mp3",
+            "sha256": "2643ee7af5201054c8f0683aff63c90714d3415fd848165c8dc11a73c636f0b5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/060.mp3",
+            "sha256": "4b190c03a04ea1c5e75b2569690e1cc7b110a13d928b9e0e2f63d1387d563df2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/061.mp3",
+            "sha256": "7d419b1a7940e7e91a3b72f545ff9e77bef97a089803942a94b7e0bcc26e9218"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/062.mp3",
+            "sha256": "f8ca12c9e83d08dfb6d875bbd9b5e13add88bc5bb26fd9eb95e35d39fbdede72"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/063.mp3",
+            "sha256": "8bac98205dca68c6927be49cf7e055d4f0a91bb2fe7ba950d0250eb7f663315d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/064.mp3",
+            "sha256": "8dc1110e925ae1611d080255208d8293a38174ccf5c71b4e736f4e79b26f45a8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/065.mp3",
+            "sha256": "d49294cfca05a79c10be962bcd9dd1f2d624513f14cedaff2506259326122338"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/066.mp3",
+            "sha256": "e0ee7ee6abc0e20795085138a878e527b79b65273679c7ccb87955908ec23bf0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/067.mp3",
+            "sha256": "0370c3c4d2ddaf6f56dbe835145b25de1cb548e4f6a03350472f8003095b9b69"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/068.mp3",
+            "sha256": "9ee577869037e38b75c08fa7179af46980bc70ff9c9e8dedc0f0454197df27a8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/069.mp3",
+            "sha256": "74c68b29779d4cc7d28763977dedaf1ed051ced4ee381788d64e35abdd4deac9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/070.mp3",
+            "sha256": "0f19da809bff70f57669d7144a041223c562d0fe43722b0410d999c77721f7c5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/071.mp3",
+            "sha256": "269c07f93eca11438e53a2a5336363cc4648bbbf64ce67e25521e7abb58760f5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/072.mp3",
+            "sha256": "c73fe1ab473e78f562df2e507ca590347f09ae18b3c8424455de1779aead6175"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/073.mp3",
+            "sha256": "80b2102c2876e286f67e78edf49bc8ae6cdf7c113806761f7aff79f702206ebf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/074.mp3",
+            "sha256": "fe3decad2a2f2f90ced154fcd6a16bbbd7593adeabdee758c8e356387f9b125e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/075.mp3",
+            "sha256": "41187ce6b613a662982440caf4e83b0aa02ab2543e63dfdc54d00324712a27cd"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/076.mp3",
+            "sha256": "78ea56de7f0294b52273677d2f43f5591d9e65a6c94fc2d5762cb0b3649af0f1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/077.mp3",
+            "sha256": "f171ae7029ff63dd7a1444742b017df967565e12421b24488425b73a3f10cb39"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/078.mp3",
+            "sha256": "ffd57d39f40c576f8a3cede310ea46ddeca1406447e968cb3fe592a8f2ce03b3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/079.mp3",
+            "sha256": "2a576604fe0d811e42d90a8cf365c08a26b336ace651d60a2a6950f09294de33"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/080.mp3",
+            "sha256": "663cf70f3b03b017f9e88611e69fa14cc188b06ca79ef7053f88565d00122fbe"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/081.mp3",
+            "sha256": "f0824267a9b7826c2c36dc67d4c119fc13c8980af99e239d1ec2854bc0a373c2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/082.mp3",
+            "sha256": "505d2a80a5733706a59cf2466286f6390204f382c2918b31e123aca1ee5012c7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/083.mp3",
+            "sha256": "04b1a01c89c566c51a5be50cae83c0bd88e3c93031b5256d0fe39a24208a435e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/084.mp3",
+            "sha256": "7795939461d127ffbef549240b48bc4041f8e9e1e19ad15d782ada847927d832"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/085.mp3",
+            "sha256": "fb300f31c45d1b580c3af440d333bffb9d79a5ebbe40a2982d4456c4f187e9c5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/086.mp3",
+            "sha256": "f9868e394e2dd15d087a38944bc1bea45321c2d81e5c348925d20800180cb899"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/087.mp3",
+            "sha256": "5db7571aa1877cd15ceeff606d342dd306e5feac2812acb3414f0f472a56694f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/088.mp3",
+            "sha256": "9fb2793a8c7fe2ed96cda7b8082501b81636259d8b5b46e54d57c815123d103c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/089.mp3",
+            "sha256": "e36b9d73d8596f406d1464b6d58e51297df5f22830c43c7eb5fc878bfdc9b6c9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/090.mp3",
+            "sha256": "d88c1d8ca8ccbd0cbfa99095a15b594c673875abe024239335a635503a2ef43d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/091.mp3",
+            "sha256": "882953288040fee827f1f1345b7b26b05faeaab83cb1503d2a6fc0e305916e9e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/092.mp3",
+            "sha256": "c27b5ea94731bed628962e1f2ff7c128e1d07848230736cc18ce8501b61b8f65"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/093.mp3",
+            "sha256": "a647dd4b04e37a3074a6b648647e1c90e14aebbe2b312fb1bc6e23723ae8a8b5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/094.mp3",
+            "sha256": "f363b7f20ad1aa15037dc9bcd120c8c1937166c28a11be92083066b3f99141b1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/095.mp3",
+            "sha256": "1ee157c9e55bc56f4bfa1eebdf61764a1f3fd7dcdb47f7e9a7f7256fe1d437ba"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/096.mp3",
+            "sha256": "ecd7934c332a178aae726f355e2631d6ad419047356c92d9ab2aac0856326306"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/097.mp3",
+            "sha256": "e19fb3907684327b380111b9a0223e4054c44617698bbe286ca3b26ed5ea3e1d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/098.mp3",
+            "sha256": "f18e0bf098e1ec41e88a85443ddfcd97dad28acb8553c3f8ff84d515d8729020"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/099.mp3",
+            "sha256": "4471a86628c6ccce46948b09e6d24cb34fa3007c061ece6359c67e9e3f540597"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/100.mp3",
+            "sha256": "0498a1b9743f5e9f9920fb22231eb7f6315fd8de17f35ab46c4f467fb80deedb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/101.mp3",
+            "sha256": "ce9c1efa89a6d5e8f002967785acbf57ac1dd1a1b317575d412d07ab03cbad5a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/102.mp3",
+            "sha256": "62d19ad0f411cf5e5018d62cb259383aff730b8acc9bf6e88f0761283c9539da"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/103.mp3",
+            "sha256": "781858ca38de9ec73bc1736b0e50a765674e1f2b28a70b4ed6c0e635178eace9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/104.mp3",
+            "sha256": "92d28dca31d4397d641ca108a3ee6a96d70469f597d5e69ab0ce1a0f4a9fd3cf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/105.mp3",
+            "sha256": "c11d5dd81a92f81b9a77acb25bf5f364dbe20683930085b14fbd063f4c9ae291"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/106.mp3",
+            "sha256": "403635371eaf58dd2c18db1fe0e8bbb98159242d8d403ef7a1c51723183d9872"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/107.mp3",
+            "sha256": "955db87fbf0e9e9c017585b11a6b216a0ac8238fe93788e19bde7020c38a26aa"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/108.mp3",
+            "sha256": "7333d380ee3a0bb82d1a70681e73a8793746c1b7dde21b26a837a8b63e279a98"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/109.mp3",
+            "sha256": "f3dfa73d20943f3deba7f3b8799a9de3612090f71adfdc03a18e2f0c68eec2cf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/110.mp3",
+            "sha256": "6a438813e5aad72367905e1cdd2aa755befd1636f5a52b764715a280f9a5d3a8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/111.mp3",
+            "sha256": "4bf764bc782a60c351bd5279fdfd6b45e906b0551ca890fdb3f06c0d78a94b3e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/112.mp3",
+            "sha256": "8f53c429489c85f92ba216a4142bf56fd5fef31ba13b1c62937f83edc770bbce"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/113.mp3",
+            "sha256": "d2de573b9a2285bbeef733176abf4e4395c2b8e3281a1b2aa00fc8f3365e3f45"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/huthayfi/114.mp3",
+            "sha256": "6494ad88a0b6f0e58eee6c2e645131a43f5e765c34c29c7382eddee55b0a54d3"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "MaherAlMuaiqly128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "bee8194d12af43b97059f05897c942295445d924f69f079c5331771878addb51",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align, as for the range-sourced reciters) of each of the exact EveryAyah 128 kbps clips streamed, aligned alone to its own verse and kept on its own clock; every clip pinned by size and every surah by a hash over its clips' hashes in the artifact. Sources list each surah's first clip.",
+        "artifact": "tools/timing_sources/muaiqly-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/001001.mp3",
+            "sha256": "c7da61e6c588874e82cd220ddde0bacdbfb93473eb233439b764969635883c62"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/002001.mp3",
+            "sha256": "205ffa7a7ef877d523fd6461bb140fffa9b8f7f0ca354910e3ab21d0cda22585"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/003001.mp3",
+            "sha256": "20b864c7cbcee7b45daac6c569608140aa140ce8eef66571c6abf073fd6515f5"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/004001.mp3",
+            "sha256": "3741a78a92c6566ab662f9558e44c5a347d9744e7f380d84ee191f67ddb24bed"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/005001.mp3",
+            "sha256": "91b176dbca9669289a998b99c08c88996f3590ee860449214db8bd7b711ef4a3"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/006001.mp3",
+            "sha256": "6e5a72af9382991c6d22b4825a501a3f4fb18f93facc6409fd22fcc99a019ee7"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/007001.mp3",
+            "sha256": "a12985cb8f438829b596953ffd25dd629f5cc211e3f1fc4f1d804aea119ddc1c"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/008001.mp3",
+            "sha256": "ccc4b4baf0815de5359cd0d6aa4b9bdcaab8069c0275e813b5c3162711fa6d8e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/009001.mp3",
+            "sha256": "33388602a9a46937d6288eea51bef97d72801183f5a66cfb49677da475617752"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/010001.mp3",
+            "sha256": "34885e0ef63ec7452a75d57bc15d36864c851e291d5d5937a52b8c48954de4e0"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/011001.mp3",
+            "sha256": "51772fd199e0433e784fb51837224c96d56cefff85812da87170c74e7032db14"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/012001.mp3",
+            "sha256": "a59d5a05f75e969dd2b8916fd5b44d8d49b7db71084ee4e3729c03c81b0b1bdd"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/013001.mp3",
+            "sha256": "a7bede4c57d9920fe1b62d143daba84631f5a024b432edefa655e779c6551f4f"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/014001.mp3",
+            "sha256": "2c11d7bc96f94961e9daad3614e519dd23273422c69193e6f59948e83bc8262d"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/015001.mp3",
+            "sha256": "774c42e050ae3760af939203725f1d70b86c7e7db0707978a452175248d8e7e1"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/016001.mp3",
+            "sha256": "f36df00f00224aa8590c4ea5d150517a0d55561b697b4c7146f56b5588af7a8e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/017001.mp3",
+            "sha256": "0c41affd1c57c91c24fa26e0a0d07ed1175712058483fbc1d483958b1f80a5c4"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/018001.mp3",
+            "sha256": "fd4aeb1eee8ed2ccc3c0a945906b5de9e70723b67332decd08ada3aa3fee4788"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/019001.mp3",
+            "sha256": "07ee3a0401100e539721297b9d83e02d2a6d86a5b242458e3864093cd18d09b1"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/020001.mp3",
+            "sha256": "df91a7c4e3722da8d546d611bddab22b9205bd24eb3bda0e3978788e5c5af805"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/021001.mp3",
+            "sha256": "17d2202a6966d43793d69828d479e289dd1aeff326efabba836f49a072327992"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/022001.mp3",
+            "sha256": "15325e2d5eef95efb637560cd2ad6561abace64f31e02e71caa092643e1022a9"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/023001.mp3",
+            "sha256": "71703d84fa5f807368d624f0eb76c38be522649e7fe5f28f3e228b8bbfd02fc8"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/024001.mp3",
+            "sha256": "05a13f0728c5627c330a6971d1d923f5a0fb3de23c67b79a89a45fb2aa7d390f"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/025001.mp3",
+            "sha256": "b95962c9fe3f94ad54aea03138e65527e5c28d5a3378676e0e80b3eb04aa71fc"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/026001.mp3",
+            "sha256": "b40971b70b62cd20e9794d782888d59429a99b4154a6e39f1a76b5992bf579dd"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/027001.mp3",
+            "sha256": "3c89e397203af9fc4d912c20fc3a02d67737bb93656cef3a71ad631f20c240ea"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/028001.mp3",
+            "sha256": "e9c6df5712c21ddc3f595fa76304a9c3845a23c53f674488147e396eef2fa0b0"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/029001.mp3",
+            "sha256": "f2938b5f2cca36a4cfa7dd6c9aa6acdb0ba18df8fccb270b0a3c11e961d67c46"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/030001.mp3",
+            "sha256": "72099bad51f2f57b364bf5a28a9d6b1088ecaf36b436f0d786c5dcb7ed51559c"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/031001.mp3",
+            "sha256": "c8124ef4b61730f3f3e64cb47f2f9b0e9de80151a2eabc33865a59ca34c13a62"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/032001.mp3",
+            "sha256": "336381bbe89d5618dec0035fff6a2c617b176dd3f77a361546a4da822d30feaf"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/033001.mp3",
+            "sha256": "493e1b5031b16a7d3e3bb446046e0111c23ac4926742c68a8ca7762bd505d4f5"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/034001.mp3",
+            "sha256": "6d000fc13031f3ea4e6e392631e919a7297fece3b15dd1eb3abdcbe5f98c9cd5"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/035001.mp3",
+            "sha256": "fad6c55e57c4a615e5f34076309e42bbbe7cf6f3f6de85924edfc64b7181b913"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/036001.mp3",
+            "sha256": "447072a7dc88f19ad71962241dfd0333ecb18951f16a915cbdc1ef8aaf065a37"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/037001.mp3",
+            "sha256": "7bcc9d59ba489a4395091d82cd8b3eebefc654dd0411a27a89c8dbe5e8d402d0"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/038001.mp3",
+            "sha256": "c7de263d4b1d8bd76837e801c8e0ac3be5600868c496dacd003228f4db24784b"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/039001.mp3",
+            "sha256": "a4457e1f6d270a562e23c844ff40598c23d7d43fe40e7f49cac80edffcae83e8"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/040001.mp3",
+            "sha256": "0b415efb95d5dcb749d1d6bb05cb7ec378fbc4db6c31152536d256e25f1e988c"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/041001.mp3",
+            "sha256": "d9514f5f538e7f2d59757f27fb41d4855367230514c6c09a55e8e12178701a52"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/042001.mp3",
+            "sha256": "b90581cff627575a0c18265baed79079172019823b43b62c3345bc7d3cf987ab"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/043001.mp3",
+            "sha256": "263918b3f4e129e66df4eefb8dbd42a93c7427e99f0b2627f8c9e81bbbe53daa"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/044001.mp3",
+            "sha256": "a162cdbb86b596546c5bda4981f9c36ef6b0d63eb7e539116d440eb0af580305"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/045001.mp3",
+            "sha256": "eb060c1ed64a7d63277fffdaffc0efadbe217384c210a49f8945b21312082fcb"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/046001.mp3",
+            "sha256": "c5577c86f101b5c25ec725e666c9cc9b0b3b3fd9ba5e7b5d3a4dc92ffc73ecf4"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/047001.mp3",
+            "sha256": "62fa38f69ad99eec8fc223c607b7cfdfa4d68b4ab828272d63ba431da0653e89"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/048001.mp3",
+            "sha256": "96645833200e6047e358d628d084974ea5ea9e6641ef7c30549f47557ccb3878"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/049001.mp3",
+            "sha256": "e0c7bc5a2118119f8627bc170ad285cdcac1f5d481c034361644e4196ec5a420"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/050001.mp3",
+            "sha256": "5e8201e882299f82b9f61c53a0867a6273b88f3925749c68627f42aa636fb680"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/051001.mp3",
+            "sha256": "730f82bafbc7ae957cafd8a6db2d5425050b744c1d189b96729587fc3d17e67a"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/052001.mp3",
+            "sha256": "b7b17ca439459a5e5cc7cdf1b41126eaedd93ab5a5d418b09f5dac58fdd7b4b0"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/053001.mp3",
+            "sha256": "9d056b090cad13c26cf0170b1992a1506e94962b592fbc5b75cf6ba84b7b77f6"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/054001.mp3",
+            "sha256": "5437e37a1e66a1648a4a3c3fdc1fe5c570de1a7a6858920d175e2df9e7c50385"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/055001.mp3",
+            "sha256": "23ff99e02429bb83f34da29ed91eec72dabe6c1abc72dc40585978ab7179a726"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/056001.mp3",
+            "sha256": "4576ee34bdebe215de59b99bca33d72dcc23997e3e979bb61fb6be3566c8bc39"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/057001.mp3",
+            "sha256": "5b07028b73f131add7cb969d3683cfcbba00c7f84dc8b9de9bb5402ab332cd02"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/058001.mp3",
+            "sha256": "ba548a28824a0375b559ba15883923b8a45116c7847a1781793545e005f6558a"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/059001.mp3",
+            "sha256": "ea1005f3e7b7692335431a1d836ba421fc931c830255445f8a49e7173196cf56"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/060001.mp3",
+            "sha256": "b22b1fe69b7de0b64b2bf0ca56d30f277697588691aa6997c5bcd3b68dd7524d"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/061001.mp3",
+            "sha256": "3e54fe562f4bf134671cd6eb8408e2b2a9758ce7d70b153ccb55e5bb25fa3168"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/062001.mp3",
+            "sha256": "36708f05f8876ab0052271c386a79bfe6dfb557d6e830ea0e1b39316113888e4"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/063001.mp3",
+            "sha256": "1b6f161581e6b2a565b3596cc7cde3846255b0088f2ac795441bffbb5aae0ee2"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/064001.mp3",
+            "sha256": "922fdcb3bf45a01587ceefa3df6a50d444e599c5756cc403d639f1f638f9607e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/065001.mp3",
+            "sha256": "010aaaf62fc80b5632902c3f3f9e7c1596554df151571782b13330948241d33e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/066001.mp3",
+            "sha256": "6868c32a2928951c47d34279cd2a58710710d60bfe023f663f200062946f2f38"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/067001.mp3",
+            "sha256": "ccf1c7881694cc8a33c129568d114830644c42b4b3bba1cbf292d06844cb4d5f"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/068001.mp3",
+            "sha256": "5d18cd0de7f29b26432873838f6f2387836b1cd354f5959fe24c416992c14957"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/069001.mp3",
+            "sha256": "72b742a411b11328a43bc5bc69cee26f5b1e1bcf8ff13b62d84a7fcd3d48f026"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/070001.mp3",
+            "sha256": "59e1ae865bfba55556cf750a85e3830c8d3ef86956055670eeb52b14d14ba03b"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/071001.mp3",
+            "sha256": "510ddf1cec1035b7a977ff1d37257f5546e88e82f2db116638c272a0a6337a01"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/072001.mp3",
+            "sha256": "feba82893792a938fff3414e10f3da8951839202453eeed84ff9e14bb9848bb5"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/073001.mp3",
+            "sha256": "194abd608bbcc9851f32e5295a4e2703d284a1f35b550f4fc4bc1652737975fd"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/074001.mp3",
+            "sha256": "07a9eb8d7ab29f9d66ad2b753436d551c257c7a7eeb21a40a49fb60da61630ec"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/075001.mp3",
+            "sha256": "2c89ac1e1263e57f6eb6e2456a7be7370a2c517f4003eeb16118e539ae409429"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/076001.mp3",
+            "sha256": "bede10318d1e446abeb5736a76533935decf4b46475e8c47cca644d66fb953d6"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/077001.mp3",
+            "sha256": "2512d0d17f7bb986bc87ad32d4d63fbe83663b29e083a92a870178f0417b5876"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/078001.mp3",
+            "sha256": "ed2b225158447c61c119c53f179d3ed3e4e42c960aad38980dc747f2b6ec91f1"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/079001.mp3",
+            "sha256": "3cc49e56cf7f4c60d2b8943188f6726fff50d6ae4a66a635aa54949526791d13"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/080001.mp3",
+            "sha256": "4403c18f316784ef325209b37cb36da1e42a9d9304859de44d22a01113fb7e6d"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/081001.mp3",
+            "sha256": "ae54ec3de29cc162019aaa2105dc285a55f8d1644809a8ff630d09d61912dc26"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/082001.mp3",
+            "sha256": "9b8813dc79478c871db0a65da3d20d90d4141ad3a053a9d1cebf8498a2fb5024"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/083001.mp3",
+            "sha256": "3151b37bb536a980668eecde9cd9bff63cf61570ac276c83c6bf5b9d40058c7e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/084001.mp3",
+            "sha256": "c8e1fb0dcadb72bcf470190528455e2e4f451c3fb396e277f792ec5846275c60"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/085001.mp3",
+            "sha256": "6536e09af31df06ee5202a282ee7d5060974092c1d6a33096f70548a47822526"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/086001.mp3",
+            "sha256": "b0161d2d771b83cdfa7716ba6c7563d090f96c84f64341a0f33d7c24bab68961"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/087001.mp3",
+            "sha256": "89c3fe86840c6951f5539bca7272164a22bdf62e365453ff2856b3d9433a33b0"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/088001.mp3",
+            "sha256": "ba122504f909cc76f6fd87e58f950e87fd1e81c771f78654380867bb39991a04"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/089001.mp3",
+            "sha256": "e23dd68d665b783ebedbae28fa1690d88aacf9f758ec7386fd6e4d1fd2896253"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/090001.mp3",
+            "sha256": "f2a0221275188b2ba8ad8178b1fd7bdec8b4bf43bb3b38ee780801940e02385c"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/091001.mp3",
+            "sha256": "2cf81b9fe99c52c70384052ce1a68bb91facaf07b02a03da56f589972c57cbd6"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/092001.mp3",
+            "sha256": "f3b9d097b3191a098aae531d3cf003a5a623feb1f882daaebc8f2037ad0d64c2"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/093001.mp3",
+            "sha256": "96629a34fba4c5ef62a6d7100f733352f108bd72d512680b478d85e3e86a938d"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/094001.mp3",
+            "sha256": "981e75c6dc80b4e384af041aa3aa99708b019295bac4c24f42d0d151fe4df477"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/095001.mp3",
+            "sha256": "d868d109e9c575ac30580de88bb7baf039c92037a3d459799b9c7c72ce98c44e"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/096001.mp3",
+            "sha256": "6dddf642a7ad024527060129c163fe2fa47d2b781e46d4ab1c3653b15cf37e39"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/097001.mp3",
+            "sha256": "9cd2376c6184dfda9740445f85efcd18ce73f586cc627f4903cca600c704f88c"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/098001.mp3",
+            "sha256": "c0fdb0fcbb0a23168b8bc15b1eedd36e57fada8e702d32a6b94f48296253fec9"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/099001.mp3",
+            "sha256": "fcaa08d53862b617aa2cc245d58d52ae9fcaaa2d72e15cbdc42b53d4daf3a9d7"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/100001.mp3",
+            "sha256": "2c60301a536c2bd00690212b8bacf8187509a5f208ad3f9fa86b597dea840793"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/101001.mp3",
+            "sha256": "c39664f79601ae2474b9add5534b93b627356142ca824fb45ebbf5420a4aaff3"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/102001.mp3",
+            "sha256": "9d31c2adf5f10aa651c3bf109283ebb5ad77f367bc4dd333843e3fdf032561b2"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/103001.mp3",
+            "sha256": "aa20c4c3ac00f69d5a9b7942faf9ae0a99a2070c50b17a8aeba4583a73072242"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/104001.mp3",
+            "sha256": "db69f1359b0fa67351983a9ce70b550eac1b03e00b9687d96ec34c89cbaffbbc"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/105001.mp3",
+            "sha256": "a247fecbd1ad6423bd79339d1c8579ae681c614accce064b2cd3c9e76f44d049"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/106001.mp3",
+            "sha256": "0a5b284a25387c36c1ed2b826346762d10ff18c21f0f3402f770962b2e07c3c2"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/107001.mp3",
+            "sha256": "bfc4c3234f1a805679fc4de693d159715503656c098e399b08eac0a75627f531"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/108001.mp3",
+            "sha256": "ac5437edc300959479eedf5d60698b9e38e0df326a7947e02424426959c5d78f"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/109001.mp3",
+            "sha256": "107d2911f89a6c9a41e35e1a3933d16c98743a9bb6850dad8c78603d30e71060"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/110001.mp3",
+            "sha256": "0039c7ca02e82eb95887c14155bb500c1a99ee9b4d14663795148cec717db5df"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/111001.mp3",
+            "sha256": "f882dd3afd377b5a04b80ba791b17b844ae553113ae705d5df75f78b54a25b2d"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/112001.mp3",
+            "sha256": "28da75cbc9a22037359b2dbbf80004bd290a785ca96f08b32d44f0196f1b4044"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/113001.mp3",
+            "sha256": "6d39e427075dea7dda41ed62e180bd50eb10950ae2107dcd05fb46efb524c742"
+          },
+          {
+            "url": "https://everyayah.com/data/MaherAlMuaiqly128kbps/114001.mp3",
+            "sha256": "36b7ae9e5ed0347cad15c3e76fc4135e726390dc445cf610d323f96c3c63afca"
+          }
+        ]
       }
     }
   ]

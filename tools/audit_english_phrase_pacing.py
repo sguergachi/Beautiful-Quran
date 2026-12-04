@@ -242,7 +242,8 @@ def main():
     names = ["domain/EnglishWordAlignment.kt", "domain/ReviewedEnglishAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
              "domain/ArabicNormalize.kt", "data/model/Models.kt", "ui/reader/EnglishWashPlan.kt",
              "ui/reader/EnglishWashWindow.kt", "ui/reader/EnglishReadingFlow.kt", "ui/reader/EnglishReadingExtent.kt",
-             "ui/reader/EnglishReadingPace.kt", "domain/VerseOpening.kt"]
+             "ui/reader/EnglishReadingPace.kt", "ui/reader/EnglishSmoothTrack.kt", "ui/reader/EnglishRevealTiming.kt",
+             "domain/TajweedPacing.kt", "domain/VerseOpening.kt"]
     names.append("ui/reader/PaperInkEnglishWindows.kt")
     sources = [source / name for name in names]
     chapters = set(map(int, args.chapters.split(','))) if args.chapters else None

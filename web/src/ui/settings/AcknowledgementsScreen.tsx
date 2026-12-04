@@ -28,16 +28,20 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
     body: 'Word timings from Qur’anic Universal Audio, CC-BY 4.0.',
   },
   {
+    title: 'Timings aligned for this app',
+    body: 'Tawfeek As-Sawaigh, Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify: aligned from their recordings against the canonical text, with open speech models: MMS (Meta, CC-BY-NC 4.0) and XLSR-53 Arabic (Apache 2.0).',
+  },
+  {
     title: 'Repeat-aware timings',
     body: 'Quran Foundation authenticated Content Sync, normalized and reviewed against the recitation audio. Kept in a maintained offline cache.',
   },
   {
     title: 'Recitation audio',
-    body: 'Streamed from everyayah.com. Free; all rights to the recitations belong to the respective reciters.',
+    body: 'Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify from quranicaudio.com. Free; all rights to the recitations belong to the respective reciters.',
   },
   {
     title: 'English typeface',
-    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. Font licenses accompany the reader.',
+    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. Font licenses accompany the app.',
   },
   {
     title: 'Arabic typeface',

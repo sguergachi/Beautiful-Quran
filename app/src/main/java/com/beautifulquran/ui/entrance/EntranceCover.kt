@@ -1,8 +1,7 @@
 package com.beautifulquran.ui.entrance
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -26,6 +25,7 @@ import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,12 +40,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,14 +62,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.beautifulquran.ui.theme.CoverAccents
-import com.beautifulquran.ui.theme.CoverLeatherCenter
-import com.beautifulquran.ui.theme.CoverLeatherEdge
 import com.beautifulquran.ui.theme.CoverParchment
 import com.beautifulquran.ui.theme.GildingDemand
 import com.beautifulquran.ui.theme.GildingTilt
@@ -98,6 +97,8 @@ private const val ISTIADHA_ENGLISH = "I seek refuge in Allah from Shaytan, the a
 /** Isti'adha type size — shared by the rendered line and the width measure
  *  that sizes the cover's fore-edge margin so the du'a stays inside the frame. */
 private const val DUA_ARABIC_SP = 24f
+/** Side margin of the cover's text column; the du'a must fit between them. */
+private const val COVER_TEXT_MARGIN_DP = 40f
 
 /** The title's ink wash across the calligraphy. */
 private const val TITLE_WASH_MS = 1_500
@@ -126,6 +127,9 @@ private const val OPEN_DEGREES = -95f
  * squash. Values ≥ ~24× look nearly orthographic (the bug we had).
  */
 private const val OPEN_CAMERA_DISTANCE = 8f
+
+/** Fraction of the swing over which the board's corners round in from square. */
+private const val COVER_ROUND_IN_TURN = 0.06f
 
 /** Same decelerating settle as the paper stack's page turns / web cover. */
 private val CoverOpenEasing = CubicBezierEasing(0.24f, 0.02f, 0.12f, 1f)
@@ -207,18 +211,22 @@ fun EntranceCover(
     val frameGeometry = remember(screenRadii, localDensity.density) {
         coverFrameGeometry(screenRadii, localDensity.density)
     }
-    val coverShape = remember(screenRadii, localDensity.density) {
+    // Display silhouette (scaled in by `k` as the cover starts to swing); falls
+    // back to the same designed radius coverFrameGeometry invents for sharp
+    // screens.
+    val coverShape: (Float) -> Shape = remember(screenRadii, localDensity.density) {
         val d = localDensity.density
-        // Match the display silhouette when closed; fall back to the same
-        // designed radius coverFrameGeometry invents for sharp screens.
         val fallback = 36f * d
-        fun r(px: Float) = ((if (screenRadii.max > 0f) px else fallback) / d).dp
-        AbsoluteRoundedCornerShape(
-            topLeft = r(screenRadii.topLeft),
-            topRight = r(screenRadii.topRight),
-            bottomRight = r(screenRadii.bottomRight),
-            bottomLeft = r(screenRadii.bottomLeft),
-        )
+        fun r(px: Float, k: Float) =
+            (((if (screenRadii.max > 0f) px else fallback) * k) / d).dp
+        ({ k: Float ->
+            AbsoluteRoundedCornerShape(
+                topLeft = r(screenRadii.topLeft, k),
+                topRight = r(screenRadii.topRight, k),
+                bottomRight = r(screenRadii.bottomRight, k),
+                bottomLeft = r(screenRadii.bottomLeft, k),
+            )
+        })
     }
 
     // The isti'adha is the widest thing the frame must enclose, so measure it
@@ -227,10 +235,32 @@ fun EntranceCover(
     // gap, or the Arabic runs over the border frieze.
     val configuration = LocalConfiguration.current
     val textMeasurer = rememberTextMeasurer()
-    val duaWidthPx = remember(textMeasurer, localDensity.density) {
+    val duaStyle = TextStyle(fontFamily = HafsFontFamily, fontSize = DUA_ARABIC_SP.sp)
+    // Large system text is honoured until the du'a would leave one line
+    // across the text measure (see coverFontScale); past that the cover's
+    // type is held there instead of breaking out of the frame.
+    val duaUnitWidthPx = remember(textMeasurer, localDensity.density) {
         textMeasurer.measure(
             text = ISTIADHA_ARABIC,
-            style = TextStyle(fontFamily = HafsFontFamily, fontSize = DUA_ARABIC_SP.sp),
+            style = duaStyle,
+            density = Density(localDensity.density, fontScale = 1f),
+        ).size.width.toFloat()
+    }
+    val coverScale = coverFontScale(
+        systemFontScale = localDensity.fontScale,
+        availableWidthDp = configuration.screenWidthDp - 2f * COVER_TEXT_MARGIN_DP,
+        duaWidthAtUnitScaleDp = duaUnitWidthPx / localDensity.density,
+    )
+    val coverDensity = if (coverScale < localDensity.fontScale) {
+        Density(localDensity.density, fontScale = coverScale)
+    } else {
+        localDensity
+    }
+    val duaWidthPx = remember(textMeasurer, coverDensity) {
+        textMeasurer.measure(
+            text = ISTIADHA_ARABIC,
+            style = duaStyle,
+            density = coverDensity,
         ).size.width.toFloat()
     }
     val (frameMarginH, frameMarginV) = remember(
@@ -251,8 +281,9 @@ fun EntranceCover(
     }
 
     // Full-bleed leather: hide the status bar for the ceremony, restore after.
+    val activityWindow = LocalActivity.current?.window
     DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
+        val window = activityWindow
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.hide(WindowInsetsCompat.Type.statusBars())
         controller?.systemBarsBehavior =
@@ -264,6 +295,7 @@ fun EntranceCover(
     }
 
     val accents = CoverAccents
+    val leather = remember { CoverLeather() }
     // The gilding catches light as the phone is tilted. Without an
     // accelerometer to tilt it, the cover keeps its slow idle sweep; the
     // indeterminate load bar rides the same one.
@@ -387,15 +419,22 @@ fun EntranceCover(
                     // face is visible through the heart of the swing.
                     alpha = sheetAlpha.value * (1f - openFade(t))
                 }
-                .clip(coverShape)
-                .drawWithCache {
-                    val leather = Brush.radialGradient(
-                        0f to CoverLeatherCenter,
-                        1f to CoverLeatherEdge,
-                        center = Offset(size.width / 2f, size.height * 0.42f),
-                        radius = size.height * 0.75f,
+                // Closed, the board is a plain full-bleed rectangle: the
+                // display's own corners do the rounding on a phone, and in
+                // Recents / task snapshots (which scale the window under the
+                // system's own card radius) a baked-in radius left a rim of
+                // the paper/window behind it showing. The silhouette rounds
+                // in only as the cover starts to swing.
+                .graphicsLayer {
+                    val t = turn.value
+                    shape = if (t <= 0f) RectangleShape else coverShape(
+                        (t / COVER_ROUND_IN_TURN).coerceAtMost(1f),
                     )
-                    onDrawBehind { drawRect(leather) }
+                    clip = true
+                }
+                .drawWithCache {
+                    leather.resize(size)
+                    onDrawBehind { with(leather) { drawLeather() } }
                 }
                 .quietClickable(
                     enabled = phase != EntrancePhase.Opening,
@@ -475,12 +514,13 @@ fun EntranceCover(
 
             val medallionSize =
                 (LocalConfiguration.current.screenWidthDp * 0.52f).coerceAtMost(240f).dp
+            CompositionLocalProvider(LocalDensity provides coverDensity) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = (chrome.safeInsets.bottom / localDensity.density).dp)
-                    .padding(horizontal = 40.dp),
+                    .padding(horizontal = COVER_TEXT_MARGIN_DP.dp),
             ) {
                 Spacer(Modifier.weight(0.9f))
                 GeneratedMedallion(
@@ -575,6 +615,7 @@ fun EntranceCover(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -621,10 +662,4 @@ private fun CoverLoadProgress(
 private fun openFade(t: Float): Float {
     val f = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
     return f * f * (3f - 2f * f)
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

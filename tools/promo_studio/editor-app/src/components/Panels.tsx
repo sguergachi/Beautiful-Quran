@@ -1,9 +1,10 @@
 // Slide-over panels: Emulators, Jobs, Shortcuts (Export is in ExportPanel.tsx).
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { closeMenu } from "./Menu.tsx";
 import type { Emulator, Job } from "../lib/types.ts";
+import { fmtBytes } from "../lib/exporting.ts";
 import {
-  bootEmulator, cancelJob, openPanel, pollJobs, prepareEmulator, stopEmulator, useStore,
+  bootEmulator, buildApk, cancelJob, openPanel, pollJobs, prepareEmulator, refreshApk, stopEmulator, useStore,
 } from "../state/store.ts";
 import { api } from "../lib/api.ts";
 import { CaptureCard, LiveScreen, emulatorTone } from "./Inspector.tsx";
@@ -48,35 +49,93 @@ function statusOf(e: Emulator): { text: string; tone: ReturnType<typeof emulator
   return { text: "Ready to record", tone: "green" };
 }
 
+/** The build installed on this emulator, and nothing else. The dot is gold
+when the release APK on disk is a different build (Update app is primary
+then), green when they match; the APK's own version lives in its card. */
+function BuildLine({ emu }: { emu: Emulator }) {
+  const apk = useStore((s) => s.meta?.apk_info);
+  if (!emu.app_version) return null;
+  const same = !!emu.app_commit && !!apk?.exists && !!apk.commit && emu.app_commit === apk.commit;
+  const installed = `v${emu.app_version}${emu.app_commit ? ` @${emu.app_commit}` : " · commit unknown"}`;
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-5 text-mute">
+      <span className="mt-1.5"><Dot tone={same ? "green" : "gold"} /></span>
+      <span className="num min-w-0 break-words">{installed}</span>
+    </p>
+  );
+}
+
+function ApkCard() {
+  const meta = useStore((s) => s.meta);
+  const jobs = useStore((s) => s.jobs);
+  const info = meta?.apk_info;
+  useEffect(() => { refreshApk(); }, []);
+  if (!info) return null;
+  const apkJobs = jobs.filter((j) => j.kind === "apk-build");
+  const build = apkJobs.find((j) => j.state === "running" || j.state === "queued");
+  const latest = apkJobs.reduce<Job | null>((a, b) => (a && a.created > b.created ? a : b), null);
+  const failed = !build && latest?.state === "error" ? latest : null;
+  const tone = build ? "orange" : !info.exists ? "gold" : info.up_to_date ? "green" : "gold";
+  const status = build ? build.msg
+    : !info.exists ? "No release APK yet — build one before preparing an emulator."
+    : info.up_to_date ? "Up to date with HEAD."
+    : info.head_dirty ? "The app has uncommitted changes this build does not include."
+    : `Behind HEAD (${info.head_commit}).`;
+  const bits = [
+    info.version && `v${info.version}`,
+    info.commit,
+    info.size_bytes != null && fmtBytes(info.size_bytes),
+    info.built_at && new Date(info.built_at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className="mb-4 rounded-lg border border-line bg-panel2 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Dot tone={tone} />
+        <span className="font-semibold">Release APK</span>
+        <div className="flex-1" />
+        {!build && <Button size="sm" variant={info.up_to_date ? "subtle" : "primary"} onClick={buildApk} title="Run ./gradlew assembleRelease on this machine">Build latest</Button>}
+        {build && <Button size="sm" variant="ghost" onClick={() => cancelJob(build.id)}>Cancel</Button>}
+      </div>
+      {info.exists && <p className="num mt-1.5 text-[12px] text-mute">{bits}{!info.exact && <span className="text-faint" title="No studio build record; the commit is the newest one older than the file."> · estimated</span>}</p>}
+      {info.exists && info.commit_message && <p className="mt-0.5 truncate text-[12px] text-faint" title={info.commit_message}>{info.commit_message}</p>}
+      <p className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12.5px]">
+        <span className={`min-w-0 break-words ${build ? "text-ink" : failed ? "text-danger" : "text-mute"}`}>{failed ? failed.error?.split("\n")[0] : status}</span>
+        {failed && <button className="shrink-0 text-[11.5px] text-faint hover:text-ink" onClick={() => openPanel("jobs")}>Full log</button>}
+      </p>
+      {build && <div className="mt-2"><Progress value={build.progress} indeterminate={build.state === "queued"} /></div>}
+    </div>
+  );
+}
+
 export function EmulatorsPanel() {
   const { emus, booting, emusLoaded, meta } = useStore();
-  const [cores, setCores] = useState("6");
+  // The emulator caps at 6 cores, so 8 is not offered; an old saved 8 falls back to 6.
+  const [cores, setCores] = useState(() => { try { const v = localStorage.getItem("promo.emuCores") || "6"; return v === "4" || v === "6" ? v : "6"; } catch { return "6"; } });
+  const pickCores = (v: string) => { setCores(v); try { localStorage.setItem("promo.emuCores", v); } catch { /* private mode */ } };
   return (
-    <Drawer title="Emulators" onClose={() => openPanel(null)} width={460}
-      right={<Button size="sm" variant="primary" onClick={() => bootEmulator(+cores)}>{Icon.plus} Start one</Button>}>
-      <p className="mb-4 text-[12.5px] leading-relaxed text-mute">
-        Takes are recorded on Android emulators, picture and sound together. Each one runs the real app; several can record in parallel.
-        A new emulator needs the app once (<em>Prepare</em>): it installs it and lets it download the recitation timings.
-        Record one take at a time for the smoothest ink; parallel captures share the host's CPU and GPU.
-      </p>
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel2 p-2.5">
-        <span className="text-mute">New emulators get</span>
-        <div className="w-28"><Select value={cores} options={[["4", "4 cores"], ["6", "6 cores"], ["8", "8 cores"]]} onChange={setCores} /></div>
-        <span className="text-[11.5px] text-faint">6 recommended for a single capture</span>
+    <Drawer title="Emulators" onClose={() => openPanel(null)} width={460}>
+      <div className="mb-4 rounded-lg border border-line bg-panel2 p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-mute">New emulator</span>
+          <div className="w-28"><Select value={cores} options={[["4", "4 cores"], ["6", "6 cores"]]} onChange={pickCores} /></div>
+          <div className="flex-1" />
+          <Button size="sm" variant="primary" onClick={() => bootEmulator(+cores)}>{Icon.plus} Start</Button>
+        </div>
+        <p className="mt-1.5 text-[11.5px] text-faint">6 recommended for a single capture</p>
       </div>
-      {!meta?.apk_exists && (
-        <p className="mb-4 rounded border border-gold/40 bg-gold/10 p-2.5 text-[12px] text-gold">No release APK at {meta?.apk}. Build one (<code>./gradlew assembleRelease</code>) before preparing an emulator.</p>
-      )}
-      {booting.map((j) => <JobRow key={j.id} job={j} />)}
+      <ApkCard />
+      {/* A boot shows here only until adb sees it — then its row carries the progress. */}
+      {booting.filter((j) => !emus.some((e) => e.serial === j.serial)).map((j) => <JobRow key={j.id} job={j} />)}
       {emusLoaded && !emus.length && !booting.length && (
         <div className="rounded-lg border border-dashed border-line2 p-6 text-center text-mute">
-          No emulator is running.<br />
-          <Button className="mt-3" variant="primary" onClick={() => bootEmulator(+cores)}>{Icon.plus} Start an emulator</Button>
+          No emulator is running.
         </div>
       )}
       <div className="space-y-3">
         {emus.map((e) => {
           const st = statusOf(e);
+          const apk = meta?.apk_info;
+          const current = !!e.app_commit && !!apk?.exists && !!apk.commit && e.app_commit === apk.commit;
           return (
             <div key={e.serial} className="flex gap-3 rounded-lg border border-line bg-panel2 p-3">
               {e.booted ? <LiveScreen serial={e.serial} width={70} every={e.job ? 1000 : 2500} /> : <div className="h-[155px] w-[70px] rounded-md border border-line bg-black" />}
@@ -86,11 +145,13 @@ export function EmulatorsPanel() {
                   <span className="rounded bg-raised px-1.5 text-[10.5px] text-mute">{e.kind === "pool" ? "test pool" : "capture"}</span>
                 </div>
                 <p className="mt-0.5 text-[11.5px] text-faint">{[e.cores && `${e.cores} cores`, e.size].filter(Boolean).join(" · ")}{e.kind === "pool" && " · fewer cores: ~44 fps takes"}</p>
-                <p className="mt-2 flex items-start gap-1.5 text-[12.5px]"><span className="mt-1"><Dot tone={st.tone} /></span><span className={`min-w-0 ${st.tone === "orange" ? "text-ink" : "text-mute"}`}>{st.text}</span></p>
+                <p className="mt-2 flex items-start gap-1.5 text-[12.5px] leading-5"><span className="mt-1.5"><Dot tone={st.tone} /></span><span className={`min-w-0 ${st.tone === "orange" ? "text-ink" : "text-mute"}`}>{st.text}</span></p>
+                {e.kind === "capture" && e.app && <BuildLine emu={e} />}
                 {e.job && <div className="mt-2"><Progress value={e.job.progress} indeterminate={e.job.state === "queued"} /></div>}
                 {e.kind === "capture" && <div className="mt-3 flex flex-wrap gap-1.5">
                   {e.booted && !e.app && !e.job && <Button size="sm" variant="primary" disabled={!meta?.apk_exists} onClick={() => prepareEmulator(e.serial)}>Prepare app</Button>}
-                  {e.booted && e.app && !e.job && <Button size="sm" variant="ghost" onClick={() => prepareEmulator(e.serial)} title="Reinstall the current APK">Update app</Button>}
+                  {e.booted && e.app && !e.job && <Button size="sm" variant={current ? "ghost" : "primary"} onClick={() => prepareEmulator(e.serial)}
+                    title={apk?.exists && apk.version ? `Install v${apk.version}${apk.commit ? ` @${apk.commit}` : ""}` : "Reinstall the current APK"}>Update app</Button>}
                   {e.job && <Button size="sm" variant="ghost" onClick={() => cancelJob(e.job!.id)}>Cancel {e.job.title.toLowerCase()}</Button>}
                   {!e.job && <Button size="sm" variant="ghost" onClick={() => { if (confirm(`Stop ${e.serial}?`)) stopEmulator(e.serial); }}>Stop</Button>}
                 </div>}
@@ -158,6 +219,7 @@ const SHORTCUTS: [string, string][] = [
   [", / .", "Nudge selected keys a frame (Shift: ten)"], ["Ctrl A · C · V", "Select all keys · copy · paste at the playhead"],
   ["Ctrl Z · Ctrl Shift Z", "Undo · redo"], ["Ctrl S", "Save now"], ["Ctrl E", "Export"], ["Ctrl B · Ctrl .", "Hide / show the videos · the inspector"],
   ["Drag · scroll the picture", "Pan · zoom the camera"], ["Shift-scroll the picture", "Rotate"], ["Alt-drag · Alt-scroll", "Move · scale the phone"],
+  ["Shift while Alt-dragging", "Snap the phone to the frame's centre lines"],
   ["Alt while dragging a key", "No snapping"], ["Double-click a lane", "Add a key there"], ["Right-click", "Ease, copy, split, delete"],
   ["Ctrl-scroll the timeline", "Zoom around the pointer"], ["Drag a divider", "Resize panes (double-click: reset)"],
 ];
@@ -167,7 +229,7 @@ export function HelpPanel() {
       <dl className="shortcuts grid grid-cols-[minmax(0,180px)_minmax(0,1fr)] gap-x-3 gap-y-2">
         {SHORTCUTS.map(([k, v]) => <div key={k} className="contents"><dt><Kbd>{k}</Kbd></dt><dd className="text-mute">{v}</dd></div>)}
       </dl>
-      <p className="mt-5 text-[12px] leading-relaxed text-faint">Keys stay in video time when you cut the recording. A key's ease shapes the move into it. Edits save as you go; every one can be undone.</p>
+      <p className="mt-5 text-[12px] leading-relaxed text-faint">Deleting a clip closes the gap: later keys move back with it and keys inside it go. Splitting and trimming leave keys where they are. A key's ease shapes the move into it. Edits save as you go; every one can be undone.</p>
     </Drawer>
   );
 }

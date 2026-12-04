@@ -10,9 +10,8 @@ engines with Vitest parity, WASM SQLite over a web core derived from the
 committed `quran.db`, lazy per-reciter timing corpora,
 paper-stack UI (Bookmarks / Home / Reader / Settings), cold-start entrance cover (closed
 mushaf + isti'adha text fade-in), directional ink wash, focus follow, bookmarks, root
-viewer, and a PWA shell. Production build is published to GitHub Pages at
-[`/app/`](https://sguergachi.github.io/Beautiful-Quran/app/)
-(as an immutable Pages artifact built by CI from `master`). See
+viewer, and a PWA shell. The web reader is not deployed while the app is in closed beta on Google Play
+(the product page is a coming-soon page served by Cloudflare). See
 `web/README.md` for run instructions. The sections
 below remain the design record and quality bar.
 
@@ -105,7 +104,7 @@ a browser. Controllers and renderers are the only DOM-touching layers.
 | Virtualization | Custom or `@tanstack/react-virtual` | Surah lists + ayah lists must virtualize |
 | Fonts | Bundle Hafs + EB Garamond + Cormorant from `app/src/main/res/font/` | No Google Fonts dependency for scripture |
 | Tests | Vitest for engines; Playwright smoke for reader | Engines = JVM parity; UI = few critical paths |
-| Hosting | Static GitHub Pages + narrow timing facade | PWA shell/DB/audio remain offline; facade URL is a build-time public variable |
+| Hosting | Not deployed (closed beta); previously static GitHub Pages + narrow timing facade | PWA shell/DB/audio remain offline; facade URL is a build-time public variable |
 
 **Rejected for v1:** Next.js/SSR (no SEO need for a reader PWA), Room-like
 ORMs, a custom glyph text engine, QCF V2 page fonts (103 MB split archives —
@@ -187,12 +186,13 @@ playback does not resume the chapter-opening clip left by `openSurah` /
 `loadSurah`. Continue Listening (`settings.lastSurah` / `lastAyah`) only
 updates when a verse is actually recited — not on open, scroll, or rail jump.
 
-**Continue reading** keeps a separate `lastReadSurah` / `lastReadAyah` at the
-settled scroll verse or Mushaf leaf. It never seeks audio. Chapters shows one
-green-ribbon continue pill: the last-heard place, matching Android, with the
-reading place as its fallback before any listening. A Mushaf turn reports
-its settled verse to in-chapter search; the loaded listening
-chapter stays identified on the transport when it differs from the paper.
+There is no separate Continue Reading place, matching Android: the settled
+scroll verse or Mushaf leaf is kept only for the session (the verse link and
+the return page) and never persisted. Chapters shows its one green-ribbon
+Continue pill only for the last-heard place, and shows none before any
+listening. A Mushaf turn reports its settled verse to in-chapter search; the
+loaded listening chapter stays identified on the transport when it differs
+from the paper.
 An explicitly opened verse is kept when it is on either facing leaf, so a link
 to 2:255 remains 2:255 rather than becoming the first verse on that printed page.
 Scroll likewise keeps an explicit opening, search or rail/keyboard target until
@@ -298,10 +298,11 @@ Renderers consume these; they do not re-derive curves.
 
 - `localStorage` (or IndexedDB) for settings and bookmarks — never write into
   `quran.db`.
-- **Ribbon tip on hover (web).** Unlike Android’s always-visible faint tip, the
-  web idle swallowtail is hidden until the verse is hovered (or the ribbon is
-  keyboard-focused). Click the tip to unfurl and bookmark. Saved verses still
-  show the full ribbon at rest.
+- **Ribbon tip (web).** On touch screens and windows narrower than 720px the
+  idle swallowtail is always drawn at 0.4 alpha, as on Android. On wide
+  windows with a hovering pointer it stays hidden until the verse is hovered
+  (or the ribbon is keyboard-focused). Click the tip to unfurl and bookmark.
+  Saved verses always show the full ribbon at rest.
 - A saved verse also uses that same ribbon component on Chapters. It is part of
   the scrollable chapter document, running from Search to the final chapter
   entry; a newly added mark replays its unfurl when Chapters returns. Tapping
@@ -453,9 +454,9 @@ sets the same sizes on the same widths. Masthead 34/40, chapter rows
 48 px icon targets around 24 px glyphs, transport 48 / 56 / 48 with a 34 px
 play glyph, chapter opening as `سُورَةُ name` (32 px) · transliteration ·
 meaning · `Chapter N · Place · N ayahs`. Settings keeps Android's order:
-favorite reciters, All reciters, then Customize. Favorites persist separately
+the favorite reciters, a "Show all N reciters" link, then Customize. Favorites persist separately
 from the selected voice and migrate existing installs to Android's original
-seven. All reciters shows the same 13 performances from the shared database,
+seven. The Reciters leaf shows the same 13 performances from the shared database,
 sorted by name, with Mujawwad / Muallim subtitles and independent star targets.
 Choosing a voice switches its exact audio and timing corpus; starring only
 changes which voices appear on Settings. Empty favorites have an inline prompt.
@@ -1016,10 +1017,9 @@ the design docs — not shared UI code.
 
 - `.github/workflows/web.yml`: `npm ci` + Vitest + `npm run build` on every
   push/PR that touches `web/`.
-- On `master` only: after tests pass, stage the marketing site from `docs/`,
-  run `npm run build:pages` into `_site/app`, and deploy `_site` through the
-  GitHub Pages artifact actions. Generated reader files never enter Git
-  history and concurrent master builds are serialized by workflow concurrency.
+- No deploy: the reader is withheld until it is ready. The `site` job stages the
+  product page with `scripts/stage_site.mjs` and fails if it links to `app/`.
+  Cloudflare's Git integration (not Actions) deploys it with the Worker.
 - Android `assembleRelease` stays in `build.yml` — web failures do not block it.
 
 ## 13. Quality gates (definition of done)

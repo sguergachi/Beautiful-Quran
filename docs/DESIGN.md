@@ -394,11 +394,11 @@ follow the comb. In the comb it is the chapter, by number then name on one
 line, joined by the same middle dot the trough uses — a reader crossing the
 book at this speed is counting chapters, and the number is the thing they are
 counting. The
-second line is the leaf that chapter opens on, `pg.` and its folio, in the
+second line is the leaf that chapter opens on, `p.` and its folio, in the
 lighter ink everything subordinate takes. No verse appears there: one turning
 over by hundreds between frames is noise, and worse, it invites the reader to
 aim with it. In the trough the leaf itself is the target, so the label names it
-the way the leaf names itself — the chapter, then `pg.` and its folio — and
+the way the leaf names itself — the chapter, then `p.` and its folio — and
 gives the verses standing on it a second line of their own, in that same
 lighter ink. The chapter stays at the front of that, because a folio alone
 would leave the reader with nothing to check it against.
@@ -461,8 +461,17 @@ offset made it appear halfway through a swipe and vanish again, which reads as
 a glitch rather than as the shape of a book.)
 
 Pages 1–2 (al-Fātiḥah and the opening of al-Baqarah) sit in the middle of
-the well as a framed medallion; a full Madinah page fills it, and any other
-short leaf still hangs from the head. A swipe turns the whole leaf (running head, text, folio) the way
+the well as the print's medallion: seven rows in a circle (al-Fātiḥah's seven
+lines; al-Baqarah's basmalah and six) under the title band. Each line is set
+exactly as a full line of the book is — the same letter width and word
+spacing — and stands as wide as that makes it, so the print's short and long
+lines draw the circle rather than being stretched or squeezed into one. Every row, the band's included, stands on one pitch, the
+circle's diameter over its rows, set a tenth tighter than round — one
+15.5 em circle for the facing pair, so both pages share it, a little airier
+than a full page's leading. The circle, not the band above it, sits in the
+middle of the well. All of it follows the one type size, so the shape is the
+same on every screen. A full Madinah page fills the well, and any other short
+leaf still hangs from the head. A swipe turns the whole leaf (running head, text, folio) the way
 iBooks turns a page. Transport is a quiet line of ink on the paper *under* the
 page. Reciting hides the status bar, as the scroll layout does; the leaf
 reserves its top inset from `statusBarsIgnoringVisibility`, so the page holds
@@ -497,7 +506,12 @@ Hard rules:
 - **Edges dissolve.** Scrolling content fades out at the top and bottom of
   every sheet — ink fading off the page, not content clipped by a boundary.
 - **Taps have no ripple.** Touch feedback is the content's own motion
-  (a word lighting, a page turning), never Material ink splash.
+  (a word lighting, a page turning), never Material ink splash. Tap through
+  `quietClickable`; an icon or short text control is a `QuietButton` (Material
+  `IconButton` geometry and semantics, no ripple), never `IconButton` /
+  `TextButton`. `BeautifulQuranTheme` also provides a null
+  `LocalRippleConfiguration`, so a Material component that slips through
+  stays quiet.
 
 ### Contextual teaching
 
@@ -535,7 +549,9 @@ and ruby ribbon remain present beneath the translucent veil. Low-amplitude,
 domain-warped pigment pooling, fibre absorption, and paper tooth continue from
 the body through the transition, becoming most legible in the translucent wash,
 with no visible slices, bands, scallops, or drawn contour. The ribbon remains
-fully exposed on its own side. Parchment type settles partly into that feather: “Add a note —
+fully exposed on its own side. The target-facing reservoir has sloping
+shoulders and a more pointed apex, while the diffusion veil stays soft.
+Parchment type settles partly into that feather: “Add a note —
 Press and hold this ribbon,” while a compact area preserved from the spill
 uses the reader theme's own paper color as its dismissal button at the
 thumb-reachable bottom of the teaching side. An independent soft pigment
@@ -832,10 +848,13 @@ and mushaf secondary controls to 5 %. Enabled repeat (one verse, chapter, or
 range) and speed other than 1× stay fully lit and tappable alongside
 play/pause and rewind/forward. Pause, and the chrome breathes back. Non-active
 Scroll verses, their secondary text and verse marks recess to upcoming ink
-over the same 520 ms and easing as the controls: any verse showing full ink —
-the page at rest when play begins, or the verse giving up the lyric line —
-eases back under its paper cover on that clock, while a verse that has only ever
-waited, or mounts during playback, keeps the Upcoming floor from its first frame.
+over the same 520 ms and easing as the controls: the page at rest when play
+begins eases back under its paper cover on that clock, while a verse that has
+only ever waited, or mounts during playback, keeps the Upcoming floor from its
+first frame. The verse giving up the lyric line, already recited, fades back
+more slowly, over 850 ms (`InkEngine.INK_DEPARTURE_MS`): the same pace as
+read ink dissolving on a rewind, since it is the same effect, so the finished
+verse lingers as the next begins.
 Mushaf keeps earlier verses inked on the current page as the wash advances, in
 both Arabic and English.
 
@@ -869,7 +888,11 @@ the left edge opposite the session Close, keeping the full message clear of
 both controls. It stays on one line, set in semibold type with
 the same ink strength as its × (**Dismiss playback error**); Android sizes the
 type down slightly on narrow screens rather than abbreviating the explanation.
-The notice stays until playback recovers or the × is tapped. Dismissal
+On Android, a notice appears only when a play attempt fails, including while
+buffering before audio starts. Failures from a paused, loaded stream stay in
+the log, so returning to an idle app does not reveal a new playback warning.
+Pausing, stopping, loading another queue, or recovering playback clears the
+notice; otherwise it stays until the × is tapped. Dismissal
 restores the normal band without changing playback or the selected verse;
 the notice never adds a row or opens reciter settings.
 
@@ -879,22 +902,57 @@ Two themes, both "paper":
 
 - **Paper**: warm sepia off-white `#FAF3E8`, ink `#1C1B18`,
   deep green `#0E5C4A` as the single interactive and current-place accent,
-  muted gold `#B8901C` reserved for Quranic ornament (ayah marks, surah
-  numbers, the ۞).
-- **Nightfall**: near-black charcoal `#0A0B0C`, parchment ink `#E8E2D5`,
-  soft green `#7FB8A4`, warmer gold `#D9B44A`, deep repeat orange `#E06A18`.
-  Nightfall and Royal Green share a **fresh-ink glint** `#F8E9BE`: a newly
-  read word's ink lands white-gold — riding the same letter sweep, never a
-  separate motion — and dries back to parchment over 1 s. A glyph-shaped halo
-  makes it feel lit from within at the peak, then recedes with the tint. It is
-  not a spotlight: no radial field, background glow, box shadow, or clipped
-  word rectangle. See [GLIMMER.md](GLIMMER.md).
-- **Royal green**: deep green `#062C24`, parchment ink `#E8E2D5`,
-  soft green `#7FB8A4`, warmer gold `#D9B44A`, same deep repeat orange and
-  fresh-ink glint as Nightfall.
+  muted gold `#A8831D` reserved for Quranic ornament (ayah marks, surah
+  numbers, the ۞), terracotta repeat `#C25F3B`.
+- **Nightfall**: warm near-black charcoal `#0C0B09`, parchment ink `#F3ECDF`,
+  soft green `#88C0AC`, warmer gold `#CAA547`, deep repeat orange `#FF8948`.
+  Nightfall and Royal Green each carry a **fresh-ink glint** — white gold
+  `#FFF0C7` on Nightfall, `#FFF4D5` on Royal Green (less gold: its lighter
+  sheet leaves little room above the page's ink): a newly read word's ink
+  lands white-gold — riding the same letter sweep, never a separate motion —
+  and dries back to parchment over 1 s. A glyph-shaped halo makes it feel lit
+  from within at the peak, then recedes with the tint. It is not a spotlight:
+  no radial field, background glow, box shadow, or clipped word rectangle. The
+  developer labs show it in `GlintWhiteGold` (Nightfall's). See
+  [GLIMMER.md](GLIMMER.md).
+- **Royal green**: deep green `#062C24`, parchment ink `#F8F2E4`,
+  soft green `#8CC6B1`, warmer gold `#D0AA4D`, the same deep repeat orange
+  `#FF8948`.
+
+Every value lives in `ui/theme/Theme.kt`; the web mirrors them in
+`web/src/ui/theme/styles.css`, overlays included (the ink bleed is Royal Green,
+or Nightfall under Royal Green, with Royal Green's accents either way, as
+`contrastingOverlayColorScheme` / `contrastingOverlayAccents`).
+
+**Wide colour.** On a panel that composes Display P3 at 8 bits — where wide
+colour costs no memory or bandwidth (`ui/theme/WideGamut.kt`) — the window
+runs in wide-gamut mode (confirmed by `Window.isWideColorGamut`, re-checked on
+every configuration change; any sRGB panel, F16-preferring panel or failed
+request gets the exact sRGB accents) and the accents that are only ever drawn take a
+purer pigment: the rubies (Paper P3(0.668, 0.089, 0.180), Nightfall
+P3(0.965, 0.399, 0.436), Royal Green P3(0.966, 0.446, 0.472)) and Paper's
+deep gilt `goldDeep` P3(0.471, 0.358, 0.030). Everywhere else they keep their
+sRGB values exactly. Compose clips a Text's colour to sRGB, so accents that
+also colour words stay sRGB until it doesn't: Paper `gold` P3(0.655, 0.513,
+0.074), `goldInk` P3(0.615, 0.483, 0.055), and the dark sheets' repeat orange
+P3(0.976, 0.534, 0.263) are the values to take then. Every gradient passes its stops
+through `oneSpace(...)` (`ui/theme/OneSpace.kt`): Compose 1.13 hands each stop
+to the framework as a colour long in its own space, and the framework throws
+when they differ, so a P3 accent beside an sRGB partner (`goldBright`,
+`Color.Transparent`, a scheme colour) crashed every chapter open on a Pixel
+before it existed. `OneSpaceTest` fails any `Brush.*Gradient` that skips it.
+A colour handed to a
+shader or a framework paint goes through `setManagedColorUniform` /
+`setManagedColor` (`ManagedColor.kt`), which keep its colour space; sRGB
+values reach them bit-for-bit as before. Not wide, on purpose: an HDR glint,
+a brighter dark gold, a more vivid green or green wash, tinted paper.
 
 Gold never marks interaction; green never decorates. Green may identify the
-reader's current place because that mark is wayfinding, not ornament.
+reader's current place because that mark is wayfinding, not ornament. The
+one exception to the first rule is the shamsa drawn while holding a verse's
+`﴿N﴾` to gather it: it is that ayah mark's own illumination, so it is gilded
+— deep gold warming to gold on cream, gold kindling to bright gold at night
+(see [VERSE_ACTIONS.md](VERSE_ACTIONS.md)).
 
 **Settings is its own stock of paper.** Settings and the pages behind it
 (Customize, Reciters, Downloads) sit one step off the reading paper — deeper
@@ -905,7 +963,7 @@ the swipe for wayfinding. The ink ladder is solved again for that stock
 (`SettingsPaper` in `Theme.kt`, `.sheet[data-name='settings']` on web), since
 a rung is a weight against the sheet it sits on; `ColorSystemTest` holds both.
 
-**Ruby** `#B3122F` (paper) / `#D64358` (nightfall + royal green) is the one
+**Ruby** `#B3122F` (paper) / `#FF6672` (nightfall) / `#FF727B` (royal green) is the one
 deliberate third hue, and it belongs to saved-verse ink: the
 [bookmark ribbon](#bookmark-ribbon) and recolored bars on the ayah selector
 rail that show where marks fall in the chapter. It is walled off from gold
@@ -961,7 +1019,7 @@ not the app's.
 - **Developer comparison**: Settings → Developer can switch to the previous
   EB Garamond / Cormorant / system-sans profile and its original type sizes
   and leading. The English leaf measures and paginates against the selected
-    book face, using whole-word justification and full-column bismillah fit.
+  book face, using whole-word justification and full-column bismillah fit.
   Each selected book face uses one font size across all English leaves;
   long verses continue onto the next leaf instead of shrinking the type.
   Customize previews and share images follow the selected profile too.
@@ -1024,12 +1082,32 @@ not the app's.
   scripture, translation, names, facts, captions — stays serif. Do not "fix"
   the sans slots back to the serif.
   Settings rows and the Download manager share one scale: **17 / 26**
-  bodyLarge for names, **12 / 16** labelSmall for facts and every verb
+  bodyLarge in **Medium** for names (#897 — regular read too light as a list title), **12 / 16** labelSmall for facts and every verb
   (Download, Resume, Pause, Delete, Keep). Reciter verbs sit 16 dp
   after the facts. Chapter verbs trail in a reserved slot; Pause flips
   in place to Resume (right edge), Delete to its left. Fetch verbs are green;
   settle and delete are quiet ink. Never size a destructive verb up
   to the name.
+  Section labels (Settings, Customize, Download manager) are tracked caps in
+  `labelMedium` (13 / 17 — one step above the 12 / 16 facts they head),
+  SemiBold, on the `secondary` ink rung, so they scan at a glance (#897); they
+  stay below row names and never reach scripture weight. Every label sits 10 dp
+  above its first row (`Section`: 32 dp above, 10 dp below). Facts under a row
+  name — Reciters, Customize, Download manager, Acknowledgements — are one rung
+  (`muted`), and the footer version is a fact too (`labelSmall`). A leaf's
+  opening sentence under its title (`LeafIntro`) is read, so it takes
+  `bodyMedium` 15 / 22 in `muted`, never a 12 sp caption, and sits 2 dp under
+  the title (the title's 34 sp leading already carries the air). On the Reciters
+  leaf every voice names its style (Murattal, Mujawwad, Muallim) on a second
+  line, 12 / 16 `muted`, so all rows share one height (58 dp; the star's 48 dp
+  target overhangs the text block). Never inline after the name. Settings'
+  favourites show no style and stay one line (42 dp).
+  Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
+  citations (`bodyMedium` 15 / 22 `muted`). Download manager: reciter names are
+  row names too; its storage line sits under the title like a leaf intro
+  (`bodyMedium` with lining figures); every fact line holds its verb's 44 dp
+  target without adding height, so name and fact sit tight and every reciter
+  block is the same height, verb or not.
 - **Product stage** (`Alpha`): the same letterspaced labelSmall whisper as a
   settings section label, sitting next to the product name on the home
   masthead and the settings colophon. Never a chip, pill, or badge with a
@@ -1291,7 +1369,8 @@ image, so it is crisp at any density and nearly free to render.
   steady. In battery saver or with animations off — both followed live — the
   gilding rests level; with no accelerometer at all the cover keeps its idle
   sweep. The gilding no longer brightens with page scroll. Verse-number marks
-  (`gilded()`) are still a fixed vertical gradient.
+  (`gilded()`) carry the same three stops (deep → bright → deep) on a fixed
+  vertical axis.
 - **Embossing.** Ornament is pressed into the paper: each figure is drawn
   with a dark copy nudged to the lower-right and a light copy to the
   upper-left beneath its face — relief under a top-left light, subtle enough
@@ -1389,7 +1468,10 @@ three moments:
 2. **The isti'adha.** After a brief hold, **أعوذ بالله من الشيطان الرجيم**
    fades in as text — Arabic letter-washed onto the cover, English italic
    beneath — a quiet pause before reading begins. No audio: the du'a is
-   written, not recited.
+   written, not recited. The du'a holds one line: the frame is sized
+   around it, so on Android the cover's type follows a large system text
+   size only until the du'a fills the text measure (`coverFontScale`),
+   and is held there rather than broken over the frieze on a narrow phone.
 3. **The opening.** After the du'a settles, the board swings open on its
    **left** hinge — the free edge comes **toward the reader** (out of the
    screen, facing them — not into the page) and travels right→left — slower
@@ -1430,7 +1512,7 @@ weight.
 ## Motion
 
 - Everything ≤ 400 ms except the deliberate slow moves: chrome recede
-  (520 ms), chapter-opening travel (480 ms), verse ink recess (520 ms), ayah dim (600 ms), and the
+  (520 ms), chapter-opening travel (480 ms), verse ink recess (520 ms; 850 ms for the verse just recited), ayah dim (600 ms), and the
   hand-initiated ayah-jump scroll
   (≈280 ms nearby → a full **1000 ms** for a ~200-verse jump — a fast
   decelerating rush across a distance-scaled stretch of verses, truncated
@@ -1550,8 +1632,42 @@ marks obey the same chrome rules: they fade with the rest of the chrome and
 vanish entirely while reciting.
 
 The wheel also carries mushaf wayfinding in the faintest ink: where a new page
-opens, a tiny diamond and the page number trail the tick's ayah number, fading
-with focus and edge distance like every other mark on the rail.
+opens, a tiny "p. N" label trails the tick's ayah number, fading
+with focus and edge distance like every other mark on the rail. A verse that
+carries more than one annotation reads them in a fixed order, by how often the
+reader needs them: the page ("p. N") first, then the rubʿ al-ḥizb sign (۞),
+then the juzʾ ("Juz N"), then the prostration sign (۩, the fifteen sajda
+verses). The signs are the real glyphs, set in the bundled Hafs face rather
+than drawn as lookalikes; the mushaf has no sign for a juzʾ, only the running
+head's name, so the rail says it in words. The juzʾ is a different kind of mark from the page, so it is
+set differently — letterspaced capitals ("JUZ 2") against the page's upright
+lowercase ("p. 22"). The ۞ sits between them where a verse has one; where none
+does (nine juzʾ open on a surah's first verse, which carries no ۞) a middle dot
+holds the ۞'s place, so "p. 262 · JUZ 14" keeps the same rhythm and the two
+figures never touch. They trail the verse
+number as one phrase — each mark the same 6dp from the one before it, and the
+first a wider 13dp off the verse number, which is the figure the rest annotate,
+all measured from the ink so no glyph's own side space
+makes one gap look wider, and closer than the rows are apart so a mark cannot
+group with a neighbouring verse — in the same faint ink. Every one of these marks, including the page label, brightens with focus as
+the verse number does — always at about four-fifths of the number's own ink, so
+the aside is never louder than the figure — and turns gold on the selected
+verse. The verse numbers themselves thicken toward the finger (medium far out,
+semibold a few rows away, bold at the focus), and the ۞ and ۩ signs are centred
+on the row by their ink so they sit at the words' x-height. While the wheel is open the page under its labels fades to
+clean paper — the theme's own paper, never a dark scrim — so the small ticks,
+numbers and annotations read on paper rather than across the Arabic strokes
+they reach over. It holds solid about 125dp in, across the longest label, then
+feathers away on a short smoothstep to nothing by 170dp, so no edge shows and
+the strip is only as wide as the labels need. The rest of the page stays
+fully inked: scrubbing the rail is not recitation, and nothing else on the
+sheet recedes for it — only playback or a tapped word fades ink.
+The fade is read only at draw. A tap anywhere off the wheel — the page,
+the top bar or the player bar, the pinned one included — closes it, and so
+does Back, before it would leave the reader. A surah
+with fewer verses than the rail has height keeps its ladder of ticks centred
+on the rail; the focal point travels along it rather than the ladder sliding
+to the top or bottom.
 
 - **Unified with the verse.** The ribbon is composed inside `AyahBlock`, so its
   height *is* the block's height (Arabic, gloss, and translation together). It
@@ -1561,8 +1677,8 @@ with focus and edge distance like every other mark on the rail.
   idle verse shows only the short, opaque playback-ink outlined swallowtail
   **tip** beside the first line — the same monochrome ink as the play button,
   but empty so
-  ruby fill remains exclusive to saved verses. (On web, that tip stays hidden until the verse is hovered,
-  then click to unfurl.) Bookmark it and that tip grows nearly the **full
+  ruby fill remains exclusive to saved verses. (On wide web windows with a hovering pointer, that tip stays hidden until
+  the verse is hovered, then click to unfurl; touch and phone widths match Android.) Bookmark it and that tip grows nearly the **full
   vertical length** of the block at full ink, stopping **48 dp** above the next
   verse's tip so consecutive ribbons never touch.
 - **Marking is where you tap.** A tap on the verse's ribbon margin marks (or
@@ -1749,7 +1865,13 @@ in the list keeps their place. Stored as `Settings.pinnedSurahIds`. The web
 mirrors it (`docs/WEB.md` §6.3) in the same Continue green, `--green-wash`.
 
 Press-and-hold is taught by a contextual guide (`PinChapterTip`, behind the
-developer guide gate like every lesson). It never opens during a scroll,
+developer guide gate like every lesson). It is offered only after manually
+scrolling down to chapter 80 or later, opening it, reading across chapters
+80–114 for more than three foreground minutes, and returning to Chapters.
+Moving within that range retains time; entering an earlier chapter resets it.
+The copy enters from the right
+toward the chapter's number column; **Got it** stays at the bottom right.
+It never opens during a scroll,
 and leaving Chapters by any route while it is up puts it away, so it can
 never hold the stack or Back from behind the reader. See
 [CONTEXTUAL_GUIDES.md](CONTEXTUAL_GUIDES.md).
@@ -1858,7 +1980,12 @@ Settings, **Reciters**, **Customize**, and **Download manager** are consecutive
 leaves in the physical paper stack. Their rows turn to the requested detail leaf, and
 the back chevron or a rightward swipe returns to main Settings while leaving
 that detail underneath for a forward swipe to reopen. Main Settings
-shows only favorite voices above the Reciters row; the Reciters leaf always
+shows only favorite voices, unselected ones on the `secondary` ink rung (live
+choices, never a disabled-looking fade), then a "Show all N reciters" link in
+Home search's "Show N more" voice (sans labelLarge) in quiet `muted` ink —
+green text would compete with the selected voice's nuqta — started in the
+names' column and followed directly by the page rows' chevron (not at the right
+edge, where it floated away from the words), that opens the Reciters leaf. The Reciters leaf always
 keeps the complete catalog accessible and uses a qalam nuqta for the selected
 voice plus quiet gold stars for favorites. The original seven voices begin as
 favorites when this preference does not exist, preserving the old main leaf;

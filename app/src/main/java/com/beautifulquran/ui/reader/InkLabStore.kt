@@ -44,6 +44,14 @@ class InkLabStore(context: Context) {
     }
 }
 
+
+/**
+ * The shipped ink tuning. Snapshot fields that mirror a [InkEngine.Tuning]
+ * parameter take their default from it, so the Lab's "reset" and an old saved
+ * snapshot missing a key can never drift from what the reader actually ships.
+ */
+private val TuningDefaults = InkEngine.Tuning()
+
 /**
  * Wire format for [InkLabStore]. Field defaults match [InkEngine.Tuning] and
  * highlight-sync shipped constants so incomplete JSON still loads cleanly.
@@ -51,64 +59,69 @@ class InkLabStore(context: Context) {
 @Serializable
 data class InkLabSnapshot(
     val schema: Int = SCHEMA,
-    val upcomingAlpha: Float = 0.2661f,
-    val inkFadeMs: Int = InkEngine.CHROME_RECEDE_MS,
-    val ayahMarkFadeMs: Int = InkEngine.CHROME_RECEDE_MS,
-    val recessMs: Int = InkEngine.CHROME_RECEDE_MS,
-    val minSweepMs: Int = 140,
-    val maxSweepMs: Int = 8_000,
-    val repeatSweepMs: Int = 450,
-    val repeatFadeOutMs: Int = 1_800,
-    val repeatInkAlpha: Float = 1f,
-    val glintFadeMs: Int = 1_000,
-    val glintTintAlpha: Float = 0.88f,
-    val glintGlowAlpha: Float = 0.4514f,
-    val glintGlowRadius: Float = 5f,
-    val glintBrightness: Float = 1f,
-    val glintBloomAlpha: Float = 0.75f,
-    val glintVeilAlpha: Float = 0.6f,
-    val glintVeilWarmth: Float = 0.5195f,
-    val tarjiLightRise: Float = 0.3f,
-    val tarjiLightFall: Float = 0.1101f,
-    val glintRestLight: Float = 0.8858f,
-    val tarjiLightSmoothMs: Float = 139f,
-    val tarjiGlowGain: Float = 8.6696f,
-    val washFeather: Float = 1.6f,
-    val sweepEaseX1: Float = 0.3f,
-    val sweepEaseY1: Float = 0.24f,
-    val sweepEaseX2: Float = 0.7f,
-    val sweepEaseY2: Float = 0.78f,
-    val tajweedPacing: Boolean = true,
-    val pacedFeather: Float = 1.1092f,
-    val holdMadd: Boolean = true,
-    val holdGhunnah: Boolean = true,
-    val holdWaqf: Boolean = true,
-    val holdConnect: Boolean = true,
-    val waslPrefixMs: Int = 120,
-    val waslHandoff: Float = TajweedPacing.DEFAULT_WASL_HANDOFF,
-    val cruiseCap: Float = 1.4185f,
-    val waqfShare: Float = 0.5932f,
-    val waqfLengthScale: Float = 1f,
-    val holdCreep: Float = 0.3f,
-    val glintResonance: Boolean = true,
-    val glintResonanceDepth: Float = InkEngine.GLINT_RESONANCE_DEPTH,
-    val glintResonanceMaxHz: Float = InkEngine.GLINT_RESONANCE_MAX_HZ,
-    val tarjiMinHz: Float = Tarji.MIN_TREMOLO_HZ,
-    val tarjiHoldMinMs: Float = Tarji.HOLD_MIN_MS.toFloat(),
-    val tarjiMinDepth: Float = Tarji.MIN_TREMOLO_DEPTH,
-    val tarjiMinPeriodicity: Float = Tarji.MIN_PERIODICITY,
-    val tarjiMinVolume: Float = Tarji.MIN_VOLUME,
-    val tarjiMinDrama: Float = Tarji.MIN_DRAMA,
-    val tarjiPitchDrift: Float = Tarji.MAX_PITCH_DRIFT,
-    val tarjiAttackMs: Float = Tarji.ATTACK_MS,
-    val tarjiReleaseMs: Float = Tarji.RELEASE_MS,
-    val tarjiEarDelayMs: Float = 0f,
-    val paperInk: Boolean = true,
-    val paperInkPooling: Float = 0.25f,
-    val paperInkReflection: Float = 0.5f,
-    val paperInkSoftness: Float = 0f,
-    val paperInkLeadFade: Float = 0.5f,
-    val paperInkFlowing: Boolean = false,
+    val upcomingAlpha: Float = TuningDefaults.upcomingAlpha,
+    val inkFadeMs: Int = TuningDefaults.inkFadeMs,
+    val ayahMarkFadeMs: Int = TuningDefaults.ayahMarkFadeMs,
+    val recessMs: Int = TuningDefaults.recessMs,
+    val minSweepMs: Int = TuningDefaults.minSweepMs,
+    val maxSweepMs: Int = TuningDefaults.maxSweepMs,
+    val tempoSweepLetters: Float = TuningDefaults.tempoSweepLetters,
+    val repeatSweepMs: Int = TuningDefaults.repeatSweepMs,
+    val repeatFadeOutMs: Int = TuningDefaults.repeatFadeOutMs,
+    val repeatInkAlpha: Float = TuningDefaults.repeatInkAlpha,
+    val glintFadeMs: Int = TuningDefaults.glintFadeMs,
+    val glintTintAlpha: Float = TuningDefaults.glintTintAlpha,
+    val glintGlowAlpha: Float = TuningDefaults.glintGlowAlpha,
+    val glintGlowRadius: Float = TuningDefaults.glintGlowRadius,
+    val glintBrightness: Float = TuningDefaults.glintBrightness,
+    val glintBloomAlpha: Float = TuningDefaults.glintBloomAlpha,
+    val glintVeilAlpha: Float = TuningDefaults.glintVeilAlpha,
+    val glintVeilWarmth: Float = TuningDefaults.glintVeilWarmth,
+    val tarjiLightRise: Float = TuningDefaults.tarjiLightRise,
+    val tarjiLightFall: Float = TuningDefaults.tarjiLightFall,
+    val glintRestLight: Float = TuningDefaults.glintRestLight,
+    val tarjiLightSmoothMs: Float = TuningDefaults.tarjiLightSmoothMs,
+    val tarjiGlowGain: Float = TuningDefaults.tarjiGlowGain,
+    val washFeather: Float = TuningDefaults.washFeather,
+    val sweepEaseX1: Float = TuningDefaults.sweepEaseX1,
+    val sweepEaseY1: Float = TuningDefaults.sweepEaseY1,
+    val sweepEaseX2: Float = TuningDefaults.sweepEaseX2,
+    val sweepEaseY2: Float = TuningDefaults.sweepEaseY2,
+    val tajweedPacing: Boolean = TuningDefaults.tajweedPacing,
+    val englishTajweedTempo: Float = TuningDefaults.englishTajweedTempo,
+    val englishSmoothMs: Float = TuningDefaults.englishSmoothMs,
+    val englishEaseMs: Float = TuningDefaults.englishEaseMs,
+    val englishLeadMs: Float = TuningDefaults.englishLeadMs,
+    val pacedFeather: Float = TuningDefaults.pacedFeather,
+    val holdMadd: Boolean = TuningDefaults.holdMadd,
+    val holdGhunnah: Boolean = TuningDefaults.holdGhunnah,
+    val holdWaqf: Boolean = TuningDefaults.holdWaqf,
+    val holdConnect: Boolean = TuningDefaults.holdConnect,
+    val waslPrefixMs: Int = TuningDefaults.waslPrefixMs,
+    val waslHandoff: Float = TuningDefaults.waslHandoff,
+    val cruiseCap: Float = TuningDefaults.cruiseCap,
+    val waqfShare: Float = TuningDefaults.waqfShare,
+    val waqfLengthScale: Float = TuningDefaults.waqfLengthScale,
+    val holdCreep: Float = TuningDefaults.holdCreep,
+    val glintResonance: Boolean = TuningDefaults.glintResonance,
+    val glintResonanceDepth: Float = TuningDefaults.glintResonanceDepth,
+    val glintResonanceMaxHz: Float = TuningDefaults.glintResonanceMaxHz,
+    val tarjiMinHz: Float = TuningDefaults.tarjiMinHz,
+    val tarjiHoldMinMs: Float = TuningDefaults.tarjiHoldMinMs,
+    val tarjiMinDepth: Float = TuningDefaults.tarjiMinDepth,
+    val tarjiMinPeriodicity: Float = TuningDefaults.tarjiMinPeriodicity,
+    val tarjiMinVolume: Float = TuningDefaults.tarjiMinVolume,
+    val tarjiMinDrama: Float = TuningDefaults.tarjiMinDrama,
+    val tarjiPitchDrift: Float = TuningDefaults.tarjiPitchDrift,
+    val tarjiAttackMs: Float = TuningDefaults.tarjiAttackMs,
+    val tarjiReleaseMs: Float = TuningDefaults.tarjiReleaseMs,
+    val tarjiEarDelayMs: Float = TuningDefaults.tarjiEarDelayMs,
+    val paperInk: Boolean = TuningDefaults.paperInk,
+    val paperInkPooling: Float = TuningDefaults.paperInkPooling,
+    val paperInkReflection: Float = TuningDefaults.paperInkReflection,
+    val paperInkLeadFade: Float = TuningDefaults.paperInkLeadFade,
+    val paperInkFlowing: Boolean = TuningDefaults.paperInkFlowing,
+    val paperInkFibreFringe: Boolean = TuningDefaults.paperInkFibreFringe,
     val guideBodyEdge: Float = 0.5f,
     val guideFeatherWidth: Float = 0.2819f,
     val guideFadeSoftness: Float = 1.3329f,
@@ -129,6 +142,7 @@ data class InkLabSnapshot(
         recessMs = recessMs,
         minSweepMs = minSweepMs,
         maxSweepMs = maxSweepMs,
+        tempoSweepLetters = tempoSweepLetters,
         repeatSweepMs = repeatSweepMs,
         repeatFadeOutMs = repeatFadeOutMs,
         repeatInkAlpha = repeatInkAlpha,
@@ -151,6 +165,10 @@ data class InkLabSnapshot(
         sweepEaseX2 = sweepEaseX2,
         sweepEaseY2 = sweepEaseY2,
         tajweedPacing = tajweedPacing,
+        englishTajweedTempo = englishTajweedTempo,
+        englishSmoothMs = englishSmoothMs,
+        englishEaseMs = englishEaseMs,
+        englishLeadMs = englishLeadMs,
         pacedFeather = pacedFeather,
         holdMadd = holdMadd,
         holdGhunnah = holdGhunnah,
@@ -181,9 +199,9 @@ data class InkLabSnapshot(
         paperInk = paperInk,
         paperInkPooling = paperInkPooling,
         paperInkReflection = paperInkReflection,
-        paperInkSoftness = paperInkSoftness,
         paperInkLeadFade = paperInkLeadFade,
         paperInkFlowing = paperInkFlowing,
+        paperInkFibreFringe = paperInkFibreFringe,
     )
 
     fun toContextualGuideTuning(): ContextualGuideTuning = ContextualGuideTuning(
@@ -205,8 +223,15 @@ data class InkLabSnapshot(
          * 4: retune that scroll lead to 100 ms, preserving the other knobs.
          * 5: give the repeat wash a slower 1.8 s release without resetting the camera.
          * 6: match old default verse fades to chrome; preserve custom fade auditions.
+         * 7: adopt 0.28 pooling for old stock profiles; retire the softness dial.
+         * 8: raise the old stock recording-drama threshold from 50% to 53%.
+         * 9: the fibre fringe ships on. Before this it was an off-by-default
+         *    experiment, so an old save's "off" is the old default, not a
+         *    choice; an "off" saved from 9 on is kept.
+         * 10: English smoothing ships at 140 ms with a 260 ms ease. A saved 100
+         *    is the old default, not a choice; any other value is kept.
          */
-        const val SCHEMA = 6
+        const val SCHEMA = 10
 
         private val json = Json {
             ignoreUnknownKeys = true
@@ -227,6 +252,7 @@ data class InkLabSnapshot(
             recessMs = tuning.recessMs,
             minSweepMs = tuning.minSweepMs,
             maxSweepMs = tuning.maxSweepMs,
+            tempoSweepLetters = tuning.tempoSweepLetters,
             repeatSweepMs = tuning.repeatSweepMs,
             repeatFadeOutMs = tuning.repeatFadeOutMs,
             repeatInkAlpha = tuning.repeatInkAlpha,
@@ -249,6 +275,10 @@ data class InkLabSnapshot(
             sweepEaseX2 = tuning.sweepEaseX2,
             sweepEaseY2 = tuning.sweepEaseY2,
             tajweedPacing = tuning.tajweedPacing,
+            englishTajweedTempo = tuning.englishTajweedTempo,
+            englishSmoothMs = tuning.englishSmoothMs,
+            englishEaseMs = tuning.englishEaseMs,
+            englishLeadMs = tuning.englishLeadMs,
             pacedFeather = tuning.pacedFeather,
             holdMadd = tuning.holdMadd,
             holdGhunnah = tuning.holdGhunnah,
@@ -270,16 +300,16 @@ data class InkLabSnapshot(
             tarjiMinVolume = tuning.tarjiMinVolume,
             tarjiMinDrama = tuning.tarjiMinDrama,
             tarjiPitchDrift = tuning.tarjiPitchDrift,
-        tarjiAttackMs = tuning.tarjiAttackMs,
-        tarjiReleaseMs = tuning.tarjiReleaseMs,
-        tarjiEarDelayMs = tuning.tarjiEarDelayMs,
-        paperInk = tuning.paperInk,
-        paperInkPooling = tuning.paperInkPooling,
-        paperInkReflection = tuning.paperInkReflection,
-        paperInkSoftness = tuning.paperInkSoftness,
-        paperInkLeadFade = tuning.paperInkLeadFade,
-        paperInkFlowing = tuning.paperInkFlowing,
-        guideBodyEdge = guide.bodyEdge,
+            tarjiAttackMs = tuning.tarjiAttackMs,
+            tarjiReleaseMs = tuning.tarjiReleaseMs,
+            tarjiEarDelayMs = tuning.tarjiEarDelayMs,
+            paperInk = tuning.paperInk,
+            paperInkPooling = tuning.paperInkPooling,
+            paperInkReflection = tuning.paperInkReflection,
+            paperInkLeadFade = tuning.paperInkLeadFade,
+            paperInkFlowing = tuning.paperInkFlowing,
+            paperInkFibreFringe = tuning.paperInkFibreFringe,
+            guideBodyEdge = guide.bodyEdge,
             guideFeatherWidth = guide.featherWidth,
             guideFadeSoftness = guide.fadeSoftness,
             guideBlurRadiusDp = guide.blurRadiusDp,
@@ -313,11 +343,25 @@ data class InkLabSnapshot(
                 val repeat = if (saved.schema >= 5) camera else camera.copy(
                     repeatFadeOutMs = shipped.repeatFadeOutMs,
                 )
-                if (saved.schema >= SCHEMA) repeat else repeat.copy(
-                    schema = SCHEMA,
+                val fades = if (saved.schema >= 6) repeat else repeat.copy(
                     inkFadeMs = repeat.inkFadeMs.takeUnless { it == 400 } ?: shipped.inkFadeMs,
                     ayahMarkFadeMs = repeat.ayahMarkFadeMs.takeUnless { it == 400 } ?: shipped.ayahMarkFadeMs,
                     recessMs = repeat.recessMs.takeUnless { it == 400 } ?: shipped.recessMs,
+                )
+                val pooling = if (saved.schema >= 7) fades else fades.copy(
+                    paperInkPooling = fades.paperInkPooling.takeUnless { it == 0.25f }
+                        ?: shipped.paperInkPooling,
+                )
+                val drama = if (saved.schema >= 8) pooling else pooling.copy(
+                    tarjiMinDrama = pooling.tarjiMinDrama.takeUnless { it == 0.5f }
+                        ?: shipped.tarjiMinDrama,
+                )
+                val fringe = if (saved.schema >= 9) drama else drama.copy(
+                    paperInkFibreFringe = shipped.paperInkFibreFringe,
+                )
+                if (saved.schema >= SCHEMA) fringe else fringe.copy(
+                    schema = SCHEMA,
+                    englishSmoothMs = fringe.englishSmoothMs.takeUnless { it == 100f } ?: shipped.englishSmoothMs,
                 )
             }
     }

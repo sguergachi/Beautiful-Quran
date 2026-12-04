@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.home
 
+import com.beautifulquran.ui.theme.fitOneLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -16,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +46,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +67,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -72,8 +79,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,6 +97,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -99,7 +110,7 @@ import kotlin.math.roundToInt
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import android.os.Build
+import android.os.SystemClock
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.input.key.type
@@ -121,8 +132,12 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.Animatable
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.res.stringResource
 import com.beautifulquran.R
 import com.beautifulquran.data.model.Surah
@@ -231,6 +246,9 @@ fun HomeScreen(
     coverSheetVisible: Boolean = true,
     /** A reader turn has committed, so its parked place should be revealed on return. */
     readerVisitActive: Boolean = false,
+    /** Actual chapter identity and unobscured, prepared reader visibility. */
+    readingChapterId: Int = 0,
+    readerReadingActive: Boolean = false,
     /** The returning chapter sheet is close enough to prepare its entering ribbon lane. */
     chapterRibbonReady: Boolean = true,
     /** Number of saved verses; zero removes the Home-page ribbon entirely. */
@@ -272,6 +290,27 @@ fun HomeScreen(
     var searchBounds by remember { mutableStateOf<Rect?>(null) }
     var searchPaneBounds by remember { mutableStateOf<Rect?>(null) }
     val listState = rememberLazyListState()
+    // The list is the app's home: a restart — after a crash as much as a cold
+    // launch — opens on the chapter that was last under the thumb, not the top.
+    LaunchedEffect(listState) {
+        val (index, offset) = viewModel.chapterListAnchor() ?: return@LaunchedEffect
+        if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+            return@LaunchedEffect
+        }
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+        listState.scrollToItem(index.coerceIn(0, listState.layoutInfo.totalItemsCount - 1), offset)
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            Triple(
+                listState.isScrollInProgress,
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+            )
+        }
+            .filterNot { (scrolling, _, _) -> scrolling }
+            .collect { (_, index, offset) -> viewModel.rememberChapterListAnchor(index, offset) }
+    }
     val searchPaneVisible = searchFocused && uiState.query.isEmpty()
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density).toFloat()
@@ -279,7 +318,10 @@ fun HomeScreen(
     val searchPaneBottomGap = 10.dp
     val searchPaneTopGapPx = with(density) { searchPaneTopGap.toPx() }
     val searchPaneBottomGapPx = with(density) { searchPaneBottomGap.toPx() }
-    val searchPaneHeight = with(density) {
+    // Read where the pane is measured, not here: the field's and the box's
+    // window bounds move with the sheet on every frame of a page turn, and
+    // read in composition they recomposed the whole of Chapters each time.
+    val searchPaneHeight: Density.() -> Dp = {
         val paneTop = searchBottom - boxTop + searchPaneTopGapPx
         val paneBottom = boxHeight - imeBottom - searchPaneBottomGapPx
         (paneBottom - paneTop).coerceAtLeast(0f).toDp()
@@ -585,23 +627,124 @@ fun HomeScreen(
 
     BackHandler(enabled = searchFocused) { focusManager.clearFocus() }
 
-    // The pinning lesson: offered once, on a settled sheet with nothing
-    // pinned yet, around the fully visible row of the chapter being read.
+    // Only a qualifying long read reached by hand-scrolling the chapter list
+    // can offer pinning. Visibility boundaries account for time without a ticker.
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val readingForPinTip = readerReadingActive && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    DisposableEffect(readingChapterId, readingForPinTip, chapterRibbonReady) {
+        viewModel.observePinTipVisit(readingChapterId, readingForPinTip, chapterRibbonReady, SystemClock.elapsedRealtime())
+        onDispose {
+            viewModel.pausePinTipReading(SystemClock.elapsedRealtime())
+        }
+    }
+    val titleScope = rememberCoroutineScope()
+    val pinTipChapter by viewModel.pinTipChapter.collectAsStateWithLifecycle()
+    val pinTipDiagnostic by viewModel.pinTipDiagnostic.collectAsStateWithLifecycle()
+    val diagnosticContext = LocalContext.current
+    LaunchedEffect(pinTipDiagnostic) {
+        pinTipDiagnostic?.let {
+            android.widget.Toast.makeText(diagnosticContext, it, android.widget.Toast.LENGTH_LONG).show()
+            viewModel.pinTipDiagnosticShown()
+        }
+    }
+    // The lesson points at the chapter that was read, wherever the reading
+    // place is: dwell in the reader never moves Continue (only listening does).
+    val pinTipRowKey = pinTipChapter?.let(::chapterKey)
+    // The row is placed from the list's own layout info, not captured from the
+    // row: the target can be any visible row, and a row cannot be asked to
+    // report once the guide is already up.
+    var pinListBounds by remember { mutableStateOf<Rect?>(null) }
+    fun pinTipRowRectNow(): Rect? {
+        val key = pinTipRowKey ?: return null
+        val bounds = pinListBounds ?: return null
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return null
+        return Rect(bounds.left, bounds.top + item.offset, bounds.right, bounds.top + item.offset + item.size)
+    }
+    val pinTipRowVisible by remember(pinTipRowKey) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            pinTipRowKey != null && info.visibleItemsInfo.firstOrNull { it.key == pinTipRowKey }?.let { item ->
+                item.offset >= info.viewportStartOffset &&
+                    item.offset + item.size <= info.viewportEndOffset
+            } == true
+        }
+    }
     var pinTipOpen by remember { mutableStateOf(false) }
     var pinTipRendered by remember { mutableStateOf(false) }
     fun closePinTip() {
         viewModel.dismissPinTip()
         pinTipOpen = false
     }
+    // One set of pinned ids and one pin handler for every place a chapter
+    // can be held: the rows and the Continue pill pin the same way.
+    val pinnedIds = remember(uiState.pinned) { uiState.pinned.mapTo(HashSet()) { it.id } }
+    // Pinning a chapter from the top of the sheet would grow the group above
+    // the viewport, out of sight (the list holds its place by key). Bring the
+    // group down into view instead; a reader deep in the list keeps their place.
+    var revealPinned by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.pinned.size) {
+        if (revealPinned) {
+            revealPinned = false
+            listState.animateScrollToItem(0)
+        }
+    }
+    // The chapter just pinned or unpinned travels to its new seat above the
+    // others, still wet, and dries off over the glide. Held here, not in the
+    // row: the row restarts in its new seat.
+    val reflowScope = rememberCoroutineScope()
+    var movedChapter by remember { mutableStateOf<Int?>(null) }
+    val movedWet = remember { Animatable(0f) }
+    val wetInk = MaterialTheme.colorScheme.primary.copy(alpha = WetInkAlpha)
+    fun toggleChapterPinned(id: Int) {
+        // The lesson completes on a real pin, not on the hold.
+        if (pinTipOpen && id !in pinnedIds) closePinTip()
+        revealPinned = id !in pinnedIds && !listState.canScrollBackward
+        movedChapter = id
+        reflowScope.launch {
+            movedWet.snapTo(1f)
+            movedWet.animateTo(0f, tween(HoldDryMs, easing = LinearOutSlowInEasing))
+            movedChapter = null
+        }
+        viewModel.togglePinned(id)
+    }
     // Layout facts read through derivedStateOf: the place row's bounds move
     // on every scroll frame and must not recompose the sheet (PERFORMANCE.md).
-    val placeRowMeasured by remember { derivedStateOf { continueRowRect != null } }
+    val placeRowMeasured by remember { derivedStateOf { pinListBounds != null } }
     val listScrolling by remember { derivedStateOf { listState.isScrollInProgress } }
     // Never during a scroll: it would open and be put away by that same
     // scroll, spent without being seen.
     val pinTipEligible = coverSheetVisible && chapterRibbonReady && !searchActive &&
-        uiState.pinned.isEmpty() && continueRowVisible && !docking && !undocking &&
+        pinTipChapter != null && uiState.pinned.isEmpty() && pinTipRowVisible &&
+        !docking && !undocking &&
         !transportOnScreen && placeRowMeasured && !listScrolling
+    // The chapter that earned the lesson may be nowhere near the list's last
+    // position (Continue and search open it from anywhere): bring its row into
+    // view, in the upper part of the screen, so the lesson has a row to point at.
+    // Not keyed on the row's visibility: it turns true as the scroll brings the row
+    // into view, which would cancel the scroll before it reaches its resting place.
+    LaunchedEffect(pinTipChapter, coverSheetVisible, chapterRibbonReady, searchActive) {
+        val chapter = pinTipChapter ?: return@LaunchedEffect
+        if (pinTipRowVisible || !coverSheetVisible || !chapterRibbonReady || searchActive) return@LaunchedEffect
+        if (uiState.pinned.isNotEmpty() || !viewModel.shouldShowPinTip()) return@LaunchedEffect
+        val index = uiState.surahs.indexOfFirst { it.id == chapter }
+        if (index < 0) return@LaunchedEffect
+        delay(500)
+        // The row's top lands about a quarter of the way down the list, in the
+        // upper part of the screen, where the vellum and its copy have room.
+        val inset = (listState.layoutInfo.viewportSize.height * 0.22f).toInt()
+        listState.animateScrollToItem(index, scrollOffset = -inset)
+    }
+    // Developer-only: a qualified visit that the Chapters sheet then refuses to show.
+    LaunchedEffect(pinTipChapter, pinTipEligible) {
+        if (pinTipChapter == null || pinTipEligible || !viewModel.shouldShowPinTip()) return@LaunchedEffect
+        delay(1500)
+        android.widget.Toast.makeText(
+            diagnosticContext,
+            "Pin guide qualified but blocked: pinned=${uiState.pinned.size} rowVisible=$pinTipRowVisible " +
+                "search=$searchActive transport=$transportOnScreen scrolling=$listScrolling",
+            android.widget.Toast.LENGTH_LONG,
+        ).show()
+    }
     LaunchedEffect(pinTipEligible) {
         if (!pinTipEligible) return@LaunchedEffect
         delay(600)
@@ -616,7 +759,7 @@ fun HomeScreen(
     // Leaving Chapters by any route (a row, the rosette, the ribbon, a swipe)
     // puts the lesson away, so it never holds the stack or Back from behind
     // the reader.
-    LaunchedEffect(coverSheetVisible) {
+    LaunchedEffect(coverSheetVisible, searchActive) {
         if (!coverSheetVisible && pinTipOpen) closePinTip()
     }
     LaunchedEffect(pinTipOpen, pinTipRendered) {
@@ -637,7 +780,12 @@ fun HomeScreen(
                     end = padding.calculateEndPadding(layoutDirection),
                 )
                 .fillMaxSize()
-                .pointerInput(searchFocused, searchPaneVisible, searchBounds, searchPaneBounds) {
+                // Keyed on the two gates only. The bounds are read inside the
+                // gesture, which always sees their latest value: as keys they
+                // were read here in composition, and a page turn moves them on
+                // every frame — Chapters and every visible row recomposed for
+                // each frame of every turn.
+                .pointerInput(searchFocused, searchPaneVisible) {
                     // Empty-query dials only: an outside tap dismisses without
                     // activating the list under the pane. Once a query is up,
                     // result rows must receive the gesture (they clear focus
@@ -687,7 +835,10 @@ fun HomeScreen(
                         enter = fadeIn(tween(180)) + expandVertically(tween(220)),
                         exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
                     ) {
-                        HomeHeader(onOpenSettings = onOpenSettings)
+                        HomeHeader(
+                            onOpenSettings = onOpenSettings,
+                            onTitleClick = { titleScope.launch { listState.animateScrollToItem(0) } },
+                        )
                     }
                     // The same breath stands in for the receded masthead so
                     // the bar keeps its spot over the list's first ink.
@@ -695,9 +846,8 @@ fun HomeScreen(
                         Spacer(Modifier.height(SearchBottomBreath))
                     }
                     PaperSearchField(
-                        value = uiState.query,
-                        onValueChange = viewModel::onQueryChange,
-                        placeholder = "Search concept, “exact phrase”, or 2:255",
+                        state = viewModel.queryField,
+                        placeholder = "Concept, “exact phrase”, or 2:255",
                         contentDescription = "Search",
                         onFocusChanged = { focused ->
                             searchFocused = focused
@@ -717,51 +867,141 @@ fun HomeScreen(
                 // same row; only the place ribbon follows [placeKey]. One set
                 // decides both the band and the list below it, so neither can
                 // keep a copy of the other's chapter.
-                val pinnedIds = uiState.pinned.mapTo(HashSet()) { it.id }
-                // Pinning a chapter from the top of the sheet would grow the
-                // group above the viewport, out of sight (the list holds its
-                // place by key). Bring the group down into view instead; a
-                // reader deep in the list keeps their place.
-                var revealPinned by remember { mutableStateOf(false) }
-                LaunchedEffect(uiState.pinned.size) {
-                    if (revealPinned) {
-                        revealPinned = false
-                        listState.animateScrollToItem(0)
-                    }
-                }
                 // The band is the head of the chapter list, not a second list;
                 // see [chapterRows].
                 val bandCount = if (showPinned) uiState.pinned.size else 0
-                // The chapter just pinned or unpinned travels to its new seat
-                // above the others, still wet, and dries off over the glide.
-                // Held here, not in the row: the row restarts in its new seat.
-                val reflowScope = rememberCoroutineScope()
-                var movedChapter by remember { mutableStateOf<Int?>(null) }
-                val movedWet = remember { Animatable(0f) }
-                val wetInk = MaterialTheme.colorScheme.primary.copy(alpha = WetInkAlpha)
                 val sheetPaper = MaterialTheme.colorScheme.background
+                // Holding a pinned row lifts it; carried, the band reorders
+                // around it as a draft and the order is kept when it lets go.
+                val pinReorder = remember { PinReorderState() }
+                // The grips stick out of the band, so they stay put away
+                // until the band's own reorder button asks for them; the check —
+                // or a band too small to reorder — puts them away again.
+                var reorderMode by remember { mutableStateOf(false) }
+                LaunchedEffect(bandCount) {
+                    if (bandCount < 2) reorderMode = false
+                }
+                val gripsShown = reorderMode && showReorderControl(bandCount)
+                val carryView = LocalView.current
+                val carryDensity = LocalDensity.current
+                val bandSurahs = pinReorder.draft
+                    ?.takeIf { it.toSet() == pinnedIds }
+                    ?.mapNotNull { id -> uiState.pinned.firstOrNull { it.id == id } }
+                    ?: uiState.pinned
+                val itemOf = { id: Int ->
+                    listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == chapterKey(id) }
+                }
+                fun liftChapter(id: Int) {
+                    val info = itemOf(id)
+                    if (info != null && pinReorder.liftedId == null) {
+                        pinReorder.draft = uiState.pinned.map { it.id }
+                        pinReorder.center = info.offset + info.size / 2f
+                        pinReorder.liftedId = id
+                    }
+                }
+                fun carryChapter(id: Int, dy: Float) {
+                    val draft = pinReorder.draft
+                    if (pinReorder.liftedId == id && draft != null) {
+                        pinReorder.center += dy
+                        // Seats come from the list as laid out, so the seat a
+                        // finger reaches and the row it displaces always agree.
+                        val seats = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                            (info.index - BandFirstItem).takeIf { it in draft.indices }
+                                ?.let { PinSeat(it, info.offset, info.size) }
+                        }
+                        val seat = seatAt(pinReorder.center, seats)
+                        if (seat != null) {
+                            val moved = movePinned(draft, id, seat)
+                            if (moved != draft) {
+                                pinReorder.draft = moved
+                                carryView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                        }
+                    }
+                }
+                fun dropChapter(id: Int) {
+                    if (pinReorder.liftedId == id) {
+                        val kept = pinReorder.draft
+                        reflowScope.launch {
+                            itemOf(id)?.let { info ->
+                                animate(
+                                    pinReorder.center,
+                                    info.offset + info.size / 2f,
+                                    animationSpec = tween(DropSettleMs, easing = FastOutSlowInEasing),
+                                ) { v, _ -> pinReorder.center = v }
+                            }
+                            // Set down, the row dries off as a moved row does.
+                            movedChapter = id
+                            pinReorder.liftedId = null
+                            if (kept != null) {
+                                viewModel.setPinnedOrder(kept)
+                                // Keep the carried order until the stored one has
+                                // caught up, so the rows never flick back a frame.
+                                withTimeoutOrNull(800) {
+                                    snapshotFlow { uiState.pinned.map { it.id } }.first { it == kept }
+                                }
+                                pinReorder.draft = null
+                            }
+                            movedWet.snapTo(1f)
+                            movedWet.animateTo(0f, tween(HoldDryMs, easing = LinearOutSlowInEasing))
+                            if (movedChapter == id) movedChapter = null
+                        }
+                    }
+                }
+                // Carried to the top or foot of the list, the list scrolls on.
+                LaunchedEffect(pinReorder.liftedId) {
+                    val id = pinReorder.liftedId ?: return@LaunchedEffect
+                    val zone = with(carryDensity) { LiftScrollZone.toPx() }
+                    val topSpeed = with(carryDensity) { LiftScrollSpeed.toPx() }
+                    while (pinReorder.liftedId == id) {
+                        withFrameNanos { }
+                        val info = listState.layoutInfo
+                        val nearTop = pinReorder.center - info.viewportStartOffset
+                        val nearFoot = info.viewportEndOffset - pinReorder.center
+                        val push = when {
+                            nearTop < zone -> -topSpeed * ((zone - nearTop) / zone).coerceIn(0f, 1f)
+                            nearFoot < zone -> topSpeed * ((zone - nearFoot) / zone).coerceIn(0f, 1f)
+                            else -> 0f
+                        }
+                        if (push != 0f) {
+                            listState.scrollBy(push)
+                            carryChapter(id, 0f)
+                        }
+                    }
+                }
                 val chapterRow: @Composable (Surah, String, Modifier, Dp) -> Unit = { surah, key, modifier, vertical ->
                     val moving = surah.id == movedChapter
+                    val inBand = showPinned && surah.id in pinnedIds
                     SurahRow(
                         vertical = vertical,
                         pinned = surah.id in pinnedIds,
                         holdable = !searching,
+                        reorder = if (inBand && gripsShown) {
+                            RowReorder(
+                                lifted = pinReorder.liftedId == surah.id,
+                                offset = {
+                                    if (pinReorder.liftedId == surah.id) {
+                                        itemOf(surah.id)?.let { pinReorder.center - (it.offset + it.size / 2f) } ?: 0f
+                                    } else {
+                                        0f
+                                    }
+                                },
+                                onLift = { liftChapter(surah.id) },
+                                onDrag = { carryChapter(surah.id, it) },
+                                onDrop = { dropChapter(surah.id) },
+                                onNudge = { by ->
+                                    val order = uiState.pinned.map { it.id }
+                                    viewModel.setPinnedOrder(movePinned(order, surah.id, order.indexOf(surah.id) + by))
+                                },
+                            )
+                        } else {
+                            null
+                        },
                         surah = surah,
                         // One place marker: only the row owning the place
                         // carries the green cloth (the pinned copy, when pinned).
                         currentAyah = uiState.continueTarget?.ayah?.takeIf { key == placeKey },
-                        onTogglePinned = {
-                            // The lesson completes on a real pin, not on the hold.
-                            if (pinTipOpen && surah.id !in pinnedIds) closePinTip()
-                            revealPinned = surah.id !in pinnedIds && !listState.canScrollBackward
-                            movedChapter = surah.id
-                            reflowScope.launch {
-                                movedWet.snapTo(1f)
-                                movedWet.animateTo(0f, tween(HoldDryMs, easing = LinearOutSlowInEasing))
-                                movedChapter = null
-                            }
-                            viewModel.togglePinned(surah.id)
-                        },
+                        onTogglePinned = { toggleChapterPinned(surah.id) },
                         placeUnfurlSignal = placeRibbonUnfurlEpoch,
                         onPlaceUnfurlConsumed = { consumed ->
                             placeRibbonUnfurlEpoch = remainingUnfurlSignal(
@@ -813,6 +1053,7 @@ fun HomeScreen(
                     modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onGloballyPositioned { pinListBounds = it.boundsInWindow() }
                     .verticalFadingEdges(
                         color = MaterialTheme.colorScheme.background,
                         // The feather under the search field. It is the list's
@@ -852,21 +1093,36 @@ fun HomeScreen(
                         }
                         // Over the band, on the paper: a small-caps flag on the
                         // names' rail, the Continue pill's CONTINUE flag in kind.
+                        // At its right end, in line with the names below, the
+                        // button that brings out the rows' grips — its check
+                        // puts them away again.
                         item(key = "pinned-flag") {
-                            Text(
-                                text = "PINNED",
-                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CAPS_TRACKING),
-                                fontSize = 10.sp,
-                                color = QuranTheme.accents.greenQuiet,
-                                maxLines = 1,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .animateItem()
                                     .fillMaxWidth()
                                     .padding(
                                         start = HomeStartInset + HomeNumberColumn + HomeColumnGap,
+                                        end = HomeEndInset,
                                         bottom = PinnedFlagGap,
                                     ),
-                            )
+                            ) {
+                                Text(
+                                    text = "PINNED",
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CAPS_TRACKING),
+                                    fontSize = 10.sp,
+                                    color = QuranTheme.accents.greenQuiet,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                if (showReorderControl(bandCount)) {
+                                    PinnedReorderControl(
+                                        reordering = reorderMode,
+                                        onToggle = { reorderMode = !reorderMode },
+                                    )
+                                }
+                            }
                         }
                     }
                     // One key per chapter wherever it sits: the pinned head and
@@ -874,7 +1130,7 @@ fun HomeScreen(
                     // row up into the band (and unpinning back down) and the
                     // rows around it close or open.
                     itemsIndexed(
-                        chapterRows(uiState.pinned, uiState.surahs, showPinned),
+                        chapterRows(bandSurahs, uiState.surahs, showPinned),
                         key = { _, surah -> chapterKey(surah.id) },
                     ) { index, surah ->
                         val pinned = index < bandCount
@@ -882,8 +1138,21 @@ fun HomeScreen(
                             surah,
                             chapterKey(surah.id),
                             Modifier
-                                .animateItem(placementSpec = ChapterReflowSpec)
-                                .then(if (pinned) Modifier.pinnedBand() else Modifier)
+                                // The carried row follows the finger, not the list.
+                                .then(
+                                    if (pinReorder.liftedId == surah.id) {
+                                        Modifier.zIndex(1f)
+                                    } else {
+                                        Modifier.animateItem(
+                                            placementSpec = if (pinReorder.liftedId != null) {
+                                                ChapterReorderSpec
+                                            } else {
+                                                ChapterReflowSpec
+                                            },
+                                        )
+                                    },
+                                )
+                                .then(if (pinned) Modifier.pinnedBand(QuranTheme.accents.greenWash) else Modifier)
                                 // The band closes with its own air before the
                                 // full list resumes.
                                 .then(
@@ -898,7 +1167,13 @@ fun HomeScreen(
                     }
 
                     if (showWordSections) {
-                        item(key = "word-results") {
+                        // One lazy item per row, not one item holding them all:
+                        // as a single Column, the first results composed and
+                        // measured every hit of every section in one frame
+                        // (~35–43 ms on the emulator), however few were on
+                        // screen. The rows stack exactly as the Column did —
+                        // the list has no item spacing of its own.
+                        item(key = "word-results", contentType = "word-results-label") {
                             Column(Modifier.fillMaxWidth()) {
                                 if (correctedQuery != null) {
                                     SearchCorrectionLabel(
@@ -925,31 +1200,52 @@ fun HomeScreen(
                                         8.dp
                                     },
                                 )
-                                uiState.wordSections.forEach { section ->
-                                    WordSearchSurahHeader(section = section)
-                                    section.hits.forEach { hit ->
-                                        WordSearchHitRow(
-                                            hit = hit,
-                                            query = uiState.query,
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                onOpenSearchHit(hit, uiState.query)
-                                            },
-                                        )
-                                    }
-                                    if (section.hiddenCount > 0) {
-                                        WordSearchExpandRow(
-                                            section = section,
-                                            onClick = { viewModel.toggleWordSearchSection(section.surahId) },
-                                        )
-                                    } else if (
-                                        section.expanded &&
-                                        section.totalCount > WORD_SEARCH_PREVIEW_LIMIT
-                                    ) {
-                                        WordSearchCollapseRow(
-                                            onClick = { viewModel.toggleWordSearchSection(section.surahId) },
-                                        )
-                                    }
+                            }
+                        }
+                        uiState.wordSections.forEachIndexed { sectionIndex, section ->
+                            item(
+                                key = wordSearchRowKey(WordSearchRow.Header, sectionIndex, section.surahId),
+                                contentType = "word-search-header",
+                            ) {
+                                WordSearchSurahHeader(section = section)
+                            }
+                            itemsIndexed(
+                                section.hits,
+                                key = { hitIndex, _ ->
+                                    wordSearchRowKey(WordSearchRow.Hit, sectionIndex, section.surahId, hitIndex)
+                                },
+                                contentType = { _, _ -> "word-search-hit" },
+                            ) { _, hit ->
+                                WordSearchHitRow(
+                                    hit = hit,
+                                    query = uiState.query,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onOpenSearchHit(hit, uiState.query)
+                                    },
+                                )
+                            }
+                            if (section.hiddenCount > 0) {
+                                item(
+                                    key = wordSearchRowKey(WordSearchRow.Expand, sectionIndex, section.surahId),
+                                    contentType = "word-search-toggle",
+                                ) {
+                                    WordSearchExpandRow(
+                                        section = section,
+                                        onClick = { viewModel.toggleWordSearchSection(section.surahId) },
+                                    )
+                                }
+                            } else if (
+                                section.expanded &&
+                                section.totalCount > WORD_SEARCH_PREVIEW_LIMIT
+                            ) {
+                                item(
+                                    key = wordSearchRowKey(WordSearchRow.Collapse, sectionIndex, section.surahId),
+                                    contentType = "word-search-toggle",
+                                ) {
+                                    WordSearchCollapseRow(
+                                        onClick = { viewModel.toggleWordSearchSection(section.surahId) },
+                                    )
                                 }
                             }
                         }
@@ -1004,7 +1300,15 @@ fun HomeScreen(
                         IntOffset(0, (searchBottom - boxTop + searchPaneTopGapPx).roundToInt())
                     }
                     .padding(start = HomeStartInset, end = HomeEndInset)
-                    .height(searchPaneHeight)
+                    // As .height(searchPaneHeight) did, measured in layout.
+                    .layout { measurable, constraints ->
+                        val height = searchPaneHeight().roundToPx()
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        val placeable = measurable.measure(
+                            constraints.copy(minHeight = height, maxHeight = height),
+                        )
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }
                     .onGloballyPositioned { searchPaneBounds = it.boundsInRoot() },
             )
 
@@ -1058,6 +1362,11 @@ fun HomeScreen(
                                     focusManager.clearFocus()
                                     onOpenSurah(target.surah.id, target.ayah, null, null)
                                 },
+                                pinned = target.surah.id in pinnedIds,
+                                // The pill is no row to carry the wet ink to a
+                                // new seat, so it dries the ink itself.
+                                wet = { if (movedChapter == target.surah.id) movedWet.value else 0f },
+                                onHeld = { toggleChapterPinned(target.surah.id) },
                             )
                         }
                     }
@@ -1091,20 +1400,6 @@ fun HomeScreen(
                                 coords.size.height.toDp()
                             }
                         },
-                )
-            }
-            // The pinning lesson, composed only while it shows: the place row's
-            // bounds change every scroll frame and are read here only then.
-            if (pinTipOpen || pinTipRendered) continueRowRect?.let { row ->
-                PinChapterTip(
-                    visible = pinTipOpen,
-                    target = with(density) {
-                        DpOffset((row.center.x - boxLeft).toDp(), (row.center.y - boxTop).toDp())
-                    },
-                    bodyBelow = pinTipBodyBelow(row.center.y - boxTop, boxHeight),
-                    onDismiss = ::closePinTip,
-                    onRenderedChange = { pinTipRendered = it },
-                    modifier = Modifier.zIndex(3f),
                 )
             }
             // Dock flights: a live copy of the pill travels between its
@@ -1157,6 +1452,28 @@ fun HomeScreen(
                     }
                 }
             }
+            // The pinning lesson is the sheet's topmost layer: composed
+            // last, above the dock flight, the bottom stack, the search
+            // pane and the bookmarks ribbon, so nothing on the sheet can
+            // draw over its vellum, copy or Got it pill. Composed only
+            // while it shows: the place row's bounds change every scroll
+            // frame and are read here only then.
+            if (pinTipOpen || pinTipRendered) pinTipRowRectNow()?.let { row ->
+                PinChapterTip(
+                    visible = pinTipOpen,
+                    target = with(density) {
+                        DpOffset(
+                            (row.left - boxLeft).toDp() + HomeRibbonLane + HomeNumberColumn / 2,
+                            (row.center.y - boxTop).toDp() + padding.calculateTopPadding(),
+                        )
+                    },
+                    onDismiss = ::closePinTip,
+                    onRenderedChange = { pinTipRendered = it },
+                    modifier = Modifier
+                        .zIndex(10f)
+                        .reachUpThroughTopInset(padding.calculateTopPadding()),
+                )
+            }
         }
     }
 }
@@ -1164,6 +1481,7 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     onOpenSettings: () -> Unit,
+    onTitleClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1184,6 +1502,8 @@ private fun HomeHeader(
                         lineHeight = 40.sp,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
+                    // The masthead is the way back to the top of the list.
+                    modifier = Modifier.quietClickable(role = Role.Button, onClick = onTitleClick),
                 )
             }
             Spacer(Modifier.height(24.dp))
@@ -1313,9 +1633,7 @@ internal fun continueLazyIndex(
  * however many chapters are pinned. The place ribbon hangs in the sheet-edge
  * lane on top of it.
  */
-private fun Modifier.pinnedBand(): Modifier = composed {
-    background(QuranTheme.accents.greenWash)
-}
+private fun Modifier.pinnedBand(greenWash: Color): Modifier = background(greenWash)
 
 /** A chapter row's one key, on the band or in the list: a pinned chapter
  * moves rather than showing twice, so the row itself can travel. */
@@ -1343,9 +1661,42 @@ internal fun chapterRows(
 /** Key of the chapter row that owns the reading place. */
 internal fun placeRowKey(continueId: Int?): String? = continueId?.let(::chapterKey)
 
+/** The kinds of row a word-search section lays out, each its own lazy item. */
+internal enum class WordSearchRow { Header, Hit, Expand, Collapse }
+
+/**
+ * A word-search row's lazy key. Positional within the results (section, then
+ * hit) so two hits on one verse can never collide, and prefixed so no result
+ * row can share a key with a chapter row or a label.
+ */
+internal fun wordSearchRowKey(
+    row: WordSearchRow,
+    sectionIndex: Int,
+    surahId: Int,
+    hitIndex: Int = 0,
+): String = when (row) {
+    WordSearchRow.Hit -> "word-hit-$sectionIndex-$surahId-$hitIndex"
+    else -> "word-${row.name.lowercase()}-$sectionIndex-$surahId"
+}
+
 /** The reflow when a chapter is pinned or unpinned: the row glides to its
  * new seat and the list closes or opens around it. */
 private val ChapterReflowSpec = tween<IntOffset>(420, easing = FastOutSlowInEasing)
+
+/** The rows making room for a carried one: quicker, so they keep up with the hand. */
+private val ChapterReorderSpec = tween<IntOffset>(200, easing = FastOutSlowInEasing)
+
+/** Items ahead of the first chapter row once the band is up: its air and its flag. */
+private const val BandFirstItem = 2
+
+/** A carried row settles into its seat over this on letting go. */
+private const val DropSettleMs = 140
+
+/** How near the list's top or foot a carried row must be to scroll it on. */
+private val LiftScrollZone = 72.dp
+
+/** The list's fastest scroll under a carried row, per frame. */
+private val LiftScrollSpeed = 14.dp
 
 /**
  * The reading place floats only while its chapter row is scrolled out of
@@ -1387,9 +1738,15 @@ private fun ContinuePill(
     onClick: () -> Unit,
     /** Dock flight progress: 0 resting, 1 settled exactly onto the chapter row. */
     docked: Float = 0f,
+    pinned: Boolean = false,
+    /** Holding the pill pins its chapter, or unpins it; null leaves it a tap (the dock ghost). */
+    onHeld: (() -> Unit)? = null,
+    /** Wet ink left on the pill after a hold, 1 → 0 as it dries; read at draw time. */
+    wet: () -> Float = { 0f },
 ) {
     val colors = MaterialTheme.colorScheme
     val settled = docked.coerceIn(0f, 1f)
+    val wetInkColor = colors.primary.copy(alpha = WetInkAlpha)
     val vertical = ContinuePillVertical + (ContinueRowVertical - ContinuePillVertical) * settled
     val shape = RoundedCornerShape(continueDockRadius(settled))
     Row(
@@ -1400,7 +1757,18 @@ private fun ContinuePill(
             // Clip the cloth to the wash so the ribbon's straight-cut ends
             // can never poke past the curve.
             .clip(shape)
-            .quietClickable(onClick = onClick)
+            .holdToPin(
+                pinned = pinned,
+                holdable = onHeld != null,
+                label = target.surah.nameTransliteration,
+                wetInk = wetInkColor,
+                onTap = onClick,
+                onHeld = { onHeld?.invoke() },
+            )
+            .drawBehind {
+                val ink = wet()
+                if (ink > 0f) drawRect(wetInkColor.copy(alpha = wetInkColor.alpha * ink))
+            }
             .padding(
                 start = continueDockStartInset(settled),
                 end = continueDockEndInset(settled),
@@ -1458,6 +1826,7 @@ private fun ContinuePill(
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.primary,
                     maxLines = 1,
+                    autoSize = fitOneLine(MaterialTheme.typography.titleMedium.fontSize),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -1494,12 +1863,16 @@ private fun SurahRow(
     pinned: Boolean,
     /** Off while searching; see [holdToPin]. */
     holdable: Boolean,
+    /** Set on a pinned row of the band: its grip carries it to another seat. */
+    reorder: RowReorder? = null,
     onTogglePinned: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     vertical: Dp = ContinueRowVertical,
 ) {
     val accents = LocalQuranAccents.current
+    val wetInk = MaterialTheme.colorScheme.primary.copy(alpha = WetInkAlpha)
+    val paper = MaterialTheme.colorScheme.background
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -1511,14 +1884,34 @@ private fun SurahRow(
                 pinned = pinned,
                 holdable = holdable,
                 label = surah.nameTransliteration,
-                wetInk = MaterialTheme.colorScheme.primary.copy(alpha = WetInkAlpha),
+                wetInk = wetInk,
                 onTap = onClick,
                 onHeld = onTogglePinned,
+                moreActions = if (reorder != null) {
+                    listOf(
+                        CustomAccessibilityAction("Move ${surah.nameTransliteration} up") { reorder.onNudge(-1); true },
+                        CustomAccessibilityAction("Move ${surah.nameTransliteration} down") { reorder.onNudge(1); true },
+                    )
+                } else {
+                    emptyList()
+                },
             )
+            // Carried by its grip, the row follows the finger over the band,
+            // a sheet of its own: paper under it so the rows it passes stay
+            // hidden, soaked with the wet ink.
+            .offset { IntOffset(0, reorder?.offset?.invoke()?.roundToInt() ?: 0) }
+            .drawBehind {
+                if (reorder?.lifted == true) {
+                    drawRect(paper)
+                    drawRect(wetInk)
+                }
+            }
             .padding(
                 end = HomeEndInset,
-                top = vertical,
-                bottom = vertical,
+                // The grip is a full touch target tall; the padding gives back
+                // what it adds so a pinned row stands as tall as any other.
+                top = if (reorder != null) (vertical - GripOverhang).coerceAtLeast(0.dp) else vertical,
+                bottom = if (reorder != null) (vertical - GripOverhang).coerceAtLeast(0.dp) else vertical,
             ),
     ) {
         if (currentAyah != null) {
@@ -1562,13 +1955,17 @@ private fun SurahRow(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
+                autoSize = fitOneLine(typeScale(17.sp)),
                 overflow = TextOverflow.Ellipsis,
             )
+            // The ayah count is the end of this line, so a narrow phone at a
+            // large text size sets it down rather than cutting it to "7 a…".
             Text(
                 text = "${surah.nameTranslation} · ${surah.ayahCount} ayahs",
                 style = MaterialTheme.typography.labelMedium,
                 color = QuranTheme.ink.quiet,
                 maxLines = 1,
+                autoSize = fitOneLine(MaterialTheme.typography.labelMedium.fontSize),
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1579,7 +1976,121 @@ private fun SurahRow(
             color = QuranTheme.accents.greenInk,
             modifier = Modifier.padding(end = HomeArabicOpticalInset),
         )
+        if (reorder != null) {
+            // The grip ends where the names do; a pinned row's name stands that much in.
+            ReorderHandle(reorder, surah.nameTransliteration)
+        }
     }
+}
+
+/**
+ * What a pinned row of the band hands the list: [lifted] says this row is the
+ * one in the hand, [offset] is how far (px) the hand has carried it from its
+ * seat, and the rest report the carrying. [onNudge] is the same move for a
+ * screen reader, one seat at a time.
+ */
+internal class RowReorder(
+    val lifted: Boolean,
+    val offset: () -> Float,
+    val onLift: () -> Unit,
+    val onDrag: (Float) -> Unit,
+    val onDrop: () -> Unit,
+    val onNudge: (Int) -> Unit,
+)
+
+/**
+ * The button at the right of the PINNED flag, icon alone: up and down
+ * arrows, so it reads as reordering without a word. Tapping it brings
+ * every pinned row's grip out; the button then shows a check, and tapping
+ * it puts the grips away. At rest the band is plain paper — nothing
+ * sticks out of the rows. Its ink is [QuranTheme.ink.quiet], the rung
+ * secondary buttons on this sheet carry (the settings gear is the other).
+ */
+@Composable
+private fun PinnedReorderControl(reordering: Boolean, onToggle: () -> Unit) {
+    Box(
+        // The arrows end on the content edge, over the grips they bring out.
+        contentAlignment = Alignment.CenterEnd,
+        modifier = Modifier
+            // A full touch target that takes no height from the flag's line:
+            // the band must not drop when a second chapter is pinned.
+            .layout { measurable, constraints ->
+                val box = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                layout(box.width, 0) { box.place(0, -box.height / 2) }
+            }
+            .size(40.dp)
+            .quietClickable(role = Role.Button, onClick = onToggle)
+            .semantics {
+                contentDescription = if (reordering) {
+                    "Done reordering pinned chapters"
+                } else {
+                    "Reorder pinned chapters"
+                }
+            },
+    ) {
+        Icon(
+            imageVector = if (reordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+            contentDescription = null,
+            tint = QuranTheme.ink.quiet,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * The grip at the end of a pinned row: three rules ending on the content edge, shown only while the band is reordering. Touching it lifts the row at once, in wet ink, and the finger
+ * carries it up or down the band; the others make room and the order is kept
+ * when it is set down. Everything else about the row, holding included, keeps
+ * its meaning, so the grip is the only place a row is moved.
+ */
+@Composable
+private fun ReorderHandle(reorder: RowReorder, label: String, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    val hands by rememberUpdatedState(reorder)
+    val ink = QuranTheme.ink.quiet
+    Box(
+        modifier = modifier
+            .width(ReorderGripWidth)
+            .height(48.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // The grip owns this touch: not a tap on the row, not the list's scroll.
+                    down.consume()
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    hands.onLift()
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            // Read the move before consuming: a consumed change reports none.
+                            val dy = change.positionChange().y
+                            change.consume()
+                            if (!change.pressed) break
+                            hands.onDrag(dy)
+                        }
+                    } finally {
+                        hands.onDrop()
+                    }
+                }
+            }
+            .drawBehind {
+                val width = 14.dp.toPx()
+                val gap = 4.dp.toPx()
+                val stroke = 1.dp.toPx()
+                // The rules end on the content edge, where the names and the
+                // search field end; the rest of the box is touch room.
+                for (i in -1..1) {
+                    val y = size.height / 2f + i * gap
+                    drawLine(
+                        color = ink.copy(alpha = 0.7f),
+                        start = Offset(size.width - width, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = stroke,
+                    )
+                }
+            }
+            .semantics { contentDescription = "Reorder $label" },
+    ) {}
 }
 
 /**
@@ -1606,6 +2117,7 @@ private fun Modifier.holdToPin(
     wetInk: androidx.compose.ui.graphics.Color,
     onTap: () -> Unit,
     onHeld: () -> Unit,
+    moreActions: List<CustomAccessibilityAction> = emptyList(),
 ): Modifier {
     val fill = remember { Animatable(0f) }
     val view = LocalView.current
@@ -1635,13 +2147,7 @@ private fun Modifier.holdToPin(
                         }
                         full = elapsed >= (HoldStartMs + HoldFillMs) * pace
                     }
-                    view.performHapticFeedback(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            HapticFeedbackConstants.CONFIRM
-                        } else {
-                            HapticFeedbackConstants.LONG_PRESS
-                        },
-                    )
+                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     held()
                 }
                 var up: PointerInputChange? = null
@@ -1670,7 +2176,7 @@ private fun Modifier.holdToPin(
                     val opens = up != null &&
                         (!canHold || holdOutcome(up.uptimeMillis - down.uptimeMillis, pace) == HoldOutcome.Tap)
                     if (opens) {
-                        up!!.consume()
+                        up.consume()
                         tap()
                     }
                 }
@@ -1691,7 +2197,7 @@ private fun Modifier.holdToPin(
         if (holdable) {
             customActions = listOf(
                 CustomAccessibilityAction(if (pinned) "Unpin $label" else "Pin $label") { held(); true },
-            )
+            ) + moreActions
         }
     }.drawBehind {
         val alpha = fill.value
@@ -1719,6 +2225,10 @@ internal enum class HoldOutcome { Tap, Cancel }
 internal fun holdOutcome(heldMs: Long, pace: Float = 1f): HoldOutcome =
     if (heldMs < HoldTapMaxMs * pace) HoldOutcome.Tap else HoldOutcome.Cancel
 
+/** The grip's box: its rules and the touch room to their left. */
+private val ReorderGripWidth = 32.dp
+/** How much taller a 48 dp grip stands than the two-line row it sits in, per side. */
+private val GripOverhang = 3.dp
 /** No tint for an ordinary tap: the fill waits this long to begin. */
 private const val HoldStartMs = 150
 /** Then deepens to the full band slice over this, in step with the finger. */

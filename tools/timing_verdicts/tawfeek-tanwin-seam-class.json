@@ -1,0 +1,933 @@
+{
+ "schemaVersion": 1,
+ "baseline": {
+  "commit": "0024c235ae20c2be77e92b03452e1d16fcd7864e",
+  "databaseSha256": "e05cd6a168db9f28511e0fe594c9e553063d49805692490905ba01282edff97d"
+ },
+ "verdicts": {
+  "Tawfeek_As-Sawaigh_128kbps:18:5": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "cf9c9af19a1959e161e09328ffc70a815879386a747adfc8f38afcf8a038d3ef",
+   "candidatePayloadHash": "19d3bbe225fecac784c6cd4b67b2a3cdcc76b30ba81b8e5dc581249722af2476",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "34a5f239282935d493c43a5a6981e36f297549a59cbd5156ffa9b0c72d0373fb",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 21.9,
+      "candidateResidualMs": 21.8,
+      "baselineScore": -21.9,
+      "candidateScore": -21.8
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 8.1,
+      "candidateResidualMs": 8.1,
+      "baselineScore": -8.1,
+      "candidateScore": -8.1
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:19:91": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "34ac70046c25c04a33c6d87cefb116f2b690dd94f03ce50530c470d166b62219",
+   "candidatePayloadHash": "3d2907e9933855e1bff203b256861f003ad815d33d5dc4ade00e88d2b88528eb",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "84823e92afeab8549e39d18b665eeff16ed8091160984664ed51524cda97f766",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 17.5,
+      "candidateResidualMs": 17.5,
+      "baselineScore": -17.5,
+      "candidateScore": -17.5
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 47.8,
+      "candidateResidualMs": 47.8,
+      "baselineScore": -47.8,
+      "candidateScore": -47.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:19:92": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "2eb6da506a5077a36a60de0a895043ea5fb7c4ec8d8c867ff30f8c7d9572338b",
+   "candidatePayloadHash": "161e6744086de3f22f95439bcc79e1540275bfe95c0953851bb3c5ead7c4aa49",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "84823e92afeab8549e39d18b665eeff16ed8091160984664ed51524cda97f766",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 14.7,
+      "candidateResidualMs": 14.7,
+      "baselineScore": -14.7,
+      "candidateScore": -14.7
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 33.7,
+      "candidateResidualMs": 33.7,
+      "baselineScore": -33.7,
+      "candidateScore": -33.7
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:20:100": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "862b66f83ed9cdd100d3d2f2abd9ba1471a23bd46bf219a43004fcb23020cf49",
+   "candidatePayloadHash": "dd7a4be3b6dc262eb9e56a4b752829c04c701b6d1965039003359e0253621918",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "b03f5be21f3e94ba6677978662175528d482f0310990512fe1af4ad4d3165808",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 37.5,
+      "candidateResidualMs": 37.3,
+      "baselineScore": -37.5,
+      "candidateScore": -37.3
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 35.0,
+      "candidateResidualMs": 34.8,
+      "baselineScore": -35.0,
+      "candidateScore": -34.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:26:97": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "50664663034ece1061df10e3f0266d9844f23e7254a4acaa364f3e9262e79ac2",
+   "candidatePayloadHash": "7d6a24411be590e4f9e583a6bb4948ac0c6592acae45678640913e08678b4f60",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "3dcc13f2b62460ab17e0c11745cc359e07d217158f262b258081499ae1b0de22",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 143.2,
+      "candidateResidualMs": 143.2,
+      "baselineScore": -143.2,
+      "candidateScore": -143.2
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 147.0,
+      "candidateResidualMs": 147.0,
+      "baselineScore": -147.0,
+      "candidateScore": -147.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:26:98": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "efb4442dffb3840759a1a373dfce2e1b819a5a3cd8551642174fb242f78a48b1",
+   "candidatePayloadHash": "cc6b51907cedb09ec730a7ac34d6de9fb78bdca9b4aa170fa793615783daecd0",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "3dcc13f2b62460ab17e0c11745cc359e07d217158f262b258081499ae1b0de22",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 129.5,
+      "candidateResidualMs": 129.1,
+      "baselineScore": -129.5,
+      "candidateScore": -129.1
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 39.2,
+      "candidateResidualMs": 39.7,
+      "baselineScore": -39.2,
+      "candidateScore": -39.7
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:35:29": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "65f82bb805e651d979421dac56ee48e3e8ff55c3224a2b1b3782293e8b88c534",
+   "candidatePayloadHash": "f55200367d75f81fdfaf45123167e4982cca3debaf06112a1a1701cf9ef46892",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "0a494f82b192ee4d5003583e7a6c732c96994f45f146683baef5418992438a79",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 53.6,
+      "candidateResidualMs": 53.4,
+      "baselineScore": -53.6,
+      "candidateScore": -53.4
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 48.5,
+      "candidateResidualMs": 48.4,
+      "baselineScore": -48.5,
+      "candidateScore": -48.4
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:44:5": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "5f6683d7ccf2e9e74efa137e9f6e9f09eae16f0a1efa2cf32998a811cb77ebee",
+   "candidatePayloadHash": "a633f87b4e4d842a2dcecb45eac4cef339e9ad9425366a7293ead64676b3ab48",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "bc35717ecd92099f7fdeeddd160adb4eb1d9fa4d088c545af873d9e4a64eca95",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 98.7,
+      "candidateResidualMs": 98.9,
+      "baselineScore": -98.7,
+      "candidateScore": -98.9
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 86.7,
+      "candidateResidualMs": 86.9,
+      "baselineScore": -86.7,
+      "candidateScore": -86.9
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:51:5": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "8a7d74e4005760171cb50ae041f704a79a7e32414ba5e63bc41ee8b3d6e0e88c",
+   "candidatePayloadHash": "ebb98be6acf920c09ede4d6f229fca8345466050a83f953fe4d7d7776eaedcb0",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "7f55fe12be8c816c2fb9e0fa0710e60e3841158cb9ddc0949aa2c14e5d229589",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 22.0,
+      "candidateResidualMs": 21.8,
+      "baselineScore": -22.0,
+      "candidateScore": -21.8
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 6.0,
+      "candidateResidualMs": 5.8,
+      "baselineScore": -6.0,
+      "candidateScore": -5.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:52:9": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "9507e38d33218a5e166d19974bceaa7b4dc6bfd256a8d543c87a2a0b7d2c2ce2",
+   "candidatePayloadHash": "f0b4152f43ef01ed1e7f4828387439d10a6b96e14b695b377a0ed39ddbe35773",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "d1a82043f7f0962f8ab8adbdf1d0866f183b459bb741fdc9c52d7adf92aef0df",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 17.8,
+      "candidateResidualMs": 17.8,
+      "baselineScore": -17.8,
+      "candidateScore": -17.8
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 26.2,
+      "candidateResidualMs": 26.2,
+      "baselineScore": -26.2,
+      "candidateScore": -26.2
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:52:10": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "0d81a0ee8867e6b5340a43d571c032896e445c20e5a59eba8b0aaf80f1809c47",
+   "candidatePayloadHash": "d794d447ff2e856a6f70e083d8a230db0157b73c467865c09c91ab1ebc477a04",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "d1a82043f7f0962f8ab8adbdf1d0866f183b459bb741fdc9c52d7adf92aef0df",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 14.7,
+      "candidateResidualMs": 15.2,
+      "baselineScore": -14.7,
+      "candidateScore": -15.2
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 60.7,
+      "candidateResidualMs": 60.8,
+      "baselineScore": -60.7,
+      "candidateScore": -60.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:56:4": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "28553ed6ce25293841d6c8d2f0eefab5ca842106904f159adf70c528ba854cc0",
+   "candidatePayloadHash": "ac848c4c0a978bf2d38cf91c331ad422ced406a794f361c711be380f6e4717d8",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 59.5,
+      "candidateResidualMs": 59.5,
+      "baselineScore": -59.5,
+      "candidateScore": -59.5
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 89.5,
+      "candidateResidualMs": 89.5,
+      "baselineScore": -89.5,
+      "candidateScore": -89.5
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:56:5": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "a75cb643604ddd3cd169da8e8774413b5f3e251d2ca8e199769a6bd2efc2555b",
+   "candidatePayloadHash": "23373d863022ae2550c11a034382bc6fe5e0f55f8ef7719c363d5d4e941ab261",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 43.7,
+      "candidateResidualMs": 44.2,
+      "baselineScore": -43.7,
+      "candidateScore": -44.2
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 31.3,
+      "candidateResidualMs": 31.2,
+      "baselineScore": -31.3,
+      "candidateScore": -31.2
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:56:30": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "4cf66d6fa3569a92b8f98fc948e344d8dcf4f3c3c8432636590ebc47f362c5c8",
+   "candidatePayloadHash": "9e9a032c42cfc0abb70f394959aa330ffa04f875a1406686cf96a29cedeb2880",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 262.0,
+      "candidateResidualMs": 262.0,
+      "baselineScore": -262.0,
+      "candidateScore": -262.0
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 262.0,
+      "candidateResidualMs": 262.0,
+      "baselineScore": -262.0,
+      "candidateScore": -262.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:56:31": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "7c9f97fd6a2bf5867ac39ff35a9d54fe3f51f936b76f4abb183886a6e3be5430",
+   "candidatePayloadHash": "1f928ba417b2e6b16620c3e7f96cd6f988e9418d2ade12b164baff1a4b765ed9",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 237.0,
+      "candidateResidualMs": 236.3,
+      "baselineScore": -237.0,
+      "candidateScore": -236.3
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 226.5,
+      "candidateResidualMs": 225.8,
+      "baselineScore": -226.5,
+      "candidateScore": -225.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:56:32": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "87dddf4687b70eb0c1cba6fa6c7217760f4ac62e19f9938306d622cdc2d7383f",
+   "candidatePayloadHash": "0f0b9843bb67980e1693b0bf62729fe12e964fda69145d92ba854972e9242507",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "1392e7bc2d8bed0f75409ab759d1afcdd7898f32c6bf5b0e2fa7cb606cf05eb6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 16.5,
+      "candidateResidualMs": 17.1,
+      "baselineScore": -16.5,
+      "candidateScore": -17.1
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 11.5,
+      "candidateResidualMs": 11.5,
+      "baselineScore": -11.5,
+      "candidateScore": -11.5
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:68:2": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "de1c9fe8111acf9bc34f4c5209ce7b0e996466f272b46484e3b2727dec05278f",
+   "candidatePayloadHash": "f31caae4b1263ec748faf4d5e1b4db1b403db7fc33de1ca1d154d61f8a769c07",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "15d4a72b82b48043d314f7e75603600e8c6b4eadeb412a2182bd91aecd2aef7f",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 21.4,
+      "candidateResidualMs": 21.4,
+      "baselineScore": -21.4,
+      "candidateScore": -21.4
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 8.6,
+      "candidateResidualMs": 8.6,
+      "baselineScore": -8.6,
+      "candidateScore": -8.6
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:68:3": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "e308e56a6f3c2dec93ed5d7979ee52f8ff9017b90384ec5a84b993185f5a8eb6",
+   "candidatePayloadHash": "e7c29f0dbaa65656d52f38bf0e4834065d2cdb40b9046efe3a5e6c32a1b7d99e",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "15d4a72b82b48043d314f7e75603600e8c6b4eadeb412a2182bd91aecd2aef7f",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 12.6,
+      "candidateResidualMs": 12.5,
+      "baselineScore": -12.6,
+      "candidateScore": -12.5
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 65.2,
+      "candidateResidualMs": 65.5,
+      "baselineScore": -65.2,
+      "candidateScore": -65.5
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:69:35": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "120a1ed13ac455a982396904efaa99be3a08222d7a046a63492afc5b895c4ede",
+   "candidatePayloadHash": "06631c76251f6cf0f4ddb08eedda15df2d5f89941ce8c6c95be2518c83c944cf",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "3a7175d27b3ac0b5d0f70ebbe3d89404d91c4a328204775188932b66a7eb2b93",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 30.2,
+      "candidateResidualMs": 30.2,
+      "baselineScore": -30.2,
+      "candidateScore": -30.2
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 25.8,
+      "candidateResidualMs": 25.8,
+      "baselineScore": -25.8,
+      "candidateScore": -25.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:69:36": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "ead4ca29e4e5bcf0df6a5fc26c2500b3acf26cac17a68b0dd1301859a691f25b",
+   "candidatePayloadHash": "6f997992d35a8690a67180c70f52ed4e1fbb934bdad65a69579260c77cccfd38",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "3a7175d27b3ac0b5d0f70ebbe3d89404d91c4a328204775188932b66a7eb2b93",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 24.6,
+      "candidateResidualMs": 24.4,
+      "baselineScore": -24.6,
+      "candidateScore": -24.4
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 3.0,
+      "candidateResidualMs": 2.9,
+      "baselineScore": -3.0,
+      "candidateScore": -2.9
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:74:11": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "248763af1c3c4a88d852753d20efbc616e621786fa2d72c614ac40134074e8bf",
+   "candidatePayloadHash": "5e78de78dccbc3927fa4eb82fd35c7a4d27b3b296126680d82f9807046b35e56",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "124d0cfa570dd644eabddb0e92b037f2e4b60632d9883fcd5aba7312b32475b6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 17.8,
+      "candidateResidualMs": 17.8,
+      "baselineScore": -17.8,
+      "candidateScore": -17.8
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 16.8,
+      "candidateResidualMs": 16.8,
+      "baselineScore": -16.8,
+      "candidateScore": -16.8
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:74:12": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "c1731ea2bb1bfac09f91618ff6983908d52794ea09db05aad6b88717fc2ea6f4",
+   "candidatePayloadHash": "0bef8396b9040aec97efc625783483bb1b770ea6c6a4476004b510cf4c3671ac",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "124d0cfa570dd644eabddb0e92b037f2e4b60632d9883fcd5aba7312b32475b6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 140.0,
+      "candidateResidualMs": 140.0,
+      "baselineScore": -140.0,
+      "candidateScore": -140.0
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 140.0,
+      "candidateResidualMs": 140.0,
+      "baselineScore": -140.0,
+      "candidateScore": -140.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:74:13": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "e0fcab766bd13e89f1c201dff6351b133dbdf291df136ab3b1c0ead2c333ee93",
+   "candidatePayloadHash": "260b6117da83a022b1c09a0299ff080fda687e318aaa93309de90579bc86da9c",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "124d0cfa570dd644eabddb0e92b037f2e4b60632d9883fcd5aba7312b32475b6",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 13.0,
+      "candidateResidualMs": 13.0,
+      "baselineScore": -13.0,
+      "candidateScore": -13.0
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 13.0,
+      "candidateResidualMs": 13.0,
+      "baselineScore": -13.0,
+      "candidateScore": -13.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:77:27": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "c31387abb794d418c5c390e2d6b936392bd897274440847d425b77f70755eeea",
+   "candidatePayloadHash": "df96d5f501a48d327af5881ce9a818502474e2be581e7555c27e76fa74c2637d",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "469c00e6eddba8f8f67b18958a545b7aa47bf66fc4be2f50510f78c33995cbee",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 111.3,
+      "candidateResidualMs": 111.2,
+      "baselineScore": -111.3,
+      "candidateScore": -111.2
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 100.4,
+      "candidateResidualMs": 100.3,
+      "baselineScore": -100.4,
+      "candidateScore": -100.3
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:80:28": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "59576fcbdc0c2df3e3d6ed51b2fe583fd1f001fcd571dbd8597854b8b3a3d012",
+   "candidatePayloadHash": "4be177dbfbf5779269ebe8fdf991284ec2f241c34acbdd762d57a955d1973053",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "f35d9119fdaa80498dd6f1701ee6598d2400f21af86ad4cca91696c044d25cf0",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 23.0,
+      "candidateResidualMs": 23.0,
+      "baselineScore": -23.0,
+      "candidateScore": -23.0
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 25.0,
+      "candidateResidualMs": 25.0,
+      "baselineScore": -25.0,
+      "candidateScore": -25.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:80:29": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "bf2540b034d4fd5e921ffc68d95041a674568b1b8cc9b7fec96526a63f650795",
+   "candidatePayloadHash": "cb0619323182da4c67fbc95fad4613183b3de44f9e0ec20fe35e22d0991cdb3a",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "f35d9119fdaa80498dd6f1701ee6598d2400f21af86ad4cca91696c044d25cf0",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 34.0,
+      "candidateResidualMs": 34.0,
+      "baselineScore": -34.0,
+      "candidateScore": -34.0
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 34.0,
+      "candidateResidualMs": 34.0,
+      "baselineScore": -34.0,
+      "candidateScore": -34.0
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:89:2": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "e578b27f5b6361c49c68d455df094cbb635d90f791045f612fe6e22675940768",
+   "candidatePayloadHash": "4e04c3bc57be1f88eda27a16a18a5683aedde00cc290fb2042463fd21a7eb38a",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "a4753e56e176864a469794fd797643c6c53c990b6cb75727db2fd64e58641921",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 21.5,
+      "candidateResidualMs": 21.5,
+      "baselineScore": -21.5,
+      "candidateScore": -21.5
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 21.5,
+      "candidateResidualMs": 21.5,
+      "baselineScore": -21.5,
+      "candidateScore": -21.5
+     }
+    ]
+   }
+  },
+  "Tawfeek_As-Sawaigh_128kbps:89:3": {
+   "verdict": "accept",
+   "kinds": [
+    "timestamp"
+   ],
+   "baselinePayloadHash": "7b1ba268e8db095c42d20795c87719a6146984b93682b7898104455720e377cb",
+   "candidatePayloadHash": "5506583ae7af24d4d0ebfff0f7a33b4ea37f7247a135f96cbd3f58d49e37a42f",
+   "evidence": {
+    "kind": "dual_model_boundary",
+    "artifact": "tools/timing_evidence/tawfeek-tanwin-seam.json",
+    "summary": "Verse slices re-cut so a verse ending in tanwin, read on into the next, keeps its nasal (build_verse_index TANWIN_TAIL_MS, up to the next word's attack). No word moves in the recording; each row is re-expressed on its slice's new origin and, where the slice now ends later, its final word holds to that end. The occurrence sequence is unchanged, so the evidence is a Pareto non-regression of the mean absolute start residual against Arabic XLSR and MMS/uroman forced alignment, both rows on one common window of the recording: forced boundaries are identical and residuals equal within the 1 ms stored clock.",
+    "audioSha256": "a4753e56e176864a469794fd797643c6c53c990b6cb75727db2fd64e58641921",
+    "waveformVeto": false,
+    "models": [
+     {
+      "name": "arabic-xlsr-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 14.5,
+      "candidateResidualMs": 14.4,
+      "baselineScore": -14.5,
+      "candidateScore": -14.4
+     },
+     {
+      "name": "mms-uroman-ctc",
+      "metric": "meanAbsStartResidualMs",
+      "baselineResidualMs": 14.5,
+      "candidateResidualMs": 14.4,
+      "baselineScore": -14.5,
+      "candidateScore": -14.4
+     }
+    ]
+   }
+  }
+ }
+}

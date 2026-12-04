@@ -45,6 +45,20 @@ class TarjiLabCodecTest {
     }
 
     @Test
+    fun `old stock drama profiles adopt 53 percent but custom and later auditions persist`() {
+        val old = ReciterTarjiProfileBook.decode("""{"profiles":{
+            "7":{"minDrama":0.5,"holdMinMs":900},
+            "1":{"minDrama":0.7,"glintBrightness":1.6}}}""")
+        assertEquals(0.53f, old.profiles.getValue("7").minDrama, 0f)
+        assertEquals(900f, old.profiles.getValue("7").holdMinMs, 0f)
+        assertEquals(0.7f, old.profiles.getValue("1").minDrama, 0f)
+        assertEquals(1.6f, old.profiles.getValue("1").glintBrightness, 0f)
+        val retuned = old.copy(profiles = old.profiles +
+            ("7" to old.profiles.getValue("7").copy(minDrama = 0.5f)))
+        assertEquals(retuned, ReciterTarjiProfileBook.decode(ReciterTarjiProfileBook.encode(retuned)))
+    }
+
+    @Test
     fun `export freezes an imported capture and live tuning before the picker opens`() {
         val audio = captureOf(note(1f))
         val live = TarjiLabKnobs(holdMinMs = 720f)
@@ -54,8 +68,6 @@ class TarjiLabCodecTest {
             surahId = 1, ayah = 7, wordPosition = 1, wordArabic = "نَعْبُدُ",
             knobs = live, sampleNotes = "Listen to the ending",
             expectation = TarjiLabExpectation(startMs = 200f, endMs = 800f),
-            showingReference = false,
-            reference = TarjiLabReference(TarjiLabKnobs(), analyzeTarjiCapture(audio, TarjiLabKnobs())),
         )
         val frozen = ui.sampleForExport()!!
         val changed = ui.copy(capture = captureOf(note(0.5f)), knobs = TarjiLabKnobs(), sampleReciterId = 99)
@@ -68,21 +80,6 @@ class TarjiLabCodecTest {
         assertEquals(1234.0, restored.firstHopMediaMs, 0.0)
         assertEquals(audio.hopCount, TarjiLabCodec.toCapture(restored).hopCount)
         assertEquals(99, changed.sampleForExport()!!.reciterId)
-    }
-
-    @Test
-    fun `export in compare mode matches the graph without changing live settings`() {
-        val audio = captureOf(note(1f))
-        val checkpoint = TarjiLabKnobs(holdMinMs = 900f)
-        val live = TarjiLabKnobs(holdMinMs = 300f)
-        val ui = TarjiLabViewModel.TarjiLabUiState(
-            capture = audio, sampleReciterId = 7, sampleReciterName = "Reciter",
-            knobs = live, showingReference = true,
-            reference = TarjiLabReference(checkpoint, analyzeTarjiCapture(audio, checkpoint)),
-        )
-        val restored = TarjiLabCodec.decode(TarjiLabCodec.encode(ui.sampleForExport()!!))
-        assertEquals(checkpoint, restored.knobs)
-        assertEquals(live, ui.knobs)
     }
 
     @Test

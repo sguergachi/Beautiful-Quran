@@ -16,6 +16,18 @@ test("setProp keys an animated property at t and sets a static one", () => {
   assert.equal(raw.props.rotate, 30, "clamped to the property's range");
 });
 
+test("setProp edits the key within the playhead's reach instead of adding one a frame away", () => {
+  // a drag at 2.621 s, 21 ms past the 2.6 s key the playhead button lights for,
+  // used to add a second key there: a 21 ms jump instead of the eased move into 2.6
+  const keys = [{ t: 0, v: 0.5 }, { t: 2.6, v: 0.5, ease: "inOutCubic" }, { t: 10.4, v: 0.5 }];
+  let { raw } = run({ tracks: { pan_y: keys } }, (r, c) => E.setProp(r, c, "pan_y", 0.46, 2.621));
+  assert.deepEqual(raw.tracks.pan_y.map((k: any) => [k.t, k.v, k.ease]), [[0, 0.5, undefined], [2.6, 0.46, "inOutCubic"], [10.4, 0.5, undefined]]);
+  ({ raw } = run({ tracks: { pan_y: keys } }, (r, c) => E.setProp(r, c, "pan_y", 0.46, 2.75)));
+  assert.deepEqual(raw.tracks.pan_y.map((k: any) => k.t), [0, 2.6, 2.75, 10.4], "beyond reach: a new key");
+  ({ raw } = run({ tracks: { pan_y: [{ t: 1, v: 0.5 }, { t: 1.15, v: 0.5 }] } }, (r, c) => E.setProp(r, c, "pan_y", 0.4, 1.09)));
+  assert.deepEqual(raw.tracks.pan_y.map((k: any) => k.v), [0.5, 0.4], "the nearer key wins");
+});
+
 test("toggleKey adds the current value and removing the last key keeps it static", () => {
   let { raw, out } = run({ props: { zoom: 1.5 } }, (r, c) => E.toggleKey(r, c, "zoom", 2));
   assert.deepEqual(out, { prop: "zoom", t: 2 });
@@ -151,4 +163,59 @@ test("the fade in starts with the first sound, after the take's silent lead", ()
   assert.ok(Math.abs(soundGain(s, 5, 1) - 10 ** (6 / 20)) < 1e-9);
   const short = resolve({ edit: [{ in: 0, out: 0.5 }], audio: { fade_in: 0, fade_out: 4 } }, meta);
   assert.equal(fadeAt(short, 0, 1), 1, "a fade longer than the video spans it, like ffmpeg's");
+});
+
+test("deleting a piece closes the video up: later keys move back, keys inside go", () => {
+  // pieces: 0-4 (take 0-4), gap 1 + 4-7 (video 4-8), 10-13 (video 8-11)
+  const mk = () => ({
+    edit: [{ in: 0, out: 4 }, { in: 4, out: 7, gap: 1 }, { in: 10, out: 13 }],
+    tracks: { zoom: [{ t: 1, v: 1 }, { t: 4, v: 2 }, { t: 6, v: 5 }, { t: 8, v: 3, ease: "hold" }, { t: 10, v: 4 }], pan_x: [{ t: 5, v: .2 }, { t: 7, v: .9 }] },
+    props: {} as Record<string, number>,
+  });
+  const raw = mk();
+  assert.equal(E.deletePiece(raw, 1), true);
+  assert.deepEqual(raw.tracks.zoom, [{ t: 1, v: 1 }, { t: 4, v: 2 }, { t: 6, v: 4 }],
+    "keys inside 4-8 go; the one at the cut's start stays and the one landing on it yields; the later key moves 10 -> 6");
+  assert.equal(raw.tracks.pan_x, undefined, "a track whose keys all sat inside the cut becomes static");
+  assert.equal(raw.props.pan_x, .9, "holding its last value");
+  const tail = mk();
+  E.deletePiece(tail, 2);
+  assert.deepEqual(tail.tracks.zoom, mk().tracks.zoom.filter((k) => k.t <= 8), "deleting the last piece moves nothing, and drops keys past the end");
+  const first = mk();
+  E.deletePiece(first, 0);
+  assert.deepEqual(first.tracks.zoom.map((k) => k.t), [0, 2, 4, 6], "the first piece takes 4 s with it; the key at 4 lands on 0 and the key at 1 goes");
+});
+
+test("keysAt finds every key at the playhead, on any property, within half a frame", () => {
+  const base = { edit: [{ in: 0, out: 10 }], tracks: { zoom: [{ t: 1, v: 2 }, { t: 3, v: 4 }], pan_x: [{ t: 3.004, v: .4 }], rotate: [{ t: 2, v: 5 }] } };
+  const at = (t: number) => run(base, (r, c) => E.keysAt(r, c, t)).out as E.KeyRef[];
+  assert.deepEqual(at(3).map((k) => k.prop).sort(), ["pan_x", "zoom"], "3.004 is inside half a frame of 3");
+  assert.deepEqual(at(2), [{ prop: "rotate", t: 2 }]);
+  assert.deepEqual(at(2.5), []);
+});
+
+test("sameKeys compares key lists regardless of order", () => {
+  const a = [{ prop: "zoom", t: 3 }, { prop: "pan_x", t: 3 }];
+  assert.ok(E.sameKeys(a, [{ prop: "pan_x", t: 3 }, { prop: "zoom", t: 3 }]));
+  assert.ok(!E.sameKeys(a, [{ prop: "zoom", t: 3 }]), "a subset is not the same");
+  assert.ok(!E.sameKeys(a, [{ prop: "zoom", t: 3 }, { prop: "pan_y", t: 3 }]));
+});
+
+test("placePhone sets the pan key at the time and leaves the other pan alone when the camera is level", () => {
+  const geo: any = { W: 1080, H: 1920, g: meta.g };
+  const base = { edit: [{ in: 0, out: 10 }], tracks: { pan_x: [{ t: 0, v: .5 }, { t: 4, v: .6 }], pan_y: [{ t: 0, v: .5 }, { t: 4, v: .5 }] } };
+  const { raw } = run(base, (r, c) => E.placePhone(r, c, geo, "x", 1 / 3, 4));
+  assert.equal(raw.tracks.pan_y.length, 2, "no new key on the untouched axis");
+  assert.equal(raw.tracks.pan_x.length, 2, "the key at 4 was edited, not duplicated");
+  // level camera, zoom 1, phone at the middle: a third across is a sixth of the frame left of centre, so the pan moves right by that much
+  const k = raw.tracks.pan_x.find((x: any) => x.t === 4);
+  assert.ok(Math.abs(k.v - (.5 + 1 / 6)) < 2e-3, `pan ${k.v}`);
+});
+
+test("keysWithin collects every key a swept playhead passed, on any property, ends included", () => {
+  const base = { edit: [{ in: 0, out: 10 }], tracks: { zoom: [{ t: 1, v: 2 }, { t: 3, v: 4 }], pan_x: [{ t: 2.95, v: .4 }], rotate: [{ t: 5, v: 5 }] } };
+  const within = (a: number, b: number) => (run(base, (r) => E.keysWithin(r, a, b)).out as E.KeyRef[]).map((k) => `${k.prop}@${k.t}`).sort();
+  assert.deepEqual(within(0.9, 3.1), ["pan_x@2.95", "zoom@1", "zoom@3"]);
+  assert.deepEqual(within(3, 5), ["rotate@5", "zoom@3"], "both ends count");
+  assert.deepEqual(within(3.2, 4.9), []);
 });

@@ -33,6 +33,8 @@ import com.beautifulquran.assistant.AssistantAction
 import com.beautifulquran.assistant.AssistantIntents
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
+import com.beautifulquran.domain.hizbOpeningStartMs
+import com.beautifulquran.domain.silenceSkipAllowed
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -53,18 +55,23 @@ class PlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaSession: MediaLibrarySession? = null
     private var prefetcher: AudioPrefetcher? = null
+    private var seamProcessor: VerseSeamAudioProcessor? = null
     private var assistantAudioResume: AssistantAudioResume? = null
+    private val hizbStarts = mutableMapOf<String, Long>()
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
 
         RecitationCache.prepare(this)
-        val upstream = DefaultHttpDataSource.Factory()
-            .setUserAgent("BeautifulQuran/1.0")
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000)
-            .setAllowCrossProtocolRedirects(true)
+        val upstream = VerseClipDataSource.Factory(
+            DefaultHttpDataSource.Factory()
+                .setUserAgent("BeautifulQuran/1.0")
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(15_000)
+                .setAllowCrossProtocolRedirects(true),
+            (application as QuranApp).repository.verseClips,
+        )
         val playerDataSource = RecitationCache.playbackDataSourceFactory(this, upstream)
 
         val prefetcher = AudioPrefetcher(
@@ -80,7 +87,13 @@ class PlaybackService : MediaLibraryService() {
         // PreloadConfiguration only looks ahead one item.
         @Suppress("UnstableApiUsage")
         val player = ExoPlayer.Builder(this, tarjiRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSource))
+            .setMediaSourceFactory(
+                HizbMediaSource.Factory(
+                    DefaultMediaSourceFactory(playerDataSource),
+                    openingMs = { hizbStarts[it.mediaId] ?: 0L },
+                    enabled = { (application as QuranApp).player.skipSilenceGaps },
+                ),
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -99,6 +112,8 @@ class PlaybackService : MediaLibraryService() {
             }
 
         player.addListener(PrefetchListener(player, prefetcher))
+        val seamListener = SeamBridgeListener(player) { seamProcessor?.sampleExactSeams = it }
+        player.addListener(seamListener)
         // Observe the actual service player only during an explicit log capture.
         // The reader's MediaController samples and these samples share nanoTime.
         serviceScope.launch {
@@ -124,6 +139,11 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         player.addListener(BasmalahSkipListener(player))
+        player.addListener(
+            RepeatedBasmalahListener(player) {
+                (application as QuranApp).settings.settings.value.skipRepeatedBasmalah
+            },
+        )
         assistantAudioResume = AssistantAudioResume(
             player,
             getSystemService(AudioManager::class.java),
@@ -140,7 +160,31 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        mediaSession = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        // The pause between verses: the player stops at each verse's end and
+        // the session's player starts it again after the silence, reporting
+        // play throughout. See VerseGap.kt.
+        val app = application as QuranApp
+        serviceScope.launch {
+            app.settings.settings.map { it.verseGapSeconds }.distinctUntilChanged().collect { seconds ->
+                player.pauseAtEndOfMediaItems = seconds > 0
+                seamListener.update()
+            }
+        }
+        val sessionPlayer = VerseGapPlayer(
+            exo = player,
+            context = this,
+            gapMs = { app.settings.settings.value.verseGapSeconds * 1_000L },
+            gapFollows = { p ->
+                verseGapFollows(
+                    mediaId = p.currentMediaItem?.mediaId,
+                    hasNextItem = p.hasNextMediaItem(),
+                    repeating = p.repeatMode != Player.REPEAT_MODE_OFF,
+                    playsOnToNextChapter = app.settings.settings.value.autoplayNextChapter,
+                    listening = app.player.skipSilenceGaps,
+                )
+            },
+        )
+        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(sessionActivity)
             .build()
     }
@@ -161,11 +205,15 @@ class PlaybackService : MediaLibraryService() {
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink {
                 val tap = VoiceTapAudioProcessor()
+                val clips = (application as QuranApp).repository.verseClips
+                val seams = VerseSeamAudioProcessor(seekTrimFrames = { uri ->
+                    com.beautifulquran.data.parseVerseClipUrl(uri)?.let(clips::lookup)?.let(::verseClipEncoderDelay) ?: 0
+                }).also { seamProcessor = it }
                 val routes = (application as QuranApp).outputRoutes
                 val sink = DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(VerseSeamAudioProcessor(), tap))
+                    .setAudioProcessors(arrayOf(seams, tap))
                     .setAudioTrackProvider(object : DefaultAudioSink.AudioTrackProvider {
                         override fun getAudioTrack(config: AudioSink.AudioTrackConfig, attributes: AudioAttributes,
                             audioSessionId: Int, context: Context?): AudioTrack =
@@ -176,6 +224,36 @@ class PlaybackService : MediaLibraryService() {
                 return tap.attach(sink)
             }
         }
+
+    /**
+     * Tells the seam processor whether the seam at the end of the verse now
+     * playing continues the recording sample-exact ([sampleExactSeam]). The
+     * processor reads it at that verse's end of stream, which comes after this
+     * transition into it unless the verse is shorter than the sink's buffer.
+     */
+    private class SeamBridgeListener(
+        private val player: ExoPlayer,
+        private val setSampleExact: (Boolean) -> Unit,
+    ) : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = update()
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) = update()
+
+        override fun onRepeatModeChanged(repeatMode: Int) = update()
+
+        fun update() {
+            val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }
+                ?.let { player.getMediaItemAt(it) }
+            setSampleExact(
+                sampleExactSeam(
+                    current = player.currentMediaItem?.localConfiguration?.uri?.toString(),
+                    next = next?.localConfiguration?.uri?.toString(),
+                    repeatOne = player.repeatMode == Player.REPEAT_MODE_ONE,
+                    pausesAtEnd = player.pauseAtEndOfMediaItems,
+                ),
+            )
+        }
+    }
 
     /**
      * Turns playback events into cache-warming hints. Reads the player (main
@@ -224,6 +302,39 @@ class PlaybackService : MediaLibraryService() {
             player.seekToNextMediaItem()
             player.prepare()
             player.play()
+        }
+    }
+
+    /**
+     * Repeating a whole chapter heard its basmalah once already: on reaching
+     * the last ayah, drop the lead-in from the queue so the wrap goes straight
+     * to ayah 1, gapless. The queue is rebuilt by the next [playSurah], so any
+     * other chapter (or this one, replayed) opens with it again.
+     */
+    private class RepeatedBasmalahListener(
+        private val player: Player,
+        private val enabled: () -> Boolean,
+    ) : Player.Listener {
+        private var heardInSurah: Int? = null
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = settle()
+
+        override fun onRepeatModeChanged(repeatMode: Int) = settle()
+
+        private fun settle() {
+            val now = player.currentMediaItem?.mediaId?.let(PlayerController::parseMediaId) ?: return
+            if (now.ayah == BASMALAH_PLAYLIST_AYAH) heardInSurah = now.surahId
+            val opening = player.mediaItemCount > 1 &&
+                PlayerController.parseMediaId(player.getMediaItemAt(0).mediaId)?.ayah == BASMALAH_PLAYLIST_AYAH
+            if (dropsRepeatedBasmalah(
+                    enabled = enabled(),
+                    hasLeadIn = opening,
+                    heardInSurah = heardInSurah,
+                    surahId = now.surahId,
+                    repeatsWholeChapter = player.repeatMode == Player.REPEAT_MODE_ALL,
+                    onLastItem = player.currentMediaItemIndex == player.mediaItemCount - 1,
+                )
+            ) player.removeMediaItem(0)
         }
     }
 
@@ -293,10 +404,12 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
         ): ListenableFuture<List<MediaItem>> {
-            if (mediaItems.all { it.localConfiguration?.uri != null }) {
-                return Futures.immediateFuture(mediaItems)
+            return serviceScope.future {
+                if (mediaItems.all { it.localConfiguration?.uri != null }) {
+                    prepareHizbOpenings(mediaItems)
+                    mediaItems
+                } else requestedQueue(mediaItems.firstOrNull()).items
             }
-            return serviceScope.future { requestedQueue(mediaItems.firstOrNull()).items }
         }
 
         override fun onPlaybackResumption(
@@ -305,7 +418,7 @@ class PlaybackService : MediaLibraryService() {
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = serviceScope.future {
             val queue = requestedQueue(null)
-            MediaSession.MediaItemsWithStartPosition(queue.items, queue.startIndex, 0L)
+            MediaSession.MediaItemsWithStartPosition(queue.items, queue.startIndex, C.TIME_UNSET)
         }
 
         override fun onSetMediaItems(
@@ -315,14 +428,14 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            if (mediaItems.isNotEmpty() && mediaItems.all { it.localConfiguration?.uri != null }) {
-                return Futures.immediateFuture(
-                    MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs),
-                )
-            }
             return serviceScope.future {
-                val queue = requestedQueue(mediaItems.firstOrNull())
-                MediaSession.MediaItemsWithStartPosition(queue.items, queue.startIndex, 0L)
+                if (mediaItems.isNotEmpty() && mediaItems.all { it.localConfiguration?.uri != null }) {
+                    prepareHizbOpenings(mediaItems)
+                    MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+                } else {
+                    val queue = requestedQueue(mediaItems.firstOrNull())
+                    MediaSession.MediaItemsWithStartPosition(queue.items, queue.startIndex, C.TIME_UNSET)
+                }
             }
         }
     }
@@ -336,7 +449,29 @@ class PlaybackService : MediaLibraryService() {
         val reciter = reciters.firstOrNull { it.id == app.settings.settings.value.reciterId }
             ?: reciters.first()
         app.settings.updateListeningPosition(surah.id, ayah)
-        return recitationQueue(surah, reciter, ayah, startWithBasmalah = ayah == 1)
+        return recitationQueue(surah, reciter, ayah, startWithBasmalah = ayah == 1).also {
+            prepareHizbOpenings(it.items)
+        }
+    }
+
+    /** Resolve openings before preparing audio, including notification/assistant queues. */
+    private suspend fun prepareHizbOpenings(items: List<MediaItem>) {
+        val app = application as QuranApp
+        val reciters = app.repository.reciters().associateBy { it.id }
+        val chapters = items.mapNotNull { PlayerController.parseMediaId(it.mediaId) }
+            .distinctBy { it.reciterId to it.surahId }
+        for (chapter in chapters) {
+            if (!silenceSkipAllowed(reciters[chapter.reciterId]?.style.orEmpty())) continue
+            val timings = app.repository.defaultTimings(chapter.reciterId, chapter.surahId)
+            for (ayah in app.repository.hizbAyahs(chapter.surahId)) {
+                val id = PlayerController.mediaId(chapter.surahId, ayah, chapter.reciterId)
+                val start = hizbOpeningStartMs(
+                    true, timings[ayah].orEmpty(),
+                    app.player.audibleSilence(chapter.reciterId, chapter.surahId, ayah),
+                )
+                if (start == null) hizbStarts.remove(id) else hizbStarts[id] = start
+            }
+        }
     }
 
     private fun requestedVerse(item: MediaItem?, surahs: List<Surah>): Pair<Surah, Int> {
@@ -445,3 +580,15 @@ class PlaybackService : MediaLibraryService() {
         private const val PLAYLIST_PRELOAD_US = 5_000_000L
     }
 }
+
+/** Whether the basmalah lead-in leaves the queue now: the setting is on, this
+ * chapter's basmalah has been heard, and a whole-chapter repeat is about to
+ * wrap from the last ayah. */
+internal fun dropsRepeatedBasmalah(
+    enabled: Boolean,
+    hasLeadIn: Boolean,
+    heardInSurah: Int?,
+    surahId: Int,
+    repeatsWholeChapter: Boolean,
+    onLastItem: Boolean,
+): Boolean = enabled && hasLeadIn && heardInSurah == surahId && repeatsWholeChapter && onLastItem

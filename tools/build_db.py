@@ -119,6 +119,21 @@ QCF_V2_FIRST_CODEPOINT = 0xFC41
 # id, everyayah slug (audio dir + timing file key), display name, style
 YASSER_RECITER_ID = 9
 YASSER_SLUG = "Yasser_Ad-Dussary_128kbps"
+# Range-sourced reciters (tools/range_reciters.py: Tawfeek As-Sawaigh and four more) are
+# not on EveryAyah in usable quality. The app streams each verse as a byte range of a public
+# whole-surah MP3 (tools/build_verse_index.py), and their word times come from our own
+# alignment of those recordings (tools/reciter_align).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from range_reciters import BY_ID as RANGE_BY_ID, RANGE_RECITERS  # noqa: E402
+
+# An EveryAyah voice with no published word timings for those files: word times are our own
+# alignment of the exact clips streamed (tools/reciter_align `join`, then
+# load_clip_alignment_timings). id -> (slug, display name, committed artifact).
+CLIP_ALIGNED_RECITERS = {
+    22: ("MaherAlMuaiqly128kbps", "Maher Al-Muaiqly", "muaiqly-alignment.json.gz"),
+}
+# Rebuilt from committed artifacts on every full build, never kept from a preserved DB.
+OWN_ALIGNMENT_IDS = (*(r.reciter_id for r in RANGE_RECITERS), *CLIP_ALIGNED_RECITERS)
 RECITERS = [
     (1, "Alafasy_128kbps", "Mishary Rashid Alafasy", "Murattal"),
     (2, "Husary_64kbps", "Mahmoud Khalil Al-Husary", "Murattal"),
@@ -133,6 +148,10 @@ RECITERS = [
     (17, "Husary_Muallim_128kbps", "Mahmoud Khalil Al-Husary", "Muallim"),
     (18, "Minshawy_Mujawwad_192kbps", "Mohamed Siddiq El-Minshawi", "Mujawwad"),
     (19, "Mohammad_al_Tablaway_128kbps", "Mohammad Mahmoud Al-Tablawi", "Mujawwad"),
+    *sorted(
+        [(r.reciter_id, r.slug, r.name, "Murattal") for r in RANGE_RECITERS]
+        + [(rid, slug, name, "Murattal") for rid, (slug, name, _) in CLIP_ALIGNED_RECITERS.items()]
+    ),
 ]
 
 QURAN_ALIGN_ADDITIONS = {14, 16, 17, 18, 19}
@@ -924,6 +943,38 @@ def collapse_invented_flush_repeats(current, repaired, only_positions=None):
         out.append([pos, start, end])
         i += 1
     return out
+
+
+def reject_reintroduced_orphans(current, repaired):
+    """Reject disconnected labels reinstated by an otherwise stale repair.
+
+    Peer re-says have already been protected. The source topology wins when
+    removing the repair's disconnected labels recovers its complete sequence.
+    Interior insertions retain surviving repair onsets and conserve their time.
+    Other structural repairs still require their ordinary acoustic verdict.
+    """
+    stats = {"noncontiguous_orphans": 0}
+    fixed, _ = adjudicate_backtrack_runs(repaired, stats)
+    if (stats["noncontiguous_orphans"] and not stats.get("gap_phantoms") and
+            [s[0] for s in fixed] == [s[0] for s in current]):
+        changes = SequenceMatcher(a=[s[0] for s in repaired],
+                                  b=[s[0] for s in current], autojunk=False).get_opcodes()
+        removed = set()
+        for tag, start, end, _, _ in changes:
+            if tag == "equal":
+                continue
+            if (tag != "delete" or start == 0 or end == len(repaired) or
+                    repaired[start - 1][0] + 1 != repaired[end][0]):
+                return current
+            removed.update(range(start, end))
+        out = []
+        for i, segment in enumerate(repaired):
+            if i in removed:
+                out[-1][2] = segment[2]
+            else:
+                out.append(list(segment))
+        return out
+    return repaired
 
 
 def false_same_position_leads(current, repaired, reference):
@@ -1883,6 +1934,185 @@ def load_qua_timings(zip_path, word_counts, word_text, audio_durations):
     return rows
 
 
+def load_verse_index(reciter, path=None):
+    """Load how each verse of a range-sourced reciter is cut from the surah recording.
+
+    Every verse is a byte range of one public surah MP3 (see
+    tools/build_verse_index.py): `originSamples` and `durationSamples` are
+    where the heard verse begins in the recording and how long it is (its word
+    times' clock), `leadBytes` is the reservoir-only prefix the player silences,
+    and `trimSamples` how much decoded audio precedes the verse, which the
+    player drops so verses join sample-exact.
+    """
+    path = path or reciter.index
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        clips = {
+            tuple(map(int, key.split(":"))): {
+                name: int(clip[name])
+                for name in (
+                    "surah", "startByte", "endByte", "originSamples",
+                    "durationSamples", "leadBytes", "trimSamples",
+                )
+            }
+            for key, clip in payload["clips"].items()
+        }
+        sources = {int(k): v for k, v in payload["sources"].items()}
+        template = payload["sourceUrlTemplate"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
+        raise SystemExit(f"invalid {reciter.name} verse index: {e}") from e
+    if (payload.get("schema") != 3 or payload.get("reciterSlug") != reciter.slug
+            or payload.get("sampleRateHz") != 44_100
+            or payload.get("samplesPerFrame") != 1_152
+            or len(clips) != 6_236 or len(sources) != 114):
+        raise SystemExit(f"unsupported {reciter.name} verse index")
+    if payload.get("alignment", {}).get("sha256") != hashlib.sha256(
+            reciter.alignment.read_bytes()).hexdigest():
+        raise SystemExit(f"{reciter.name} verse index was cut from a different alignment; rebuild it")
+    for key, clip in clips.items():
+        source = sources[key[0]]
+        if (clip["surah"] != key[0] or not 0 <= clip["leadBytes"] < clip["endByte"] - clip["startByte"]
+                or clip["endByte"] > source["audioBytes"]
+                or not 1_152 <= clip["trimSamples"] <= 4_095 or clip["trimSamples"] % 1_152):
+            raise SystemExit(f"{reciter.name} verse {key} falls outside its source recording")
+    return clips, sources, template
+
+
+def range_audio_clip_rows():
+    """audio_clips rows: where the app streams each range-sourced verse from."""
+    rows = []
+    for reciter in RANGE_RECITERS:
+        clips, sources, template = load_verse_index(reciter)
+        rows.extend(
+            (
+                reciter.reciter_id, surah, ayah, template.format(surah=surah),
+                sources[surah]["bytes"], clip["startByte"], clip["endByte"], clip["leadBytes"],
+                clip["trimSamples"],
+            )
+            for (surah, ayah), clip in sorted(clips.items())
+        )
+    return rows
+
+
+def load_range_timings(reciter, word_counts):
+    """Word times for every verse clip of a range-sourced reciter, from our own alignment.
+
+    The alignment (tools/reciter_align) gives each word's time in the whole-surah
+    recording. A slice's clock is a pure function of the cut (the verse index
+    records where every slice begins in the recording), so each time lands at
+    `time - origin` with no audio matching. Every occurrence of the verse inside
+    the clip stays, in the order spoken: a re-recited phrase is a second pass over
+    the same positions. A verse that does not cover all its words fails the
+    build rather than shipping a partial row.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from reciter_align import artifact as alignment
+
+    path = reciter.alignment
+    aligned = alignment.load(path)
+    if aligned["reciter"] != reciter.slug:
+        raise SystemExit(f"{path.name} aligns {aligned['reciter']}, not {reciter.slug}")
+    clock, sources, _ = load_verse_index(reciter)
+    for surah, source in sources.items():
+        pinned = aligned["sources"][str(surah)]
+        if (pinned["sha256"], pinned["bytes"]) != (source["sha256"], source["bytes"]):
+            raise SystemExit(f"{reciter.name} alignment of surah {surah} is for a different recording")
+    if set(clock) != set(word_counts):
+        raise SystemExit(f"{reciter.name} verse index does not cover every verse")
+    runs = {}
+    for surah_text, record in aligned["surahs"].items():
+        for run in record["runs"]:
+            runs.setdefault((int(surah_text), run["ayah"]), []).append((record, run))
+    rows, bad = {}, []
+    for key, n_words in word_counts.items():
+        origin = round(clock[key]["originSamples"] * 1000 / 44_100)
+        duration = clock[key]["durationSamples"] * 1000 // 44_100
+        selected, last_start = [], -1
+        for record, run in sorted(runs.get(key, []), key=lambda item: item[1]["first"]):
+            words = record["words"][run["first"]:run["last"] + 1]
+            if words[0][2] < origin - 250 or words[-1][2] > origin + duration:
+                continue  # a pass heard inside another verse's slice (build_verse_index.assign_passes)
+            for i, (_ayah, pos, start, _end, _score) in enumerate(words):
+                start = max(start - origin, last_start + 1)  # starts strictly increase
+                last_start = start
+                after = words[i + 1][2] - origin if i + 1 < len(words) else run["offsetMs"] - origin
+                selected.append([pos, start, min(duration, max(start + 1, after))])
+        segments = sanitize_timing_row(trim_to_next_start(selected)) if selected else None
+        if segments and _covers_all_words(segments, n_words):
+            rows[key] = segments
+        else:
+            bad.append(key)
+    if bad:
+        raise SystemExit(f"incomplete {reciter.name} alignment: {bad[:5]} ({len(bad)})")
+    return rows
+
+
+def load_clip_alignment_timings(rid, word_counts, timing_dir=None):
+    """Word times for an EveryAyah voice, from our own alignment of its verse clips.
+
+    `reciter_align join` laid each surah's clips end to end with a second of
+    digital silence between them, so a clip's clock is the joined clock minus
+    where that clip begins (recorded, with each clip's byte size, in the
+    artifact's sources). A pass over a verse is kept only inside that verse's own
+    clip: the player streams the clip, and cannot sound words recorded in
+    another file. Every pass inside it stays, in the order spoken, as for the
+    range-sourced reciters. A verse whose words are not all covered fails the build.
+    """
+    from reciter_align import artifact as alignment
+    from reciter_align.artifact import clip_windows
+
+    slug, _name, file_name = CLIP_ALIGNED_RECITERS[rid]
+    path = (timing_dir or Path(__file__).resolve().parent / "timing_sources") / file_name
+    aligned = alignment.load(path)
+    if aligned["reciter"] != slug:
+        raise SystemExit(f"{path.name} aligns {aligned['reciter']}, not {slug}")
+    rows, bad, strays = {}, [], 0
+    for surah in sorted({s for s, _ in word_counts}):
+        source = aligned["sources"].get(str(surah), {})
+        record = aligned["surahs"].get(str(surah))
+        if source.get("kind") != "clips" or record is None:
+            raise SystemExit(f"{path.name} has no clip alignment of surah {surah}")
+        windows = clip_windows(source)
+        slack = source["gapSamples"] * 1000 / source["rate"] / 2
+        passes = {}
+        for run in record["runs"]:
+            words = record["words"][run["first"]:run["last"] + 1]
+            lo, hi = windows.get(run["ayah"], (None, None))
+            # Whose clip a pass is in goes by its first word's end and its last word's start: the
+            # aligner can stretch a clip's first word back over the silence between clips (Maher
+            # 2:55, wa-idh from 1.2 s before its clip), and the clamp below starts it at the clip.
+            if not words or lo is None or words[0][3] < lo - slack or words[-1][2] > hi + slack:
+                strays += 1  # said in another verse's clip: not heard where this verse plays
+                continue
+            passes.setdefault(run["ayah"], []).append((run, words))
+        for ayah, (lo, hi) in windows.items():
+            key = (surah, ayah)
+            if key not in word_counts:
+                raise SystemExit(f"{path.name} has a clip for {surah}:{ayah}, which is no verse")
+            origin, duration = lo, int(hi - lo)
+            selected, last_start = [], -1
+            for run, words in sorted(passes.get(ayah, []), key=lambda item: item[0]["first"]):
+                for i, (_ayah, pos, start, _end, _score) in enumerate(words):
+                    start = max(round(start - origin), last_start + 1, 0)  # starts strictly increase
+                    if start >= duration:
+                        break  # past the clip's sound (kept within slack above): never heard, so never lit
+                    last_start = start
+                    after = words[i + 1][2] - origin if i + 1 < len(words) else min(run["offsetMs"], hi) - origin
+                    selected.append([pos, start, min(duration, max(start + 1, round(after)))])
+            segments = sanitize_timing_row(trim_to_next_start(selected)) if selected else None
+            if segments and _covers_all_words(segments, word_counts[key]):
+                rows[key] = segments
+            else:
+                bad.append(key)
+    if set(rows) | set(bad) != set(word_counts):
+        raise SystemExit(f"{path.name} does not cover every verse")
+    if bad:
+        raise SystemExit(f"incomplete {slug} alignment: {bad[:5]} ({len(bad)})")
+    if strays:
+        print(f"  {slug}: {strays} passes outside their own verse's clip left out")
+    return rows
+
+
 def append_new_reciter_timings(
     timing_rows,
     word_counts,
@@ -1893,8 +2123,12 @@ def append_new_reciter_timings(
     """Complete source-locked corpora, optionally rebuilding Yasser from QUA."""
     # Yasser's source is deterministic and inexpensive to rebase, so rebuild
     # it even when an earlier source-clock import exists in the preserved DB.
+    # Our own alignments are committed in this repo and rebuilt the same way.
     if include_yasser_qua:
-        timing_rows = [row for row in timing_rows if row[0] != YASSER_RECITER_ID]
+        timing_rows = [
+            row for row in timing_rows
+            if row[0] not in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)
+        ]
     expected = set(word_counts)
     existing = {}
     for rid, surah, ayah, _segments in timing_rows:
@@ -1909,11 +2143,15 @@ def append_new_reciter_timings(
         verify_source(alignment_zip, ALIGN_ZIP_SHA256, "quran-align release")
 
     for rid, slug, _name, _style in RECITERS:
-        if rid == YASSER_RECITER_ID and not include_yasser_qua:
+        if rid in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS) and not include_yasser_qua:
             continue
-        if rid not in wanted_align and rid != YASSER_RECITER_ID:
+        if rid not in wanted_align and rid not in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS):
             continue
-        if rid == YASSER_RECITER_ID:
+        if rid in RANGE_BY_ID:
+            rows = load_range_timings(RANGE_BY_ID[rid], word_counts)
+        elif rid in CLIP_ALIGNED_RECITERS:
+            rows = load_clip_alignment_timings(rid, word_counts)
+        elif rid == YASSER_RECITER_ID:
             source = fetch(YASSER_QUA_URL, "yasser-al-dosari-qua-v3.zip")
             verify_source(source, YASSER_QUA_SHA256, "Yasser QUA v3 corpus")
             rows = load_qua_timings(
@@ -2093,7 +2331,7 @@ def apply_one_utterance(segs, positions):
     ]
 
 
-def discard_false_same_position_lead(segs, position, requires_audio_verdict=False):
+def discard_false_same_position_lead(segs, position, requires_audio_verdict=False, source_pair=None):
     """Discard one acoustically-vetted false lead before the real word.
 
     Equal positions can be a real re-say, so source topology alone is never
@@ -2114,6 +2352,8 @@ def discard_false_same_position_lead(segs, position, requires_audio_verdict=Fals
     if not requires_audio_verdict:
         raise ValueError("discard_false_same_position_lead requires an audio verdict")
     i = matches[0]
+    if source_pair is not None and segs[i:i + 2] != source_pair:
+        raise ValueError("false lead source pair changed")
     if i == 0:
         raise ValueError("false lead has no preceding word to retain its time")
     out = [list(seg) for seg in segs]
@@ -2286,6 +2526,7 @@ def apply_timing_corrections(
                         by_key[key],
                         int(edit["position"]),
                         bool(edit.get("requiresAudioVerdict")),
+                        edit.get("sourcePair"),
                     )
                 elif op == "restore_flattened_resay":
                     by_key[key] = restore_flattened_resay(
@@ -2485,6 +2726,7 @@ def apply_timing_repairs(
             if leads:
                 merged = hand_lead_to_previous_word(merged, leads)
                 false_leads += len(leads)
+            merged = reject_reintroduced_orphans(current, merged)
             if merged != translate_segments(segs, offset):
                 rebased += 1
             by_key[key] = json.dumps(merged, separators=(",", ":"))
@@ -3000,6 +3242,18 @@ CREATE TABLE reciters (
   style TEXT NOT NULL,
   has_timings INTEGER NOT NULL
 );
+CREATE TABLE audio_clips (
+  reciter_id INTEGER NOT NULL,
+  surah_id INTEGER NOT NULL,
+  ayah_number INTEGER NOT NULL,
+  source_url TEXT NOT NULL,
+  source_bytes INTEGER NOT NULL,
+  start_byte INTEGER NOT NULL,
+  end_byte INTEGER NOT NULL,
+  lead_bytes INTEGER NOT NULL,
+  trim_samples INTEGER NOT NULL,
+  PRIMARY KEY (reciter_id, surah_id, ayah_number)
+) WITHOUT ROWID;
 CREATE TABLE timings (
   reciter_id INTEGER NOT NULL,
   surah_id INTEGER NOT NULL,
@@ -3278,6 +3532,7 @@ def authenticated_evidence_problem(change):
             return "topology preference or new-occurrence confidence is insufficient"
         if has_removed_occurrence:
             from word_split_evidence import ownership_problem
+            from orphan_reassignment_evidence import orphan_reassignment_problem
 
             for model in models:
                 confidence = model.get("removedOccurrenceMaxLabelProbability")
@@ -3287,9 +3542,11 @@ def authenticated_evidence_problem(change):
                     continue
                 # A label ordinal can disappear while its confident phonetic
                 # frames remain in the candidate's held word/adjacent speech.
-                # The proof permits only an exact flush same-word merge; all
-                # other removals keep the original symmetric confidence gate.
-                if ownership_problem(before["segments"], after["segments"], model) is not None:
+                # Exact held-word merges and disconnected interior orphans
+                # have separate frame proofs; neither can discard confident
+                # speech that is absent from the adjacent retained owners.
+                if (ownership_problem(before["segments"], after["segments"], model) is not None and
+                        orphan_reassignment_problem(before["segments"], after["segments"], model) is not None):
                     return "a removed occurrence is heard or lacks baseline confidence on either model"
     elif (all(old[1] == new[1] for old, new in zip(before["segments"], after["segments"])) or
           any(not finite(model.get(field)) or model[field] < 0
@@ -3734,6 +3991,21 @@ def main(argv=None):
             audio_durations,
             include_yasser_qua=not args.quran_align_only,
         )
+        # Our own clip alignments stream EveryAyah files like the baseline voices, so they carry
+        # those files' measured onsets too (a preserved baseline only holds its own voices'), and
+        # as there no word starts before the file's first sustained voice: the aligner's first
+        # frame can sit a few ms ahead of it (Maher 6:74, 27 ms).
+        clip_onsets = {key: onset for key, onset in load_audio_onsets().items()
+                       if key[0] in CLIP_ALIGNED_RECITERS}
+        audio_onsets.update(clip_onsets)
+        for i, (rid, surah, ayah, raw) in enumerate(timing_rows):
+            onset = clip_onsets.get((rid, surah, ayah))
+            segs = json.loads(raw) if onset is not None else None
+            if segs and segs[0][1] < onset:
+                if onset >= segs[0][2]:
+                    raise SystemExit(f"reciter {rid} {surah}:{ayah}: first word ends before the voice")
+                segs[0][1] = onset
+                timing_rows[i] = (rid, surah, ayah, json.dumps(segs, separators=(",", ":")))
     if args.qf_snapshots:
         timing_rows, audio_onsets = apply_authenticated_verdicts(
             timing_rows, audio_onsets, args.timing_baseline
@@ -3756,6 +4028,9 @@ def main(argv=None):
     )
     db.executemany("INSERT INTO words VALUES (?,?,?,?,?,?,?,?,?,?)", words)
     db.executemany("INSERT INTO reciters VALUES (?,?,?,?,?)", reciter_rows)
+    db.executemany(
+        "INSERT INTO audio_clips VALUES (?,?,?,?,?,?,?,?,?)", range_audio_clip_rows()
+    )
     db.executemany(
         "INSERT INTO timings VALUES (?,?,?,?,?)",
         [

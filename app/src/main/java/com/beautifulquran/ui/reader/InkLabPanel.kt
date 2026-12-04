@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import com.beautifulquran.ui.theme.rememberMirroredSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -124,14 +125,15 @@ fun InkLabPanel(
                         TuningToggle("Flowing ink", t.paperInkFlowing) {
                             InkEngine.tuning = t.copy(paperInkFlowing = it)
                         }
+                        TuningToggle("Fibre fringe", t.paperInkFibreFringe) {
+                            InkEngine.tuning = t.copy(paperInkFibreFringe = it)
+                        }
+                        LabCaption("Paper fibres shape the wet edge as it soaks in and dries. Dry type stays unchanged.")
                         TuningSlider("Ink pooling", t.paperInkPooling, 0f..1f) {
                             InkEngine.tuning = t.copy(paperInkPooling = it)
                         }
                         TuningSlider("Reflection", t.paperInkReflection, 0f..1f) {
                             InkEngine.tuning = t.copy(paperInkReflection = it)
-                        }
-                        TuningSlider("Softness", t.paperInkSoftness, 0f..1f) {
-                            InkEngine.tuning = t.copy(paperInkSoftness = it)
                         }
                         TuningSlider("Lead fade", t.paperInkLeadFade, 0f..1f) {
                             InkEngine.tuning = t.copy(paperInkLeadFade = it)
@@ -161,6 +163,10 @@ fun InkLabPanel(
                         }
                         TuningSlider("Max sweep ms", t.maxSweepMs.toFloat(), 1000f..12000f, integer = true) {
                             InkEngine.tuning = t.copy(maxSweepMs = it.roundToInt())
+                        }
+                        // Short words bloom at the reciter's letter pace (0 = off).
+                        TuningSlider("Tempo floor letters", t.tempoSweepLetters, 0f..6f) {
+                            InkEngine.tuning = t.copy(tempoSweepLetters = it)
                         }
                         TuningSlider("Wash feather", t.washFeather, 0.2f..3f) {
                             InkEngine.tuning = t.copy(washFeather = it)
@@ -197,6 +203,22 @@ fun InkLabPanel(
                         TuningToggle("Tajweed pacing", t.tajweedPacing) {
                             InkEngine.tuning = t.copy(tajweedPacing = it)
                         }
+                        TuningSlider("English tajweed tempo", t.englishTajweedTempo, 0f..1f) {
+                            InkEngine.tuning = t.copy(englishTajweedTempo = it)
+                        }
+                        LabCaption("How much English ink slows on held letters and quickens through short ones. 0 is a steady pace inside each word; 1 parks on a madd like the Arabic.")
+                        TuningSlider("English smoothing (ms)", t.englishSmoothMs, 0f..250f) {
+                            InkEngine.tuning = t.copy(englishSmoothMs = it)
+                        }
+                        LabCaption("Blends English ink's speed across word boundaries so it never jumps. 0 follows each word exactly.")
+                        TuningSlider("English ease (ms)", t.englishEaseMs, 0f..500f) {
+                            InkEngine.tuning = t.copy(englishEaseMs = it)
+                        }
+                        LabCaption("How gently English ink comes to rest before a pause and sets off after it; half of it moves ahead of the voice.")
+                        TuningSlider("English lead (ms)", t.englishLeadMs, 0f..500f) {
+                            InkEngine.tuning = t.copy(englishLeadMs = it)
+                        }
+                        LabCaption("How far English ink runs ahead of the voice, so the meaning is read as the word is heard.")
                         TuningToggle("Hold: madd", t.holdMadd) {
                             InkEngine.tuning = t.copy(holdMadd = it)
                         }
@@ -679,6 +701,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    recessMs = ${t.recessMs},")
         appendLine("    minSweepMs = ${t.minSweepMs},")
         appendLine("    maxSweepMs = ${t.maxSweepMs},")
+        appendLine("    tempoSweepLetters = ${f(t.tempoSweepLetters)},")
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")
         appendLine("    repeatInkAlpha = ${f(t.repeatInkAlpha)},")
@@ -701,6 +724,10 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    sweepEaseX2 = ${f(t.sweepEaseX2)},")
         appendLine("    sweepEaseY2 = ${f(t.sweepEaseY2)},")
         appendLine("    tajweedPacing = ${t.tajweedPacing},")
+        appendLine("    englishTajweedTempo = ${f(t.englishTajweedTempo)},")
+        appendLine("    englishSmoothMs = ${f(t.englishSmoothMs)},")
+        appendLine("    englishEaseMs = ${f(t.englishEaseMs)},")
+        appendLine("    englishLeadMs = ${f(t.englishLeadMs)},")
         appendLine("    pacedFeather = ${f(t.pacedFeather)},")
         appendLine("    holdMadd = ${t.holdMadd},")
         appendLine("    holdGhunnah = ${t.holdGhunnah},")
@@ -725,6 +752,12 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    tarjiAttackMs = ${f(t.tarjiAttackMs)},")
         appendLine("    tarjiReleaseMs = ${f(t.tarjiReleaseMs)},")
         appendLine("    tarjiEarDelayMs = ${f(t.tarjiEarDelayMs)},")
+        appendLine("    paperInk = ${t.paperInk},")
+        appendLine("    paperInkPooling = ${f(t.paperInkPooling)},")
+        appendLine("    paperInkReflection = ${f(t.paperInkReflection)},")
+        appendLine("    paperInkLeadFade = ${f(t.paperInkLeadFade)},")
+        appendLine("    paperInkFlowing = ${t.paperInkFlowing},")
+        appendLine("    paperInkFibreFringe = ${t.paperInkFibreFringe},")
         append(")")
     }
 }
@@ -892,7 +925,7 @@ private fun TarjiStatusLine() {
     var status by remember { mutableStateOf("…") }
     val idleColor = MaterialTheme.colorScheme.onSurfaceVariant
     var signalColor by remember { mutableStateOf(idleColor) }
-    val gold = Color(0xFFF8E9BE) // the glint's white-gold
+    val gold = com.beautifulquran.ui.theme.GlintWhiteGold
     androidx.compose.runtime.LaunchedEffect(mode) {
         while (true) {
             val v = com.beautifulquran.playback.VoiceEnergy.active
@@ -1056,12 +1089,11 @@ private fun TuningSlider(
             modifier = Modifier.width(112.dp),
         )
         Slider(
-            value = position,
+            state = rememberMirroredSliderState(position),
             onValueChange = { t ->
                 val raw = inkLabPositionToValue(t, range)
                 onChange(if (integer) raw.roundToInt().toFloat() else raw)
             },
-            valueRange = 0f..1f,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,

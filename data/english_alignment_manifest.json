@@ -9,20 +9,20 @@
     "printed_tokens": 158066
   },
   "components": {
-    "data/quran.db": "a5f3972aeafe5a837657becd6c4aacbe894d0f00668593360e40820f52496dc8",
+    "data/quran.db": "723e5c111f62a2e1f15944a93bca159472a7c75a95f19f58d3d2dba9cb0ff11a",
     "tools/ExportEnglishAlignment.kt": "71dc2d6d814f038ad06b3c91e79c75924f7da8bd6c5ec824cced59b3ffc5bf8f",
     "tools/english_alignment_ledger.py": "a43820eb6824623d035ccfefcce946f75a7e2d9c902477dc12c57fe46e232f4d",
-    "tools/review_english_chapters.py": "2bc3ccbea2e872f7d40bd36465259f77f6a46a5da266a12bc912802855692bd4",
-    "tools/english_alignment_evidence.py": "c99a3bbc69826874802a90f4072bb511114b2914cbfb24ab82c79e2e7083c8e3",
+    "tools/review_english_chapters.py": "d37df354efc0197cef77b5ef26d6918a177a4a07111b2de567ec03896db5faaa",
+    "tools/english_alignment_evidence.py": "152440e759e5fc3ffe64ce3f7e7d52453bacc6207934ee587f1cd03139a76ab9",
     "tools/english_chapter_review.md": "9997e7ae995eba34bc813709da2691b748b383f027c3548dacd9c83c36d724d3",
     "tools/english_review_wait.py": "816691575222b0ef8f93eb0eb7e09362de7ce0cdb145a10ae4a74abff84c4825",
-    "docs/ENGLISH_ALIGNMENT_LEDGER.md": "9d96cda74e0bf70e6d22a0b7d33ed584b6ea8fd413a7b340d8964f608e8413a2",
+    "docs/ENGLISH_ALIGNMENT_LEDGER.md": "3c4c52e6dab6cfb6206fdf96ae20662e23d2cb35cb8f7199b4c9d45bacaa4b76",
     "app/src/main/java/com/beautifulquran/domain/EnglishTypography.kt": "39d6b6607d67dcfc04e4a7168cf383b6c690b8a6c266a73f40e92563c2bdc852",
     "app/src/main/java/com/beautifulquran/domain/ArabicNormalize.kt": "6143112ef6c9846a7314f533ce63fb44171f6f6ac9fca058f845a23de535babd",
     "app/src/main/java/com/beautifulquran/domain/EnglishWordAlignment.kt": "8cb34ac06b3a2bca5ac86a2a942a5fe9ce766647d0a1284bc90ebe4bffdb6ddc",
     "app/src/main/java/com/beautifulquran/domain/EnglishPhrase.kt": "d961e550c4d7e2ac0665c70bf467420f38e84bdebb0f17f57b2e52680b2bdf10",
     "app/src/main/java/com/beautifulquran/domain/ReviewedEnglishAlignment.kt": "4019bfaf75eb2fe90193c95fdcf4c3f3034b12d588828d3924c3149d89e37abd",
-    "app/src/main/java/com/beautifulquran/data/model/Models.kt": "316ed7121b1773f6e9dc502443fb672d95227694f0ce1ed17761da43ea430160"
+    "app/src/main/java/com/beautifulquran/data/model/Models.kt": "1b4e24885cc8d8a89465982cf5d64976b4d3f15340a81ffed53a6aace6e18040"
   },
   "binding_components": {
     "app/src/main/java/com/beautifulquran/domain/EnglishTypography.kt": "39d6b6607d67dcfc04e4a7168cf383b6c690b8a6c266a73f40e92563c2bdc852",

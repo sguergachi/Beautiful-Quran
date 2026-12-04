@@ -61,6 +61,7 @@ from build_db import (  # noqa: E402
     refit_displaced_rows,
     rebase_qdc_clock,
     rebase_timing_repair,
+    reject_reintroduced_orphans,
     restore_flattened_resay,
     suspicious_pacing,
     trim_to_next_start,
@@ -94,6 +95,7 @@ PIPELINES = frozenset(
         "qdc_clock_rebase",
         "rebase_timing_repair",
         "recover_negative_opening",
+        "reintroduced_orphan",
         "timing_correction",
     }
 )
@@ -237,6 +239,8 @@ def run_pipeline(case, segs):
             collapse_invented_flush_repeats(segs, resolve_repair(case)),
             case.get("clock_offset_ms") or 0,
         )
+    if pipeline == "reintroduced_orphan":
+        return reject_reintroduced_orphans(segs, resolve_repair(case))
     if pipeline == "erases_span_repeat":
         repair = resolve_repair(case)
         got = erases_span_repeat(segs, repair)
@@ -274,7 +278,7 @@ def run_pipeline(case, segs):
             )
         if position is not None:
             return discard_false_same_position_lead(
-                segs, position, bool(case.get("requires_audio_verdict"))
+                segs, position, bool(case.get("requires_audio_verdict")), case.get("source_pair")
             )
         positions = case.get("correction_positions")
         if positions is None:
@@ -691,7 +695,10 @@ def audit_bundled_db(database_path=ROOT / "data/quran.db"):
             )
     for path in AUDIO_ONSETS_DIR.glob("*.json"):
         payload = json.loads(path.read_text(encoding="utf-8"))
-        exact &= payload["detector"] == {
+        # A range-sliced reciter has no audio to scan: its ceilings are the cut lengths in the
+        # verse index, so there is no detector to pin (the durations are still checked below).
+        derived = "source" in payload["detector"]
+        exact &= derived or payload["detector"] == {
             "noiseDb": onset_detector.NOISE_DB,
             "sustainedMs": onset_detector.SUSTAINED_MS,
             "minimumOffsetMs": onset_detector.MIN_OFFSET_MS,
@@ -850,7 +857,10 @@ def check_audit_holds():
             # against the exact removed corpus, never an arbitrary older row.
             manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
             archived = read_git_timing_rows(manifest["baselineCommit"])
-            verify_asset_transition(archived, baseline, manifest)
+            verify_asset_transition(
+                archived, baseline, manifest,
+                check_retained=len(baseline) == manifest["retainedTimingRows"],
+            )
             baseline.update({key: row for key, row in archived.items()
                              if key[0] in QF_TIMING_SLUGS})
         for row in payload.get("rows") or []:

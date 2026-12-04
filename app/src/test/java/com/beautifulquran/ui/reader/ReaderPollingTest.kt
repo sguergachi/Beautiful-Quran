@@ -114,4 +114,27 @@ class ReaderPollingTest {
             cache.activeWord(ayah = 148, info = timings.activeInfo(4_500), activation = 1, washStartMs = 4_283),
         )
     }
+
+    @Test
+    fun `observed word waits for the opening voice, then washes from it`() {
+        val segments = listOf(
+            Segment(position = 1, startMs = 1_000, endMs = 2_000),
+            Segment(position = 2, startMs = 2_000, endMs = 3_000),
+        )
+        val timings = HighlightEngine.PreparedTimings.prepare(segments)
+        val cache = ActiveWordPollCache()
+        fun at(ms: Long) = cache.observed(
+            ayah = 3, info = timings.activeInfo(ms), positionMs = ms,
+            segments = segments, voiceMs = 1_400, activation = 1, reciterId = 9,
+        )
+
+        assertNull("no ink in the quiet before the voice", at(1_200))
+        val opening = at(1_500)!!
+        assertEquals(1_400L, opening.startMs)
+        assertEquals(2_000L - 1_400L, opening.durationMs)
+        assertEquals(9, opening.reciterId)
+        assertEquals(2, opening.nextWordPosition)
+        val second = at(2_500)!!
+        assertEquals("later words keep their stored start", 2_000L, second.startMs)
+    }
 }

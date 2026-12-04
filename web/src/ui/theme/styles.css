@@ -34,7 +34,7 @@
   --green-wash: #e2e4d8;
   --emboss-dark: rgba(0, 0, 0, 0.141);
   --emboss-light: rgba(255, 255, 255, 0.349);
-  --repeat: #b4551e;
+  --repeat: #c25f3b;
   --bookmark: #b3122f;
   --annotation: #6b2838;
   --font-ui: system-ui, sans-serif;
@@ -170,90 +170,8 @@
   --repeat: #ff8948;
   --bookmark: #ff727b;
   --annotation: #f4a4b2;
-  --glint: #fff7de;
+  --glint: #fff4d5;
   color-scheme: dark;
-}
-
-/* Settings → Developer → Legacy colours. The pre-ladder palette, verbatim. */
-:root[data-colors='legacy'] {
-  --ink-rung-strong: rgb(28 27 24 / 0.86);
-  --ink-rung-body: rgb(28 27 24 / 0.74);
-  --ink-rung-secondary: rgb(28 27 24 / 0.68);
-  --ink-rung-tertiary: rgb(110 104 88 / 0.85);
-  --ink-rung-muted: rgb(110 104 88 / 0.7);
-  --ink-rung-quiet: rgb(110 104 88 / 0.55);
-  --ink-rung-furniture: rgb(110 104 88 / 0.45);
-  --ink-rung-hairline: rgb(110 104 88 / 0.25);
-  --ink-rung-wash: rgb(110 104 88 / 0.12);
-  --gold: #b8901c;
-  --gold-ink: rgb(184 144 28 / 0.75);
-  --gold-bright: #e9cd7a;
-  --gold-deep: #8a6b1e;
-  --green-ink: rgb(14 92 74 / 0.88);
-  --green-quiet: rgb(14 92 74 / 0.75);
-  --green-wash: rgb(14 92 74 / 0.1);
-  --repeat: #b4551e;
-  --bookmark: #b3122f;
-  --annotation: #6b2838;
-}
-
-:root[data-colors='legacy'][data-theme='dark'] {
-  --paper: #0a0b0c;
-  --paper-surface: #111315;
-  --paper-high: #1a1d20;
-  --ink: #e8e2d5;
-  --ink-muted: #97917f;
-  --ink-rung-strong: rgb(232 226 213 / 0.86);
-  --ink-rung-body: rgb(232 226 213 / 0.74);
-  --ink-rung-secondary: rgb(232 226 213 / 0.68);
-  --ink-rung-tertiary: rgb(151 145 127 / 0.85);
-  --ink-rung-muted: rgb(151 145 127 / 0.7);
-  --ink-rung-quiet: rgb(151 145 127 / 0.55);
-  --ink-rung-furniture: rgb(151 145 127 / 0.45);
-  --ink-rung-hairline: rgb(151 145 127 / 0.25);
-  --ink-rung-wash: rgb(151 145 127 / 0.12);
-  --accent: #7fb8a4;
-  --on-accent: #0a0b0c;
-  --accent-soft: #7fb8a4;
-  --accent-container: #282d30;
-  --gold: #d9b44a;
-  --gold-ink: rgb(217 180 74 / 0.75);
-  --gold-bright: #edd188;
-  --gold-deep: #9a7b2a;
-  --green-ink: rgb(127 184 164 / 0.88);
-  --green-quiet: rgb(127 184 164 / 0.75);
-  --green-wash: rgb(127 184 164 / 0.1);
-  --repeat: #e06a18;
-  --bookmark: #d64358;
-  --annotation: #f0a5b1;
-  --glint: #f8e9be;
-}
-
-:root[data-colors='legacy'][data-theme='royal_green'] {
-  --ink: #e8e2d5;
-  --ink-muted: #97917f;
-  --ink-rung-strong: rgb(232 226 213 / 0.86);
-  --ink-rung-body: rgb(232 226 213 / 0.74);
-  --ink-rung-secondary: rgb(232 226 213 / 0.68);
-  --ink-rung-tertiary: rgb(151 145 127 / 0.85);
-  --ink-rung-muted: rgb(151 145 127 / 0.7);
-  --ink-rung-quiet: rgb(151 145 127 / 0.55);
-  --ink-rung-furniture: rgb(151 145 127 / 0.45);
-  --ink-rung-hairline: rgb(151 145 127 / 0.25);
-  --ink-rung-wash: rgb(151 145 127 / 0.12);
-  --accent: #7fb8a4;
-  --on-accent: #062c24;
-  --gold: #d9b44a;
-  --gold-ink: rgb(217 180 74 / 0.75);
-  --gold-bright: #edd188;
-  --gold-deep: #9a7b2a;
-  --green-ink: rgb(127 184 164 / 0.88);
-  --green-quiet: rgb(127 184 164 / 0.75);
-  --green-wash: rgb(127 184 164 / 0.1);
-  --repeat: #e06a18;
-  --bookmark: #d64358;
-  --annotation: #f0a5b1;
-  --glint: #f8e9be;
 }
 
 *,
@@ -445,11 +363,7 @@ select {
   --paper: #0a382e;
 }
 
-:root[data-colors='legacy'][data-theme='dark'] .sheet[data-name='settings'] {
-  --paper: #1a1d20;
-}
-
-:root:not([data-colors='legacy']) .sheet[data-name='settings'] {
+.sheet[data-name='settings'] {
   --ink-rung-strong: rgb(28 27 24 / 0.979);
   --ink-rung-body: rgb(28 27 24 / 0.81);
   --ink-rung-secondary: rgb(28 27 24 / 0.708);
@@ -461,7 +375,7 @@ select {
   --ink-rung-wash: rgb(110 104 88 / 0.14);
 }
 
-:root:not([data-colors='legacy'])[data-theme='dark'] .sheet[data-name='settings'] {
+[data-theme='dark'] .sheet[data-name='settings'] {
   --ink-rung-strong: rgb(243 236 223 / 0.967);
   --ink-rung-body: rgb(243 236 223 / 0.889);
   --ink-rung-secondary: rgb(243 236 223 / 0.826);
@@ -473,7 +387,7 @@ select {
   --ink-rung-wash: rgb(203 196 179 / 0.23);
 }
 
-:root:not([data-colors='legacy'])[data-theme='royal_green'] .sheet[data-name='settings'] {
+[data-theme='royal_green'] .sheet[data-name='settings'] {
   --ink-rung-strong: rgb(248 242 228 / 0.967);
   --ink-rung-body: rgb(248 242 228 / 0.885);
   --ink-rung-secondary: rgb(248 242 228 / 0.822);
@@ -598,6 +512,101 @@ select {
 .app-shell[data-skip-reader='true'] .sheet[data-name='reader'] {
   transition: none;
   visibility: hidden;
+}
+
+/*
+ * Phone paper deck — Android `paperLayerTransform`, driven by one stack
+ * position (`--stack-pos`): the layer at rest, a fraction while a sideways
+ * stroke holds a sheet (App.tsx sets it inline then). Chapters is the top
+ * sheet and turns away to the left (−5°), revealing the reader settling up
+ * from 5.5% right and 0.985 scale; the reader turns away (−4°) over
+ * Settings; Bookmarks comes in from the left. No shadows: flat paper.
+ */
+@media (max-width: 899px) {
+  .app-shell:not([data-spread='true']) {
+    --stack-pos: 0;
+    --settings-layer: 2;
+  }
+  .app-shell:not([data-spread='true'])[data-stack='-1'] { --stack-pos: -1; }
+  .app-shell:not([data-spread='true'])[data-stack='1'] { --stack-pos: 1; }
+  .app-shell:not([data-spread='true'])[data-stack='2'] { --stack-pos: 2; }
+  .app-shell:not([data-spread='true'])[data-has-reader='false'] { --settings-layer: 1; }
+
+  .app-shell:not([data-spread='true'])[data-stack] .sheet[data-name='home'] {
+    --turn: clamp(0, var(--stack-pos), 1);
+    z-index: 3;
+    opacity: 1;
+    transform: perspective(1200px) translateX(calc((-100% - 36px) * var(--turn))) rotateY(calc(-5deg * var(--turn)));
+    transition: transform 460ms cubic-bezier(0.24, 0.02, 0.12, 1);
+  }
+  /* Turned away: stay painted while it turns, then drop out. */
+  .app-shell:not([data-spread='true'])[data-stack='1'] .sheet[data-name='home'],
+  .app-shell:not([data-spread='true'])[data-stack='2'] .sheet[data-name='home'] {
+    visibility: hidden;
+    transition:
+      transform 460ms cubic-bezier(0.24, 0.02, 0.12, 1),
+      visibility 0s linear 460ms;
+  }
+
+  .app-shell:not([data-spread='true'])[data-stack] .sheet[data-name='reader'] {
+    --reveal: clamp(0, var(--stack-pos), 1);
+    --turn: clamp(0, var(--stack-pos) - 1, 1);
+    opacity: 1;
+    transform: perspective(1200px)
+      translateX(calc(5.5% * (1 - var(--reveal)) + (-100% - 36px) * var(--turn)))
+      scale(calc(0.985 + 0.015 * var(--reveal)))
+      rotateY(calc(-4deg * var(--turn)));
+  }
+  /* Parked under Chapters: keep its words while Chapters turns back over
+     it, then drop the long surah out of layout/paint as before. */
+  .app-shell:not([data-spread='true']):not([data-skip-reader='true'])[data-stack] .sheet[data-name='reader'][data-depth='0'][data-active='false'] {
+    transition:
+      transform 460ms cubic-bezier(0.24, 0.02, 0.12, 1),
+      content-visibility 0s linear 460ms allow-discrete;
+  }
+
+  .app-shell:not([data-spread='true'])[data-stack] .sheet[data-name='bookmarks'] {
+    --reveal: clamp(0, -1 * var(--stack-pos), 1);
+    opacity: 1;
+    transform: perspective(1200px)
+      translateX(calc((-100% - 36px) * (1 - var(--reveal))))
+      rotateY(calc(-4deg * (1 - var(--reveal))));
+  }
+  .app-shell:not([data-spread='true'])[data-stack] .sheet[data-name='bookmarks'][data-active='false'] {
+    visibility: hidden;
+    transition:
+      transform 460ms cubic-bezier(0.24, 0.02, 0.12, 1),
+      visibility 0s linear 460ms,
+      content-visibility 0s linear 460ms allow-discrete;
+  }
+
+  .app-shell:not([data-spread='true'])[data-stack] .sheet[data-name='settings'] {
+    --reveal: clamp(0, var(--stack-pos) / var(--settings-layer), 1);
+    transform: scale(calc(0.985 + 0.015 * var(--reveal)));
+  }
+
+  /* A stroke holds the sheets: they follow the finger, not a transition. */
+  .app-shell[data-dragging='true'] .sheet {
+    transition: none !important;
+  }
+  .app-shell[data-dragging='true'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app-shell:not([data-spread='true'])[data-dragging='true'][data-stack] .sheet:is([data-name='home'], [data-name='bookmarks'], [data-name='settings']),
+  .app-shell:not([data-spread='true'])[data-dragging='true'][data-has-reader='true']:not([data-skip-reader='true']) .sheet[data-name='reader'] {
+    visibility: visible;
+    content-visibility: visible;
+  }
+
+  /* A sideways stroke anywhere on a sheet belongs to the stack: without
+     this the browser claims it as a pan (pointercancel) outside the
+     chapter scrollers — on the player bar, and on the whole Settings page,
+     which scrolls itself. */
+  .app-shell:not([data-spread='true']),
+  .app-shell:not([data-spread='true']) .sheet[data-name='settings'] .settings {
+    touch-action: pan-y pinch-zoom;
+  }
 }
 
 /* Left-edge hit target — desktop peek gutter only (phones have no peek). */
@@ -2690,10 +2699,11 @@ button.ayah-mark {
   transition: opacity var(--chrome-recede-ms) var(--recede-ease);
 }
 
+/* In-surah search marks take the chapter-screen search hit's orange. Colour
+   only: a bolder gloss widens its word and shifts the line around it. */
 .ayah-translation[data-search-hit='true'],
 .word-gloss[data-search-hit='true'] {
-  color: var(--gold);
-  font-weight: 600;
+  color: var(--repeat);
 }
 
 .translation-search-term {
@@ -3305,7 +3315,9 @@ button.ayah-mark {
   font-size: 16px;
   line-height: 1;
   text-align: center;
-  color: var(--green-ink);
+  /* Chrome furniture grey, like the transport and tune controls (Android:
+     QuranTheme.ink.furniture); the accent would stand out as a second colour. */
+  color: var(--ink-muted);
 }
 
 .player-bar .reciter-btn::before {
@@ -3343,7 +3355,7 @@ button.ayah-mark {
 
 .player-bar .ctrl.speed {
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: lining-nums;
   min-width: 48px;
 }
@@ -3492,7 +3504,7 @@ button.ayah-mark {
 }
 
 /* Idle tip only while the verse is hovered; saved ribbons stay visible. */
-.ayah-block:not(:hover) .verse-ribbon[data-on='false']:not(:focus-visible) .verse-ribbon-canvas {
+.ayah-block:not(:hover) .verse-ribbon[data-on='false']:not(:focus-visible):not([data-idle-tip='always']) .verse-ribbon-canvas {
   opacity: 0;
 }
 
@@ -3884,6 +3896,55 @@ button.ayah-mark {
   cursor: pointer;
 }
 
+/* Under the favourites: Home search's "Show N more" voice, started in the
+   names' column (nuqta width + 16px gap). Quiet ink, not accent: green text
+   would compete with the selected voice's nuqta. */
+.settings-show-all-reciters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.75rem 0 0.75rem calc(1.4375rem + 16px);
+  text-align: start;
+  font-size: 0.95rem;
+  color: var(--ink-rung-muted);
+  cursor: pointer;
+}
+
+/* Unselected voices are live choices: the secondary rung, not a 55% fade. */
+.reciter-choices .paper-choice-label {
+  color: var(--ink-rung-secondary);
+}
+
+/* A style (Mujawwad, Muallim) is a fact under a name: Settings' note rung. */
+.reciter-choices .paper-choice-desc {
+  color: var(--ink-rung-muted);
+}
+
+/* Every voice on the full list carries its style (Murattal / Mujawwad /
+   Muallim) on a second line, so all rows share one height; Settings'
+   favourites show none (Android ReciterChoiceRow showStyle). */
+.reciter-choices .paper-choice-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The star's 48px target draws its glyph at the right edge; let text run into
+   the empty left of it (12px clear of the glyph) so long names keep their style. */
+.reciter-choices .paper-choice-trailing {
+  margin-inline-start: -14px;
+}
+
+/* The row is its two-line text block; the star's 48px target overhangs it
+   into the row padding instead of setting the pitch. */
+.reciter-choices .reciter-favorite {
+  margin-block: -3px;
+}
+
 .settings-nav-copy {
   display: flex;
   flex-direction: column;
@@ -4093,6 +4154,12 @@ button.ayah-mark {
   margin-bottom: 20px;
 }
 
+/* The reciter section stands apart from the page rows by the same air as the
+   colophon below Acknowledgements (Android: 48dp spacer, 76dp ink to ink). */
+.settings-section-reciter {
+  margin-bottom: 48px;
+}
+
 .settings-section-toggles {
   display: flex;
   flex-direction: column;
@@ -4105,14 +4172,16 @@ button.ayah-mark {
   margin-bottom: 1.5rem;
 }
 
-/* Letterspaced, low-ink label — never competes with the reading. */
+/* Letterspaced small-caps label, semibold on the secondary rung so sections
+   scan at a glance (#897) — still below row names, never competes with the
+   reading. */
 .settings-section h2 {
   font-size: calc(12px * 1.15);
   letter-spacing: 2px;
   text-transform: uppercase;
   font-feature-settings: 'kern' 1, 'c2sc' 1, 'onum' 1, 'ss09' 1;
-  color: var(--ink-rung-muted);
-  font-weight: 500;
+  color: var(--ink-rung-secondary);
+  font-weight: 600;
   margin: 0 0 4px;
   font-family: var(--font-body);
 }
@@ -4124,12 +4193,18 @@ button.ayah-mark {
   color: var(--ink-rung-quiet);
 }
 
-.settings .reciters h1 {
-  margin-bottom: 10px;
+.settings .reciters h1,
+.settings .playback-settings h1 {
+  margin-bottom: 2px;
 }
 
+/* The leaf's opening sentence is read, so it takes the reading size
+   (Android LeafIntro: bodyMedium 15/22, muted), not a 12px caption. */
 .settings .reciters-caption {
-  margin: 0 0 32px;
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-rung-muted);
 }
 
 .reciter-favorite {
@@ -4767,11 +4842,15 @@ button.ayah-mark {
 }
 
 .settings .acknowledgements h1 {
-  margin-bottom: 10px;
+  margin-bottom: 2px;
 }
 
+/* Leaf intro at the reading size (Android LeafIntro: 15/22 muted). */
 .settings .acknowledgements-caption {
-  margin: 0 0 12px;
+  margin: 0 0 28px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-rung-muted);
 }
 
 .acknowledgements-entry {
@@ -4781,19 +4860,21 @@ button.ayah-mark {
 .acknowledgements-title {
   margin: 0 0 2px;
   font-family: var(--font-body);
-  font-size: 1.05rem;
-  line-height: 1.35;
-  font-weight: 400;
+  /* Row names: 17/26 Medium, as on Settings (Android bodyLarge Medium). */
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
   color: var(--ink);
 }
 
+/* A citation, read: bodyMedium 15/22 on the muted rung, not running-head quiet. */
 .acknowledgements-body {
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.55;
-  color: var(--ink-rung-quiet);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-rung-muted);
 }
 
 .settings .acknowledgements-foot {
@@ -4850,19 +4931,39 @@ button.ayah-mark {
  * Enter: circle clip expands (ink spreads open). Exit: a hole punches open
  * from the same origin, revealing the reader underneath — same as Android. */
 .ink-bleed {
-  /* Royal Green palette — scoped so the bleed does not inherit reader paper. */
+  /* Royal Green palette — scoped so the bleed does not inherit reader paper.
+   * Values are Android's RoyalGreenColors / RoyalInkLadder exactly. */
   --paper: #062c24;
   --paper-surface: #0a382e;
-  --ink: #e8e2d5;
-  --ink-muted: #97917f;
-  --accent: #7fb8a4;
-  --accent-soft: #7fb8a4;
+  --paper-high: #10483b;
+  --ink: #f8f2e4;
+  --ink-muted: #d0cab8;
+  --ink-rung-strong: rgb(248 242 228 / 0.952);
+  --ink-rung-body: rgb(248 242 228 / 0.876);
+  --ink-rung-secondary: rgb(248 242 228 / 0.811);
+  --ink-rung-tertiary: rgb(208 202 184 / 0.903);
+  --ink-rung-muted: rgb(208 202 184 / 0.8);
+  --ink-rung-quiet: rgb(208 202 184 / 0.718);
+  --ink-rung-furniture: rgb(208 202 184 / 0.573);
+  --ink-rung-hairline: rgb(208 202 184 / 0.402);
+  --ink-rung-wash: rgb(208 202 184 / 0.212);
+  --accent: #8cc6b1;
+  --on-accent: #06382d;
+  --accent-soft: #8cc6b1;
   --accent-container: #0e5c4a;
-  --gold: #d9b44a;
-  --gold-bright: #e9cd7a;
-  --gold-deep: #a8842a;
-  --repeat: #e06a18;
-  --bookmark: #d64358;
+  /* Accents are Android's TimingsLabAccents (Royal Green) under either sheet. */
+  --gold: #d0aa4d;
+  --gold-ink: #d7b255;
+  --gold-bright: #f2d68f;
+  --gold-deep: #a07f38;
+  --green-ink: #95d9c1;
+  --green-quiet: #78b49f;
+  --green-wash: #133b32;
+  --emboss-dark: rgba(0, 0, 0, 0.4);
+  --emboss-light: rgba(255, 255, 255, 0.122);
+  --repeat: #ff8948;
+  --bookmark: #ff727b;
+  --annotation: #f4a4b2;
   color-scheme: dark;
 
   position: absolute;
@@ -4909,18 +5010,25 @@ button.ayah-mark {
 
 /* Under Royal Green the reader already is that green — Nightfall for contrast. */
 [data-theme='royal_green'] .ink-bleed {
-  --paper: #0a0b0c;
-  --paper-surface: #111315;
-  --ink: #e8e2d5;
-  --ink-muted: #97917f;
-  --accent: #7fb8a4;
-  --accent-soft: #7fb8a4;
-  --accent-container: #282d30;
-  --gold: #d9b44a;
-  --gold-bright: #e9cd7a;
-  --gold-deep: #a8842a;
-  --repeat: #e06a18;
-  --bookmark: #d64358;
+  /* Android DarkColors / NightInkLadder; accents stay Royal Green (above). */
+  --paper: #0c0b09;
+  --paper-surface: #141310;
+  --paper-high: #1e1c18;
+  --ink: #f3ecdf;
+  --ink-muted: #cbc4b3;
+  --ink-rung-strong: rgb(243 236 223 / 0.96);
+  --ink-rung-body: rgb(243 236 223 / 0.89);
+  --ink-rung-secondary: rgb(243 236 223 / 0.829);
+  --ink-rung-tertiary: rgb(203 196 179 / 0.916);
+  --ink-rung-muted: rgb(203 196 179 / 0.819);
+  --ink-rung-quiet: rgb(203 196 179 / 0.743);
+  --ink-rung-furniture: rgb(203 196 179 / 0.614);
+  --ink-rung-hairline: rgb(203 196 179 / 0.453);
+  --ink-rung-wash: rgb(203 196 179 / 0.28);
+  --accent: #88c0ac;
+  --on-accent: #06382d;
+  --accent-soft: #88c0ac;
+  --accent-container: #2b2822;
 }
 
 .ink-bleed-inner {
@@ -6870,8 +6978,9 @@ html[data-entrance='true'] body {
   z-index: 18;
   pointer-events: none;
   /* Fixed royal-green teaching surface — Android royalGreenOverlayColorScheme. */
-  --tip-ink: #e8e2d5;
-  --tip-ink-muted: rgba(232, 226, 213, 0.76);
+  /* RoyalInkLadder: title in scripture (onSurface), lesson in body. */
+  --tip-ink: #f8f2e4;
+  --tip-ink-muted: rgb(248 242 228 / 0.876);
   color: var(--tip-ink);
 }
 

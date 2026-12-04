@@ -14,7 +14,7 @@
 #   * One golden AVD holds a booted snapshot. Every pool slot is a -read-only
 #     instance of it, so N agents boot in ~20s (vs ~40s cold) and need no AVD of
 #     their own. Slots are rented homes: they stay booted between tenants and a
-#     new tenant gets the app's data wiped, not a reboot.
+#     new tenant gets the app's data wiped (the QF content cache is kept), not a reboot.
 #   * Host GPU via -gpu host (NVIDIA GLES translator); Vulkan is left off, it
 #     is the path that has crashed the renderer. -no-window still needs a live
 #     X display for the GL context, so DISPLAY/XAUTHORITY are discovered.
@@ -25,6 +25,8 @@
 #     interpreted and janks badly regardless of GPU.
 #   * Booting refuses when host RAM is short. Swapping emulators are what made
 #     earlier runs crawl at 2-3 fps.
+#   * Every boot sweeps crashed emulators' temp overlays (multi-GB qcow2s a
+#     segfault never reclaims); a full /tmp wedges adb and boots.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -133,6 +135,32 @@ build_gold() {
   BUILDING_GOLD=""
 }
 
+# Crashed emulators leave multi-GB userdata overlays in $TMPDIR/android-$USER,
+# one per dead boot, never reclaimed. Sweep scratch no live process holds and
+# old enough that no booting emulator could still be creating it. Crash
+# reports and netsim state stay. Always succeeds: a failed sweep must never
+# fail the boot that triggered it.
+sweep_stale_temps() {
+  local dir="${TMPDIR:-/tmp}/android-$(id -un)" f age now freed=0 n=0 sz
+  [[ -d "$dir" ]] || return 0
+  command -v fuser >/dev/null || { log "fuser missing; skipping stale-temp sweep"; return 0; }
+  now=$(date +%s)
+  for f in "$dir"/emulator-* "$dir"/runCommand_*; do
+    [[ -e "$f" ]] || continue
+    age=$(( now - $(stat -c %Y "$f" 2>/dev/null || echo "$now") ))
+    (( age > 300 )) || continue
+    fuser -s "$f" 2>/dev/null && continue
+    if [[ -d "$f" ]]; then
+      rmdir "$f" 2>/dev/null && n=$(( n + 1 )) || true   # empty dirs only; fails closed on races
+    else
+      sz=$(du -sb "$f" 2>/dev/null | cut -f1); freed=$(( freed + ${sz:-0} ))
+      rm -f "$f" && n=$(( n + 1 )) || true
+    fi
+  done
+  (( n > 0 )) && log "Swept $n stale emulator temp(s), freeing $(( freed / 1024 / 1024 ))MB"
+  return 0
+}
+
 boot_slot() {
   local serial="$1"
   is_up "$serial" && return 0
@@ -140,6 +168,7 @@ boot_slot() {
   # before any of them has allocated, and together swap the host.
   exec 7> "$STATE/boot.lock"; flock 7
   is_up "$serial" && return 0
+  sweep_stale_temps
   local need=$((RAM + 1024))  # RSS runs ~0.7GB over the guest RAM (GPU buffers)
   if [[ -z "${EMU_FORCE:-}" ]] && (( $(mem_avail_mb) < need )); then
     status >&2
@@ -166,6 +195,28 @@ boot_slot() {
   exec 7>&-
 }
 
+# Gives the next tenant a clean app: no bookmarks, settings or reading place.
+# The Quran Foundation content and timing caches are kept, because they are
+# public reference data and the first sync is ~95MB / ~2 minutes: a tenant that
+# judged page numbers or English glosses before it finished saw them missing.
+# Keeping them needs run-as, i.e. a debuggable build; any other state (release
+# build, app not installed) falls back to a full `pm clear`. EMU_KEEP_QF=0 forces
+# the full clear.
+wipe_app_state() {
+  local serial="$1"
+  adb_s "$serial" shell 'am force-stop com.beautifulquran' >/dev/null 2>&1 || true
+  if [[ "${EMU_KEEP_QF:-1}" != 0 ]] && adb_s "$serial" shell \
+      'run-as com.beautifulquran sh -c "
+        for d in files databases shared_prefs cache code_cache; do rm -rf \$d/* 2>/dev/null; done
+        find no_backup -maxdepth 1 -type f ! -name \"qf-*\" -delete 2>/dev/null
+        test -f no_backup/qf-content-cache.db"' >/dev/null 2>&1; then
+    log "Kept the QF content cache on $serial (EMU_KEEP_QF=0 to drop it)"
+  else
+    adb_s "$serial" shell 'pm clear com.beautifulquran' >/dev/null 2>&1 || true
+  fi
+  adb_s "$serial" shell 'input keyevent 3' >/dev/null 2>&1 || true
+}
+
 # Prints the serial of a free (or abandoned) slot, ready to use. Slots are
 # rented homes: they stay booted between tenants, so a warm one is preferred and
 # only its app state is wiped. A cold slot is booted only when none is warm.
@@ -183,7 +234,7 @@ lease() {
   [[ -n "$got" ]] || { status >&2; fail "all $SLOTS slots are leased; wait, or release one that is idle"; }
   if [[ "$got" == "$warm" ]]; then
     log "Reusing warm $got"
-    adb_s "$got" shell 'am force-stop com.beautifulquran; pm clear com.beautifulquran; input keyevent 3' >/dev/null 2>&1 || true
+    wipe_app_state "$got"
   else
     boot_slot "$got"
   fi

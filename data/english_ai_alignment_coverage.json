@@ -2,16 +2,16 @@
   "verses": 6236,
   "arabic_slots": 77429,
   "printed_tokens": 158066,
-  "manifest_sha256": "b44d3a8955cc59146e89fcebdc249d0f79fe1c473eed3c6bdfd4c838f6ff5bbb",
-  "approved_verses": 2532,
-  "approved_tokens": 76469,
-  "fallback_verses": 3704,
+  "manifest_sha256": "09adc4c92bc7c6cfa20e495df9d04ab6aae74a23122f2a1c9a8f76f0024de230",
+  "approved_verses": 2526,
+  "approved_tokens": 76178,
+  "fallback_verses": 3710,
   "statuses": {
-    "model_reviewed": 76469,
-    "unresolved": 81597
+    "model_reviewed": 76178,
+    "unresolved": 81888
   },
   "approval_policy": "ai_reviewed",
-  "ai_reviewed_verses": 2532,
+  "ai_reviewed_verses": 2526,
   "semantic_accuracy_established": false,
-  "artifact_sha256": "6e4df64a911a558ae2659fc78a96ac788dac7473d029c7112945c36d3439b92b"
+  "artifact_sha256": "6435e3e4496aadf3c56bd31620dae2b7f91e7f5b02a4ed950896d2b06d686c3c"
 }

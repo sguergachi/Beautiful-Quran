@@ -425,11 +425,18 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   prefix onto the new generation. A different landing still releases it.
   The tapped word still waits for its own media clock;
   words after it retain the ordinary Upcoming treatment.
+  A poll with no word (a timing gap, or the end of a verse) keeps the latest
+  word heard, never the original tap: falling back to the tap made the tapped
+  word active again at a verse's end, so the part heard after it faded about
+  a second before the prefix. Once the heard word was the verse's last, the
+  tap lets go and the whole verse fades together, like any other.
   In Scroll, other verses above and below fade from the start request,
   including during a word tap's own loading. Their ink, secondary text and
   marks share the chrome's 520 ms Material ease-in-out fade on Android and
   web. Existing default Ink Lab fades migrate to that duration; custom
-  auditions persist. Scroll ignores a stale fade-led
+  auditions persist. The verse just recited, fading back as the next begins,
+  takes 850 ms (`INK_DEPARTURE_MS`, the same pace as a rewind's evaporation)
+  on Android; the web still uses 520 ms there. Scroll ignores a stale fade-led
   focus during that wait. Mushaf keeps earlier visible verses inked on the
   current page, including preceding chapters sharing the leaf. Arabic and
   English leaves cover later verses while the current verse carries the wash
@@ -520,15 +527,24 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   creates an `Animatable`, `SideEffect`, ordered gate, or word-motion lifecycle.
   The two shaped modes still keep independent text construction because their
   typography differs; only their motion-to-bloom adapter is shared.
-- **Paper scroll handoff.** The shaped Arabic/English cover moves on one clock:
-  `recessMs` is `CHROME_RECEDE_MS`, so every verse leaving full ink — the page
-  at rest when play begins, and the verse giving up the lyric line as the wash
-  advances — eases its paper cover back over the dry ink with the chrome instead
-  of snapping every word to Upcoming. A verse that has only ever waited, or that
+- **Scroll handoff (every theme).** The shaped Arabic/English cover moves on
+  one clock: `recessMs` is `CHROME_RECEDE_MS`, so every verse leaving full ink
+  — the page at rest when play begins, and the verse giving up the lyric line
+  as the wash advances (at `INK_DEPARTURE_MS`) — eases its paper cover back over
+  the dry ink instead of snapping every word to Upcoming. This was Paper-only
+  until Nightfall and Royal Green were seen snapping the outgoing verse. A verse that has only ever waited, or that
   mounts during playback, keeps the Upcoming floor from its first frame
   (no-full-ink-flash guard), and the outgoing verse keeps that floor under ink
-  it never read. Layered gloss already makes the same handoff through its
-  draw-phase word-alpha tween.
+  it never read. "Never read" is tracked per word (`WordLitMemory`): an unread
+  word's letter sweep idles at 1.0, so the sweep cannot say it. When back
+  restarts a verse, the stream wait dims it while the active word is empty, and
+  without that memory its unread words took the recess from full ink — the
+  whole verse lit for a moment and dissolved. Without the paper ink (Nightfall,
+  Royal Green), a read word turning unread releases its own cover to the floor
+  over `INK_DEPARTURE_MS` (`InkCoverRelease`), the counterpart of Paper's
+  departure clock: otherwise back dropped the inked words to the floor, threw
+  them back to full ink as the verse's handoff began, then faded them. Layered
+  gloss already makes the same handoff through its draw-phase word-alpha tween.
 - **Mushaf progression is page-local.** The leaf carrying the voice begins
   beneath the Upcoming paper cover; its active word uses the same motion pack
   as the scrolling reader, completed ayahs retain full ink, and later ayahs use
@@ -626,8 +642,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   retains its directional wash.
 - Every **highlight** duration, alpha and easing still comes from
   `InkEngine.tuning` — no literal ink-tuning values remain. Motion outside the
-  word highlight stays local (for example the block fade while the ayah-selector
-  rail obscures the page); those values are not `Tuning`'s job.
+  word highlight stays local (for example the block fade while a verse is being
+  annotated); those values are not `Tuning`'s job.
 - **Draw primitives stayed in `ui/theme/Fade.kt`** per Step 3; the feather and
   the reveal fraction became parameters (`letterFadeIn` / `shapedWordBloom` take
   `feather`; `letterFadeIn` and `ShapedWordBloom.ColorReveal` take
@@ -644,6 +660,11 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
 
 HighlightEngine V2 owns speech time. `rememberInkMotions` remains the single
 motion owner for scroll and mushaf, delegating to `HighlightMediaMotions`.
+What it is fed is shared too: `rememberAyahWordWash` (`AyahInkMotions.kt`)
+derives the active word's sweep, tajweed pacing, wasl carry and short-word
+lead for both `AyahBlock` and `rememberAyahInkPack`, its decisions in pure
+functions pinned by `AyahWordWashTest`. English Scroll differs only in lending
+no short-word lead.
 `HighlightWash.transition` captures an occurrence window; drawing projects the
 shared `HighlightTimeline` through that window. The replaced speech-time
 `Animatable` owners (`rememberLetterSweep` and `rememberRepeatWash`) are gone.
@@ -651,7 +672,7 @@ shared `HighlightTimeline` through that window. The replaced speech-time
 - Active entry captures duration, tajweed curve, feather, and wasl carry once.
   Mid-word tuning cannot replay the wash. The visual floor is converted from
   wall milliseconds to media duration at entry speed; English Scroll also
-  bounds it by the voiced end below.
+  bounds it by the voiced end at a pause, below.
 - Active→Recited retains that word's independent residual window; Upcoming or
   Plain abandons it. Pauses and buffering freeze residuals as well as active ink.
   Speed changes alter the shared media clock instead of restarting animation.
@@ -664,16 +685,19 @@ shared `HighlightTimeline` through that window. The replaced speech-time
   remains laid; orange waits for the base edge. Repeats never form a queue.
 - English predecessor gating preserves a continuous prefix while each window
   stays anchored to speech, so short words cannot accumulate queued delay.
-  English Scroll starts from the eased hold-duration window, including the
-  first-pass minimum and maximum, then finishes its reveal up to **100 wall
-  milliseconds earlier**. A positive occurrence-specific `spokenMs` then caps
-  that window at the actual voiced end. The karaoke hold includes silence up
-  to the next onset; subtracting 100 ms from that hold alone can still leave
-  the edge moving through most of a pause. The onset stays fixed and completed
-  ink holds through the remaining silence. The soft-edge minimum is retained
-  wherever it fits before the voiced end; it cannot extend into that silence.
-  Repeats use their own voiced span and are never stretched to meet the floor.
-  Missing or zero voiced metadata retains the earlier hold-based fallback.
+  English Scroll reads one smoothed verse clock (docs/ENGLISH_PACING.md), which also decides its active word (`EnglishScrollPerformance`), instead of each word's window
+  (`EnglishScrollClock`; docs/TAJWEED_PACING.md, "English follows the tempo"),
+  and English reading leads the voice by `englishLeadMs`. Without timings it
+  falls back to each word's tempo over the whole hold. Otherwise it uses the hold-duration window, including the
+  first-pass minimum and maximum, so through connected speech each word's
+  reveal runs right up to the next onset and the ink flows word to word. Where
+  the reciter pauses — a media gap of at least `ENGLISH_PAUSE_MS` (150 ms)
+  between the occurrence's positive `spokenMs` and the next onset — the reveal
+  finishes at the voiced end instead and completed ink holds through the
+  silence; the onset stays fixed. Timed words are bimodal: 96% leave under
+  20 ms between them and pauses mostly run past a second. Finishing every word
+  up to 100 ms early (the earlier policy) stopped the ink at each word.
+  Missing or zero voiced metadata keeps the hold.
   `EnglishRevealTiming` applies the policy before the shared window converts
   speed once. Android and web use the same policy. Paper ink consumes that
   progress; its one-letter lead stays inside each printed word. English leaf
@@ -681,6 +705,67 @@ shared `HighlightTimeline` through that window. The replaced speech-time
 - Completed residuals stop observing frame updates at the next word boundary.
   Repeat completion is observed as a structurally compared Boolean; frame
   progress itself is read in drawing, avoiding frame-driven composition.
+
+**Even pace across Arabic words: two rules.** Both answer the same
+complaint: the wash should keep the reciter's pace from word to word, never
+dash through part of a word. Both were tuned by ear on a Pixel 10 against
+Alafasy, November 2026.
+
+- **Paced words ease their opening in** (`TajweedPacing.Curve.forWash` →
+  `openingRamp`). Centring a tajweed hold inside the soft edge shifted every
+  interior breakpoint forward by half a feather, but kept the origin at 0. A
+  wasl-entry word (3:7 `فَيَتَّبِعُونَ`, 1.92 s) therefore leapt ~30 % in ~100 ms
+  and parked. The opening is now a straight ramp from the origin, no slower than
+  the plain sweep, that rejoins the curve by 30 % of the word. Longer words get
+  a longer opening fade. Details in docs/TAJWEED_PACING.md, "Opening ramp".
+- **Short words bloom at the reciter's letter pace, on time borrowed from
+  the word before** (`InkEngine.tempoSweepMs` → `shortWordLead` →
+  `visualSweepMs`). Each letter blooms over a fixed share of its word's sweep,
+  the feather. So a letter's fade time was proportional to its *word's*
+  length, not the voice's. In 3:8 `بَعۡدَ إِذۡ هَدَيۡتَنَا` (579 / 503 / 1208 ms, an
+  even ~200–250 ms a letter), `إِذۡ` inked each letter in ~310 ms against
+  `هَدَيۡتَنَا`'s ~740 ms, and read as a dart.
+  - **The target.** A word of fewer than `Tuning.tempoSweepLetters` (3)
+    voiced letters (`TajweedPacing.voicedLetters`) wants a wash of 3 × its
+    own duration ÷ voiced letters, at most `MAX_TEMPO_STRETCH` (2×).
+  - **Where the time comes from.** A first cut stretched the short word's
+    wash past its own end. Its fade was graceful but trailed the voice; the
+    user heard it slightly out of sync. So the extra time is now *borrowed*
+    from the end of the previous word (`ShortWordLead`):
+    - the previous word's wash finishes `borrowMs` early, so it doesn't
+      linger on its last letter;
+    - the short word starts washing during that tail, on its own eased
+      curve, through the same `WaslPrefix` hand-off as a wasl carry-in;
+    - the short word then continues from the reached edge (`reach`) and
+      finishes when the reciter does.
+  - **How much is borrowed.** Whatever the target asks, capped at
+    `MAX_LEAD_SHARE` (35 %) of the previous word. 3:8: `بَعۡدَ` lends 202 ms
+    (579 → 377 ms visual); `إِذۡ` starts 202 ms early and still ends at its
+    503 ms boundary. The next word's hold comes from
+    `HighlightEngine.ActiveInfo.nextHoldMs` → `ActiveWord.nextDurationMs`.
+  - **No lead** when the previous word is a repeat, either word is
+    tajweed-paced (holds are laid out in voiced time), the pair is a wasl
+    connection (that carry-in already pre-inks the opening), the word was
+    tap-seeded, or the borrow is under `MIN_LEAD_MS`. A short word with
+    nothing to borrow from — a verse's first word — falls back to the
+    trailing stretch.
+  - **Visual only.** The wasl carry-in window and the lead window read the
+    voiced `sweepMs`. Paper's next-word lead-in (`InkMotion.paperAhead`)
+    scales by `voicedStretch`, which is below 1 for a lending word.
+  - **Tap-started playback.** A carry-in (lead or wasl) continues only across
+    a natural handoff (`carriedFromPrevious`). That normally means the two
+    words share `ActiveWord.activation`, and a seek bumps it. But a word tap
+    pins only the tapped word's activation (`WordTapInk.resolve`). So inside
+    a tap chain, a shared media generation (`playbackActivation`) also counts.
+    Otherwise Hani 3:8 played from `رَبَّنَا` re-started the led-in `لَا` from
+    nothing at handoff: on, off, back on. Web has no tap pinning.
+  - **The glimmer** (`glintProgress`) rides the word's own clock
+    (`LetterSweep.ownProgress`), not the carried-in edge. It blooms with the
+    word instead of snapping over pre-inked letters at handoff; this also
+    applies to wasl-carried words.
+  - English is never stretched or led. Ink Lab → Sweep → **Tempo floor
+    letters** (0 = off). Mirrored on web (`useWordWash`: `shortWordLead`,
+    `WordMotionRegistry.led`).
 
 Wasl still uses `waslWashProgress` / `waslContinuationStart` /
 `continuedSweepProgress`, the same captured feather, and the reached handoff
@@ -823,8 +908,10 @@ meanings, defaults, ranges, and the halo artifact stress check are documented
 in [GLIMMER.md](GLIMMER.md#ink-lab-controls).
 
 The **Ink** tab starts with the Paper ink appearance controls: Paper ink and
-Flowing ink switches, pooling, reflection, softness, Arabic lead fade, and
+Flowing ink switches, pooling, reflection, Arabic lead fade, and
 **Dry-down ms**. Dry-down edits the same persisted `glintFadeMs` as Sweep's
 Glitter time, so it also adjusts glimmer decay. English keeps its fixed
 one-letter preview. These controls reuse the existing tuning, persistence,
-Copy values and Reset paths; neither appearance defaults nor pacing change.
+Copy values and Reset paths. Pooling defaults to 0.28, including a one-time
+migration from the previous stock 0.25; custom values remain. The Softness
+control and saved setting are retired. Pacing is unchanged.

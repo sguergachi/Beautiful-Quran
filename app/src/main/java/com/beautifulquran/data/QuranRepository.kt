@@ -139,6 +139,12 @@ class QuranRepository(
 
     private val runtimeViews = CacheGeneration()
 
+    /** Where each range-sourced reciter's verses live in their surah recordings. */
+    val verseClips: VerseClipIndex = VerseClipIndex { readVerseClips(database.db) }
+
+    /** Fingerprints of those ranges; blocking, call from a background thread. */
+    fun verseClipStamps(): List<VerseClipStamp> = readVerseClipStamps(database.db)
+
     /** Drop derived views after a runtime refresh so they rebuild from it. */
     fun invalidateRuntimeMushafViews() = runtimeViews.invalidate {
         wordSearchIndex = null
@@ -217,13 +223,28 @@ class QuranRepository(
 
     suspend fun reciters(): List<Reciter> = withContext(Dispatchers.IO) {
         recitersCache ?: queryList(
-            "SELECT id, slug, name, style, has_timings FROM reciters ORDER BY id",
+            """
+            SELECT id, slug, name, style, has_timings,
+                   EXISTS (SELECT 1 FROM audio_clips WHERE reciter_id = reciters.id)
+            FROM reciters ORDER BY id
+            """.trimIndent(),
         ) { c ->
-            Reciter(c.getInt(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1)
+            Reciter(
+                c.getInt(0), c.getString(1), c.getString(2), c.getString(3),
+                c.getInt(4) == 1, rangeSourced = c.getInt(5) == 1,
+            )
         }.also { recitersCache = it }
     }
 
-    suspend fun surahContent(surahId: Int): SurahContent = withContext(Dispatchers.IO) {
+    /**
+     * A chapter's verses and words. [throughAyah] stops at that verse — for a
+     * caller that only sets the opening of a chapter (the reader rehearsal)
+     * and should not read all of Al-Baqarah to do it.
+     */
+    suspend fun surahContent(
+        surahId: Int,
+        throughAyah: Int = Int.MAX_VALUE,
+    ): SurahContent = withContext(Dispatchers.IO) {
         val surah = surahs().first { it.id == surahId }
         val runtime = runtimeMushaf?.words(surahId).orEmpty()
         val words = database.db.rawQuery(
@@ -231,10 +252,10 @@ class QuranRepository(
             SELECT w.ayah_number, w.position, w.arabic, m.lemma
             FROM words w
             LEFT JOIN word_morphology m USING (surah_id, ayah_number, position)
-            WHERE w.surah_id = ?
+            WHERE w.surah_id = ? AND w.ayah_number <= ?
             ORDER BY w.ayah_number, w.position
             """.trimIndent(),
-            arrayOf(surahId.toString()),
+            arrayOf(surahId.toString(), throughAyah.toString()),
         ).use { c ->
             val map = HashMap<Int, MutableList<Word>>()
             while (c.moveToNext()) {
@@ -259,8 +280,9 @@ class QuranRepository(
             map
         }
         val ayahs = queryList(
-            "SELECT ayah_number, text_uthmani, translation_en FROM ayahs WHERE surah_id = ? ORDER BY ayah_number",
-            arrayOf(surahId.toString()),
+            "SELECT ayah_number, text_uthmani, translation_en FROM ayahs " +
+                "WHERE surah_id = ? AND ayah_number <= ? ORDER BY ayah_number",
+            arrayOf(surahId.toString(), throughAyah.toString()),
         ) { c ->
             val n = c.getInt(0)
             Ayah(
@@ -817,6 +839,16 @@ class QuranRepository(
             occurrences = occurrences,
             lemmas = lemmas,
         )
+    }
+
+    /** Verse openings marked ۞, for playback entry rather than word timing edits. */
+    suspend fun hizbAyahs(surahId: Int): Set<Int> = withContext(Dispatchers.IO) {
+        database.db.rawQuery(
+            "SELECT ayah_number FROM ayahs WHERE surah_id = ? AND instr(text_uthmani, '۞') > 0",
+            arrayOf(surahId.toString()),
+        ).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getInt(0)) }
+        }
     }
 
     private data class DefaultTimingRows(

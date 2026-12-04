@@ -231,6 +231,17 @@ class GlintColorTest {
     }
 
     @Test
+    fun `each glow layer reaches its own blur extent and none less than the halo`() {
+        val halo = 10f
+        // The wide veil blurs at 4.5x the halo: its reach covers twice that radius.
+        assertEquals(90f, glowReachPx(halo, 4.5f), 0.001f)
+        // The halo itself reaches twice its radius.
+        assertEquals(20f, glowReachPx(halo, 1f), 0.001f)
+        // The tight bloom is never confined harder than the halo radius.
+        assertEquals(halo, glowReachPx(halo, 0.28f), 0.001f)
+    }
+
+    @Test
     fun `the glow ends within its reach of the word and never on an edge`() {
         // A 60 x 40 mask lit everywhere; the word's ink is the middle 20 x 10.
         val w = 60; val h = 40

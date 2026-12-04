@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.ui.theme.fitOneLine
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,7 +41,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +56,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,7 +73,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,8 +94,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -125,6 +133,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.beautifulquran.data.AyahSelectorSide
 import com.beautifulquran.data.BrushCircleStyle
 import com.beautifulquran.data.PageNumberScript
@@ -135,7 +144,10 @@ import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.EnglishTypography
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.ui.reader.focus.FocusEngine
+import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.paperink.PaperInk
+import com.beautifulquran.ui.theme.cachedWhileStill
+import com.beautifulquran.ui.theme.layerPaint
 import com.beautifulquran.ui.theme.quietSuppliedBrackets
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.liningFigures
@@ -262,11 +274,11 @@ internal data class RenderedLineText(
  * upcoming ink; when the verse is in focus the mark fades up to full.
  */
 @Composable
-internal fun rememberAyahMarkAlpha(focused: Boolean): State<Float> =
+internal fun rememberAyahMarkAlpha(focused: Boolean, leaving: Boolean = false): State<Float> =
     animateFloatAsState(
         targetValue = if (focused) 1f else InkEngine.State.Upcoming.inkAlpha(),
         animationSpec = tween(
-            InkEngine.tuning.ayahMarkFadeMs,
+            InkEngine.fadeMs(InkEngine.tuning.ayahMarkFadeMs, leaving),
             easing = FastOutSlowInEasing,
         ),
         label = "ayahMarkAlpha",
@@ -328,12 +340,9 @@ internal fun markRadiusHits(tap: Offset, bounds: Rect, minRadiusPx: Float): Bool
     return dx * dx + dy * dy <= radius * radius
 }
 
-internal fun TextLayoutResult.markContains(
-    tap: Offset,
-    range: IntRange,
-    minRadiusPx: Float,
-): Boolean {
-    if (range.isEmpty()) return false
+/** Union of the painted glyph boxes in [range] — zero-width format chars and spaces excluded. */
+internal fun TextLayoutResult.markGlyphBounds(range: IntRange): Rect? {
+    if (range.isEmpty()) return null
     val text = layoutInput.text
     val boxes = ArrayList<Rect>(range.count())
     for (i in range) {
@@ -344,8 +353,50 @@ internal fun TextLayoutResult.markContains(
         val box = getBoundingBox(i)
         if (box.width > 0.5f && box.height > 0.5f) boxes += box
     }
-    val bounds = boxes.reduceOrNull { acc, rect -> acc.expandToInclude(rect) } ?: return false
+    return boxes.reduceOrNull { acc, rect -> acc.expandToInclude(rect) }
+}
+
+internal fun TextLayoutResult.markContains(
+    tap: Offset,
+    range: IntRange,
+    minRadiusPx: Float,
+): Boolean {
+    val bounds = markGlyphBounds(range) ?: return false
     return markRadiusHits(tap, bounds, minRadiusPx)
+}
+
+/**
+ * Makes the `﴿N﴾` inside a shaped verse line holdable ([MarkHoldShamsa.kt]):
+ * a press on the mark's finger-sized disc is reported to the reader's
+ * [MarkHoldHost], which paints the shamsa over the whole list. Null [onHold]
+ * — while gathering, or where the verse has no share — or no host leaves the
+ * mark inert. Nothing here draws or recomposes while a finger holds.
+ */
+@Composable
+private fun Modifier.markHoldShamsa(
+    onHold: (() -> Unit)?,
+    layout: () -> TextLayoutResult?,
+    markRange: IntRange,
+    rtl: Boolean,
+): Modifier {
+    val host = LocalMarkHoldHost.current
+    if (onHold == null || host == null) return this
+    // The same finger-sized disc the tap itself resolves against.
+    val hitRadiusPx = with(LocalDensity.current) { MarkTapMinRadiusDp.dp.toPx() }
+    return markHoldWatcher(host) { touch, here ->
+        val text = layout() ?: return@markHoldWatcher null
+        if (!text.markContains(touch, markRange, hitRadiusPx)) return@markHoldWatcher null
+        val bounds = text.markGlyphBounds(markRange) ?: return@markHoldWatcher null
+        // The cups close the verse, so their last glyph names the line.
+        val baseline = text.getLineBaseline(text.getLineForOffset(markRange.last))
+        MarkHoldTarget(
+            bounds = here.rectToRoot(bounds),
+            baseline = here.localToRoot(Offset(0f, baseline)).y,
+            finger = here.localToRoot(touch),
+            rtl = rtl,
+            onHold = onHold,
+        )
+    }.markHoldAccessibility(onHold)
 }
 
 internal fun TextLayoutResult.wordIndexAt(
@@ -374,7 +425,12 @@ private fun Rect.expandToInclude(other: Rect): Rect =
  * Upcoming does not flash full ink.
  */
 @Composable
-private fun animatedInkAlpha(state: InkEngine.State, tappedPrefix: Boolean = false): State<Float> =
+private fun animatedInkAlpha(
+    state: InkEngine.State,
+    tappedPrefix: Boolean = false,
+    /** Its verse has been recited and is now fading back under the next. */
+    leaving: Boolean = false,
+): State<Float> =
     animateFloatAsState(
         targetValue = state.inkAlpha(),
         // The active word's base ink is carried by the letter sweep, not this
@@ -385,7 +441,10 @@ private fun animatedInkAlpha(state: InkEngine.State, tappedPrefix: Boolean = fal
         animationSpec = if (state == InkEngine.State.Active || tappedPrefix) {
             snap<Float>()
         } else {
-            tween(InkEngine.tuning.inkFadeMs, easing = FastOutSlowInEasing)
+            tween(
+                InkEngine.fadeMs(InkEngine.tuning.inkFadeMs, leaving),
+                easing = FastOutSlowInEasing,
+            )
         },
         label = "inkAlpha",
     )
@@ -394,9 +453,11 @@ private const val ARABIC_ONLY_HAFS_FONT_MULTIPLIER = 1.0f
 
 // The inline ayah end-marker (﴿N﴾) is set smaller than the Quranic words it
 // closes, matching the standalone [AyahNumberMark] used in the other reading
-// modes (20sp against the 30sp word body). Without this the marker inherits the
-// full word size and reads as oversized in the Arabic-only view.
-private const val AYAH_MARK_SIZE_RATIO = 20f / 30f
+// modes (17sp against the 30sp word body). Without this the marker inherits the
+// full word size and reads as oversized in the Arabic-only view. It was 20sp
+// until it read as too big beside the words in Scroll.
+private const val AYAH_MARK_SP = 17f
+private const val AYAH_MARK_SIZE_RATIO = AYAH_MARK_SP / 30f
 
 internal data class RepeatWash(
     val progress: State<Float>,
@@ -558,6 +619,10 @@ internal class LetterSweep(
     val plainProgress: State<Float> = progress,
     /** Letter position for liquid ink, whose own field supplies its feather. */
     val letterProgress: State<Float> = progress,
+    /** The word's own sweep from zero — [progress] without a carried-in
+     * reveal start (wasl / short-word lead). The glimmer rides this so it
+     * blooms in with the word's clock rather than snapping over carried ink. */
+    val ownProgress: State<Float> = progress,
 )
 
 internal enum class SweepEntryAction { Arm, Keep, Clear }
@@ -685,12 +750,63 @@ internal class ActiveWordEntry(
     var index: Int,
     var activation: Long,
     var outgoingHandoff: Float = 0f,
+    /** [InkEngine.ShortWordLead.reach] the next word was led to, or 0. */
+    var outgoingLeadReach: Float = 0f,
+    /** [ActiveWord.playbackActivation]: the media generation, which a seek bumps. */
+    var generation: Long = 0L,
 )
+
+/**
+ * Whether the active word took over from the previous one by playing on, so
+ * a carry-in (wasl, short-word lead) continues instead of starting clean.
+ * Normally both words share [ActiveWord.activation], and a seek bumps it.
+ * A word tap pins only the tapped word's activation (WordTapInk.resolve), so
+ * the word after it differs while the media generation is the same: that is
+ * still a natural handoff. Without this, Hani 3:8 played from رَبَّنَا re-started
+ * the led-in لَا from nothing at handoff — on, off, back on.
+ */
+internal fun carriedFromPrevious(previous: ActiveWordEntry, activeIndex: Int, activation: Long, word: ActiveWord?): Boolean =
+    previous.index == activeIndex - 1 && (
+        previous.activation == activation ||
+            (word?.tapStartPosition != null && previous.generation == word.playbackActivation)
+        )
 
 internal data class WaslProgress(
     val value: State<Float>,
     val atHandoff: Float,
 )
+
+/**
+ * A short next word's lead-in over the borrowed tail of this word
+ * ([InkEngine.ShortWordLead]), as a [WaslPrefix] window: 0→1 so that
+ * `value × lead.reach` is the short word's own eased sweep at that moment.
+ * Read on the voiced window of the active word, like the wasl carry-in.
+ */
+@Composable
+internal fun rememberShortWordLead(
+    lead: InkEngine.ShortWordLead?,
+    sweepMs: Int?,
+    activation: Long,
+    activeWord: ActiveWord?,
+    playbackSpeed: Float,
+    verse: Ayah?,
+): State<Float> {
+    val timeline = LocalHighlightTimeline.current
+    val window = remember(activation, activeWord?.startMs, activeWord?.playbackActivation, activeWord?.reciterId, lead) {
+        if (lead == null) null else mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed)
+    }
+    return remember(window, lead) {
+        derivedStateOf {
+            val l = lead ?: return@derivedStateOf 0f
+            val w = window ?: return@derivedStateOf 0f
+            val total = sweepMs?.coerceAtLeast(1) ?: return@derivedStateOf 0f
+            val p = timeline.frame()?.takeIf { w.matches(it) }?.let { w.progress(it) } ?: 0f
+            val tail = l.borrowMs.toFloat() / total
+            val u = ((p - (1f - tail)) / tail.coerceAtLeast(1e-4f)).coerceIn(0f, 1f)
+            if (l.reach <= 0f) 0f else l.at(u) / l.reach
+        }
+    }
+}
 
 /** Blooms the next opening letter over the connected tail of this word. */
 @Composable
@@ -731,8 +847,8 @@ internal fun rememberWaslProgress(
     val progress = remember(identity, activation, entryWindow, provisional) {
         derivedStateOf {
             entryConnection?.at(
-                if (provisional) 0f else timeline.frame()?.takeIf { entryWindow?.matches(it) == true }
-                    ?.let { entryWindow!!.progress(it) } ?: 0f,
+                if (provisional || entryWindow == null) 0f else timeline.frame()?.takeIf { entryWindow.matches(it) }
+                    ?.let { entryWindow.progress(it) } ?: 0f,
                 entryPrefixStart, entryCompletion,
             ) ?: 0f
         }
@@ -825,8 +941,80 @@ private fun Modifier.shapedActiveWordInView(
  * one shaped ayah; they never own animation clocks, entry masks, gates, or
  * release policy.
  */
+/**
+ * Whether a word has shown ink above the unread floor. A never-read word sits
+ * at the floor in a verse that has an active word; a word that was read, then
+ * reset, was lit and dissolves instead. The letter sweep cannot tell them
+ * apart: both idle at 1.0 once not active. While the verse has an active word,
+ * an Upcoming word is at the floor, so that is when lit clears — the
+ * seek that empties the active word for a moment keeps what was lit.
+ */
+internal class WordLitMemory {
+    var lit = false
+        private set
+
+    fun update(state: InkEngine.State, verseHasActiveWord: Boolean) {
+        when {
+            state != InkEngine.State.Upcoming -> lit = true
+            verseHasActiveWord -> lit = false
+        }
+    }
+}
+
+/**
+ * A read word becoming unread without the paper ink (Nightfall, Royal Green,
+ * or Paper with the paper ink off). Paper dissolves that word through its own
+ * departure clock; without it the word's cover had no clock but the verse's.
+ * On back, the stream wait dims the verse a frame after the word turns
+ * unread: the word snapped to the floor, jumped back to full ink as the
+ * verse's soft handoff began from zero, then faded — a flash on the inked
+ * words. The release decides in composition, so the flip frame stays full.
+ */
+internal class InkCoverRelease(private var wasRead: Boolean) {
+    private var releasing = false
+
+    fun releasing(upcoming: Boolean): Boolean = upcoming && (wasRead || releasing)
+
+    fun commit(upcoming: Boolean, read: Boolean) {
+        releasing = releasing(upcoming)
+        wasRead = read
+    }
+}
+
+/** Remaining full-ink share of a releasing word (1 → 0 over [InkEngine.INK_DEPARTURE_MS]); null when not releasing. */
+@Composable
+internal fun rememberInkCoverRelease(enabled: Boolean, state: InkEngine.State): State<Float>? {
+    if (!enabled) return null
+    val upcoming = state == InkEngine.State.Upcoming
+    val read = state == InkEngine.State.Active || state == InkEngine.State.Recited
+    val history = remember { InkCoverRelease(read) }
+    val releasing = history.releasing(upcoming)
+    SideEffect { history.commit(upcoming, read) }
+    val remaining = rememberInkDepartureRemaining(upcoming, label = "inkCoverRelease")
+    return remaining.takeIf { releasing }
+}
+
+/**
+ * The ink-departure clock both covers ride: 1 while a word is read, easing to
+ * 0 over [InkEngine.INK_DEPARTURE_MS] once it becomes upcoming again (a seek
+ * or repeat sends it back), and snapping straight to 1 when it is read anew.
+ */
+@Composable
+internal fun rememberInkDepartureRemaining(upcoming: Boolean, label: String): State<Float> =
+    animateFloatAsState(
+        targetValue = if (upcoming) 0f else 1f,
+        animationSpec = if (upcoming) {
+            tween(InkEngine.INK_DEPARTURE_MS, easing = FastOutSlowInEasing)
+        } else {
+            snap()
+        },
+        label = label,
+    )
+
 internal class InkMotion(
     val ink: InkEngine.Word,
+    /** Visual wash ÷ voiced dwell for the active word ([InkEngine.tempoSweepMs], [InkEngine.shortWordLead]); 1 otherwise. */
+    private val voicedStretch: Float = 1f,
     private val lyricInk: State<Float>,
     private val sweep: LetterSweep,
     val repeatWash: RepeatWash,
@@ -856,6 +1044,10 @@ internal class InkMotion(
     private val anticipateNextWord: Boolean = true,
     /** Last visible deposit dissolving after this word becomes unread again. */
     val paperDeparture: PaperInkDeparture? = null,
+    /** Never shown above the unread floor since the verse last had an active word (see [WordLitMemory]). */
+    val unlit: Boolean = false,
+    /** Without the paper ink: a read word's cover easing back to the floor once it is unread ([rememberInkCoverRelease]). */
+    val coverRelease: State<Float>? = null,
 ) {
     val isActive: Boolean get() = ink.state == InkEngine.State.Active
 
@@ -879,7 +1071,9 @@ internal class InkMotion(
             if (!anticipateNextWord) return -1f
             val before = previous ?: return -1f
             if (isActive || ink.state != InkEngine.State.Upcoming || !before.isActive) return -1f
-            return (before.plainSweepProgress - 1f).coerceIn(-1f, 0f)
+            // On voice time: a short word's stretched wash still has ink to lay
+            // when the voice moves on, but the next word starts on schedule.
+            return (before.plainSweepProgress * before.voicedStretch - 1f).coerceIn(-1f, 0f)
         }
     val repeat: Boolean get() = ink.repeat
 
@@ -903,7 +1097,9 @@ internal class InkMotion(
      * then races it to catch up, which reads as ink out of time with the
      * voice. The scrolling reader's English mode already drops both
      * corrections at the source (`rememberInkMotions(pacing = null)`); the
-     * mushaf cannot, because the same pack draws the Arabic leaf.
+     * mushaf cannot, because the same pack draws the Arabic leaf. English
+     * follows the reciter's *tempo* instead (`TajweedPacing.Curve.tempo`),
+     * which slows on a held letter without parking.
      */
     val plainSweepProgress: Float get() = sweep.plainProgress.value
     val sweepFeather: Float?
@@ -916,7 +1112,7 @@ internal class InkMotion(
         get() = if (paperDeparture != null && ink.state == InkEngine.State.Upcoming) 0f else repeatWash.alpha.value
     val repeatFeather: Float? get() = repeatWash.feather.value
     val glintProgress: Float
-        get() = if (glintIsRepeat) repeatProgress else sweepProgress
+        get() = if (glintIsRepeat) repeatProgress else sweep.ownProgress.value
     val glintFeather: Float?
         get() = if (glintIsRepeat) repeatFeather else sweepFeather
 
@@ -965,6 +1161,26 @@ internal class InkMotion(
     /** Whether the white-gold glint overlay still has any sheen to show. */
     val showGlintLayer: Boolean get() = glintAlpha.value > 0f
 
+    /**
+     * Its ink is at rest (no wash, paper ink, orange or glimmer of its own)
+     * yet drawn through offscreen fades: unread, or recessed with its verse.
+     * A fully inked word at rest uses no offscreen fade and is left out.
+     */
+    val restsFaded: Boolean
+        get() = isQuiet && fadedAtRest
+
+    /** Unread, or recessed below full ink; only meaningful for a [isQuiet] word. */
+    internal val fadedAtRest: Boolean
+        get() = sweepProgress <= 0f || lyricInk.value < 1f
+
+    /** No wash, paper ink, orange or glimmer of its own: frame to frame, it
+     * changes only when its verse's recess fades. */
+    val isQuiet: Boolean
+        get() = !isActive && (sweepProgress <= 0f || sweepProgress >= 1f) &&
+            !showRepeatLayer && !showGlintLayer &&
+            // Last: it works out the paper deposit, which the rest need not.
+            !paperInkLive
+
     /** Draw-phase alpha for secondary lines (gloss, transliteration): they
      * fade with the word's sweep but never letter-reveal. Residual short-hold
      * wash after handoff keeps riding the same progress. */
@@ -998,7 +1214,10 @@ private fun Modifier.tarjiPulseTrace(trace: InkEngine.TarjiTrace, rtl: Boolean, 
     }
 
 /** Draw-phase alpha gate for a glyph layer, padded by [GlintLayerBleed] so the
- * halo's blur is not clipped at the layer edge. */
+ * halo's blur is not clipped at the layer edge. A saveLayer, not a
+ * `graphicsLayer` with outsets: a layer colour filter forces a compositing
+ * RenderNode, rendered at its own resolution and resampled under the reader's
+ * sliding and scaling sheets, softening the glint (see [glyphLayerAlpha]). */
 private fun Modifier.bleedAlphaLayer(alpha: () -> Float, color: () -> Color): Modifier = drawWithContent {
     val a = alpha()
     if (a <= 0f) return@drawWithContent
@@ -1006,10 +1225,7 @@ private fun Modifier.bleedAlphaLayer(alpha: () -> Float, color: () -> Color): Mo
     drawIntoCanvas { canvas ->
         canvas.saveLayer(
             Rect(-bleed, -bleed, size.width + bleed, size.height + bleed),
-            Paint().apply {
-                this.alpha = a
-                colorFilter = ColorFilter.tint(color())
-            },
+            layerPaint(alpha = a, colorFilter = ColorFilter.tint(color())),
         )
     }
     drawContent()
@@ -1169,6 +1385,18 @@ internal fun rememberInkMotions(
     activeSweepMs: Int?,
     activeRepeatDwellMs: Int?,
     pacing: TajweedPacing.Curve? = null,
+    /**
+     * The active word's voiced sweep, before [InkEngine.tempoSweepMs] stretched
+     * [activeSweepMs] for a short word. Clocks that must meet the voice (Paper's
+     * next-word lead-in) read progress against this, not the stretched wash.
+     */
+    activeVoicedSweepMs: Int? = activeSweepMs,
+    /**
+     * English Scroll's verse clock ([EnglishScrollPerformance]): every word's
+     * first-pass progress comes from it. [activeWord] must be the one the same
+     * performance returned, or the clock's progress is gated by the wrong word.
+     */
+    englishClock: EnglishScrollClock? = null,
     activeRevealStart: Float = 0f,
     waslPrefixes: List<WaslPrefix?>,
     activation: Long = 0L,
@@ -1185,6 +1413,8 @@ internal fun rememberInkMotions(
     /** True while a voice is actually laying this ink. False dries the wet-ink
      * glint where the highlight has stopped moving — see [InkEngine.glinting]. */
     wetInk: Boolean = true,
+    /** The verse was just recited and is fading back: its ink leaves at [InkEngine.INK_DEPARTURE_MS]. */
+    leavingVerse: Boolean = false,
 ): List<InkMotion> {
     require(words.size == inks.size && inks.size == waslPrefixes.size) {
         "words, inks, and wasl prefixes must align"
@@ -1215,6 +1445,8 @@ internal fun rememberInkMotions(
                 InkEngine.tarjiEligible(words[index].arabic, index == words.lastIndex)
             }
         ) verse?.let { InkEngine.tarjiTrace(it.surahId, it.number, words[index].position) } else null
+        val litMemory = remember { WordLitMemory() }
+        SideEffect { litMemory.update(ink.state, activeWord != null) }
         val sweep = rememberMediaLetterSweep(
             active = isActive && activeWord?.isRepeat != true,
             retain = InkEngine.retainWordSweep(words[index].position, ink.state, activeWord),
@@ -1224,12 +1456,23 @@ internal fun rememberInkMotions(
             pacing = entryPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,
             letterRevealStart = if (isActive) waslPrefixes[index]?.letterProgress() ?: 0f else 0f,
-            predecessor = predecessor.takeIf { sequentialSweeps },
+            // The verse clock is already one ordered motion; waiting on a floored
+            // predecessor would hold a short next word back and then snap it.
+            predecessor = predecessor.takeIf { sequentialSweeps && englishClock == null },
+            verseClock = remember(englishClock, index) {
+                englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
+            },
         )
         motions += InkMotion(
             ink = ink,
+            voicedStretch = if (isActive && activeSweepMs != null && activeVoicedSweepMs != null &&
+                activeVoicedSweepMs > 0) {
+                // > 1 for a short word's trailing stretch, < 1 for a word lending
+            // its tail to a short next word (InkEngine.shortWordLead).
+            (activeSweepMs.toFloat() / activeVoicedSweepMs).coerceAtLeast(0.05f)
+            } else 1f,
             lyricInk = if (animateLyricInk) {
-                animatedInkAlpha(ink.state, tappedPrefix)
+                animatedInkAlpha(ink.state, tappedPrefix, leavingVerse)
             } else {
                 rememberUpdatedState(ink.state.inkAlpha())
             },
@@ -1264,6 +1507,11 @@ internal fun rememberInkMotions(
             anticipateNextWord = !sequentialSweeps,
             paperDeparture = rememberPaperInkDeparture(
                 enabled = glintInk == null && InkEngine.tuning.paperInk && PaperInk.supported,
+                state = ink.state,
+            ),
+            unlit = !litMemory.lit,
+            coverRelease = rememberInkCoverRelease(
+                enabled = !(glintInk == null && InkEngine.tuning.paperInk && PaperInk.supported),
                 state = ink.state,
             ),
         )
@@ -1358,6 +1606,7 @@ private fun HighlightLayeredText(
     searchHitWash: RepeatWash? = null,
     recessedForSearch: Boolean = false,
     searchBackgroundAlpha: () -> Float = { 1f },
+    paperNode: PaperInkNode = rememberPaperInkNode(),
 ) {
     val repeatInk = LocalQuranAccents.current.repeatInk
     val paper = MaterialTheme.colorScheme.background
@@ -1370,7 +1619,6 @@ private fun HighlightLayeredText(
     val trace = motion.tarjiTrace
     // Paper: the shared ink pipeline draws this word while it is live.
     val paperInk = rememberPaperInkStyle(color)
-    val paperNode = rememberPaperInkNode()
     Box(if (trace != null) modifier.tarjiPulseTrace(trace, rtl, motion.tarjiTraceColor) else modifier) {
         // The glow is a light's falloff, glyph-shaped at every width — no
         // radial field: a wide faint veil, the halo, and a tight bloom.
@@ -1505,9 +1753,10 @@ private fun WordUnit(
     searchHitWash: RepeatWash? = null,
     recessedForSearch: Boolean = false,
     searchBackgroundAlpha: () -> Float = { 1f },
+    paperNode: PaperInkNode = rememberPaperInkNode(),
 ) {
     val repeatInk = LocalQuranAccents.current.repeatInk
-    val glossWeight = if (searchHit) FontWeight.Bold else null
+    val searching = searchHitWash != null || recessedForSearch
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -1519,13 +1768,22 @@ private fun WordUnit(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = WORD_TILE_PAD_H, vertical = WORD_TILE_PAD_V),
+            .padding(horizontal = WORD_TILE_PAD_H, vertical = WORD_TILE_PAD_V)
+            // A word resting at faded ink (unread, or recessed with its
+            // verse) draws through two offscreen fades, the Arabic and the
+            // gloss, that would otherwise be re-rendered every frame while
+            // anything on the page moves.
+            .cachedWhileStill { !searching && motion.restsFaded },
     ) {
         HighlightLayeredText(
             text = word.arabic,
             motion = motion,
             rtl = true,
-            color = MaterialTheme.colorScheme.onBackground,
+            // A word the in-surah search marks is inked in the search ink, the
+            // orange a chapter-screen search hit flashes in, and so is its gloss;
+            // the karaoke layers play over it. Colour only: a bolder gloss
+            // widened the tile and shifted the words around it.
+            color = if (searchHit) repeatInk else MaterialTheme.colorScheme.onBackground,
             style = LocalScrollArabicType.current.let { face ->
                 ArabicWordStyle.copy(
                     fontFamily = face.fontFamily,
@@ -1535,6 +1793,7 @@ private fun WordUnit(
             searchHitWash = searchHitWash,
             recessedForSearch = recessedForSearch,
             searchBackgroundAlpha = searchBackgroundAlpha,
+            paperNode = paperNode,
         )
         if (showGloss) {
             Box {
@@ -1543,9 +1802,8 @@ private fun WordUnit(
                     text = word.translation,
                     fontSize = typeScale(12.sp) * fontScale,
                     lineHeight = 15.sp * fontScale,
-                    fontWeight = glossWeight,
                     color = if (searchHit) {
-                        LocalQuranAccents.current.gold
+                        repeatInk
                     } else {
                         MaterialTheme.colorScheme.onBackground
                     },
@@ -1777,6 +2035,52 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
 private const val PAPER_INK_WARM_AHEAD = 10
 
 /**
+ * Word tiles build their paper ink field ahead of the voice, as shaped text
+ * does with [ShapedWordBloom.PaperInkWarm]: the next [PAPER_INK_WARM_AHEAD]
+ * words after the active one, a few captures a frame. Without it a tile
+ * first asks during its own fade-in lead and, on a slow device, washes in the
+ * fallback because the field is not ready. Effect only: nothing redraws.
+ */
+@Composable
+private fun WarmPaperInkAhead(motions: List<InkMotion>, nodes: List<PaperInkNode>) {
+    val accents = LocalQuranAccents.current
+    if (accents.glintInk != null || !PaperInk.supported || !InkEngine.tuning.paperInk) return
+    val active = motions.indexOfFirst { it.isActive }
+    // The words already warmed, so each step ahead only starts the one entering.
+    val warmedThrough = remember(nodes) { intArrayOf(-1) }
+    LaunchedEffect(active, nodes) {
+        if (active < 0) return@LaunchedEffect
+        var contiguous = true
+        for (k in maxOf(active + 1, warmedThrough[0] + 1)..minOf(nodes.lastIndex, active + PAPER_INK_WARM_AHEAD)) {
+            // Rationed per frame; a tile not laid out yet gets a few frames.
+            var ready = nodes[k].warm()
+            var frames = 0
+            while (!ready && frames++ < PAPER_INK_WARM_FRAMES) {
+                withFrameNanos { }
+                ready = nodes[k].warm()
+            }
+            if (ready && contiguous) warmedThrough[0] = k else contiguous = false
+        }
+    }
+}
+
+private const val PAPER_INK_WARM_FRAMES = 30
+
+/**
+ * Every word of the verse is quiet and some rest faded: the verse would replay
+ * offscreen fades each frame, so it takes a cached layer. One pass: each word's
+ * paper deposit is worked out once.
+ */
+internal fun List<InkMotion>.restsFadedAsVerse(): Boolean {
+    var faded = false
+    for (motion in this) {
+        if (!motion.isQuiet) return false
+        if (motion.fadedAtRest) faded = true
+    }
+    return faded
+}
+
+/**
  * The whole bloom list for one shaped frame, shared by the English paragraph
  * and the Hafs ayah: dim covers, the ﴿N﴾ mark cover, per-word ink motion,
  * then the search-hit flash. [recessCover] is the ayah-level paper-cover lift
@@ -1818,10 +2122,17 @@ internal fun buildShapedBlooms(
     // cover strength — ayah handoff does not change unread ink; only the
     // active word starts its bloom.
     motions.forEachIndexed { index, motion ->
-        val untouched = motion.ink.state == InkEngine.State.Upcoming &&
-            motion.sweepProgress <= 0f && motion.paperDeparture?.active != true
+        // A word that idles unread reports a full sweep, so its sweep alone
+        // never marks it untouched; [InkMotion.unlit] does. Without it the
+        // active verse's unread words took the recess cover from full ink
+        // when the stream wait dimmed the verse for a seek: the whole verse
+        // lit up for a moment and then dissolved.
+        val release = motion.coverRelease
+        val untouched = motion.ink.state == InkEngine.State.Upcoming && release == null &&
+            (motion.sweepProgress <= 0f || motion.unlit) && motion.paperDeparture?.active != true
         val coverAlpha = maxOf(
-            shapedWordCoverAlpha(
+            // A released word owns its clock; the verse's recess cannot pull it back up.
+            release?.let { upcomingCover * (1f - it.value) } ?: shapedWordCoverAlpha(
                 state = if (motion.paperDeparture?.active == true) InkEngine.State.Plain else motion.ink.state,
                 recess = recess,
                 upcomingCover = upcomingCover,
@@ -1951,7 +2262,7 @@ private fun ResponsiveEnglishAyah(
     keepUnreadFloor: Boolean,
     markAlpha: () -> Float,
     fontScale: Float,
-    searchQuery: String?,
+    searchMarks: Set<Int>,
     flashWordPositions: Set<Int>,
     searchHitWash: RepeatWash,
     searchFocusPositions: Set<Int>? = null,
@@ -1965,10 +2276,14 @@ private fun ResponsiveEnglishAyah(
     onMarkClick: (() -> Unit)? = null,
     onMarkLongClick: (() -> Unit)? = null,
     useArabicIndicDigits: Boolean = false,
+    /** Holding `﴿N﴾` until its shamsa fills; null when the mark cannot be held. */
+    onMarkHold: (() -> Unit)? = null,
 ) {
     val palette = rememberWordInkPalette()
     val translationFontFamily = TranslationFontFamily
     val gold = LocalQuranAccents.current.gold
+    /** The chapter-screen search hit's orange, for words the in-surah search marks. */
+    val searchInk = LocalQuranAccents.current.repeatInk
     val glintInk = LocalQuranAccents.current.glintInk
     val activeIndex = motions.indexOfFirst { it.isActive }
     val style = MaterialTheme.typography.bodyLarge.copy(
@@ -1988,8 +2303,9 @@ private fun ResponsiveEnglishAyah(
             arabicWords = ayah.words.map { it.arabic },
         )
     }
-    val visibleFlashWordPositions = remember(ayah, flashWordPositions) {
-        flashWordPositions.mapNotNullTo(linkedSetOf()) { position ->
+    // A gloss folded into its neighbour's lyric line is shown by that owner.
+    fun visible(positions: Set<Int>): Set<Int> =
+        positions.mapNotNullTo(linkedSetOf()) { position ->
             val requestedIndex = ayah.words.indexOfFirst { it.position == position }
             EnglishTypography.coalescedGlossOwnerIndex(
                 glosses = ayah.words.map { it.translation },
@@ -1997,13 +2313,15 @@ private fun ResponsiveEnglishAyah(
                 requestedIndex = requestedIndex,
             )?.let { ayah.words[it].position }
         }
-    }
+    val visibleFlashWordPositions = remember(ayah, flashWordPositions) { visible(flashWordPositions) }
+    val visibleSearchMarks = remember(ayah, searchMarks) { visible(searchMarks) }
 
     val rendered = remember(
         ayah,
         palette.fullInkColor,
         gold,
-        searchQuery,
+        searchInk,
+        visibleSearchMarks,
         fontScale,
         lyricGlosses,
         useArabicIndicDigits,
@@ -2022,11 +2340,8 @@ private fun ResponsiveEnglishAyah(
                 val start = length
                 withStyle(
                     SpanStyle(
-                        color = if (
-                            searchQuery != null &&
-                            EnglishTypography.fold(word.translation).contains(searchQuery, ignoreCase = true)
-                        ) {
-                            gold
+                        color = if (word.position in visibleSearchMarks) {
+                            searchInk
                         } else {
                             palette.fullInkColor
                         },
@@ -2100,6 +2415,12 @@ private fun ResponsiveEnglishAyah(
                 rtl = false,
                 feather = InkEngine.tuning.washFeather,
             )
+            .markHoldShamsa(
+                onHold = onMarkHold,
+                layout = { layoutResult },
+                markRange = rendered.markRange,
+                rtl = false,
+            )
             .ayahTapTarget(
                 ayah = ayah,
                 rendered = rendered,
@@ -2109,7 +2430,9 @@ private fun ResponsiveEnglishAyah(
                 onWordClick = onWordClick,
                 onWordLongClick = onWordLongClick,
                 onMarkClick = onMarkClick,
-                onMarkLongClick = onMarkLongClick,
+                // A held mark takes the long press, so the finger lifting after
+                // the shamsa pops is not also a tap on the now-gathering verse.
+                onMarkLongClick = onMarkLongClick ?: onMarkHold?.let { { } },
                 markRadiusPx = markRadiusPx,
             ),
         onTextLayout = { layoutResult = it },
@@ -2237,6 +2560,8 @@ private fun ResponsiveHafsAyah(
     /** 0..1 opacity for the trailing ﴿N﴾ mark — fades to full when focused. */
     markAlpha: () -> Float,
     fontSize: TextUnit,
+    /** Words the in-surah search marks: search-ink full ink ([InSurahSearch]). */
+    searchMarks: Set<Int> = emptySet(),
     flashWordPositions: Set<Int> = emptySet(),
     searchHitWash: RepeatWash,
     searchFocusPositions: Set<Int>? = null,
@@ -2252,10 +2577,13 @@ private fun ResponsiveHafsAyah(
     onWordLongClick: ((Word) -> Unit)? = null,
     onMarkClick: (() -> Unit)? = null,
     onMarkLongClick: (() -> Unit)? = null,
+    /** Holding `﴿N﴾` until its shamsa fills; null when the mark cannot be held. */
+    onMarkHold: (() -> Unit)? = null,
 ) {
     val palette = rememberWordInkPalette()
     val translationFontFamily = TranslationFontFamily
     val ayahMarkInk = LocalQuranAccents.current.gold
+    val searchInk = LocalQuranAccents.current.repeatInk
     val glintInk = LocalQuranAccents.current.glintInk
     val activeIndex = motions.indexOfFirst { it.isActive }
     val arabicType = LocalScrollArabicType.current
@@ -2276,11 +2604,16 @@ private fun ResponsiveHafsAyah(
 
     // Full-ink spans only — never bake upcoming/active into the annotated
     // string. Dim, bloom, and orange are draw-phase overlays, so word and
-    // ayah boundaries do not reshape or flash the run.
+    // ayah boundaries do not reshape or flash the run. A word the in-surah
+    // search marks takes the search ink — the orange a chapter-screen search
+    // hit flashes in — as its full ink, as the English line does, so the
+    // karaoke wash and the covers still play over it unchanged.
     val rendered = remember(
         ayah,
         palette.fullInkColor,
         ayahMarkInk,
+        searchInk,
+        searchMarks,
         fontSize,
         useArabicIndicDigits,
         translationFontFamily,
@@ -2293,7 +2626,8 @@ private fun ResponsiveHafsAyah(
                 // One contiguous colour span per word keeps Uthmanic Hafs
                 // joining/ligatures intact. Per-glyph spans split shaping runs
                 // and caused a visible font flip (#133).
-                withStyle(SpanStyle(color = palette.fullInkColor)) {
+                val ink = if (word.position in searchMarks) searchInk else palette.fullInkColor
+                withStyle(SpanStyle(color = ink)) {
                     append(word.arabic)
                 }
                 ranges += start until length
@@ -2354,6 +2688,12 @@ private fun ResponsiveHafsAyah(
                 rtl = true,
                 feather = InkEngine.tuning.washFeather,
             )
+            .markHoldShamsa(
+                onHold = onMarkHold,
+                layout = { layoutResult },
+                markRange = rendered.markRange,
+                rtl = true,
+            )
             .ayahTapTarget(
                 ayah = ayah,
                 rendered = rendered,
@@ -2363,24 +2703,27 @@ private fun ResponsiveHafsAyah(
                 onWordClick = onWordClick,
                 onWordLongClick = onWordLongClick,
                 onMarkClick = onMarkClick,
-                onMarkLongClick = onMarkLongClick,
+                // A held mark takes the long press, so the finger lifting after
+                // the shamsa pops is not also a tap on the now-gathering verse.
+                onMarkLongClick = onMarkLongClick ?: onMarkHold?.let { { } },
                 markRadiusPx = markRadiusPx,
             ),
         onTextLayout = { layoutResult = it },
     )
 }
 
-/** Marks every occurrence of [query] in [text] with a soft gold wash. */
+/**
+ * Inks every word of [text] that [query] matches in [mark], the search ink:
+ * whole words, as a chapter-screen hit marks them ([SearchHitFlash.textRanges]),
+ * so "sata" inks all of "Satan", not its first four letters.
+ */
 private fun highlightMatches(text: String, query: String?, mark: Color, ink: Color): AnnotatedString =
     buildAnnotatedString {
         append(text)
         quietSuppliedBrackets(text, 0, ink)
         if (query.isNullOrEmpty()) return@buildAnnotatedString
-        val folded = EnglishTypography.fold(text)
-        var i = folded.indexOf(query, ignoreCase = true)
-        while (i >= 0) {
-            addStyle(SpanStyle(background = mark), i, i + query.length)
-            i = folded.indexOf(query, i + query.length, ignoreCase = true)
+        for (range in SearchHitFlash.textRanges(text, query)) {
+            addStyle(SpanStyle(color = mark), range.first, range.last + 1)
         }
     }
 
@@ -2399,7 +2742,7 @@ fun AyahNumberMark(
             appendAyahNumberMark(
                 number = number,
                 useArabicIndicDigits = useArabicIndicDigits,
-                style = SpanStyle(color = accents.gold, fontSize = 20.sp * fontScale),
+                style = SpanStyle(color = accents.gold, fontSize = AYAH_MARK_SP.sp * fontScale),
                 bookFontFamily = translationFontFamily,
             )
         }
@@ -2473,10 +2816,18 @@ private fun ArabicAyahNumberUnit(
     number: Int,
     fontScale: Float,
     useArabicIndicDigits: Boolean = true,
+    /** Holding the mark until its shamsa fills; null when it cannot be held. */
+    onHold: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
+    val host = LocalMarkHoldHost.current
+    val holdable = if (host != null) onHold else null
+    // The mark's own coordinates and baseline, read when a press lands, so the
+    // host can put the shamsa on the cups — not on the unit's padded box.
+    val markCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val markBaseline = remember { mutableFloatStateOf(Float.NaN) }
     val arabicLineHeight = with(density) {
         (ArabicWordStyle.fontSize * fontScale * 1.9f).toDp()
     }
@@ -2489,11 +2840,38 @@ private fun ArabicAyahNumberUnit(
             .padding(top = WORD_TILE_PAD_V)
             .requiredHeight(maxOf(arabicLineHeight, 56.dp))
             .then(
-                if (onClick != null || onLongClick != null) {
-                    Modifier.quietClickable(
-                        onClick = onClick ?: {},
-                        onLongClick = onLongClick,
-                    )
+                if (onClick != null || onLongClick != null || holdable != null) {
+                    // The whole unit is the mark's target, so any press on it is the hold.
+                    Modifier
+                        .then(
+                            if (holdable != null && host != null) {
+                                Modifier
+                                    .markHoldWatcher(host) { touch, here ->
+                                        val mark = markCoords[0]?.takeIf { it.isAttached }
+                                            ?: return@markHoldWatcher null
+                                        MarkHoldTarget(
+                                            bounds = mark.rectToRoot(Rect(Offset.Zero, mark.size.toSize())),
+                                            baseline = markBaseline.floatValue.takeUnless { it.isNaN() }
+                                                ?.let { mark.localToRoot(Offset(0f, it)).y },
+                                            finger = here.localToRoot(touch),
+                                            // The gloss row is Arabic: the verse reads right to left.
+                                            rtl = true,
+                                            onHold = holdable,
+                                        )
+                                    }
+                                    .markHoldAccessibility(holdable)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .quietClickable(
+                            onClick = onClick ?: {},
+                            // A held mark takes the long press, so the release after
+                            // the pop is not also a tap on the now-gathering verse —
+                            // silently: the hold has its own haptic at the pop.
+                            onLongClick = onLongClick ?: holdable?.let { { } },
+                            longClickHaptic = onLongClick != null,
+                        )
                 } else {
                     Modifier
                 },
@@ -2503,7 +2881,21 @@ private fun ArabicAyahNumberUnit(
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        AyahNumberMark(number, fontScale, useArabicIndicDigits = useArabicIndicDigits)
+        Box(
+            modifier = Modifier
+                .onPlaced { markCoords[0] = it }
+                // The mark's own baseline, carried up from its Text, so the
+                // shamsa sits on the cups and not on the font's padded line box.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val baseline = placeable[FirstBaseline]
+                    markBaseline.floatValue =
+                        if (baseline == AlignmentLine.Unspecified) Float.NaN else baseline.toFloat()
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                },
+        ) {
+            AyahNumberMark(number, fontScale, useArabicIndicDigits = useArabicIndicDigits)
+        }
     }
 }
 
@@ -2588,11 +2980,17 @@ internal fun VerseAnnotationField(
     val noteStyle = verseAnnotationStyle(fontScale = fontScale)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    // Own the field as TextFieldValue so the caret opens at the end of any
-    // existing note. A plain String value lands the caret at 0, which forces
-    // the reader to arrow through text they already wrote.
-    var fieldValue by remember(isEditing) {
-        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    // Own the field's state so the caret opens at the end of any existing
+    // note; landing it at 0 forces the reader to arrow through text they
+    // already wrote.
+    val fieldState = remember(isEditing) {
+        TextFieldState(text, initialSelection = TextRange(text.length))
+    }
+    val latestOnAnnotationChange by rememberUpdatedState(onAnnotationChange)
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }
+            .drop(1)
+            .collect { latestOnAnnotationChange?.invoke(it) }
     }
     // `onFocusChanged` delivers an initial callback the moment the field
     // attaches, with isFocused = false — *before* the LaunchedEffect below can
@@ -2717,11 +3115,7 @@ internal fun VerseAnnotationField(
         Spacer(Modifier.width(ANNOTATION_RULE_GAP))
         if (isEditing) {
             BasicTextField(
-                value = fieldValue,
-                onValueChange = {
-                    fieldValue = it
-                    onAnnotationChange?.invoke(it.text)
-                },
+                state = fieldState,
                 textStyle = noteStyle.copy(color = noteInk.copy(alpha = VERSE_ANNOTATION_INK_ALPHA)),
                 cursorBrush = SolidColor(markInk),
                 // Notes wrap freely, but the keyboard's Done key is the reader's
@@ -2730,7 +3124,7 @@ internal fun VerseAnnotationField(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                onKeyboardAction = { focusManager.clearFocus() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
@@ -2739,17 +3133,20 @@ internal fun VerseAnnotationField(
                             everFocused = true
                             // Re-assert end caret on focus: the IME can reset
                             // selection when it attaches after requestFocus().
-                            val end = fieldValue.text.length
-                            if (fieldValue.selection != TextRange(end)) {
-                                fieldValue = fieldValue.copy(selection = TextRange(end))
+                            if (fieldState.selection != TextRange(fieldState.text.length)) {
+                                fieldState.edit { placeCursorAtEnd() }
                             }
                         } else if (everFocused) {
+                            // Edits reach the draft asynchronously; hand over the
+                            // final text before committing so a Done pressed
+                            // right after the last keystroke cannot lose it.
+                            onAnnotationChange?.invoke(fieldState.text.toString())
                             onEditDone()
                         }
                     },
-                decorationBox = { field ->
+                decorator = { field ->
                     Box {
-                        if (fieldValue.text.isEmpty()) {
+                        if (fieldState.text.isEmpty()) {
                             Text(
                                 "Write a note…",
                                 style = noteStyle,
@@ -2794,13 +3191,14 @@ fun AyahBlock(
     playbackSpeed: Float,
     isActiveAyah: Boolean,
     dimmed: Boolean,
-    obscuredBySelector: Boolean,
     fontScale: Float,
     showGloss: Boolean,
     showTransliteration: Boolean,
     showTranslation: Boolean,
     verseNumberScript: VerseNumberScript = VerseNumberScript.ARABIC,
     searchQuery: String? = null,
+    /** Word positions the in-surah search marks in this verse ([InSurahSearch]). */
+    searchMarks: Set<Int> = emptySet(),
     /** 1-based word to orange-flash (home search hit); null = no flash. */
     flashWordPosition: Int? = null,
     /** All word positions that flash together for a multi-term result. */
@@ -2838,6 +3236,9 @@ fun AyahBlock(
     /** When true, the whole verse block toggles selection, not only its ink. */
     gathering: Boolean = false,
     onAyahMarkClick: (() -> Unit)? = null,
+    /** Holding `﴿N﴾` until its shamsa fills — the gather entry. Null while
+     * gathering (taps own the mode then) or where the verse cannot be shared. */
+    onAyahMarkHold: (() -> Unit)? = null,
     onWordClick: ((Word) -> Unit)?,
     onWordLongClick: ((Word) -> Unit)? = null,
     onAyahClick: () -> Unit,
@@ -2868,26 +3269,18 @@ fun AyahBlock(
         flashWordPositions + listOfNotNull(flashWordPosition?.takeIf { it > 0 })
     }
     val searchTargetAyah = flashWordPosition != null
-    fun hits(word: Word) =
-        searchQuery != null && EnglishTypography.fold(word.translation).contains(searchQuery, ignoreCase = true)
+    fun hits(word: Word) = word.position in searchMarks
     // Non-active ayahs recede while another is being recited. Dim is applied
     // at the word level (Upcoming ink / paper cover) in every mode so ayah
     // handoff does not brighten the verse — block alpha stays at 1 except
-    // when the selector obscures the page. Soft tween when receding; snap
-    // when becoming the lyric line.
+    // while writing on a verse. The ayah selector never fades the page; its
+    // own edge wash puts clean paper under its labels and leaves the rest of
+    // the sheet inked (DESIGN "The rail").
     val blockAlpha = animateFloatAsState(
-        targetValue = when {
-            obscuredBySelector -> 0.07f
-            // Writing on a verse quiets the rest of the sheet so the page is
-            // only the verse being annotated and the hand writing on it.
-            recededForAnnotationEdit -> 0.14f
-            else -> 1f
-        },
-        animationSpec = when {
-            obscuredBySelector -> tween(600)
-            recededForAnnotationEdit -> tween(ANNOTATION_FADE_MS)
-            else -> tween(ANNOTATION_FADE_MS)
-        },
+        // Writing on a verse quiets the rest of the sheet so the page is
+        // only the verse being annotated and the hand writing on it.
+        targetValue = if (recededForAnnotationEdit) 0.14f else 1f,
+        animationSpec = tween(ANNOTATION_FADE_MS),
         label = "ayahAlpha",
     )
 
@@ -2900,160 +3293,81 @@ fun AyahBlock(
     // fades back under Upcoming paper with the chrome. One that has only ever
     // waited keeps that floor from its first frame.
     var hasFullInk by remember(ayah.surahId, ayah.number) { mutableStateOf(!dimmed) }
-    val paperTheme = LocalQuranAccents.current.glintInk == null
-    val softHandoff = paperTheme && dimmed && (hasOwnedInk || hasFullInk)
+    // Every theme: Nightfall and Royal Green once snapped the outgoing shaped
+    // verse to the floor while Paper eased it over [InkEngine.INK_DEPARTURE_MS].
+    val softHandoff = dimmed && (hasOwnedInk || hasFullInk)
+    // The verse just recited, dimming as the next begins. It fades at the slow
+    // pace of ink leaving, not the chrome's: a verse that only ever waited
+    // keeps the chrome pace when play starts.
+    val leavingVerse = dimmed && hasOwnedInk
     SideEffect {
         if (isActiveAyah || activeWord != null) hasOwnedInk = true
         if (!dimmed) hasFullInk = true
     }
 
-    // The letter fade paces itself to how long the reciter dwells on the
-    // word, corrected for the chosen playback speed.
+    // English Scroll has one owner for where its ink is and which gloss is
+    // active: its verse clock (EnglishScrollPerformance). Everything below
+    // reads the active word it returns; Arabic modes keep the voiced word.
+    val english = if (readingMode == ReadingMode.ENGLISH_ONLY) rememberEnglishScrollPerformance(ayah, activeWord) else null
+    val activeWord = if (english != null) english.activeWord else activeWord
+    val englishClock = english?.clock
+
     RequestTarjiPulseLines(ayah, isActiveAyah)
-    val sweepMs = InkEngine.sweepMs(activeWord, playbackSpeed)
-    // Repeat washes share the same audio handoff but must not inherit the
-    // ordinary sweep's visual minimum and continue past the spoken word.
-    val repeatDwellMs = InkEngine.repeatDwellMs(activeWord, playbackSpeed)
-    val activation = activeWord?.activation ?: 0L
-    val activeWordStartMs = activeWord?.startMs ?: Long.MIN_VALUE
-
-    // Letter-level tajweed pacing of that sweep (Ink Lab toggle,
-    // docs/TAJWEED_PACING.md): null keeps the plain constant-rate wash.
-    // Gated on this ayah owning the active word — not the fade-led
-    // isActiveAyah — so a waqf hold is not dropped 500 ms before the audio
-    // boundary (see InkEngine.wordState). The verse-closing word is flagged
-    // so its waqf can be sustained.
-    val pacing = activeWord
-        ?.let { aw ->
-            val idx = ayah.words.indexOfFirst { it.position == aw.wordPosition }
-            ayah.words.getOrNull(idx)?.let { word ->
-                InkEngine.pacing(
-                    arabic = word.arabic,
-                    activeWord = aw,
-                    isAyahFinal = word.position == ayah.words.lastOrNull()?.position,
-                    prevArabic = ayah.words.getOrNull(idx - 1)?.arabic,
-                )
-            }
-        }
-
-    // Each word's ink behaviour, derived once for the whole ayah. All the
-    // policy (upcoming/active/recited/high-water, repeat chain) lives in
-    // InkEngine; the render branches below only draw what it decided.
-    val inks = ayah.words.map { word ->
-        InkEngine.word(
-            position = word.position,
-            activeWord = activeWord,
-            isActiveAyah = isActiveAyah,
-            dimmed = dimmed,
-        )
-    }
-    val activeIndex = inks.indexOfFirst { it.state == InkEngine.State.Active }
-    val incomingConnection = if (activeIndex > 0) {
-        InkEngine.connection(
-            prevArabic = ayah.words[activeIndex - 1].arabic,
-            arabic = ayah.words[activeIndex].arabic,
-        )
-    } else {
-        null
-    }
-    val outgoingConnection = if (activeIndex in 0 until ayah.words.lastIndex) {
-        InkEngine.connection(
-            prevArabic = ayah.words[activeIndex].arabic,
-            arabic = ayah.words[activeIndex + 1].arabic,
-        )
-    } else {
-        null
-    }
-    val outgoingProgress = rememberWaslProgress(
-        connection = outgoingConnection,
-        sweepMs = sweepMs,
-        identity = activeWord?.wordPosition,
-        activation = activation,
+    // The active word's wash and its carry-ins, shared with the mushaf
+    // (rememberAyahInkPack). English Scroll's words lend no short-word lead.
+    val wash = rememberAyahWordWash(
+        ayah = ayah,
         activeWord = activeWord,
         playbackSpeed = playbackSpeed,
-        verse = ayah,
+        isActiveAyah = isActiveAyah,
+        dimmed = dimmed,
+        shortWordLeads = readingMode != ReadingMode.ENGLISH_ONLY,
     )
-    val previousActive = remember { ActiveWordEntry(activeIndex, activation) }
-    val carriedIncoming = remember(activeIndex, activation) {
-        previousActive.index == activeIndex - 1 &&
-            previousActive.activation == activation
-    }
-    val incomingHandoff = if (carriedIncoming) previousActive.outgoingHandoff else 0f
-    SideEffect {
-        previousActive.index = activeIndex
-        previousActive.activation = activation
-        previousActive.outgoingHandoff = outgoingProgress.atHandoff
-    }
-    val waslMainFeather = if (pacing != null) {
-        InkEngine.pacedFeather()
-    } else {
-        InkEngine.tuning.washFeather
-    }
-    val activeRevealStart = if (carriedIncoming && incomingConnection != null) {
-        waslWashProgress(
-            windowProgress = incomingHandoff,
-            endProgress = waslContinuationStart(
-                prefixFraction = incomingConnection.prefixFraction,
-                mainFeather = waslMainFeather,
-            ),
-        )
-    } else {
-        0f
-    }
-    // A latched window (1) redraws exactly the partial edge carried across
-    // handoff while the active word's ordinary sweep continues from it.
-    val fullWaslWindow = remember { mutableStateOf(1f) }
-    val waslPrefixes = ayah.words.indices.map { index ->
-        when {
-            // Preserve the outgoing bloom's reached edge only across a natural
-            // adjacent handoff. A seek bumps activation and starts clean.
-            index == activeIndex && carriedIncoming && incomingConnection != null ->
-                WaslPrefix(
-                    windowProgress = fullWaslWindow,
-                    endProgress = activeRevealStart,
-                    feather = waslMainFeather,
-                    letterEndProgress = waslWashProgress(incomingHandoff, incomingConnection.prefixFraction),
-                )
-            index == activeIndex + 1 && outgoingConnection != null ->
-                WaslPrefix(
-                    windowProgress = outgoingProgress.value,
-                    endProgress = waslContinuationStart(
-                        prefixFraction = outgoingConnection.prefixFraction,
-                        mainFeather = waslMainFeather,
-                    ),
-                    feather = waslMainFeather,
-                    letterEndProgress = outgoingConnection.prefixFraction,
-                )
-            else -> null
-        }
-    }
 
     // One motion owner for every renderer; no text branch creates its own
     // clock or lifecycle state.
     val motions = rememberInkMotions(
         words = ayah.words,
-        inks = inks,
-        activeSweepMs = if (readingMode == ReadingMode.ENGLISH_ONLY) {
-            englishRevealDurationMs(sweepMs, InkEngine.minSweepFloorMs(), activeWord?.spokenMs, playbackSpeed)
-        } else sweepMs,
-        activeRepeatDwellMs = if (readingMode == ReadingMode.ENGLISH_ONLY) {
-            englishRevealDurationMs(repeatDwellMs, InkEngine.minSweepFloorMs(), activeWord?.spokenMs, playbackSpeed)
-        } else repeatDwellMs,
+        inks = wash.inks,
+        // English without its verse clock yet (a verse's first frame): the plain
+        // eased window, holding at a real pause (EnglishRevealTiming).
+        activeSweepMs = when {
+            readingMode == ReadingMode.ENGLISH_ONLY && englishClock == null ->
+                englishRevealDurationMs(wash.sweepMs, activeWord?.spokenMs, playbackSpeed)
+            readingMode == ReadingMode.ENGLISH_ONLY -> wash.sweepMs
+            // Arabic ink: short words bloom at the reciter's letter pace,
+            // borrowing from the word before when they can.
+            else -> InkEngine.visualSweepMs(
+                wash.sweepMs,
+                ayah.words.getOrNull(wash.activeIndex)?.arabic,
+                paced = wash.pacing != null,
+                ledIn = wash.incomingLeadReach > 0f,
+                lending = wash.outgoingLead,
+            )
+        },
+        activeRepeatDwellMs = if (readingMode == ReadingMode.ENGLISH_ONLY && englishClock == null) {
+            englishRevealDurationMs(wash.repeatDwellMs, activeWord?.spokenMs, playbackSpeed)
+        } else wash.repeatDwellMs,
         // English has no Arabic letter-pacing paint, but shares every other
         // lifecycle rule and the same low-level shaped bloom primitive.
-        pacing = pacing.takeUnless { readingMode == ReadingMode.ENGLISH_ONLY },
-        activeRevealStart = activeRevealStart.takeUnless {
+        pacing = wash.pacing.takeUnless { readingMode == ReadingMode.ENGLISH_ONLY },
+        activeVoicedSweepMs = if (readingMode == ReadingMode.ENGLISH_ONLY && englishClock == null) {
+            englishRevealDurationMs(wash.sweepMs, activeWord?.spokenMs, playbackSpeed)
+        } else wash.sweepMs,
+        englishClock = englishClock,
+        activeRevealStart = wash.activeRevealStart.takeUnless {
             readingMode == ReadingMode.ENGLISH_ONLY
         } ?: 0f,
         waslPrefixes = if (readingMode == ReadingMode.ENGLISH_ONLY) {
             List(ayah.words.size) { null }
-        } else waslPrefixes,
-        activation = activation,
-        activeWordStartMs = activeWordStartMs,
+        } else wash.waslPrefixes,
+        activation = wash.activation,
+        activeWordStartMs = wash.activeWordStartMs,
         verse = ayah,
         sequentialSweeps = readingMode == ReadingMode.ENGLISH_ONLY,
         animateLyricInk =
             readingMode == ReadingMode.ARABIC_ENGLISH && showGloss,
+        leavingVerse = leavingVerse,
         wetInk = reciting,
         activeWord = activeWord,
         playbackSpeed = playbackSpeed,
@@ -3088,18 +3402,24 @@ fun AyahBlock(
         } else {
             0f
         },
-        animationSpec = tween(InkEngine.tuning.recessMs, easing = FastOutSlowInEasing),
+        animationSpec = tween(
+            InkEngine.fadeMs(InkEngine.tuning.recessMs, leavingVerse),
+            easing = FastOutSlowInEasing,
+        ),
         label = "recessCover",
     )
 
     // Shared across gloss, English, and Arabic-only: mark sits at upcoming
     // ink while recessed, then fades up to full when this verse is in focus.
-    val ayahMarkAlpha = rememberAyahMarkAlpha(focused = !dimmed)
+    val ayahMarkAlpha = rememberAyahMarkAlpha(focused = !dimmed, leaving = leavingVerse)
     // Translation recess matches word ink. Animate a 0..1 multiplier read
     // only in graphicsLayer — never in composition (docs/PERFORMANCE.md).
     val translationRecess = animateFloatAsState(
         targetValue = if (dimmed) InkEngine.State.Upcoming.inkAlpha() else 1f,
-        animationSpec = tween(InkEngine.tuning.inkFadeMs, easing = FastOutSlowInEasing),
+        animationSpec = tween(
+            InkEngine.fadeMs(InkEngine.tuning.inkFadeMs, leavingVerse),
+            easing = FastOutSlowInEasing,
+        ),
         label = "translationRecess",
     )
 
@@ -3134,6 +3454,7 @@ fun AyahBlock(
                 }
             },
     ) {
+        val wordTiles = readingMode == ReadingMode.ARABIC_ENGLISH && showGloss
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3144,21 +3465,26 @@ fun AyahBlock(
                         top = ScrollGrid.VERSE_PAD,
                         bottom = ScrollGrid.VERSE_PAD,
                     ),
-                ),
+                )
+                // A shaped verse whose words all rest, some of them faded,
+                // draws its covers and fades through offscreen layers that
+                // would be re-rendered every frame. Word tiles cache
+                // themselves instead (nesting would only double the memory).
+                .cachedWhileStill { !wordTiles && !searchTargetAyah && motions.restsFadedAsVerse() },
         ) {
             val useArabicIndicDigits = verseNumberScript == VerseNumberScript.ARABIC
             if (readingMode == ReadingMode.ENGLISH_ONLY) {
                 ResponsiveEnglishAyah(
                     ayah = ayah,
                     motions = motions,
-                    // Shaped English has no per-word alpha layer. On Paper,
-                    // use the same ayah cover that shaped Hafs uses.
-                    recessCover = { if (paperTheme) recessCover.value else 0f },
+                    // Shaped English has no per-word alpha layer: it uses the
+                    // same ayah cover that shaped Hafs uses.
+                    recessCover = { recessCover.value },
                     softHandoff = softHandoff,
                     keepUnreadFloor = hasOwnedInk,
                     markAlpha = { ayahMarkAlpha.value },
                     fontScale = fontScale,
-                    searchQuery = searchQuery,
+                    searchMarks = searchMarks,
                     flashWordPositions = searchTargets,
                     searchHitWash = searchHitWash,
                     searchFocusPositions = searchTargets.takeIf { searchTargetAyah },
@@ -3171,8 +3497,16 @@ fun AyahBlock(
                     onWordLongClick = onWordLongClick,
                     onMarkClick = onAyahMarkClick,
                     useArabicIndicDigits = useArabicIndicDigits,
+                    onMarkHold = onAyahMarkHold,
                 )
             } else if (readingMode == ReadingMode.ARABIC_ENGLISH && showGloss) {
+                // Hoisted so this verse can warm the next words' paper ink fields.
+                val paperNodes = remember(ayah.surahId, ayah.number, ayah.words.size) {
+                    List(ayah.words.size) { index ->
+                        PaperInkNode(paperInkPlacement(ayah.surahId, ayah.number, ayah.words[index].position))
+                    }
+                }
+                WarmPaperInkAhead(motions, paperNodes)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     FlowRow(
                         modifier = Modifier
@@ -3184,6 +3518,7 @@ fun AyahBlock(
                         val wordTile: @Composable (Int) -> Unit = { index ->
                             val word = ayah.words[index]
                             val motion = motions[index]
+                            val paperNode = paperNodes[index]
                             val flashing = word.position in searchTargets
                             WordUnit(
                                 word = word,
@@ -3200,6 +3535,7 @@ fun AyahBlock(
                                 searchHitWash = searchHitWash.takeIf { flashing },
                                 recessedForSearch = searchTargetAyah && !flashing,
                                 searchBackgroundAlpha = { searchBackgroundAlpha.value },
+                                paperNode = paperNode,
                             )
                         }
                         for (index in 0 until ayah.words.lastIndex) wordTile(index)
@@ -3210,17 +3546,18 @@ fun AyahBlock(
                             if (ayah.words.isNotEmpty()) wordTile(ayah.words.lastIndex)
                             Box(
                                 modifier = Modifier.graphicsLayer {
-                                    alpha = ayahMarkAlpha.value * if (searchTargetAyah) {
+                                    cachedAlpha(ayahMarkAlpha.value * if (searchTargetAyah) {
                                         searchBackgroundAlpha.value
                                     } else {
                                         1f
-                                    }
+                                    })
                                 },
                             ) {
                                 ArabicAyahNumberUnit(
                                     ayah.number,
                                     fontScale,
                                     useArabicIndicDigits = useArabicIndicDigits,
+                                    onHold = onAyahMarkHold,
                                     onClick = onAyahMarkClick,
                                 )
                             }
@@ -3239,6 +3576,7 @@ fun AyahBlock(
                         keepUnreadFloor = hasOwnedInk,
                         markAlpha = { ayahMarkAlpha.value },
                         fontSize = ArabicWordStyle.fontSize * fontScale * ARABIC_ONLY_HAFS_FONT_MULTIPLIER,
+                        searchMarks = searchMarks,
                         flashWordPositions = searchTargets,
                         searchHitWash = searchHitWash,
                         searchFocusPositions = searchTargets.takeIf { searchTargetAyah },
@@ -3251,6 +3589,7 @@ fun AyahBlock(
                         onWordClick = onWordClick?.let { handler -> { word -> handler(word) } },
                         onWordLongClick = onWordLongClick?.let { handler -> { word -> handler(word) } },
                         onMarkClick = onAyahMarkClick,
+                        onMarkHold = onAyahMarkHold,
                     )
                 }
             }
@@ -3262,7 +3601,7 @@ fun AyahBlock(
                     text = highlightMatches(
                         text = ayah.translation,
                         query = searchQuery,
-                        mark = LocalQuranAccents.current.gold.copy(alpha = 0.28f),
+                        mark = searchInk,
                         ink = QuranTheme.ink.secondary,
                     ),
                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -3525,6 +3864,8 @@ fun ChapterOpening(
 ) {
     val accents = LocalQuranAccents.current
     val weaveFade = MaterialTheme.colorScheme.background
+    // Paper carries its header line work a tenth stronger than the dark sheets.
+    val weaveLift = if (weaveFade.luminance() > 0.5f) PAPER_WEAVE_LIFT else 1f
     val ornament = remember(chapterNumber, ayahCount) {
         generateChapterOrnament(chapterOrnamentSeed(chapterNumber, ayahCount))
     }
@@ -3538,8 +3879,8 @@ fun ChapterOpening(
                     .matchParentSize()
                     .generatedFieldWeave(
                         field = ornament.field,
-                        ink = QuranTheme.ink.wash.let { it.copy(alpha = it.alpha * 0.75f) },
-                        embossLight = accents.embossLight.copy(alpha = 0.0375f),
+                        ink = QuranTheme.ink.wash.let { it.copy(alpha = it.alpha * 0.675f * weaveLift) },
+                        embossLight = accents.embossLight.copy(alpha = 0.03375f * weaveLift),
                     )
                     .verticalFadingEdges(color = weaveFade, top = 40.dp, bottom = 32.dp),
             )
@@ -3744,16 +4085,20 @@ fun OrnateSurahTitle(
                         }
                     },
             )
+            // Size before forCaps, which sets Junicode's small caps a step up.
+            val capsStyle = MaterialTheme.typography.labelSmall.copy(
+                fontSize = CAPS_LABEL_SIZE,
+                letterSpacing = transliterationSpacing,
+            ).forCaps()
             Text(
                 text = "$chapterNumber · ${nameTransliteration.uppercase()}",
-                // Size before forCaps, which sets Junicode's small caps a step up.
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = CAPS_LABEL_SIZE,
-                    letterSpacing = transliterationSpacing,
-                ).forCaps(),
+                style = capsStyle,
                 color = QuranTheme.ink.quiet,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
+                // Between the back chevron and the search glass a long name at
+                // a large text size is set down, not cut to "AL-FATIH…".
+                autoSize = fitOneLine(capsStyle.fontSize),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3762,6 +4107,9 @@ fun OrnateSurahTitle(
         }
     }
 }
+
+/** Paper's chapter-header weave, relative to the dark sheets' strength. */
+private const val PAPER_WEAVE_LIFT = 1.1f
 
 /** Air under the name's descenders handed to the paper below the caps line. */
 private val TOP_BAR_NAME_TRIM = 5.dp

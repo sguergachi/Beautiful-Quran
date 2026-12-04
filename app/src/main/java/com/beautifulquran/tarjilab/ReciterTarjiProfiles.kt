@@ -3,9 +3,11 @@ package com.beautifulquran.tarjilab
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.beautifulquran.playback.Tarji
 import com.beautifulquran.ui.reader.InkEngine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Per-reciter detector knobs. Each reciter has a signature — voice, room,
@@ -45,12 +47,13 @@ class ReciterTarjiProfiles(context: Context) {
 
     private fun load(): ReciterTarjiProfileBook {
         val book = ReciterTarjiProfileBook.decode(prefs.getString(KEY, null) ?: "{}")
-        if (prefs.getBoolean(HANI_TUNING_APPLIED, false)) return book
-        // Install the supplied capture's tuning once; later lab edits remain yours.
-        val seeded = book.copy(profiles = book.profiles + ("7" to HANI_TUNING))
+        val due = SHIPPED_TARJI_TUNINGS.filterNot { prefs.getBoolean(it.appliedKey, false) }
+        if (due.isEmpty()) return book
+        // Install each supplied capture's tuning once; later lab edits remain yours.
+        val seeded = book.copy(profiles = book.profiles + due.map { it.reciterId.toString() to it.knobs })
         prefs.edit {
             putString(KEY, ReciterTarjiProfileBook.encode(seeded))
-            putBoolean(HANI_TUNING_APPLIED, true)
+            due.forEach { putBoolean(it.appliedKey, true) }
         }
         return seeded
     }
@@ -58,7 +61,6 @@ class ReciterTarjiProfiles(context: Context) {
     private companion object {
         const val PREFS = "tarji_profiles"
         const val KEY = "book"
-        const val HANI_TUNING_APPLIED = "hani_2_14_w16_tuning_applied"
     }
 }
 
@@ -78,9 +80,57 @@ internal val HANI_TUNING = TarjiLabKnobs(
     glintBrightness = 2f,
 )
 
+/**
+ * Exact settings exported in tarji_20_114_2_w2.json (Tawfeek As-Sawaigh,
+ * ٱلنَّاسِ in 114:2), tuned under the Recording detector.
+ */
+internal val TAWFEEK_TUNING = TarjiLabKnobs(
+    maxTremoloHz = 8.2f,
+    minTremoloHz = 2.6999998f,
+    holdMinMs = 1154.7185f,
+    minTremoloDepth = 0.045600593f,
+    minPeriodicity = 0.15000004f,
+    minVolume = 0.01f,
+    minDrama = 0.36118606f,
+    maxPitchDrift = 0.3f,
+    attackMs = 50f,
+    releaseMs = 100f,
+    glintBrightness = 2f,
+)
+
+/**
+ * Exact settings exported in tarji_24_3_7_w36.json (Fares Abbad, ءَامَنَّا in
+ * 3:7).
+ */
+internal val FARES_ABBAD_TUNING = TarjiLabKnobs(
+    maxTremoloHz = 8.2f,
+    minTremoloHz = 2.6999998f,
+    holdMinMs = 643.6617f,
+    minTremoloDepth = 0.010000005f,
+    minPeriodicity = 0.15000004f,
+    minVolume = 0.094565704f,
+    minDrama = 0.42149037f,
+    maxPitchDrift = 0.3f,
+    attackMs = 50f,
+    releaseMs = 100f,
+    glintBrightness = 2f,
+)
+
+/** A tuning a reciter ships with, installed once under [appliedKey]. A new
+ * key re-installs it over that reciter's saved profile, once. */
+internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, val appliedKey: String)
+
+internal val SHIPPED_TARJI_TUNINGS = listOf(
+    ShippedTarjiTuning(7, HANI_TUNING, "hani_2_14_w16_tuning_applied"),
+    ShippedTarjiTuning(20, TAWFEEK_TUNING, "tawfeek_114_2_w2_tuning_applied"),
+    ShippedTarjiTuning(24, FARES_ABBAD_TUNING, "abbad_3_7_w36_tuning_applied"),
+)
+
 @Serializable
 data class ReciterTarjiProfileBook(
     val profiles: Map<String, TarjiLabKnobs> = emptyMap(),
+    /** Books before version 1 used a stock 50% drama threshold. */
+    val schema: Int = 1,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -88,8 +138,14 @@ data class ReciterTarjiProfileBook(
         fun encode(book: ReciterTarjiProfileBook): String =
             json.encodeToString(serializer(), book)
 
-        fun decode(raw: String): ReciterTarjiProfileBook =
-            runCatching { json.decodeFromString(serializer(), raw) }
-                .getOrDefault(ReciterTarjiProfileBook())
+        fun decode(raw: String): ReciterTarjiProfileBook = runCatching {
+            val encoded = json.parseToJsonElement(raw).jsonObject
+            val book = json.decodeFromJsonElement(serializer(), encoded)
+            if ("schema" in encoded) book else book.copy(
+                profiles = book.profiles.mapValues { (_, knobs) ->
+                    if (knobs.minDrama == 0.5f) knobs.copy(minDrama = Tarji.MIN_DRAMA) else knobs
+                },
+            )
+        }.getOrDefault(ReciterTarjiProfileBook())
     }
 }

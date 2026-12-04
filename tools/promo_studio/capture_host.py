@@ -37,15 +37,30 @@ def python(cache, log=print):
     return str(root / 'bin/python')
 
 
-def audio_position(timestamp_us, origin_us, next_sample, samples, rate=48000):
-    """Keep PCM contiguous through small delivery jitter; preserve real gaps.
+JITTER_S = .5     # delivery-time jitter the audio clock ignores (seconds)
 
-    Both media clocks are emulator host timestamps. Corrections over 30 ms
-    preserve pauses/discontinuities instead of shifting later sound in time.
-    Returns (output start, leading samples to trim, silence to insert).
+
+DEAD_REOPEN_S = 1.0  # seconds of digital zeros after which the sound stream is reopened
+
+
+def silent(pcm):
+    """True when a packet of s16 PCM is all exact zeros (a dead tap, not a quiet room)."""
+    return not pcm or not any(pcm)
+
+
+def audio_position(timestamp_us, origin_us, next_sample, samples, rate=48000):
+    """Place one audio packet. The emulator's audio is a continuous stream (a
+    pause in the app arrives as silent samples), but its packet timestamps
+    jitter by tens of ms whenever the host is busy. Treating a late timestamp as
+    a real gap inserted ~35 ms of silence (a click) and the packet that followed
+    then trimmed real sound to catch up (a second click): the recording's timing
+    wandered by tens of ms and its sound was riddled with dropouts. So PCM stays
+    contiguous through anything under JITTER_S; only a discontinuity larger than
+    that (a reconnect, a stalled emulator) is preserved, so later sound is not
+    shifted in time. Returns (output start, leading samples to trim, silence to insert).
     """
     target = round((timestamp_us - origin_us) * rate / 1_000_000)
-    if abs(target - next_sample) <= round(rate * .03):
+    if abs(target - next_sample) <= round(rate * JITTER_S):
         return next_sample, 0, 0
     trim = min(samples, max(0, next_sample - target))
     return max(target, next_sample), trim, max(0, target - next_sample)
@@ -128,27 +143,47 @@ def record(args):
     stats.update(encoder='h264_nvenc', started_wall_us=origin, clock='emulator-host-us')
 
     def reader(kind, method, request, deserialize, target):
-        call = channel.unary_stream(rpc + method, request_serializer=type(request).SerializeToString,
-                                    response_deserializer=deserialize)(request, metadata=metadata)
-        calls.append(call)
-        try:
-            for message in call:
-                if stopped.is_set(): break
-                stamp = message.timestampUs if kind == 'video' else message.timestamp
-                if stamp - origin > (time.monotonic() - started + 1) * 1_000_000:
-                    raise RuntimeError('Emulator media clock jumped during recording')
-                if kind == 'video':
-                    if not message.image: continue
-                    if (message.format.width, message.format.height) != (w, h):
-                        raise RuntimeError('Display size changed during recording')
-                    try: target.put_nowait(message)
-                    except queue.Full: stats['dropped_frames'] += 1
-                else:
-                    while not stopped.is_set():
-                        try: target.put(message, timeout=.1); break
-                        except queue.Full: pass
-        except Exception as error:
-            if not stopped.is_set(): errors.append(f'{kind} stream: {error}'); stopped.set()
+        # The emulator's audio tap can go dead mid-take: the guest keeps mixing
+        # and writing sound, but every packet arrives as zeros until the stream
+        # ends. A sound stream that stays at digital zero for DEAD_REOPEN_S is
+        # closed and opened again; real silence simply stays silent.
+        zeros, heard, streak = 0, False, 0       # streak: reopens in a row that brought no sound back (each waits twice as long)
+        while not stopped.is_set():
+            call = channel.unary_stream(rpc + method, request_serializer=type(request).SerializeToString,
+                                        response_deserializer=deserialize)(request, metadata=metadata)
+            calls.append(call)
+            reopen = False
+            try:
+                for message in call:
+                    if stopped.is_set(): break
+                    stamp = message.timestampUs if kind == 'video' else message.timestamp
+                    if stamp - origin > (time.monotonic() - started + 1) * 1_000_000:
+                        raise RuntimeError('Emulator media clock jumped during recording')
+                    if kind == 'video':
+                        if not message.image: continue
+                        if (message.format.width, message.format.height) != (w, h):
+                            raise RuntimeError('Display size changed during recording')
+                        try: target.put_nowait(message)
+                        except queue.Full: stats['dropped_frames'] += 1
+                    else:
+                        if silent(message.audio):
+                            zeros += len(message.audio) // 4
+                        else:
+                            zeros, heard, streak = 0, True, 0
+                        while not stopped.is_set():
+                            try: target.put(message, timeout=.1); break
+                            except queue.Full: pass
+                        if heard and zeros >= DEAD_REOPEN_S * 48000 * 2 ** streak:
+                            stats['audio_reopens'] = stats.get('audio_reopens', 0) + 1
+                            stats.setdefault('audio_reopened_at_s', []).append(round(time.monotonic() - started, 1))
+                            zeros, reopen, streak = 0, True, streak + 1
+                            call.cancel()
+                            break
+            except Exception as error:
+                if reopen: continue
+                if not stopped.is_set(): errors.append(f'{kind} stream: {error}'); stopped.set()
+                return
+            if not reopen: return
 
     threads = [threading.Thread(target=reader, args=('video', 'streamScreenshot', pb.ImageFormat(
         format=1, width=w, height=h), pb.Image.FromString, frames), daemon=True),
@@ -178,7 +213,12 @@ def record(args):
         stats['audio_samples'] += count
 
     def audio_packet(message, end_sample=None):
+        # how far the emulator's timestamp ran from the contiguous stream: jitter is expected, a resync is not
+        late = round((message.timestamp - origin) * 48000 / 1_000_000) - next_audio
+        stats['audio_jitter_max_ms'] = max(stats.get('audio_jitter_max_ms', 0), round(abs(late) / 48))
         position, trim, gap = audio_position(message.timestamp, origin, next_audio, len(message.audio) // 4)
+        if gap or trim: stats['audio_resyncs'] = stats.get('audio_resyncs', 0) + 1
+        stats['audio_drift_ms'] = round(late / 48)
         if end_sample is not None and position >= end_sample: return
         if gap:
             while next_audio < position:

@@ -16,7 +16,10 @@ private data class MediaEntry(
     val feather: Float? = null,
     val revealStart: Float = 0f,
     val letterRevealStart: Float = 0f,
-)
+) {
+    /** The sweep clock before any letter map: linear under a pacing curve, otherwise eased. */
+    fun clock(linear: Float): Float = if (pacing != null) linear else InkEngine.sweepEasing.transform(linear)
+}
 private class MediaHistory(var entry: MediaEntry = MediaEntry())
 
 /** Capture visual pacing once; transport and every residual use the shared media timeline. */
@@ -67,18 +70,30 @@ internal fun rememberMediaLetterSweep(
     revealStart: Float,
     predecessor: State<Float>?,
     letterRevealStart: Float = 0f,
+    /** English verse clock: this word's progress at a frame's ink time, replacing its own window. */
+    verseClock: ((Long) -> Float?)? = null,
 ): LetterSweep {
     val timeline = LocalHighlightTimeline.current
     val entry = rememberMediaEntry(active, retain, activation, window, provisional, pacing, revealStart,
         letterRevealStart = letterRevealStart)
     val prior = rememberUpdatedState(predecessor)
+    val clock = rememberUpdatedState(verseClock)
     val raw = remember {
         derivedStateOf {
             if (prior.value?.value?.let { !canStartSequentialSweep(it) } == true) 0f else {
                 val e = entry.value
-                val linear = if (e.wash.window == null) { if (e.wash.active) 0f else 1f }
-                    else HighlightWash.progress(e.wash, timeline.frame())
-                if (e.pacing != null) linear else InkEngine.sweepEasing.transform(linear)
+                val window = e.wash.window
+                // Only a word with a window reads the frame: every composed
+                // word subscribing to it revalidates the whole page each frame.
+                val frame = if (window != null) timeline.frame() else null
+                val onClock = if (window != null && !e.wash.provisional && frame != null && window.matches(frame)) {
+                    clock.value?.invoke(frame.inkMs)
+                } else null
+                onClock ?: run {
+                    val linear = if (window == null) { if (e.wash.active) 0f else 1f }
+                        else HighlightWash.progress(e.wash, frame)
+                    e.clock(linear)
+                }
             }
         }
     }
@@ -96,7 +111,10 @@ internal fun rememberMediaLetterSweep(
             continuedSweepProgress(e.pacing?.atLetters(raw.value) ?: raw.value, e.letterRevealStart)
         }
     }
-    return remember { LetterSweep(progress, feather, curve, raw, letters) }
+    val own = remember {
+        derivedStateOf { entry.value.pacing?.at(raw.value) ?: raw.value }
+    }
+    return remember { LetterSweep(progress, feather, curve, raw, letters, own) }
 }
 
 /** Re-says have independent occurrence windows; only the cosmetic tint dissolve uses wall time. */
@@ -120,7 +138,7 @@ internal fun rememberMediaRepeatWash(
                 val e = entry.value
                 val linear = if (e.wash.window == null) { if (e.wash.active) 0f else 1f }
                     else HighlightWash.progress(e.wash, timeline.frame())
-                if (e.pacing != null) linear else InkEngine.sweepEasing.transform(linear)
+                e.clock(linear)
             }
         }
     }

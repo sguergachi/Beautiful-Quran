@@ -19,7 +19,8 @@ and open `http://<this computer's LAN IP>:8765/`. The default bind remains local
 In the editor: pick or create a video on the left, set what the app plays
 (Recording tab) and the look (Look tab), press **Record take**, then edit on
 the timeline and **Export…** (Ctrl+E). Every change is undoable (Ctrl+Z /
-Ctrl+Shift+Z) and saved as you go. Exports land in
+Ctrl+Shift+Z) and saved as you go. Recording settings changed since the take
+carry a gold dot until the next recording is submitted. Exports land in
 `~/Videos/beautiful-quran-promo/` (`BQ_PROMO_OUT`); takes, plates and
 downloads are cached in `~/.cache/bq-promo/` (`BQ_PROMO_CACHE`), never `/tmp`.
 
@@ -74,6 +75,40 @@ cover preview cadence, API latency and export throughput. Exports default to
 four background workers with bounded FFmpeg pools, preserving full output
 resolution and motion blur. The CLI's `--workers` can override that budget.
 
+## Playback: no hitches, no shimmer
+
+The preview is built so playback never stutters, drifts or flashes, and slow
+camera moves stay still:
+
+- **The sound leads.** The take's sound is fetched once and decoded to PCM
+  (`state/sound.ts`); play schedules one Web Audio buffer source per piece at
+  its video time, sample-exact through cuts and gaps. Nothing seeks while
+  playing. The playhead runs on the wall clock eased onto the sound card's
+  clock, so picture and sound cannot part. The `<audio>` element is only the
+  fallback while the decode lands (or without Web Audio).
+- **The picture starts first.** Play lands the recording on the playhead,
+  starts it, holds the playhead until frames flow (a cold decoder can take
+  most of a second), then schedules the sound for the frame on screen. A
+  split that carries straight on never seeks; a real jump cut seeks the light
+  copy, which has a keyframe every half second.
+- **The background never blinks.** Its loop is eased with the playback rate
+  while playing (a seek blanks a plate for frames); a plate still seeking
+  keeps showing its last frame.
+- **One GPU pass draws the scene** (`lib/glpreview.ts`): background (plus any
+  extra blur, as compose.py does it), shadow, screen and bezel with the same
+  matrices as the exporter, in one WebGL2 pass at their exact sub-pixel
+  places, every texture mipmapped. A browser compositor shrinks a
+  1440 x 3200 recording with plain bilinear filtering, so its text shimmers
+  as the camera eases, and a DOM phone is snapped apart from the canvas
+  behind it; neither happens here. Videos upload only when they present a new
+  frame. Without WebGL2 the canvas path in `lib/render.ts` takes over.
+- **A light copy of the take** (`preview.py`): the same frames on the same
+  60 fps clock, area-scaled to 1600 tall (`preview.mp4` beside `clip.mp4`),
+  made in the background on first open and never while a take is recording.
+  The full recording plays until it lands; exports always use the full one.
+
+`window.__promo` exposes the clock, media and sound for the browser console.
+
 ## Export
 
 **Export…** opens the export settings. They are the editor's own,
@@ -96,6 +131,17 @@ video's own or 60/50/30/25/24 fps. **Sound** is AAC 128 to 320 kbps, Opus
 (roughly; busy motion makes bigger files), shows the file it will write and
 lists this video's earlier exports to open or download (handy from another
 device on the LAN).
+
+**Render with** picks where the frames are made: **Auto** (default) uses the
+NVIDIA GPU when it works and falls back to the CPU with the reason shown,
+**GPU** refuses to run without it, **CPU** is the original path and the picture
+reference. On the GPU every frame is composited by `gpu_compose.py` (the same
+maths as `compose.py`, within 1–2 of 255 levels) and H.264 / HEVC are encoded by
+NVENC too; the other formats take the GPU's frames and use their CPU encoder.
+A 151 s 4K 60 fps video with camera moves took 144 s instead of 70 minutes. One-time setup:
+`tools/promo_studio/setup_gpu.sh` (a venv with CuPy; render jobs re-exec into
+it, see `gpu_env.py`). NVENC files run a little larger than x264's at the same
+look (quality maps CRF + 8 for H.264, + 6 for HEVC, calibrated by SSIM).
 
 Under **Exports of this video**, each file has Open, Download and **Delete**.
 Delete asks for confirmation in its row, then permanently removes only that
@@ -200,6 +246,17 @@ even before a take exists. Canvas holds the video name, aspect, frame rate, and
 camera motion blur. Sound keeps gain and both fades together.
 
 ## Takes: the real app, its real sound
+
+**Which app a take shows.** Each take's `meta.json` records the app build it was
+recorded with (`build`: version and, when the Studio installed it, the commit).
+The editor compares that with the app now (`emus.build_check`, against `HEAD`):
+`older` when app commits (scoped to the paths a rebuild reads, so Studio-only
+commits never count) have landed since, `current`, `unknown` (a hand-installed
+app with the same version, or a commit this checkout lacks) or `untracked` (a
+take from before this was recorded). An `older` take is flagged on the preview,
+in the Recording tab (with what changed), in the Export panel and in the video
+list; `Record again` retakes it with the installed app. Build the APK and
+prepare the emulator first, or the retake records the same old app.
 
 A take is the Android app playing, recorded at 1× through the SDK's
 authenticated, loopback-only EmulatorController frame and PCM streams.
@@ -400,3 +457,14 @@ paper, no music under the recitation, never a hexagram.
 
 Specs written before the timeline (with `camera`, `captions`, `end_card`,
 `duration`) are migrated when loaded: the framing is kept, the text is dropped.
+
+## Your edits are never lost
+
+Every change to a video's edit goes through `spec_store.py`:
+
+- **Atomic.** Saved to a temp file, fsynced, renamed over the spec, then the directory is fsynced: a crash or power cut leaves the old version or the new one, never a half-written or empty file.
+- **Stale saves are refused.** Each save carries the revision it was made from. If another tab or window saved the video since, the server refuses (409) and the editor offers **Keep mine** (the other version goes to the history) or **Load theirs** (your edits go to the history). Neither version is dropped.
+- **Versions are kept outside the repo** (`~/.cache/bq-promo/spec-history/<video>/`): everything a save replaced, thinned over time (the last 40, hourly for 3 days, daily for 60), and a deleted video's last version, a restored-over one and a stale tab's edits are kept for a year. **History** in the top bar lists them with **Restore** (which keeps what it replaces) and brings back deleted videos. Deleting a video archives it.
+- **Refused outright:** empty saves, non-object saves and an empty video over a real one. New / copy / rename are exclusive and atomic.
+- **In the browser:** a failed save (the server restarting, a network blip) retries by itself (1, 2, 5, 10, then every 30 s) and the status says so; every unsaved edit is also held in this browser and recovered when the video reopens (or kept in the history if the video was saved elsewhere meanwhile); closing the tab with anything unsaved asks first.
+- **On start**, the server checks every spec, puts back the last good version of a broken one and clears crash litter.

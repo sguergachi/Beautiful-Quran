@@ -1,7 +1,7 @@
 // Edits as pure functions on a draft of the raw spec. The store wraps each in
 // an undo step (store.mutate); the tests call them directly.
 import { clamp, pieceStart, r3, sourceTime, stateAt, valueAt } from "./model.ts";
-import { fitZoom, screenPointWorld } from "./geometry.ts";
+import { fitZoom, panToPlacePhone, screenPointWorld } from "./geometry.ts";
 import type { Ease, Geo, Key, PropDef, RawSpec, Spec } from "./types.ts";
 
 export const MIN_PIECE = 0.05;
@@ -23,6 +23,32 @@ export function findKey(raw: RawSpec, ref: KeyRef): Key | undefined {
 export function keyIndexNear(raw: RawSpec, c: Ctx, name: string, t: number): number {
   return (raw.tracks?.[name] || []).findIndex((k: Key) => Math.abs(k.t - t) < half(c));
 }
+/** How far from the playhead a key still counts as "the key here": the playhead's
+ *  key button lights for it, and dragging or setting a value edits it rather than
+ *  adding a second key a few frames away (which would play as a jump). */
+export const KEY_REACH = 0.1;
+/** The key on this track nearest t: one within half a frame, else the closest within KEY_REACH. */
+export function keyIndexReach(raw: RawSpec, c: Ctx, name: string, t: number): number {
+  const i = keyIndexNear(raw, c, name, t);
+  if (i >= 0) return i;
+  let best = -1, gap = KEY_REACH + 1e-9;
+  (raw.tracks?.[name] || []).forEach((k: Key, j: number) => { const d = Math.abs(k.t - t); if (d <= gap) { gap = d; best = j; } });
+  return best;
+}
+/** Every key, on any property, that sits at time t (within half a frame). */
+export function keysAt(raw: RawSpec, c: Ctx, t: number): KeyRef[] {
+  const out: KeyRef[] = [];
+  for (const [prop, keys] of Object.entries(raw.tracks || {})) for (const k of keys as Key[]) if (Math.abs(k.t - t) < half(c)) out.push({ prop, t: k.t });
+  return out;
+}
+/** Every key, on any property, from time a to b (inclusive). */
+export function keysWithin(raw: RawSpec, a: number, b: number): KeyRef[] {
+  const out: KeyRef[] = [];
+  for (const [prop, keys] of Object.entries(raw.tracks || {})) for (const k of keys as Key[]) if (k.t >= a - 1e-9 && k.t <= b + 1e-9) out.push({ prop, t: k.t });
+  return out;
+}
+/** Whether two key lists hold the same keys (order aside). */
+export const sameKeys = (a: KeyRef[], b: KeyRef[]) => a.length === b.length && a.every((x) => b.some((y) => sameKey(x, y)));
 function dropEmpty(raw: RawSpec, name: string, lastValue: number) {
   // the last key gone: the property keeps that value for the whole video
   if (raw.tracks?.[name] && !raw.tracks[name].length) {
@@ -32,12 +58,13 @@ function dropEmpty(raw: RawSpec, name: string, lastValue: number) {
   }
 }
 
-// Set a property at time t: a key there once it is animated, else its static value.
+// Set a property at time t: once it is animated, the key there (within KEY_REACH)
+// or a new one, else its static value.
 export function setProp(raw: RawSpec, c: Ctx, name: string, v: number, t: number) {
   const p = c.props[name];
   v = r3(clamp(v, p.min, p.max));
   if (animated(raw, name)) {
-    const keys = track(raw, name), i = keyIndexNear(raw, c, name, t);
+    const keys = track(raw, name), i = keyIndexReach(raw, c, name, t);
     if (i >= 0) keys[i].v = v;
     else { keys.push({ t: r3(t), v }); keys.sort((a, b) => a.t - b.t); }
   } else {
@@ -144,6 +171,13 @@ export function preset(raw: RawSpec, c: Ctx, geo: Geo, kind: "push" | "pull" | "
   }
 }
 
+/** Put the phone's centre at `frac` of the frame across (x) or down (y) at time t, setting the pan key there. The other
+ *  axis keeps its place, which only needs the other pan to change when the camera is rotated. */
+export function placePhone(raw: RawSpec, c: Ctx, geo: Geo, axis: "x" | "y", frac: number, t: number) {
+  const S = stateAt(c.spec, c.props, t), p = panToPlacePhone(geo, S, axis, frac);
+  for (const [name, v] of [["pan_x", p.x], ["pan_y", p.y]] as const) if (Math.abs(v - S[name]) > 1e-6) setProp(raw, c, name, v, t);
+}
+
 // Recording edit ---------------------------------------------------------
 
 export function splitAt(raw: RawSpec, c: Ctx, t: number): number | null {
@@ -154,9 +188,29 @@ export function splitAt(raw: RawSpec, c: Ctx, t: number): number | null {
   return i + 1;
 }
 
+// Deleting a piece ripples: the video closes up over it, so every key after
+// it moves earlier by the time it took (its silent lead-in gap included), and
+// keys inside it go with it. A key right at the cut's start stays, and one
+// that lands on it yields to it. Only a delete does this; a trim or a split
+// leaves keys in video time. A track left with no keys holds its last value.
 export function deletePiece(raw: RawSpec, i: number): boolean {
   if (raw.edit.length <= 1) return false;
+  const len = (p: { in: number; out: number; gap?: number }) => (p.gap || 0) + p.out - p.in;
+  let t0 = 0;
+  for (let j = 0; j < i; j++) t0 += len(raw.edit[j]);
+  const d = len(raw.edit[i]), t1 = t0 + d, eps = 1e-6;
   raw.edit.splice(i, 1);
+  for (const name of Object.keys(raw.tracks || {})) {
+    const keys: Key[] = raw.tracks[name], kept: Key[] = [];
+    for (const k of keys) {
+      if (k.t > t0 + eps && k.t < t1 - eps) continue;                     // inside the cut
+      const t = k.t >= t1 - eps ? r3(k.t - d) : k.t;
+      if (kept.length && Math.abs(kept[kept.length - 1].t - t) < eps) continue;   // landed on a key that stays
+      kept.push({ ...k, t });
+    }
+    if (kept.length) raw.tracks[name] = kept;
+    else { raw.tracks[name] = []; dropEmpty(raw, name, keys[keys.length - 1].v); }
+  }
   return true;
 }
 

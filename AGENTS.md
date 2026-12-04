@@ -82,17 +82,19 @@ tools/timing_overrides/ Local timing-report scratch; CI rejects committed JSON
 tools/timing_patch_cases/ Unit tests for systematic cleaner / span-protect fixes
 tools/timing_repairs/   CTC auto-repairs rebased onto current source timing
 tools/audio_onsets/     Generated leading-silence evidence from everyayah audio
+tools/reciter_align/    Generic CTC word alignment of whole-surah audio (any reciter); see its README
+tools/build_verse_index.py  Cuts range-sourced reciters' surah MP3s into per-verse byte ranges (audio_clips; list in tools/range_reciters.py)
 tools/detect_audio_onsets.py  Opening-range scanner that regenerates that evidence
 scripts/                Linux emulator setup / run helpers
 docs/                   Architecture, design language, performance, timings docs
 docs/QURAN_TYPOGRAPHY.md  What a mushaf page is: the rules a line is set by
                         (§13 is the English leaf — the same book in English)
 tools/measure_english_leaves.py  Where the English leaf's fit constants come from
-                        …and the GitHub Pages product page (index.html + styles.css)
+                        …and the product page (index.html + styles.css), served by Cloudflare
 docs/ornaments.css      Generated: the product page's ornaments (see below); do not hand-edit
 web/                    Browser port (Vite + React): Focus / Highlight / Ink + paper reader
-.github/workflows/build.yml   CI: tests on all branches; assembleRelease + publish APK on master only
-.github/workflows/web.yml     CI: Vitest + web build; deploys a Pages artifact on master
+.github/workflows/build.yml   CI: release update only (master): DB check + unit tests + assembleRelease + publish APK. PR branches run nothing.
+.github/workflows/web.yml     CI: release update only (master): Vitest + web build + product-page staging check (no web deploy). PR branches run nothing.
 ```
 
 ## Quran.ai MCP — reliable Quran reference
@@ -168,7 +170,7 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
   and WordNet sources plus exact 6,236-ayah coverage. See `docs/SEARCH.md` and
   the adjacent attribution file.
 - `docs/ornaments.css` and `docs/ornaments/*.svg` are **committed** too: the
-  Pages workflow copies `docs/` verbatim, so the product page can't run the
+  site staging (`scripts/stage_site.mjs`) copies them verbatim, so the product page can't run the
   TypeScript ornament generator itself. `npm run build:ornaments` (from `web/`)
   re-runs it and rewrites both. Only do that to deliberately re-gild the page —
   a different seed grows an entirely different composition.
@@ -197,9 +199,9 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
   Notes: a lease reinstalls the app on a wiped slot, so never rely on leftover state;
   the 260MB APK needs the 3GB guest (2GB crashed surfaceflinger); a fresh
   install janks until AOT-compiled, which `run` does for you.
-- CI runs on every push: verifies the DB asset exists and runs unit tests.
-  On `master` only, it also builds the release APK and publishes it to the
-  rolling `latest` GitHub release.
+- CI runs only on `master` (the release update), not per PR: verifies the DB
+  asset exists, runs unit tests, builds the release APK and publishes it to
+  the rolling `latest` GitHub release. PR branches do not trigger CI.
 
 ## Invariants — do not break these
 
@@ -399,6 +401,12 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 - KDoc on every non-obvious public type/function; inline comments only where
   the code cannot say it (the *why*, never the *what*).
 - UI state flows down as immutable data classes; events flow up as lambdas.
+  The one exception is a text field's own `TextFieldState`: a ViewModel that
+  acts on the text (Home and Bookmarks search, Tarji Lab notes) owns it and
+  observes it with `snapshotFlow`, and the field edits it in place. That is
+  how state-based text fields are meant to be hoisted. Round-tripping each
+  keystroke through a lambda brings back the async value/IME desync they
+  replace (cursor jumps, lost characters).
 - Tests live where logic lives: pure logic (engine, parsers, mappers) gets JVM
   unit tests in `app/src/test/`; composables are kept small and stateless so
   UI stays reviewable instead of UI-tested.
@@ -418,10 +426,12 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 | `docs/HIGHLIGHT_ENGINE.md` | The pure word-sync engine — karaoke model, binary search, repeat/high-water logic |
 | `docs/INK_ENGINE.md` | **The wash itself** — `InkEngine.kt`, the most-changed subsystem in the repo |
 | `docs/TAJWEED_PACING.md` | Letter-level ink pacing, wasl handoff, QPC orthography pitfalls |
+| `docs/ENGLISH_PACING.md` | **English ink in time with the voice** — tajweed tempo, one smoothed verse clock, lead, pauses heard from the audio and the Mushaf's stop marks; its fences |
 | `docs/CHESTERTON.md` | Worked examples for invariant #9 — guards that look wrong and aren't |
 | `docs/OUTPUT_LATENCY.md` | Route-based Bluetooth/output lag presets applied before the highlight clock |
 | `docs/DESIGN.md` | Any UI/visual change — the paper metaphor and its hard rules |
 | `docs/KEY_ART.md` | Marketing art and product-page videos — niche and rules, the intro Reel shot list, and the Android capture → Revideo edit pipeline in `tools/key_art/` |
+| `docs/CHAPTER_AUTOPLAY.md` | Play-on-to-the-next-chapter: book-order next chapter, trigger, hand-off transitions and limits |
 | `docs/CONTEXTUAL_GUIDES.md` | Adding or changing feature education — live-target contract, wiring, and device verification |
 | `docs/PERFORMANCE.md` | Anything touching the reader, scrolling, or the highlight loop |
 | `docs/REPEAT_HIGHLIGHTING.md` | Repeat-aware timings and the orange second fade |
@@ -499,8 +509,8 @@ exported from `~/.bashrc`, so **login shells are already set up** — standard
 build/test commands from the "Build, test, run" section above work as-is.
 
 - The startup update script re-creates `local.properties`, so a fresh checkout
-  builds. Install `platforms;android-37.0` and `build-tools;36.0.0` if missing
-  (`compileSdk` uses API 37.0).
+  builds. Install `platforms;android-37.1` and `build-tools;36.0.0` if missing
+  (`compileSdk` uses API 37.1; Compose 1.13 requires it).
 - **Emulator / GUI run works here** (KVM available): `scripts/run_android_app.sh`
   after a one-time `scripts/setup_android_emulator.sh`. Still verify with
   `./gradlew testDebugUnitTest` before committing — the signature word-sync

@@ -173,6 +173,13 @@ invisible anyway. The tilt sensor's demand is kept alive by an explicit
 `GildingDemand(liveSheen)` in the ceremony, since the renderers' own demands
 see the frozen wrapper.
 
+The leather under all of it (`CoverLeather`) is a radial ramp between two
+greens only a few eight-bit steps apart, so on Android 13+ it is an AGSL copy
+of the gradient with ±1 step of triangular noise (paint dither off, so it does
+not stack with Skia's). The shader and paint are built once; a board resize
+rewrites two uniforms, and no frame allocates. Below 13 it is the plain
+gradient it always was.
+
 The QF SQLite cache opens and migrates lazily on the first background read.
 The application launches its checkpoint/refresh decision on `Dispatchers.IO`,
 so these disk operations do not delay the first cover composition. The bundled
@@ -202,7 +209,7 @@ the whole ayah. It keeps the shaped ayah as static full-ink spans and applies
 `shapedWordBloom` in the draw phase: upcoming words get a full-strength paper
 cover from the first Upcoming frame — and the same cover is used while the ayah
 is recessed (`dimmed`), so landing on the next verse does not change unread ink.
-On Paper, the verse that just owned the lyric line ramps that cover in over the
+In every theme, the verse that just owned the lyric line ramps that cover in over the
 existing recess tween; verses still ahead mount at the full Upcoming cover, so
 the soft outgoing handoff cannot introduce a full-ink flash.
 Block alpha stays at 1 during recitation in every mode (word-layer alpha for
@@ -245,6 +252,36 @@ paints with:
 
 Settled inactive ayahs do **not** redraw continuously: their draw-scope state
 reads are static once the 400 ms recess/focus tween finishes.
+The fibre fringe reads one shared 720 × 720 alpha paper tile, shipped
+precomputed (518 KB asset, outside the 32 MiB word cache) and read once per
+process: 5 ms on the emulator, where building it on device took 0.6–1.1 s
+(debug). The shader reads it at most once per pixel, only within a fibre's
+reach of a contour, instead of at each of the eight AA taps (sixteen during a
+repeat). Its two uniforms are set on every draw: they hold per-occurrence
+state, and one cached word serves every occurrence of it. The traces below
+were taken when an unchanged draw skipped those two calls; the difference is
+microseconds and was not re-measured. Perfetto traces of the same Al-Baqarah playback
+without glosses (where wet words do reach the shader; emulator, debug build,
+two pairs) put the fringe at parity: 56–58 µs per wet paper-ink word draw on
+vs 58–63 µs off, RenderThread frames 14.6–15.1 vs 13.1–16.0 ms, within noise.
+Skia's CPU rasteriser, a proxy for per-pixel shader cost, times it within
+noise of the plain paper tooth (wet −1%, drying −7%, repeat +0%); the
+fringe's early-outs skip the tooth's per-tap noise. The emulator cannot time
+the host GPU, and none of this is a Pixel measurement.
+
+A word's paper-ink field is built on the CPU, on the paper-ink worker. The
+Gaussian behind its liquid normals (reflect-padded once per line, skipping
+exact-zero spans of empty paper) and an unboxed contour pass cut it from
+75 to 49 ms for a 90 px Arabic word, 34 to 21 ms for 64 px English, and 326
+to 129 ms at 160 px (warm desktop JVM), with bit-identical output. The draw
+that captures a word only rasterizes it; converting the 2× raster to floats
+happens on the worker, and a word with no ink is remembered rather than
+re-rasterized every frame. Shaped text warms fields ahead of the voice;
+word-by-word gloss tiles now do the same (`WarmPaperInkAhead`, the next ten
+words after the active one). On the emulator's debug build, where a field
+takes 340–380 ms, live gloss words went from never having their field ready
+to having it on two thirds of live frames.
+See [PAPER_INK.md](PAPER_INK.md#fibre-fringe).
 Paper-cover bleed is horizontal-only and clipped to each text line's measured
 top/bottom; an unread line therefore cannot fade descenders belonging to the
 read line above it.
@@ -318,6 +355,138 @@ an alpha mask with `BlendMode.DstIn` — requires
 offscreen buffer **every frame while scrolling**. The overlay is visually
 identical on a solid background and costs almost nothing.
 
+### 4a. Cached layers for content at rest
+
+The renderer replays everything on screen every frame. An offscreen layer in
+that replay, whether a `saveLayer` (`letterFadeIn`, `glyphLayerAlpha`, a
+paper cover's punch) or a translucent `graphicsLayer` with the default
+compositing, is a whole GPU render pass each time, even when nothing in it
+changed. During playback in the word-by-word view that was 39 render passes
+a frame: two per word resting at faded ink (unread, or recessed with its
+verse), the Arabic and its gloss.
+
+`cachedWhileStill` gives such content an Offscreen (cached) layer while it is
+at rest, reaching the fades' own 14 dp bleed past the content without
+changing layout, so overhanging marks are not clipped. It re-renders only when
+the content changes; on other frames it costs one textured quad. Word tiles
+use it while `InkMotion.restsFaded`; a shaped verse whose words are all quiet,
+some faded, uses it whole (tiles are not nested inside it). `cachedAlpha` does
+the same for translucent chrome (player-bar buttons and reciter label, ayah
+marks): identical compositing, cached instead of redrawn. Live words keep
+drawing directly, so their halos and washes are never clipped.
+
+Perfetto on the emulator (debug, Al-Baqarah playback): render passes per frame
+fell from 39 to 4.3 in the word-by-word view and from 6.9 to 3.1 without
+glosses, and the frames drawn in the same 25 s window rose from about 650 to
+1,485 (gloss) and from 980 to 1,487. Total GPU memory during gloss playback
+was 29.8 MB (19.1 MB purgeable). Not a Pixel measurement.
+
+Adaptive antialiasing (four outer taps, all eight only where they disagree)
+was tried and dropped: on a desktop RTX 3080 through Skia's GL backend it saved
+nothing, because the eight taps' cost sits at contours, which must keep them,
+not in flat stroke interiors.
+
+### 4a′. Sheets composite from a texture while they move
+
+During a page turn the sheet swinging away (`rotationY`) and the sheet rising
+beneath it (scale 0.985 → 1) draw their content flat into an offscreen layer,
+and only that texture is tilted or scaled (`cachedWhileMoving` in
+`MainActivity`). At rest the content draws directly as before.
+
+Drawing through a perspective matrix is a different GPU program for every kind
+of draw on the sheet, and every scale the rising sheet passes through
+re-rasterises each glyph on it. A release trace of a cold launch (emulator,
+2026-11-07) put ~90 ms of shader compiles (14 programs) and ~50 ms of glyph
+uploads into the first frame of the first chapter open, a 172 ms UI / 180 ms
+render-thread frame; later opens in the same process found the programs warm.
+With the cache the worst frame of that open fell to ~31–47 ms over three runs,
+compiles to 8–9 (~35 ms), and a turn costs one quad per sheet per frame while
+its content is still. The phone keeps compiled programs on disk only until the
+app is updated, so every new install's first open paid the full cost.
+
+Only the content is cached: the sheet's own layer keeps the transform and
+elevation shadow, and the cast beside it (`paperDropShadow`) spills past the
+sheet's edge, which an offscreen layer on the sheet would clip. The remaining
+first-open compiles are not perspective draws (path-atlas, mesh and rect
+programs on the main framebuffer) and were not chased further.
+
+The texture only helps while nothing on the sheet changes, and in a 2026-11-21
+macrobenchmark of Home↔reader↔Settings turns (emulator, release) both cached
+sheets re-rendered on almost every frame: 487 recompositions in ~357 frames,
+two 1080 × 2400 layer renders a frame, 41% of frames over the 8.3 ms budget.
+A composition tracer and `CompositionObserver.onScopeInvalidated` named the
+states. Each was a layout position read in composition. The sheet's
+`graphicsLayer` transform moves the window and root bounds of everything on it
+every frame, so any `onGloballyPositioned` that writes a position is written
+every frame of a turn:
+
+- Home keyed its search-dismiss `pointerInput` on the search field's and dials
+  pane's root bounds, so the Scaffold content and every visible chapter row
+  recomposed per frame. Only the two gate booleans are keys now. The gesture
+  reads the bounds when it runs, which always gives the latest value. The
+  dials pane's height is computed in its layout lambda, not in composition.
+- The reader keyed the ayah-rail lesson on the rail's root centre
+  (`ayahRailTipCenterY`) and read it to size the tip, so `ReaderScreen` and
+  all its Scaffold slots recomposed every frame the sheet moved. Composition
+  now reads a `derivedStateOf` of whether a centre exists. It reads the value
+  itself only while the lesson is up. The lesson's wait still restarts on
+  every move of the rail, through `snapshotFlow` + `collectLatest`.
+- The reader's entrance fade (`readerContentAlpha`, which runs during the
+  opening turn) was plain layer alpha. That is a fresh full-page "alpha caused
+  saveLayer" pass every frame, inside the turning sheet's texture. It now uses
+  `cachedAlpha`, so the page renders once and the fade only modulates it.
+
+The same journey (same emulator, release, two iterations) was measured after
+all three fixes. Full-sheet layer renders per iteration fell 384 → 190.
+Render-thread work fell from p50 8.4 → 6.3 ms and p90 11.9 → 10.4 ms. Frames
+whose UI + render-thread work exceeded 8.3 ms fell 42.7% → 31.9%. With a
+composition tracer on, Home's rows recomposed 2,080 → 300 times per
+iteration, and `ReaderScreen` 179 → under 5. The ~190 renders left were not
+attributed. One of them is a persistent 932 × 485 "alpha caused saveLayer"
+present in every frame, even at rest, whose owner was not found. Emulator
+only, not a Pixel measurement.
+**Rule:** never read a position from `onGloballyPositioned` (or a
+`boundsInWindow`/`positionInRoot`) in composition on a sheet. Read it in a
+layout/draw lambda, a gesture or a coroutine, or derive the boolean you need.
+
+### 4a″. Opening onto a verse lays it out once
+
+Continue, a bookmark or a search hit opens the reader mid-chapter. The list
+is put on that verse before its first layout (`requestScrollToItem` from a
+`SideEffect` as the content arrives), and the instant settle
+(`ReaderFocusController`, `animate = false`) snaps from there without the
+glide's doorstep. Before, the list first laid out the chapter's opening, then
+the settle forced two synchronous remeasures (`scrollToItem` to a doorstep,
+then to the verse) between frames, in the middle of the page turn. A Pixel 10
+log export showed it as a 113 ms frame, 88 ms of it main-thread delay. Emulator
+A/B (Continue to 2:150): forced layout outside frames 58–66 → ~1 ms; the
+verse's page is composed once, in the tap frame, before the sheet moves.
+
+### 4a‴. The entrance cover under a moving phone
+
+The gilding follows the phone's tilt, so in the hand the sheen changes almost
+every frame. Two things made each change expensive, both invisible on an
+emulator whose accelerometer never moves (simulate one with `adb emu sensor
+set acceleration x:y:z` in a loop):
+
+- `TooledGold` recorded its relief and gold leaf into plain graphics layers.
+  A sheen step re-renders the leaf box, which replayed the leaf and, via the
+  damaged box around it, the relief — thousands of path points that Skia
+  rasterised into frame-sized CPU masks each time (ten ~928×2018 uploads and
+  ~24 texture allocations a frame). Relief and leaf are now `Offscreen`
+  graphics layers of their own, and the box around them no longer needs one.
+- `generatedFieldWeave` used `drawWithCache`, whose lambda is new on every
+  recomposition of the caller: each cover phase change (wash ending, du'a,
+  opening) or chapter-opening recomposition dropped the cache and
+  re-rendered the four full-screen weave paths (~60 ms render-thread frame).
+  It is now a modifier node that compares equal across recompositions.
+
+Emulator, release, swaying accelerometer: the closed cover went from 12–15
+frames per half second (p50 34 ms) to 30/30 (16.7 ms) nearly throughout,
+the opening's first-frame spike from ~70 to ~30 ms, at +3.6 MB GPU memory
+(105 → 108 MB). A Pixel 10 log export had shown the same phase at ~58 fps on
+its 120 Hz panel with 17–39 ms of render-thread command issue a frame.
+
 ### 4b. Transient progressive vellum
 
 The contextual guide's progressive vellum is developer-gated and transient.
@@ -329,6 +498,21 @@ GPU blur replaces the sharp ayah progressively through paired `DstOut`/`DstIn`
 feather masks, preserving the real scripture and ribbon outside it. Android
 11–12 uses a smooth gradient fallback. Idle reading creates neither guide
 shader layers nor draw cost.
+
+The pigment field owns a cached `Offscreen` layer, separate from the pulsing
+target and lesson copy. Without it, the pulse keeps replaying the full-screen
+shader even after the pigment settles. Progress, geometry and tuning changes
+still repaint the field; a settled guide only composites its texture. The
+transient RGBA cache costs about 9.9 MiB at 1080×2400 or 17.6 MiB at 1440×3200
+and disappears with the guide. Cache the field alone: caching the whole guide
+would invalidate it on every target pulse.
+
+A 2026-11-03 Skia/GL check on an RTX 3080 compared 120 synchronized draws per
+path: direct pigment versus its cached texture took median 0.56 versus 0.073 ms
+at 1080×2400, and 0.95 versus 0.087 ms at 1440×3200. Composites were
+pixel-identical at progress 0, 0.25, 0.5, 0.75 and 1. These isolate host GPU
+cost, not Android frame rates. Device verification was blocked by the T3
+device connection repeatedly refusing the shell connection after reconnect.
 
 ### 4c. Layout reads confined to derived state and coroutines
 
@@ -409,8 +593,119 @@ tick must not remasure three pages or recreate 150 `Text` nodes.
   completed ayahs use a static full-ink pack and later ayahs share a motionless
   recess pack. One page-level accessibility node exposes the canonical
   Arabic instead of hundreds of private-use glyphs.
+- A turn slides pictures, not type (`MushafTurnSnapshot.kt`). Every Madinah
+  page has its own face and each word is one large glyph, so a leaf's glyphs
+  fill about half of HWUI's GPU glyph atlas (its size follows the screen's).
+  Two leaves on screen at once did not fit: every frame of a turn evicted one
+  leaf's glyphs to draw the other's and uploaded them again — ~130 ms of
+  `glTexSubImage2D` per swipe on the emulator, spread over every frame of it.
+  So every Arabic leaf not carrying live ink is pictured — a run of quick
+  flips never rests, and each leaf it reaches must be a picture by the time
+  it slides in. The picture never touches the render thread, which is drawing
+  the turn: the leaf's next draw records itself a second time into an
+  `android.graphics.Picture` (a software canvas, so Compose draws the leaf's
+  own layers' content into it), which is rasterised on a background thread
+  into a bitmap in the window's colour space (Display P3 on a wide window,
+  whose accents are P3) and copied to a hardware bitmap there, off the render
+  thread's upload path. A leaf composed static is pictured as soon as its
+  entrance fade is done; one that carried live ink first waits out any fade it
+  may have begun (`InkEngine` ink fade / recess, the leaf's face fade, plus
+  120 ms). A pictured leaf draws its picture whenever it holds a valid one —
+  off screen at rest as well as mid-turn, so a turn starting or ending never
+  redraws it (a redraw there could not be told from a change: it threw away
+  pictures still rasterising, and had to assume the turn's end changed
+  nothing) — and the settled leaf keeps setting live type. Any redraw of a
+  leaf showing its picture means the leaf changed: it goes live and its
+  picture is retired, so a changed leaf is never shown stale.
+  Software rasterises a QCF word exactly as the GPU does — screenshot diffs of
+  forced pictures against the live leaf, light and Nightfall, sRGB and P3,
+  differ by at most 1/255 (2/255 through P3) — but not everything else. The
+  title band's hairline weave anti-aliases differently (up to 119/255 apart),
+  and Skia's GPU path draws a glyph past 256 px (the basmalah, a wide word like
+  سَتُغۡلَبُونَ on page 51) as an outline where software keeps a mask, visibly
+  different strokes. Those (`drawnLiveOverPicture`: the band, the basmalah,
+  any word whose ink reaches 232 px, `mushafCellDrawnAsPath`) are left out of
+  the picture and drawn over it from layers of their own; none of them uses the
+  glyph atlas. `MushafPictureFidelityTest` (baselineprofile module, against the
+  benchmark build, whose `MushafPictureProbe` makes the resting leaf draw its
+  picture) screenshots pages 2 and 3 live and pictured, sRGB and P3, and fails
+  past 3/255; it caught the band and basmalah at 119/255 when they were drawn
+  into the picture. Each picture holds a leaf-sized bitmap (~11 MB) for as long as
+  its leaf stays composed. Forcing `Offscreen`
+  compositing on the leaf is still wrong: its layers are re-rendered inside
+  the turn, a whole page's uploads in one 90 ms frame.
+- Leaves hold two neighbours either side at rest (`MushafHeldNeighbours`),
+  returned a pair at a time after an open or a dial landing. Whatever a turn
+  can show is therefore composed and measured before it starts. The pager
+  still composes leaves of its own accord — the one joining its window halfway
+  through a turn (28–48 ms of composition and measure on that frame) and the
+  one it prefetches past the window at rest, whose lines `BoxWithConstraints`
+  then measured on the next swipe's first frame (40–70 ms). Both stay blank
+  paper (`mushafDefersLeaf`) until the pager rests within reach, unless in or
+  beside the view or a jump's destination.
+- Leaves are set before they are composed (`MushafLeafWarmup.kt`). Composing a
+  leaf nobody had opened measured everything on the UI thread — its reflow,
+  each word's ink profile and bounds, the line fit, then a paragraph per word:
+  ~75 ms on the emulator, paid at the start of nearly every swipe of a quick
+  run, which never settles and so never warmed the leaves it reached. The
+  warm-up follows the page in view and the turn's target, not only the settled
+  page, and sets the target and the three leaves beyond it in the direction of
+  travel, then the ones behind (`mushafWarmOrder`), on `Dispatchers.Default`.
+  It fills the caches the composition reads — the display reflow
+  (`mushafDisplayPage`), line geometry (`mushafLineGeometry`) and the cell
+  layouts (`MushafWordLayouts`) — under the keys the composition uses, from
+  the setting the last composed leaf published (`MushafLeafSetting`). A miss
+  only means the composition measures as it always did.
+- A line with no ink to animate is one node (`mushafStaticQcfLine`), not a
+  node per word and mark. A word only needs a node of its own for the
+  layers live ink puts on it; a static leaf has none, and neither has a line
+  whose verses are at rest (`mushafLineInkAtRest`: no wash, no recess, its
+  mark at full strength — every line of a resting leaf with no voice on
+  it). The one node lays its cells out through the same cache, places them
+  at the same rounded origins and draws them in the same order, so its pixels
+  are the word nodes' (identical on pages 1–6 at two sizes; sabotaging it
+  shows at once). A line goes back to its word nodes the frame a verse on it
+  takes ink, and only that line; a cell drawn as a path keeps the word nodes
+  so it can be drawn live over the picture.
+- "Resting" is its own state (`restPage`), two still frames after the scroll
+  ends. `settledPage` moves on the frame a finger lifts, between the drag's
+  scroll and the fling's, while the leaf has half the screen to go: every leaf
+  keyed on it (live ink, flash, search focus) recomposed mid-fling.
+- The pager's page content is built outside `TurningFrameRate`. Written inline
+  in its content, each frame-rate vote change handed `HorizontalPager` a new
+  block, recomposing every leaf at a turn's start, its end and at finger lift.
+  Taps read `pagerState.currentPage` when they land rather than holding it in
+  composition, which recomposed the whole pager halfway through each turn.
+  `clipLeafSides` is one modifier instance, so a recomposed leaf is not
+  re-recorded.
 - Chrome (`MushafReadingSheet`) keys the gilt seed on `settledPage`, not
   `currentPage`, so a fling does not regenerate ornaments mid-turn.
+- QCF word and verse-mark cells are `MushafWordText` nodes. They are laid out
+  as `BasicText(maxLines = 1, softWrap = false, overflow = Visible)` would lay
+  them out, and drawn the way foundation's text node draws. The layouts come
+  from `MushafWordLayouts`, a process-wide LRU of 2,048 `TextLayoutResult`s
+  keyed by glyphs, exact style (the page face, size, narrowing and colour),
+  density, direction, font resolver and constraints. In the page-turn
+  benchmark, per-word `TextAnnotatedStringNode` measures were ~55 ms of the
+  three slowest frames (145 ms together; 283 layouts, ~0.2 ms each). A leaf
+  that comes back (the one
+  just turned from, or a dial landing on a visited page) now reuses its cells.
+  A leaf's first composition still measures each cell once. The forward-only
+  page-turn benchmark only visits new pages, so it is unchanged within noise
+  (UI + render-thread frames over 8.3 ms: 17.7% before, 20.4% after, two
+  iterations each). The revisit gain was not measured.
+- The dial HUD's warning ink (the 300 ms pre-pop pulse and the ripening band)
+  is a `ColorProducer` read at draw (`MushafDialHudInk`). Read in
+  composition, the pulse recomposed the whole label every frame. The trough
+  head's folio span still needs its colour in composition, so that one line
+  reads it in a scope of its own. A docked label is measured against the slot
+  whenever it already fits the 16 px-quantised clamp
+  (`mushafDialHudMeasureWidth`), so each clamp step along the wall no longer
+  throws away all four lines' paragraphs. A label the clamp actually cuts
+  still follows the clamp. In the distant-dial benchmark (emulator, two
+  iterations), UI frames over 8.3 ms fell 4.8% → 1.4% and UI p90 fell
+  5.5 → 3.2 ms. The landing frame is still dominated by the new leaf's glyph
+  uploads (see Future headroom).
 
 The 2026-10-08 emulator comparison used release APKs, AOT compilation, a
 settled page 5, and twelve rightward swipes to page 17 with 600 ms pauses.
@@ -421,6 +716,45 @@ Page 5's text and controls were pixel-identical below the changed running
 head. Forced `Offscreen` page caching was rejected: its 95th percentile rose
 to 113 ms. These are a same-host 60 Hz comparison, not a physical-device
 120 Hz result; cold page measure still exceeds the 8.3 ms frame budget.
+
+2026-11-22, same emulator (60 Hz panel, so frame work is held to 120 Hz's
+8.3 ms budget), release benchmark APKs, `mushafPageTurn` letting each leaf
+rest before the next swipe, display-queue waits (`dequeueBuffer`,
+`postAndWait`) excluded. Before, over ~400 turn frames per run: UI thread one
+frame over 8.3 ms (47 ms, the swipe-start measure); render thread 39 over,
+95th percentile 10.3 ms, max 22 ms, almost all glyph uploads. After, three
+runs, ~1,220 turn frames: UI thread max 2.0 ms; render thread 99th percentile
+≤ 6.8 ms, max 8.1 ms; none over 8.3 ms. The work moved to rest: the outer
+leaf's composition (~50 ms UI) and two pictures (~100 ms of render-thread
+time, asynchronous) once a turn settles. A turn begun within about a second
+of opening a chapter, or one of a rapid series begun before the last settled,
+has no pictures yet and draws live as before.
+
+2026-11-23, quick flips (`mushafRapidFlip`: eight short swipes, each starting
+while the last turn still slides), same emulator and method. Before, five
+runs: UI thread 40 of ~1,500 frames over 8.3 ms (max 83 ms — a leaf composed
+and measured cold at each swipe's start, 33 ms of it word ink profiles and
+bounds); render thread 140 over, 95th percentile 13.1 ms, max 121 ms (two
+live leaves thrashing the atlas, and each newly composed leaf's first draw).
+After warm-ups and every still leaf pictured: UI thread 10 over (max 13 ms,
+the leaf joining the window, now composed from warm caches in 6–10 ms);
+render thread 17 over, 95th percentile 5.9 ms — of those, one per run is the
+landing leaf going live at rest (50–65 ms of glyph uploads, nothing moving)
+and one per run a first-draw shader compile. At reading pace the turn frames
+stay as before (UI max 4.6 ms; render thread 4 of ~1,240 over, max 11.4 ms).
+
+2026-11-23, one node per still line, same emulator and method, three runs
+each. Quick flips: UI thread 2 of 926 frames over 8.3 ms (95th/99th
+percentile 3.3/7.4 ms) → 0 of 1,309 (1.9/5.3 ms, max 8.2). Reading pace:
+UI thread 7 over in 963 frames (max 10.3 ms) → 2 in 1,819 (max 9.9). Only
+static leaves on one node had made it worse (10 in 1,693, max 12.0): a
+landing leaf rebuilding every word node raised the landing frame's
+composition from 2 to 5 ms, so resting lines keep the one node too.
+Recitation start (Al-Baqarah, 12 s from Play), when a leaf's lines go back
+to word nodes as its verses dim, against live leaves kept on word nodes: UI
+frames over 8.3 ms 4–5 → 3–5 per run (one noisy run of the before: 59),
+worst frame 34 → 26 ms. Render-thread frames are unchanged, and heavy during
+recitation either way on this emulator.
 
 ### 6. R8 release builds are what ships
 
@@ -503,6 +837,17 @@ debug emulator were **525 ms** for `peace` and **876 ms** for the multi-word con
 `saving money`, from final typed character to visible results and including
 debounce. The complete rank then replaces it. App startup stays free of a
 full-Quran scan.
+
+The results list lays out only what is on screen. Every section header, hit,
+and expand/collapse row is its own keyed `LazyColumn` item; the keys come from
+`wordSearchRowKey`, which is positional so two hits on one verse cannot
+collide. The results used to sit in one item holding a `Column` of every row
+of every section. That item's first layout composed and measured all of them
+in one frame: 35–43 ms on the emulator for `peace`, however few rows were
+visible. The list has no item spacing, so the rows stack exactly as the
+Column stacked them. In the cold-search macrobenchmark (emulator, release, two
+iterations each), the worst UI frame fell 43 → 24 ms. Frames whose UI +
+render-thread work exceeded 8.3 ms fell 18.2% → 8.9%.
 
 The candidate query may use the longest token from a phrase even when that
 token is short. This preserves the sub-second first-result path for literal
@@ -596,6 +941,43 @@ Until a physical trace shows a stall, leave the wash and startup order alone.
   mushaf mode).
 - Gapless surah-file playback (single MediaItem + absolute-offset segments)
   to remove inter-ayah stream startup entirely.
+- Mushaf glyph-atlas uploads (2026-11-21; turns fixed 2026-11-22 by turn
+  pictures, see 5b — the uploads now happen at rest, and still on a dial
+  landing's first frames). Every Madinah page has
+  its own face, so a leaf's first visible frames rasterise and upload its
+  glyphs. One page-turn run spent 1.4 s in `glTexSubImage2D`; a dial landing
+  frame took 80 ms, ~25 ms of it uploads. One attempt warmed each held
+  neighbour while the reader sat still: once a band per frame, the neighbour
+  was drawn into a small `Offscreen` `GraphicsLayer`, off screen, with
+  `drawContent()` recorded a second time. Traces showed no layer render
+  ("flush layers") for it. With it enabled, the page-turn journey twice
+  stuck on page 3, and passed with it disabled. It was dropped; the cause was
+  not found. A future attempt needs on-device proof that HWUI renders an
+  off-screen layer, and must not draw a leaf's content layer into a second
+  parent.
+- Neighbour leaf composition (turns fixed 2026-11-22: leaves joining the
+  window mid-turn stay blank until rest, see 5b). Bringing a leaf into the
+  pager's window composed ~150 word nodes in one frame (16–44 ms of composition on the
+  emulator, on top of first-visit measure). Splitting it with pausable
+  composition needs a pager prefetch hook that `HorizontalPager` does not
+  expose. Lines without moving ink are one node now (see 5b), which cut it;
+  the line's cells are still one cached `TextLayoutResult` each, and drawing
+  their glyphs straight from a `Paint` would save the warm-up's paragraph
+  layouts (~17 ms a leaf, off the UI thread) but would have to be proved
+  pixel-identical first.
+- The surah band's ground is two `generatedFieldWeave` layers, the second a
+  mirror of the first. A new chapter opening tessellates both
+  (`AAHairlineOp`, 1–7 ms each, ~19 ms of an 80 ms dial-landing frame).
+  Recording once and drawing the texture mirrored would halve that, but a
+  mirrored texture is not guaranteed to match mirrored rasterisation pixel
+  for pixel, so it was left alone.
+- Cold start's first frame (391 ms UI on the emulator): ~38 ms composition,
+  of which 15 ms is one `StaticLayout`, two ~8 ms first text measures (font
+  loads), and ~35 ms recording the cover. The rest of the doFrame is untraced
+  first-use cost: class init, JIT and HWUI/EGL setup. All of it draws the
+  closed cover's first frame, and the stack already mounts only after two
+  cover frames. Nothing was found that could move later without changing
+  that frame.
 
 ---
 

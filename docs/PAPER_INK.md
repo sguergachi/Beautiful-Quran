@@ -41,7 +41,7 @@ word's glyphs are.
 |---|---|---|
 | Source | `PaperInk.Source` | One word laid out **alone** in the surface's own font and style, and the host position of that layout's origin. |
 | Field generator | `PaperInkField` (pure Kotlin) | From the word's 2× glyph mask: signed outline distance, the swelling-channel arrival for both spread methods, the liquid film normal. Port of `tools/build_paper_ink_study.py`. |
-| Cache | `PaperInk.word` | Captures the mask on the UI thread (rationed to 3 words a frame), generates on one background thread, keeps ~32 MB of words keyed by layout and sub-pixel phase. |
+| Cache | `PaperInk.word` | Captures the mask on the UI thread (rationed to 3 words a frame), generates on one background thread, keeps ~32 MB of words keyed by layout and exact sub-pixel phase (a rounded phase lands glyphs off the printed ones). A word in motion — a verse scrolling away while it fades — lands on a new phase every frame; it keeps drawing its last field instead of missing the cache (which dropped it to the fallback each frame: a flicker) and is captured exactly once it holds a phase for a frame (`PaperInkPhaseHistory`, per placement, so a word printed twice is not mistaken for one in motion). |
 | Draw | `PaperInk.drawWord` + `assets/paper-ink/ink.agsl` | Erases the word's printed pixels from the surface's layer, then draws the ink. |
 | Clock | `InkMotion` | Letter progress (`paperSweepProgress`), wetness (`paperWetness`), repeat (`paperRepeatProgress` / `repeatAlpha`), and `paperAhead` for the lead fade. No clocks of its own. |
 
@@ -137,6 +137,13 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   buffers or its display clock settles behind the requested position. The
   tap publishes before playback starts and completes any old prefix wash;
   only the words ahead of the new target become unread.
+  The verse just recited dissolves the same way as the next verse begins,
+  at the same 850 ms (`INK_DEPARTURE_MS`). The departing ink must be the settled
+  deposit: the word's state reads unread a moment before the evaporation
+  hears of the change, and recording that frame as "the ink being left" made
+  the shader paint the faded ink at once, whatever the duration.
+  `PaperInkEvaporation.sample` ignores an unread deposit while it still
+  believes the word is read.
   Reciter repeats retain their high-water prefix and keep the orange chain.
   The clock is read only while drawing. English leaf words retain their own
   positions within the Arabic timing band, and a missing liquid field keeps a
@@ -189,17 +196,99 @@ handoff to static text. Empty paper beyond the wet spread is skipped. The
 study uses the same sampling scheme; no additional textures or mask generation
 are needed.
 
+The extra wet spread has a restrained paper tooth: a smooth, fixed irregularity
+in font coordinates, capped at 60% of the added width and 0.6 px at the
+160 px reference font, whichever is smaller. At 80 px type and stock 0.28
+pooling the maximum displacement is about 0.294 device pixels. This is five
+times the earlier 0.12-reference-pixel amplitude, which the user found imperceptible.
+It affects
+only the pooled fringe, follows the same pattern on both coats, and vanishes
+with wetness. Dry glyph coverage, arrival fields and the eight-tap antialiasing
+stay intact. The study uses the same variation at its reference size.
+Grain is evaluated only where it can change the pooled contour's antialiasing
+band; the stroke interior and empty paper skip it. No extra texture is needed.
+
+### Fibre fringe
+
+Paper fibres shape the wet contact line. It is **on by default** (Ink Lab →
+Ink → **Fibre fringe**); off draws the plain paper tooth above. Ink Lab
+schema 9 moves saves from before the switch to on, because "off" was then the
+experiment's default rather than a choice; an "off" saved since is kept.
+Switching applies to the next frame. No word needs regenerating.
+
+**The paper.** `PaperInkSubstrate` defines one seamless 720 × 720 tile in px
+of the 160 px reference font: a single wicking byte per px, shipped
+precomputed as `assets/paper-ink/paper.a8` (518 KB) and read once per process
+on the paper-ink worker (words drawn before it lands use the plain tooth).
+`PaperInkSubstrateTest` fails if the asset drifts from the generator;
+regenerate it with `python3 tools/paper_ink_substrate.py --write`. The
+shader derives pigment density as the same fibre's smoothstep of wicking. Broad pools, long curved fibres and a weak
+finer grain each run on an integer rotation of the tile, (2,1), (3,1) and
+(1,2), under a gentle warp. Every lattice period divides the tile along its
+rotated axes, so it wraps without a seam, and none of the grains lines up
+with the pixel grid (the first straight-fibre prototype read as digital).
+
+**Each word reads its own patch.** The shader samples the tile at
+`p / unit + fibreOffset`, repeating, once per pixel and only within a fibre's
+reach of a contour; all eight AA taps share it, because the finest fibre spans
+several pixels. The offset comes from the word's
+`PaperInk.Source.placement`: the host paragraph's text and the word's start in
+it for shaped text, and (surah, ayah, word position) for word nodes and the
+Mushaf, so a word bleeds the same way each time scrolling recreates its node.
+Without it every recurring word (English "the", "and"; ٱللَّهِ) bled in
+the same shape whenever two were wet at once. Placement never enters the
+field cache key: identical words still share one generated field.
+
+**Soak, creep and dry.** At each existing AA tap the contact line spreads by
+`min(weight × mix(0.45, 1.8, wick), reach) × filmWet × creep`:
+
+- `reach` is the plain tooth's own envelope, `weight + min(0.6 weight,
+  0.6 unit)`, so small type keeps the optical attenuation `weight` carries
+  and the shader's early-out support is unchanged.
+- `creep` grows from 0.4 to 1 with the square root of the deposit's age over
+  about two letters: paper wicks quickly as ink lands, then slows. A word's
+  last letters finish creeping as its film begins to dry.
+- Only coverage beyond the original glyph receives `mix(0.5, 1, density)`
+  pigment, tapering to 35% at the outer contact line instead of ending each
+  fibre in a flat tooth.
+- While the film dries, pigment gathers at the contact line for a moment (a
+  coffee ring). `dryingRing` rises over the first third of the dry-down and
+  is gone before the end. It thickens the fringe's outer margin and holds wet
+  pigment along the glyph's own edge within two reference px.
+
+Original coverage is a floor, so no glyph is eroded. The ring is zero while
+wet and once dry. The unchanged loading/entry, repeat-undercoat and evaporation
+masks compose this material once. Exact dry, zero-pooling and unread
+endpoints, one-letter English entry, normals, reflection, timing and semantic
+owners are preserved. The fringe is an artistic transient film: real absorbed
+pigment would not retract to the pristine font on drying. The baked study
+activity keeps its existing reference material.
+
+**Cost.** One 518 KB alpha tile per process, outside the 32 MiB word cache,
+read in about 5 ms; per-word fields carry no material bitmap. At most one
+paper read per pixel. See [PERFORMANCE.md](PERFORMANCE.md) for the trace.
+
+`tools/compare_paper_ink_fringe.py OUTPUT` saves aligned, unamplified paints
+of the fringe, the plain tooth, a coverage-only control and a smooth control
+through the fill and the dry-down, including the same word at a second
+placement and at 24 px. It renders the production shader with the shipped
+tile (`tools/paper_ink_substrate.py`), at pooling 0.28 with the
+optical correction at density 3/fontScale 1. These are software paints, not
+Android captures.
+
 ## Tuning
 
 Ink Lab → **Ink**: **Paper ink** (on), **Flowing ink** (off = Inside out),
-**Ink pooling** 0.25, **Reflection** 0.5, **Softness** 0, **Lead fade** 0.5
+**Fibre fringe** (on), **Ink pooling** 0.28, **Reflection** 0.5, **Lead fade** 0.5
 (one Arabic preview letter), and **Dry-down ms** 1,000. English retains its
 fixed one-letter preview within the current word. Dry-down edits the same
 saved value as Sweep → **Glitter time ms**, shared by glimmer and Paper ink.
 The controls apply live, persist across restarts, and participate in Reset and
-Copy values. Moving them into Ink does not change the shipped appearance or
-playback timing. Paper's repeat ink is the study's terracotta `#C25F3B`; the
-shader dries it toward warm paper.
+Copy values. Saved profiles using the previous stock pooling of 0.25 adopt
+0.28 once; custom pooling values remain. The Softness control and its saved
+setting have been removed; live readers use the fixed focused reflection.
+Playback timing is unchanged. Paper's repeat ink is the study's terracotta
+`#C25F3B`; the shader dries it toward warm paper.
 
 ## Tests
 
@@ -230,6 +319,17 @@ shader dries it toward warm paper.
   then require a continuous soft fill in both spread methods, including
   partial undercoats and interrupted evaporation. Disabling the entry ramp
   reproduces the leading-letter flash in the same production shader.
+  Organic pooling is compared with a smooth control and a bounded spread
+  envelope; dry, zero-pooling, unread and first-entry pixels remain exact.
+  Stock-pooling Arabic and English controls also require at least three times
+  the edge-coverage RMS contrast of the superseded faint version. This locks
+  paint strength, not a universal perceptual threshold.
+  The opt-in fringe also exercises entry, repeat undercoats, evaporation and
+  pixel-area reconstruction; bounds tests require preserved base coverage,
+  connected support, deterministic output and a genuine density ablation.
+- `PaperInkSubstrateTest` — deterministic opaque data, correlated preferences,
+  interpolation continuity and invalid-scale rejection. Store/Copy and English
+  warm-fragment tests preserve the material choice without changing clocks.
 - `PaperInkEvaporationTest` — unread entry, settled and partial/repeat
   departures, interrupted fades, re-entry and retained reciter repeats. The
   Skia gate also checks that evaporating first/repeat ink reaches the exact
@@ -243,3 +343,16 @@ shader dries it toward warm paper.
 - Web: follows in its own PR (WebGL per word), as AGENTS.md #7 requires.
 - Basmalah sites.
 - The Paper ink study still renders its baked maps rather than this pipeline.
+
+### English word boundaries
+
+Each printed English word has its own field, and its liquid eases in and out
+within it, so butted end to end the leaf's ink stopped for most of a
+character at every space even on a continuous clock. Where speech runs
+straight on, the Mushaf leaf starts each word's fill
+`ENGLISH_WORD_OVERLAP_CHARS` (0.5) ink characters before the edge leaves the
+word before it: on rendered prose the time spent below a quarter of the mean
+fill rate fell from 14.6% to 4.6%, the longest stall from 0.81 to 0.49
+characters. A pause of `ENGLISH_PAUSE_MS` or more between two words keeps the
+boundary — there the overlap would show about 11% of the next first letter.
+

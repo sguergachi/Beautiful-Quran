@@ -17,6 +17,21 @@ class HighlightEngineTest {
     )
 
     @Test
+    fun `active info carries the next word's karaoke hold`() {
+        val segs = listOf(
+            Segment(position = 5, startMs = 3648, endMs = 4227),
+            Segment(position = 6, startMs = 4227, endMs = 4700),
+            Segment(position = 7, startMs = 4730, endMs = 5938),
+        )
+        val prepared = HighlightEngine.PreparedTimings.prepare(segs)
+        // 6 holds from its start until 7 starts, gap included.
+        assertEquals(503L, prepared.activeInfo(3700)?.nextHoldMs)
+        // The last word's hold is its own span.
+        assertEquals(1208L, prepared.activeInfo(4300)?.nextHoldMs)
+        assertNull(prepared.activeInfo(5000)?.nextHoldMs)
+    }
+
+    @Test
     fun `empty segments highlight nothing`() {
         assertNull(HighlightEngine.activeWord(emptyList(), 500))
     }
@@ -93,6 +108,29 @@ class HighlightEngineTest {
         assertEquals(true, info.isRepeat)
         assertEquals(3, info.highWater)
         assertEquals(2, info.repeatStart)
+    }
+
+    @Test
+    fun `Alafasy 28 9 corrected chain never pulls earlier words into orange`() {
+        val reviewed = listOf(
+            Segment(15, 16840, 18520),
+            Segment(10, 18520, 20430),
+            Segment(11, 20430, 21530),
+            Segment(12, 21530, 24530),
+            Segment(13, 24530, 24930),
+            Segment(14, 24930, 26550),
+            Segment(15, 26550, 28090),
+            Segment(16, 28090, 28740),
+        )
+        val timings = HighlightEngine.PreparedTimings.prepare(reviewed)
+        // Repeated lookups also cover pause/resume and seeking within the chain.
+        for (clock in listOf(18520L, 20430L, 20720L, 20720L, 24530L, 19000L, 28089L)) {
+            val info = timings.activeInfo(clock)!!
+            assertEquals(true, info.isRepeat)
+            assertEquals(10, info.repeatStart)
+            assertEquals(15, info.highWater)
+        }
+        assertEquals(false, timings.activeInfo(28090)!!.isRepeat)
     }
 
     @Test

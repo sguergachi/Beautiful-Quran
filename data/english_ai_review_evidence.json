@@ -1686,7 +1686,7 @@
     "model": "gpt-6.1-terra",
     "reasoning_effort": "high",
     "attempts": 2,
-    "published_verses": 2333,
+    "published_verses": 2327,
     "retained_prior_ai_verses": 199,
     "receipt_format": "english-evidence-receipt-v1",
     "receipts": {
@@ -2664,31 +2664,6 @@
           }
         },
         "morphology_reply_sha256": "ce30076dab01e58b0a5a73c6e7f51a2f16e2594eb82ab8a8f6af273a27397677"
-      },
-      "2:75": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "2:75",
-        "fingerprint": "bd2ea20a96d3ca1070b31fe87ea5eb6e863896d5c15e2460d341ea29342ec1be",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "d497882d849d4da402640b7b78bc62162ee38477af74a33d01a890961b648b0e",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "e8c643b03791903586a7ac760e281b92f7359f4c750d45c4157f65edf0392fdd"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/2:75?translations=20",
-            "reply_sha256": "92fab83820dad75830680a8874a8b1902613cbbf3d84c86fcce66241d7cebf7d"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/2:75/tafsirs/926",
-            "reply_sha256": "c31af3da4710a5c41c9964ddd1225ac2aed4cc90283ee26e0ac7a4c3f8a820ed"
-          }
-        },
-        "morphology_reply_sha256": "ffea65cd38862f9236afd63ab3d46d660d45289ef12cb102e50fcf4776b48447"
       },
       "2:76": {
         "format": "english-evidence-receipt-v1",
@@ -7814,31 +7789,6 @@
           }
         },
         "morphology_reply_sha256": "8228ee97e5a0d779e8c1ed84d0c62c0fcebfcae99f09f104458b596976ad6873"
-      },
-      "3:93": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "3:93",
-        "fingerprint": "33f2396ab02fc4c9a2a804102d1bc481d406b77a66f003e3f0e5217bb71dc672",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "2d9e2e985a6bab7514caba51354fafb6316620505fa79146c2f85a7c8eb9c7b3",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "5e158a6d9e78cd8847c711f2a8dfeeb6aa449b853c3bcd656a1a48cab9664f63"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/3:93?translations=20",
-            "reply_sha256": "9f5fb1d895df6a19d33908713c5d4b95ba76eb75a0d11876af50b4d2a592c153"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/3:93/tafsirs/926",
-            "reply_sha256": "1760af0978cb600fdc787736825d5f8c5cbc5e0de72be9eddb71bafe2af68662"
-          }
-        },
-        "morphology_reply_sha256": "ed09eb7bc2abd04b4f041da6e5b9f12cff03d280d2b1452d804d9a4394653e62"
       },
       "3:94": {
         "format": "english-evidence-receipt-v1",
@@ -18489,31 +18439,6 @@
           }
         },
         "morphology_reply_sha256": "45ff91ce66186958719bb070c7174256e8770f2935a5448b9359c31c85138279"
-      },
-      "9:31": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "9:31",
-        "fingerprint": "5cfebe7901f600318efb80d234b7348a5da69340df63177b026abed0a8e25eae",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "4a4de62c4c946b9701dd2f05bef72b949385cbbc9fa0847663953c2b65c8b817",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "85c887176242e679f35215082e40f88cdaac9743c55701d647b1be4474de9498"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/9:31?translations=20",
-            "reply_sha256": "c0e1feff4ffa3f0b34e905153e5dfe641c023be7684716e4f643f42491d197e4"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/9:31/tafsirs/926",
-            "reply_sha256": "c96d59c51f98796bac47d061e7c68746104c986cdacdb7e9c5b2b7b1e7eab91f"
-          }
-        },
-        "morphology_reply_sha256": "fa0b3e1c46a8e89d37a4e0812a7114d76876789ebcecd2faa0980b4c436c3876"
       },
       "9:32": {
         "format": "english-evidence-receipt-v1",
@@ -48865,31 +48790,6 @@
         },
         "morphology_reply_sha256": "aae8fc7c2f703f5a3e1810a977a557622e77b18858e886264615c622545491d7"
       },
-      "45:32": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "45:32",
-        "fingerprint": "0b2d1f664b29604d277e40f6a03fc5b2bca9bda2c3398323e55d2d364ffe5aee",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "a3bf10050c2b113d9cf21e316dfc982baeb94225d587ffab1cf6417d3da97696",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "eb0528fe3001a38c93d525c5ff2b22da89665e7f4727763427824bc369394178"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/45:32?translations=20",
-            "reply_sha256": "a8a7d42ed2fc72f53b383c546e55a638c0c296f6347821cd1438af9c3c137f70"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/45:32/tafsirs/926",
-            "reply_sha256": "e3ee8ce83acdb50574c85c5edab7e3fec33551a0b0904902e498103971491112"
-          }
-        },
-        "morphology_reply_sha256": "df4448c1931c1a61556a79654f1bf7b7bd7d18cf982b34392b9e7e51c7d5b4a8"
-      },
       "45:33": {
         "format": "english-evidence-receipt-v1",
         "verse": "45:33",
@@ -53965,31 +53865,6 @@
         },
         "morphology_reply_sha256": "829e56b1272d3733be724b7a2c7984e0531af38bfc4b31d206fac75667a5a511"
       },
-      "60:4": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "60:4",
-        "fingerprint": "08e69734397254fdd3355cdb63f8e8d2380e50ee0e6eb6e38b553c85b852f1ef",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "a87eb61cfd54fb03830ff41a5c899d823573320f27df39c047855ad57d8e1007",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "5f91f7e96e56ec48b70eda4a8a96673644b18c860b9ef7617008a6a56bffb109"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/60:4?translations=20",
-            "reply_sha256": "95094d3bb0a82350f9289f9d7874e7fe284eb3107328fb3125ecd8af3e26bed7"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/60:4/tafsirs/926",
-            "reply_sha256": "36cd8abb585be82e6c7f60bb7c333d4546d6d8a605c43728e06e1fd4903f5f3e"
-          }
-        },
-        "morphology_reply_sha256": "c519db3d80229d6aa88d29b7c45c6affe6d7d54e005931783ba68867fe3703a3"
-      },
       "60:5": {
         "format": "english-evidence-receipt-v1",
         "verse": "60:5",
@@ -54814,31 +54689,6 @@
           }
         },
         "morphology_reply_sha256": "273f8d11ef5e4ba4d7581cc8c97abf1c77f0f608b681a058e4bd5bf1a58a09b1"
-      },
-      "67:9": {
-        "format": "english-evidence-receipt-v1",
-        "verse": "67:9",
-        "fingerprint": "b535c320a88dbcf6f6fbfae37ed55a05890a0292ddc347b6c9bdef2b6754adad",
-        "tafsir_edition": "ar-jalalayn",
-        "package_sha256": "70d832c2dc5f65e26ed78e6d915956665cad73299f91745779bc891d0a7bd83a",
-        "sources": {
-          "fetch_quran": {
-            "edition": "ar-uthmani-hafs",
-            "citation_url": null,
-            "reply_sha256": "6f6b0d829b23c356813aeac6ed092c9a288dc790bfd58ffdc3e1b54ed33ae024"
-          },
-          "fetch_translation": {
-            "edition": "en-sahih-international",
-            "citation_url": "https://quran.com/67:9?translations=20",
-            "reply_sha256": "2fa627aadd7013b4dc7721266e2ae513f7a4a811160ddf3bcf4c710fd78d6c1c"
-          },
-          "fetch_tafsir": {
-            "edition": "ar-jalalayn",
-            "citation_url": "https://quran.com/67:9/tafsirs/926",
-            "reply_sha256": "f3e150520c8b1d05cfa85d04e0188138c1ef04182ab729df242b5ca1b95c45c9"
-          }
-        },
-        "morphology_reply_sha256": "a70198073e22abdae6f5f31a1d2265e0c1958a0f32604b83e5e37565ff78f4ec"
       },
       "67:15": {
         "format": "english-evidence-receipt-v1",
@@ -60014,6 +59864,215 @@
           }
         },
         "morphology_reply_sha256": "a8b7e8a218c638d15db156261fd26623a681e9df6b45e83f240373e15b60e030"
+      }
+    },
+    "playback_withheld_current_base": {
+      "9:31": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          21
+        ],
+        "words": [
+          "besides"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "9:31",
+          "fingerprint": "5cfebe7901f600318efb80d234b7348a5da69340df63177b026abed0a8e25eae",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "4a4de62c4c946b9701dd2f05bef72b949385cbbc9fa0847663953c2b65c8b817",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "85c887176242e679f35215082e40f88cdaac9743c55701d647b1be4474de9498"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/9:31?translations=20",
+              "reply_sha256": "c0e1feff4ffa3f0b34e905153e5dfe641c023be7684716e4f643f42491d197e4"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/9:31/tafsirs/926",
+              "reply_sha256": "c96d59c51f98796bac47d061e7c68746104c986cdacdb7e9c5b2b7b1e7eab91f"
+            }
+          },
+          "morphology_reply_sha256": "fa0b3e1c46a8e89d37a4e0812a7114d76876789ebcecd2faa0980b4c436c3876"
+        }
+      },
+      "45:32": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          21
+        ],
+        "words": [
+          "We",
+          "assume",
+          "only"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "45:32",
+          "fingerprint": "0b2d1f664b29604d277e40f6a03fc5b2bca9bda2c3398323e55d2d364ffe5aee",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "a3bf10050c2b113d9cf21e316dfc982baeb94225d587ffab1cf6417d3da97696",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "eb0528fe3001a38c93d525c5ff2b22da89665e7f4727763427824bc369394178"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/45:32?translations=20",
+              "reply_sha256": "a8a7d42ed2fc72f53b383c546e55a638c0c296f6347821cd1438af9c3c137f70"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/45:32/tafsirs/926",
+              "reply_sha256": "e3ee8ce83acdb50574c85c5edab7e3fec33551a0b0904902e498103971491112"
+            }
+          },
+          "morphology_reply_sha256": "df4448c1931c1a61556a79654f1bf7b7bd7d18cf982b34392b9e7e51c7d5b4a8"
+        }
+      },
+      "67:9": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          21
+        ],
+        "words": [
+          "anything"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "67:9",
+          "fingerprint": "b535c320a88dbcf6f6fbfae37ed55a05890a0292ddc347b6c9bdef2b6754adad",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "70d832c2dc5f65e26ed78e6d915956665cad73299f91745779bc891d0a7bd83a",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "6f6b0d829b23c356813aeac6ed092c9a288dc790bfd58ffdc3e1b54ed33ae024"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/67:9?translations=20",
+              "reply_sha256": "2fa627aadd7013b4dc7721266e2ae513f7a4a811160ddf3bcf4c710fd78d6c1c"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/67:9/tafsirs/926",
+              "reply_sha256": "f3e150520c8b1d05cfa85d04e0188138c1ef04182ab729df242b5ca1b95c45c9"
+            }
+          },
+          "morphology_reply_sha256": "a70198073e22abdae6f5f31a1d2265e0c1958a0f32604b83e5e37565ff78f4ec"
+        }
+      },
+      "60:4": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          22
+        ],
+        "words": [
+          "other",
+          "than"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "60:4",
+          "fingerprint": "08e69734397254fdd3355cdb63f8e8d2380e50ee0e6eb6e38b553c85b852f1ef",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "a87eb61cfd54fb03830ff41a5c899d823573320f27df39c047855ad57d8e1007",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "5f91f7e96e56ec48b70eda4a8a96673644b18c860b9ef7617008a6a56bffb109"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/60:4?translations=20",
+              "reply_sha256": "95094d3bb0a82350f9289f9d7874e7fe284eb3107328fb3125ecd8af3e26bed7"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/60:4/tafsirs/926",
+              "reply_sha256": "36cd8abb585be82e6c7f60bb7c333d4546d6d8a605c43728e06e1fd4903f5f3e"
+            }
+          },
+          "morphology_reply_sha256": "c519db3d80229d6aa88d29b7c45c6affe6d7d54e005931783ba68867fe3703a3"
+        }
+      },
+      "2:75": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          23
+        ],
+        "words": [
+          "after"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "2:75",
+          "fingerprint": "bd2ea20a96d3ca1070b31fe87ea5eb6e863896d5c15e2460d341ea29342ec1be",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "d497882d849d4da402640b7b78bc62162ee38477af74a33d01a890961b648b0e",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "e8c643b03791903586a7ac760e281b92f7359f4c750d45c4157f65edf0392fdd"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/2:75?translations=20",
+              "reply_sha256": "92fab83820dad75830680a8874a8b1902613cbbf3d84c86fcce66241d7cebf7d"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/2:75/tafsirs/926",
+              "reply_sha256": "c31af3da4710a5c41c9964ddd1225ac2aed4cc90283ee26e0ac7a4c3f8a820ed"
+            }
+          },
+          "morphology_reply_sha256": "ffea65cd38862f9236afd63ab3d46d660d45289ef12cb102e50fcf4776b48447"
+        }
+      },
+      "3:93": {
+        "reason": "Playback audit: positive baseline exposure collapsed with a newly bundled reciter",
+        "reciters": [
+          23
+        ],
+        "words": [
+          "before"
+        ],
+        "source_receipt": {
+          "format": "english-evidence-receipt-v1",
+          "verse": "3:93",
+          "fingerprint": "33f2396ab02fc4c9a2a804102d1bc481d406b77a66f003e3f0e5217bb71dc672",
+          "tafsir_edition": "ar-jalalayn",
+          "package_sha256": "2d9e2e985a6bab7514caba51354fafb6316620505fa79146c2f85a7c8eb9c7b3",
+          "sources": {
+            "fetch_quran": {
+              "edition": "ar-uthmani-hafs",
+              "citation_url": null,
+              "reply_sha256": "5e158a6d9e78cd8847c711f2a8dfeeb6aa449b853c3bcd656a1a48cab9664f63"
+            },
+            "fetch_translation": {
+              "edition": "en-sahih-international",
+              "citation_url": "https://quran.com/3:93?translations=20",
+              "reply_sha256": "9f5fb1d895df6a19d33908713c5d4b95ba76eb75a0d11876af50b4d2a592c153"
+            },
+            "fetch_tafsir": {
+              "edition": "ar-jalalayn",
+              "citation_url": "https://quran.com/3:93/tafsirs/926",
+              "reply_sha256": "1760af0978cb600fdc787736825d5f8c5cbc5e0de72be9eddb71bafe2af68662"
+            }
+          },
+          "morphology_reply_sha256": "ed09eb7bc2abd04b4f041da6e5b9f12cff03d280d2b1452d804d9a4394653e62"
+        }
       }
     }
   }

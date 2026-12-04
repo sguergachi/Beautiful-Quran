@@ -85,7 +85,7 @@ internal val DEFAULT_FAVORITE_RECITER_IDS = (1..7).toSet()
 enum class EducationMoment(val preferenceKey: String) {
     BOOKMARK_NOTE("educationBookmarkNoteV1"),
     AYAH_RAIL("educationAyahRailV1"),
-    PIN_CHAPTER("educationPinChapterV1"),
+    PIN_CHAPTER("educationPinChapterV2"),
 }
 
 /**
@@ -107,11 +107,20 @@ enum class BrushCircleStyle {
     DRY_BRUSH,
 }
 
+/** The longest pause between verses Playback offers. */
+const val MAX_VERSE_GAP_SECONDS = 5
+
 data class Settings(
     val reciterId: Int = 1,
     val favoriteReciterIds: Set<Int> = DEFAULT_FAVORITE_RECITER_IDS,
-    /** Chapters pinned atop Chapters, on the green band. */
-    val pinnedSurahIds: Set<Int> = emptySet(),
+    /** Chapters pinned atop Chapters, on the green band, in the order they were pinned. */
+    val pinnedSurahIds: List<Int> = emptyList(),
+    /** When a chapter ends, carry on to the next one down the Chapters page. */
+    val autoplayNextChapter: Boolean = false,
+    /** Silence after each verse before the next begins, in seconds; 0 is none. */
+    val verseGapSeconds: Int = 0,
+    /** Repeating a whole chapter opens with the basmalah only the first time round. */
+    val skipRepeatedBasmalah: Boolean = true,
     val fontScale: Float = 1f,
     val readingMode: ReadingMode = ReadingMode.ARABIC_ENGLISH,
     val readingLayout: ReadingLayout = ReadingLayout.SCROLL,
@@ -128,6 +137,8 @@ data class Settings(
      * gloss the app ships later. Off hides every annotation and its entry
      * gesture; stored writing is never deleted. See docs/ANNOTATIONS.md. */
     val annotationsEnabled: Boolean = true,
+    /** Page-turn and cover-open sound effects; on for every reader until turned off. */
+    val soundEffectsEnabled: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val ayahSelectorSide: AyahSelectorSide = AyahSelectorSide.LEFT,
     /** Last verse recited — shared by Continue Listening and the green ribbon. */
@@ -196,6 +207,13 @@ internal fun decodeFavoriteReciterIds(stored: Set<String>?): Set<Int> =
  */
 private const val LEAF_METRICS_VERSION = 7
 
+/**
+ * Choose [reciterId] as the voice. A chosen voice is always a favourite, so
+ * Settings' short list never hides the reciter that is actually playing.
+ */
+fun Settings.withReciter(reciterId: Int): Settings =
+    copy(reciterId = reciterId, favoriteReciterIds = favoriteReciterIds + reciterId)
+
 class SettingsRepository(context: Context) {
 
     private val prefs: SharedPreferences =
@@ -209,8 +227,13 @@ class SettingsRepository(context: Context) {
         favoriteReciterIds = decodeFavoriteReciterIds(
             prefs.getStringSet("favoriteReciterIds", null),
         ),
-        pinnedSurahIds = prefs.getStringSet("pinnedSurahIds", null)
-            .orEmpty().mapNotNull(String::toIntOrNull).toSet(),
+        pinnedSurahIds = readPinnedSurahIds(
+            prefs.getString("pinnedSurahOrder", null),
+            prefs.getStringSet("pinnedSurahIds", null),
+        ),
+        autoplayNextChapter = prefs.getBoolean("autoplayNextChapter", false),
+        verseGapSeconds = prefs.getInt("verseGapSeconds", 0).coerceIn(0, MAX_VERSE_GAP_SECONDS),
+        skipRepeatedBasmalah = prefs.getBoolean("skipRepeatedBasmalah", true),
         fontScale = prefs.getFloat("fontScale", 1f),
         readingMode = prefs.enum("readingMode", ReadingMode.ARABIC_ENGLISH),
         readingLayout = prefs.enum("readingLayout", ReadingLayout.SCROLL),
@@ -222,6 +245,7 @@ class SettingsRepository(context: Context) {
         showTransliteration = prefs.getBoolean("showTransliteration", false),
         showTranslation = prefs.getBoolean("showTranslation", false),
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
+        soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
         themeMode = prefs.enum("themeMode", ThemeMode.SYSTEM),
         ayahSelectorSide = prefs.enum("ayahSelectorSide", AyahSelectorSide.LEFT),
         lastSurah = prefs.getInt("lastSurah", 0),
@@ -284,6 +308,33 @@ class SettingsRepository(context: Context) {
         return if (well > 0f && measure > 0f) floatArrayOf(well, measure) else null
     }
 
+    /**
+     * Where the chapter list was left, as its first item and its offset.
+     *
+     * Kept beside the settings because it is a place, not a preference: the
+     * list is the app's home, and coming back to it — after a crash restart as
+     * much as a cold launch — should not mean scrolling a hundred chapters
+     * again to find your place.
+     */
+    fun rememberChapterListAnchor(index: Int, offset: Int) {
+        if (prefs.getInt("chapterListIndex", -1) == index &&
+            prefs.getInt("chapterListOffset", -1) == offset
+        ) {
+            return
+        }
+        prefs.edit {
+            putInt("chapterListIndex", index)
+            putInt("chapterListOffset", offset)
+        }
+    }
+
+    /** The remembered first item and offset, if the list has been scrolled. */
+    fun chapterListAnchor(): Pair<Int, Int>? {
+        val index = prefs.getInt("chapterListIndex", 0)
+        val offset = prefs.getInt("chapterListOffset", 0)
+        return if (index > 0) index to offset else null
+    }
+
     fun updateListeningPosition(surah: Int, ayah: Int) {
         val current = _settings.value
         if (current.lastSurah == surah && current.lastAyah == ayah) return
@@ -326,7 +377,10 @@ class SettingsRepository(context: Context) {
                 "favoriteReciterIds",
                 next.favoriteReciterIds.map(Int::toString).toSet(),
             )
-            putStringSet("pinnedSurahIds", next.pinnedSurahIds.map(Int::toString).toSet())
+            putString("pinnedSurahOrder", next.pinnedSurahIds.joinToString(","))
+            putBoolean("autoplayNextChapter", next.autoplayNextChapter)
+            putInt("verseGapSeconds", next.verseGapSeconds)
+            putBoolean("skipRepeatedBasmalah", next.skipRepeatedBasmalah)
             putFloat("fontScale", next.fontScale)
             putInt("readingMode", next.readingMode.ordinal)
             putInt("readingLayout", next.readingLayout.ordinal)
@@ -338,6 +392,7 @@ class SettingsRepository(context: Context) {
             putBoolean("showTransliteration", next.showTransliteration)
             putBoolean("showTranslation", next.showTranslation)
             putBoolean("annotationsEnabled", next.annotationsEnabled)
+            putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
             putInt("themeMode", next.themeMode.ordinal)
             putInt("ayahSelectorSide", next.ayahSelectorSide.ordinal)
             putInt("lastSurah", next.lastSurah)
@@ -360,3 +415,14 @@ class SettingsRepository(context: Context) {
         }
     }
 }
+
+/**
+ * Pins in the order they were made. Installs from before pins had an order
+ * stored an unordered set; those come back in book order, as the band showed.
+ */
+internal fun readPinnedSurahIds(ordered: String?, legacy: Set<String>?): List<Int> =
+    if (ordered != null) {
+        ordered.split(',').mapNotNull(String::toIntOrNull).distinct()
+    } else {
+        legacy.orEmpty().mapNotNull(String::toIntOrNull).sorted()
+    }

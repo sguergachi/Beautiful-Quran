@@ -4,10 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -45,11 +41,7 @@ internal fun rememberPaperInkDeparture(enabled: Boolean, state: InkEngine.State)
     val read = state == InkEngine.State.Active || state == InkEngine.State.Recited
     val history = remember { PaperInkEvaporation(upcoming, read) }
     SideEffect { history.transition(upcoming, read) }
-    val remaining = animateFloatAsState(
-        targetValue = if (upcoming) 0f else 1f,
-        animationSpec = if (upcoming) tween(850, easing = FastOutSlowInEasing) else snap(),
-        label = "paperInkEvaporation",
-    )
+    val remaining = rememberInkDepartureRemaining(upcoming, label = "paperInkEvaporation")
     return remember(history, remaining) { PaperInkDeparture(history, remaining) }
 }
 
@@ -123,9 +115,10 @@ internal fun InkMotion.paperInkFrame(style: PaperInkStyle): PaperInk.Frame {
         unreadAlpha = InkEngine.State.Upcoming.inkAlpha(),
         pooling = t.paperInkPooling,
         reflection = t.paperInkReflection,
-        softness = t.paperInkSoftness,
+        softness = 0f,
         leadFade = t.paperInkLeadFade,
         flowing = t.paperInkFlowing,
+        fibreFringe = t.paperInkFibreFringe,
         evaporation = paperDeparture?.takeIf { it.active }?.let { 1f - it.remaining.value } ?: 0f,
     )
 }
@@ -137,7 +130,14 @@ internal fun InkMotion.paperInkFrame(style: PaperInkStyle): PaperInk.Frame {
  * content. Overlays for the same word ([hiddenWhilePaperInk]) stand aside
  * while it does. A word that began washing in its fallback finishes there.
  */
-internal class PaperInkNode {
+internal class PaperInkNode(
+    /**
+     * Which patch of the shared paper this word bleeds into. Pass something
+     * stable for the word (its ayah and position), so it bleeds the same way
+     * each time its node is recreated by scrolling.
+     */
+    private val placement: Int = PaperInk.nextPlacement(),
+) {
     /** Set from the node's `onTextLayout`. */
     var layout: TextLayoutResult? = null
 
@@ -166,7 +166,7 @@ internal class PaperInkNode {
                 return@drawWithContent
             }
             val frame = motion.paperInkFrame(style)
-            val source = layout?.let { PaperInk.Source(it, 0f, 0f, rtl, letterCount) }
+            val source = layout?.let { PaperInk.Source(it, 0f, 0f, rtl, letterCount, placement) }
             val word = if (latched || source == null) null else PaperInk.word(source)
             if (word == null || source == null) {
                 if (frame.progress > PAPER_INK_NODE_LATCH || frame.wet > 0f) latched = true
@@ -178,14 +178,28 @@ internal class PaperInkNode {
             with(PaperInk) { drawWord(word, source, frame, erase = false) }
         }
 
+    /**
+     * Start this word's field before its turn (see [PaperInk.warm]). A word
+     * node otherwise first asks during its own fade-in lead, and a field takes
+     * longer than that to build on a slow device, so the word would wash in
+     * the fallback. False until laid out or while the frame's ration is spent.
+     */
+    fun warm(): Boolean =
+        layout?.let { PaperInk.warm(PaperInk.Source(it, 0f, 0f, rtl = true, placement = placement)) } ?: false
+
     /** An overlay of this word (orange repeat, wasl, glint) that the ink replaces. */
     fun Modifier.hiddenWhilePaperInk(): Modifier = drawWithContent {
         if (!drawing) drawContent()
     }
 }
 
+/** The stable identity of one printed word, for [PaperInkNode]: its patch of paper. */
+internal fun paperInkPlacement(surahId: Int, ayah: Int, wordPosition: Int): Int =
+    (surahId * 1_000 + ayah) * 1_000 + wordPosition
+
 @Composable
-internal fun rememberPaperInkNode(): PaperInkNode = remember { PaperInkNode() }
+internal fun rememberPaperInkNode(placement: Int? = null): PaperInkNode =
+    remember(placement) { placement?.let(::PaperInkNode) ?: PaperInkNode() }
 
 /** Past this much of its wash, a word that began in the fallback finishes there. */
 private const val PAPER_INK_NODE_LATCH = 0.12f

@@ -11,10 +11,15 @@ Audio stays -no-audio: capture taps the emulator's PCM stream, so nothing
 plays through the host speakers. The ordinary test pool keeps its warm snapshot.
 """
 import io
+import functools
+import json
 import os
+import queue
 import re
+import shutil
 import socket
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -24,7 +29,10 @@ APP = "com.beautifulquran"
 CAPTURE_BASE = 5650
 POOL_PORTS = range(5600, 5608, 2)
 DEFAULT_APK = os.path.join(REPO, "app", "build", "outputs", "apk", "release", "app-release.apk")
+APK_SIDECAR = DEFAULT_APK + ".json"   # what revision a studio-built APK came from
+INSTALL_RECORDS = os.path.join(CACHE, "emu_installs.json")  # what build each emulator was last prepared with
 BOOT_SECONDS = 25            # native capture cold boot, for the progress estimate
+BUILD_SECONDS = 240          # release build, for the progress estimate
 
 
 def adb(serial, *a, timeout=15, check=False):
@@ -47,7 +55,8 @@ def info(serial):
     """What the editor shows for one emulator; never raises."""
     port = port_of(serial)
     d = {"serial": serial, "port": port, "kind": "capture" if port >= CAPTURE_BASE else "pool",
-         "booted": False, "app": False, "cores": None, "size": None, "error": None}
+         "booted": False, "app": False, "cores": None, "size": None, "error": None,
+         "app_version": None, "app_commit": None}
     try:
         d["booted"] = adb(serial, "shell", "getprop", "sys.boot_completed", timeout=5).strip() == "1"
         if d["booted"]:
@@ -55,6 +64,12 @@ def info(serial):
             d["cores"] = int(adb(serial, "shell", "nproc", timeout=5).strip() or 0) or None
             m = re.findall(r"(\d+)x(\d+)", adb(serial, "shell", "wm", "size", timeout=5))
             d["size"] = f"{m[-1][0]}x{m[-1][1]}" if m else None
+            if d["app"]:
+                try:
+                    inst = installed_app(serial)
+                    d["app_version"], d["app_commit"] = inst["version"], inst["commit"]
+                except Exception:
+                    pass                        # the row still lists; the build just reads unknown
     except Exception as e:                      # a wedged emulator still lists
         d["error"] = str(e)
     return d
@@ -64,6 +79,72 @@ def list_all():
     ss = serials()
     with ThreadPoolExecutor(max(1, len(ss))) as ex:
         return sorted(ex.map(info, ss), key=lambda d: d["port"])
+
+
+def parse_dumpsys_version(text):
+    """The installed app's version as `name (code)`, e.g. `0.12 (13)`, or None."""
+    code = re.search(r"versionCode=(\d+)", text)
+    name = re.search(r"versionName=([^\s]+)", text)
+    if not code or not name:
+        return None
+    return f"{name.group(1)} ({code.group(1)})"
+
+
+_APP_CACHE = {}        # serial -> (at, version, boot_id); dumpsys costs ~a second
+_APP_TTL = 120         # installs only happen through prepare, which drops the entry
+
+
+def _read_installs():
+    try:
+        with open(INSTALL_RECORDS) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def record_install(serial, apk=DEFAULT_APK, rep=None):
+    """Remember what build went onto the emulator: the APK's version and
+    commit, and the boot it was installed on (read-only instances lose the
+    app on reboot, so a record from an older boot must not apply). A custom
+    APK has no known revision, so it records a blank the row reads as an
+    unknown commit rather than the default APK's."""
+    try:
+        built = apk_info() if apk == DEFAULT_APK else {}
+        boot = adb(serial, "shell", "cat", "/proc/sys/kernel/random/boot_id", timeout=10).strip() or None
+        recs = _read_installs()
+        recs[serial] = {"version": built.get("version"), "commit": built.get("commit"),
+                        "installed_at": time.time(), "boot_id": boot}
+        os.makedirs(os.path.dirname(INSTALL_RECORDS), exist_ok=True)
+        tmp = INSTALL_RECORDS + f".{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(recs, f, indent=2)
+        os.replace(tmp, INSTALL_RECORDS)
+    except Exception as e:
+        rep and rep.log(f"could not record the install: {e}")
+    finally:
+        _APP_CACHE.pop(serial, None)
+
+
+def installed_app(serial):
+    """What build the emulator has: the device's own version, plus the commit
+    the studio installed on this boot when that record still matches. A
+    hand-installed app, a reboot, or a version the record does not explain
+    all read as an unknown commit rather than a guessed one."""
+    hit = _APP_CACHE.get(serial)
+    if hit and time.monotonic() - hit[0] < _APP_TTL:
+        version, boot = hit[1], hit[2]
+    else:
+        version = parse_dumpsys_version(adb(serial, "shell", "dumpsys", "package", APP, timeout=10))
+        boot = None
+        if _read_installs().get(serial):
+            boot = adb(serial, "shell", "cat", "/proc/sys/kernel/random/boot_id", timeout=10).strip() or None
+        _APP_CACHE[serial] = (time.monotonic(), version, boot)
+    commit = None
+    rec = _read_installs().get(serial) or {}
+    if rec.get("boot_id") and rec["boot_id"] == boot and rec.get("version") == version:
+        commit = rec.get("commit")
+    return {"version": version, "commit": commit}
 
 
 def _port_free(port):
@@ -83,8 +164,59 @@ def log_path(port):
     return os.path.join(CACHE, f"capture-emu-{port}.log")
 
 
+def emu_log_path(serial):
+    """The emulator's own log for a studio-managed boot (scripts/emu.sh
+    redirects each launch there; a fresh launch truncates it)."""
+    state = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "bq-emu")
+    return os.path.join(state, f"{serial}.log")
+
+
+def readback_errors(log_text):
+    """Screenshot-readback failures in an emulator log. Some boots come up
+    with every readback failing (glReadPixels error 0x506); takes recorded
+    on such a boot die with the video stream reset and, eventually, a
+    segfault — so a boot is only trusted once a probe shot reads clean."""
+    return [l for l in log_text.splitlines() if "glReadPixels" in l and "error" in l]
+
+
+def _capture_readback_healthy(serial, rep=None):
+    """One probe screenshot, then check the emulator's log for readback
+    errors. A poisoned boot still returns pictures, so the log — not the
+    image — is what judges it."""
+    try:
+        adb(serial, "shell", "screencap", "-p", "/sdcard/studio_probe.png", timeout=30)
+    except Exception as e:
+        rep and rep.log(f"readback probe failed: {e}")
+        return False
+    try:
+        with open(emu_log_path(serial), errors="replace") as f:
+            bad = readback_errors(f.read())
+    except OSError as e:
+        rep and rep.log(f"could not read the emulator log: {e}")
+        return True                                    # fail open: never ground takes on tooling
+    if bad:
+        rep and rep.log(f"readback errors on this boot ({len(bad)}): {bad[0].strip()[-160:]}")
+        return False
+    return True
+
+
+def _preserve_poisoned_log(serial):
+    try:
+        dst = os.path.join(CACHE, f"emu-poisoned-{serial}-{int(time.time())}.log")
+        os.makedirs(CACHE, exist_ok=True)
+        shutil.copyfile(emu_log_path(serial), dst)
+        return dst
+    except OSError:
+        return None
+
+
 def boot(port=None, cores=6, rep=None):
-    """Start a capture emulator; returns its serial once Android has booted."""
+    """Start a capture emulator; returns its serial once Android has booted.
+
+    A fresh boot takes one probe screenshot: a boot whose readback path is
+    failing is rebooted once instead of recording a doomed take. An already
+    running emulator is adopted as is — its log belongs to an older boot.
+    """
     port = port or next_port()
     serial = f"emulator-{port}"
     if serial in serials():
@@ -92,6 +224,30 @@ def boot(port=None, cores=6, rep=None):
         return serial
     if not 5650 <= port <= 5688 or port % 2 or not 1 <= cores <= 8:
         raise ValueError("capture ports must be even, 5650-5688; cores must be 1-8")
+    for attempt in (1, 2):
+        _boot_fresh(port, cores, rep)
+        if _capture_readback_healthy(serial, rep):
+            return serial
+        kept = _preserve_poisoned_log(serial)
+        rep and rep.log(f"{serial} failed its readback check (attempt {attempt})"
+                        + (f"; log kept at {kept}" if kept else "")
+                        + ("; rebooting once" if attempt == 1 else ""))
+        try:
+            stop(serial)
+        except Exception as e:
+            rep and rep.log(f"could not stop {serial}: {e}")
+            break                                    # don't reboot onto a stuck emulator
+        t0 = time.monotonic()
+        while serial in serials():
+            if time.monotonic() - t0 > 60:
+                raise RuntimeError(f"{serial} did not stop within a minute of its failed readback check")
+            time.sleep(1)
+    raise RuntimeError(f"{serial} failed its readback check twice; refusing to record on it")
+
+
+def _boot_fresh(port, cores, rep=None):
+    """One cold boot; raises when it fails."""
+    serial = f"emulator-{port}"
     os.makedirs(CACHE, exist_ok=True)
     log = log_path(port)
     rep and rep.stage("boot", f"Starting {serial} ({cores} cores)", 0.02)
@@ -129,6 +285,7 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
     out = adb(serial, "install", "-r", apk, timeout=600)
     if "Success" not in out:
         raise RuntimeError(f"install failed: {out.strip()[-500:]}")
+    record_install(serial, apk, rep)
     rep and rep.stage("compile", "Compiling the app ahead of time (smooth playback)", 0.35)
     adb(serial, "shell", "cmd", "package", "compile", "-m", "speed", "-f", APP, timeout=600)
     rep and rep.stage("timings", "First launch: downloading recitation timings", 0.6)
@@ -144,7 +301,7 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
             seen_cover = True
             done, total = int(m.group(1)), int(m.group(2))
             rep and rep.progress(0.6 + 0.38 * done / max(1, total), f"timings {done} of {total}")
-        elif "Search concept" in xml or "Al-Fatihah" in xml:      # home, past the cover
+        elif "exact phrase" in xml or "Al-Fatihah" in xml:      # home, past the cover
             rep and rep.progress(1.0, "app ready" + ("" if seen_cover else " (timings already present)"))
             return serial
     raise RuntimeError("the app did not finish its first launch within 4 minutes")
@@ -154,6 +311,225 @@ def stop(serial):
     if port_of(serial) < CAPTURE_BASE:
         raise ValueError("test-pool emulators are managed by scripts/emu.sh")
     adb(serial, "emu", "kill", timeout=10)
+
+
+# ---------------------------------------------------------------- release APK
+
+def _git(*args, timeout=15):
+    """One git command in the repo, or None when git cannot answer."""
+    try:
+        r = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def gradle_version():
+    """The app's version as `name (code)`, e.g. `0.12 (13)`, or None."""
+    try:
+        text = open(os.path.join(REPO, "app", "build.gradle.kts")).read()
+    except OSError:
+        return None
+    name = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+    code = re.search(r'versionCode\s*=\s*(\d+)', text)
+    if not name or not code:
+        return None
+    return f"{name.group(1)} ({code.group(1)})"
+
+
+# What a rebuild of the app reads: a commit that touches none of these did not change the app.
+APP_PATHS = ("app", "data", "gradle", "baselineprofile", "build.gradle.kts", "settings.gradle.kts", "gradle.properties")
+
+
+def _version_code(version):
+    m = re.search(r"\((\d+)\)", version or "")
+    return int(m.group(1)) if m else None
+
+
+@functools.lru_cache(maxsize=64)
+def _compare_build(version, commit, head, head_version):
+    """build_check for one (take build, HEAD) pair; HEAD is part of the key, so it refreshes when HEAD moves."""
+    out = {"state": "unknown", "behind": None, "changes": []}
+    if commit and _git("cat-file", "-e", f"{commit}^{{commit}}") is not None and head:
+        out["behind"] = int(_git("rev-list", "--count", f"{commit}..{head}", "--", *APP_PATHS) or 0)
+        out["state"] = "older" if out["behind"] else "current"
+        if out["behind"]:
+            log = _git("log", "-n", "6", "--format=%s", f"{commit}..{head}", "--", *APP_PATHS)
+            out["changes"] = [l for l in (log or "").splitlines() if l]
+        return out
+    a, b = _version_code(version), _version_code(head_version)
+    if a is not None and b is not None and a != b:
+        out["state"] = "older" if a < b else "current"       # a newer build than this checkout is not a warning
+    return out
+
+
+_HEAD = [0.0, None, None]
+
+
+def _head():
+    """HEAD's short commit and the app version in this checkout, re-read every few seconds (the video list asks per video)."""
+    if time.monotonic() - _HEAD[0] > 5:
+        _HEAD[:] = [time.monotonic(), _git("rev-parse", "--short=9", "HEAD"), gradle_version()]
+    return _HEAD[1], _HEAD[2]
+
+
+def build_check(build):
+    """How a take's app build compares with the app as it is now (HEAD).
+
+    `build` is what the take recorded ({version, commit}) or None for a take
+    from before builds were tracked. State: `older` (the app has changed since
+    — warn), `current`, `unknown` (the build is recorded but cannot be ordered:
+    a hand-installed app has no commit, or the commit is not in this checkout),
+    or `untracked` (nothing recorded). `behind` counts app commits since,
+    scoped to the paths a rebuild reads, so studio-only commits never warn."""
+    head, head_version = _head()
+    build = build or {}
+    out = {"take": {"version": build.get("version"), "commit": build.get("commit")},
+           "current": {"version": head_version, "commit": head}}
+    if not build.get("version") and not build.get("commit"):
+        return {**out, "state": "untracked", "behind": None, "changes": []}
+    return {**out, **_compare_build(build.get("version"), build.get("commit"), head, head_version)}
+
+
+def apk_info():
+    """Everything the editor shows about the release APK: which version and
+    commit the file on disk came from, and what HEAD has moved to since.
+
+    A studio build leaves a sidecar (APK_SIDECAR) recording its exact
+    revision; a hand-built APK is dated by its mtime instead (`exact`
+    is False, and the commit is the newest one older than the file). Dirt is
+    scoped to the paths a rebuild reads, so editing the studio itself does
+    not mark the APK stale."""
+    head_full = _git("rev-parse", "HEAD")
+    head_short = _git("rev-parse", "--short=9", "HEAD")
+    head_msg = _git("log", "-1", "--format=%s", "HEAD")
+    head_version = gradle_version()
+    dirty = bool(_git("status", "--porcelain=v1", "--", *APP_PATHS))
+    info = {"path": DEFAULT_APK, "exists": False, "version": None, "commit": None,
+            "commit_message": None, "built_at": None, "size_bytes": None, "exact": False,
+            "head_version": head_version, "head_commit": head_short,
+            "head_commit_message": head_msg, "head_dirty": dirty, "up_to_date": False}
+    try:
+        st = os.stat(DEFAULT_APK)
+    except OSError:
+        return info
+    info.update(exists=True, built_at=st.st_mtime, size_bytes=st.st_size)
+    try:
+        side = json.load(open(APK_SIDECAR))
+        fresh = (side.get("mtime_ns") == st.st_mtime_ns and side.get("size_bytes") == st.st_size) or \
+                (abs(float(side.get("built_at", 0)) - st.st_mtime) < 0.01 and side.get("size_bytes") == st.st_size)
+    except (OSError, ValueError):
+        side, fresh = {}, False
+    if fresh:
+        info.update(version=side.get("version"), commit=side.get("commit"),
+                    commit_message=side.get("commit_message"), exact=True)
+        full = side.get("commit_full") or ""
+    else:
+        before = _git("log", "-1", f"--before={int(st.st_mtime) + 1}", "--format=%H%x00%h%x00%s")
+        if before and "\x00" in before:
+            full, short, msg = before.split("\x00", 2)
+            info.update(commit=short, commit_message=msg)
+        else:
+            full = ""
+    if info["commit"] and head_full and (head_full == full or head_full.startswith(info["commit"])):
+        info["up_to_date"] = not dirty
+    return info
+
+
+def _find_jdk21():
+    """A JDK 21 home for Gradle, mirroring scripts/android_env.sh."""
+    candidates = [os.environ.get("JAVA_HOME") or ""]
+    java = shutil.which("java")
+    if java:
+        try:
+            home = os.path.dirname(os.path.dirname(os.path.realpath(java)))
+            candidates.append(home)
+        except OSError:
+            pass
+    candidates += ["/usr/lib/jvm/java-21-openjdk", "/usr/lib/jvm/java-21-openjdk-amd64",
+                   os.path.expanduser("~/.local/share/android-dev/jdk-21")]
+    for home in candidates:
+        exe = os.path.join(home, "bin", "java")
+        if not home or not os.path.isfile(exe):
+            continue
+        try:
+            out = subprocess.run([exe, "-version"], capture_output=True, text=True, timeout=10)
+            if re.search(r'version "21', (out.stderr or "") + (out.stdout or "")):
+                return home
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return None
+
+
+def build_apk(rep=None):
+    """Build the release APK (`./gradlew assembleRelease`); returns its path.
+
+    Gradle runs with JDK 21 resolved like scripts/android_env.sh, because the
+    server's environment cannot be assumed to have it. Interesting output
+    lines stream to the job log while a time-based estimate fills the bar,
+    since Gradle stays quiet for minutes during Kotlin compilation."""
+    java_home = _find_jdk21()
+    if not java_home:
+        raise RuntimeError("JDK 21 is required to build the APK, and none was found "
+                           "(JAVA_HOME, java on PATH, /usr/lib/jvm, ~/.local/share/android-dev)")
+    env = dict(os.environ, JAVA_HOME=java_home,
+               PATH=os.path.join(java_home, "bin") + os.pathsep + os.environ.get("PATH", ""))
+    android_home = env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT") or os.path.expanduser("~/Android/Sdk")
+    env["ANDROID_HOME"] = env["ANDROID_SDK_ROOT"] = android_home
+    rep and rep.stage("build", "Building the release APK", 0.02)
+    proc = subprocess.Popen(["./gradlew", "assembleRelease", "--console=plain"], cwd=REPO, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines: queue.Queue = queue.Queue()
+    reader = threading.Thread(target=_drain_lines, args=(proc.stdout, lines), daemon=True)
+    reader.start()
+    t0, tail = time.monotonic(), []
+    try:
+        while proc.poll() is None:
+            _forward_build_lines(lines, tail, rep)
+            elapsed = time.monotonic() - t0
+            rep and rep.progress(min(0.95, 0.02 + 0.93 * elapsed / BUILD_SECONDS))
+            time.sleep(0.5)
+    finally:
+        if proc.poll() is None:                       # cancelled: the job runner kills our group next
+            proc.terminate()
+        reader.join(timeout=5)
+    _forward_build_lines(lines, tail, rep, final=True)
+    if proc.returncode:
+        raise RuntimeError("build failed:\n" + "\n".join(tail[-12:])[-800:])
+    st = os.stat(DEFAULT_APK)
+    side = {"version": gradle_version(), "commit": _git("rev-parse", "--short=9", "HEAD"),
+            "commit_full": _git("rev-parse", "HEAD"), "commit_message": _git("log", "-1", "--format=%s", "HEAD"),
+            "built_at": st.st_mtime, "mtime_ns": st.st_mtime_ns, "size_bytes": st.st_size}
+    tmp = APK_SIDECAR + f".{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(side, f, indent=2)
+    os.replace(tmp, APK_SIDECAR)
+    rep and rep.progress(1.0, "APK ready")
+    return DEFAULT_APK
+
+
+def _drain_lines(stream, out):
+    try:
+        for line in stream:
+            out.put(line.rstrip())
+    finally:
+        out.put(None)
+
+
+def _forward_build_lines(lines, tail, rep, final=False):
+    while True:
+        try:
+            line = lines.get_nowait()
+        except queue.Empty:
+            return
+        if line is None:
+            if final:
+                return
+            lines.put(None)
+            return
+        tail.append(line)
+        if rep and (line.startswith("> Task ") or "FAILED" in line or line.startswith("e: ") or "error:" in line.lower()):
+            rep.log(line if len(line) < 300 else line[:300] + "…")
 
 
 _SHOTS = {}

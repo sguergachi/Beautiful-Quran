@@ -1,8 +1,5 @@
 package com.beautifulquran.timingslab
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -51,11 +48,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import com.beautifulquran.ui.theme.QuietButton
+import com.beautifulquran.ui.theme.LightStatusBarIconsWhileShown
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,15 +71,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.ui.reader.AyahBlock
+import com.beautifulquran.ui.reader.ProvideHighlightTimeline
 import com.beautifulquran.ui.theme.ArabicWordStyle
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.QuranAccents
@@ -138,16 +134,7 @@ fun TimingsLabScreen(
     // battery) must be light while it's up — otherwise the reader's dark icons
     // carry over and read as black-on-black. Restored to the reader's setting
     // when the Lab closes.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose {
-            if (previous != null) controller.isAppearanceLightStatusBars = previous
-        }
-    }
+    LightStatusBarIconsWhileShown()
 
     Column(
         modifier = Modifier
@@ -175,29 +162,34 @@ fun TimingsLabScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     // The stage IS the reader: same block, same fade, same
-                    // repeat wash, driven by the edited marks.
-                    AyahBlock(
-                        ayah = ui.ayahData!!,
-                        readingMode = settings.readingMode,
-                        activeWord = activeWord,
-                        playbackSpeed = ui.speed,
-                        isActiveAyah = ui.isPlaying || activeWord != null,
-                        dimmed = false,
-                        obscuredBySelector = false,
-                        fontScale = settings.fontScale,
-                        showGloss = settings.showWordGloss,
-                        showTransliteration = settings.showTransliteration,
-                        showTranslation = settings.showTranslation,
-                        verseNumberScript = settings.verseNumberScript,
-                        keepActiveWordInView = ui.isPlaying,
-                        onWordClick = { word ->
-                            if (ui.mode == LabMode.RECORD) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            viewModel.tapWord(word.position)
-                        },
-                        onAyahClick = viewModel::closeTune,
-                    )
+                    // repeat wash, driven by the edited marks — on the same
+                    // media-time draw clock, so the wash sweeps exactly as
+                    // it does on the page instead of snapping words on.
+                    ProvideHighlightTimeline(viewModel.highlightSyncState) {
+                        AyahBlock(
+                            ayah = ui.ayahData!!,
+                            readingMode = settings.readingMode,
+                            activeWord = activeWord,
+                            playbackSpeed = ui.speed,
+                            isActiveAyah = ui.isPlaying || activeWord != null,
+                            dimmed = false,
+                            fontScale = settings.fontScale,
+                            showGloss = settings.showWordGloss,
+                            showTransliteration = settings.showTransliteration,
+                            showTranslation = settings.showTranslation,
+                            verseNumberScript = settings.verseNumberScript,
+                            keepActiveWordInView = ui.isPlaying,
+                            onWordClick = { word ->
+                                if (ui.mode == LabMode.RECORD) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                viewModel.tapWord(word.position)
+                            },
+                            onAyahClick = viewModel::closeTune,
+                            // A paused audition dries the wet-ink glint, as on the page.
+                            reciting = ui.isPlaying,
+                        )
+                    }
                 }
             }
         }
@@ -276,7 +268,7 @@ private fun LabHeader(
     ) {
         // The Lab is a sheet that rose over the reader; the chevron lowers it
         // back onto the exact page it came from. onExit runs in the closer.
-        IconButton(onClick = onBack) {
+        QuietButton(onClick = onBack) {
             Icon(
                 Icons.Rounded.KeyboardArrowDown,
                 contentDescription = "Close",
@@ -341,7 +333,7 @@ private fun OverflowMenu(
     var expanded by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true; confirmClear = false }) {
+        QuietButton(onClick = { expanded = true; confirmClear = false }) {
             Icon(
                 Icons.Rounded.MoreHoriz,
                 contentDescription = "More",
@@ -441,7 +433,7 @@ private fun AdjustPanel(
                 color = if (isRepeat) accents.repeatInk else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = viewModel::closeTune, modifier = Modifier.size(32.dp)) {
+            QuietButton(onClick = viewModel::closeTune, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = "Done",
@@ -696,7 +688,7 @@ private fun TransportBar(
             Spacer(Modifier.weight(1f))
             RecIndicator(ui.recordedMarks, accents)
         } else {
-            IconButton(onClick = viewModel::playPause, modifier = Modifier.size(48.dp)) {
+            QuietButton(onClick = viewModel::playPause, modifier = Modifier.size(48.dp)) {
                 if (ui.isBuffering && !ui.isPlaying) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
@@ -708,7 +700,7 @@ private fun TransportBar(
                     )
                 }
             }
-            IconButton(onClick = viewModel::restart, modifier = Modifier.size(40.dp)) {
+            QuietButton(onClick = viewModel::restart, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Rounded.Replay,
                     contentDescription = "Restart",
@@ -798,8 +790,8 @@ private fun HintLine(ui: TimingsLabUiState, accents: QuranAccents) {
             "Tap each word the moment it's recited — tap earlier words again for repeats"
         ui.passes.isEmpty() && !ui.isLoading ->
             "No timings yet for this ayah — hit Re-sync and tap along"
-        ui.selectedPass != null ->
-            "Slide to adjust — Reset returns this word to its default · ＋ Add repeat to mark a repetition"
+        // The adjust panel's own controls say what they do.
+        ui.selectedPass != null -> return
         else -> "Play to follow along · tap a word (or a marker) to adjust its timing"
     }
     Text(
@@ -869,10 +861,4 @@ private fun SubmitRibbon(
             )
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

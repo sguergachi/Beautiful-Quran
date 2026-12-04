@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.verticalFadingEdges
@@ -57,14 +58,21 @@ internal val ACKNOWLEDGEMENTS = listOf(
         body = "Word timings from Qur’anic Universal Audio, CC-BY 4.0.",
     ),
     Acknowledgement(
+        title = "Timings aligned for this app",
+        body = "Tawfeek As-Sawaigh, Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad " +
+            "and Ali Al-Hudhaify: aligned from their recordings against the canonical text, with open " +
+            "speech models: MMS (Meta, CC-BY-NC 4.0) and XLSR-53 Arabic (Apache 2.0).",
+    ),
+    Acknowledgement(
         title = "Repeat-aware timings",
         body = "Quran Foundation authenticated Content Sync, normalized and reviewed " +
             "against the recitation audio. Kept in a maintained offline cache.",
     ),
     Acknowledgement(
         title = "Recitation audio",
-        body = "Streamed from everyayah.com. Free; all rights to the recitations " +
-            "belong to the respective reciters.",
+        body = "Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, " +
+            "Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify from quranicaudio.com. " +
+            "Free; all rights to the recitations belong to the respective reciters.",
     ),
     Acknowledgement(
         title = "English typeface",
@@ -110,20 +118,22 @@ internal fun AcknowledgementsPage(onBack: () -> Unit) {
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(10.dp))
-            Caption("Every source this app stands on.")
+            Spacer(Modifier.height(2.dp))
+            LeafIntro("Every source this app stands on.")
             ACKNOWLEDGEMENTS.forEach { acknowledgement ->
                 Spacer(Modifier.height(28.dp))
                 Text(
                     text = acknowledgement.title,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = acknowledgement.body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = QuranTheme.ink.quiet,
+                    // A citation, read: the muted rung, not running-head quiet.
+                    color = QuranTheme.ink.muted,
                 )
             }
             Spacer(Modifier.height(32.dp))
