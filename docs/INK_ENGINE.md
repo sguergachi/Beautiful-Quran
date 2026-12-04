@@ -657,6 +657,15 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
+### The gloss fades over the Arabic's whole fade
+
+The gloss and transliteration under a word ride the word's wash, but a short
+word's Arabic starts blooming earlier: over the previous word's tail (wasl bloom
+or short-word lead), after which its own wash resumes from the edge the bloom
+reached. The lines beneath now take the larger of the wash and that bloom
+(`secondaryInkProgress`), so they start fading with the Arabic's first letters,
+with no jump at handoff, and finish when it does.
+
 ### Clock corrections are slewed, not snapped
 
 `HighlightSync.sample` re-reads the player every 33 ms. In steady playback the
