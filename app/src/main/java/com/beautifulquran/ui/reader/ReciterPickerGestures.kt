@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Velocity
  * Pull-to-close for the raised reciter list. Once the list is at its top, a
  * further downward drag pulls the whole panel down on a rubber band
  * ([reciterPickerPullStep]). Released past the close line, or flicked down,
- * it slides the rest of the way down behind the bar and folds; otherwise it
+ * it folds at once and slides the rest of the way down behind the bar; otherwise it
  * springs back with a little overshoot. It never fades.
  *
  * [offset] is read in the draw phase only (the panel's translation), so the
@@ -40,9 +40,6 @@ internal class ReciterPickerPull(
     var offset by mutableFloatStateOf(0f)
         private set
     private var closing = false
-
-    /** The panel's measured height: how far a closing pull carries it down. */
-    var panelHeightPx = 0f
 
     private fun moveTo(next: Float) {
         // One tick the moment the pull would close it, so the release is a choice.
@@ -72,22 +69,11 @@ internal class ReciterPickerPull(
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (offset <= 0f) return Velocity.Zero
         if (reciterPickerPullCloses(offset, available.y, closeAtPx, flingPx)) {
+            // Close on release: the button turns back to the name and up arrow
+            // at once, and the fold's slide carries the panel down behind the
+            // bar from wherever the finger left it.
             closing = true
-            // Carry on down with the finger's speed until the whole panel has
-            // retracted behind the bar, then fold the (now hidden) slot.
-            try {
-                animate(
-                    initialValue = offset,
-                    targetValue = maxOf(panelHeightPx, offset),
-                    initialVelocity = available.y.coerceAtLeast(0f),
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ) { value, _ -> offset = value }
-            } finally {
-                onClose()
-            }
+            onClose()
         } else {
             animate(
                 initialValue = offset,

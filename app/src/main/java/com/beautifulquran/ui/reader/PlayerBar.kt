@@ -60,7 +60,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.graphicsLayer
@@ -627,7 +626,6 @@ private fun ReciterQuickPicker(
     Column(
         Modifier
             .fillMaxWidth()
-            .onSizeChanged { pull.panelHeightPx = it.height.toFloat() }
             // The whole panel rides the pull and slides behind the bar's body,
             // fully opaque: it moves, it never fades.
             .graphicsLayer { translationY = pull.offset }

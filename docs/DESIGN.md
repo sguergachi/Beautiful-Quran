@@ -888,8 +888,9 @@ It is an edge fade, never a dark inner shadow. Pulling down
 from the top of the list draws the whole panel down on a rubber band (the
 first pull follows the finger at 55 %, stiffening toward 220 dp), sliding
 behind the bar's body, never fading. Released past 72 dp, or flicked down, it
-keeps going at the finger's speed until it has fully retracted behind the bar,
-with one haptic tick at the line. Anything less springs back with a small
+closes on release (the button is back to the name and up arrow at once) and the
+close slide carries it from where the finger left it fully behind the bar, with
+one haptic tick at the line. Anything less springs back with a small
 overshoot.
 Mushaf keeps the quiet button leading to reciter settings, placed below the
 transport so Play stays close to the leaf's hairline.
