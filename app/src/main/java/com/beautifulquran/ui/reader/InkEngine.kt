@@ -161,10 +161,10 @@ object InkEngine {
         val washFeather: Float = 1.8f,
         /** Control points of the sweep easing: a steady glide, softened only
          *  at the very ends so it never snaps into or out of motion. */
-        val sweepEaseX1: Float = 0.38f,
-        val sweepEaseY1: Float = 0.10f,
-        val sweepEaseX2: Float = 0.7f,
-        val sweepEaseY2: Float = 0.78f,
+        val sweepEaseX1: Float = 0.55f,
+        val sweepEaseY1: Float = 0.0f,
+        val sweepEaseX2: Float = 0.75f,
+        val sweepEaseY2: Float = 0.90f,
         /** Letter-level tajweed pacing of the active word's sweep — the ink
          *  dwells on held letters (madd, ghunnah) instead of sweeping at a
          *  constant rate. On by default; still auditionable via the Ink Lab.
