@@ -128,7 +128,7 @@ import com.beautifulquran.ui.rootviewer.WordHoldChooser
 import com.beautifulquran.ui.settings.AcknowledgementsPage
 import com.beautifulquran.ui.settings.CustomizeScreen
 import com.beautifulquran.ui.settings.DownloadManagerPage
-import com.beautifulquran.ui.settings.ComponentKitScreen
+import com.beautifulquran.ui.settings.StyleKitScreen
 import com.beautifulquran.ui.settings.PlaybackPage
 import com.beautifulquran.ui.settings.RecitersPage
 import com.beautifulquran.ui.settings.SettingsDetail
@@ -1128,11 +1128,16 @@ private fun PaperStackApp(
         animateTo(COVER_LAYER)
     }
     BackHandler(enabled = settingsDetail != null && settledLayer > settingsLayer) {
-        // Back from a detail page lands on Settings, but the page itself
+        // Component kit is nested inside Style Kit. Other detail pages
+        // return to Settings, but the page itself
         // stays where it is — the leaf you turned back from is still the
         // one under your thumb, so swiping forward from Settings re-opens
         // exactly that sheet.
-        animateTo(settingsLayer)
+        if (settingsDetail == SettingsDetail.COMPONENT_KIT) {
+            settingsDetail = SettingsDetail.STYLE_KIT
+        } else {
+            animateTo(settingsLayer)
+        }
     }
     // Composed after the stack handler so overlay backs dismiss the bleed
     // instead of turning the page beneath it.
@@ -1268,13 +1273,12 @@ private fun PaperStackApp(
                         settingsDetail = SettingsDetail.ACKNOWLEDGEMENTS
                         animateTo(settingsLayer + 1)
                     },
-                    onOpenComponentKit = {
-                        settingsDetail = SettingsDetail.COMPONENT_KIT
+                    onOpenStyleKit = {
+                        settingsDetail = SettingsDetail.STYLE_KIT
                         animateTo(settingsLayer + 1)
                     },
                     onOpenTimingsLab = { openTimingsLab() },
                     onOpenTarjiLab = { openTarjiLab() },
-                    onOpenOrnamentsLab = { openOrnamentsLab() },
                     onLogExport = onLogExport,
                     onShareLogExport = onShareLogExport,
                 )
@@ -1316,9 +1320,13 @@ private fun PaperStackApp(
                         SettingsDetail.ACKNOWLEDGEMENTS -> AcknowledgementsSheet(
                             onBack = { animateTo(settingsLayer) },
                         )
-                        SettingsDetail.COMPONENT_KIT -> ComponentKitScreen(
+                        SettingsDetail.STYLE_KIT, SettingsDetail.COMPONENT_KIT -> StyleKitScreen(
                             viewModel = settingsViewModel,
                             inkPreview = settingsInkPreview,
+                            showComponents = settingsDetail == SettingsDetail.COMPONENT_KIT,
+                            onOpenComponents = { settingsDetail = SettingsDetail.COMPONENT_KIT },
+                            onCloseComponents = { settingsDetail = SettingsDetail.STYLE_KIT },
+                            onOpenOrnaments = { openOrnamentsLab() },
                             onBack = { animateTo(settingsLayer) },
                         )
                         null -> {}

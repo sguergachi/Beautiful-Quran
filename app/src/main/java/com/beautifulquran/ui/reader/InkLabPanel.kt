@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -83,6 +84,8 @@ private enum class InkLabTab(val label: String) {
 fun InkLabPanel(
     modifier: Modifier = Modifier,
     guideActive: Boolean = false,
+    /** Style Kit uses the full tab height; playbar overlays keep their compact well. */
+    expanded: Boolean = false,
 ) {
     var tab by remember(guideActive) {
         mutableStateOf(if (guideActive) InkLabTab.Guide else InkLabTab.Ink)
@@ -92,11 +95,12 @@ fun InkLabPanel(
     Column(
         horizontalAlignment = Alignment.End,
         modifier = modifier
+            .then(if (expanded) Modifier.fillMaxHeight() else Modifier)
             .fillMaxWidth()
             .padding(horizontal = 6.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (expanded) Modifier.weight(1f) else Modifier),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -111,7 +115,7 @@ fun InkLabPanel(
             Spacer(Modifier.height(2.dp))
             Column(
                 modifier = Modifier
-                    .heightIn(max = 220.dp)
+                    .then(if (expanded) Modifier.weight(1f) else Modifier.heightIn(max = 220.dp))
                     .verticalScroll(rememberScrollState(), reverseScrolling = false),
             ) {
                 val t = InkEngine.tuning

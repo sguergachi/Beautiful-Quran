@@ -697,7 +697,30 @@ get the shipped baseline by default; only the Component kit passes its own, and
 `SHIPPED_BRUSH_REVISION` / `SHIPPED_CHECK_REVISION` force it to reseed when a
 baseline changes.
 
-**Component kit** (Settings → Developer → Component kit, Android;
+**Style Kit** (Settings → Developer → Style Kit, Android;
+`ui/settings/StyleKitScreen.kt`) has four persistent text tabs: Typography,
+Banners, Ink and Tools. A short ink underline and selected semantics identify
+the active tab. The compact header uses the theme's strong ink explicitly,
+including on Royal green. Each content tab owns its scroll position, and
+component Back returns to the Tools tab where it was left.
+
+Typography holds the English and Scroll Arabic comparisons; Banners holds the
+chapter ornament choice and a preview in either language. Their preview
+summary opens labelled theme, layout and language choices that wrap at the
+available width. These are local auditions, never reading preferences; Mushaf
+still offers only Arabic or English. The preview scrolls with its controls so
+it cannot pin the controls into a narrow strip on short screens. It uses the
+reader's own sample at full ink, without Customize's faded frame or notes.
+Font and banner selections keep their existing app settings. Scroll samples
+use the selected Arabic face at calibrated height, with Hafs verse marks.
+
+Ink reuses the live reader's panel and stores, expanding the dial well to fill
+its tab instead of nesting a 220 dp scroll area inside another scroll. The
+playbar shortcuts remain for judging motion during recitation. Tools holds
+Component kit, Ornaments Lab and the Android 13+ paper-ink study. Other developer
+tools stay on Settings.
+
+**Component kit** (Settings → Developer → Style Kit → Component kit, Android;
 `ui/settings/ComponentKitScreen.kt`) is where these marks are tuned: one
 component per page — nuqta, ink check, brush circle — with the mark held in a
 preview that stays put while its dials scroll beneath it. Swipe sideways (or
@@ -1056,7 +1079,7 @@ not the app's.
 - **Display face**: Junicode, served one weight step lighter than asked
   (SemiBold by Medium's 520), with the long-tailed Q.
 - **UI sans**: the system sans for Material's sans slots (see UI text below).
-- **Developer comparison**: Settings → Developer can switch to the previous
+- **Developer comparison**: Settings → Developer → Style Kit can switch to the previous
   EB Garamond / Cormorant / system-sans profile and its original type sizes
   and leading. The English leaf measures and paginates against the selected
   book face, using whole-word justification and full-column bismillah fit.

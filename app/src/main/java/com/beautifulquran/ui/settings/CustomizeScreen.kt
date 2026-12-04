@@ -114,6 +114,7 @@ import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
 import com.beautifulquran.ui.theme.HafsFontFamily
+import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.InkExpandEasing
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -485,6 +486,8 @@ internal fun ReadingPreview(
     /** Scroll-layout toggles, mirrored live like every other choice. */
     showTranslation: Boolean = true,
     showTransliteration: Boolean = false,
+    /** Customize keeps its framed miniature; Style Kit studies the type at full ink. */
+    showFrame: Boolean = true,
 ) {
     // Every sp inside the preview, marks and folio included, rides the
     // reader's text-size dial — the miniature is the reader at one glance.
@@ -530,8 +533,10 @@ internal fun ReadingPreview(
             .heightIn(max = maxPreviewHeight)
             .clip(PreviewLeaf)
             .background(leaf, PreviewLeaf)
-            .border(0.5.dp, gold.copy(alpha = 0.28f), PreviewLeaf)
-            .graphicsLayer { alpha = 0.74f },
+            .then(if (showFrame) {
+                Modifier.border(0.5.dp, gold.copy(alpha = 0.28f), PreviewLeaf)
+                    .graphicsLayer { alpha = 0.74f }
+            } else Modifier),
     ) {
         // The height lock lives OUTSIDE the scaled density: the preview box
         // keeps one fixed height (measured at the base text size), and the
@@ -949,6 +954,8 @@ private fun PreviewArabicLine(
     glossVisible: Boolean = showGloss,
     modifier: Modifier = Modifier,
 ) {
+    val arabicType = LocalScrollArabicType.current
+    val arabicSize = PreviewArabicSize * arabicType.sizeScale
     val gold = LocalQuranAccents.current.gold
     val ink = MaterialTheme.colorScheme.onSurface
     val bookFontFamily = TranslationFontFamily
@@ -964,8 +971,8 @@ private fun PreviewArabicLine(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = arabic,
-                            fontFamily = HafsFontFamily,
-                            fontSize = PreviewArabicSize,
+                            fontFamily = arabicType.fontFamily,
+                            fontSize = arabicSize,
                             lineHeight = 1.4.em,
                             color = ink,
                         )
@@ -994,7 +1001,9 @@ private fun PreviewArabicLine(
         return
     }
     val run = buildAnnotatedString {
-        withStyle(SpanStyle(color = ink)) { append(text) }
+        withStyle(SpanStyle(color = ink, fontFamily = arabicType.fontFamily, fontSize = arabicSize)) {
+            append(text)
+        }
         append("\u00a0")
         appendAyahNumberMark(
             number = number,
