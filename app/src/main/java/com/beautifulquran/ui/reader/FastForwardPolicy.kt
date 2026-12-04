@@ -55,6 +55,27 @@ internal object FastForwardPolicy {
      * the exact occurrence at the seek time: a repeated word may have an
      * earlier segment that must not become this wash's clock.
      */
+    /** A midpoint seed with the position-intent id its own seek will carry. */
+    data class MidpointSeek(val seed: ActiveWord, val positionIntentId: Long)
+
+    /**
+     * Packages the midpoint seed with the intent id its seek will carry, so
+     * the seed survives its own seek and the next transport intent clears it.
+     * Both ids anticipate the seek's increments: the seed's activation the new
+     * ink generation, the intent the new requested place.
+     */
+    fun midpointSeek(
+        action: Action.SeekToMidpoint,
+        segments: List<Segment>,
+        inkId: Long,
+        positionIntentId: Long,
+        reciterId: Int?,
+    ): MidpointSeek? {
+        val seed = midpointInk(action, segments, activation = inkId + 1L, reciterId)
+            ?: return null
+        return MidpointSeek(seed, positionIntentId + 1L)
+    }
+
     fun midpointInk(
         action: Action.SeekToMidpoint,
         segments: List<Segment>,

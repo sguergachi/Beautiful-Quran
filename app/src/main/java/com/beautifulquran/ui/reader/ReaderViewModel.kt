@@ -1249,12 +1249,13 @@ class ReaderViewModel(
         return when (action) {
             is FastForwardPolicy.Action.SeekToMidpoint -> {
                 transportTarget(action.ayah, action.positionMs).also {
-                    FastForwardPolicy.midpointInk(
+                    FastForwardPolicy.midpointSeek(
                         action,
                         timings[action.ayah].orEmpty(),
-                        activation = player.state.value.positionEvents.inkId + 1L,
+                        inkId = player.state.value.positionEvents.inkId,
+                        positionIntentId = player.state.value.positionIntentId,
                         reciterId = _uiState.value.currentReciter?.id,
-                    )?.let(::publishWordSeekInk)
+                    )?.let { seek -> publishWordSeekInk(seek.seed, seek.positionIntentId) }
                     player.seekToWord(action.ayah, action.positionMs)
                 }
             }
@@ -1396,12 +1397,12 @@ class ReaderViewModel(
             tapStartPosition = word,
             reciterId = reciterId,
         )
-        publishWordSeekInk(seed)
+        publishWordSeekInk(seed, player.state.value.positionIntentId + 1L)
     }
 
     /** Word taps and midpoint skips establish their ink before Media3 can dim the page. */
-    private fun publishWordSeekInk(seed: ActiveWord) {
-        wordInk.seed(seed, positionIntentId = player.state.value.positionIntentId + 1L)
+    private fun publishWordSeekInk(seed: ActiveWord, positionIntentId: Long) {
+        wordInk.seed(seed, positionIntentId = positionIntentId)
         tapVoiceJob?.cancel()
         tapAwaitingVoice.value = true
         tapVoiceJob = viewModelScope.launch {

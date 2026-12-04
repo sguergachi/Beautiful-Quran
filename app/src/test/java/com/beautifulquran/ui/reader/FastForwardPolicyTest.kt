@@ -206,6 +206,67 @@ class FastForwardPolicyTest {
     }
 
     @Test
+    fun `midpointSeek anticipates the seek's ink generation and position intent`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        val packaged = FastForwardPolicy.midpointSeek(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_000), segments,
+            inkId = 6, positionIntentId = 10, reciterId = 1)!!
+        assertEquals(11L, packaged.positionIntentId)
+        val seed = packaged.seed
+        assertEquals(5, seed.ayah)
+        assertEquals(21, seed.wordPosition)
+        assertEquals(21, seed.tapStartPosition)
+        assertEquals(7L, seed.activation)
+        assertEquals(7L, seed.playbackActivation)
+        assertEquals(1, seed.reciterId)
+        assertTrue(seed.fromTap)
+    }
+
+    @Test
+    fun `midpointSeek returns null without a matching segment`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        assertNull(FastForwardPolicy.midpointSeek(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_001), segments, 6, 10, 1))
+        assertNull(FastForwardPolicy.midpointSeek(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_000), emptyList(), 6, 10, 1))
+    }
+
+    @Test
+    fun `packaged seed survives its own seek's intent and clears on the next`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        val packaged = FastForwardPolicy.midpointSeek(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_000), segments,
+            inkId = 6, positionIntentId = 10, reciterId = 1)!!
+        val publication = WordInkPublication()
+        publication.seed(packaged.seed, packaged.positionIntentId)
+        // The seek's own intent lands on the packaged id: the prefix stays.
+        publication.onPositionIntent(11)
+        assertEquals(21, publication.activeWord.value?.tapStartPosition)
+        // Any later transport intent is a new request: the seed lets go.
+        publication.onPositionIntent(12)
+        assertNull(publication.activeWord.value)
+    }
+
+    @Test
+    fun `stale polls cannot release the packaged seed but the seek's generation can`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        val packaged = FastForwardPolicy.midpointSeek(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_000), segments,
+            inkId = 6, positionIntentId = 10, reciterId = 1)!!
+        val publication = WordInkPublication()
+        publication.seed(packaged.seed, packaged.positionIntentId)
+        val heard = packaged.seed.copy(fromTap = false, tapStartPosition = null)
+        // A pre-seek poll at the same word is stale: the seed stands.
+        publication.onPoll(heard.copy(activation = 6, playbackActivation = 6))
+        assertEquals(packaged.seed, publication.activeWord.value)
+        // The seek's own generation acknowledges it and keeps the prefix.
+        publication.onPoll(heard.copy(activation = 7, playbackActivation = 7))
+        val shown = publication.activeWord.value!!
+        assertFalse(shown.fromTap)
+        assertEquals(21, shown.tapStartPosition)
+    }
+
+    @Test
     fun `midpoint ink keeps reordered English meanings in one completed prefix`() {
         val text = "Allah has set a seal upon their hearts"
         val alignment = EnglishWordAlignment.align(text,
