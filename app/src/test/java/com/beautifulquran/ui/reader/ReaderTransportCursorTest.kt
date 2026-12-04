@@ -2,11 +2,23 @@ package com.beautifulquran.ui.reader
 
 import androidx.media3.common.Player
 import com.beautifulquran.playback.PlaybackPositionEvents
+import com.beautifulquran.playback.RepeatBackGrace
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReaderTransportCursorTest {
     private val cursor = ReaderTransportCursor()
+
+    @Test
+    fun `repeat-back intent chains another back from the loop end before it lands`() {
+        val grace = RepeatBackGrace()
+        grace.record(9, 5, 10_000)
+        cursor.seek(requireNotNull(grace.take(5, 10_400)), 0, clockId = 2)
+        val position = cursor.current(5, 100, seek(2, 0))
+        assertEquals(ReaderTransportCursor.Position(9, 0), position)
+        cursor.seek(position.ayah - 1, 0, clockId = 2)
+        assertEquals(ReaderTransportCursor.Position(8, 0), cursor.current(5, 150, seek(2, 0)))
+    }
 
     @Test
     fun `back then forward returns to the original verse before either seek lands`() {

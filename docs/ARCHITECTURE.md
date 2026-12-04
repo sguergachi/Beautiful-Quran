@@ -375,6 +375,14 @@ per-item derivedStateOf in the reader list  ──►  one ayah recomposes
   controller's listener: whenever the player crosses past the range's last item
   (auto-advance, "next", or end of playlist) it seeks back to the range's first
   item.
+- Android Back has 2 seconds of coyote time after an actual repeat wrap:
+  it restarts the loop's last verse instead of stepping before the first.
+  This uses monotonic elapsed time, independent of playback speed or opening
+  silence. The first press consumes it; any other seek (including one from the lock
+  screen or another media controller, seen in the Media3 discontinuity
+  callback), a queue replacement, or a repeat selection clears it. Only the
+  echo of the app's own wrap seek survives. The reader still starts its leaf turn from the seek
+  intent, so quick subsequent presses follow the requested verse.
 - `ReaderViewModel.activeWord` runs the polling loop only while this surah is
   audible (`flatMapLatest` on the playing state) and publishes only *changes*
   (word boundaries), so downstream recomposition happens ~2–3×/sec during
