@@ -107,6 +107,11 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   lifts the paper. It previously took one reveal over the whole gloss on the
   wide default feather and filled in after the wash. Repeat glimmer still
   rides the repeat wash.
+  On steady reading each connected word's cover progress also *trails* the edge by
+  its ramp width (`englishTrailedWordProgress`, `englishWordTrails`), so the
+  cover's head is the edge and neighbouring words' ramps overlap: butted
+  smootherstep ramps each settle to rest as the next starts, a stall at every
+  space (21% of the path on Fares Abbad 4:139). See ENGLISH_PACING.md §10.
   Reordered English phrases keep material freshness on each printed word's
   presentation window, across Arabic owner boundaries. Pause/resume cannot
   re-wet a settled word. A generation/reciter-scoped 850 ms cosmetic departure

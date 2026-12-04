@@ -289,6 +289,28 @@ against a 150 ms fill. Paper's liquid ink keeps the plan's edge.
 Measured offline with `tools/` plan code over the QF cache plus the bundled
 reciters; not an acoustic or readability score.
 
+**The edge flowing is not the light flowing.** A second screen recording, of
+Fares Abbad 4:139 (a steady plan, whose edge has no idle time), still read as
+word-by-word steps: about 250 ms of light per short word, then ~300 ms of
+nothing. The cover is one ramp per printed word (a smootherstep with zero slope
+at both ends), and each ramp runs 0 to 1 over its own word, so one word's ramp
+settles to rest in the same instant the next word's ramp starts from rest, and
+the zero-time space between them is a stall. Summing letter brightness along the
+real 4:139 edge: 21.3% of the path below a quarter of the mean rate. The blur
+above cannot reach that (it moves the edge, and the edge was never the problem).
+
+So on the glow themes a connected word's cover progress *trails* the edge by the
+ramp's own width (`englishTrailedWordProgress`, `englishWordTrails`; three
+letters, or the whole word if shorter): `p = (edge − start) / (length + trail)`.
+Then the cover's head equals the edge exactly. A letter begins to brighten as
+the edge reaches it and is fully lit a ramp later, neighbouring ramps overlap,
+and the light runs through the space like one soft edge. Idle: 21.3% → 0.6% on
+4:139 (trail only, no lead; lead 1 + trail 1 reaches 0.3%). It is a shift of
+time, so nothing of the next word shows ahead of the edge (fence below). A word
+before a pause, or the last of a verse, has no trail and is fully lit as the
+edge stops; a trail never outruns the end of its connected run. The glimmer uses
+the same progress. The paper theme keeps its half-letter lead (liquid fields).
+
 ## Fences
 
 Each of these was tried and measured, and each is load-bearing:

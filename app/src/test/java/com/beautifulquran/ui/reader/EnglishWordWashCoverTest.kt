@@ -136,4 +136,72 @@ class EnglishWordWashCoverTest {
         // No printed words to split: one reveal over the span, as before.
         assertEquals(1, englishGlowReveals(0..9, emptyList(), 5f, true).size)
     }
+
+    private fun cadence(words: List<IntRange>, trails: Map<Int, Float>, from: Float, to: Float): Float {
+        // Total letter brightness while a steady edge crosses [from, to]: the share of the
+        // path where the light moves under a quarter of its mean rate (a stall).
+        fun brightness(edge: Float): Float = words.sumOf { word ->
+            val progress = englishTrailedWordProgress(edge, word, trails[word.first] ?: 0f).coerceAtLeast(0f)
+            val feather = englishCreepFeather(word.count())
+            (0 until word.count()).sumOf { letter ->
+                com.beautifulquran.ui.theme.inkSmootherstep(
+                    (progress * (1f + feather) - (letter + .5f) / word.count()) / feather,
+                ).toDouble()
+            }
+        }.toFloat()
+        val steps = 400
+        val rates = (0 until steps).map { i ->
+            val a = from + (to - from) * i / steps
+            val b = from + (to - from) * (i + 1) / steps
+            (brightness(b) - brightness(a)) / (b - a)
+        }
+        val mean = rates.average().toFloat()
+        return rates.count { it < mean * .25f }.toFloat() / steps
+    }
+
+    @Test
+    fun `a trailed ramp's head is the edge itself and zero trail changes nothing`() {
+        val word = 10..14
+        for (edge in listOf(9f, 10f, 11.5f, 13f, 15f, 18f)) {
+            assertEquals(englishPaperInkWordProgress(edge, word.first, word.last + 1),
+                englishTrailedWordProgress(edge, word, 0f), 0f)
+        }
+        val trail = englishCreepTrail(word.count())
+        assertEquals(3f, trail, .001f)
+        // The cover's head (progress x ramp span) sits on the edge, so the light starts as the
+        // edge reaches a letter and is full a ramp later; nothing shows ahead of it.
+        for (edge in listOf(10.5f, 12f, 13.5f)) {
+            val progress = englishTrailedWordProgress(edge, word, trail)
+            assertEquals(edge - word.first, progress * (word.count() + trail), .001f)
+        }
+        assertEquals(-1f, englishTrailedWordProgress(9.9f, word, trail), 0f)
+    }
+
+    @Test
+    fun `trails run on into connected speech and stop at a pause or the verse end`() {
+        val words = listOf(0..4, 6..8, 10..13, 15..16, 18..22)
+        val pauseAfterSecond = { previous: IntRange, _: IntRange -> previous != words[1] }
+        val trails = englishWordTrails(words, pauseAfterSecond)
+        assertEquals(3f, trails[0]!!, .001f)
+        assertNull("a word before a pause is inked when the edge stops", trails[6])
+        assertEquals(3f, trails[10]!!, .001f)
+        assertEquals("the run's last word before the verse end has none", null, trails[18])
+        // The next word is shorter than the ramp: the trail may not outrun the run's end.
+        val shortRun = englishWordTrails(listOf(0..4, 6..6)) { _, _ -> true }
+        assertEquals(2f, shortRun[0]!!, .001f)
+        assertNull(shortRun[6])
+        // Every trail ends inside its own connected run.
+        words.forEach { w -> trails[w.first]?.let { assertTrue(w.last + 1 + it <= 23f) } }
+    }
+
+    @Test
+    fun `the light runs on across a space instead of stalling at each word`() {
+        val words = listOf(0..4, 6..8, 10..13, 15..16, 18..22)
+        val connected = { _: IntRange, _: IntRange -> true }
+        val trails = englishWordTrails(words, connected)
+        val butted = cadence(words, emptyMap(), 1f, 20f)
+        val trailed = cadence(words, trails, 1f, 20f)
+        assertTrue("butted ramps stall at the spaces ($butted)", butted > .10f)
+        assertTrue("trailed ramps run on ($trailed)", trailed < .03f)
+    }
 }

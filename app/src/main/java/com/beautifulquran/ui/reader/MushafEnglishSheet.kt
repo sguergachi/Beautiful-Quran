@@ -1532,6 +1532,23 @@ private fun EnglishProseBlock(
             }
         }.toMap()
     }
+    // On steady reading the glow themes' cover trails the edge into the next word
+    // of connected speech, so the light runs on across the space (see
+    // englishTrailedWordProgress); a pause keeps each word's own finish.
+    val wordTrails = remember(block, washWindows, printedWords) {
+        block.verses.flatMap { verse ->
+            val plan = washWindows[verse.surahId to verse.ayah]
+            if (plan?.readingFlow == null) return@flatMap emptyList()
+            fun exposure(range: IntRange) = englishWordExposure(plan,
+                verse.verseFractionAt(range.first - verse.range.first),
+                verse.verseFractionAt(range.last + 1 - verse.range.first))
+            englishWordTrails(printedWords[verse.range].orEmpty()) { previous, next ->
+                val before = exposure(previous)
+                val after = exposure(next)
+                before != null && after != null && after.startMs - before.endMs < ENGLISH_PAUSE_MS
+            }.toList()
+        }.toMap()
+    }
     Text(
         text = set,
         style = style,
@@ -1567,6 +1584,7 @@ private fun EnglishProseBlock(
                                 presentationSpans = presentationSpans[verse.range],
                                 wordFinishes = wordFinishes,
                                 wordLeads = wordLeads,
+                                wordTrails = wordTrails,
                                 paperDeposits = paperDeposits,
                                 paperDeparture = paperDeparture,
                                 printedWords = printedWords[verse.range].orEmpty(),
@@ -1660,6 +1678,7 @@ private fun englishVerseBlooms(
     presentationSpans: List<EnglishInkSpan>?,
     wordFinishes: Map<Int, Long>,
     wordLeads: Map<Int, EnglishWordLead>,
+    wordTrails: Map<Int, Float>,
     paperDeposits: MutableMap<Int, PaperInkDeposit>,
     paperDeparture: EnglishPaperDeparture,
     printedWords: List<IntRange>,
@@ -1695,6 +1714,7 @@ private fun englishVerseBlooms(
             } ?: motion.plainSweepProgress.coerceIn(0f, 1f)
             else -> 1f
         }
+    val glowTrails = if (steadyReading && palette.paperInk == null) wordTrails else emptyMap()
     var washEdge = verse.range.first.toFloat()
     if (motions.isEmpty()) {
         // No clock of its own: a leaf the voice is not on, waiting or settled.
@@ -1740,7 +1760,7 @@ private fun englishVerseBlooms(
                     revealedAlpha = resting + (1f - resting) * paperDeparture.opacity(range.first),
                 )
             } else englishWordWashCover(
-                range, englishPaperInkWordProgress(washEdge, range.first, range.last + 1),
+                range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first] ?: 0f),
                 paper, resting, waiting,
                 if (performing != null) washEntry.recitedCover(range, cover) else cover,
                 letterFeather = steadyReading,
@@ -1765,7 +1785,7 @@ private fun englishVerseBlooms(
     if (motions.isNotEmpty()) {
         blooms.addEnglishInkLayerBlooms(washSpans, motions, palette, glintInk, repeatLayers = false, washEdge,
             performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
-            printedWords = printedWords, steadyReading = steadyReading)
+            printedWords = printedWords, steadyReading = steadyReading, trails = glowTrails)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
             departures = paperDeposits.takeIf { palette.paperInk != null })
     }
@@ -1894,6 +1914,7 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     performingMotion: InkMotion? = null,
     printedWords: List<IntRange> = emptyList(),
     steadyReading: Boolean = false,
+    trails: Map<Int, Float> = emptyMap(),
 ) {
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
@@ -1941,7 +1962,7 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
             // front of a word the cover had already inked.
             val reveals = if (onRepeat) {
                 listOf(EnglishGlowReveal(span, minOf(laid, repeatProgress), motion.repeatFeather))
-            } else englishGlowReveals(span, printedWords, washEdge, steadyReading)
+            } else englishGlowReveals(span, printedWords, washEdge, steadyReading, trails)
             for (reveal in reveals) {
                 add(
                     ShapedWordBloom.ColorReveal(
