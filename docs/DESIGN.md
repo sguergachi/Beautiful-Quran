@@ -877,18 +877,20 @@ point down; tapping it, Back, or choosing a voice folds the bar again (a choice
 holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
 folds it too: a drag still scrolls the verses or the ayah rail, while a plain
 tap only closes it (its lift is consumed, so a word under the finger is not
-also played). The rise is a 340 ms ease with a
-24 dp dissolve at its top edge, so the page fades into the bar rather than
-being cut. The reading column keeps clearing only the bar's body, so the verses
+also played). The panel is solid paper throughout and never fades: it rises out from
+behind the bar's body in a 340 ms ease and every close (Close, Back, a choice,
+an outside touch, a pull) slides it back down behind the bar in 280 ms. A
+24 dp dissolve at its top edge lets the page fade into it rather than being cut. The reading column keeps clearing only the bar's body, so the verses
 never reflow under the opening picker; longer favourite lists scroll inside it.
 The list's top and bottom edges fade into the paper (18 dp, in the paper's
 own colour via `verticalFadingEdges`), so rows dissolve as they scroll out.
 It is an edge fade, never a dark inner shadow. Pulling down
 from the top of the list draws the whole panel down on a rubber band (the
-first pull follows the finger at 55 %, stiffening toward 220 dp) and fades it
-slightly as it nears the close line. Released past 72 dp, or flicked down, it
-pops closed with one haptic tick at the line. Anything less springs back
-with a small overshoot.
+first pull follows the finger at 55 %, stiffening toward 220 dp), sliding
+behind the bar's body, never fading. Released past 72 dp, or flicked down, it
+keeps going at the finger's speed until it has fully retracted behind the bar,
+with one haptic tick at the line. Anything less springs back with a small
+overshoot.
 Mushaf keeps the quiet button leading to reciter settings, placed below the
 transport so Play stays close to the leaf's hairline.
 In developer mode a quiet tuning control shares that line. Opening it replaces

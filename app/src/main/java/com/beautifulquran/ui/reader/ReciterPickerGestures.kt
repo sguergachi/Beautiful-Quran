@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.Velocity
  * Pull-to-close for the raised reciter list. Once the list is at its top, a
  * further downward drag pulls the whole panel down on a rubber band
  * ([reciterPickerPullStep]). Released past the close line, or flicked down,
- * it pops closed; otherwise it springs back with a little overshoot.
+ * it slides the rest of the way down behind the bar and folds; otherwise it
+ * springs back with a little overshoot. It never fades.
  *
  * [offset] is read in the draw phase only (the panel's translation), so the
  * drag never recomposes the list.
@@ -40,8 +41,8 @@ internal class ReciterPickerPull(
         private set
     private var closing = false
 
-    /** Pull share toward the close line, 0..1, for the panel's fade cue. */
-    val progress: Float get() = (offset / closeAtPx).coerceIn(0f, 1f)
+    /** The panel's measured height: how far a closing pull carries it down. */
+    var panelHeightPx = 0f
 
     private fun moveTo(next: Float) {
         // One tick the moment the pull would close it, so the release is a choice.
@@ -72,13 +73,28 @@ internal class ReciterPickerPull(
         if (offset <= 0f) return Velocity.Zero
         if (reciterPickerPullCloses(offset, available.y, closeAtPx, flingPx)) {
             closing = true
-            onClose()
+            // Carry on down with the finger's speed until the whole panel has
+            // retracted behind the bar, then fold the (now hidden) slot.
+            try {
+                animate(
+                    initialValue = offset,
+                    targetValue = maxOf(panelHeightPx, offset),
+                    initialVelocity = available.y.coerceAtLeast(0f),
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) { value, _ -> offset = value }
+            } finally {
+                onClose()
+            }
         } else {
             animate(
                 initialValue = offset,
                 targetValue = 0f,
+                initialVelocity = available.y,
                 animationSpec = spring(
-                    dampingRatio = 0.5f,
+                    dampingRatio = 0.6f,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             ) { value, _ -> offset = value }

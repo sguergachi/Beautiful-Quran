@@ -10,6 +10,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,10 +54,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.graphicsLayer
@@ -176,14 +181,20 @@ fun PlayerBar(
     ) {
         AnimatedVisibility(
             visible = pickerShown,
+            // Solid paper throughout, never a transparency fade: the panel
+            // rises out from behind the bar's body and retracts back behind it.
             enter = expandVertically(
                 animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Bottom,
-            ) + fadeIn(tween(ReciterPickerOpenMs - 80, delayMillis = 80)),
+            ) + slideInVertically(
+                animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+            ) { it },
             exit = shrinkVertically(
                 animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
                 shrinkTowards = Alignment.Bottom,
-            ) + fadeOut(tween(ReciterPickerCloseMs - 60)),
+            ) + slideOutVertically(
+                animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
+            ) { it },
         ) {
             if (reciterPicks != null) {
                 ReciterQuickPicker(
@@ -580,6 +591,9 @@ private val ReciterPickerCloseAt = 72.dp
 /** Downward flick speed (per second) that closes from any pull. */
 private val ReciterPickerCloseFling = 1100.dp
 
+/** Paper drawn under the panel's foot, behind the bar, to cover spring overshoot. */
+private val ReciterPickerUnderlap = 32.dp
+
 /** Paper-coloured fade at the list's top and bottom edges. */
 private val ReciterPickerEdgeFade = 18.dp
 
@@ -613,11 +627,18 @@ private fun ReciterQuickPicker(
     Column(
         Modifier
             .fillMaxWidth()
+            .onSizeChanged { pull.panelHeightPx = it.height.toFloat() }
             // The whole panel rides the pull and slides behind the bar's body,
-            // easing toward faint as it nears the close line.
-            .graphicsLayer {
-                translationY = pull.offset
-                alpha = 1f - 0.35f * pull.progress
+            // fully opaque: it moves, it never fades.
+            .graphicsLayer { translationY = pull.offset }
+            // Paper continues below the panel, hidden behind the bar's body,
+            // so the spring-back's small overshoot never opens a gap above the bar.
+            .drawBehind {
+                drawRect(
+                    color = paper,
+                    topLeft = Offset(0f, size.height),
+                    size = Size(size.width, ReciterPickerUnderlap.toPx()),
+                )
             },
     ) {
         Box(
