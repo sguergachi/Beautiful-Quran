@@ -68,4 +68,29 @@ class RepeatBackGraceTest {
         grace.record(9, 5, 20_000)
         assertEquals(9, grace.take(5, 20_400))
     }
+
+    @Test
+    fun `the echo of the app's own wrap seek keeps the grace`() {
+        grace.record(9, 5, 10_000, ownSeek = true)
+        grace.afterSeek(5, 10_050)
+        grace.afterSeek(5, 10_300)
+        assertEquals(9, grace.take(5, 10_400))
+    }
+
+    @Test
+    fun `an external seek after the wrap clears the grace`() {
+        grace.record(9, 5, 10_000, ownSeek = true)
+        grace.afterSeek(5, 10_900)
+        assertNull(grace.take(5, 11_000))
+    }
+
+    @Test
+    fun `a seek to another verse or after a natural wrap clears the grace`() {
+        grace.record(9, 5, 10_000, ownSeek = true)
+        grace.afterSeek(6, 10_050)
+        assertNull(grace.take(5, 10_100))
+        grace.record(9, 5, 20_000)
+        grace.afterSeek(5, 20_050)
+        assertNull(grace.take(5, 20_100))
+    }
 }

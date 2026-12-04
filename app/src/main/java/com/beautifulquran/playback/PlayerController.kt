@@ -239,6 +239,8 @@ class PlayerController(private val context: Context) {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             val wasEmpty = timelineEmpty
             timelineEmpty = timeline.isEmpty
+            // Another controller replaced the queue: the loop it wrapped is gone.
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) repeatBackGrace.clear()
             if (!filledEmptyPlaylist(wasEmpty, timeline.isEmpty, reason)) return
             val positionMs = controller?.currentPosition ?: 0L
             _state.value = _state.value.copy(
@@ -264,6 +266,14 @@ class PlayerController(private val context: Context) {
                         repeatBackGrace.record(last.ayah, first.ayah, SystemClock.elapsedRealtime())
                     }
                 }
+            } else if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+            ) {
+                val ayah = newPosition.mediaItem?.mediaId?.let(::parseMediaId)?.ayah
+                if (ayah == null) repeatBackGrace.clear()
+                else repeatBackGrace.afterSeek(ayah, SystemClock.elapsedRealtime())
+            } else {
+                repeatBackGrace.clear()
             }
             _state.value = _state.value.copy(
                 positionIntentId = _state.value.positionIntentId +
@@ -624,7 +634,7 @@ class PlayerController(private val context: Context) {
     private fun recordRepeatWrap(player: Player, lastIndex: Int, firstIndex: Int) {
         val last = parseMediaId(player.getMediaItemAt(lastIndex).mediaId) ?: return
         val first = parseMediaId(player.getMediaItemAt(firstIndex).mediaId) ?: return
-        repeatBackGrace.record(last.ayah, first.ayah, SystemClock.elapsedRealtime())
+        repeatBackGrace.record(last.ayah, first.ayah, SystemClock.elapsedRealtime(), ownSeek = true)
     }
 
     private fun startRepeatBoundaryMonitor() {
