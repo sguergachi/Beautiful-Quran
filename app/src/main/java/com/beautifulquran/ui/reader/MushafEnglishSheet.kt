@@ -1705,6 +1705,25 @@ private fun englishVerseBlooms(
             val progress = progress(span, motion)
             if (progress > 0f) washEdge = span.range.first + (span.range.last + 1 - span.range.first) * progress
         }
+        // The glow themes read the plan's own edge as steps: a word inks in a
+        // fraction of its period and the ink then stands still, word after word.
+        // Blur the edge's speed (never across a stop) so it flows. Paper's liquid
+        // ink keeps the plan's edge: its wet material already carries the motion.
+        if (palette.paperInk == null && positionMs != null && washSpans.all { windows[it.position] != null }) {
+            val clockSample = sample
+            val stops = washEntry.flowStops(
+                windows, clockSample?.silence.orEmpty(), maxOf(clockSample?.voiceStartMs ?: 0L, windows.values.minOf { it.startMs }),
+            )
+            washEdge = englishFlowEdge(positionMs, stops) { at ->
+                var edge = verse.range.first.toFloat()
+                for (span in washSpans) {
+                    val window = windows[span.position] ?: continue
+                    val p = englishWashFragmentProgress(span, window.progress(at), verse.washProgress)
+                    if (p > 0f) edge = span.range.first + (span.range.last + 1 - span.range.first) * p
+                }
+                edge
+            }
+        }
         performing?.let { washEntry.onFrame(it.playbackActivation, it.reciterId, washEdge) }
         // The material uses character progress within printed words. A phrase-
         // wide pixel mask is a different edge and can re-cover a completed word

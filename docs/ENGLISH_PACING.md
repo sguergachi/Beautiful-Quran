@@ -265,6 +265,30 @@ boundary to 1.6× was tried and rejected: it moved ordinary words off their
 Arabic (gloss-middle to Arabic-middle p90 35 → 180 ms). Targeted, the median
 stays at 10 ms and p90 is 115 ms — the fast glosses themselves.
 
+## 10. Flow on the glow themes: blur the edge where the plan steps
+
+Steady-reading plans already flow (over 669 sampled verse rows, 0.2% of speech
+time moves below a quarter of its mean speed). A verse that keeps its legacy
+occurrence windows (a source repeat or overlap, mostly the newer reciters')
+inks each word in a fraction of its Arabic owner's period and then stands
+still: 21.8% of speech time below a quarter speed over 80 sampled fallback
+rows, 21% on Fares Abbad 4:140, which a screen recording showed as word-by-word
+steps (about 190 ms to ink a word, then ~290 ms still).
+
+On the glow themes (Royal Green, Nightfall) the leaf blurs the wash edge's
+speed with `englishFlowEdge`: 17 taps over ±2σ, σ = 200 ms
+(`ENGLISH_FLOW_SIGMA_MS`), narrowing to a third of the distance to the voice's
+start, the plan's end and each real pause (`englishFlowStops`) so every stop is
+still exact. A symmetric kernel adds no delay: the worst word's midpoint moves
+75 ms at the median fallback verse (p90 122 ms) and 20 ms on steady plans.
+Fallback idle time falls from 21.8% to 4.6% and the peak speed by about a
+quarter; steady verses are unchanged (peak speed ×0.95). σ = 140 ms, the
+plans' own smoothing, leaves a 1.7× speed ripple on a 450 ms step train; 200 ms
+leaves 1.02×. Taps a quarter σ apart are needed: eight sparser taps alias
+against a 150 ms fill. Paper's liquid ink keeps the plan's edge.
+Measured offline with `tools/` plan code over the QF cache plus the bundled
+reciters; not an acoustic or readability score.
+
 ## Fences
 
 Each of these was tried and measured, and each is load-bearing:

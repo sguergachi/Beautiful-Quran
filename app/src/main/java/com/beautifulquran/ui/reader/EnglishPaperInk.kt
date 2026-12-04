@@ -134,6 +134,26 @@ internal class EnglishWashEntry {
         }
     }
 
+    private var stopsWindows: Map<Int, EnglishWashWindow>? = null
+    private var stopsSilence: List<com.beautifulquran.domain.AudibleSilence>? = null
+    private var stopsVoiceStart = Long.MIN_VALUE
+    private var stops = LongArray(0)
+
+    /** The flow blur's stops, rebuilt only when the plan, silences or voice start change. */
+    fun flowStops(
+        windows: Map<Int, EnglishWashWindow>,
+        silence: List<com.beautifulquran.domain.AudibleSilence>,
+        voiceStartMs: Long,
+    ): LongArray {
+        if (windows !== stopsWindows || silence !== stopsSilence || voiceStartMs != stopsVoiceStart) {
+            stopsWindows = windows
+            stopsSilence = silence
+            stopsVoiceStart = voiceStartMs
+            stops = englishFlowStops(voiceStartMs, windows.values.maxOfOrNull { it.endMs } ?: voiceStartMs, silence)
+        }
+        return stops
+    }
+
     fun recitedCover(range: IntRange, cover: Float): Float =
         if (range.last + 1 <= entryEdge) cover else 0f
 }
