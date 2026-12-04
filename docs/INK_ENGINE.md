@@ -657,6 +657,18 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
+### The ease-in is gentle
+
+An unpaced word's wash runs on `InkEngine.sweepEasing`, a cubic Bézier. Its
+first control point used to be (0.30, 0.24), an opening slope of 0.8: nearly
+linear, so a word like ٱللَّهِ went from dim to filled within a few frames and,
+with its glow riding the same progress, pulled the eye. It now ships at
+(0.38, 0.10): the first 30% of the word's time inks about 19% of it (was 29%),
+the middle runs a little quicker (peak slope 1.31, was 1.10) and the word still
+finishes on time. The short-word lead (`ShortWordLead.reach`) is read off the
+same curve, so a short next word is led in more gently too. Ink Lab → Sweep
+exposes the four control points; a saved Lab snapshot keeps its own.
+
 ### The gloss fades over the Arabic's whole fade
 
 The gloss and transliteration under a word ride the word's wash, but a short

@@ -47,8 +47,8 @@ class AyahWordWashTest {
 
     @Test
     fun `a short next word borrows the active word's tail`() {
-        assertEquals(InkEngine.ShortWordLead(202, 0.28652483f, 0.27486062f), leadFor())
-        assertEquals(InkEngine.ShortWordLead(135, 0.28723404f, 0.27561447f), leadFor(speed = 1.5f))
+        assertEquals(InkEngine.ShortWordLead(202, 0.28652483f, 0.178847f), leadFor())
+        assertEquals(InkEngine.ShortWordLead(135, 0.28723404f, 0.17951795f), leadFor(speed = 1.5f))
     }
 
     @Test
@@ -146,7 +146,7 @@ class AyahWordWashTest {
 
     @Test
     fun `a short-word lead blooms on the lead window, then holds its reach`() {
-        val reach = 0.27486062f
+        val reach = 0.178847f
         val lending = prefixes(activeIndex = 4, outgoingLead = leadFor()).only(5)
         assertSame(lead, lending.windowProgress)
         assertEquals(reach, lending.endProgress, 0f)
