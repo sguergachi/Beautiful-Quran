@@ -1532,13 +1532,13 @@ private fun EnglishProseBlock(
             }
         }.toMap()
     }
-    // On steady reading the glow themes' cover trails the edge into the next word
-    // of connected speech, so the light runs on across the space (see
+    // On the glow themes every plan's cover trails the edge into the next word of
+    // connected speech, so the light runs on across the space (see
     // englishTrailedWordProgress); a pause keeps each word's own finish.
     val wordTrails = remember(block, washWindows, printedWords) {
         block.verses.flatMap { verse ->
             val plan = washWindows[verse.surahId to verse.ayah]
-            if (plan?.readingFlow == null) return@flatMap emptyList()
+            if (plan == null) return@flatMap emptyList()
             fun exposure(range: IntRange) = englishWordExposure(plan,
                 verse.verseFractionAt(range.first - verse.range.first),
                 verse.verseFractionAt(range.last + 1 - verse.range.first))
@@ -1714,7 +1714,10 @@ private fun englishVerseBlooms(
             } ?: motion.plainSweepProgress.coerceIn(0f, 1f)
             else -> 1f
         }
-    val glowTrails = if (steadyReading && palette.paperInk == null) wordTrails else emptyMap()
+    // The glow themes draw one continuous ramp for every plan: a creep-wide feather
+    // trailing the edge. Only Paper's liquid ink keeps its own per-word material.
+    val glow = palette.paperInk == null
+    val glowTrails = if (glow) wordTrails else emptyMap()
     var washEdge = verse.range.first.toFloat()
     if (motions.isEmpty()) {
         // No clock of its own: a leaf the voice is not on, waiting or settled.
@@ -1734,7 +1737,7 @@ private fun englishVerseBlooms(
             val stops = washEntry.flowStops(
                 windows, clockSample?.silence.orEmpty(), maxOf(clockSample?.voiceStartMs ?: 0L, windows.values.minOf { it.startMs }),
             )
-            washEdge = englishFlowEdge(positionMs, stops) { at ->
+            val edgeAt = { at: Long ->
                 var edge = verse.range.first.toFloat()
                 for (span in washSpans) {
                     val window = windows[span.position] ?: continue
@@ -1743,6 +1746,7 @@ private fun englishVerseBlooms(
                 }
                 edge
             }
+            washEdge = englishFlowEdge(positionMs, stops, washEntry.flowSigma(edgeAt), edgeAt)
         }
         performing?.let { washEntry.onFrame(it.playbackActivation, it.reciterId, washEdge) }
         // The material uses character progress within printed words. A phrase-
@@ -1763,7 +1767,7 @@ private fun englishVerseBlooms(
                 range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first] ?: 0f),
                 paper, resting, waiting,
                 if (performing != null) washEntry.recitedCover(range, cover) else cover,
-                letterFeather = steadyReading,
+                letterFeather = steadyReading || glow,
             )
             val previous = blooms.lastOrNull() as? ShapedWordBloom.UpcomingDim
             if (bloom is ShapedWordBloom.UpcomingDim && previous != null &&
@@ -1785,7 +1789,7 @@ private fun englishVerseBlooms(
     if (motions.isNotEmpty()) {
         blooms.addEnglishInkLayerBlooms(washSpans, motions, palette, glintInk, repeatLayers = false, washEdge,
             performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
-            printedWords = printedWords, steadyReading = steadyReading, trails = glowTrails)
+            printedWords = printedWords, steadyReading = steadyReading || glow, trails = glowTrails)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
             departures = paperDeposits.takeIf { palette.paperInk != null })
     }

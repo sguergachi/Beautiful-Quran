@@ -311,6 +311,24 @@ before a pause, or the last of a verse, has no trail and is fully lit as the
 edge stops; a trail never outruns the end of its connected run. The glimmer uses
 the same progress. The paper theme keeps its half-letter lead (liquid fields).
 
+**One conductor for the whole verse, every plan.** The trail first shipped on
+steady plans only, and Fares Abbad 4:140 (a `source_repeat` fallback, windows of
+the legacy occurrence clock) still stepped: with the fixed 200 ms blur and the
+generic 1.6-word feather its light idled 43.6% of the path. The glow themes now
+draw the same continuous ramp (creep feather, trailing the edge, glimmer on the
+same progress) for *every* plan, and the blur is no longer a fixed constant:
+`englishFlowSigma` picks, once per plan, the narrowest σ in 200/300/400/550 ms
+under which the verse's edge idles below 2% (`englishFlowIdle`: 600 ms windows,
+speed over 140 ms, windows within 300 ms of a stop not scored, because the blur
+narrows there on purpose). A plan that already runs on keeps 200 ms and moves
+nothing; a stepping one is blurred only as much as it needs, never across a stop.
+Over 499 verse rows (436 steady, 63 fallback): steady edge idle 0.0% at σ 200,
+fallback 9.5% raw, 3.0% at the old fixed σ, 1.4% conducted (σ 200/300/400/550
+on 20/14/14/15 verses; 3 stay above 2%). 4:140 picks 300 ms: 1.7% edge idle,
+word midpoints move at most 130 ms. The cost is timing: fallback midpoints
+move a median 70 ms per verse (p90 180 ms, worst single word 530 ms on a
+550 ms verse); steady verses 10 ms (worst 160 ms).
+
 ## Fences
 
 Each of these was tried and measured, and each is load-bearing:

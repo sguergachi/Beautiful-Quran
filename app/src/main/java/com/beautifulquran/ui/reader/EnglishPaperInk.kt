@@ -176,6 +176,7 @@ internal class EnglishWashEntry {
     private var stopsSilence: List<com.beautifulquran.domain.AudibleSilence>? = null
     private var stopsVoiceStart = Long.MIN_VALUE
     private var stops = LongArray(0)
+    private var sigma: Float? = null
 
     /** The flow blur's stops, rebuilt only when the plan, silences or voice start change. */
     fun flowStops(
@@ -188,9 +189,15 @@ internal class EnglishWashEntry {
             stopsSilence = silence
             stopsVoiceStart = voiceStartMs
             stops = englishFlowStops(voiceStartMs, windows.values.maxOfOrNull { it.endMs } ?: voiceStartMs, silence)
+            sigma = null
         }
         return stops
     }
+
+    /** The conductor's blur for this plan, chosen once per plan from its own edge (see [englishFlowSigma]). */
+    fun flowSigma(edgeAt: (Long) -> Float): Float = sigma ?: englishFlowSigma(
+        stops.firstOrNull() ?: 0L, stops.lastOrNull() ?: 0L, stops, edgeAt,
+    ).also { sigma = it }
 
     fun recitedCover(range: IntRange, cover: Float): Float =
         if (range.last + 1 <= entryEdge) cover else 0f

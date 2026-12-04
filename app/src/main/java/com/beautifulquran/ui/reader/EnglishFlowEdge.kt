@@ -16,6 +16,15 @@ import kotlin.math.min
 internal const val ENGLISH_FLOW_SIGMA_MS = 200f
 
 /**
+ * The blur widths the conductor may use, narrowest first, and the share of
+ * connected reading it may leave moving below a quarter of its mean speed.
+ * Verses whose plan already flows keep the narrowest; a verse that steps is
+ * given the least extra blur that brings it under the target.
+ */
+internal val ENGLISH_FLOW_SIGMAS = floatArrayOf(ENGLISH_FLOW_SIGMA_MS, 300f, 400f, 550f)
+internal const val ENGLISH_FLOW_IDLE_TARGET = .02f
+
+/**
  * Seventeen taps a quarter σ apart, out to ±2σ. Sparser taps alias against a
  * ~150 ms fill and leave a 1.6x speed ripple at σ = 200 ms; at this spacing a
  * 450 ms step train comes out within 2% of a steady ramp.
@@ -64,3 +73,61 @@ internal fun englishFlowEdge(
     }
     return edge
 }
+
+/** Windows this close to a stop are not scored: the blur narrows there on purpose, so a stop stays crisp. */
+private const val FLOW_STOP_MARGIN_MS = 300L
+
+/**
+ * The share of connected reading (windows of 600 ms with no stop inside or within [FLOW_STOP_MARGIN_MS]) during
+ * which the edge moves below a quarter of that window's mean speed, speed taken
+ * over 140 ms: what a reader sees as the ink standing still between words.
+ */
+internal fun englishFlowIdle(
+    startMs: Long,
+    endMs: Long,
+    stops: LongArray,
+    sigmaMs: Float,
+    edgeAt: (Long) -> Float,
+): Float {
+    val step = 20L
+    val count = ((endMs - startMs) / step).toInt() + 1
+    if (count < 40) return 0f
+    val edge = FloatArray(count) { englishFlowEdge(startMs + it * step, stops, sigmaMs, edgeAt) }
+    val speed = FloatArray(count - 7) { edge[it + 7] - edge[it] }
+    var windows = 0
+    var idle = 0f
+    var at = 0
+    while (at + 30 <= speed.size) {
+        val from = startMs + at * step
+        val to = from + (30 + 7) * step
+        if (stops.none { it > from - FLOW_STOP_MARGIN_MS && it < to + FLOW_STOP_MARGIN_MS }) {
+            var mean = 0f
+            for (i in at until at + 30) mean += speed[i]
+            mean /= 30
+            if (mean > 1e-4f) {
+                var slow = 0
+                for (i in at until at + 30) if (speed[i] < mean * .25f) slow++
+                windows++
+                idle += slow / 30f
+            }
+        }
+        at += 3
+    }
+    return if (windows == 0) 0f else idle / windows
+}
+
+/**
+ * The verse's conductor: the narrowest blur in [ENGLISH_FLOW_SIGMAS] under which
+ * the whole verse flows ([ENGLISH_FLOW_IDLE_TARGET]), the widest when none does.
+ * A plan that already runs on keeps the gentlest blur and moves nothing; one
+ * that steps (a gloss given a fraction of its period) is blurred only as much as
+ * it needs, and never across a stop.
+ */
+internal fun englishFlowSigma(
+    startMs: Long,
+    endMs: Long,
+    stops: LongArray,
+    edgeAt: (Long) -> Float,
+): Float = ENGLISH_FLOW_SIGMAS.firstOrNull {
+    englishFlowIdle(startMs, endMs, stops, it, edgeAt) <= ENGLISH_FLOW_IDLE_TARGET
+} ?: ENGLISH_FLOW_SIGMAS.last()

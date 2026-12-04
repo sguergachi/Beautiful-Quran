@@ -99,8 +99,8 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   another, a fading creep with a visible faded leading edge, and the zero-progress
   unread floor is unchanged. It changes fallback edge width, not the shader's
   per-letter lead-entry or arrival field. Glyph widths and punctuation still
-  vary. Cards, Scroll and source-overlap/repeat fallback verses retain the
-  default cover feather.
+  vary. Cards and Scroll retain the default cover feather; the glow themes use
+  the creep feather and trailing ramp on every plan, fallback verses included.
   The first-pass fresh-ink glimmer on the glow themes rides that same cover:
   `englishGlowReveals` splits each gloss into its printed words, each on the
   cover's word progress and feather, so the light arrives with the ink that

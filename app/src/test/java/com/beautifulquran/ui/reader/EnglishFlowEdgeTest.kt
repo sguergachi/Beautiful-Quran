@@ -83,4 +83,28 @@ class EnglishFlowEdgeTest {
             last = edge
         }
     }
+
+    @Test
+    fun `the conductor blurs only as much as the verse needs`() {
+        val stops = longArrayOf(0, 12 * 900L)
+        val ramp = { at: Long -> (at.coerceIn(0, 10_800) / 600f) }
+        assertEquals("a verse that already runs on keeps the gentlest blur",
+            ENGLISH_FLOW_SIGMA_MS, englishFlowSigma(0, 10_800, stops, ramp), 0f)
+        val stepping = steps(periodMs = 900, fillMs = 150)
+        val sigma = englishFlowSigma(0, 10_800, stops, stepping)
+        assertTrue("a stepping verse is given more ($sigma)", sigma > ENGLISH_FLOW_SIGMA_MS)
+        assertTrue("and flows under the target there",
+            englishFlowIdle(0, 10_800, stops, sigma, stepping) <= ENGLISH_FLOW_IDLE_TARGET)
+        assertTrue("where the gentlest blur did not",
+            englishFlowIdle(0, 10_800, stops, ENGLISH_FLOW_SIGMA_MS, stepping) > ENGLISH_FLOW_IDLE_TARGET)
+        assertTrue("and its raw stop and go idles most of the time",
+            englishFlowIdle(0, 10_800, stops, .5f, stepping) > .4f)
+    }
+
+    @Test
+    fun `a real pause is not counted as the ink standing still`() {
+        val stops = longArrayOf(0, 2_000, 4_000, 6_000)
+        val held = { at: Long -> if (at < 2_000) at / 1000f else if (at < 4_000) 2f else 2f + (at - 4_000) / 1000f }
+        assertEquals(0f, englishFlowIdle(0, 6_000, stops, ENGLISH_FLOW_SIGMA_MS, held), .001f)
+    }
 }
