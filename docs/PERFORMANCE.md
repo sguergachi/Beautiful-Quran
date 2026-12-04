@@ -891,6 +891,29 @@ user journeys on stable hardware. Reader interaction journeys (long-ayah
 recitation, mushaf page turn, distant dial jump, cold search) live there too
 and must pick Scroll vs Mushaf explicitly. See [Profiling](PROFILING.md).
 
+### 10. The developer frame-rate overlay
+
+Settings → Developer → **Frame rate overlay** (developer mode only) draws two
+lines in the top corner of every screen: `118 fps · mode 120 Hz` and
+`worst 9.3 ms · late 2`. It listens to the platform's per-frame metrics for
+the window (`Window.OnFrameMetricsAvailableListener`, on its own thread), so
+the figure is frames the app **presented** in the last second, not a timer's
+guess: a display holding the app at 60 Hz reads 60. `mode` is the display
+mode's rate, which an adaptive panel may run below; a frame counts as late
+when it took longer than the shortest vsync spacing seen in the window (the
+rate actually being shown), so a 60 Hz tier is not called late against 120. The listener is passive, it
+never requests a frame, so a still screen reads near 0 (the overlay's own
+text, redrawn twice a second, shows as a couple of fps). The maths is
+`domain/FrameRateMeter.kt`; the overlay is `ui/dev/FpsOverlay.kt`. Use it
+before and after any change claimed to improve smoothness.
+
+Beside it, **120 Hz ink** (same section, default on) governs the scrolling
+reader's refresh-rate vote while the voice is followed: on asks for the
+panel's top rate (`FrameRateCategory.High`), off asks explicitly for the
+normal rate. Off is a vote, not an absence: with no vote an adaptive panel may
+hold 120 Hz anyway, which made the A/B show nothing. Outside developer mode
+the high vote is always cast.
+
 ## Deliberate trade-offs
 
 - **The 33 ms poll** instead of frame-callback syncing: audio position is

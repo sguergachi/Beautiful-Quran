@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -25,11 +27,16 @@ internal class HighlightTimeline {
     val sample = mutableStateOf<HighlightSyncState?>(null)
     private val frameNanos = mutableLongStateOf(0L)
 
+    /** True while the clock is ticking every frame (the voice is being followed). */
+    var advancing by mutableStateOf(false)
+        private set
+
     private val projected = derivedStateOf { sample.value?.let { HighlightSync.frame(it, frameNanos.longValue) } }
     fun frame(): HighlightFrame? = projected.value
 
     fun update(state: HighlightSyncState?) {
         sample.value = state
+        advancing = state?.sample?.advances == true
         frameNanos.longValue = state?.sample?.sampledAtNanos ?: 0L
     }
 

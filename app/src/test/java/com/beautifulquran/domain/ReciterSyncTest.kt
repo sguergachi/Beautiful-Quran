@@ -6,6 +6,11 @@ import org.junit.Test
 
 class ReciterSyncTest {
     @Test
+    fun `Hani Ar-Rifai highlight runs 100 ms ahead`() {
+        assertEquals(100L, ReciterSync.highlightAdvanceMs(7))
+    }
+
+    @Test
     fun `Yasser highlight runs 200 ms ahead`() {
         assertEquals(200L, ReciterSync.highlightAdvanceMs(9))
     }
@@ -47,7 +52,7 @@ class ReciterSyncTest {
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 7, 14, 16, 17, 18, 19, 26)) {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 26)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

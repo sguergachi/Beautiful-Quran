@@ -426,6 +426,36 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
+        label = "Frame rate overlay",
+        checked = settings.fpsOverlayEnabled,
+        onChange = { enabled -> viewModel.settings.update { it.copy(fpsOverlayEnabled = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Frames per second the app presents, the panel's rate, and frames that missed it, in the top corner.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "120 Hz ink",
+        checked = settings.highFrameRateInk,
+        onChange = { enabled -> viewModel.settings.update { it.copy(highFrameRateInk = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On asks the panel for its top rate while the scrolling reader follows the voice. Off asks for the normal rate, so the overlay shows the difference.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "Smooth ink clock",
+        checked = settings.smoothInkClock,
+        onChange = { enabled -> viewModel.settings.update { it.copy(smoothInkClock = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On absorbs small audio-clock corrections by running the ink a little fast or slow. Off snaps to every poll, which can hold then jump.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
         label = "Contextual feature guides",
         checked = settings.educationGuidesEnabled,
         onChange = { enabled ->

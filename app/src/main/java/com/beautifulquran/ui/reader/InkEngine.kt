@@ -101,7 +101,7 @@ object InkEngine {
          *  Matched to [inkFadeMs] so every reading mode moves at the same pace. */
         val recessMs: Int = CHROME_RECEDE_MS,
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
-        val minSweepMs: Int = 140,
+        val minSweepMs: Int = 260,
         val maxSweepMs: Int = 8_000,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
@@ -158,13 +158,13 @@ object InkEngine {
         val tarjiGlowGain: Float = 8.6696f,
         /** Width of the ink feather relative to the word (see
          *  ui/theme/Fade.kt: the wash reads as a whole-word breath). */
-        val washFeather: Float = 1.6f,
+        val washFeather: Float = 1.8f,
         /** Control points of the sweep easing: a steady glide, softened only
          *  at the very ends so it never snaps into or out of motion. */
-        val sweepEaseX1: Float = 0.3f,
-        val sweepEaseY1: Float = 0.24f,
-        val sweepEaseX2: Float = 0.7f,
-        val sweepEaseY2: Float = 0.78f,
+        val sweepEaseX1: Float = 0.55f,
+        val sweepEaseY1: Float = 0.0f,
+        val sweepEaseX2: Float = 0.75f,
+        val sweepEaseY2: Float = 0.90f,
         /** Letter-level tajweed pacing of the active word's sweep — the ink
          *  dwells on held letters (madd, ghunnah) instead of sweeping at a
          *  constant rate. On by default; still auditionable via the Ink Lab.
@@ -398,6 +398,14 @@ object InkEngine {
      */
     var focusEngineEnabled: Boolean by mutableStateOf(true)
 
+    /**
+     * The curve every fade-out uses: the glint's dissolve, the repeat tint's
+     * release and the wet ink drying. It is the wash's easing as it shipped
+     * before the wash got a real ease-in; run through that ease-in a fade-out
+     * would hold near full strength and then drop in the middle.
+     */
+    val releaseEasing = CubicBezierEasing(0.3f, 0.24f, 0.7f, 0.78f)
+
     /** [Tuning.sweepEaseX1]..[Tuning.sweepEaseY2] as a Compose easing. */
     val sweepEasing: CubicBezierEasing
         get() = tuning.let {
@@ -600,6 +608,20 @@ object InkEngine {
         /** Lead-in progress of the short word at [u] (0..1 across the borrowed tail). */
         fun at(u: Float): Float = sweepEasing.transform(u.coerceIn(0f, 1f) * share)
     }
+
+    /**
+     * A short word's gloss (the English under it) keeps fading this long after
+     * its Arabic wash has finished, so it does not fill in and stop in a blink.
+     * "Short" is anything no longer than [GLOSS_SHORT_WORD_MS].
+     */
+    const val GLOSS_TAIL_MS = 100
+
+    /** The voiced length of ٱللَّهِ in 4:140 (Fares Abbad, 720 ms): the longest word that counts as short. */
+    const val GLOSS_SHORT_WORD_MS = 720L
+
+    /** Extra wall milliseconds of gloss fade for a word of [wordDurationMs] media milliseconds, or 0. */
+    fun glossTailMs(wordDurationMs: Long?): Int =
+        if (wordDurationMs != null && wordDurationMs in 1L..GLOSS_SHORT_WORD_MS) GLOSS_TAIL_MS else 0
 
     /** The active word gives up at most this share of its own sweep. */
     const val MAX_LEAD_SHARE = 0.35f
