@@ -17,6 +17,8 @@ internal data class EnglishWashPlan(
     val sourceOverlapFallbacks: Int = 0,
     val readingFlow: EnglishReadingFlow? = null,
     val readingFlowFallback: String? = null,
+    /** The leaf's flow blur for this plan, chosen once when it is built ([englishFlowSigma]). */
+    val flowSigmaMs: Float = ENGLISH_FLOW_SIGMA_MS,
 )
 
 /** Exposure endpoints of one whole printed word, on the same clock as its soft edge. */
@@ -143,6 +145,23 @@ private fun englishSpokenUnion(segments: List<Segment>, start: Long, end: Long):
 }
 
 /** The same normalized edge used by drawing, without a page-local clock. */
+/**
+ * [plan] with its conductor's blur chosen: the narrowest that lets its own edge
+ * flow, scored between the voice's start, the plan's end and each real pause.
+ * Runs once where the plan is built, never per frame.
+ */
+internal fun englishConductedPlan(
+    plan: EnglishWashPlan,
+    voiceStartMs: Long,
+    silence: List<AudibleSilence>,
+): EnglishWashPlan {
+    if (plan.spans.isEmpty() || plan.spans.any { plan.windows[it.position] == null }) return plan
+    val start = maxOf(voiceStartMs, plan.windows.values.minOf { it.startMs })
+    val end = plan.windows.values.maxOf { it.endMs }
+    val stops = englishFlowStops(start, end, silence)
+    return plan.copy(flowSigmaMs = englishFlowSigma(start, end, stops) { englishWashThrough(plan, it) ?: 1f })
+}
+
 internal fun englishWashThrough(plan: EnglishWashPlan, positionMs: Long): Float? {
     for (span in plan.spans) {
         val window = plan.windows[span.position] ?: return null

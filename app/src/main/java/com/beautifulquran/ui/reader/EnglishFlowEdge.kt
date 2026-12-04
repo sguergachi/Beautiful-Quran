@@ -128,6 +128,22 @@ internal fun englishFlowSigma(
     endMs: Long,
     stops: LongArray,
     edgeAt: (Long) -> Float,
-): Float = ENGLISH_FLOW_SIGMAS.firstOrNull {
-    englishFlowIdle(startMs, endMs, stops, it, edgeAt) <= ENGLISH_FLOW_IDLE_TARGET
-} ?: ENGLISH_FLOW_SIGMAS.last()
+): Float {
+    // Sample the plan's edge once on a 20 ms grid (padded by the widest kernel)
+    // and score every width on those samples: a few thousand edge reads rather
+    // than ~70k, so choosing costs well under a millisecond.
+    val step = 20L
+    val count = ((endMs - startMs) / step).toInt() + 1
+    if (count < 40) return ENGLISH_FLOW_SIGMA_MS
+    val pad = (2 * ENGLISH_FLOW_SIGMAS.last() / step).toInt() + 2
+    val samples = FloatArray(count + 2 * pad) { edgeAt(startMs + (it - pad) * step) }
+    val sampled = { at: Long ->
+        val x = (at - startMs).toFloat() / step + pad
+        val i = x.toInt().coerceIn(0, samples.size - 2)
+        val f = (x - i).coerceIn(0f, 1f)
+        samples[i] + (samples[i + 1] - samples[i]) * f
+    }
+    return ENGLISH_FLOW_SIGMAS.firstOrNull {
+        englishFlowIdle(startMs, endMs, stops, it, sampled) <= ENGLISH_FLOW_IDLE_TARGET
+    } ?: ENGLISH_FLOW_SIGMAS.last()
+}

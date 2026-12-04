@@ -648,8 +648,8 @@ internal fun rememberEnglishWashWindows(
                         words.getOrNull(index - 1)?.arabic)
                 }
             }
-            mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence, tempo,
-                tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs) }
+            mapOf(key to (alignment?.let { englishConductedPlan(englishPresentationPlan(it, segments, voiceStart, silence,
+                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs), voiceStart, silence) }
                 ?: EnglishWashPlan(emptyList(), englishWashWindows(positions, segments))))
         }.orEmpty()
     }
@@ -1581,6 +1581,7 @@ private fun EnglishProseBlock(
                                 clock = clock.value,
                                 windows = washWindows[verse.surahId to verse.ayah]?.windows.orEmpty(),
                                 steadyReading = washWindows[verse.surahId to verse.ayah]?.readingFlow != null,
+                                flowSigmaMs = washWindows[verse.surahId to verse.ayah]?.flowSigmaMs ?: ENGLISH_FLOW_SIGMA_MS,
                                 presentationSpans = presentationSpans[verse.range],
                                 wordFinishes = wordFinishes,
                                 wordLeads = wordLeads,
@@ -1675,6 +1676,7 @@ private fun englishVerseBlooms(
     clock: EnglishWashClock?,
     windows: Map<Int, EnglishWashWindow>,
     steadyReading: Boolean,
+    flowSigmaMs: Float,
     presentationSpans: List<EnglishInkSpan>?,
     wordFinishes: Map<Int, Long>,
     wordLeads: Map<Int, EnglishWordLead>,
@@ -1746,7 +1748,7 @@ private fun englishVerseBlooms(
                 }
                 edge
             }
-            washEdge = englishFlowEdge(positionMs, stops, washEntry.flowSigma(edgeAt), edgeAt)
+            washEdge = englishFlowEdge(positionMs, stops, flowSigmaMs, edgeAt)
         }
         performing?.let { washEntry.onFrame(it.playbackActivation, it.reciterId, washEdge) }
         // The material uses character progress within printed words. A phrase-

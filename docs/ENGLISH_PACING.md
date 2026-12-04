@@ -329,6 +329,13 @@ word midpoints move at most 130 ms. The cost is timing: fallback midpoints
 move a median 70 ms per verse (p90 180 ms, worst single word 530 ms on a
 550 ms verse); steady verses 10 ms (worst 160 ms).
 
+The choice is made once, where the plan is built (`englishConductedPlan`),
+never in the draw pass: it samples the plan's edge on a 20 ms grid and scores
+each width on those samples (~1.7k edge reads for a 31 s verse). The first
+version scored by re-reading the edge through every span (~70k reads, 11 ms on
+a warm desktop JIT, far more on a phone running it cold) inside the frame that
+started each verse, and froze the reader.
+
 ## Fences
 
 Each of these was tried and measured, and each is load-bearing:
