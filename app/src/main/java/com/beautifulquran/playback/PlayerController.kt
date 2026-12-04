@@ -3,6 +3,7 @@ package com.beautifulquran.playback
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.beautifulquran.DevProfiling
 import androidx.media3.common.C
@@ -129,6 +130,7 @@ class PlayerController(private val context: Context) {
     private var repeatEndPositionMs: Long? = null
     private var endedLoopHandledIndex: Int? = null
     private var repeatBoundaryJob: Job? = null
+    private val repeatBackGrace = RepeatBackGrace()
 
     /**
      * When the loaded playlist opens with a basmalah lead-in item, ayah N sits
@@ -214,6 +216,7 @@ class PlayerController(private val context: Context) {
                     // Service went away (e.g. task removed while paused).
                     // Drop the stale handle so the next command reconnects.
                     this@PlayerController.controller = null
+                    repeatBackGrace.clear()
                     basmalahLeadIn = false
                     voiceEnergy.release()
                     _state.value = PlayerUiState(
@@ -236,6 +239,8 @@ class PlayerController(private val context: Context) {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             val wasEmpty = timelineEmpty
             timelineEmpty = timeline.isEmpty
+            // Another controller replaced the queue: the loop it wrapped is gone.
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) repeatBackGrace.clear()
             if (!filledEmptyPlaylist(wasEmpty, timeline.isEmpty, reason)) return
             val positionMs = controller?.currentPosition ?: 0L
             _state.value = _state.value.copy(
@@ -249,6 +254,27 @@ class PlayerController(private val context: Context) {
             reason: Int,
         ) {
             val itemChanged = oldPosition.mediaItemIndex != newPosition.mediaItemIndex
+            if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                repeatBackGrace.clear()
+                if (repeatRange == null &&
+                    controller?.repeatMode in listOf(Player.REPEAT_MODE_ONE, Player.REPEAT_MODE_ALL) &&
+                    newPosition.mediaItemIndex <= oldPosition.mediaItemIndex
+                ) {
+                    val last = oldPosition.mediaItem?.mediaId?.let(::parseMediaId)
+                    val first = newPosition.mediaItem?.mediaId?.let(::parseMediaId)
+                    if (last != null && first != null) {
+                        repeatBackGrace.record(last.ayah, first.ayah, SystemClock.elapsedRealtime())
+                    }
+                }
+            } else if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+            ) {
+                val ayah = newPosition.mediaItem?.mediaId?.let(::parseMediaId)?.ayah
+                if (ayah == null) repeatBackGrace.clear()
+                else repeatBackGrace.afterSeek(ayah, SystemClock.elapsedRealtime())
+            } else {
+                repeatBackGrace.clear()
+            }
             _state.value = _state.value.copy(
                 positionIntentId = _state.value.positionIntentId +
                     if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) 1L else 0L,
@@ -351,6 +377,7 @@ class PlayerController(private val context: Context) {
         if (endedLoopHandledIndex == idx) return false
         endedLoopHandledIndex = idx
         beginPositionIntent()
+        recordRepeatWrap(player, idx, idx)
         player.seekTo(idx, openingPositionMs)
         player.play()
         return true
@@ -374,6 +401,7 @@ class PlayerController(private val context: Context) {
                 endedLoopHandledIndex = idx
             }
             beginPositionIntent()
+            recordRepeatWrap(player, lastIdx, firstIdx)
             player.seekTo(firstIdx, openingPositionMs)
             player.play()
             return true
@@ -383,6 +411,7 @@ class PlayerController(private val context: Context) {
 
     /** Repeats ayahs [startAyah]..[endAyah] (inclusive) of the loaded surah. */
     fun setRepeatRange(startAyah: Int, endAyah: Int, endPositionMs: Long? = null) {
+        repeatBackGrace.clear()
         repeatRange = startAyah..endAyah
         repeatEndPositionMs = endPositionMs
         _state.value = _state.value.copy(repeatRange = repeatRange, repeatMode = Player.REPEAT_MODE_OFF)
@@ -403,6 +432,7 @@ class PlayerController(private val context: Context) {
 
     /** Clears the range, its custom end position, and the boundary monitor. */
     private fun resetRepeatState() {
+        repeatBackGrace.clear()
         repeatRange = null
         repeatEndPositionMs = null
         repeatBoundaryJob?.cancel()
@@ -479,13 +509,17 @@ class PlayerController(private val context: Context) {
         positionIntent: Boolean = false,
         block: suspend (MediaController) -> Unit,
     ) {
-        if (positionIntent) beginPositionIntent()
+        if (positionIntent) {
+            repeatBackGrace.clear()
+            beginPositionIntent()
+        }
         scope.launch {
             commands.runIfCurrent(epoch) {
                 val c = ensureController()
                 // Re-check after connect: stop/playSurah may have invalidated
                 // while we were awaiting the MediaController.
                 if (!commands.isCurrent(epoch)) return@runIfCurrent
+                if (positionIntent) repeatBackGrace.clear()
                 block(c)
             }
         }
@@ -548,9 +582,22 @@ class PlayerController(private val context: Context) {
 
     fun next() = withController(positionIntent = true) { it.seekToNextMediaItem() }
 
-    fun previous() = withController(positionIntent = true) { it.seekToPreviousMediaItem() }
+    fun previous() {
+        val target = liveNowPlaying?.let { consumeRepeatBackAyah(it.ayah) }
+        withController(positionIntent = true) { c ->
+            if (target != null) c.seekTo(playlistIndex(target), openingPositionMs)
+            else c.seekToPreviousMediaItem()
+        }
+    }
 
-    fun setRepeatMode(mode: Int) = withController { it.repeatMode = mode }
+    /** Returns the loop end once, only just after playback actually wrapped. */
+    fun consumeRepeatBackAyah(currentAyah: Int): Int? =
+        repeatBackGrace.take(currentAyah, SystemClock.elapsedRealtime())
+
+    fun setRepeatMode(mode: Int) = withController {
+        repeatBackGrace.clear()
+        it.repeatMode = mode
+    }
 
     fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
 
@@ -584,6 +631,12 @@ class PlayerController(private val context: Context) {
     private fun playlistIndex(ayah: Int): Int =
         if (basmalahLeadIn) ayah else ayah - 1
 
+    private fun recordRepeatWrap(player: Player, lastIndex: Int, firstIndex: Int) {
+        val last = parseMediaId(player.getMediaItemAt(lastIndex).mediaId) ?: return
+        val first = parseMediaId(player.getMediaItemAt(firstIndex).mediaId) ?: return
+        repeatBackGrace.record(last.ayah, first.ayah, SystemClock.elapsedRealtime(), ownSeek = true)
+    }
+
     private fun startRepeatBoundaryMonitor() {
         if (repeatBoundaryJob?.isActive == true) return
         repeatBoundaryJob = scope.launch {
@@ -605,6 +658,7 @@ class PlayerController(private val context: Context) {
 
                 if (idx > lastIdx) {
                     beginPositionIntent()
+                    recordRepeatWrap(c, lastIdx, firstIdx)
                     c.seekTo(firstIdx, openingPositionMs)
                     c.play()
                     syncFromController(c, forcePlaying = true)
@@ -615,6 +669,7 @@ class PlayerController(private val context: Context) {
                 if (idx == lastIdx && c.currentPosition >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
+                    recordRepeatWrap(c, lastIdx, firstIdx)
                     c.seekTo(firstIdx, openingPositionMs)
                     c.play()
                     syncFromController(c, forcePlaying = true)
