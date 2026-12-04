@@ -48,11 +48,14 @@ internal fun reciterQuickPicks(
 )
 
 /**
- * The tallest the picker may grow: the open bar (picker plus its own body)
- * reaches at most half the screen, never full height. Its list scrolls past that.
+ * The tallest the picker may grow: the open bar (picker plus the [barBody]
+ * it rises from) reaches at most half the screen, never full height. Its list
+ * scrolls past that.
  */
-internal fun reciterPickerMaxHeight(screenHeightDp: Int): Dp =
-    ((screenHeightDp / 2f).dp - ChapterPlaybackBodyHeight).coerceAtLeast(ReciterPickerMinHeight)
+internal fun reciterPickerMaxHeight(
+    screenHeightDp: Int,
+    barBody: Dp = ChapterPlaybackBodyHeight,
+): Dp = ((screenHeightDp / 2f).dp - barBody).coerceAtLeast(ReciterPickerMinHeight)
 
 /**
  * Whether the bar's favourite-reciter picker is raised, hoisted so the screen

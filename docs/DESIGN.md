@@ -900,8 +900,13 @@ closes on release (the button is back to the name and up arrow at once) and the
 close slide carries it from where the finger left it fully behind the bar, with
 one haptic tick at the line. Anything less springs back with a small
 overshoot.
-Mushaf keeps the quiet button leading to reciter settings, placed below the
-transport so Play stays close to the leaf's hairline.
+Mushaf's reciter name, below the transport so Play stays close to the leaf's
+hairline, raises the same picker: it rises from the transport's top edge over
+the dial and the leaf's foot (an overlay clipped at that edge, so it retracts
+behind the transport), capped so picker plus transport stay within half the
+screen. The leaf is never re-set for it: the English book's pagination depends
+on the Mushaf's fixed bands. While reciting the name is faded and untouchable
+as before, so the picker opens only at rest.
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the
 bar grows only by the panel's measured height, and the reading column clears

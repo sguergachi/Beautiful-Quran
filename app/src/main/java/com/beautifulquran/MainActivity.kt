@@ -739,6 +739,7 @@ private fun PaperStackApp(
         reciterQuickPicks(reciterCatalog, settings.favoriteReciterIds, settings.reciterId)
             .takeIf { reciterCatalog.isNotEmpty() }
     }
+    if (pinnedPlayback.reciterPicks != reciterPicks) pinnedPlayback.reciterPicks = reciterPicks
     // Booleans, not the live page: the bar must not recompose on every
     // frame of the turn. It only changes when it appears, or when the
     // cover pill and close take their place. The scrolling bar has no
@@ -1593,18 +1594,19 @@ private fun PaperStackApp(
             )
         }
 
+        SideEffect {
+            pinnedPlayback.onSelectReciter = settingsViewModel::selectReciter
+            // The same Reciters leaf main Settings' "Show all" turns to.
+            pinnedPlayback.onViewAllReciters = {
+                settingsDetail = SettingsDetail.RECITERS
+                animateTo(settingsLayer + 1)
+            }
+        }
         if (playbackPinned) {
             PinnedChapterPlayback(
                 host = pinnedPlayback,
                 onCover = playbackOnCover,
                 onHeight = { pinnedPlaybackHeight = it },
-                reciterPicks = reciterPicks,
-                onSelectReciter = settingsViewModel::selectReciter,
-                // The same Reciters leaf main Settings' "Show all" turns to.
-                onViewAllReciters = {
-                    settingsDetail = SettingsDetail.RECITERS
-                    animateTo(settingsLayer + 1)
-                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(pinnedChapterBarZIndex(pinnedPlayback.coverSession))

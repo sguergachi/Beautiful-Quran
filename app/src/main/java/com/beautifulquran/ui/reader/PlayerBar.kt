@@ -182,56 +182,23 @@ fun PlayerBar(
     pickerState: ReciterPickerState = remember { ReciterPickerState() },
 ) {
     val compact = LocalConfiguration.current.screenWidthDp < 340
-    var pickerOpen by pickerState::open
-    val pickerAvailable = reciterPicks != null && enabled && state.error == null && !inkLabOpen
-    // The band the button lives in is taken (an error, the Ink Lab) or the
-    // bar stopped taking taps: fold the picker away rather than hide it open.
-    LaunchedEffect(pickerAvailable) { if (!pickerAvailable) pickerOpen = false }
-    val pickerShown = pickerOpen && pickerAvailable
-    BackHandler(enabled = pickerShown) { pickerOpen = false }
-    val scope = rememberCoroutineScope()
+    val pickerShown = rememberReciterPickerShown(
+        state = pickerState,
+        available = reciterPicks != null && enabled && state.error == null && !inkLabOpen,
+    )
     Column(
         Modifier
             .fillMaxWidth()
             .onGloballyPositioned { pickerState.topInWindow = it.boundsInWindow().top },
     ) {
-        AnimatedVisibility(
-            visible = pickerShown,
-            // Solid paper throughout, never a transparency fade: the panel
-            // rises out from behind the bar's body and retracts back behind it.
-            enter = expandVertically(
-                animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
-                expandFrom = Alignment.Bottom,
-            ) + slideInVertically(
-                animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
-            ) { it },
-            exit = shrinkVertically(
-                animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
-                shrinkTowards = Alignment.Bottom,
-            ) + slideOutVertically(
-                animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
-            ) { it },
-        ) {
-            if (reciterPicks != null) {
-                ReciterQuickPicker(
-                    picks = reciterPicks,
-                    maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp),
-                    onSelect = { reciter ->
-                        onSelectReciter(reciter)
-                        // Let the nuqta move to the new voice before the list folds.
-                        scope.launch {
-                            delay(ReciterPickerSettleMs)
-                            pickerOpen = false
-                        }
-                    },
-                    onViewAll = {
-                        pickerOpen = false
-                        onViewAllReciters()
-                    },
-                    onPulledClosed = { pickerOpen = false },
-                )
-            }
-        }
+        ReciterPickerRise(
+            state = pickerState,
+            shown = pickerShown,
+            picks = reciterPicks,
+            maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp),
+            onSelectReciter = onSelectReciter,
+            onViewAllReciters = onViewAllReciters,
+        )
         Surface(color = MaterialTheme.colorScheme.background, modifier = bodyModifier) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -256,7 +223,7 @@ fun PlayerBar(
                             onDismissNotice = onDismissError,
                             noticeDismissAtStart = edgePad > 0.dp,
                             onClick = if (reciterPicks != null) {
-                                { pickerOpen = !pickerOpen }
+                                { pickerState.open = !pickerState.open }
                             } else {
                                 onReciterClick
                             },
@@ -815,5 +782,73 @@ private const val CloseLabel = "Close"
 private fun swapEase(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
     return x * x * (3f - 2f * x)
+}
+
+/**
+ * Whether the reciter picker is showing: [state] asks for it and the bar can
+ * take it ([available]: its band is not an error or the Ink Lab, and the bar
+ * takes taps). When it can't, the picker folds rather than waiting hidden
+ * open. Back folds it too.
+ */
+@Composable
+internal fun rememberReciterPickerShown(state: ReciterPickerState, available: Boolean): Boolean {
+    LaunchedEffect(available) { if (!available) state.open = false }
+    val shown = state.open && available
+    BackHandler(enabled = shown) { state.open = false }
+    return shown
+}
+
+/**
+ * The favourite-reciter panel rising out of a player bar: solid paper that
+ * slides up from behind the bar and back down behind it (never a fade). The
+ * caller draws its bar after this, so the panel retracts underneath it.
+ */
+@Composable
+internal fun ReciterPickerRise(
+    state: ReciterPickerState,
+    shown: Boolean,
+    picks: ReciterQuickPicks?,
+    maxHeight: Dp,
+    onSelectReciter: (Reciter) -> Unit,
+    onViewAllReciters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier,
+        enter = expandVertically(
+            animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+            expandFrom = Alignment.Bottom,
+        ) + slideInVertically(
+            animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+        ) { it },
+        exit = shrinkVertically(
+            animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
+            shrinkTowards = Alignment.Bottom,
+        ) + slideOutVertically(
+            animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
+        ) { it },
+    ) {
+        if (picks != null) {
+            ReciterQuickPicker(
+                picks = picks,
+                maxHeight = maxHeight,
+                onSelect = { reciter ->
+                    onSelectReciter(reciter)
+                    // Let the nuqta move to the new voice before the list folds.
+                    scope.launch {
+                        delay(ReciterPickerSettleMs)
+                        state.open = false
+                    }
+                },
+                onViewAll = {
+                    state.open = false
+                    onViewAllReciters()
+                },
+                onPulledClosed = { state.open = false },
+            )
+        }
+    }
 }
 

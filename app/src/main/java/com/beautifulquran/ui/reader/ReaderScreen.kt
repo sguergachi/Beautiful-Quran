@@ -2905,6 +2905,10 @@ fun ReaderScreen(
                         enabled = !contextualGuideOpen,
                         onOpenChapters = onBack,
                         onOpenSettings = onOpenSettings,
+                        reciterPicker = playbackHost?.reciterPicker,
+                        reciterPicks = playbackHost?.reciterPicks,
+                        onSelectReciter = { playbackHost?.onSelectReciter?.invoke(it) },
+                        onViewAllReciters = { playbackHost?.onViewAllReciters?.invoke() },
                         // The leaf on screen is the request. Pressing play on a
                         // page recites that page, from the first word standing
                         // on it — including when the page belongs to a chapter

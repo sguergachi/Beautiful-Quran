@@ -58,8 +58,16 @@ class PinnedPlaybackHost {
     var onDismissError: () -> Unit = {}
     var inkLabAvailable by mutableStateOf(false)
     var inkLabOpen by mutableStateOf(false)
-    /** The raised reciter picker; the screen root folds it on an outside touch. */
+    /**
+     * The raised reciter picker, shared by the pinned bar and the Mushaf's
+     * transport (only one is up at a time); the screen root folds it on an
+     * outside touch.
+     */
     val reciterPicker = ReciterPickerState()
+    /** Favourites the reciter button raises; null until the catalog loads. */
+    var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
+    var onSelectReciter: (Reciter) -> Unit = {}
+    var onViewAllReciters: () -> Unit = {}
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -99,9 +107,6 @@ internal fun PinnedChapterPlayback(
     onCover: Boolean,
     onHeight: (Dp) -> Unit,
     modifier: Modifier = Modifier,
-    reciterPicks: ReciterQuickPicks? = null,
-    onSelectReciter: (Reciter) -> Unit = {},
-    onViewAllReciters: () -> Unit = {},
 ) {
     val state = host.player ?: return
     val density = LocalDensity.current
@@ -146,10 +151,10 @@ internal fun PinnedChapterPlayback(
             inkLabOpen = host.inkLabOpen,
             onInkLabClick = { host.inkLabOpen = !host.inkLabOpen },
             includeNavigationPadding = true,
-            reciterPicks = reciterPicks,
+            reciterPicks = host.reciterPicks,
             pickerState = host.reciterPicker,
-            onSelectReciter = onSelectReciter,
-            onViewAllReciters = onViewAllReciters,
+            onSelectReciter = host.onSelectReciter,
+            onViewAllReciters = host.onViewAllReciters,
             // The reader clears the bar's body only: the raised reciter
             // picker lies over the verses rather than reflowing them.
             bodyModifier = Modifier.onGloballyPositioned { coords ->
