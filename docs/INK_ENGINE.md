@@ -360,7 +360,7 @@ If the answer to any of these is no, reduce the scope.
 to the proposed shape: the review found that the four-state derivation is the
 easy part — the highlight's *feel* lives in the motion policy (520 ms
 tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
-1.6× feather). `InkEngine` owns that policy as data, while one per-word
+1.8× feather). `InkEngine` owns that policy as data, while one per-word
 `InkMotion` owns its Compose runtime:
 
 - **Pure word policy** (JVM-tested in `InkEngineTest`):
@@ -369,7 +369,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   `word(...) → InkEngine.Word(state, repeat)`, and
   `sweepMs(activeWord, speed)`, which clamps the karaoke hold into
   `minSweepFloorMs()..maxSweepMs` — short holds scale **up** so a tiny word
-  still shows a wash (`minSweepMs + highlightLeadMs`), which is why the wash
+  still shows a wash (`minSweepMs + highlightLeadMs`; `minSweepMs` ships at
+  260 ms, since a 140 ms floor filled a short word's gloss in too quickly), which is why the wash
   can outlive `Active` (see the sweep lifecycle below). The highlight lead
   already starts word ink early; that early budget lengthens short and wasl
   washes instead of leaving idle full ink before the voice.

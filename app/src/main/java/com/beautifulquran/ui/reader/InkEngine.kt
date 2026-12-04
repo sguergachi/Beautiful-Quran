@@ -101,7 +101,7 @@ object InkEngine {
          *  Matched to [inkFadeMs] so every reading mode moves at the same pace. */
         val recessMs: Int = CHROME_RECEDE_MS,
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
-        val minSweepMs: Int = 140,
+        val minSweepMs: Int = 260,
         val maxSweepMs: Int = 8_000,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
@@ -158,7 +158,7 @@ object InkEngine {
         val tarjiGlowGain: Float = 8.6696f,
         /** Width of the ink feather relative to the word (see
          *  ui/theme/Fade.kt: the wash reads as a whole-word breath). */
-        val washFeather: Float = 1.6f,
+        val washFeather: Float = 1.8f,
         /** Control points of the sweep easing: a steady glide, softened only
          *  at the very ends so it never snaps into or out of motion. */
         val sweepEaseX1: Float = 0.3f,

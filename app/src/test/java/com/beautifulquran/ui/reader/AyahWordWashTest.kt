@@ -86,7 +86,7 @@ class AyahWordWashTest {
         val min = requireNotNull(InkEngine.connection(ayah.words[9].arabic, ayah.words[10].arabic))
         assertEquals(0.25f, min.prefixFraction, 0f)
         val feather = InkEngine.tuning.washFeather
-        assertEquals(0.23076923f, activeWashRevealStart(true, min, 0.8f, feather, 0f), 0f)
+        assertEquals(0.21428572f, activeWashRevealStart(true, min, 0.8f, feather, 0f), 0f)
         assertEquals(0.28446805f, activeWashRevealStart(true, min, 0.8f, InkEngine.pacedFeather(), 0f), 0f)
         // Not carried (a seek), or no connection: only a short-word lead's reach.
         assertEquals(0.21f, activeWashRevealStart(false, min, 0.8f, feather, 0.21f), 0f)
@@ -130,17 +130,17 @@ class AyahWordWashTest {
     fun `wasl bloom on the next word rides the outgoing window`() {
         val p = prefixes(activeIndex = 9, outgoingConn = true).only(10)
         assertSame(outgoing, p.windowProgress)
-        assertEquals(0.28846154f, p.endProgress, 0f)
-        assertEquals(1.6f, p.feather, 0f)
+        assertEquals(0.26785713f, p.endProgress, 0f)
+        assertEquals(InkEngine.tuning.washFeather, p.feather, 0f)
         assertEquals(0.25f, p.letterEndProgress, 0f)
     }
 
     @Test
     fun `a carried wasl redraws its reached edge on the full window`() {
-        val p = prefixes(activeIndex = 10, carried = true, incoming = true, handoff = 0.8f, revealStart = 0.23076923f).only(10)
+        val p = prefixes(activeIndex = 10, carried = true, incoming = true, handoff = 0.8f, revealStart = 0.21428572f).only(10)
         assertSame(full, p.windowProgress)
-        assertEquals(0.23076923f, p.endProgress, 0f)
-        assertEquals(1.6f, p.feather, 0f)
+        assertEquals(0.21428572f, p.endProgress, 0f)
+        assertEquals(InkEngine.tuning.washFeather, p.feather, 0f)
         assertEquals(0.2f, p.letterEndProgress, 0f)
     }
 
