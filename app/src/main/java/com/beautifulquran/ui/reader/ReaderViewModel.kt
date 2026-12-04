@@ -131,11 +131,16 @@ private data class BasmalahInk(val calligraphy: Float, val prose: Float)
  * reading, the English lead. The reader and the Timings Lab both take it from
  * here so the Lab previews exactly the ink the page draws.
  */
-internal fun readerHighlightCalibration(reciterId: Int, readingMode: ReadingMode): HighlightCalibration =
+internal fun readerHighlightCalibration(
+    reciterId: Int,
+    readingMode: ReadingMode,
+    smoothCorrections: Boolean = true,
+): HighlightCalibration =
     HighlightCalibration(
         outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
         wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
             ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+        smoothCorrections = smoothCorrections,
     )
 
 /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
@@ -724,7 +729,10 @@ class ReaderViewModel(
             val prepared = preparedTimings[np.ayah] ?: emptyPreparedTimings
             val voiceMs = firstWordVoiceMs(np.ayah, np.reciterId, prepared.segments)
             updateVoicePosition(playback)
-            val calibration = readerHighlightCalibration(np.reciterId, settings.settings.value.readingMode)
+            val calibration = readerHighlightCalibration(
+                np.reciterId, settings.settings.value.readingMode,
+                settings.settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
+            )
             val timing = HighlightTimingContext(timingPublicationRevision, prepared, voiceMs)
             val observation = highlightSession.observe(playback, timing, calibration, DevProfiling.captureStart.get())
             DevProfiling.recordHighlight(playback, timing, calibration, observation)

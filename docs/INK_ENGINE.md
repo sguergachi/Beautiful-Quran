@@ -360,7 +360,7 @@ If the answer to any of these is no, reduce the scope.
 to the proposed shape: the review found that the four-state derivation is the
 easy part — the highlight's *feel* lives in the motion policy (520 ms
 tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
-1.6× feather). `InkEngine` owns that policy as data, while one per-word
+1.8× feather). `InkEngine` owns that policy as data, while one per-word
 `InkMotion` owns its Compose runtime:
 
 - **Pure word policy** (JVM-tested in `InkEngineTest`):
@@ -369,7 +369,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   `word(...) → InkEngine.Word(state, repeat)`, and
   `sweepMs(activeWord, speed)`, which clamps the karaoke hold into
   `minSweepFloorMs()..maxSweepMs` — short holds scale **up** so a tiny word
-  still shows a wash (`minSweepMs + highlightLeadMs`), which is why the wash
+  still shows a wash (`minSweepMs + highlightLeadMs`; `minSweepMs` ships at
+  260 ms, since a 140 ms floor filled a short word's gloss in too quickly), which is why the wash
   can outlive `Active` (see the sweep lifecycle below). The highlight lead
   already starts word ink early; that early budget lengthens short and wasl
   washes instead of leaving idle full ink before the voice.
@@ -655,6 +656,62 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   Unread covers (`UpcomingDim` / `InkReveal`) punch the glyph layer (`DstOut`)
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
+
+### Short words' gloss fades 100 ms longer
+
+A word no longer than ٱللَّهِ in 4:140 (720 ms of voice, Fares Abbad:
+`InkEngine.GLOSS_SHORT_WORD_MS`) keeps its gloss fading `GLOSS_TAIL_MS` (100 ms)
+past the end of its Arabic wash. `rememberMediaLetterSweep` stretches the wash
+window by that much and rescales the Arabic's own progress to finish at the
+original end (`arabicWashProgress`); `LetterSweep.glossProgress` rides the whole
+stretched window. Longer words are untouched, and English Scroll's verse clock
+bypasses it.
+
+> **Android only.** The smoother ink clock, the gentler ease-in, the longer
+> sweep floor and feather, and the short-word gloss tail are not on web yet
+> (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
+> asks for parity: port or decide before release.
+
+### The ease-in is gentle
+
+An unpaced word's wash runs on `InkEngine.sweepEasing`, a cubic Bézier. It used
+to open at (0.30, 0.24), a slope of 0.8: nearly linear, so a word like ٱللَّهِ
+went from dim to filled within a few frames and, with its glow riding the same
+progress, pulled the eye. It now ships at (0.55, 0.00, 0.75, 0.90), a true
+ease-in: the first 30% of the word's time inks about 10% of it (was 29%), half
+the time about 30% (was 51%), and the word still finishes on time, the middle
+running quicker (peak slope 1.7, was 1.1). The short-word lead
+(`ShortWordLead.reach`) is read off the same curve, so a short next word is led
+in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
+control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
+repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
+this one.
+
+### The gloss fades over the Arabic's whole fade
+
+The gloss and transliteration under a word ride the word's wash, but a short
+word's Arabic starts blooming earlier: over the previous word's tail (wasl bloom
+or short-word lead), after which its own wash resumes from the edge the bloom
+reached. The lines beneath now take the larger of the wash and that bloom
+(`secondaryInkProgress`), so they start fading with the Arabic's first letters,
+with no jump at handoff, and finish when it does.
+
+### Clock corrections are slewed, not snapped
+
+`HighlightSync.sample` re-reads the player every 33 ms. In steady playback the
+read lands within a millisecond of where the projection expected it; once in a
+while it is a hundred or two milliseconds off (an audio-clock hiccup, a late
+callback). Re-anchoring to that read made the ink hold and then pop: a +120 ms
+read froze about 14 display frames at 120 Hz and then moved 129 ms in one,
+where a normal frame is about 8. Past the opening settle, a read within 250 ms
+of the projection now keeps the projection continuous and changes only its
+speed (`HighlightSyncState.rate`, at most ±25%, closing the gap over about a
+quarter second for the usual small gap; a 200 ms gap takes about 0.8 s at the
+cap). A real seek never gets here: every Media3 position jump bumps `clockRevision`
+(`PlaybackPositionEvents.clockId`), which re-anchors hard. A bigger gap is a
+resume or a source jump and keeps the hard re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
+Settings → Developer → **Smooth ink clock** drives it for A/B listening.
+Pinned by `HighlightSyncTest` ("a one-poll audio clock glitch…").
 
 ### The sweep lifecycle
 

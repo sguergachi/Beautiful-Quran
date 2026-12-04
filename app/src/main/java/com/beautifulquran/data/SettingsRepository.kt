@@ -139,6 +139,10 @@ data class Settings(
     val annotationsEnabled: Boolean = true,
     /** Page-turn and cover-open sound effects; on for every reader until turned off. */
     val soundEffectsEnabled: Boolean = true,
+    /** Developer switch: top refresh-rate vote (true) or a normal-rate vote (false) while the Scroll reader follows the voice. */
+    val highFrameRateInk: Boolean = true,
+    /** Developer switch: slew small audio-clock corrections out of the ink clock instead of snapping to them. */
+    val smoothInkClock: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val ayahSelectorSide: AyahSelectorSide = AyahSelectorSide.LEFT,
     /** Last verse recited — shared by Continue Listening and the green ribbon. */
@@ -155,6 +159,8 @@ data class Settings(
     /** Developer-only gate for contextual feature lessons. Off until their
      * visual language is approved for readers. Enabling rearms every lesson. */
     val educationGuidesEnabled: Boolean = false,
+    /** Developer-only: draw the frame-rate readout over every screen. */
+    val fpsOverlayEnabled: Boolean = false,
     /** Developer-only: which ink-brush circle to paint around selected enums. */
     val brushCircleStyle: BrushCircleStyle = BrushCircleStyle.BASELINE,
 ) {
@@ -240,6 +246,8 @@ class SettingsRepository(context: Context) {
         showTranslation = prefs.getBoolean("showTranslation", false),
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
         soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
+        highFrameRateInk = prefs.getBoolean("highFrameRateInk", true),
+        smoothInkClock = prefs.getBoolean("smoothInkClock", true),
         themeMode = prefs.enum("themeMode", ThemeMode.SYSTEM),
         ayahSelectorSide = prefs.enum("ayahSelectorSide", AyahSelectorSide.LEFT),
         lastSurah = prefs.getInt("lastSurah", 0),
@@ -255,6 +263,7 @@ class SettingsRepository(context: Context) {
         ),
         scrollArabicFace = ScrollArabicFace.forCode(prefs.getInt("scrollArabicFace", ScrollArabicFace.HAFS.code)),
         educationGuidesEnabled = prefs.getBoolean("educationGuidesEnabled", false),
+        fpsOverlayEnabled = prefs.getBoolean("fpsOverlayEnabled", false),
         brushCircleStyle = prefs.enum("brushCircleStyle", BrushCircleStyle.BASELINE),
     )
 
@@ -386,6 +395,8 @@ class SettingsRepository(context: Context) {
             putBoolean("showTranslation", next.showTranslation)
             putBoolean("annotationsEnabled", next.annotationsEnabled)
             putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
+            putBoolean("highFrameRateInk", next.highFrameRateInk)
+            putBoolean("smoothInkClock", next.smoothInkClock)
             putInt("themeMode", next.themeMode.ordinal)
             putInt("ayahSelectorSide", next.ayahSelectorSide.ordinal)
             putInt("lastSurah", next.lastSurah)
@@ -395,6 +406,7 @@ class SettingsRepository(context: Context) {
             remove("timelessTypographyEnabled")
             putInt("scrollArabicFace", next.scrollArabicFace.code)
             putBoolean("educationGuidesEnabled", next.educationGuidesEnabled)
+            putBoolean("fpsOverlayEnabled", next.fpsOverlayEnabled)
             remove("inkLabEnabled")
             // Developer experiments that have been taken out: clear what
             // they left behind rather than carry it forever.

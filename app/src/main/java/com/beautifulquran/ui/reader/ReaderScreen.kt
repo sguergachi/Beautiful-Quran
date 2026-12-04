@@ -86,7 +86,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -2187,6 +2189,7 @@ fun ReaderScreen(
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
     Box(Modifier.fillMaxSize()) {
+    if (!mushafMode) InkFrameRateVote(high = settings.highFrameRateInk || !settings.developerModeEnabled)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -4081,4 +4084,34 @@ private fun AyahWheelDismissHost(
             Box(Modifier.matchParentSize().absorbPointerEvents { onDismiss() })
         }
     }
+}
+
+/**
+ * The high frame-rate vote that keeps the ink wash and glimmer at the panel's
+ * top rate while the voice is being followed in the scrolling reader.
+ *
+ * Their motion is drawn every frame from the frame clock, but with no vote the
+ * platform may hold a panel with an adaptive rate at its normal (60 Hz) tier
+ * when nothing is being touched, and a wash sampled sixty times a second reads
+ * as stutter next to one at 120. The vote is cast only while the clock
+ * advances (audio playing), so a paused or idle reader still lets the panel
+ * drop. The Mushaf keeps its own rule (it votes only while a leaf turns, see
+ * TurningFrameRate), so listening there is unchanged.
+ *
+ * Its own composable, and an empty node, so that reading
+ * [HighlightTimeline.advancing] (which flips on every play, pause and buffering
+ * stall) restarts only this scope and never the reader around it.
+ */
+@Composable
+private fun InkFrameRateVote(high: Boolean) {
+    val advancing = LocalHighlightTimeline.current.advancing
+    // [high] is only ever false from the developer "120 Hz ink" switch, which
+    // casts an explicit normal-rate vote: merely withdrawing the high vote
+    // leaves the platform free to hold 120 Hz anyway, so the A/B shows nothing.
+    val category = if (high) FrameRateCategory.High else FrameRateCategory.Normal
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (advancing) Modifier.preferredFrameRate(category) else Modifier),
+    )
 }

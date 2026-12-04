@@ -83,6 +83,58 @@ class HighlightSyncTest {
         assertEquals(1150L, frame(state, 1350).inkMs)
     }
 
+    /** Steady 33 ms polls with the player reading [lagMs] behind for one poll in [every], then true again. */
+    private fun glitchSeries(smooth: Boolean, glitchMs: Long, polls: Int = 200, glitchAt: Int = 80): List<Long> {
+        val cal = HighlightCalibration(smoothCorrections = smooth)
+        var state = HighlightSync.sample(null, sample(0, 0), timing(listOf(Segment(1, 0, 60_000))), cal)
+        val t = timing(listOf(Segment(1, 0, 60_000)))
+        val inks = ArrayList<Long>()
+        for (i in 1..polls) {
+            val at = i * 33L
+            val position = at + if (i == glitchAt) glitchMs else 0L
+            state = HighlightSync.sample(state, sample(position, at), t, cal)
+            // Sample the display clock at 120 Hz across this poll interval.
+            for (f in 0 until 4) inks += frame(state, at + f * 33L / 4).inkMs
+        }
+        return inks
+    }
+
+    @Test
+    fun `a one-poll audio clock glitch no longer holds then jumps the ink`() {
+        for (glitch in listOf(-120L, 120L, -200L, 200L)) {
+            val hard = glitchSeries(false, glitch)
+            val soft = glitchSeries(true, glitch)
+            fun worstStep(xs: List<Long>) = xs.zipWithNext { a, b -> b - a }.drop(300).max()
+            fun stalls(xs: List<Long>) = xs.zipWithNext { a, b -> b - a }.drop(300).count { it == 0L }
+            // Nominal 120 Hz step is ~8 ms of media; the hard path stalls or pops, the slewed path stays within +25%.
+            assertTrue("glitch $glitch: hard path should misbehave", worstStep(hard) > 12 || stalls(hard) > 2)
+            assertTrue("glitch $glitch: slewed worst step ${worstStep(soft)}", worstStep(soft) <= 11)
+            assertTrue("glitch $glitch: slewed stalls ${stalls(soft)}", stalls(soft) <= 1)
+            assertTrue(soft.zipWithNext { a, b -> b >= a }.all { it })
+        }
+    }
+
+    @Test
+    fun `a slewed correction converges back onto the player clock`() {
+        val inks = glitchSeries(true, -120L)
+        val last = inks.last()
+        assertEquals(200 * 33.0 + 24, last.toDouble(), 12.0)
+    }
+
+    @Test
+    fun `a gap too large for a hiccup keeps the hard re-anchor`() {
+        val hard = glitchSeries(false, -400L)
+        val soft = glitchSeries(true, -400L)
+        assertEquals(hard, soft)
+    }
+
+    @Test
+    fun `steady polls leave the clock at nominal speed`() {
+        val soft = glitchSeries(true, 0L)
+        val hard = glitchSeries(false, 0L)
+        for (i in soft.indices) assertEquals(hard[i].toDouble(), soft[i].toDouble(), 3.0)
+    }
+
     @Test
     fun `frame progression is continuous across the old poll bounded interpolation limit`() {
         val state = HighlightSync.sample(null, sample(0, 0), timing)
