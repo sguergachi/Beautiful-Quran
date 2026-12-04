@@ -32,6 +32,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.beautifulquran.data.model.Reciter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,6 +216,14 @@ internal fun MushafReadingSheet(
     leafFooter: @Composable () -> Unit = {},
     /** Which hand the leaf is set in, determining the dial's direction. */
     english: Boolean = false,
+    /**
+     * When set, the reciter name raises these favourites over the dial and the
+     * leaf's foot instead of opening Settings (the scroll bar's picker).
+     */
+    reciterPicker: ReciterPickerState? = null,
+    reciterPicks: ReciterQuickPicks? = null,
+    onSelectReciter: (Reciter) -> Unit = {},
+    onViewAllReciters: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     // Rank by role, not by taste. Back / play / forward are what a listener
@@ -227,222 +245,271 @@ internal fun MushafReadingSheet(
         animationSpec = tween(InkEngine.tuning.recessMs, easing = FastOutSlowInEasing),
         label = "mushafSecondaryFade",
     )
-    Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            content()
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp),
-            ) {
-                leafFooter()
-            }
-        }
-        MushafPageDial(
-            pageAt = pageAt,
-            pageCount = pageCount,
-            chapterPages = chapterPages,
-            pageLabel = pageLabel,
-            chapterLabel = chapterLabel,
-            onSeekPage = onSeekPage,
-            onSeekSurah = onSeekSurah,
-            onWarmPage = onWarmPage,
-            onScrubbing = onScrubbing,
-            rightToLeft = mushafTurnsRightToLeft(english),
-            onLanding = onLanding,
-            reciting = reciting,
-            // The dial's head air clears the leaf's last line.
-            modifier = Modifier.padding(
-                start = MushafPageMargin + MushafEdgeGutter,
-                end = MushafPageMargin + MushafEdgeGutter,
-                top = MushafDialHeadAir,
-                bottom = MushafRuleTailAir,
-            ),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = MushafTransportEdge, vertical = MushafTransportAir),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxWidth()
-                    .height(MushafTransportRow),
-            ) {
-            // The centre row shares the width with Chapters and Settings at the
-            // edges, so its slots come from what is left between them. A fixed
-            // compact width keyed on the screen let the edges cover Repeat and
-            // Speed on ordinary 360dp phones.
-            val controlSize = ((maxWidth - MushafEdgeControl * 2 - MushafTransportRow) / 4)
-                .coerceIn(MushafMinControl, MushafGutterSlot)
-            // Faded to 5% while reciting — and untouchable with it. Alpha
-            // alone left an invisible Chapters button under the thumb at the
-            // fore-edge, which walked the reader out of the page mid-recitation.
-            val secondaryEnabled = enabled && !reciting
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = secondaryFade }) {
-                GutterIcon(
-                    onClick = onOpenChapters,
-                    enabled = secondaryEnabled,
-                    image = Icons.AutoMirrored.Rounded.ArrowBack,
-                    label = "Chapters",
-                    tint = quiet,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
+    // Ink Lab grows the name band; the picker never opens over it.
+    val labOpen = inkLabAvailable && inkLabOpen && playerState.error == null
+    val pickerShown = reciterPicker != null && rememberReciterPickerShown(
+        state = reciterPicker,
+        available = reciterPicks != null && enabled && !reciting &&
+            playerState.error == null && !labOpen,
+    )
+    // The transport block's height, measured: the picker rises from its top
+    // edge. Read for the overlay only; the leaf's layout never depends on it.
+    var transportHeightPx by remember { mutableIntStateOf(0) }
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                content()
                 Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(MushafEdgeControl)
-                        .quietClickable(
-                            enabled = secondaryEnabled,
-                            role = Role.Button,
-                            onClick = onOpenSettings,
-                        ),
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = "Settings",
-                        tint = quiet,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    leafFooter()
                 }
             }
-            Row(
+            MushafPageDial(
+                pageAt = pageAt,
+                pageCount = pageCount,
+                chapterPages = chapterPages,
+                pageLabel = pageLabel,
+                chapterLabel = chapterLabel,
+                onSeekPage = onSeekPage,
+                onSeekSurah = onSeekSurah,
+                onWarmPage = onWarmPage,
+                onScrubbing = onScrubbing,
+                rightToLeft = mushafTurnsRightToLeft(english),
+                onLanding = onLanding,
+                reciting = reciting,
+                // The dial's head air clears the leaf's last line.
+                modifier = Modifier.padding(
+                    start = MushafPageMargin + MushafEdgeGutter,
+                    end = MushafPageMargin + MushafEdgeGutter,
+                    top = MushafDialHeadAir,
+                    bottom = MushafRuleTailAir,
+                ),
+            )
+            Column(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .height(MushafTransportRow),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth()
+                    .onSizeChanged { transportHeightPx = it.height }
+                    .padding(horizontal = MushafTransportEdge, vertical = MushafTransportAir),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val repeatActive = playerState.repeatActive
-                val speedActive = playerState.speedActive
-                GutterIcon(
-                    onClick = onRepeatClick,
-                    enabled = enabled && (!reciting || repeatActive),
-                    image = playerState.repeatIcon,
-                    label = "Repeat",
-                    buttonSize = controlSize,
-                    iconSize = 22.dp,
-                    tint = if (repeatActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        quiet
-                    },
-                    modifier = Modifier.graphicsLayer { alpha = if (repeatActive) 1f else secondaryFade },
-                )
-                GutterIcon(
-                    onClick = onFastBackward,
-                    enabled = enabled && isThisSurahLoaded,
-                    image = Icons.Rounded.FastRewind,
-                    label = "Previous",
-                    buttonSize = controlSize,
-                    iconSize = 24.dp,
-                    tint = primary,
-                )
-                QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
-                    PlayPauseGlyph(
-                        playing = playerState.isPlaying && isThisSurahLoaded,
-                        buffering = playerState.isBuffering && isThisSurahLoaded,
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(MushafTransportRow),
+                ) {
+                // The centre row shares the width with Chapters and Settings at the
+                // edges, so its slots come from what is left between them. A fixed
+                // compact width keyed on the screen let the edges cover Repeat and
+                // Speed on ordinary 360dp phones.
+                val controlSize = ((maxWidth - MushafEdgeControl * 2 - MushafTransportRow) / 4)
+                    .coerceIn(MushafMinControl, MushafGutterSlot)
+                // Faded to 5% while reciting — and untouchable with it. Alpha
+                // alone left an invisible Chapters button under the thumb at the
+                // fore-edge, which walked the reader out of the page mid-recitation.
+                val secondaryEnabled = enabled && !reciting
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = secondaryFade }) {
+                    GutterIcon(
+                        onClick = onOpenChapters,
+                        enabled = secondaryEnabled,
+                        image = Icons.AutoMirrored.Rounded.ArrowBack,
+                        label = "Chapters",
+                        tint = quiet,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(MushafEdgeControl)
+                            .quietClickable(
+                                enabled = secondaryEnabled,
+                                role = Role.Button,
+                                onClick = onOpenSettings,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Settings",
+                            tint = quiet,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .height(MushafTransportRow),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val repeatActive = playerState.repeatActive
+                    val speedActive = playerState.speedActive
+                    GutterIcon(
+                        onClick = onRepeatClick,
+                        enabled = enabled && (!reciting || repeatActive),
+                        image = playerState.repeatIcon,
+                        label = "Repeat",
+                        buttonSize = controlSize,
+                        iconSize = 22.dp,
+                        tint = if (repeatActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            quiet
+                        },
+                        modifier = Modifier.graphicsLayer { alpha = if (repeatActive) 1f else secondaryFade },
+                    )
+                    GutterIcon(
+                        onClick = onFastBackward,
+                        enabled = enabled && isThisSurahLoaded,
+                        image = Icons.Rounded.FastRewind,
+                        label = "Previous",
+                        buttonSize = controlSize,
+                        iconSize = 24.dp,
                         tint = primary,
                     )
+                    QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
+                        PlayPauseGlyph(
+                            playing = playerState.isPlaying && isThisSurahLoaded,
+                            buffering = playerState.isBuffering && isThisSurahLoaded,
+                            tint = primary,
+                        )
+                    }
+                    GutterIcon(
+                        onClick = onFastForward,
+                        enabled = enabled && isThisSurahLoaded,
+                        image = Icons.Rounded.FastForward,
+                        label = "Next",
+                        buttonSize = controlSize,
+                        iconSize = 24.dp,
+                        tint = primary,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(controlSize)
+                            .fillMaxHeight()
+                            .graphicsLayer { alpha = if (speedActive) 1f else secondaryFade }
+                            .then(
+                                // Faded out of sight, and out of reach with it.
+                                if (enabled && (!reciting || speedActive)) {
+                                    Modifier.ownedQuietClickable(role = Role.Button, onClick = onSpeed)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = playerState.speedLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = typeScale(15.sp),
+                            ),
+                            color = if (speedActive) MaterialTheme.colorScheme.onBackground else quiet,
+                            textAlign = TextAlign.Center,
+                            // "0.75×" is wider than a narrow slot at 13sp, and at a
+                            // large font scale wider than any. One line, set down
+                            // until it fits, never wrapped under itself.
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = typeScale(9.sp),
+                                maxFontSize = typeScale(15.sp),
+                                stepSize = 0.5.sp,
+                            ),
+                        )
+                    }
                 }
-                GutterIcon(
-                    onClick = onFastForward,
-                    enabled = enabled && isThisSurahLoaded,
-                    image = Icons.Rounded.FastForward,
-                    label = "Next",
-                    buttonSize = controlSize,
-                    iconSize = 24.dp,
-                    tint = primary,
-                )
+                }
+                // Opening Ink Lab grows the reserved name band; the leaf takes
+                // the measured remainder. Closed, the band is exactly what
+                // MushafBelowLeaf reserves for it: the English book is paginated
+                // against that constant, and a name grown by the system font
+                // scale would leave every leaf set for paper it does not have.
                 Box(
-                    modifier = Modifier
-                        .width(controlSize)
-                        .fillMaxHeight()
-                        .graphicsLayer { alpha = if (speedActive) 1f else secondaryFade }
+                    Modifier
+                        .fillMaxWidth()
                         .then(
-                            // Faded out of sight, and out of reach with it.
-                            if (enabled && (!reciting || speedActive)) {
-                                Modifier.ownedQuietClickable(role = Role.Button, onClick = onSpeed)
+                            if (labOpen) {
+                                Modifier.heightIn(min = MushafReciterBand)
                             } else {
-                                Modifier
+                                Modifier.height(MushafReciterBand)
                             },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = playerState.speedLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = typeScale(15.sp),
-                        ),
-                        color = if (speedActive) MaterialTheme.colorScheme.onBackground else quiet,
-                        textAlign = TextAlign.Center,
-                        // "0.75×" is wider than a narrow slot at 13sp, and at a
-                        // large font scale wider than any. One line, set down
-                        // until it fits, never wrapped under itself.
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = typeScale(9.sp),
-                            maxFontSize = typeScale(15.sp),
-                            stepSize = 0.5.sp,
-                        ),
-                    )
+                    if (labOpen) {
+                        InkLabPanel(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(start = 40.dp),
+                        )
+                    } else if (reciterName.isNotEmpty() || playerState.error != null) {
+                        // An error stands in for the name and is never faded with
+                        // it: a stream that fails mid-recitation can arrive while
+                        // the reading still counts as reciting, and the notice is
+                        // the only place the reader learns why the voice stopped.
+                        val notice = playerState.error
+                        ReciterNameButton(
+                            name = reciterName,
+                            notice = notice,
+                            onDismissNotice = onDismissError,
+                            onClick = if (reciterPicker != null && reciterPicks != null) {
+                                { reciterPicker.open = !reciterPicker.open }
+                            } else {
+                                onOpenSettings
+                            },
+                            enabled = enabled && (!reciting || notice != null),
+                            disclosure = true,
+                            expanded = if (reciterPicker != null && reciterPicks != null) pickerShown else null,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = if (inkLabAvailable && notice == null) 48.dp else 0.dp)
+                                // An open picker's Close never recedes with the chrome.
+                                .graphicsLayer {
+                                    alpha = if (notice != null || pickerShown) 1f else secondaryFade
+                                },
+                        )
+                    }
+                    if (inkLabAvailable && playerState.error == null) {
+                        InkLabToggleButton(
+                            expanded = inkLabOpen,
+                            onClick = onInkLabClick,
+                            modifier = Modifier.align(Alignment.CenterStart),
+                        )
+                    }
                 }
             }
-            }
-            // Opening Ink Lab grows the reserved name band; the leaf takes
-            // the measured remainder. Closed, the band is exactly what
-            // MushafBelowLeaf reserves for it: the English book is paginated
-            // against that constant, and a name grown by the system font
-            // scale would leave every leaf set for paper it does not have.
-            val labOpen = inkLabAvailable && inkLabOpen && playerState.error == null
+        }
+        if (reciterPicker != null) {
+            val density = LocalDensity.current
+            val transportHeight = with(density) { transportHeightPx.toDp() }
+            // Over the dial and the leaf's foot, clipped at the transport's
+            // top edge: the panel rises out from behind the transport and
+            // retracts back behind it, and the leaf is never re-set for it.
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (labOpen) {
-                            Modifier.heightIn(min = MushafReciterBand)
-                        } else {
-                            Modifier.height(MushafReciterBand)
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.BottomCenter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = transportHeight)
+                    .clipToBounds(),
             ) {
-                if (labOpen) {
-                    InkLabPanel(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(start = 40.dp),
-                    )
-                } else if (reciterName.isNotEmpty() || playerState.error != null) {
-                    // An error stands in for the name and is never faded with
-                    // it: a stream that fails mid-recitation can arrive while
-                    // the reading still counts as reciting, and the notice is
-                    // the only place the reader learns why the voice stopped.
-                    val notice = playerState.error
-                    ReciterNameButton(
-                        name = reciterName,
-                        notice = notice,
-                        onDismissNotice = onDismissError,
-                        onClick = onOpenSettings,
-                        enabled = enabled && (!reciting || notice != null),
-                        disclosure = true,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = if (inkLabAvailable && notice == null) 48.dp else 0.dp)
-                            .graphicsLayer { alpha = if (notice != null) 1f else secondaryFade },
-                    )
-                }
-                if (inkLabAvailable && playerState.error == null) {
-                    InkLabToggleButton(
-                        expanded = inkLabOpen,
-                        onClick = onInkLabClick,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                }
+                ReciterPickerRise(
+                    state = reciterPicker,
+                    shown = pickerShown,
+                    picks = reciterPicks,
+                    maxHeight = reciterPickerMaxHeight(
+                        screenHeightDp = LocalConfiguration.current.screenHeightDp,
+                        barBody = transportHeight,
+                    ),
+                    onSelectReciter = onSelectReciter,
+                    onViewAllReciters = onViewAllReciters,
+                    modifier = Modifier.onGloballyPositioned {
+                        reciterPicker.topInWindow = it.boundsInWindow().top
+                    },
+                )
             }
         }
     }

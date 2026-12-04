@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.home.ReturnToAyahPill
 import com.beautifulquran.ui.theme.QuietButton
@@ -57,6 +58,16 @@ class PinnedPlaybackHost {
     var onDismissError: () -> Unit = {}
     var inkLabAvailable by mutableStateOf(false)
     var inkLabOpen by mutableStateOf(false)
+    /**
+     * The raised reciter picker, shared by the pinned bar and the Mushaf's
+     * transport (only one is up at a time); the screen root folds it on an
+     * outside touch.
+     */
+    val reciterPicker = ReciterPickerState()
+    /** Favourites the reciter button raises; null until the catalog loads. */
+    var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
+    var onSelectReciter: (Reciter) -> Unit = {}
+    var onViewAllReciters: () -> Unit = {}
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -121,10 +132,7 @@ internal fun PinnedChapterPlayback(
     Box(
         modifier
             .fillMaxWidth()
-            .graphicsLayer { translationY = size.height * closeProgress.value }
-            .onGloballyPositioned { coords ->
-                onHeight(with(density) { coords.size.height.toDp() })
-            },
+            .graphicsLayer { translationY = size.height * closeProgress.value },
     ) {
         PlayerBar(
             state = state,
@@ -143,6 +151,15 @@ internal fun PinnedChapterPlayback(
             inkLabOpen = host.inkLabOpen,
             onInkLabClick = { host.inkLabOpen = !host.inkLabOpen },
             includeNavigationPadding = true,
+            reciterPicks = host.reciterPicks,
+            pickerState = host.reciterPicker,
+            onSelectReciter = host.onSelectReciter,
+            onViewAllReciters = host.onViewAllReciters,
+            // The reader clears the bar's body only: the raised reciter
+            // picker lies over the verses rather than reflowing them.
+            bodyModifier = Modifier.onGloballyPositioned { coords ->
+                onHeight(with(density) { coords.size.height.toDp() })
+            },
             edgePad = edgePad,
             edgeChrome = {
                 AnimatedVisibility(
