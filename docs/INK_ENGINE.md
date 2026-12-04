@@ -657,6 +657,16 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
+### Short words' gloss fades 100 ms longer
+
+A word no longer than ٱللَّهِ in 4:140 (720 ms of voice, Fares Abbad:
+`InkEngine.GLOSS_SHORT_WORD_MS`) keeps its gloss fading `GLOSS_TAIL_MS` (100 ms)
+past the end of its Arabic wash. `rememberMediaLetterSweep` stretches the wash
+window by that much and rescales the Arabic's own progress to finish at the
+original end (`arabicWashProgress`); `LetterSweep.glossProgress` rides the whole
+stretched window. Longer words are untouched, and English Scroll's verse clock
+bypasses it.
+
 ### The ease-in is gentle
 
 An unpaced word's wash runs on `InkEngine.sweepEasing`, a cubic Bézier. It used

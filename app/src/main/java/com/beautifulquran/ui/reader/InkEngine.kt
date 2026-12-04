@@ -601,6 +601,20 @@ object InkEngine {
         fun at(u: Float): Float = sweepEasing.transform(u.coerceIn(0f, 1f) * share)
     }
 
+    /**
+     * A short word's gloss (the English under it) keeps fading this long after
+     * its Arabic wash has finished, so it does not fill in and stop in a blink.
+     * "Short" is anything no longer than [GLOSS_SHORT_WORD_MS].
+     */
+    const val GLOSS_TAIL_MS = 100
+
+    /** The voiced length of ٱللَّهِ in 4:140 (Fares Abbad, 720 ms): the longest word that counts as short. */
+    const val GLOSS_SHORT_WORD_MS = 720L
+
+    /** Extra wall milliseconds of gloss fade for a word of [wordDurationMs] media milliseconds, or 0. */
+    fun glossTailMs(wordDurationMs: Long?): Int =
+        if (wordDurationMs != null && wordDurationMs in 1L..GLOSS_SHORT_WORD_MS) GLOSS_TAIL_MS else 0
+
     /** The active word gives up at most this share of its own sweep. */
     const val MAX_LEAD_SHARE = 0.35f
     /** Below this a lead-in is imperceptible; don't reshape anything. */

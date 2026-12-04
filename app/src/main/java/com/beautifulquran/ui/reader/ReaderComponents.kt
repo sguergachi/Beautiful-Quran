@@ -634,6 +634,9 @@ internal class LetterSweep(
      * reveal start (wasl / short-word lead). The glimmer rides this so it
      * blooms in with the word's clock rather than snapping over carried ink. */
     val ownProgress: State<Float> = progress,
+    /** What the gloss under the word rides: [progress], except that a short word's
+     * lasts [InkEngine.GLOSS_TAIL_MS] longer than its Arabic wash. */
+    val glossProgress: State<Float> = progress,
 )
 
 internal enum class SweepEntryAction { Arm, Keep, Clear }
@@ -1197,7 +1200,7 @@ internal class InkMotion(
      * wash after handoff keeps riding the same progress. */
     fun secondaryAlpha(): Float {
         if (repeat) return lyricInk.value
-        val progress = secondaryInkProgress(sweepProgress, waslPrefix?.displayProgress() ?: 0f)
+        val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.displayProgress() ?: 0f)
         if (isActive || progress < 1f) return wordFadeAlpha(progress)
         return lyricInk.value
     }
@@ -1474,6 +1477,9 @@ internal fun rememberInkMotions(
             verseClock = remember(englishClock, index) {
                 englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
             },
+            glossTailMs = if (isActive && englishClock == null) {
+                (InkEngine.glossTailMs(activeWord?.durationMs) * playbackSpeed).toLong()
+            } else 0L,
         )
         motions += InkMotion(
             ink = ink,
