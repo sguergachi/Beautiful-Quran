@@ -129,7 +129,9 @@ internal fun rememberMediaLetterSweep(
         derivedStateOf {
             val e = entry.value
             val w = e.wash.window
-            if (e.glossTailMs <= 0L || w == null || e.wash.provisional) progress.value else {
+            // Held like the Arabic while a sequential predecessor's residual is still running.
+            if (e.glossTailMs <= 0L || w == null || e.wash.provisional ||
+                prior.value?.value?.let { !canStartSequentialSweep(it) } == true) progress.value else {
                 val frame = timeline.frame()
                 val linear = HighlightWash.progress(e.wash, frame)
                 val raw = e.clock(linear)

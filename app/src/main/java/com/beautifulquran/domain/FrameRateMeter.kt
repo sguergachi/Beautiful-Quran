@@ -12,7 +12,7 @@ data class FrameRateReading(
     val fps: Int,
     /** The slowest frame's total duration in the window, in milliseconds. */
     val worstMs: Float,
-    /** Frames that took longer than one refresh interval (see [FrameRateMeter.reading]). */
+    /** Frames that missed their deadline (see [FrameRateMeter.reading]). */
     val lateFrames: Int,
     /** The display mode's rate, which an adaptive panel may be running below. */
     val modeHz: Float,
@@ -36,23 +36,29 @@ class FrameRateMeter(
 ) {
     private val starts = LongArray(capacity)
     private val totals = LongArray(capacity)
+    private val deadlines = LongArray(capacity)
     private var next = 0
     private var size = 0
 
     @Synchronized
-    fun add(startNanos: Long, totalNanos: Long) {
+    fun add(startNanos: Long, totalNanos: Long, deadlineNanos: Long = 0L) {
         starts[next] = startNanos
         totals[next] = totalNanos
+        deadlines[next] = deadlineNanos
         next = (next + 1) % starts.size
         if (size < starts.size) size++
     }
 
     /**
-     * The window's frames up to [nowNanos]. A frame is *late* when it took longer
-     * than the shortest vsync spacing seen in the window, which is the rate the
-     * panel is really running at: an adaptive panel in a 120 Hz mode may be
-     * showing 60 Hz frames, and the mode's 8.3 ms would call every one of them
-     * late. With too few frames to see a spacing it falls back to [modeHz].
+     * The window's frames up to [nowNanos]. A frame is *late* when it missed its
+     * deadline: the platform's own per-frame deadline when the caller has one
+     * ([add]'s `deadlineNanos`, API 31+), which is the right test for a frame
+     * that is pipelined (a 12 ms frame on a 120 Hz panel is on time if it was
+     * given 16 ms). Without one, it is a frame that took longer than the
+     * shortest vsync spacing seen in the window, the rate the panel is really
+     * running at (an adaptive panel in a 120 Hz mode may be showing 60 Hz
+     * frames), but never more than two refresh intervals of [modeHz], so a
+     * window of only a few sparse frames cannot excuse a long one.
      */
     @Synchronized
     fun reading(nowNanos: Long, modeHz: Float): FrameRateReading {
@@ -75,13 +81,15 @@ class FrameRateMeter(
             previousStart = start
         }
         val modeInterval = if (modeHz > 0f) (1_000_000_000.0 / modeHz).toLong() else Long.MAX_VALUE
-        val interval = if (spacing >= MIN_SPACING_NANOS && spacing < Long.MAX_VALUE) spacing else modeInterval
+        val seen = if (spacing >= MIN_SPACING_NANOS && spacing < Long.MAX_VALUE) spacing else modeInterval
+        val interval = if (modeInterval < Long.MAX_VALUE / 2) minOf(seen, modeInterval * 2) else seen
         var late = 0
         for (back in size downTo 1) {
             val index = (next - back + starts.size) % starts.size
             if (nowNanos - starts[index] > windowNanos || starts[index] > nowNanos + windowNanos) continue
             // Half a millisecond of slack: totals and vsync stamps are not exact.
-            if (totals[index] > interval + SLACK_NANOS) late++
+            val limit = if (deadlines[index] > 0L) deadlines[index] else interval
+            if (totals[index] > limit + SLACK_NANOS) late++
         }
         val fps = (count * 1_000_000_000.0 / windowNanos).toInt()
         return FrameRateReading(fps, worst / 1_000_000f, late, modeHz)

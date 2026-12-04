@@ -66,4 +66,32 @@ class FrameRateMeterTest {
         meter.add(950 * ms, ms)
         assertEquals(2, meter.reading(nowNanos = 1_200 * ms, modeHz = 60f).fps)
     }
+
+    @Test
+    fun `a pipelined frame inside its deadline is not late`() {
+        val meter = FrameRateMeter()
+        val ms = 1_000_000L
+        // 120 Hz, but each frame takes 12 ms end to end and was given 16.6 ms.
+        for (i in 0 until 100) meter.add(i * 8 * ms, 12 * ms, 16 * ms)
+        assertEquals(0, meter.reading(800 * ms, 120f).lateFrames)
+    }
+
+    @Test
+    fun `a frame past its own deadline is late`() {
+        val meter = FrameRateMeter()
+        val ms = 1_000_000L
+        for (i in 0 until 50) meter.add(i * 8 * ms, 7 * ms, 8 * ms)
+        meter.add(400 * ms, 30 * ms, 8 * ms)
+        assertEquals(1, meter.reading(450 * ms, 120f).lateFrames)
+    }
+
+    @Test
+    fun `sparse frames cannot excuse a long one`() {
+        val meter = FrameRateMeter()
+        val ms = 1_000_000L
+        // Two frames 480 ms apart in a 120 Hz mode: the spacing seen is not a refresh rate.
+        meter.add(100 * ms, 4 * ms)
+        meter.add(580 * ms, 200 * ms)
+        assertEquals(1, meter.reading(600 * ms, 120f).lateFrames)
+    }
 }

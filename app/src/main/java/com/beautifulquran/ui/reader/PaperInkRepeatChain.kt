@@ -15,7 +15,7 @@ internal class PaperInkRepeatChain(private val fadeMs: Int) {
             if (holding) releasedAt = nowMs
             if (alpha > 0f) {
                 val phase = ((nowMs - releasedAt).toFloat() / fadeMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-                alpha = 1f - InkEngine.sweepEasing.transform(phase)
+                alpha = 1f - InkEngine.releaseEasing.transform(phase)
             }
         }
         holding = repeating

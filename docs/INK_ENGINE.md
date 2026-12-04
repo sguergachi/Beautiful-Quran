@@ -667,6 +667,11 @@ original end (`arabicWashProgress`); `LetterSweep.glossProgress` rides the whole
 stretched window. Longer words are untouched, and English Scroll's verse clock
 bypasses it.
 
+> **Android only.** The smoother ink clock, the gentler ease-in, the longer
+> sweep floor and feather, and the short-word gloss tail are not on web yet
+> (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
+> asks for parity: port or decide before release.
+
 ### The ease-in is gentle
 
 An unpaced word's wash runs on `InkEngine.sweepEasing`, a cubic Bézier. It used
@@ -678,7 +683,9 @@ the time about 30% (was 51%), and the word still finishes on time, the middle
 running quicker (peak slope 1.7, was 1.1). The short-word lead
 (`ShortWordLead.reach`) is read off the same curve, so a short next word is led
 in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
-control points; a saved Lab snapshot keeps its own.
+control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
+repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
+this one.
 
 ### The gloss fades over the Arabic's whole fade
 
@@ -699,8 +706,10 @@ read froze about 14 display frames at 120 Hz and then moved 129 ms in one,
 where a normal frame is about 8. Past the opening settle, a read within 250 ms
 of the projection now keeps the projection continuous and changes only its
 speed (`HighlightSyncState.rate`, at most ±25%, closing the gap over about a
-quarter second). A bigger gap is a seek or a resume and keeps the hard
-re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
+quarter second for the usual small gap; a 200 ms gap takes about 0.8 s at the
+cap). A real seek never gets here: every Media3 position jump bumps `clockRevision`
+(`PlaybackPositionEvents.clockId`), which re-anchors hard. A bigger gap is a
+resume or a source jump and keeps the hard re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
 Settings → Developer → **Smooth ink clock** drives it for A/B listening.
 Pinned by `HighlightSyncTest` ("a one-poll audio clock glitch…").
 

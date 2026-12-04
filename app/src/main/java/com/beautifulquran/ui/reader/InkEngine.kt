@@ -398,6 +398,14 @@ object InkEngine {
      */
     var focusEngineEnabled: Boolean by mutableStateOf(true)
 
+    /**
+     * The curve every fade-out uses: the glint's dissolve, the repeat tint's
+     * release and the wet ink drying. It is the wash's easing as it shipped
+     * before the wash got a real ease-in; run through that ease-in a fade-out
+     * would hold near full strength and then drop in the middle.
+     */
+    val releaseEasing = CubicBezierEasing(0.3f, 0.24f, 0.7f, 0.78f)
+
     /** [Tuning.sweepEaseX1]..[Tuning.sweepEaseY2] as a Compose easing. */
     val sweepEasing: CubicBezierEasing
         get() = tuning.let {

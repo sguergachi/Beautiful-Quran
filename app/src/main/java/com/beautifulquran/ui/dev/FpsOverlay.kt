@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.dev
 
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
@@ -50,6 +51,8 @@ fun FpsOverlay(modifier: Modifier = Modifier) {
             meter.add(
                 metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP),
                 metrics.getMetric(FrameMetrics.TOTAL_DURATION),
+                // The platform's own deadline for this frame (API 31+).
+                if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else 0L,
             )
         }
         window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))

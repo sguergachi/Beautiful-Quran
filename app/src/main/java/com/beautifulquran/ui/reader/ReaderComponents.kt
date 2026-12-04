@@ -558,7 +558,7 @@ private fun rememberGlintAlpha(glinting: Boolean): State<Float> {
         } else if (alpha.value > 0f) {
             alpha.animateTo(
                 0f,
-                tween(InkEngine.tuning.glintFadeMs, easing = InkEngine.sweepEasing),
+                tween(InkEngine.tuning.glintFadeMs, easing = InkEngine.releaseEasing),
             )
         }
     }
