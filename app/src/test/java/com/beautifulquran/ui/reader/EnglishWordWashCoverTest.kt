@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.ui.graphics.Color
+import com.beautifulquran.ui.theme.InkWashFeather
 import com.beautifulquran.ui.theme.ShapedWordBloom
 import org.junit.Assert.*
 import org.junit.Test
@@ -90,9 +91,24 @@ class EnglishWordWashCoverTest {
             assertEquals(.78f, (translation(0f) as ShapedWordBloom.UpcomingDim).coverAlpha, 0f)
             assertNull(translation(1f))
             val partial = translation(.5f) as ShapedWordBloom.InkReveal
-            assertEquals(1f, partial.feather!! * range.count(), .000001f)
+            // A creep, not a wipe: about three letters wide, or the whole
+            // generic feather where the word is shorter than that.
+            assertEquals(minOf(ENGLISH_CREEP_LETTERS, InkWashFeather * range.count()),
+                partial.feather!! * range.count(), .000001f)
             assertEquals(.5f, partial.progress, 0f)
             assertNull((cover(range, .5f) as ShapedWordBloom.InkReveal).feather)
         }
+    }
+
+    @Test
+    fun `the translation edge spans several letters but stays narrower than the generic breath`() {
+        assertEquals(.5f, englishCreepFeather(6), 0f)
+        assertEquals(.25f, englishCreepFeather(12), 0f)
+        for (length in 1..40) {
+            val feather = englishCreepFeather(length)
+            assertTrue("never wider than the generic feather", feather <= InkWashFeather)
+            assertTrue("never a one-letter wipe on a word that can have more", length < 3 || feather * length >= 2.99f)
+        }
+        assertEquals(InkWashFeather, englishCreepFeather(1), 0f)
     }
 }

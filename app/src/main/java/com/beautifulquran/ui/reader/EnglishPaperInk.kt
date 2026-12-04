@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.ui.graphics.Color
+import com.beautifulquran.ui.theme.InkWashFeather
 import com.beautifulquran.ui.theme.ShapedWordBloom
 
 /** The shader doubles this dial value: English leads by exactly one letter slot. */
@@ -70,6 +71,20 @@ internal fun englishPaperInkBlooms(
 
 private val ENGLISH_INK_WORD = Regex("\\S+")
 
+/**
+ * How many printed letters wide the translation wash's soft edge is. One letter
+ * (the first steady-reading width) read as a hard side wipe on the glow themes:
+ * a narrow front crossing the word. Three keeps letters arriving one behind
+ * another — a fading creep with a visible faded leading edge — while staying far
+ * narrower than the generic 1.6-word feather whose whole-word breath left the
+ * stop/go gaps the steady-reading change removed.
+ */
+internal const val ENGLISH_CREEP_LETTERS = 3f
+
+/** The creep edge as a share of the word's own width; a short word is capped at the generic feather. */
+internal fun englishCreepFeather(wordLength: Int, generic: Float = InkWashFeather): Float =
+    (ENGLISH_CREEP_LETTERS / wordLength.coerceAtLeast(1)).coerceAtMost(generic)
+
 /** The fallback and liquid field share one printed word's progress, never a phrase-wide mask. */
 internal fun englishWordWashCover(
     range: IntRange,
@@ -82,7 +97,7 @@ internal fun englishWordWashCover(
 ): ShapedWordBloom? = when {
     progress <= 0f -> ShapedWordBloom.UpcomingDim(range, paper, waitingCover)
     progress < 1f -> ShapedWordBloom.InkReveal(range, progress, paper, restingAlpha,
-        feather = if (letterFeather) 1f / range.count().coerceAtLeast(1) else null)
+        feather = if (letterFeather) englishCreepFeather(range.count()) else null)
     recitedCover > 0f -> ShapedWordBloom.UpcomingDim(range, paper, recitedCover)
     else -> null
 }

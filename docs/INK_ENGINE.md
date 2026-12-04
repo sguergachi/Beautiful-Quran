@@ -837,8 +837,9 @@ audio ayah and reciter to `EnglishWashClock`; other voices use known timing gaps
 This is limited pause evidence, not a claim that timing segments detect every
 acoustic stop. See the [steady-reading report](quality-reviews/ENGLISH_READING_FLOW_2026-10-25.md).
 
-The published steady-reading path also gives its fallback cover a feather one
-mean printed character wide instead of the generic whole-word feather. Its
+The published steady-reading path also gives its fallback cover a feather three
+printed letters wide (`englishCreepFeather`; one letter read as a side wipe on
+the glow themes) instead of the generic whole-word feather. Its
 zero-progress unread floor and word-local soft entry remain. The Paper shader's
 lead-entry field is unchanged; matching edge width does not make their material
 kinetics identical. Cards, Scroll and occurrence fallback verses keep their
