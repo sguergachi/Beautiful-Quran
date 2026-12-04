@@ -237,7 +237,10 @@ class TimingsLabViewModel(
         val observation = highlightSession.observe(
             sample,
             HighlightTimingContext(timingRevision, prepared, voiceMs),
-            readerHighlightCalibration(reciterId, settings.value.readingMode),
+            readerHighlightCalibration(
+                reciterId, settings.value.readingMode,
+                settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
+            ),
         )
         _highlightSyncState.value = observation.syncState
         _activeWord.value = activeWordCache.observed(

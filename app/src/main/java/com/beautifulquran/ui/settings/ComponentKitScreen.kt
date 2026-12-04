@@ -66,7 +66,7 @@ private enum class KitComponent(val title: String, val blurb: String) {
 }
 
 /**
- * Settings → Developer → Component kit: one of the app's own marks per page,
+ * Settings → Developer → Style Kit → Component kit: one of the app's own marks per page,
  * held in a preview that stays put while its dials scroll beneath it. Swipe
  * sideways for the next or previous component.
  *

@@ -1,6 +1,5 @@
 package com.beautifulquran.ui.settings
 
-import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -72,10 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.BuildConfig
 import com.beautifulquran.QuranApp
 import com.beautifulquran.R
-import com.beautifulquran.data.BookTypeface
-import com.beautifulquran.data.ScrollArabicFace
 import com.beautifulquran.data.BrushCircleStyle
-import com.beautifulquran.data.MushafBannerStyle
 import com.beautifulquran.data.RuntimeCachePhase
 import com.beautifulquran.data.RuntimeMushafCache
 import com.beautifulquran.data.RuntimeTimingCache
@@ -117,7 +113,7 @@ private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f
 
-internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, DOWNLOADS, COMPONENT_KIT, ACKNOWLEDGEMENTS }
+internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, DOWNLOADS, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
 
 /** Session-only brush lab state shared by Settings and its Customize leaf. */
 internal class SettingsInkPreviewState(initialStyle: BrushCircleStyle) {
@@ -166,10 +162,9 @@ internal fun SettingsScreen(
     onOpenCustomize: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenAcknowledgements: () -> Unit = {},
-    onOpenComponentKit: () -> Unit = {},
+    onOpenStyleKit: () -> Unit = {},
     onOpenTimingsLab: () -> Unit = {},
     onOpenTarjiLab: () -> Unit = {},
-    onOpenOrnamentsLab: () -> Unit = {},
     onLogExport: () -> Unit = {},
     onShareLogExport: () -> Unit = {},
     downloadsRefreshKey: Int = 0,
@@ -322,10 +317,9 @@ internal fun SettingsScreen(
                     settings = settings,
                     checkParams = checkParams,
                     checkPaintToken = checkPaintToken,
-                    onOpenComponentKit = onOpenComponentKit,
+                    onOpenStyleKit = onOpenStyleKit,
                     onOpenTimingsLab = onOpenTimingsLab,
                     onOpenTarjiLab = onOpenTarjiLab,
-                    onOpenOrnamentsLab = onOpenOrnamentsLab,
                     onLogExport = onLogExport,
                     onShareLogExport = onShareLogExport,
                 )
@@ -361,10 +355,9 @@ private fun DeveloperSection(
     settings: Settings,
     checkParams: BrushCheckParams,
     checkPaintToken: Int,
-    onOpenComponentKit: () -> Unit,
+    onOpenStyleKit: () -> Unit,
     onOpenTimingsLab: () -> Unit,
     onOpenTarjiLab: () -> Unit,
-    onOpenOrnamentsLab: () -> Unit,
     onLogExport: () -> Unit,
     onShareLogExport: () -> Unit,
 ) {
@@ -376,53 +369,46 @@ private fun DeveloperSection(
     Spacer(Modifier.height(4.dp))
     Caption("Tools for testing work in progress.")
 
-    if (Build.VERSION.SDK_INT >= 33) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Paper ink study",
-            Modifier.fillMaxWidth().quietClickable {
-                context.startActivity(android.content.Intent(context, com.beautifulquran.ui.reader.PaperInkStudyActivity::class.java))
-            }.padding(vertical = 8.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Caption("Al-Fatihah 1:1–3 with a repeat. Compare inside-out and bottom-up ink filling.")
-    }
-
-    Section("English type")
-    BookTypeface.entries.forEach { face ->
-        SelectRow(
-            label = face.label,
-            selected = settings.bookTypeface == face,
-            onClick = { viewModel.settings.update { it.copy(bookTypeface = face) } },
-        )
-    }
-    Caption("Readers get Junicode, set to Garamond's size, measure and colour. The earlier EB Garamond stays for comparison.")
-
-    Section("Scroll Arabic")
-    ScrollArabicFace.entries.forEach { face ->
-        SelectRow(
-            label = face.label,
-            selected = settings.scrollArabicFace == face,
-            onClick = { viewModel.settings.update { it.copy(scrollArabicFace = face) } },
-        )
-    }
-    Caption("Readers get Hafs. The others are set to Hafs's letter height; verse marks stay in Hafs, and Mushaf leaves keep their own faces.")
-
-    Section("Chapter banner")
-    MushafBannerStyle.entries.forEach { style ->
-        SelectRow(
-            label = style.label,
-            selected = settings.mushafBannerStyle == style,
-            onClick = { viewModel.settings.update { it.copy(mushafBannerStyle = style) } },
-        )
-    }
-    Caption("Shared by Arabic and English Mushaf.")
+    Spacer(Modifier.height(20.dp))
+    NavigateRow(
+        label = "Style Kit",
+        note = "Text previews, fonts, banners, ink and ornaments",
+        onClick = onOpenStyleKit,
+    )
 
     Spacer(Modifier.height(20.dp))
     val app = context.applicationContext as QuranApp
     MushafRuntimeCacheStatus(app.runtimeMushaf, app.runtimeTimings)
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "Frame rate overlay",
+        checked = settings.fpsOverlayEnabled,
+        onChange = { enabled -> viewModel.settings.update { it.copy(fpsOverlayEnabled = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Frames per second the app presents, the panel's rate, and frames that missed it, in the top corner.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "120 Hz ink",
+        checked = settings.highFrameRateInk,
+        onChange = { enabled -> viewModel.settings.update { it.copy(highFrameRateInk = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On asks the panel for its top rate while the scrolling reader follows the voice. Off asks for the normal rate, so the overlay shows the difference.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "Smooth ink clock",
+        checked = settings.smoothInkClock,
+        onChange = { enabled -> viewModel.settings.update { it.copy(smoothInkClock = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On absorbs small audio-clock corrections by running the ink a little fast or slow. Off snaps to every poll, which can hold then jump.")
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
@@ -539,32 +525,6 @@ private fun DeveloperSection(
         "Capture a word, see its waveform and tarjīʿ sine on a loop, and tune " +
             "the detector. Also opens from a word long-press.",
     )
-
-    Spacer(Modifier.height(20.dp))
-    Text(
-        text = "Ornaments Lab",
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .quietClickable(onClick = onOpenOrnamentsLab)
-            .padding(vertical = 8.dp),
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Caption("Explore, design, and save seeds for the procedural star-and-cross ornament generator.")
-
-    Spacer(Modifier.height(20.dp))
-    Text(
-        text = "Component kit",
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .quietClickable(onClick = onOpenComponentKit)
-            .padding(vertical = 8.dp),
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Caption("Tune the nuqta, ink check and brush circle live, one component per page.")
 }
 
 // ── Header / footer ────────────────────────────────────────────────────────
@@ -659,7 +619,7 @@ internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
 
 /** Opens a sub-page on this same sheet — label, quiet summary, chevron. */
 @Composable
-private fun NavigateRow(
+internal fun NavigateRow(
     label: String,
     note: String,
     onClick: () -> Unit,

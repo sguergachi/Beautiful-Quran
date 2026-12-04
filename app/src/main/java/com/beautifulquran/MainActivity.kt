@@ -100,6 +100,8 @@ import com.beautifulquran.ui.reader.BackToOriginPill
 import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.ui.reader.PinnedChapterPlayback
 import com.beautifulquran.ui.reader.PinnedPlaybackHost
+import com.beautifulquran.ui.reader.reciterQuickPicks
+import com.beautifulquran.ui.reader.foldReciterPickerOnOutsideTouch
 import com.beautifulquran.ui.reader.ReaderPlaybackSnapshot
 import com.beautifulquran.ui.reader.ReaderRehearsal
 import com.beautifulquran.ui.reader.ReaderRehearsalState
@@ -126,7 +128,7 @@ import com.beautifulquran.ui.rootviewer.WordHoldChooser
 import com.beautifulquran.ui.settings.AcknowledgementsPage
 import com.beautifulquran.ui.settings.CustomizeScreen
 import com.beautifulquran.ui.settings.DownloadManagerPage
-import com.beautifulquran.ui.settings.ComponentKitScreen
+import com.beautifulquran.ui.settings.StyleKitScreen
 import com.beautifulquran.ui.settings.PlaybackPage
 import com.beautifulquran.ui.settings.RecitersPage
 import com.beautifulquran.ui.settings.SettingsDetail
@@ -164,6 +166,7 @@ import kotlin.math.roundToInt
 import com.beautifulquran.ui.theme.LocalQuranInk
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.dev.FpsOverlay
 import com.beautifulquran.ui.theme.applyWideGamutIfFree
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.oneSpace
@@ -425,6 +428,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 modifier = Modifier.zIndex(1f),
                             )
+                        }
+                        if (settings.developerModeEnabled && settings.fpsOverlayEnabled) {
+                            FpsOverlay(Modifier.align(Alignment.TopEnd).zIndex(2f))
                         }
                     }
                 }
@@ -732,6 +738,12 @@ private fun PaperStackApp(
         }
     }
     var pinnedPlaybackHeight by remember { mutableStateOf(0.dp) }
+    val reciterCatalog by settingsViewModel.reciters.collectAsStateWithLifecycle()
+    val reciterPicks = remember(reciterCatalog, settings.favoriteReciterIds, settings.reciterId) {
+        reciterQuickPicks(reciterCatalog, settings.favoriteReciterIds, settings.reciterId)
+            .takeIf { reciterCatalog.isNotEmpty() }
+    }
+    if (pinnedPlayback.reciterPicks != reciterPicks) pinnedPlayback.reciterPicks = reciterPicks
     // Booleans, not the live page: the bar must not recompose on every
     // frame of the turn. It only changes when it appears, or when the
     // cover pill and close take their place. The scrolling bar has no
@@ -1116,11 +1128,16 @@ private fun PaperStackApp(
         animateTo(COVER_LAYER)
     }
     BackHandler(enabled = settingsDetail != null && settledLayer > settingsLayer) {
-        // Back from a detail page lands on Settings, but the page itself
+        // Component kit is nested inside Style Kit. Other detail pages
+        // return to Settings, but the page itself
         // stays where it is — the leaf you turned back from is still the
         // one under your thumb, so swiping forward from Settings re-opens
         // exactly that sheet.
-        animateTo(settingsLayer)
+        if (settingsDetail == SettingsDetail.COMPONENT_KIT) {
+            settingsDetail = SettingsDetail.STYLE_KIT
+        } else {
+            animateTo(settingsLayer)
+        }
     }
     // Composed after the stack handler so overlay backs dismiss the bleed
     // instead of turning the page beneath it.
@@ -1148,6 +1165,8 @@ private fun PaperStackApp(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .watchTouches(touchQuiet)
+            // A touch above the raised reciter picker folds it; the page still gets the drag.
+            .foldReciterPickerOnOutsideTouch(pinnedPlayback.reciterPicker)
             .onSizeChanged { stackHeightPx.intValue = it.height }
             .paperStackDrag(
                 gestureKey = selectedSurahId,
@@ -1254,13 +1273,12 @@ private fun PaperStackApp(
                         settingsDetail = SettingsDetail.ACKNOWLEDGEMENTS
                         animateTo(settingsLayer + 1)
                     },
-                    onOpenComponentKit = {
-                        settingsDetail = SettingsDetail.COMPONENT_KIT
+                    onOpenStyleKit = {
+                        settingsDetail = SettingsDetail.STYLE_KIT
                         animateTo(settingsLayer + 1)
                     },
                     onOpenTimingsLab = { openTimingsLab() },
                     onOpenTarjiLab = { openTarjiLab() },
-                    onOpenOrnamentsLab = { openOrnamentsLab() },
                     onLogExport = onLogExport,
                     onShareLogExport = onShareLogExport,
                 )
@@ -1302,9 +1320,13 @@ private fun PaperStackApp(
                         SettingsDetail.ACKNOWLEDGEMENTS -> AcknowledgementsSheet(
                             onBack = { animateTo(settingsLayer) },
                         )
-                        SettingsDetail.COMPONENT_KIT -> ComponentKitScreen(
+                        SettingsDetail.STYLE_KIT, SettingsDetail.COMPONENT_KIT -> StyleKitScreen(
                             viewModel = settingsViewModel,
                             inkPreview = settingsInkPreview,
+                            showComponents = settingsDetail == SettingsDetail.COMPONENT_KIT,
+                            onOpenComponents = { settingsDetail = SettingsDetail.COMPONENT_KIT },
+                            onCloseComponents = { settingsDetail = SettingsDetail.STYLE_KIT },
+                            onOpenOrnaments = { openOrnamentsLab() },
                             onBack = { animateTo(settingsLayer) },
                         )
                         null -> {}
@@ -1584,6 +1606,14 @@ private fun PaperStackApp(
             )
         }
 
+        SideEffect {
+            pinnedPlayback.onSelectReciter = settingsViewModel::selectReciter
+            // The same Reciters leaf main Settings' "Show all" turns to.
+            pinnedPlayback.onViewAllReciters = {
+                settingsDetail = SettingsDetail.RECITERS
+                animateTo(settingsLayer + 1)
+            }
+        }
         if (playbackPinned) {
             PinnedChapterPlayback(
                 host = pinnedPlayback,

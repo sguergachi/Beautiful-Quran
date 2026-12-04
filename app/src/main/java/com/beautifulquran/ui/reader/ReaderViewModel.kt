@@ -104,12 +104,13 @@ data class ActiveWord(
      */
     val activation: Long = 0L,
     /**
-     * True while this is the optimistic word-tap seed, not the 33 ms poll.
+     * True while this is an optimistic word-seek seed (tap or midpoint skip),
+     * before the 33 ms poll acknowledges it.
      * Releasing a mushaf tap-hold on this value drops the waiting cover
      * before Media3 owns the leaf and disposes the captured wash.
      */
     val fromTap: Boolean = false,
-    /** Explicit word-play origin, retained through this playback generation's buffering. */
+    /** Explicit word-seek origin, retained through this playback generation's buffering. */
     val tapStartPosition: Int? = null,
     /** Media3's generation, retained when a tap pins [activation] for the wash. */
     val playbackActivation: Long = activation,
@@ -131,11 +132,16 @@ private data class BasmalahInk(val calligraphy: Float, val prose: Float)
  * reading, the English lead. The reader and the Timings Lab both take it from
  * here so the Lab previews exactly the ink the page draws.
  */
-internal fun readerHighlightCalibration(reciterId: Int, readingMode: ReadingMode): HighlightCalibration =
+internal fun readerHighlightCalibration(
+    reciterId: Int,
+    readingMode: ReadingMode,
+    smoothCorrections: Boolean = true,
+): HighlightCalibration =
     HighlightCalibration(
         outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
         wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
             ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+        smoothCorrections = smoothCorrections,
     )
 
 /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
@@ -724,7 +730,10 @@ class ReaderViewModel(
             val prepared = preparedTimings[np.ayah] ?: emptyPreparedTimings
             val voiceMs = firstWordVoiceMs(np.ayah, np.reciterId, prepared.segments)
             updateVoicePosition(playback)
-            val calibration = readerHighlightCalibration(np.reciterId, settings.settings.value.readingMode)
+            val calibration = readerHighlightCalibration(
+                np.reciterId, settings.settings.value.readingMode,
+                settings.settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
+            )
             val timing = HighlightTimingContext(timingPublicationRevision, prepared, voiceMs)
             val observation = highlightSession.observe(playback, timing, calibration, DevProfiling.captureStart.get())
             DevProfiling.recordHighlight(playback, timing, calibration, observation)
@@ -1240,6 +1249,13 @@ class ReaderViewModel(
         return when (action) {
             is FastForwardPolicy.Action.SeekToMidpoint -> {
                 transportTarget(action.ayah, action.positionMs).also {
+                    FastForwardPolicy.midpointSeek(
+                        action,
+                        timings[action.ayah].orEmpty(),
+                        inkId = player.state.value.positionEvents.inkId,
+                        positionIntentId = player.state.value.positionIntentId,
+                        reciterId = _uiState.value.currentReciter?.id,
+                    )?.let { seek -> publishWordSeekInk(seek.seed, seek.positionIntentId) }
                     player.seekToWord(action.ayah, action.positionMs)
                 }
             }
@@ -1381,7 +1397,12 @@ class ReaderViewModel(
             tapStartPosition = word,
             reciterId = reciterId,
         )
-        wordInk.seed(seed, positionIntentId = player.state.value.positionIntentId + 1L)
+        publishWordSeekInk(seed, player.state.value.positionIntentId + 1L)
+    }
+
+    /** Word taps and midpoint skips establish their ink before Media3 can dim the page. */
+    private fun publishWordSeekInk(seed: ActiveWord, positionIntentId: Long) {
+        wordInk.seed(seed, positionIntentId = positionIntentId)
         tapVoiceJob?.cancel()
         tapAwaitingVoice.value = true
         tapVoiceJob = viewModelScope.launch {

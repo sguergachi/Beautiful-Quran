@@ -697,7 +697,30 @@ get the shipped baseline by default; only the Component kit passes its own, and
 `SHIPPED_BRUSH_REVISION` / `SHIPPED_CHECK_REVISION` force it to reseed when a
 baseline changes.
 
-**Component kit** (Settings → Developer → Component kit, Android;
+**Style Kit** (Settings → Developer → Style Kit, Android;
+`ui/settings/StyleKitScreen.kt`) has four persistent text tabs: Typography,
+Banners, Ink and Tools. A short ink underline and selected semantics identify
+the active tab. The compact header uses the theme's strong ink explicitly,
+including on Royal green. Each content tab owns its scroll position, and
+component Back returns to the Tools tab where it was left.
+
+Typography holds the English and Scroll Arabic comparisons; Banners holds the
+chapter ornament choice and a preview in either language. Their preview
+summary opens labelled theme, layout and language choices that wrap at the
+available width. These are local auditions, never reading preferences; Mushaf
+still offers only Arabic or English. The preview scrolls with its controls so
+it cannot pin the controls into a narrow strip on short screens. It uses the
+reader's own sample at full ink, without Customize's faded frame or notes.
+Font and banner selections keep their existing app settings. Scroll samples
+use the selected Arabic face at calibrated height, with Hafs verse marks.
+
+Ink reuses the live reader's panel and stores, expanding the dial well to fill
+its tab instead of nesting a 220 dp scroll area inside another scroll. The
+playbar shortcuts remain for judging motion during recitation. Tools holds
+Component kit, Ornaments Lab and the Android 13+ paper-ink study. Other developer
+tools stay on Settings.
+
+**Component kit** (Settings → Developer → Style Kit → Component kit, Android;
 `ui/settings/ComponentKitScreen.kt`) is where these marks are tuned: one
 component per page — nuqta, ink check, brush circle — with the mark held in a
 preview that stays put while its dials scroll beneath it. Swipe sideways (or
@@ -868,9 +891,49 @@ button, previous/next are 24 dp, repeat is 22 dp, and speed is 15 sp. The
 line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
 340 dp screen width so they clear Chapters and Settings at the edges.
 
-The reciter name carries a small disclosure chevron: Scroll and Mushaf share
-the same quiet button leading to reciter settings. Scroll places it above the
-transport; Mushaf places it below, keeping Play close to the leaf's hairline.
+The reciter name carries a small disclosure chevron. On Scroll's pinned bar
+(reader and cover) the chevron points up: tapping the name raises the bar's
+paper over the verses, at most half the screen tall, with the favourite voices
+as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
+the Reciters leaf). While open, the name reads **Close** and the arrow turns to
+point down. Name and Close cross through a feathered window, drawn
+entirely in the draw phase on one 340 ms clock shared with the arrow's turn:
+the button keeps the wider label's width, so nothing re-measures or re-centres
+per frame (layout-animated width stuttered). The window eases between the two
+labels' widths, its edges feather up to 14 dp mid-swap so a long name reveals
+from the middle out rather than being sheared, the labels cross with overlap
+so ink never leaves the band, and the arrow rides the window's edge. At rest
+the feather is off. The panel opens under a small
+**RECITER** section label (main Settings' own), which marks its top. Tapping Close, Back, or choosing a voice folds the bar again (a choice
+holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
+folds it too: a drag still scrolls the verses or the ayah rail, while a tap
+or a hold only closes it (its down is consumed, so a word under the finger is
+neither played nor long-pressed). The panel itself is paper to the touch as
+well: a tap on its heading, dissolve or margins never reaches the page beneath. The panel is solid paper throughout and never fades: it rises out from
+behind the bar's body in a 340 ms ease and every close (Close, Back, a choice,
+an outside touch, a pull) slides it back down behind the bar in 280 ms. A
+24 dp dissolve at its top edge lets the page fade into it rather than being cut. The reading column keeps clearing only the bar's body, so the verses
+never reflow under the opening picker; longer favourite lists scroll inside it.
+The list's top and bottom edges fade into the paper (18 dp, in the paper's
+own colour via `verticalFadingEdges`), so rows dissolve as they scroll out.
+It is an edge fade, never a dark inner shadow. Pulling down
+from the top of the list draws the whole panel down on a rubber band (the
+first pull follows the finger at 55 %, stiffening toward 220 dp), sliding
+behind the bar's body, never fading. The pull is a draw-only translation: a
+moving layer above the list would shift the coordinates it reads the finger
+in, so it would follow at barely a third and under-measure the flick. Released past 72 dp, or flicked down, it
+closes on release (the button is back to the name and up arrow at once) and the
+close slide carries it from where the finger left it fully behind the bar, with
+one haptic tick at the line. Anything less springs back with a small
+overshoot.
+Mushaf's reciter name, below the transport so Play stays close to the leaf's
+hairline, raises the same picker: it rises from the transport's top edge over
+the dial and the leaf's foot (an overlay clipped at that edge, so it retracts
+behind the transport), capped so picker plus transport stay within half the
+screen (the scroll bar's cap likewise counts its measured body and the whole
+panel, heading included). The leaf is never re-set for it: the English book's pagination depends
+on the Mushaf's fixed bands. While reciting the name is faded and untouchable
+as before, so the picker opens only at rest.
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the
 bar grows only by the panel's measured height, and the reading column clears
@@ -1016,7 +1079,7 @@ not the app's.
 - **Display face**: Junicode, served one weight step lighter than asked
   (SemiBold by Medium's 520), with the long-tailed Q.
 - **UI sans**: the system sans for Material's sans slots (see UI text below).
-- **Developer comparison**: Settings → Developer can switch to the previous
+- **Developer comparison**: Settings → Developer → Style Kit can switch to the previous
   EB Garamond / Cormorant / system-sans profile and its original type sizes
   and leading. The English leaf measures and paginates against the selected
   book face, using whole-word justification and full-column bismillah fit.

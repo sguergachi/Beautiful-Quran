@@ -36,7 +36,7 @@ internal class PaperInkClock(
                 dryingFrom = wet
             }
             val phase = ((nowMs - dryingAt).toFloat() / fadeMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-            wet = dryingFrom * (1f - InkEngine.sweepEasing.transform(phase))
+            wet = dryingFrom * (1f - InkEngine.releaseEasing.transform(phase))
         }
         applying = active
     }
