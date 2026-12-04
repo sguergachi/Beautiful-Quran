@@ -14,4 +14,10 @@ class HighFrameRateInkSettingsTest {
         assertFalse(off.highFrameRateInk)
         assertTrue(off.copy(highFrameRateInk = true).highFrameRateInk)
     }
+
+    @Test
+    fun `smooth ink clock defaults on`() {
+        assertTrue(Settings().smoothInkClock)
+        assertFalse(Settings().copy(smoothInkClock = false).smoothInkClock)
+    }
 }

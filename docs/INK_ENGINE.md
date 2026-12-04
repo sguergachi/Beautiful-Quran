@@ -656,6 +656,21 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
+### Clock corrections are slewed, not snapped
+
+`HighlightSync.sample` re-reads the player every 33 ms. In steady playback the
+read lands within a millisecond of where the projection expected it; once in a
+while it is a hundred or two milliseconds off (an audio-clock hiccup, a late
+callback). Re-anchoring to that read made the ink hold and then pop: a +120 ms
+read froze about 14 display frames at 120 Hz and then moved 129 ms in one,
+where a normal frame is about 8. Past the opening settle, a read within 250 ms
+of the projection now keeps the projection continuous and changes only its
+speed (`HighlightSyncState.rate`, at most ±25%, closing the gap over about a
+quarter second). A bigger gap is a seek or a resume and keeps the hard
+re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
+Settings → Developer → **Smooth ink clock** drives it for A/B listening.
+Pinned by `HighlightSyncTest` ("a one-poll audio clock glitch…").
+
 ### The sweep lifecycle
 
 HighlightEngine V2 owns speech time. `rememberInkMotions` remains the single

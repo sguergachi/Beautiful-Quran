@@ -40,7 +40,12 @@ data class HighlightTimingContext(
 }
 
 /** Wall-time output correction and media-time word lead have different units. */
-data class HighlightCalibration(val outputLagWallMs: Long = 0L, val wordLeadMs: Long = 0L) {
+data class HighlightCalibration(
+    val outputLagWallMs: Long = 0L,
+    val wordLeadMs: Long = 0L,
+    /** Slew small clock corrections instead of re-anchoring to each poll; see [HighlightSync.sample]. */
+    val smoothCorrections: Boolean = true,
+) {
     init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L) }
 
     fun heardMs(mediaMs: Long, speed: Float): Long =
@@ -84,6 +89,8 @@ data class HighlightSyncState internal constructor(
     internal val settleStartNanos: Long,
     internal val stableSamples: Int,
     internal val suspended: Boolean = false,
+    /** Projection speed multiplier while a small correction is being slewed out; 1.0 otherwise. */
+    internal val rate: Double = 1.0,
 )
 
 /**
@@ -100,6 +107,20 @@ object HighlightSync {
     private const val SETTLE_CAP_NS = 1_500_000_000L
     private const val STABLE_SAMPLES = 4
 
+    /**
+     * A poll that lands within this far of where the projection expected it is
+     * a correction, not a seek: it is absorbed by running the projection a
+     * little fast or slow rather than by moving its anchor. Larger gaps keep
+     * the hard re-anchor (and the held ink floor) they have always had.
+     */
+    private const val SLEW_MAX_ERROR_MS = 250.0
+
+    /** The error is closed over about this long, so a 100 ms gap takes about a quarter second. */
+    private const val SLEW_HORIZON_MS = 250.0
+
+    /** Never run the projection more than this much faster or slower than the player. */
+    private const val SLEW_MAX_RATE = 0.25
+
     /** A local checkpoint after the first captured sample makes mid-performance replay exact. */
     @Serializable
     data class Checkpoint(
@@ -108,16 +129,17 @@ object HighlightSync {
         val retainedInkMs: Long,
         val settleStartNanos: Long,
         val stableSamples: Int,
+        val rate: Double = 1.0,
     )
 
     fun checkpoint(state: HighlightSyncState): Checkpoint = Checkpoint(state.acceptedMediaMs,
-        state.projectionBaseMs, state.retainedInkMs, state.settleStartNanos, state.stableSamples)
+        state.projectionBaseMs, state.retainedInkMs, state.settleStartNanos, state.stableSamples, state.rate)
 
     /** Restore uses the exact sample, timing table, and calibration recorded alongside the checkpoint. */
     fun restore(sample: HighlightPlaybackSample, timing: HighlightTimingContext, calibration: HighlightCalibration,
         checkpoint: Checkpoint): HighlightSyncState = HighlightSyncState(sample, timing, calibration,
         checkpoint.acceptedMediaMs, checkpoint.projectionBaseMs, checkpoint.retainedInkMs,
-        checkpoint.settleStartNanos, checkpoint.stableSamples)
+        checkpoint.settleStartNanos, checkpoint.stableSamples, rate = checkpoint.rate)
 
     /** Stop extrapolation across an unobserved background interval; the next sample rebases it. */
     fun suspendObservation(state: HighlightSyncState, atNanos: Long): HighlightSyncState {
@@ -171,6 +193,22 @@ object HighlightSync {
             settling && gap > believableMs -> previous.acceptedMediaMs + believableMs.toLong()
             else -> next.positionMs
         }
+        // A steady poll lands within a millisecond of the projection; a rare
+        // one is off by a hundred or two (audio-clock hiccups, a late callback).
+        // Re-anchoring to it makes the ink hold, then jump. Instead keep the
+        // projection continuous and change only its speed, so the error closes
+        // smoothly. Speed is capped, and a gap too big to be a hiccup falls
+        // through to the hard path below.
+        if (calibration.smoothCorrections && !settling && old.advances && next.advances) {
+            val projected = frame(previous, next.sampledAtNanos).mediaMs
+            val error = (next.positionMs - projected).toDouble()
+            if (kotlin.math.abs(error) <= SLEW_MAX_ERROR_MS) {
+                return HighlightSyncState(
+                    next, timing, calibration, accepted, projected, retained, settleStart, stable,
+                    rate = 1.0 + (error / SLEW_HORIZON_MS).coerceIn(-SLEW_MAX_RATE, SLEW_MAX_RATE),
+                )
+            }
+        }
         return HighlightSyncState(
             next, timing, calibration, accepted,
             // After a backward correction, project the actual raw series until
@@ -184,7 +222,7 @@ object HighlightSync {
     fun frame(state: HighlightSyncState, frameNanos: Long): HighlightFrame {
         val sample = state.sample
         val elapsedMs = if (sample.advances && !state.suspended) {
-            (frameNanos - sample.sampledAtNanos).coerceAtLeast(0L) / 1_000_000.0 * sample.speed
+            (frameNanos - sample.sampledAtNanos).coerceAtLeast(0L) / 1_000_000.0 * sample.speed * state.rate
         } else 0.0
         val mediaMs = (state.projectionBaseMs + elapsedMs).toLong()
         val inkMs = maxOf(

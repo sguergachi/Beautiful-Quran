@@ -446,6 +446,16 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
+        label = "Smooth ink clock",
+        checked = settings.smoothInkClock,
+        onChange = { enabled -> viewModel.settings.update { it.copy(smoothInkClock = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("On absorbs small audio-clock corrections by running the ink a little fast or slow. Off snaps to every poll, which can hold then jump.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
         label = "Contextual feature guides",
         checked = settings.educationGuidesEnabled,
         onChange = { enabled ->

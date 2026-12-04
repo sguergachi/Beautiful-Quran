@@ -141,6 +141,8 @@ data class Settings(
     val soundEffectsEnabled: Boolean = true,
     /** Developer switch: top refresh-rate vote (true) or a normal-rate vote (false) while the Scroll reader follows the voice. */
     val highFrameRateInk: Boolean = true,
+    /** Developer switch: slew small audio-clock corrections out of the ink clock instead of snapping to them. */
+    val smoothInkClock: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val ayahSelectorSide: AyahSelectorSide = AyahSelectorSide.LEFT,
     /** Last verse recited — shared by Continue Listening and the green ribbon. */
@@ -245,6 +247,7 @@ class SettingsRepository(context: Context) {
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
         soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
         highFrameRateInk = prefs.getBoolean("highFrameRateInk", true),
+        smoothInkClock = prefs.getBoolean("smoothInkClock", true),
         themeMode = prefs.enum("themeMode", ThemeMode.SYSTEM),
         ayahSelectorSide = prefs.enum("ayahSelectorSide", AyahSelectorSide.LEFT),
         lastSurah = prefs.getInt("lastSurah", 0),
@@ -393,6 +396,7 @@ class SettingsRepository(context: Context) {
             putBoolean("annotationsEnabled", next.annotationsEnabled)
             putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
             putBoolean("highFrameRateInk", next.highFrameRateInk)
+            putBoolean("smoothInkClock", next.smoothInkClock)
             putInt("themeMode", next.themeMode.ordinal)
             putInt("ayahSelectorSide", next.ayahSelectorSide.ordinal)
             putInt("lastSurah", next.lastSurah)
