@@ -2,6 +2,13 @@ package com.beautifulquran.ui.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import com.beautifulquran.ui.settings.SectionLabel
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -97,15 +104,46 @@ private val ReciterChevronGap = 2.dp
 /** Chevron box. [DisclosureChevron] also asks for 20dp; the outer size here wins. */
 private val ReciterChevronSize = 16.dp
 
-/** Reciter name ↔ Close: the old label leaves before the width moves. */
-private const val LabelFadeOutMs = 100
+/** Reciter name ↔ Close: the width eases in step with the arrow's turn. */
+private const val LabelResizeMs = 320
 
-/** Width eases between the labels while neither is drawn. */
-private const val LabelResizeMs = 200
+/** The outgoing label thins while the incoming one is already inking in. */
+private const val LabelFadeOutMs = 200
+private const val LabelFadeInDelayMs = 60
+private const val LabelFadeInMs = 240
 
-/** The new label appears as the width arrives (fade-out/2 + resize - 40). */
-private const val LabelFadeInDelayMs = LabelFadeOutMs / 2 + LabelResizeMs - 40
-private const val LabelFadeInMs = 160
+/** How far the label window's edges soften while its width moves. */
+private val LabelFeather = 14.dp
+
+/**
+ * Clips to the bounds with soft edges: [featherPx] of each side fades to
+ * nothing. At 0 it is a plain clip and draws no mask (no offscreen layer).
+ */
+private fun Modifier.featheredClip(featherPx: Density.() -> Float): Modifier = this
+    .graphicsLayer {
+        clip = true
+        compositingStrategy = if (featherPx() > 0.5f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithContent {
+        drawContent()
+        val f = featherPx().coerceAtMost(size.width / 2f)
+        if (f <= 0.5f) return@drawWithContent
+        drawRect(
+            brush = Brush.horizontalGradient(oneSpace(listOf(Color.Transparent, Color.Black)), 0f, f),
+            size = Size(f, size.height),
+            blendMode = BlendMode.DstIn,
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                oneSpace(listOf(Color.Black, Color.Transparent)),
+                size.width - f,
+                size.width,
+            ),
+            topLeft = Offset(size.width - f, 0f),
+            size = Size(f, size.height),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 /**
  * Reciter row plus the transport, without the navigation inset.
@@ -480,27 +518,32 @@ internal fun ReciterNameButton(
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    // Name and Close swap in three beats so neither is ever cut:
-                    // the old label fades out, the width eases to the new
-                    // label's while nothing is drawn, then the new label fades
-                    // in at (nearly) its own width. The size change must not
-                    // clip: a clipping SizeTransform sheared the long name
-                    // while it grew back from "Close".
-                    AnimatedContent(
+                    // Name and Close cross through a feathered window: the
+                    // width eases between them, the two labels overlap as they
+                    // swap (ink never leaves the band), and while the width
+                    // moves the clip's edges soften, so a long name is revealed
+                    // from the middle out with its ends dissolving into the
+                    // paper rather than sheared. At rest the feather is off
+                    // and both labels sit crisp.
+                    val labelTransition = updateTransition(
                         targetState = if (expanded) "Close" else name,
+                        label = "reciterPickerLabel",
+                    )
+                    val feather by animateFloatAsState(
+                        targetValue = if (labelTransition.isRunning) 1f else 0f,
+                        animationSpec = tween(if (labelTransition.isRunning) 60 else 180),
+                        label = "reciterLabelFeather",
+                    )
+                    labelTransition.AnimatedContent(
                         contentAlignment = Alignment.Center,
+                        modifier = Modifier.featheredClip { feather * LabelFeather.toPx() },
                         transitionSpec = {
                             fadeIn(tween(LabelFadeInMs, delayMillis = LabelFadeInDelayMs)) togetherWith
                                 fadeOut(tween(LabelFadeOutMs)) using
                                 SizeTransform(clip = false) { _, _ ->
-                                    tween(
-                                        LabelResizeMs,
-                                        delayMillis = LabelFadeOutMs / 2,
-                                        easing = FastOutSlowInEasing,
-                                    )
+                                    tween(LabelResizeMs, easing = FastOutSlowInEasing)
                                 }
                         },
-                        label = "reciterPickerLabel",
                     ) { label ->
                         Text(
                             text = label,
@@ -668,6 +711,24 @@ private fun ReciterQuickPicker(
                 .height(ReciterPickerDissolve)
                 .background(Brush.verticalGradient(oneSpace(listOf(paper.copy(alpha = 0f), paper)))),
         )
+        // A small heading marks where the panel begins: the same section
+        // label main Settings sets over its favourites.
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(paper),
+        ) {
+            Box(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.Center)
+                    .padding(start = 28.dp, end = 28.dp, bottom = 2.dp),
+            ) {
+                SectionLabel("Reciter")
+            }
+        }
         Box(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier
@@ -687,7 +748,9 @@ private fun ReciterQuickPicker(
                     .fillMaxWidth()
                     .heightIn(max = maxHeight - ReciterPickerDissolve)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp),
+                    // At rest the first and last rows' ink sits clear of the
+                    // edge fades; only rows scrolling past them dissolve.
+                    .padding(horizontal = 28.dp, vertical = ReciterPickerEdgeFade - 8.dp),
             ) {
                 picks.favorites.forEach { reciter ->
                     ReciterChoiceRow(
