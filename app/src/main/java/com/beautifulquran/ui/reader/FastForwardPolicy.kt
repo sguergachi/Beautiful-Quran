@@ -51,6 +51,33 @@ internal object FastForwardPolicy {
     }
 
     /**
+     * Publish the skipped prefix before the asynchronous midpoint seek. Use
+     * the exact occurrence at the seek time: a repeated word may have an
+     * earlier segment that must not become this wash's clock.
+     */
+    fun midpointInk(
+        action: Action.SeekToMidpoint,
+        segments: List<Segment>,
+        activation: Long,
+        reciterId: Int?,
+    ): ActiveWord? {
+        val index = segments.indexOfFirst { it.startMs == action.positionMs }
+        if (index < 0) return null
+        val segment = segments[index]
+        return ActiveWord(
+            ayah = action.ayah,
+            wordPosition = segment.position,
+            startMs = segment.startMs,
+            durationMs = (segment.endMs - segment.startMs).coerceAtLeast(0L),
+            nextWordPosition = segments.getOrNull(index + 1)?.position,
+            activation = activation,
+            fromTap = true,
+            tapStartPosition = segment.position,
+            reciterId = reciterId,
+        )
+    }
+
+    /**
      * Start of the first segment at or after half the ayah's timed span, or
      * null when the ayah is too short for a mid-skip.
      */

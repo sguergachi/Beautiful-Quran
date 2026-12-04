@@ -1,7 +1,13 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.EnglishWordAlignment
+import com.beautifulquran.domain.HighlightWash
+import com.beautifulquran.domain.HighlightWashState
+import com.beautifulquran.domain.HighlightWashWindow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -128,6 +134,92 @@ class FastForwardPolicyTest {
         // 20 segs, 1s each → end 20_000, half 10_000 → first start >= 10_000 is index 10
         val segments = segs(20, startAt = { it * 1000L }, endAt = { it * 1000L + 1000L })
         assertEquals(10_000L, FastForwardPolicy.midpointMs(segments))
+    }
+
+    @Test
+    fun `midpoint skip immediately fills every preceding word without adding glimmer`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        val action = FastForwardPolicy.Action.SeekToMidpoint(5, FastForwardPolicy.midpointMs(segments)!!)
+        val publication = WordInkPublication()
+        publication.onPoll(ActiveWord(ayah = 5, wordPosition = 3, durationMs = 2_000, activation = 6))
+        val seed = FastForwardPolicy.midpointInk(action, segments, activation = 7, reciterId = 1)!!
+        publication.seed(seed, positionIntentId = 10)
+
+        // No media acknowledgement, collector turn, or fade is needed for the skipped prefix.
+        val shown = publication.activeWord.value!!
+        assertEquals(21, shown.wordPosition)
+        for (position in 1 until shown.wordPosition) {
+            val ink = InkEngine.word(position, shown, isActiveAyah = true, dimmed = false)
+            assertEquals(InkEngine.State.Recited, ink.state)
+            assertFalse(ink.repeat)
+            assertFalse(InkEngine.glinting(ink.state))
+            // Even the word active before FF must discard its unfinished sweep now.
+            val old = HighlightWash.transition(HighlightWashState(), true, false, 6,
+                HighlightWashWindow(2, 5, 6, 2_000, 2_000))
+            val completed = HighlightWash.transition(old, false,
+                InkEngine.retainWordSweep(position, ink.state, shown), 0, null)
+            assertNull(completed.window)
+            assertEquals(1f, HighlightWash.progress(completed, null), 0f)
+        }
+        assertEquals(InkEngine.State.Active, InkEngine.wordState(21, shown, true, false))
+        assertFalse(InkEngine.inTappedPrefix(21, shown))
+        assertTrue(InkEngine.glinting(InkEngine.wordState(21, shown, true, false)))
+        assertEquals(InkEngine.State.Upcoming, InkEngine.wordState(22, shown, true, false))
+    }
+
+    @Test
+    fun `midpoint ink uses the chosen repeated occurrence and its actual successor`() {
+        val segments = listOf(
+            Segment(8, 1_000, 1_500),
+            Segment(9, 1_500, 2_000),
+            Segment(8, 10_000, 11_000),
+            Segment(7, 11_000, 12_000),
+        )
+        val seed = FastForwardPolicy.midpointInk(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 10_000), segments, 7, 1)!!
+        assertEquals(10_000L, seed.startMs)
+        assertEquals(1_000L, seed.durationMs)
+        assertEquals(7, seed.nextWordPosition)
+        assertEquals(8, seed.tapStartPosition)
+        assertEquals(7L, seed.playbackActivation)
+        assertFalse(seed.isRepeat)
+    }
+
+    @Test
+    fun `midpoint prefix survives buffering and clears on the next transport intent`() {
+        val segments = segs(40, { it * 1000L }, { it * 1000L + 1000L })
+        val seed = FastForwardPolicy.midpointInk(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 20_000), segments, 7, 1)!!
+        val publication = WordInkPublication()
+        publication.seed(seed, positionIntentId = 10)
+        publication.onPoll(null)
+        assertEquals(seed, streamWaitActiveWord(publication.activeWord.value, true))
+        val heard = seed.copy(fromTap = false, tapStartPosition = null)
+        publication.onPoll(heard)
+        publication.onPoll(null)
+        assertEquals(21, streamWaitActiveWord(publication.activeWord.value, true)?.tapStartPosition)
+        publication.onPositionIntent(11)
+        assertNull(publication.activeWord.value)
+        publication.onPoll(heard.copy(activation = 8, playbackActivation = 8))
+        assertNull(publication.activeWord.value?.tapStartPosition)
+        assertNull(streamWaitActiveWord(publication.activeWord.value, true))
+    }
+
+    @Test
+    fun `midpoint ink keeps reordered English meanings in one completed prefix`() {
+        val text = "Allah has set a seal upon their hearts"
+        val alignment = EnglishWordAlignment.align(text,
+            listOf("has set a seal", "Allah", "upon", "their hearts"))!!
+        val spans = englishOwnedSpans(text.indices, alignment, text = text)
+        val segments = segs(4, { it * 1000L }, { it * 1000L + 1000L })
+        val seed = FastForwardPolicy.midpointInk(
+            FastForwardPolicy.Action.SeekToMidpoint(5, 2_000), segments, 7, 1)!!
+        val completed = spans.filter {
+            InkEngine.wordState(it.position, seed, true, false) == InkEngine.State.Recited
+        }.flatMap { it.range.toList() }
+        assertTrue(completed.size >= text.indexOf("seal") + "seal".length)
+        assertTrue(completed.size <= text.indexOf("upon"))
+        assertEquals(text.indices.take(completed.size), completed)
     }
 
     @Test

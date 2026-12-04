@@ -104,12 +104,13 @@ data class ActiveWord(
      */
     val activation: Long = 0L,
     /**
-     * True while this is the optimistic word-tap seed, not the 33 ms poll.
+     * True while this is an optimistic word-seek seed (tap or midpoint skip),
+     * before the 33 ms poll acknowledges it.
      * Releasing a mushaf tap-hold on this value drops the waiting cover
      * before Media3 owns the leaf and disposes the captured wash.
      */
     val fromTap: Boolean = false,
-    /** Explicit word-play origin, retained through this playback generation's buffering. */
+    /** Explicit word-seek origin, retained through this playback generation's buffering. */
     val tapStartPosition: Int? = null,
     /** Media3's generation, retained when a tap pins [activation] for the wash. */
     val playbackActivation: Long = activation,
@@ -1248,6 +1249,12 @@ class ReaderViewModel(
         return when (action) {
             is FastForwardPolicy.Action.SeekToMidpoint -> {
                 transportTarget(action.ayah, action.positionMs).also {
+                    FastForwardPolicy.midpointInk(
+                        action,
+                        timings[action.ayah].orEmpty(),
+                        activation = player.state.value.positionEvents.inkId + 1L,
+                        reciterId = _uiState.value.currentReciter?.id,
+                    )?.let(::publishWordSeekInk)
                     player.seekToWord(action.ayah, action.positionMs)
                 }
             }
@@ -1389,6 +1396,11 @@ class ReaderViewModel(
             tapStartPosition = word,
             reciterId = reciterId,
         )
+        publishWordSeekInk(seed)
+    }
+
+    /** Word taps and midpoint skips establish their ink before Media3 can dim the page. */
+    private fun publishWordSeekInk(seed: ActiveWord) {
         wordInk.seed(seed, positionIntentId = player.state.value.positionIntentId + 1L)
         tapVoiceJob?.cancel()
         tapAwaitingVoice.value = true
