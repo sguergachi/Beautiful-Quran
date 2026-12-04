@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -95,6 +96,16 @@ private val ReciterChevronGap = 2.dp
 
 /** Chevron box. [DisclosureChevron] also asks for 20dp; the outer size here wins. */
 private val ReciterChevronSize = 16.dp
+
+/** Reciter name ↔ Close: the old label leaves before the width moves. */
+private const val LabelFadeOutMs = 100
+
+/** Width eases between the labels while neither is drawn. */
+private const val LabelResizeMs = 200
+
+/** The new label appears as the width arrives (fade-out/2 + resize - 40). */
+private const val LabelFadeInDelayMs = LabelFadeOutMs / 2 + LabelResizeMs - 40
+private const val LabelFadeInMs = 160
 
 /**
  * Reciter row plus the transport, without the navigation inset.
@@ -469,13 +480,25 @@ internal fun ReciterNameButton(
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    // Name and Close cross in place; the band's width eases
-                    // between them so the chevron glides rather than jumps.
+                    // Name and Close swap in three beats so neither is ever cut:
+                    // the old label fades out, the width eases to the new
+                    // label's while nothing is drawn, then the new label fades
+                    // in at (nearly) its own width. The size change must not
+                    // clip: a clipping SizeTransform sheared the long name
+                    // while it grew back from "Close".
                     AnimatedContent(
                         targetState = if (expanded) "Close" else name,
                         contentAlignment = Alignment.Center,
                         transitionSpec = {
-                            fadeIn(tween(180, delayMillis = 60)) togetherWith fadeOut(tween(120))
+                            fadeIn(tween(LabelFadeInMs, delayMillis = LabelFadeInDelayMs)) togetherWith
+                                fadeOut(tween(LabelFadeOutMs)) using
+                                SizeTransform(clip = false) { _, _ ->
+                                    tween(
+                                        LabelResizeMs,
+                                        delayMillis = LabelFadeOutMs / 2,
+                                        easing = FastOutSlowInEasing,
+                                    )
+                                }
                         },
                         label = "reciterPickerLabel",
                     ) { label ->
