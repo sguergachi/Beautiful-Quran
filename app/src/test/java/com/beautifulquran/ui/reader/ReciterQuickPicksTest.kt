@@ -48,6 +48,27 @@ class ReciterQuickPicksTest {
     }
 
     @Test
+    fun theCapCountsTheMeasuredBodyNotTheNominalOne() {
+        // A cover bar with the return pill and a gesture inset stands taller.
+        assertEquals(400.dp - 160.dp, reciterPickerMaxHeight(800, barBody = 160.dp))
+    }
+
+    @Test
+    fun aChosenVoiceKeepsTheDroppedPlayingRowUntilThePanelFolds() {
+        // Playing 9 (not a favourite), favourites {3, 7}; choosing 7 drops 9 from the picks.
+        val opened = reciterQuickPicks(catalog, favoriteIds = setOf(3, 7), selectedId = 9).favorites
+        val after = reciterQuickPicks(catalog, favoriteIds = setOf(3, 7), selectedId = 7).favorites
+        assertEquals(listOf(3, 7, 9), reciterPickerRows(opened, after).map { it.id })
+    }
+
+    @Test
+    fun aRowThePickerNeverHadTakesTheLiveList() {
+        val opened = listOf(reciter(3))
+        val current = listOf(reciter(3), reciter(5))
+        assertEquals(listOf(3, 5), reciterPickerRows(opened, current).map { it.id })
+    }
+
+    @Test
     fun shortWindowsStillShowARowOrTwo() {
         assertEquals(ReciterPickerMinHeight, reciterPickerMaxHeight(300))
     }

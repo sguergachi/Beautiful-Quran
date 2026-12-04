@@ -48,14 +48,25 @@ internal fun reciterQuickPicks(
 )
 
 /**
- * The tallest the picker may grow: the open bar (picker plus the [barBody]
- * it rises from) reaches at most half the screen, never full height. Its list
- * scrolls past that.
+ * The tallest the picker panel may grow, heading and all: the open bar (panel
+ * plus the [barBody] it rises from, as measured) reaches at most half the
+ * screen, never full height. Its list scrolls past that.
  */
 internal fun reciterPickerMaxHeight(
     screenHeightDp: Int,
     barBody: Dp = ChapterPlaybackBodyHeight,
 ): Dp = ((screenHeightDp / 2f).dp - barBody).coerceAtLeast(ReciterPickerMinHeight)
+
+/**
+ * The rows a raised picker shows: those it opened with, while the live picks
+ * only lose rows (choosing a new voice drops the playing non-favourite one,
+ * which must stay put until the panel folds). Any row it never had, and the
+ * live list wins.
+ */
+internal fun reciterPickerRows(opened: List<Reciter>, current: List<Reciter>): List<Reciter> {
+    val openedIds = opened.mapTo(HashSet()) { it.id }
+    return if (current.all { it.id in openedIds }) opened else current
+}
 
 /**
  * Whether the bar's favourite-reciter picker is raised, hoisted so the screen

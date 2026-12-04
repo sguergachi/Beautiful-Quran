@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.Velocity
  * springs back with a little overshoot. It never fades.
  *
  * [offset] is read in the draw phase only (the panel's translation), so the
- * drag never recomposes the list.
+ * drag never recomposes the list. The panel applies it as a draw-only
+ * translation, never on a layer above the list: a moving layer would shift
+ * the scroller's own coordinates, so it would read only part of each finger
+ * step (and an under-measured fling) as the panel ran away from the finger.
  */
 internal class ReciterPickerPull(
     private val maxPullPx: Float,
@@ -47,6 +50,20 @@ internal class ReciterPickerPull(
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
         offset = next
+    }
+
+    /**
+     * The picker was raised again, perhaps mid-fold after a pull closed it:
+     * spring back to rest from wherever the pull left the panel and take pulls again.
+     */
+    suspend fun settle() {
+        closing = false
+        if (offset == 0f) return
+        animate(
+            initialValue = offset,
+            targetValue = 0f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        ) { value, _ -> offset = value }
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -91,9 +108,11 @@ internal class ReciterPickerPull(
 
 /**
  * Folds the raised reciter picker when a touch lands anywhere above it. The
- * touch still belongs to the page: a drag goes on to scroll the verses or the
- * ayah rail, while a plain tap only closes the picker (its lift is consumed so
- * a word under the finger is not also played).
+ * touch still belongs to the page's scrolling: a drag goes on to scroll the
+ * verses or the ayah rail. Anything else it only closes the picker: its down
+ * is consumed, so a tap or a hold on a word beneath neither plays it nor
+ * starts a long press (Compose's tap and press detectors wait for an
+ * unconsumed down; its scroll detector does not).
  *
  * Put this on the screen root so it watches every touch on the way down.
  */
@@ -108,6 +127,7 @@ fun Modifier.foldReciterPickerOnOutsideTouch(state: ReciterPickerState): Modifie
                     return@awaitEachGesture
                 }
                 state.open = false
+                down.consume()
                 var dragged = false
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)

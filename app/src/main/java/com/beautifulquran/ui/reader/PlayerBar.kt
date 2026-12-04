@@ -80,6 +80,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.Job
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -186,6 +192,14 @@ fun PlayerBar(
         state = pickerState,
         available = reciterPicks != null && enabled && state.error == null && !inkLabOpen,
     )
+    // The body as laid out (insets, the cover's return pill and all), so the
+    // open bar's half-screen cap counts what is really under the picker.
+    var bodyHeightPx by remember { mutableIntStateOf(0) }
+    val bodyHeight = if (bodyHeightPx > 0) {
+        with(LocalDensity.current) { bodyHeightPx.toDp() }
+    } else {
+        ChapterPlaybackBodyHeight
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -195,11 +209,14 @@ fun PlayerBar(
             state = pickerState,
             shown = pickerShown,
             picks = reciterPicks,
-            maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp),
+            maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp, bodyHeight),
             onSelectReciter = onSelectReciter,
             onViewAllReciters = onViewAllReciters,
         )
-        Surface(color = MaterialTheme.colorScheme.background, modifier = bodyModifier) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = bodyModifier.onSizeChanged { bodyHeightPx = it.height },
+        ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -406,6 +423,9 @@ internal fun ReciterNameButton(
             .then(
                 if (expanded != null) {
                     Modifier.semantics {
+                        // The one label in view; ReciterToggleRow keeps both
+                        // composed for its cross, but hides them from TalkBack.
+                        contentDescription = if (expanded) CloseLabel else name
                         stateDescription = if (expanded) "Favourite reciters shown" else "Choose reciter"
                     }
                 } else {
@@ -554,6 +574,7 @@ private val ReciterPickerEdgeFade = 18.dp
 @Composable
 private fun ReciterQuickPicker(
     picks: ReciterQuickPicks,
+    shown: Boolean,
     maxHeight: Dp,
     onSelect: (Reciter) -> Unit,
     onViewAll: () -> Unit,
@@ -573,20 +594,40 @@ private fun ReciterQuickPicker(
             )
         }
     }
+    // The rows as the picker opened. Choosing a voice that drops the playing,
+    // non-favourite one from the picks must not pull its row out from under
+    // the finger while the nuqta settles and the panel folds.
+    var opened by remember { mutableStateOf(picks.favorites) }
+    LaunchedEffect(shown) {
+        if (shown) {
+            // Raised again (perhaps mid-fold after a pull): fresh rows, panel back at rest.
+            opened = picks.favorites
+            pull.settle()
+        }
+    }
+    val rows = reciterPickerRows(opened = opened, current = picks.favorites)
     Column(
         Modifier
             .fillMaxWidth()
+            // Capped as a whole: dissolve, heading and list together.
+            .heightIn(max = maxHeight)
+            // Solid paper to the touch as well as the eye: a tap on the
+            // heading, the dissolve or the margins never reaches the page below.
+            .pointerInput(Unit) {}
             // The whole panel rides the pull and slides behind the bar's body,
-            // fully opaque: it moves, it never fades.
-            .graphicsLayer { translationY = pull.offset }
-            // Paper continues below the panel, hidden behind the bar's body,
-            // so the spring-back's small overshoot never opens a gap above the bar.
-            .drawBehind {
-                drawRect(
-                    color = paper,
-                    topLeft = Offset(0f, size.height),
-                    size = Size(size.width, ReciterPickerUnderlap.toPx()),
-                )
+            // fully opaque: it moves, it never fades. Drawn translated only,
+            // so the list keeps measuring the finger in still coordinates.
+            .drawWithContent {
+                translate(top = pull.offset) {
+                    // Paper continues below the panel, hidden behind the bar's body,
+                    // so the spring-back's small overshoot never opens a gap above the bar.
+                    drawRect(
+                        color = paper,
+                        topLeft = Offset(0f, size.height),
+                        size = Size(size.width, ReciterPickerUnderlap.toPx()),
+                    )
+                    this@drawWithContent.drawContent()
+                }
             },
     ) {
         Box(
@@ -616,6 +657,7 @@ private fun ReciterQuickPicker(
         Box(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .background(paper)
                 // Rows dissolve into the paper at both edges as they scroll.
@@ -630,13 +672,12 @@ private fun ReciterQuickPicker(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight - ReciterPickerDissolve)
                     .verticalScroll(rememberScrollState())
                     // At rest the first and last rows' ink sits clear of the
                     // edge fades; only rows scrolling past them dissolve.
                     .padding(horizontal = 28.dp, vertical = ReciterPickerEdgeFade - 8.dp),
             ) {
-                picks.favorites.forEach { reciter ->
+                rows.forEach { reciter ->
                     ReciterChoiceRow(
                         reciter = reciter,
                         selected = reciter.id == picks.selectedId,
@@ -749,14 +790,18 @@ private fun ReciterToggleRow(
                 color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - swapEase(swap.value / 0.7f) },
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .graphicsLayer { alpha = 1f - swapEase(swap.value / 0.7f) },
             )
             Text(
                 text = CloseLabel,
                 style = style,
                 color = ink,
                 maxLines = 1,
-                modifier = Modifier.graphicsLayer { alpha = swapEase((swap.value - 0.3f) / 0.7f) },
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .graphicsLayer { alpha = swapEase((swap.value - 0.3f) / 0.7f) },
             )
         }
         Icon(
@@ -814,6 +859,13 @@ internal fun ReciterPickerRise(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    // A choice folds the picker after a beat; any other close or reopen
+    // cancels that pending fold so it never shuts a picker raised again.
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(shown) {
+        settleJob?.cancel()
+        settleJob = null
+    }
     AnimatedVisibility(
         visible = shown,
         modifier = modifier,
@@ -833,11 +885,13 @@ internal fun ReciterPickerRise(
         if (picks != null) {
             ReciterQuickPicker(
                 picks = picks,
+                shown = shown,
                 maxHeight = maxHeight,
                 onSelect = { reciter ->
                     onSelectReciter(reciter)
                     // Let the nuqta move to the new voice before the list folds.
-                    scope.launch {
+                    settleJob?.cancel()
+                    settleJob = scope.launch {
                         delay(ReciterPickerSettleMs)
                         state.open = false
                     }

@@ -883,9 +883,10 @@ so ink never leaves the band, and the arrow rides the window's edge. At rest
 the feather is off. The panel opens under a small
 **RECITER** section label (main Settings' own), which marks its top. Tapping Close, Back, or choosing a voice folds the bar again (a choice
 holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
-folds it too: a drag still scrolls the verses or the ayah rail, while a plain
-tap only closes it (its lift is consumed, so a word under the finger is not
-also played). The panel is solid paper throughout and never fades: it rises out from
+folds it too: a drag still scrolls the verses or the ayah rail, while a tap
+or a hold only closes it (its down is consumed, so a word under the finger is
+neither played nor long-pressed). The panel itself is paper to the touch as
+well: a tap on its heading, dissolve or margins never reaches the page beneath. The panel is solid paper throughout and never fades: it rises out from
 behind the bar's body in a 340 ms ease and every close (Close, Back, a choice,
 an outside touch, a pull) slides it back down behind the bar in 280 ms. A
 24 dp dissolve at its top edge lets the page fade into it rather than being cut. The reading column keeps clearing only the bar's body, so the verses
@@ -895,7 +896,9 @@ own colour via `verticalFadingEdges`), so rows dissolve as they scroll out.
 It is an edge fade, never a dark inner shadow. Pulling down
 from the top of the list draws the whole panel down on a rubber band (the
 first pull follows the finger at 55 %, stiffening toward 220 dp), sliding
-behind the bar's body, never fading. Released past 72 dp, or flicked down, it
+behind the bar's body, never fading. The pull is a draw-only translation: a
+moving layer above the list would shift the coordinates it reads the finger
+in, so it would follow at barely a third and under-measure the flick. Released past 72 dp, or flicked down, it
 closes on release (the button is back to the name and up arrow at once) and the
 close slide carries it from where the finger left it fully behind the bar, with
 one haptic tick at the line. Anything less springs back with a small
@@ -904,7 +907,8 @@ Mushaf's reciter name, below the transport so Play stays close to the leaf's
 hairline, raises the same picker: it rises from the transport's top edge over
 the dial and the leaf's foot (an overlay clipped at that edge, so it retracts
 behind the transport), capped so picker plus transport stay within half the
-screen. The leaf is never re-set for it: the English book's pagination depends
+screen (the scroll bar's cap likewise counts its measured body and the whole
+panel, heading included). The leaf is never re-set for it: the English book's pagination depends
 on the Mushaf's fixed bands. While reciting the name is faded and untouchable
 as before, so the picker opens only at rest.
 In developer mode a quiet tuning control shares that line. Opening it replaces
