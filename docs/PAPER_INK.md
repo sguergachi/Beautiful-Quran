@@ -111,7 +111,10 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   its ramp width (`englishTrailedWordProgress`, `englishWordTrails`), so the
   cover's head is the edge and neighbouring words' ramps overlap: butted
   smootherstep ramps each settle to rest as the next starts, a stall at every
-  space (21% of the path on Fares Abbad 4:139). See ENGLISH_PACING.md §10.
+  space (21% of the path on Fares Abbad 4:139). The trail counts letters of
+  the words it reaches, never blanks (`EnglishTrail`): the plan leaps a space in
+  one frame, and a trail in characters ticked every settling word forward there.
+  See ENGLISH_PACING.md §10.
   Every theme, Paper included, reads the verse through the conductor's time
   warp (`EnglishConductor`): Paper's liquid ink and its freshness and drying
   clocks follow the same re-timed verse as the glow themes' cover.

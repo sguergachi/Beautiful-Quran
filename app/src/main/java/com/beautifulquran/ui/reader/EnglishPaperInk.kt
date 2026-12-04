@@ -141,14 +141,14 @@ internal fun englishGlowReveals(
     printedWords: List<IntRange>,
     washEdge: Float,
     steadyReading: Boolean,
-    trails: Map<Int, Float> = emptyMap(),
+    trails: Map<Int, EnglishTrail> = emptyMap(),
 ): List<EnglishGlowReveal> {
     val words = printedWords.filter { it.first >= span.first && it.last <= span.last }
     if (words.isEmpty()) {
         return listOf(EnglishGlowReveal(span, englishInkLayerProgress(span, washEdge), null))
     }
     return words.mapNotNull { word ->
-        val progress = englishTrailedWordProgress(washEdge, word, trails[word.first] ?: 0f)
+        val progress = englishTrailedWordProgress(washEdge, word, trails[word.first])
         if (progress <= 0f) null
         else EnglishGlowReveal(word, progress, if (steadyReading) englishCreepFeather(word.count()) else null)
     }

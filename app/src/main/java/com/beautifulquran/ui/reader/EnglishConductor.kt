@@ -24,6 +24,12 @@ import kotlin.math.roundToLong
  * themes draw them) stands still less than [ENGLISH_CONDUCTOR_IDLE_TARGET] of
  * the time. A phrase whose plan already flows keeps τ = 0 and is untouched.
  *
+ * Then the pace is given inertia: within [ENGLISH_CONDUCTOR_INERTIA_MS] of the
+ * plan everywhere (narrowing to the plan at each stop, as above), the path
+ * becomes a damped spline ([englishInertia]), so the light's speed changes
+ * gradually, gathering and settling like a mass rather than switching at every
+ * word and tajweed beat. It never leaves that bound, so it stays on the voice.
+ *
  * The result is a time warp, media time → plan time ([presentedMs]), so every
  * consumer of the plan (glow cover, glimmer, Paper's liquid ink and its drying
  * clocks) reads the same re-timed verse with no change of its own.
@@ -53,6 +59,15 @@ internal data class EnglishConductedPhrase(
 
 /** How far, in media ms, a phrase may move a word from its planned time, gentlest first. */
 internal val ENGLISH_CONDUCTOR_TOLERANCES_MS = floatArrayOf(0f, 100f, 150f, 200f)
+
+/**
+ * How far, in media ms, the pace's inertia may carry the light from its planned
+ * time (0 is no inertia). The smoothing it bounds reaches [INERTIA_LENGTH_SHARE]
+ * of it ([englishInertia]).
+ */
+internal const val ENGLISH_CONDUCTOR_INERTIA_MS = 150f
+private const val INERTIA_LENGTH_SHARE = 1f
+private const val INERTIA_ROUNDS = 16
 
 /** Past a stall's own tolerance the tube closes back onto the plan over this long. */
 private const val STALL_TAPER_MS = 150f
@@ -152,12 +167,15 @@ private fun smootherstep(t: Float): Float {
 }
 
 /**
- * Total drawn light along an edge path (in printed characters): each word a
- * creep ramp trailing the edge ([englishTrailedWordProgress]), as the glow
- * themes draw it. With no printed words the edge itself stands in.
+ * Total drawn light along a reading path in *letters*: each word a creep ramp
+ * trailing the edge ([englishTrailedWordProgress]), as the glow themes draw it.
+ * Letters, not printed characters: the plan crosses a blank in no time, so in
+ * characters it jumps at every word, and a path smoothed across that jump has
+ * no plan time to present (it held before each space, then leapt). With no
+ * printed words the edge itself stands in.
  */
 private class LightModel(private val words: List<IntRange>) {
-    private val trails = englishWordTrails(words) { _, _ -> true }
+    private val widths = englishWordTrails(words) { _, _ -> true }.let { t -> FloatArray(words.size) { t[words[it].first]?.width ?: 0f } }
     private val starts = IntArray(words.size) { words[it].first }
     private val before = IntArray(words.size + 1).also { counts ->
         for (i in words.indices) counts[i + 1] = counts[i] + words[i].count()
@@ -166,33 +184,51 @@ private class LightModel(private val words: List<IntRange>) {
         // How many earlier words may still be lighting at a word's start.
         for (i in words.indices) {
             var k = i
-            while (k > 0 && words[k - 1].last + 1 + (trails[words[k - 1].first] ?: 0f) > words[i].first) k--
+            while (k > 0 && before[k] + widths[k - 1] > before[i]) k--
             r[i] = i - k
         }
     }
 
-    fun light(edge: Float): Float {
+    /** Printed character edge -> letters inked before it (blanks count nothing). */
+    fun letters(edge: Float): Float {
         if (words.isEmpty()) return edge
-        var hi = starts.size - 1
+        val w = lastAtOrBefore(starts, edge)
+        if (w < 0) return 0f
+        return before[w] + minOf(edge - starts[w], words[w].count().toFloat())
+    }
+
+    fun light(letters: Float): Float {
+        if (words.isEmpty()) return letters
+        var hi = words.size - 1
         var lo = 0
         var last = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            if (starts[mid] <= edge) { last = mid; lo = mid + 1 } else hi = mid - 1
+            if (before[mid] <= letters) { last = mid; lo = mid + 1 } else hi = mid - 1
         }
         if (last < 0) return 0f
         val first = (last - reach[last] - 1).coerceAtLeast(0)
         var total = before[first].toFloat()
         for (w in first..last) {
-            val word = words[w]
-            val n = word.count()
-            val p = englishTrailedWordProgress(edge, word, trails[word.first] ?: 0f)
+            val n = words[w].count()
+            val p = ((letters - before[w]) / (n + widths[w])).coerceIn(0f, 1f)
             if (p >= 1f) { total += n; continue }
             if (p <= 0f) continue
             val f = englishCreepFeather(n)
             for (letter in 0 until n) total += smootherstep((p * (1f + f) - (letter + .5f) / n) / f)
         }
         return total
+    }
+
+    private fun lastAtOrBefore(values: IntArray, at: Float): Int {
+        var lo = 0
+        var hi = values.size - 1
+        var last = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (values[mid] <= at) { last = mid; lo = mid + 1 } else hi = mid - 1
+        }
+        return last
     }
 }
 
@@ -231,16 +267,20 @@ internal fun englishConduct(
     stops: LongArray,
     words: List<IntRange>,
     length: Int,
+    inertiaMs: Float = ENGLISH_CONDUCTOR_INERTIA_MS,
     planEdge: (Long) -> Float,
 ): EnglishConductor? {
     if (endMs - startMs < 4 * GRID_MS || length <= 0) return null
     val count = ((endMs - startMs) / GRID_MS).toInt() + 1
-    val maxTau = ENGLISH_CONDUCTOR_TOLERANCES_MS.last()
+    val inertia = inertiaMs.coerceAtLeast(0f)
+    val maxTau = maxOf(ENGLISH_CONDUCTOR_TOLERANCES_MS.last(), inertia)
     val pad = (maxTau / GRID_MS).toInt() + 2
-    // The plan, sampled once on a padded grid and held monotone, in characters.
+    val model = LightModel(words)
+    // The plan, sampled once on a padded grid and held monotone, in letters (a
+    // blank is crossed in no time, so in letters the plan is continuous).
     val plan = FloatArray(count + 2 * pad)
     for (i in plan.indices) {
-        plan[i] = planEdge(startMs + (i - pad) * GRID_MS) * length
+        plan[i] = model.letters(planEdge(startMs + (i - pad) * GRID_MS) * length)
         if (i > 0 && plan[i] < plan[i - 1]) plan[i] = plan[i - 1]
     }
     fun planAt(index: Float): Float {
@@ -248,7 +288,6 @@ internal fun englishConduct(
         val i = x.toInt().coerceAtMost(plan.lastIndex - 1)
         return plan[i] + (plan[i + 1] - plan[i]) * (x - i)
     }
-    val model = LightModel(words)
     val path = FloatArray(count) { plan[it + pad] }
     val tolerance = FloatArray(count)
     val marks = (stops.map { ((it - startMs) / GRID_MS).toInt().coerceIn(0, count - 1) } + listOf(0, count - 1))
@@ -262,6 +301,18 @@ internal fun englishConduct(
     // words are bridged.
     val planLight = FloatArray(count) { model.light(plan[it + pad]) }
     val stallDistance = stallDistances(planLight)
+    val taper = STALL_TAPER_MS / GRID_MS
+    /** The stall-local tube's half-width, in steps, at [k] of a phrase of [n] from [from]. */
+    fun stallReach(from: Int, n: Int, k: Int, steps: Float): Float {
+        // Open only near a stall, and narrow to the plan itself as either stop nears.
+        val near = stallDistance[from + k]
+        val open = when {
+            near <= steps -> 1f
+            near >= steps + taper -> 0f
+            else -> 1f - (near - steps) / taper
+        }
+        return minOf(steps * open, minOf(k, n - k) / 2f)
+    }
     for ((from, to) in marks.zipWithNext()) {
         if (to - from < 2 || plan[to + pad] - plan[from + pad] < .01f) continue
         val n = to - from
@@ -274,16 +325,8 @@ internal fun englishConduct(
             val candidate = if (tau == 0f) FloatArray(n + 1) { plan[from + it + pad] } else {
                 val lower = FloatArray(n + 1)
                 val upper = FloatArray(n + 1)
-                val taper = STALL_TAPER_MS / GRID_MS
                 for (k in 0..n) {
-                    // Open only near a stall, and narrow to the plan itself as either stop nears.
-                    val near = stallDistance[from + k]
-                    val open = when {
-                        near <= steps -> 1f
-                        near >= steps + taper -> 0f
-                        else -> 1f - (near - steps) / taper
-                    }
-                    val reach = minOf(steps * open, minOf(k, n - k) / 2f)
+                    val reach = stallReach(from, n, k, steps)
                     lower[k] = planAt(from + k - reach)
                     upper[k] = planAt(from + k + reach)
                 }
@@ -296,11 +339,25 @@ internal fun englishConduct(
             if (idle < bestIdle - .001f) { best = candidate; bestTau = tau; bestIdle = idle }
             if (idle <= ENGLISH_CONDUCTOR_IDLE_TARGET) break
         }
-        val chosen = best ?: continue
-        for (k in 0..n) { path[from + k] = chosen[k]; tolerance[from + k] = bestTau }
+        var chosen = best ?: continue
+        if (inertia > 0f) {
+            // Inertia: the pace changes gradually everywhere, within the inertia
+            // bound (or the stall tube, where wider), exact at both stops.
+            val steps = inertia / GRID_MS
+            val lower = FloatArray(n + 1)
+            val upper = FloatArray(n + 1)
+            for (k in 0..n) {
+                val reach = maxOf(stallReach(from, n, k, bestTau / GRID_MS), minOf(steps, minOf(k, n - k) / 2f))
+                lower[k] = planAt(from + k - reach)
+                upper[k] = planAt(from + k + reach)
+            }
+            chosen = englishInertia(chosen, lower, upper, inertia * INERTIA_LENGTH_SHARE / GRID_MS)
+        }
+        val reachMs = maxOf(bestTau, inertia)
+        for (k in 0..n) { path[from + k] = chosen[k]; tolerance[from + k] = reachMs }
         phrases += EnglishConductedPhrase(startMs + from * GRID_MS, startMs + to * GRID_MS, bestTau, bestIdle, planIdle)
     }
-    if (phrases.none { it.toleranceMs > 0f }) {
+    if (inertia == 0f && phrases.none { it.toleranceMs > 0f }) {
         return EnglishConductor(startMs, GRID_MS, FloatArray(count) { (startMs + it * GRID_MS).toFloat() }, phrases)
     }
     // Media time -> plan time: the earliest plan time whose edge is the path's,
@@ -352,6 +409,74 @@ private fun stallDistances(light: FloatArray): FloatArray {
     return distance
 }
 
+/**
+ * Gives [path] inertia: a damped spline through it, minimising
+ * `Σ w·(x − path)² + λ·Σ (x[k−1] − 2x[k] + x[k+1])²`, so the light's speed (and
+ * its change) is continuous, gathering and settling like a mass. λ is
+ * `length⁴`, [length] in grid steps the reach of its smoothing. Where the
+ * result would leave [lower, upper] its weight there is raised and it is solved
+ * again, so the spline stiffens only where it must and has no kink at the
+ * bound. Both ends are pinned. Monotone by a final running maximum.
+ */
+internal fun englishInertia(path: FloatArray, lower: FloatArray, upper: FloatArray, length: Float): FloatArray {
+    val n = path.size
+    if (length <= 0f || n < 5) return path
+    val lambda = (length.toDouble()).let { it * it * it * it }
+    val weight = DoubleArray(n) { 1.0 }
+    weight[0] = 1e12
+    weight[n - 1] = 1e12
+    var x = DoubleArray(n)
+    for (round in 0 until INERTIA_ROUNDS) {
+        x = dampedSpline(path, weight, lambda)
+        var out = false
+        for (i in 1 until n - 1) {
+            if (x[i] < lower[i] - 1e-4 || x[i] > upper[i] + 1e-4) { weight[i] *= 8.0; out = true }
+        }
+        if (!out) break
+    }
+    val result = FloatArray(n) { x[it].toFloat().coerceIn(lower[it], upper[it]) }
+    result[0] = path[0]
+    result[n - 1] = path[n - 1]
+    for (i in 1 until n) if (result[i] < result[i - 1]) result[i] = result[i - 1]
+    return result
+}
+
+/** Solves `(W + λ·DᵀD) x = W·p` (D the second difference): a banded Cholesky, O(n). */
+private fun dampedSpline(p: FloatArray, w: DoubleArray, lambda: Double): DoubleArray {
+    val n = p.size
+    val a0 = DoubleArray(n) { w[it] }
+    val a1 = DoubleArray(n) // A[i][i + 1]
+    val a2 = DoubleArray(n) // A[i][i + 2]
+    for (j in 1 until n - 1) {
+        a0[j - 1] += lambda; a0[j] += 4 * lambda; a0[j + 1] += lambda
+        a1[j - 1] -= 2 * lambda; a1[j] -= 2 * lambda
+        a2[j - 1] += lambda
+    }
+    val d = DoubleArray(n)
+    val e = DoubleArray(n)
+    val f = DoubleArray(n)
+    for (i in 0 until n) {
+        f[i] = if (i >= 2) a2[i - 2] / d[i - 2] else 0.0
+        e[i] = if (i >= 1) (a1[i - 1] - (if (i >= 2) f[i] * e[i - 1] else 0.0)) / d[i - 1] else 0.0
+        d[i] = kotlin.math.sqrt(a0[i] - e[i] * e[i] - f[i] * f[i])
+    }
+    val y = DoubleArray(n)
+    for (i in 0 until n) {
+        var v = w[i] * p[i]
+        if (i >= 1) v -= e[i] * y[i - 1]
+        if (i >= 2) v -= f[i] * y[i - 2]
+        y[i] = v / d[i]
+    }
+    val x = DoubleArray(n)
+    for (i in n - 1 downTo 0) {
+        var v = y[i]
+        if (i + 1 < n) v -= e[i + 1] * x[i + 1]
+        if (i + 2 < n) v -= f[i + 2] * x[i + 2]
+        x[i] = v / d[i]
+    }
+    return x
+}
+
 /** Rounds the taut path's corners (σ [CORNER_SIGMA_MS]) without leaving the tube or running backward. */
 private fun roundCorners(path: FloatArray, lower: FloatArray, upper: FloatArray): FloatArray {
     val sigma = CORNER_SIGMA_MS / GRID_MS
@@ -386,6 +511,7 @@ internal fun englishConductedPlan(
     silence: List<AudibleSilence>,
     segments: List<Segment>,
     readingText: String?,
+    inertiaMs: Float = ENGLISH_CONDUCTOR_INERTIA_MS,
 ): EnglishWashPlan {
     if (plan.spans.isEmpty() || plan.spans.any { plan.windows[it.position] == null }) return plan
     val start = maxOf(voiceStartMs, plan.windows.values.minOf { it.startMs })
@@ -394,6 +520,6 @@ internal fun englishConductedPlan(
     val text = readingText.orEmpty()
     val words = Regex("\\S+").findAll(text).map { it.range }.toList()
     val length = if (words.isEmpty()) 1000 else text.length
-    val conductor = englishConduct(start, end, stops, words, length) { englishWashThrough(plan, it) ?: 1f }
+    val conductor = englishConduct(start, end, stops, words, length, inertiaMs) { englishWashThrough(plan, it) ?: 1f }
     return plan.copy(conductor = conductor)
 }

@@ -633,7 +633,7 @@ internal fun rememberEnglishWashWindows(
     val reciter by remember { derivedStateOf { clock.value?.reciterId } }
     val tuning = InkEngine.tuning
     val tempoKey = listOf(tuning.englishTajweedTempo.takeIf { tuning.tajweedPacing }, tuning.englishSmoothMs,
-        tuning.englishLeadMs, tuning.englishEaseMs, tuning.englishConductor,
+        tuning.englishLeadMs, tuning.englishEaseMs, tuning.englishConductor, tuning.englishInertiaMs,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
         tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep)
     val plans = remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
@@ -658,6 +658,7 @@ internal fun rememberEnglishWashWindows(
     // (never in a frame: a per-verse analysis in the draw pass froze the reader).
     // Until it arrives the plan is read as is; near the voice's start the two agree.
     val conduct = tuning.englishConductor
+    val inertiaMs = tuning.englishInertiaMs
     val voiceStartNow = voiceStart
     val silenceNow = silence
     val segmentsNow = segments
@@ -667,7 +668,7 @@ internal fun rememberEnglishWashWindows(
         if (!conduct) { value = plans to plans; return@produceState }
         val text = plans.keys.associateWith { alignments.alignment(it.second)?.readingText }
         value = plans to withContext(Dispatchers.Default) {
-            plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key]) }
+            plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key], inertiaMs) }
         }
     }
     return conducted?.takeIf { it.first === plans }?.second ?: plans
@@ -1699,7 +1700,7 @@ private fun englishVerseBlooms(
     presentationSpans: List<EnglishInkSpan>?,
     wordFinishes: Map<Int, Long>,
     wordLeads: Map<Int, EnglishWordLead>,
-    wordTrails: Map<Int, Float>,
+    wordTrails: Map<Int, EnglishTrail>,
     paperDeposits: MutableMap<Int, PaperInkDeposit>,
     paperDeparture: EnglishPaperDeparture,
     printedWords: List<IntRange>,
@@ -1768,7 +1769,7 @@ private fun englishVerseBlooms(
                     revealedAlpha = resting + (1f - resting) * paperDeparture.opacity(range.first),
                 )
             } else englishWordWashCover(
-                range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first] ?: 0f),
+                range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first]),
                 paper, resting, waiting,
                 if (performing != null) washEntry.recitedCover(range, cover) else cover,
                 letterFeather = steadyReading || glow,
@@ -1922,7 +1923,7 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     performingMotion: InkMotion? = null,
     printedWords: List<IntRange> = emptyList(),
     steadyReading: Boolean = false,
-    trails: Map<Int, Float> = emptyMap(),
+    trails: Map<Int, EnglishTrail> = emptyMap(),
 ) {
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1

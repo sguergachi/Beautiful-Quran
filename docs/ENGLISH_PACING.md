@@ -290,7 +290,17 @@ word if shorter): the cover's head is the edge, neighbouring ramps overlap, and
 the light runs through the space (0.6%). A shift of time, never light ahead of
 the edge. A word before a pause, or the last of a verse, has no trail.
 
-**The conductor (`EnglishConductor`, `englishConductedPlan`).** Between each
+The trail is counted in *letters* of the words it reaches (`EnglishTrail`),
+never in blanks. The plan crosses a blank in no time (`EnglishReadingExtent`),
+so the printed edge leaps each space in one frame; a trail measured in
+characters made every still-settling word jump by a space's width there, about
+five frames of motion at once, a tick at each word boundary. In letters the
+leap moves nothing.
+
+**The conductor (`EnglishConductor`, `englishConductedPlan`).** It works in
+letters for the same reason: in printed characters the plan jumps at every
+space, and a path smoothed across a jump has no plan time to present (the
+light held before each space, then leapt). Between each
 pair of stops (the voice's start, the plan's end, every real pause of
 `ENGLISH_PAUSE_MS` or more, each end of a repeated stretch) it draws the
 straightest monotone path that stays within a tube `[plan(t − τ), plan(t + τ)]`
@@ -315,6 +325,17 @@ one orchestration. It is built once per plan on `Dispatchers.Default`; until
 it arrives the plan is read as is (they agree near the voice's start). A
 per-verse analysis inside the draw pass froze the reader once (about 1.1 s
 frames); do not move it back.
+
+**Inertia.** Then, within `ENGLISH_CONDUCTOR_INERTIA_MS` (150 ms; Ink Lab →
+Tajweed → **English inertia**) of the plan everywhere, narrowing to the plan at
+each stop, the path becomes a damped spline (`englishInertia`: least squares
+plus λ·Σ(second difference)², λ = length⁴). Where it would leave the bound its
+weight there is raised and it is solved again, so it stiffens only where it
+must and has no kink at the bound (hard clamping left one). Measured in letters
+with the runtime tempo, the plan's pace is already smooth (`EnglishSmoothTrack`
+blends it over seconds), so inertia is a light touch: roughness at 60 ms
+sampling falls 12% (median; 19% at p10), the light moves a median 4 ms from the
+plan (35 ms at most, per verse median), and no hold-then-leap frames remain.
 
 Ink Lab → Tajweed → **English conductor** turns it off (the plan is read as
 is); it is part of the plan's remember key, so toggling rebuilds at once.
