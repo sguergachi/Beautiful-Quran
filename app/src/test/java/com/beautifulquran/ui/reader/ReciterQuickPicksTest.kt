@@ -3,6 +3,8 @@ package com.beautifulquran.ui.reader
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReciterQuickPicksTest {
@@ -48,5 +50,32 @@ class ReciterQuickPicksTest {
     @Test
     fun shortWindowsStillShowARowOrTwo() {
         assertEquals(ReciterPickerMinHeight, reciterPickerMaxHeight(300))
+    }
+
+    @Test
+    fun pullingDownIsARubberBandThatStiffensTowardItsLimit() {
+        val first = reciterPickerPullStep(offsetPx = 0f, deltaPx = 100f, maxPullPx = 400f)
+        assertEquals(100f * ReciterPickerPullFriction, first, 0.001f)
+        // The same finger travel moves the panel less once it is already pulled.
+        val later = reciterPickerPullStep(offsetPx = 200f, deltaPx = 100f, maxPullPx = 400f) - 200f
+        assertTrue(later < first)
+        // Never past the limit.
+        assertEquals(400f, reciterPickerPullStep(399f, 10_000f, 400f), 0.001f)
+        assertEquals(400f, reciterPickerPullStep(400f, 50f, 400f), 0.001f)
+    }
+
+    @Test
+    fun pushingBackUpReturnsOneToOneAndStopsAtRest() {
+        assertEquals(30f, reciterPickerPullStep(offsetPx = 50f, deltaPx = -20f, maxPullPx = 400f), 0.001f)
+        assertEquals(0f, reciterPickerPullStep(offsetPx = 10f, deltaPx = -80f, maxPullPx = 400f), 0.001f)
+    }
+
+    @Test
+    fun releasePastTheLineOrAFlickClosesOtherwiseItSpringsBack() {
+        assertTrue(reciterPickerPullCloses(offsetPx = 80f, velocityPx = 0f, closeAtPx = 72f, flingPx = 1000f))
+        assertTrue(reciterPickerPullCloses(offsetPx = 12f, velocityPx = 1500f, closeAtPx = 72f, flingPx = 1000f))
+        assertFalse(reciterPickerPullCloses(offsetPx = 40f, velocityPx = 200f, closeAtPx = 72f, flingPx = 1000f))
+        // A fast flick in the list that never pulled the panel is just a scroll.
+        assertFalse(reciterPickerPullCloses(offsetPx = 0f, velocityPx = 5000f, closeAtPx = 72f, flingPx = 1000f))
     }
 }

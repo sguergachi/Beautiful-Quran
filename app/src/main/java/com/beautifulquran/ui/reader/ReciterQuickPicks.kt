@@ -1,6 +1,10 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
@@ -49,3 +53,43 @@ internal fun reciterQuickPicks(
  */
 internal fun reciterPickerMaxHeight(screenHeightDp: Int): Dp =
     ((screenHeightDp / 2f).dp - ChapterPlaybackBodyHeight).coerceAtLeast(ReciterPickerMinHeight)
+
+/**
+ * Whether the bar's favourite-reciter picker is raised, hoisted so the screen
+ * root can fold it when a touch lands outside it.
+ */
+@Stable
+class ReciterPickerState {
+    var open by mutableStateOf(false)
+
+    /** Window y of the bar's top edge (the picker's, while raised). Read on touch only. */
+    internal var topInWindow: Float = Float.POSITIVE_INFINITY
+
+    /** Window y of the screen root that watches for outside touches. */
+    internal var rootTopInWindow: Float = 0f
+}
+
+/** Share of finger travel the panel follows when first pulled down. */
+internal const val ReciterPickerPullFriction = 0.55f
+
+/**
+ * The panel's next pull-down offset. Pulling down is a rubber band: the
+ * further it has gone, the less each pixel of finger travel moves it, up to
+ * [maxPullPx]. Pushing back up returns it one to one, never above rest.
+ */
+internal fun reciterPickerPullStep(offsetPx: Float, deltaPx: Float, maxPullPx: Float): Float {
+    if (deltaPx <= 0f) return (offsetPx + deltaPx).coerceAtLeast(0f)
+    val give = (1f - offsetPx / maxPullPx).coerceIn(0f, 1f)
+    return (offsetPx + deltaPx * ReciterPickerPullFriction * give).coerceAtMost(maxPullPx)
+}
+
+/**
+ * On release: a pull past [closeAtPx], or any pull flicked downward at
+ * [flingPx] per second or faster, pops the picker closed. Anything less springs back.
+ */
+internal fun reciterPickerPullCloses(
+    offsetPx: Float,
+    velocityPx: Float,
+    closeAtPx: Float,
+    flingPx: Float,
+): Boolean = offsetPx >= closeAtPx || (offsetPx > 0f && velocityPx >= flingPx)

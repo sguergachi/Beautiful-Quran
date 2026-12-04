@@ -58,6 +58,8 @@ class PinnedPlaybackHost {
     var onDismissError: () -> Unit = {}
     var inkLabAvailable by mutableStateOf(false)
     var inkLabOpen by mutableStateOf(false)
+    /** The raised reciter picker; the screen root folds it on an outside touch. */
+    val reciterPicker = ReciterPickerState()
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -145,6 +147,7 @@ internal fun PinnedChapterPlayback(
             onInkLabClick = { host.inkLabOpen = !host.inkLabOpen },
             includeNavigationPadding = true,
             reciterPicks = reciterPicks,
+            pickerState = host.reciterPicker,
             onSelectReciter = onSelectReciter,
             onViewAllReciters = onViewAllReciters,
             // The reader clears the bar's body only: the raised reciter

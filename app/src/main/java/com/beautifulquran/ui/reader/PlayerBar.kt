@@ -46,14 +46,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -152,9 +161,11 @@ fun PlayerBar(
      * lays it over the page instead of reflowing the verses every frame.
      */
     bodyModifier: Modifier = Modifier,
+    /** Hoisted so the screen root can fold the picker on an outside touch. */
+    pickerState: ReciterPickerState = remember { ReciterPickerState() },
 ) {
     val compact = LocalConfiguration.current.screenWidthDp < 340
-    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var pickerOpen by pickerState::open
     val pickerAvailable = reciterPicks != null && enabled && state.error == null && !inkLabOpen
     // The band the button lives in is taken (an error, the Ink Lab) or the
     // bar stopped taking taps: fold the picker away rather than hide it open.
@@ -162,7 +173,11 @@ fun PlayerBar(
     val pickerShown = pickerOpen && pickerAvailable
     BackHandler(enabled = pickerShown) { pickerOpen = false }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { pickerState.topInWindow = it.boundsInWindow().top },
+    ) {
         AnimatedVisibility(
             visible = pickerShown,
             enter = expandVertically(
@@ -190,6 +205,7 @@ fun PlayerBar(
                         pickerOpen = false
                         onViewAllReciters()
                     },
+                    onPulledClosed = { pickerOpen = false },
                 )
             }
         }
@@ -559,6 +575,37 @@ internal fun PlaybackErrorNotice(
 /** Fade from the page into the picker's paper: the bar rises, it does not cut. */
 private val ReciterPickerDissolve = 24.dp
 
+/** The furthest the panel can be pulled down; the band stiffens toward it. */
+private val ReciterPickerMaxPull = 220.dp
+
+/** Released past this, a pull closes the picker. */
+private val ReciterPickerCloseAt = 72.dp
+
+/** Downward flick speed (per second) that closes from any pull. */
+private val ReciterPickerCloseFling = 1100.dp
+
+/**
+ * The list's inner shadow: [color] at the viewport's top and bottom edges,
+ * drawn over the rows so they scroll in and out of a shallow recess. The top
+ * lip is deeper, as if lit from above.
+ */
+private fun Modifier.innerShade(color: Color): Modifier = drawWithCache {
+    val top = 14.dp.toPx()
+    val bottom = 10.dp.toPx()
+    val clear = color.copy(alpha = 0f)
+    val topBrush = Brush.verticalGradient(oneSpace(listOf(color, clear)), startY = 0f, endY = top)
+    val bottomBrush = Brush.verticalGradient(
+        oneSpace(listOf(clear, color.copy(alpha = color.alpha * 0.6f))),
+        startY = size.height - bottom,
+        endY = size.height,
+    )
+    onDrawWithContent {
+        drawContent()
+        drawRect(topBrush, size = Size(size.width, top))
+        drawRect(bottomBrush, topLeft = Offset(0f, size.height - bottom), size = Size(size.width, bottom))
+    }
+}
+
 /**
  * Favourite voices raised above the player bar, on the bar's own paper: the
  * same nuqta rows as main Settings, then the link to the whole catalog.
@@ -570,9 +617,34 @@ private fun ReciterQuickPicker(
     maxHeight: Dp,
     onSelect: (Reciter) -> Unit,
     onViewAll: () -> Unit,
+    onPulledClosed: () -> Unit,
 ) {
     val paper = MaterialTheme.colorScheme.background
-    Column(Modifier.fillMaxWidth()) {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val pull = remember(density, view) {
+        with(density) {
+            ReciterPickerPull(
+                maxPullPx = ReciterPickerMaxPull.toPx(),
+                closeAtPx = ReciterPickerCloseAt.toPx(),
+                flingPx = ReciterPickerCloseFling.toPx(),
+                view = view,
+                onClose = onPulledClosed,
+            )
+        }
+    }
+    // Dark paper needs a deeper shade to read as the same recess.
+    val shade = Color.Black.copy(alpha = if (paper.luminance() < 0.4f) 0.42f else 0.11f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // The whole panel rides the pull and slides behind the bar's body,
+            // easing toward faint as it nears the close line.
+            .graphicsLayer {
+                translationY = pull.offset
+                alpha = 1f - 0.35f * pull.progress
+            },
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -583,7 +655,9 @@ private fun ReciterQuickPicker(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(paper),
+                .background(paper)
+                .innerShade(shade)
+                .nestedScroll(pull),
         ) {
             Column(
                 modifier = Modifier

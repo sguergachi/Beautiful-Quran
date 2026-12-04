@@ -874,10 +874,22 @@ paper over the verses, at most half the screen tall, with the favourite voices
 as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
 the Reciters leaf). While open, the name reads **Close** and the arrow turns to
 point down; tapping it, Back, or choosing a voice folds the bar again (a choice
-holds ~260 ms so the nuqta is seen to move). The rise is a 340 ms ease with a
+holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
+folds it too: a drag still scrolls the verses or the ayah rail, while a plain
+tap only closes it (its lift is consumed, so a word under the finger is not
+also played). The rise is a 340 ms ease with a
 24 dp dissolve at its top edge, so the page fades into the bar rather than
 being cut. The reading column keeps clearing only the bar's body, so the verses
 never reflow under the opening picker; longer favourite lists scroll inside it.
+The list sits in a shallow recess: a soft inner shade along its top (14 dp)
+and bottom (10 dp) edges that the rows scroll under. This is the one requested
+exception to "no shadows". It is drawn over the paper, inside it, and never
+lifts anything off the page. Pulling down
+from the top of the list draws the whole panel down on a rubber band (the
+first pull follows the finger at 55 %, stiffening toward 220 dp) and fades it
+slightly as it nears the close line. Released past 72 dp, or flicked down, it
+pops closed with one haptic tick at the line. Anything less springs back
+with a small overshoot.
 Mushaf keeps the quiet button leading to reciter settings, placed below the
 transport so Play stays close to the leaf's hairline.
 In developer mode a quiet tuning control shares that line. Opening it replaces
