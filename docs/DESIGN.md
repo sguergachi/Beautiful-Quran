@@ -873,11 +873,14 @@ The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 paper over the verses, at most half the screen tall, with the favourite voices
 as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
 the Reciters leaf). While open, the name reads **Close** and the arrow turns to
-point down. Name and Close cross through a feathered window: the width eases
-over 320 ms with the arrow, the two labels overlap as they swap so ink never
-leaves the band, and while the width moves the clip's edges soften (14 dp) so a
-long name is revealed from the middle out with its ends dissolving into the
-paper, never sheared. At rest the feather is off. The panel opens under a small
+point down. Name and Close cross through a feathered window, drawn
+entirely in the draw phase on one 340 ms clock shared with the arrow's turn:
+the button keeps the wider label's width, so nothing re-measures or re-centres
+per frame (layout-animated width stuttered). The window eases between the two
+labels' widths, its edges feather up to 14 dp mid-swap so a long name reveals
+from the middle out rather than being sheared, the labels cross with overlap
+so ink never leaves the band, and the arrow rides the window's edge. At rest
+the feather is off. The panel opens under a small
 **RECITER** section label (main Settings' own), which marks its top. Tapping Close, Back, or choosing a voice folds the bar again (a choice
 holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
 folds it too: a drag still scrolls the verses or the ayah rail, while a plain

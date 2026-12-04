@@ -2,15 +2,18 @@ package com.beautifulquran.ui.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import kotlin.math.sin
+import kotlin.math.PI
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.beautifulquran.ui.settings.SectionLabel
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -104,46 +107,11 @@ private val ReciterChevronGap = 2.dp
 /** Chevron box. [DisclosureChevron] also asks for 20dp; the outer size here wins. */
 private val ReciterChevronSize = 16.dp
 
-/** Reciter name ↔ Close: the width eases in step with the arrow's turn. */
-private const val LabelResizeMs = 320
-
-/** The outgoing label thins while the incoming one is already inking in. */
-private const val LabelFadeOutMs = 200
-private const val LabelFadeInDelayMs = 60
-private const val LabelFadeInMs = 240
-
-/** How far the label window's edges soften while its width moves. */
+/** How far the label window's edges soften at the middle of a swap. */
 private val LabelFeather = 14.dp
 
-/**
- * Clips to the bounds with soft edges: [featherPx] of each side fades to
- * nothing. At 0 it is a plain clip and draws no mask (no offscreen layer).
- */
-private fun Modifier.featheredClip(featherPx: Density.() -> Float): Modifier = this
-    .graphicsLayer {
-        clip = true
-        compositingStrategy = if (featherPx() > 0.5f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-    }
-    .drawWithContent {
-        drawContent()
-        val f = featherPx().coerceAtMost(size.width / 2f)
-        if (f <= 0.5f) return@drawWithContent
-        drawRect(
-            brush = Brush.horizontalGradient(oneSpace(listOf(Color.Transparent, Color.Black)), 0f, f),
-            size = Size(f, size.height),
-            blendMode = BlendMode.DstIn,
-        )
-        drawRect(
-            brush = Brush.horizontalGradient(
-                oneSpace(listOf(Color.Black, Color.Transparent)),
-                size.width - f,
-                size.width,
-            ),
-            topLeft = Offset(size.width - f, 0f),
-            size = Size(f, size.height),
-            blendMode = BlendMode.DstIn,
-        )
-    }
+/** Air either side of a label at rest, so the window never grazes a glyph. */
+private val LabelSlack = 2.dp
 
 /**
  * Reciter row plus the transport, without the navigation inset.
@@ -497,6 +465,10 @@ internal fun ReciterNameButton(
                 )
                 return@AnimatedContent
             }
+            if (expanded != null) {
+                ReciterToggleRow(name = name, expanded = expanded, pressed = pressed, pressColor = press)
+                return@AnimatedContent
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -509,69 +481,14 @@ internal fun ReciterNameButton(
                     }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                if (expanded == null) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = QuranTheme.ink.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    // Name and Close cross through a feathered window: the
-                    // width eases between them, the two labels overlap as they
-                    // swap (ink never leaves the band), and while the width
-                    // moves the clip's edges soften, so a long name is revealed
-                    // from the middle out with its ends dissolving into the
-                    // paper rather than sheared. At rest the feather is off
-                    // and both labels sit crisp.
-                    val labelTransition = updateTransition(
-                        targetState = if (expanded) "Close" else name,
-                        label = "reciterPickerLabel",
-                    )
-                    val feather by animateFloatAsState(
-                        targetValue = if (labelTransition.isRunning) 1f else 0f,
-                        animationSpec = tween(if (labelTransition.isRunning) 60 else 180),
-                        label = "reciterLabelFeather",
-                    )
-                    labelTransition.AnimatedContent(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.featheredClip { feather * LabelFeather.toPx() },
-                        transitionSpec = {
-                            fadeIn(tween(LabelFadeInMs, delayMillis = LabelFadeInDelayMs)) togetherWith
-                                fadeOut(tween(LabelFadeOutMs)) using
-                                SizeTransform(clip = false) { _, _ ->
-                                    tween(LabelResizeMs, easing = FastOutSlowInEasing)
-                                }
-                        },
-                    ) { label ->
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = QuranTheme.ink.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (expanded != null) {
-                    // One arrow that turns over, in step with the picker.
-                    val turn by animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
-                        label = "reciterPickerArrow",
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = null,
-                        tint = QuranTheme.ink.furniture,
-                        modifier = Modifier
-                            .padding(start = ReciterChevronGap)
-                            .size(ReciterChevronSize)
-                            .offset(y = (-1).dp)
-                            .graphicsLayer { rotationZ = turn },
-                    )
-                } else if (disclosure) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = QuranTheme.ink.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (disclosure) {
                     DisclosureChevron(
                         expanded = false,
                         // A pixel above the name's optical centre; the arrow's
@@ -764,3 +681,139 @@ private fun ReciterQuickPicker(
         }
     }
 }
+
+/**
+ * The reciter button while it raises the picker: the name (or **Close**)
+ * then an arrow that turns over.
+ *
+ * Everything moves in the draw phase on one clock, never in layout. The row
+ * keeps the width of the wider label throughout, so nothing re-measures or
+ * re-centres per frame (that rounding is what made the swap stutter). What
+ * animates is a window over the two stacked labels: it eases from one
+ * label's width to the other's, its edges feather mid-swap so a long name
+ * reveals from the middle out rather than being sheared, the labels cross
+ * with overlap so ink never leaves the band, and the arrow slides with the
+ * window's edge as it turns.
+ */
+@Composable
+private fun ReciterToggleRow(
+    name: String,
+    expanded: Boolean,
+    pressed: Boolean,
+    pressColor: Color,
+) {
+    val style = MaterialTheme.typography.labelMedium
+    val ink = QuranTheme.ink.muted
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val nameWidth = remember(name, style, density) {
+        measurer.measure(name, style, maxLines = 1).size.width.toFloat()
+    }
+    val closeWidth = remember(style, density) {
+        measurer.measure(CloseLabel, style, maxLines = 1).size.width.toFloat()
+    }
+    val slack = with(density) { LabelSlack.toPx() }
+    val boxDp = with(density) { (maxOf(nameWidth, closeWidth) + 2 * slack).toDp() }
+    // Read only inside draw/layer lambdas: a swap never recomposes.
+    val swap = animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+        label = "reciterToggle",
+    )
+    val boxWidth = remember { mutableFloatStateOf(0f) }
+    fun window(): Float {
+        val box = boxWidth.floatValue
+        val from = minOf(nameWidth + 2 * slack, box)
+        val to = minOf(closeWidth + 2 * slack, box)
+        return from + (to - from) * swap.value
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .drawBehind {
+                if (!pressed) return@drawBehind
+                // The wash hugs the visible label and arrow, not the reserved width.
+                val inset = (boxWidth.floatValue - window()) / 2f
+                drawRoundRect(
+                    color = pressColor,
+                    topLeft = Offset(inset, 0f),
+                    size = Size(size.width - 2f * inset, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(boxDp)
+                .onSizeChanged { boxWidth.floatValue = it.width.toFloat() }
+                // Always its own small layer: switching compositing on and
+                // off at a swap's ends would cost a frame each time.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val w = size.width
+                    if (w <= 0f) return@drawWithContent
+                    val win = window()
+                    val left = ((w - win) / 2f).coerceAtLeast(0f)
+                    val right = w - left
+                    val f = (LabelFeather.toPx() * sin(PI.toFloat() * swap.value))
+                        .coerceAtMost(win / 2f)
+                    if (left < 0.5f && f < 0.5f) return@drawWithContent
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            *oneSpace(
+                                0f to Color.Transparent,
+                                left / w to Color.Transparent,
+                                (left + f) / w to Color.Black,
+                                (right - f) / w to Color.Black,
+                                right / w to Color.Transparent,
+                                1f to Color.Transparent,
+                            ),
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            Text(
+                text = name,
+                style = style,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = 1f - swapEase(swap.value / 0.7f) },
+            )
+            Text(
+                text = CloseLabel,
+                style = style,
+                color = ink,
+                maxLines = 1,
+                modifier = Modifier.graphicsLayer { alpha = swapEase((swap.value - 0.3f) / 0.7f) },
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowUp,
+            contentDescription = null,
+            tint = QuranTheme.ink.furniture,
+            modifier = Modifier
+                .padding(start = ReciterChevronGap)
+                .size(ReciterChevronSize)
+                .offset(y = (-1).dp)
+                .graphicsLayer {
+                    rotationZ = 180f * swap.value
+                    // Rides the window's right edge, so it sits beside the label.
+                    translationX = -(boxWidth.floatValue - window()) / 2f
+                },
+        )
+    }
+}
+
+private const val CloseLabel = "Close"
+
+/** Smoothstep on 0..1, clamped: the labels' overlapping cross. */
+private fun swapEase(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
