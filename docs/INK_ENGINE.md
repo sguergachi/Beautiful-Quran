@@ -415,7 +415,7 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   voice, so a starving stream's brief ready windows cannot strobe the page
   between download bursts.
   Web parity: `data-stream-wait` CSS covers in `styles.css`.
-  Android word-play is an explicit exception: the tapped verse keeps its
+  Android word-play and midpoint skips are explicit exceptions: the sought verse keeps its
   continuous recited prefix, including during the buffer and release hold.
   `WordTapInk` publishes the same immediate target for word tiles and book
   pages, waits for a matching poll, then retains that origin within the
@@ -454,6 +454,11 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   temporarily earlier. Those words complete any old residual wash and lift
   their lyric alpha immediately. Natural handoffs still finish their own
   soft residuals, and genuine repeats can lay orange over that full base.
+  Long-verse midpoint fast forward publishes through this same path before
+  issuing the seek: every skipped word receives its base ink immediately,
+  without triggering glimmer on the skipped prefix. Only the landing word
+  starts a new wash and glimmer. Its provisional clock uses the exact
+  midpoint occurrence, including when that word was spoken earlier too.
   Confirmation gets two uninterrupted seconds after buffering clears; a
   download or another buffer burst cannot consume that grace and erase the
   prefix just as the voice arrives. An unconfirmed seek still expires after
