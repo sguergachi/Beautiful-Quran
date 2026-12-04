@@ -52,7 +52,10 @@ internal data class EnglishConductedPhrase(
 )
 
 /** How far, in media ms, a phrase may move a word from its planned time, gentlest first. */
-internal val ENGLISH_CONDUCTOR_TOLERANCES_MS = floatArrayOf(0f, 100f, 150f, 200f, 250f, 300f)
+internal val ENGLISH_CONDUCTOR_TOLERANCES_MS = floatArrayOf(0f, 100f, 150f, 200f)
+
+/** Past a stall's own tolerance the tube closes back onto the plan over this long. */
+private const val STALL_TAPER_MS = 150f
 
 /** Share of a phrase's drawn light allowed below a quarter of its mean speed. */
 internal const val ENGLISH_CONDUCTOR_IDLE_TARGET = .02f
@@ -252,6 +255,13 @@ internal fun englishConduct(
         .distinct().sorted()
     val phrases = ArrayList<EnglishConductedPhrase>()
     val light = FloatArray(count)
+    // Where the plan's own drawn light stalls (below a quarter of its local mean
+    // speed). The tube opens only around these: everywhere else the path *is*
+    // the plan, so the voice's timing and the reciter's tempo (a slow madd, a
+    // quick run of short letters) are kept exactly; only the dead stops between
+    // words are bridged.
+    val planLight = FloatArray(count) { model.light(plan[it + pad]) }
+    val stallDistance = stallDistances(planLight)
     for ((from, to) in marks.zipWithNext()) {
         if (to - from < 2 || plan[to + pad] - plan[from + pad] < .01f) continue
         val n = to - from
@@ -264,9 +274,16 @@ internal fun englishConduct(
             val candidate = if (tau == 0f) FloatArray(n + 1) { plan[from + it + pad] } else {
                 val lower = FloatArray(n + 1)
                 val upper = FloatArray(n + 1)
+                val taper = STALL_TAPER_MS / GRID_MS
                 for (k in 0..n) {
-                    // The tube narrows to the plan itself as either stop nears.
-                    val reach = minOf(steps, minOf(k, n - k) / 2f)
+                    // Open only near a stall, and narrow to the plan itself as either stop nears.
+                    val near = stallDistance[from + k]
+                    val open = when {
+                        near <= steps -> 1f
+                        near >= steps + taper -> 0f
+                        else -> 1f - (near - steps) / taper
+                    }
+                    val reach = minOf(steps * open, minOf(k, n - k) / 2f)
                     lower[k] = planAt(from + k - reach)
                     upper[k] = planAt(from + k + reach)
                 }
@@ -308,6 +325,31 @@ internal fun englishConduct(
     }
     for (i in 1 until count) if (warp[i] < warp[i - 1]) warp[i] = warp[i - 1]
     return EnglishConductor(startMs, GRID_MS, warp, phrases)
+}
+
+/**
+ * Grid steps from each sample to the nearest stall of [light]: a sample whose
+ * speed (over [SPAN] steps) is below a quarter of the mean over the [WINDOW]
+ * centred on it. Infinity where nothing stalls.
+ */
+private fun stallDistances(light: FloatArray): FloatArray {
+    val n = light.size
+    val stalled = BooleanArray(n)
+    val half = WINDOW / 2
+    for (i in 0 until n - SPAN) {
+        val a = (i - half).coerceAtLeast(0)
+        val b = (i + half).coerceAtMost(n - 1 - SPAN)
+        if (b - a < SPAN) continue
+        val mean = (light[b + SPAN] - light[a]) / (b - a + SPAN)
+        if (mean <= 1e-4f) continue
+        stalled[i] = (light[i + SPAN] - light[i]) / SPAN < mean * .25f
+    }
+    val distance = FloatArray(n) { Float.POSITIVE_INFINITY }
+    var last = Float.NEGATIVE_INFINITY
+    for (i in 0 until n) { if (stalled[i]) last = i.toFloat(); distance[i] = i - last }
+    last = Float.POSITIVE_INFINITY
+    for (i in n - 1 downTo 0) { if (stalled[i]) last = i.toFloat(); distance[i] = minOf(distance[i], last - i) }
+    return distance
 }
 
 /** Rounds the taut path's corners (σ [CORNER_SIGMA_MS]) without leaving the tube or running backward. */

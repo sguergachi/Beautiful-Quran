@@ -296,8 +296,13 @@ pair of stops (the voice's start, the plan's end, every real pause of
 straightest monotone path that stays within a tube `[plan(t − τ), plan(t + τ)]`
 (`englishTautString`), rounds its corners (σ 60 ms) inside the tube, and turns
 it into a time warp, media → plan time. The tube narrows to nothing as a stop
-nears, so a stop and the plan's ease into and out of it are exact. τ is chosen
-*per phrase*, the smallest of 0/100/150/200/250/300 ms under which the phrase's
+nears, so a stop and the plan's ease into and out of it are exact. The tube is
+also *local*: it opens only within τ of a stall in the plan's own drawn light
+(speed under a quarter of its 600 ms mean), closing over 150 ms past that, and
+is zero width everywhere else. So the path *is* the plan wherever the light
+moves: the voice's timing and the tajweed tempo (a held madd, a quick run of
+short letters) are kept exactly, and only dead stops between words are bridged.
+τ is chosen *per phrase*, the smallest of 0/100/150/200 ms under which the phrase's
 drawn light (creep ramps trailing the edge) moves below a quarter of its mean
 speed less than 2% of the time (600 ms windows, not within 300 ms of a stop).
 A phrase that already flows keeps τ = 0 and is untouched. No word is ever moved
@@ -310,6 +315,14 @@ one orchestration. It is built once per plan on `Dispatchers.Default`; until
 it arrives the plan is read as is (they agree near the voice's start). A
 per-verse analysis inside the draw pass froze the reader once (about 1.1 s
 frames); do not move it back.
+
+Ink Lab → Tajweed → **English conductor** turns it off (the plan is read as
+is); it is part of the plan's remember key, so toggling rebuilds at once.
+
+With the runtime tajweed tempo (0.6, the default) the plan itself rarely
+stalls: over 493 sampled rows the conductor re-times 15 verses (none for Fares
+Abbad, 4:140 included) and leaves the rest exactly on the plan, median shift
+0 ms. The figures below are from the earlier global tube with tempo off.
 
 Over 500 sampled rows (QF cache plus the bundled reciters, tempo off): 494
 steady, 6 overlap fallbacks. Drawn-light idle 0.4% as planned, 0.3% conducted;

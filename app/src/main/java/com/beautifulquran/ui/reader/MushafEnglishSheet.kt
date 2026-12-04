@@ -633,7 +633,7 @@ internal fun rememberEnglishWashWindows(
     val reciter by remember { derivedStateOf { clock.value?.reciterId } }
     val tuning = InkEngine.tuning
     val tempoKey = listOf(tuning.englishTajweedTempo.takeIf { tuning.tajweedPacing }, tuning.englishSmoothMs,
-        tuning.englishLeadMs, tuning.englishEaseMs,
+        tuning.englishLeadMs, tuning.englishEaseMs, tuning.englishConductor,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
         tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep)
     val plans = remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
@@ -657,12 +657,14 @@ internal fun rememberEnglishWashWindows(
     // The conductor re-times the whole verse once per plan, off the main thread
     // (never in a frame: a per-verse analysis in the draw pass froze the reader).
     // Until it arrives the plan is read as is; near the voice's start the two agree.
+    val conduct = tuning.englishConductor
     val voiceStartNow = voiceStart
     val silenceNow = silence
     val segmentsNow = segments
     val conducted by produceState<Pair<Map<Pair<Int, Int>, EnglishWashPlan>, Map<Pair<Int, Int>, EnglishWashPlan>>?>(
         null, plans,
     ) {
+        if (!conduct) { value = plans to plans; return@produceState }
         val text = plans.keys.associateWith { alignments.alignment(it.second)?.readingText }
         value = plans to withContext(Dispatchers.Default) {
             plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key]) }

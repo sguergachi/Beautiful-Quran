@@ -51,20 +51,40 @@ class EnglishConductorTest {
 
     @Test
     fun `a stepping verse is re-timed to flow without moving any word past its tolerance`() {
-        val plan = steps(periodMs = 800, fillMs = 200)
-        val conductor = englishConduct(0, 9_600, longArrayOf(0, 9_600), words, text.length, plan)!!
+        val plan = steps(periodMs = 600, fillMs = 300)
+        val conductor = englishConduct(0, 7_200, longArrayOf(0, 7_200), words, text.length, plan)!!
         val tau = conductor.phrases.single().toleranceMs
         assertTrue("it needed re-timing ($tau)", tau > 0f)
         assertTrue("and flows within the target", conductor.phrases.single().idle <= ENGLISH_CONDUCTOR_IDLE_TARGET)
-        for (t in 0L..9_600L step 20L) {
+        for (t in 0L..7_200L step 20L) {
             assertTrue("no word moves more than its tolerance at $t",
                 abs(conductor.presentedMs(t) - t) <= tau + 20)
         }
-        // The edge it presents moves at every moment of connected reading.
-        val edges = (600L..9_000L step 100L).map { plan(conductor.presentedMs(it)) }
-        assertTrue(edges.zipWithNext().all { (a, b) -> b > a })
+        // The edge it presents is never still for a visible beat (the 140 ms speed span) of connected reading.
+        for (t in 600L..6_460L step 20L) {
+            assertTrue("moving at $t", plan(conductor.presentedMs(t + 140)) > plan(conductor.presentedMs(t)))
+        }
         assertEquals(0L, conductor.presentedMs(0))
-        assertEquals(9_600L, conductor.presentedMs(9_600))
+        assertEquals(7_200L, conductor.presentedMs(7_200))
+    }
+
+    @Test
+    fun `the reciter's tempo is kept exactly wherever the light does not stall`() {
+        // Six words read quickly then slowly (a madd), always moving; then six stepping words.
+        val split = words[6].first.toFloat() / text.length
+        val stepping = steps(periodMs = 600, fillMs = 300)
+        val plan = { at: Long ->
+            when {
+                at < 1_200 -> split * .5f * at / 1_200
+                at < 4_000 -> split * (.5f + .5f * (at - 1_200) / 2_800)
+                else -> split + (1 - split) * ((stepping(at - 4_000 + 3_600) - stepping(3_600)) /
+                    (1 - stepping(3_600))).coerceIn(0f, 1f)
+            }
+        }
+        val conductor = englishConduct(0, 7_600, longArrayOf(0, 7_600), words, text.length, plan)!!
+        assertTrue("the stepping half is re-timed", conductor.phrases.single().toleranceMs > 0f)
+        for (t in 0L..3_500L step 20L) assertEquals("voice-true at $t", t, conductor.presentedMs(t))
+        assertTrue((4_200L..7_400L step 20L).any { conductor.presentedMs(it) != it })
     }
 
     @Test
