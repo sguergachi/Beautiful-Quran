@@ -878,7 +878,7 @@ over 320 ms with the arrow, the two labels overlap as they swap so ink never
 leaves the band, and while the width moves the clip's edges soften (14 dp) so a
 long name is revealed from the middle out with its ends dissolving into the
 paper, never sheared. At rest the feather is off. The panel opens under a small
-**RECITER** section label (main Settings' own), which marks its top; tapping it, Back, or choosing a voice folds the bar again (a choice
+**RECITER** section label (main Settings' own), which marks its top. Tapping Close, Back, or choosing a voice folds the bar again (a choice
 holds ~260 ms so the nuqta is seen to move). Any touch above the raised bar
 folds it too: a drag still scrolls the verses or the ayah rail, while a plain
 tap only closes it (its lift is consumed, so a word under the finger is not
