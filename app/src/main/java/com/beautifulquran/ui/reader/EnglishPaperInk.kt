@@ -137,3 +137,32 @@ internal class EnglishWashEntry {
     fun recitedCover(range: IntRange, cover: Float): Float =
         if (range.last + 1 <= entryEdge) cover else 0f
 }
+
+/** One reveal of the first-pass glimmer: a printed word (or a whole span, with no words to split). */
+internal data class EnglishGlowReveal(val range: IntRange, val progress: Float, val feather: Float?)
+
+/**
+ * The first-pass glimmer for one gloss, split into the printed words the wash
+ * cover draws, each on that word's own progress and the cover's own feather
+ * ([englishCreepFeather] on steady reading, the engine default otherwise). Sharing
+ * both is what keeps the light on the edge of the ink; the glimmer used to take a
+ * single reveal over the whole gloss on the wide default feather, which is still
+ * dim at the front of a word the cover has already inked. Words the edge has not
+ * reached draw nothing, and a gloss with no printed words keeps one span reveal.
+ */
+internal fun englishGlowReveals(
+    span: IntRange,
+    printedWords: List<IntRange>,
+    washEdge: Float,
+    steadyReading: Boolean,
+): List<EnglishGlowReveal> {
+    val words = printedWords.filter { it.first >= span.first && it.last <= span.last }
+    if (words.isEmpty()) {
+        return listOf(EnglishGlowReveal(span, englishInkLayerProgress(span, washEdge), null))
+    }
+    return words.mapNotNull { word ->
+        val progress = englishPaperInkWordProgress(washEdge, word.first, word.last + 1)
+        if (progress <= 0f) null
+        else EnglishGlowReveal(word, progress, if (steadyReading) englishCreepFeather(word.count()) else null)
+    }
+}

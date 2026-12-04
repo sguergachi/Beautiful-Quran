@@ -111,4 +111,29 @@ class EnglishWordWashCoverTest {
         }
         assertEquals(InkWashFeather, englishCreepFeather(1), 0f)
     }
+
+    @Test
+    fun `the glimmer shares the wash cover's word progress and feather`() {
+        val text = "Whatever is in the heavens"
+        val span = text.indices
+        val words = englishPaperInkWordRanges(text, listOf(span)).getValue(span)
+        for (steady in listOf(true, false)) {
+            for (tick in 0..text.length * 4) {
+                val edge = tick / 4f
+                val reveals = englishGlowReveals(span, words, edge, steady)
+                words.forEach { word ->
+                    val progress = englishPaperInkWordProgress(edge, word.first, word.last + 1)
+                    val cover = englishWordWashCover(word, progress, Color.White, .22f, .78f, 0f, letterFeather = steady)
+                    val glow = reveals.firstOrNull { it.range == word }
+                    if (cover is ShapedWordBloom.InkReveal) {
+                        assertEquals(cover.progress, glow!!.progress, 0f)
+                        assertEquals(cover.feather, glow.feather)
+                    }
+                    if (progress <= 0f) assertNull("never ahead of the wash edge", glow)
+                }
+            }
+        }
+        // No printed words to split: one reveal over the span, as before.
+        assertEquals(1, englishGlowReveals(0..9, emptyList(), 5f, true).size)
+    }
 }

@@ -101,6 +101,12 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   per-letter lead-entry or arrival field. Glyph widths and punctuation still
   vary. Cards, Scroll and source-overlap/repeat fallback verses retain the
   default cover feather.
+  The first-pass fresh-ink glimmer on the glow themes rides that same cover:
+  `englishGlowReveals` splits each gloss into its printed words, each on the
+  cover's word progress and feather, so the light arrives with the ink that
+  lifts the paper. It previously took one reveal over the whole gloss on the
+  wide default feather and filled in after the wash. Repeat glimmer still
+  rides the repeat wash.
   Reordered English phrases keep material freshness on each printed word's
   presentation window, across Arabic owner boundaries. Pause/resume cannot
   re-wet a settled word. A generation/reciter-scoped 850 ms cosmetic departure

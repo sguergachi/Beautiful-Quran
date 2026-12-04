@@ -1745,7 +1745,8 @@ private fun englishVerseBlooms(
     }
     if (motions.isNotEmpty()) {
         blooms.addEnglishInkLayerBlooms(washSpans, motions, palette, glintInk, repeatLayers = false, washEdge,
-            performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) })
+            performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
+            printedWords = printedWords, steadyReading = steadyReading)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
             departures = paperDeposits.takeIf { palette.paperInk != null })
     }
@@ -1872,6 +1873,8 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     washEdge: Float,
     departures: MutableMap<Int, PaperInkDeposit>? = null,
     performingMotion: InkMotion? = null,
+    printedWords: List<IntRange> = emptyList(),
+    steadyReading: Boolean = false,
 ) {
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
@@ -1911,31 +1914,38 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         }
         if (glinting) {
             val onRepeat = motion.glintIsRepeat
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = span,
-                    progress = minOf(laid, if (onRepeat) {
-                        repeatProgress
-                    } else {
-                        laid
-                    }),
-                    color = motion.glintColor(if (onRepeat) palette.repeatInkColor else glintInk),
-                    restingAlpha = 0f,
-                    layerAlpha = motion.glintLayerAlpha,
-                    feather = if (onRepeat) motion.repeatFeather else null,
-                    colorAlpha = motion.glintTintColorAlpha(
-                        if (onRepeat) {
-                            InkEngine.tuning.repeatInkAlpha
-                        } else {
-                            InkEngine.tuning.glintTintAlpha
-                        },
+            // A repeat's glimmer rides the repeat wash. The first-pass glimmer
+            // rides the *wash cover*: the same printed word, the same progress
+            // and the same edge width, so the light arrives with the ink that
+            // lifts the paper rather than after it. One reveal over the whole
+            // gloss, on the engine's wide default feather, was still dim at the
+            // front of a word the cover had already inked.
+            val reveals = if (onRepeat) {
+                listOf(EnglishGlowReveal(span, minOf(laid, repeatProgress), motion.repeatFeather))
+            } else englishGlowReveals(span, printedWords, washEdge, steadyReading)
+            for (reveal in reveals) {
+                add(
+                    ShapedWordBloom.ColorReveal(
+                        range = reveal.range,
+                        progress = reveal.progress,
+                        color = motion.glintColor(if (onRepeat) palette.repeatInkColor else glintInk),
+                        restingAlpha = 0f,
+                        layerAlpha = motion.glintLayerAlpha,
+                        feather = reveal.feather,
+                        colorAlpha = motion.glintTintColorAlpha(
+                            if (onRepeat) {
+                                InkEngine.tuning.repeatInkAlpha
+                            } else {
+                                InkEngine.tuning.glintTintAlpha
+                            },
+                        ),
+                        glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
+                        glowRadius = InkEngine.tuning.glintGlowRadius,
+                        bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
+                        veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
                     ),
-                    glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
-                    glowRadius = InkEngine.tuning.glintGlowRadius,
-                    bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
-                    veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
-                ),
-            )
+                )
+            }
         }
     }
 }
