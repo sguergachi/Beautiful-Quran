@@ -120,6 +120,24 @@ class EnglishReadingFlowTest {
     }
 
     @Test
+    fun `a pause at a marked stop checkpoints the marked word even when the next is timed early`() {
+        // Alafasy 4:143: the timings start the word after his waqf 131 ms before the silence.
+        val timings = listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2000, 3500))
+        val silence = listOf(AudibleSilence(2130, 2500))
+        val heard = listOf(0L..2130L, 2500L..3500L)
+        val phrases = aligned(1, 2, 3).presentationSpans
+        assertEquals("unmarked, the early onset reads as the word paused on (none here: it ends the verse)",
+            emptyList<Pair<Long, Float>>(), englishPauseCheckpoints(phrases, timings, heard))
+        assertEquals(listOf(2130L to 2f / 3), englishPauseCheckpoints(phrases, timings, heard, setOf(2)))
+        val plan = englishPresentationPlan(aligned(1, 2, 3), timings, silence = silence, stopWords = setOf(2))
+        for (at in listOf(2130L, 2300L, 2500L)) assertEquals(2f / 3, englishWashThrough(plan, at)!!, .0001f)
+        // A marked word far from the pause does not claim it.
+        assertEquals(emptyList<Pair<Long, Float>>(), englishPauseCheckpoints(phrases,
+            listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2000, 5000)),
+            listOf(0L..4000L, 4400L..5000L), setOf(1)))
+    }
+
+    @Test
     fun `source overlap fallbacks retain their original clocks`() {
         val overlap = aligned(1, 2, 3).copy(phrases = listOf(EnglishPhrase(0f, .6f, 1, 2), EnglishPhrase(.6f, 1f, 2)))
         val forward = listOf(Segment(1, 0, 400), Segment(2, 400, 800), Segment(3, 800, 1200))

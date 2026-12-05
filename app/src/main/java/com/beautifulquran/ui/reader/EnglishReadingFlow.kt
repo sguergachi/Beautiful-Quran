@@ -113,6 +113,8 @@ internal fun englishReadingPlan(
     leadMs: Float = 0f,
     /** Ease into and out of every stop over this long; half of it anticipates the voice's return. */
     easeMs: Float = 0f,
+    /** Positions of the Arabic words that carry a stop mark: a pause there was paused on that word. */
+    stopWords: Set<Int> = emptySet(),
 ): EnglishWashPlan {
     if (alignment.phrases == null) return anchors
     fun fallback(reason: String) = anchors.copy(readingFlowFallback = reason)
@@ -175,7 +177,7 @@ internal fun englishReadingPlan(
     val clock = EnglishWashWindow(start, end, audible)
     val exact = EnglishReadingFlow(clock, extent, if (normalizedSpacing) "normalized_spacing" else null,
         englishReadingPace(alignment, heardSegments, clock, extent,
-            englishPauseCheckpoints(alignment.presentationSpans, heardSegments, heard)) {
+            englishPauseCheckpoints(alignment.presentationSpans, heardSegments, heard, stopWords)) {
             clock.progress(tempo?.forward(it) ?: it)
         }, tempo)
     val flow = EnglishSmoothTrack.of(start, end, smoothMs, pauses, easeMs, exact::exactInk)

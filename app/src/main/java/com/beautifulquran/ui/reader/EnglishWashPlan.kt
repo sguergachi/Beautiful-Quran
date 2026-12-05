@@ -42,8 +42,10 @@ internal fun englishPresentationPlan(
     smoothMs: Float = 0f,
     leadMs: Float = 0f,
     easeMs: Float = 0f,
+    /** Positions of the Arabic words that carry a stop mark ([EnglishPauses.marksStop]). */
+    stopWords: Set<Int> = emptySet(),
 ): EnglishWashPlan = englishReadingPlan(alignment, segments,
-    englishPhrasePlan(alignment, segments, voiceStartMs), silence, voiceStartMs, tempo, smoothMs, leadMs, easeMs)
+    englishPhrasePlan(alignment, segments, voiceStartMs), silence, voiceStartMs, tempo, smoothMs, leadMs, easeMs, stopWords)
 
 /** Semantic phrase/occurrence anchors; the reading clock joins connected speech over these. */
 internal fun englishPhrasePlan(

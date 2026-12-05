@@ -649,8 +649,9 @@ internal fun rememberEnglishWashWindows(
                         words.getOrNull(index - 1)?.arabic)
                 }
             }
+            val stopWords = words.filter { EnglishPauses.marksStop(it.arabic) }.map { it.position }.toSet()
             mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence,
-                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs) }
+                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs, stopWords) }
                 ?: EnglishWashPlan(emptyList(), englishWashWindows(positions, segments))))
         }.orEmpty()
     }

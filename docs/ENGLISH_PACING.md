@@ -142,16 +142,33 @@ froze the English wherever it stood, often mid-word or a word ahead of or
 behind the one the reciter stopped on. Every pause of `ENGLISH_PAUSE_MS` or more
 is now a knot of the reading pace (`englishPauseCheckpoints`): at the pause's
 start the English stands at the printed end of the phrases owned by the Arabic
-word the reciter paused on. That word is the last onset at least 100 ms before
-the pause, so a pause inside a contiguous timing row (Hani) still finds the
-word it ends. Checkpoints go in before word finishes. A checkpoint is skipped
-where the boundary falls inside a reordered phrase, where an earlier timing row
-still sounds past the pause (the paused-on word is ambiguous), or where meeting
-it needs a pace outside 0.2–5× the steady clock. Over 166 sampled pauses (every
-50th row, runtime tempo, smoothing, lead and ease): 139 kept, and every kept one
-lands exactly (the edge stands on the word's end, the blank after it sharing
-that instant); 9 inside reordered phrases, 4 on pace, 1 on order, the rest
-ambiguous.
+word the reciter paused on. Checkpoints go in before word finishes.
+
+- **Which word.** A pause at a marked stop (a word carrying a waqf mark, its
+  next word's timed start within the detector's window, 600 ms before to 800 ms
+  after) was paused on the marked word: timings often start the next word a
+  breath before the silence (Alafasy 4:143 times وَمَن 131 ms before his waqf on
+  هَـٰٓؤُلَآءِۚ, over the 120 ms sliver allowance). Otherwise it is the last onset
+  at least 100 ms before the pause, so a pause inside a contiguous timing row
+  (Hani) still finds the word it ends.
+- **Reordered phrases.** These read at one steady rate inside (no literal word
+  can rush them) and used to sit on the steady clock's own time. After a
+  checkpoint they are placed over the time their own Arabic words are heard.
+  On the steady clock, 4:143's "Allah leaves astray" was reached during his
+  4 s held هَـٰٓؤُلَآءِ, four seconds before يُضۡلِلِ, and it blocked the waqf's
+  checkpoint (the English stood at "Allah lea|ves" through the pause). If the
+  voice placement breaks the pace bound, the phrase stays on the steady clock.
+  Before any checkpoint nothing changes.
+- **Skipped** where the boundary falls inside a reordered phrase, where an
+  earlier timing row still sounds past an unmarked pause (the paused-on word is
+  ambiguous), or where meeting it needs a pace outside 0.2–5× the steady clock.
+
+Over 166 sampled pauses (every 50th row, runtime tempo, smoothing, lead and
+ease, stop marks): 141 kept, every kept one landing exactly (the edge stands on
+the word's end, the blank after it sharing that instant); 9 inside reordered
+phrases, 2 on pace, 1 on order, the rest ambiguous. Alafasy 4:143 replayed
+with his detected quiet: the English holds on "…the disbelievers." through the
+waqf, "And whoever" goes with وَمَن, "Allah leaves astray" across يُضۡلِلِ ٱللَّهُ.
 
 On the leaf each printed word also has its own ink field whose liquid eases in
 and out, so butted end to end the fill stalled for most of a letter at every
