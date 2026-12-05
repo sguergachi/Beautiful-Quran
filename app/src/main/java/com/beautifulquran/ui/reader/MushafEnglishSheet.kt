@@ -1796,7 +1796,8 @@ private fun englishVerseBlooms(
             performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
             printedWords = printedWords, steadyReading = steadyReading || glow, trails = glowTrails)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
-            departures = paperDeposits.takeIf { palette.paperInk != null })
+            departures = paperDeposits.takeIf { palette.paperInk != null },
+            printedWords = printedWords, steadyReading = glow)
     }
     return blooms
 }
@@ -1948,18 +1949,25 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         val span = owned.range
         if (laid <= 0f) return@forEach
         val repeatProgress = old?.progress ?: motion.repeatProgress
+        // On the glow themes a repeat is drawn as the first pass is: per printed
+        // word, on the creep edge (englishRepeatReveals).
+        val repeatReveals = if (repeatLayers) {
+            englishRepeatReveals(span, printedWords, minOf(repeatProgress, laid), steadyReading, motion.repeatFeather)
+        } else emptyList()
         if (repeating) {
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = span,
-                    progress = minOf(repeatProgress, laid),
-                    color = palette.repeatInkColor,
-                    restingAlpha = 0f,
-                    layerAlpha = repeatAlpha,
-                    feather = motion.repeatFeather,
-                    colorAlpha = InkEngine.tuning.repeatInkAlpha,
-                ),
-            )
+            for (reveal in repeatReveals) {
+                add(
+                    ShapedWordBloom.ColorReveal(
+                        range = reveal.range,
+                        progress = reveal.progress,
+                        color = palette.repeatInkColor,
+                        restingAlpha = 0f,
+                        layerAlpha = repeatAlpha,
+                        feather = reveal.feather,
+                        colorAlpha = InkEngine.tuning.repeatInkAlpha,
+                    ),
+                )
+            }
         }
         if (glinting) {
             val onRepeat = motion.glintIsRepeat
@@ -1969,15 +1977,15 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
             // lifts the paper rather than after it. One reveal over the whole
             // gloss, on the engine's wide default feather, was still dim at the
             // front of a word the cover had already inked.
-            val reveals = if (onRepeat) {
-                listOf(EnglishGlowReveal(span, minOf(laid, repeatProgress), motion.repeatFeather))
-            } else englishGlowReveals(span, printedWords, washEdge, steadyReading, trails)
+            val reveals = if (onRepeat) repeatReveals
+                else englishGlowReveals(span, printedWords, washEdge, steadyReading, trails)
+            val light = if (onRepeat) palette.repeatInkColor else glintInk
             for (reveal in reveals) {
                 add(
                     ShapedWordBloom.ColorReveal(
                         range = reveal.range,
                         progress = reveal.progress,
-                        color = motion.glintColor(if (onRepeat) palette.repeatInkColor else glintInk),
+                        color = motion.glintColor(light),
                         restingAlpha = 0f,
                         layerAlpha = motion.glintLayerAlpha,
                         feather = reveal.feather,
@@ -1992,6 +2000,9 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
                         glowRadius = InkEngine.tuning.glintGlowRadius,
                         bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
                         veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
+                        // The same warmed veil as the Arabic glimmer (#816); the English
+                        // layer had none, so its outer light was the flat glimmer colour.
+                        veilColor = motion.glintVeilColor(light),
                     ),
                 )
             }

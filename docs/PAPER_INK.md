@@ -106,7 +106,11 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   cover's word progress and feather, so the light arrives with the ink that
   lifts the paper. It previously took one reveal over the whole gloss on the
   wide default feather and filled in after the wash. Repeat glimmer still
-  rides the repeat wash.
+  rides the repeat wash; on the glow themes that wash, and so its glimmer, is
+  drawn per printed word on the creep edge like the first pass
+  (`englishRepeatReveals`), not one broad reveal across the gloss. Paper keeps
+  its single repeat reveal. Both glimmers carry the Arabic's warmed veil colour
+  (`glintVeilColor`, #816); the English layer had none.
   On steady reading each connected word's cover progress also *trails* the edge by
   its ramp width (`englishTrailedWordProgress`, `englishWordTrails`), so the
   cover's head is the edge and neighbouring words' ramps overlap: butted

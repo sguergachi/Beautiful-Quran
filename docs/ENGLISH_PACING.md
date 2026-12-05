@@ -136,6 +136,23 @@ smoothing is applied to its ink distance — before blank space is mapped back,
 so spaces still take no time. On Hani 64:1 the largest 60 ms speed change went
 from 2.4× to 1.25×.
 
+**Pause checkpoints.** A pause re-syncs the leaf. Literal word finishes cover
+only words with a single literal match, so at most pauses the steady clock
+froze the English wherever it stood, often mid-word or a word ahead of or
+behind the one the reciter stopped on. Every pause of `ENGLISH_PAUSE_MS` or more
+is now a knot of the reading pace (`englishPauseCheckpoints`): at the pause's
+start the English stands at the printed end of the phrases owned by the Arabic
+word the reciter paused on. That word is the last onset at least 100 ms before
+the pause, so a pause inside a contiguous timing row (Hani) still finds the
+word it ends. Checkpoints go in before word finishes. A checkpoint is skipped
+where the boundary falls inside a reordered phrase, where an earlier timing row
+still sounds past the pause (the paused-on word is ambiguous), or where meeting
+it needs a pace outside 0.2–5× the steady clock. Over 166 sampled pauses (every
+50th row, runtime tempo, smoothing, lead and ease): 139 kept, and every kept one
+lands exactly (the edge stands on the word's end, the blank after it sharing
+that instant); 9 inside reordered phrases, 4 on pace, 1 on order, the rest
+ambiguous.
+
 On the leaf each printed word also has its own ink field whose liquid eases in
 and out, so butted end to end the fill stalled for most of a letter at every
 space. Where speech runs on, a word's fill now starts half a letter before the

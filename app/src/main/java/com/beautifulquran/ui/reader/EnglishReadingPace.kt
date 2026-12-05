@@ -2,6 +2,7 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.EnglishAlignment
+import com.beautifulquran.domain.EnglishPhrase
 import com.beautifulquran.domain.EnglishWordSpan
 
 /** A compatible literal match's printed end and requested first-pass finish. */
@@ -22,6 +23,8 @@ internal class EnglishReadingPace(
     private val time: DoubleArray,
     private val ink: DoubleArray,
     val finishes: List<EnglishWordFinish>,
+    /** Pause checkpoints that were kept: (pause start, printed end of the word paused on). */
+    val checkpoints: List<Pair<Long, Float>>,
     val rejected: Map<String, Int>,
     private val protected: List<Pair<Double, Double>>,
 ) {
@@ -92,16 +95,56 @@ internal class EnglishReadingPace(
     }
 }
 
+/**
+ * Pace bounds for a pause checkpoint, relative to the steady reading clock.
+ * Wider than a word finish's fourfold: meeting the word the reciter stops on is
+ * worth a brisker catch-up, but never a flick or a crawl.
+ */
+internal const val ENGLISH_CHECKPOINT_MIN_RATE = .2
+internal const val ENGLISH_CHECKPOINT_MAX_RATE = 5.0
+
+/** A media gap of this long or more after a segment onset means the pause is after that word. */
+private const val CHECKPOINT_ONSET_MS = 100L
+
+/**
+ * Where the English must stand at each pause in [heard] speech of
+ * [ENGLISH_PAUSE_MS] or more: the printed end of the phrases owned by the
+ * Arabic word the reciter paused on (and every word before it). The word is
+ * the last [segments] onset at least [CHECKPOINT_ONSET_MS] before the pause, so
+ * a pause inside a contiguous timing row (Hani) still finds the word it ends.
+ * None where that boundary falls inside a reordered phrase, or before any
+ * English, or at the verse's end (which is fixed anyway), or where an earlier
+ * row still sounds past the pause (the paused-on word is ambiguous).
+ */
+internal fun englishPauseCheckpoints(
+    phrases: List<EnglishPhrase>,
+    segments: List<Segment>,
+    heard: List<LongRange>,
+): List<Pair<Long, Float>> = heard.zipWithNext().mapNotNull { (a, b) ->
+    if (b.first - a.last < ENGLISH_PAUSE_MS) return@mapNotNull null
+    val paused = segments.lastOrNull { it.startMs <= a.last - CHECKPOINT_ONSET_MS } ?: return@mapNotNull null
+    // An earlier word still sounding past the pause (overlapping timing rows):
+    // which word was paused on is ambiguous, so no checkpoint.
+    if (segments.any { it.startMs < paused.startMs && it.endMs > a.last + CHECKPOINT_ONSET_MS / 5 }) return@mapNotNull null
+    val word = paused.position
+    val split = phrases.indexOfFirst { it.lastPosition > word }
+    if (split <= 0) return@mapNotNull null
+    if (phrases.subList(split, phrases.size).any { it.position <= word }) return@mapNotNull null
+    a.last to phrases[split - 1].to
+}.distinctBy { it.second }
+
 /** Reordered phrases and the established terminal residual cannot become literal word deadlines. */
 internal fun englishReadingPace(
     alignment: EnglishAlignment,
     segments: List<Segment>,
     clock: EnglishWashWindow,
     extent: EnglishReadingExtent?,
+    /** Pause checkpoints, (pause start, printed end of the paused-on word), from [englishPauseCheckpoints]. */
+    checkpoints: List<Pair<Long, Float>> = emptyList(),
     /** Audible progress at a media time, through the same tempo the flow reads. */
     progressAt: (Long) -> Float = clock::progress,
 ): EnglishReadingPace? {
-    if (alignment.timingWords.isEmpty()) return null
+    if (alignment.timingWords.isEmpty() && checkpoints.isEmpty()) return null
     val finishes = ArrayList<EnglishWordFinish>()
     val rejected = linkedMapOf<String, Int>()
     fun reject(reason: String) { rejected[reason] = (rejected[reason] ?: 0) + 1 }
@@ -140,13 +183,33 @@ internal fun englishReadingPace(
         } else protected += range
     }
     val fixed = (listOf(0.0, 1.0) + protected.flatMap { listOf(it.first, it.second) }).distinct().sorted()
-    fun knots() = (fixed.map { it to it } + finishes.map {
-        progressAt(it.deadlineMs).toDouble() to distance(it.word.to)
-    }).sortedBy { it.second }
+    val kept = ArrayList<Pair<Long, Float>>()
+    fun knots() = (fixed.map { it to it } + kept.map { progressAt(it.first).toDouble() to distance(it.second) } +
+        finishes.map { progressAt(it.deadlineMs).toDouble() to distance(it.word.to) }).sortedBy { it.second }
     fun fitted(): EnglishReadingPace {
         val points = knots()
         return EnglishReadingPace(points.map { it.first }.toDoubleArray(), points.map { it.second }.toDoubleArray(),
-            finishes.toList(), rejected.toMap(), protected)
+            finishes.toList(), kept.toList(), rejected.toMap(), protected)
+    }
+    // Checkpoints first: where the reciter pauses, the English stands at the end
+    // of the word they paused on, so the reading re-syncs at every stop. Word
+    // finishes then fill in between them.
+    for (checkpoint in checkpoints) {
+        val end = distance(checkpoint.second)
+        val at = progressAt(checkpoint.first).toDouble()
+        if (protected.any { end > it.first && end < it.second }) { reject("checkpoint_protected"); continue }
+        val points = knots()
+        if (points.any { it.second == end }) continue
+        val before = points.lastOrNull { it.second < end }
+        val after = points.firstOrNull { it.second > end }
+        if (before == null || after == null || at <= before.first || at >= after.first) { reject("checkpoint_order"); continue }
+        kept += checkpoint
+        val candidate = fitted()
+        if (!candidate.hasPositiveVelocity() || candidate.velocityBounds.first < ENGLISH_CHECKPOINT_MIN_RATE ||
+            candidate.velocityBounds.second > ENGLISH_CHECKPOINT_MAX_RATE) {
+            kept.removeAt(kept.lastIndex)
+            reject("checkpoint_pace")
+        }
     }
     for (word in alignment.timingWords) {
         if (word.position in ambiguous) { reject("literal_ambiguity"); continue }
@@ -170,6 +233,7 @@ internal fun englishReadingPace(
         }
         val end = distance(word.to)
         val points = knots()
+        if (kept.any { distance(it.second) == end }) continue // the pause already pins it
         val before = points.lastOrNull { it.second < end }
         val after = points.firstOrNull { it.second >= end }
         if (before == null || after == null || after.second == end || protected.any { end in it.first..it.second }) {

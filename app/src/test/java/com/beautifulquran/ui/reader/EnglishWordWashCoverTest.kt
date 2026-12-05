@@ -188,6 +188,20 @@ class EnglishWordWashCoverTest {
     }
 
     @Test
+    fun `a repeat is drawn per printed word on the creep edge, like the first pass`() {
+        val words = listOf(0..4, 6..9, 11..13)
+        // Halfway through the gloss 0..13: the first word lit, the second half lit, the third dark.
+        val reveals = englishRepeatReveals(0..13, words, .5f, creep = true, repeatFeather = 1.6f)
+        assertEquals(listOf(0..4, 6..9), reveals.map { it.range })
+        assertEquals(1f, reveals[0].progress, 0f)
+        assertEquals(.25f, reveals[1].progress, .0001f)
+        assertEquals(englishCreepFeather(4), reveals[1].feather!!, 0f)
+        // Paper keeps its one reveal on the repeat feather.
+        assertEquals(listOf(EnglishGlowReveal(0..13, .5f, 1.6f)), englishRepeatReveals(0..13, words, .5f, false, 1.6f))
+        assertEquals(listOf(EnglishGlowReveal(0..13, .5f, 1.6f)), englishRepeatReveals(0..13, emptyList(), .5f, true, 1.6f))
+    }
+
+    @Test
     fun `crossing a blank moves no ramp, so word boundaries do not tick`() {
         val word = 10..14
         val trail = EnglishTrail(3f, listOf(16..20))

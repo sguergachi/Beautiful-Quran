@@ -97,8 +97,9 @@ internal data class EnglishReadingWindow(val flow: EnglishReadingFlow, val from:
 }
 
 /**
- * Steady motion through connected speech, holding the exact reached prefix in
- * measured quiet. A pause is not evidence for a different English word boundary.
+ * Steady motion through connected speech, holding the reached prefix in measured
+ * quiet. Each pause is a checkpoint ([englishPauseCheckpoints]): the reading
+ * arrives at the end of the word the reciter paused on, so it re-syncs there.
  */
 internal fun englishReadingPlan(
     alignment: EnglishAlignment,
@@ -173,7 +174,10 @@ internal fun englishReadingPlan(
     if (extent?.hasInk == false) return fallback("zero_printed_ink")
     val clock = EnglishWashWindow(start, end, audible)
     val exact = EnglishReadingFlow(clock, extent, if (normalizedSpacing) "normalized_spacing" else null,
-        englishReadingPace(alignment, heardSegments, clock, extent) { clock.progress(tempo?.forward(it) ?: it) }, tempo)
+        englishReadingPace(alignment, heardSegments, clock, extent,
+            englishPauseCheckpoints(alignment.presentationSpans, heardSegments, heard)) {
+            clock.progress(tempo?.forward(it) ?: it)
+        }, tempo)
     val flow = EnglishSmoothTrack.of(start, end, smoothMs, pauses, easeMs, exact::exactInk)
         ?.let { exact.copy(smooth = it) } ?: exact
     val windows = anchors.spans.associate { span ->

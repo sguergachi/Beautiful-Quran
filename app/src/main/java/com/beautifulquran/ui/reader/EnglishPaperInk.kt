@@ -124,6 +124,30 @@ internal class EnglishWashEntry {
         if (range.last + 1 <= entryEdge) cover else 0f
 }
 
+/**
+ * The repeat wash and its glimmer for one gloss, split into printed words as the
+ * first pass is ([englishGlowReveals]): the repeat's edge at [progress] of the
+ * gloss, each word on its own share of it with the creep edge when [creep]. One
+ * reveal over the whole gloss on the wide repeat feather read as a broad orange
+ * blob crossing the gloss, unlike the first pass's soft creeping light. Without
+ * [creep], or with no printed words, it stays one reveal on [repeatFeather].
+ */
+internal fun englishRepeatReveals(
+    span: IntRange,
+    printedWords: List<IntRange>,
+    progress: Float,
+    creep: Boolean,
+    repeatFeather: Float?,
+): List<EnglishGlowReveal> {
+    val words = if (creep) printedWords.filter { it.first >= span.first && it.last <= span.last } else emptyList()
+    if (words.isEmpty()) return listOf(EnglishGlowReveal(span, progress, repeatFeather))
+    val edge = span.first + (span.last + 1 - span.first) * progress
+    return words.mapNotNull { word ->
+        val p = englishTrailedWordProgress(edge, word, null)
+        if (p <= 0f) null else EnglishGlowReveal(word, p, englishCreepFeather(word.count()))
+    }
+}
+
 /** One reveal of the first-pass glimmer: a printed word (or a whole span, with no words to split). */
 internal data class EnglishGlowReveal(val range: IntRange, val progress: Float, val feather: Float?)
 
