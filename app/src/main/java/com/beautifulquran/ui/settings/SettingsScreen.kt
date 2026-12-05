@@ -377,6 +377,16 @@ private fun DeveloperSection(
     )
 
     Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "AI-approved English mappings",
+        checked = settings.aiEnglishAlignmentEnabled,
+        onChange = { enabled -> viewModel.settings.update { it.copy(aiEnglishAlignmentEnabled = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Experimental prose highlighting. Only AI-reviewed verses use it; the rest keep the mapper. Accuracy is not independently certified.")
+
+    Spacer(Modifier.height(20.dp))
     val app = context.applicationContext as QuranApp
     MushafRuntimeCacheStatus(app.runtimeMushaf, app.runtimeTimings)
 
