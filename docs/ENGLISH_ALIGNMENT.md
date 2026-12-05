@@ -184,6 +184,31 @@ Alafasy release playback confirms the corrected range: at 9,710 ms, during
 Allah, “performance” stays covered; its first wash appears at 10,837 ms, and
 the repeat tints it orange at 14,514 ms while “prayer” retains its read ink.
 
+## Clause fences for interpolated owners (2026-12-04)
+
+Two Alafasy repeats washed the wrong English: the owners that interpolation
+fills in between anchored glosses could cross a clause break.
+
+- **Opening connectives.** In 4:140, “; so do not sit” put “so” with the
+  preceding bihā, so the wash passed “so” before he said fa-lā, and his repeat
+  of fa-lā left it unwashed. `moveOpeningConnectives` gives a clause-opening
+  so/then/thus/therefore/hence (after punctuation), or “and”, to the next
+  owner when that owner's Arabic starts with fa or wa, its gloss starts with
+  a connective, and the next printed word already belongs to it. A word its
+  own gloss names stays (“Thus” for kadhālika), and “does so,” ends a clause
+  instead of opening one.
+- **Clause ends.** In 4:141, “have a success, they say” gave “success,” to
+  qālū (“they said”), so his repeat of qālū washed “success”.
+  `fenceInterpolatedClauses` returns the unmatched words before a clause break
+  to the previous owner when the next owner's first matched word lies after
+  that break and nothing else separates them. A bracketed “[Allah said]”
+  opening the run keeps its owner.
+
+Both regressions in `EnglishWordAlignmentTest` fail on the previous aligner.
+Over the cached printed corpus, 1,025 verses change owners; none adds a
+reordered pair. Literal agreement (99.879% on that corpus) and all 160
+reviewed semantic owners are unchanged.
+
 ## What the percentage means
 
 **99.895% is literal agreement on the selected comparisons, not semantic
