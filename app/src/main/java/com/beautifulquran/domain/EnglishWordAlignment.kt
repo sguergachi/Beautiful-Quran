@@ -79,12 +79,16 @@ internal fun continuousEnglishWash(spans: List<EnglishWordSpan>): List<EnglishWo
  */
 object EnglishWordAlignment {
 
-    /** Reviewed ink contributors define phrases; only equal literal glosses establish finish targets. */
+    /**
+     * Reviewed ink contributors define phrases; only equal literal glosses establish finish targets.
+     * Null when this tokenizer and the ledger's ([ReviewedEnglishAlignment.tokens]) split [text]
+     * differently ("it''s"): the record cannot be placed word for word, so the caller falls back.
+     */
     internal fun reviewedPresentation(
         text: String, owners: List<Int>, heads: List<Int>, linked: List<Boolean>, glosses: List<String>,
-    ): Pair<List<EnglishPhrase>, List<EnglishWordSpan>> {
+    ): Pair<List<EnglishPhrase>, List<EnglishWordSpan>>? {
         val prose = words(text, emptySet())
-        require(prose.size == owners.size)
+        if (prose.size != owners.size) return null
         val phrases = englishPhraseSpans(prose.mapIndexed { index, word ->
             EnglishPhraseWord(if (index == 0) 0f else prose[index - 1].end.toFloat() / text.length,
                 if (index == prose.lastIndex) 1f else word.end.toFloat() / text.length,

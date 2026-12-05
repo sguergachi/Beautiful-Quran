@@ -158,4 +158,17 @@ class EnglishConductorTest {
         val stops = englishConductorStops(0, 2_500, emptyList(), englishRepeatSpans(segments))
         assertEquals(listOf(0L, 1_000L, 1_800L, 2_500L), stops.toList())
     }
+
+    @Test
+    fun `a plan rebuilt mid-verse keeps its conducted plan until the new one arrives`() {
+        fun plan(tag: Int) = EnglishWashPlan(emptyList(), emptyMap(), repeatFallbacks = tag)
+        val raw = mapOf(1 to plan(1))
+        val conducted = mapOf(1 to plan(2))
+        assertEquals(raw, englishPresentedPlans(raw, null))
+        assertEquals(conducted, englishPresentedPlans(raw, raw to conducted))
+        // A pause pinned mid-verse rebuilds the raw plan: the old conducted one stays drawn,
+        // never the raw plan up to ~300 ms off it (the edge stepped back, then forward).
+        val rebuilt = mapOf(1 to plan(3), 2 to plan(4))
+        assertEquals(mapOf(1 to plan(2), 2 to plan(4)), englishPresentedPlans(rebuilt, raw to conducted))
+    }
 }

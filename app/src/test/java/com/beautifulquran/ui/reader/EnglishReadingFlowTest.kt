@@ -101,6 +101,9 @@ class EnglishReadingFlowTest {
         assertTrue(englishWashThrough(plan, 4500)!! > reached)
         assertEquals(1f, englishWashThrough(plan, 5000)!!, 0f)
         assertEquals(listOf(2000L..4000L), englishRepeatSpans(timings))
+        // The repeat is where forward speech stops, so it is a checkpoint: the first pass has
+        // owner 2 fully inked before the repeat tints it (the tint never lands on bare paper).
+        assertEquals(listOf(2000L to 2f / 3), plan.readingFlow!!.pace!!.checkpoints)
     }
 
     @Test
@@ -117,6 +120,22 @@ class EnglishReadingFlowTest {
         // A pause inside a contiguous row finds the word it ends, not the next onset.
         assertEquals(listOf(1900L to 2f / 3), englishPauseCheckpoints(aligned(1, 2, 3).presentationSpans,
             listOf(Segment(1, 0, 400), Segment(2, 400, 2500), Segment(3, 2500, 3000)), listOf(0L..1900L, 2400L..3000L)))
+    }
+
+    @Test
+    fun `a brisk checkpoint does not veto the word finishes after it`() {
+        // Words 1-2 are said in 330 ms before a pause, so meeting word 2's end takes a
+        // 4.4x catch-up: kept (checkpoints allow fivefold). Word 4's finish bends only the
+        // reading after it, and judged on the whole curve that fourfold catch-up rejected it.
+        val words = (0 until 5).map { EnglishWordSpan(it / 5f, (it + 1) / 5f, it + 1) }
+        val alignment = EnglishAlignment(FloatArray(5), words, words.map { EnglishPhrase(it.from, it.to, it.position) },
+            timingWords = listOf(words[3]))
+        val timings = listOf(Segment(1, 0, 165), Segment(2, 165, 330), Segment(3, 1000, 1890),
+            Segment(4, 1890, 2780), Segment(5, 2780, 3670))
+        val pace = englishPresentationPlan(alignment, timings).readingFlow!!.pace!!
+        assertEquals(listOf(330L to .4f), pace.checkpoints)
+        assertTrue(pace.velocityBounds.second > 4.0)
+        assertEquals(listOf(4), pace.finishes.map { it.word.position })
     }
 
     @Test

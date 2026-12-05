@@ -158,13 +158,28 @@ word the reciter paused on. Checkpoints go in before word finishes.
   4 s held هَـٰٓؤُلَآءِ, four seconds before يُضۡلِلِ, and it blocked the waqf's
   checkpoint (the English stood at "Allah lea|ves" through the pause). If the
   voice placement breaks the pace bound, the phrase stays on the steady clock.
-  Before any checkpoint nothing changes.
-- **Skipped** where the boundary falls inside a reordered phrase, where an
-  earlier timing row still sounds past an unmarked pause (the paused-on word is
-  ambiguous), or where meeting it needs a pace outside 0.2–5× the steady clock.
+  Before any checkpoint nothing changes. A phrase's rate is the secant between
+  the knots that survive at its ends: an end sharing its ink with an earlier knot
+  (the verse end, a checkpoint) takes that knot's time, and a rate placed for the
+  dropped time bent a terminal residual into an overshoot.
+- **A pause just before a reordered phrase** is a checkpoint: it shares the
+  phrase's start ink (blanks carry none) and takes it. It used to count as
+  already pinned and was silently dropped.
+- **Skipped** where the boundary falls inside or at the end of a reordered
+  phrase, where an earlier timing row still sounds past an unmarked pause (the
+  paused-on word is ambiguous), or where meeting it needs a pace outside 0.2–5×
+  the steady clock.
+- **Repeats are checkpoints too.** The first pass reads only forward speech, so
+  a repeat is a stop: it meets the end of the last word said before the reciter
+  goes back, so the repeat tint never lands on bare paper.
+- **Word finishes after a brisk one.** A word finish is judged only on the
+  intervals its knot bends (out to its neighbours' neighbours), and there it may
+  not leave 0.25–4× or the pace that stretch already had, whichever is looser.
+  Judged on the whole curve, one kept 4–5× checkpoint rejected every word finish
+  in the verse.
 
 Over 166 sampled pauses (every 50th row, runtime tempo, smoothing, lead and
-ease, stop marks): 141 kept, every kept one landing exactly (the edge stands on
+ease, stop marks): 144 kept (141 before pauses could meet a reordered phrase's start), every kept one landing exactly (the edge stands on
 the word's end, the blank after it sharing that instant); 9 inside reordered
 phrases, 2 on pace, 1 on order, the rest ambiguous. Alafasy 4:143 replayed
 with his detected quiet: the English holds on "…the disbelievers." through the
@@ -373,6 +388,13 @@ plan (35 ms at most, per verse median), and no hold-then-leap frames remain.
 
 Ink Lab → Tajweed → **English conductor** turns it off (the plan is read as
 is); it is part of the plan's remember key, so toggling rebuilds at once.
+
+Everything that asks where the edge is reads the conducted time, not only the
+paint: the carried-leaf follow (`timedThrough` in `MushafPager`) turned the
+leaf off the raw plan, up to max(τ, inertia) ahead of the drawn ink. A plan
+rebuilt mid-verse (a pause pinned from the audio) keeps the verse's previous
+conducted plan until its own arrives (`englishPresentedPlans`); falling back to
+the raw plan stepped the edge back and forward again.
 
 With the runtime tajweed tempo (0.6, the default) the plan itself rarely
 stalls: over 493 sampled rows the conductor re-times 15 verses (none for Fares

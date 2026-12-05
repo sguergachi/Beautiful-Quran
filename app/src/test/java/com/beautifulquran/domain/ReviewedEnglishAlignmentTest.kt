@@ -139,4 +139,15 @@ class ReviewedEnglishAlignmentTest {
         assertTrue(runCatching { ReviewedEnglishAlignment.read(sequenceOf("# invalid", row)) }.isFailure)
         assertTrue(runCatching { ReviewedEnglishAlignment.read(sequenceOf("# ${ReviewedEnglishAlignment.FORMAT}", row, row)) }.isFailure)
     }
+
+    @Test
+    fun `a record the mapper's tokenizer splits differently falls back instead of crashing`() {
+        // The ledger reads "it''s" as two words, the mapper as one: the presentation cannot be placed.
+        val text = "it''s here"
+        val arabic = listOf("هُنَا")
+        assertEquals(3, ReviewedEnglishAlignment.tokens(text).size)
+        val record = EnglishAlignmentRecord(ReviewedEnglishAlignment.fingerprint(text, arabic),
+            listOf(1, 1, 1), sourceLinked = listOf(true, true, true))
+        assertNull(ReviewedEnglishAlignment.alignment(text, arabic, record, listOf("here")))
+    }
 }

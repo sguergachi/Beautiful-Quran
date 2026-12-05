@@ -202,6 +202,19 @@ class EnglishWordWashCoverTest {
     }
 
     @Test
+    fun `a joined word split between two owners is glimmered and tinted in both halves`() {
+        // "God-fearing" (0..10) with "God-" owned by one gloss (0..3) and "fearing" by the next (4..10).
+        val words = listOf(0..10, 12..15)
+        // Kept only when wholly inside a span, it fell out of both and drew no light.
+        assertEquals(listOf(0..3), englishGlowReveals(0..3, words, 11f, true).map { it.range })
+        assertEquals(listOf(4..10, 12..15), englishGlowReveals(4..15, words, 16f, true).map { it.range })
+        assertEquals(listOf(0..3), englishRepeatReveals(0..3, words, 1f, creep = true, repeatFeather = 1.6f).map { it.range })
+        val second = englishRepeatReveals(4..15, words, .5f, creep = true, repeatFeather = 1.6f)
+        assertEquals(listOf(4..10), second.map { it.range })
+        assertEquals(6f / 7, second.single().progress, .0001f)
+    }
+
+    @Test
     fun `crossing a blank moves no ramp, so word boundaries do not tick`() {
         val word = 10..14
         val trail = EnglishTrail(3f, listOf(16..20))

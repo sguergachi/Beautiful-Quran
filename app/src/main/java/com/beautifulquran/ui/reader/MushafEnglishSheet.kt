@@ -658,6 +658,8 @@ internal fun rememberEnglishWashWindows(
     // The conductor re-times the whole verse once per plan, off the main thread
     // (never in a frame: a per-verse analysis in the draw pass froze the reader).
     // Until it arrives the plan is read as is; near the voice's start the two agree.
+    // A plan rebuilt mid-verse keeps its previous conducted plan meanwhile
+    // ([englishPresentedPlans]).
     val conduct = tuning.englishConductor
     val inertiaMs = tuning.englishInertiaMs
     val voiceStartNow = voiceStart
@@ -672,7 +674,23 @@ internal fun rememberEnglishWashWindows(
             plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key], inertiaMs) }
         }
     }
-    return conducted?.takeIf { it.first === plans }?.second ?: plans
+    return englishPresentedPlans(plans, conducted)
+}
+
+/**
+ * The plans to draw while [conducted] (built from some earlier plans) may be stale.
+ * A plan rebuilt mid-verse (a pause pinned from the audio, refined timings) keeps
+ * that verse's previous conducted plan until its own arrives: the raw plan sits up
+ * to max(tolerance, inertia) ms from the conducted one, so falling back to it
+ * stepped the edge back and then forward again. A verse with none yet reads raw.
+ */
+internal fun <K> englishPresentedPlans(
+    plans: Map<K, EnglishWashPlan>,
+    conducted: Pair<Map<K, EnglishWashPlan>, Map<K, EnglishWashPlan>>?,
+): Map<K, EnglishWashPlan> = when {
+    conducted == null -> plans
+    conducted.first === plans -> conducted.second
+    else -> plans.mapValues { (key, plan) -> conducted.second[key] ?: plan }
 }
 
 /** Projects the continuous wash or semantic ownership through asides and page cuts. */

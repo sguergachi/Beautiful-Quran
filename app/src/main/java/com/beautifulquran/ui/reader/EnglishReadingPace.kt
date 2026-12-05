@@ -49,10 +49,14 @@ internal class EnglishReadingPace(
     }
 
     /** Exact derivative extrema relative to the prior unit-rate reading clock. */
-    val velocityBounds: Pair<Double, Double> = run {
+    val velocityBounds: Pair<Double, Double> = velocityBounds(0.0, 1.0)
+
+    /** The same extrema over only the intervals lying within ink [from]..[to]. */
+    fun velocityBounds(from: Double, to: Double): Pair<Double, Double> {
         var minimum = Double.POSITIVE_INFINITY
         var maximum = 0.0
         for (at in 0 until time.lastIndex) {
+            if (ink[at] < from || ink[at + 1] > to) continue
             val secant = (ink[at + 1] - ink[at]) / (time[at + 1] - time[at])
             val a = 3 * (slope[at] + slope[at + 1] - 2 * secant)
             val b = 2 * (3 * secant - 2 * slope[at] - slope[at + 1])
@@ -61,7 +65,7 @@ internal class EnglishReadingPace(
             minimum = minOf(minimum, minOf(slope[at], slope[at + 1], extremum))
             maximum = maxOf(maximum, maxOf(slope[at], slope[at + 1], extremum))
         }
-        minimum to maximum
+        return minimum to maximum
     }
 
     fun hasPositiveVelocity(): Boolean = velocityBounds.first > 0 && velocityBounds.second.isFinite()
@@ -240,7 +244,17 @@ internal fun englishReadingPace(
         .distinctBy { it.second }.sortedBy { it.second }
     fun fitted(): EnglishReadingPace {
         val points = knots()
-        val slopes = protectedKnots().map { it.third }
+        // Each range's rate is the secant between the knots that survive at its ends:
+        // where one shares an ink value with an earlier knot ((1, 1), a checkpoint),
+        // [knots] keeps the earlier one's time, and the rate placed for the dropped
+        // time bent the curve into an overshoot or a stall near that end.
+        val timeAt = points.associate { it.second to it.first }
+        val slopes = protectedKnots().mapIndexed { i, knot ->
+            val start = timeAt[protected[i].first]
+            val end = timeAt[protected[i].second]
+            if (start != null && end != null && end > start) (protected[i].second - protected[i].first) / (end - start)
+            else knot.third
+        }
         return EnglishReadingPace(points.map { it.first }.toDoubleArray(), points.map { it.second }.toDoubleArray(),
             finishes.toList(), kept.toList(), rejected.toMap(), protected.mapIndexed { i, r -> Triple(r.first, r.second, slopes[i]) })
     }
@@ -250,7 +264,12 @@ internal fun englishReadingPace(
     for (checkpoint in checkpoints) {
         val end = distance(checkpoint.second)
         if (protected.any { end > it.first && end < it.second }) { reject("checkpoint_protected"); continue }
-        if (knots().any { it.second == end }) continue
+        // Already pinned: an end of the verse, another pause on the same word, or a
+        // reordered phrase's end (read at one rate through all its words). Its start
+        // is no pin: a pause just before the phrase takes that ink (a checkpoint comes
+        // first in [knots]), and the phrase is then placed on the voice after it.
+        if (end <= 0.0 || end >= 1.0 || kept.any { distance(it.second) == end } ||
+            protected.any { it.second == end }) continue
         kept += checkpoint
         // The reordered phrases it now leads (up to any later checkpoint) go over their own heard time.
         val leads = protected.indices.filter { i ->
@@ -312,9 +331,16 @@ internal fun englishReadingPace(
                 reason == "nonpositive_velocity" || reason == "pace_range" -> "velocity_relaxed"
                 else -> "ordering_relaxed"
             }
+            // Judged only where it bends the curve: the knot moves the slopes at its two
+            // neighbours, so the intervals out to theirs. There it must keep within
+            // fourfold, or within the pace a kept checkpoint (up to fivefold) already set:
+            // judged on the whole curve, one brisk catch-up vetoed every word in the verse.
+            val reach = (points.lastOrNull { it.second < before.second }?.second ?: before.second) to
+                (points.firstOrNull { it.second > after.second }?.second ?: after.second)
+            val (wasSlowest, wasFastest) = fitted().velocityBounds(reach.first, reach.second)
             finishes += EnglishWordFinish(word, desired, deadline, source.endMs, voicedEnd, leadReason)
-            val candidate = fitted()
-            if (candidate.hasPositiveVelocity() && candidate.velocityBounds.first >= .25 && candidate.velocityBounds.second <= 4.0) {
+            val (slowest, fastest) = fitted().velocityBounds(reach.first, reach.second)
+            if (slowest > 0 && fastest.isFinite() && slowest >= minOf(.25, wasSlowest) && fastest <= maxOf(4.0, wasFastest)) {
                 accepted = true
                 break
             }
@@ -322,7 +348,7 @@ internal fun englishReadingPace(
             // Exact endpoints cannot borrow a millisecond burst or an almost
             // stationary interval from the current reading pace. This broad
             // fourfold bound is admission policy, not a readability score.
-            reason = if (candidate.hasPositiveVelocity()) "pace_range" else "nonpositive_velocity"
+            reason = if (slowest > 0 && fastest.isFinite()) "pace_range" else "nonpositive_velocity"
         }
         if (!accepted) reject(reason)
     }

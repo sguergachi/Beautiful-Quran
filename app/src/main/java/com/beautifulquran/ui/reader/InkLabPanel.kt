@@ -226,7 +226,7 @@ fun InkLabPanel(
                         TuningToggle("English conductor", t.englishConductor) {
                             InkEngine.tuning = t.copy(englishConductor = it)
                         }
-                        LabCaption("Re-times each English Mushaf verse so the light bridges the stalls between words, by at most 200 ms and only where it stalls. Off follows the plan exactly.")
+                        LabCaption("Re-times each English Mushaf verse so the light bridges the stalls between words: up to 200 ms where it stalls, and up to the inertia below everywhere, whichever is wider. Exact at every pause. Off follows the plan exactly.")
                         TuningSlider("English inertia (ms)", t.englishInertiaMs, 0f..300f) {
                             InkEngine.tuning = t.copy(englishInertiaMs = it)
                         }

@@ -43,6 +43,7 @@ object ReviewedEnglishAlignment {
         }
         val presentation = record.sourceLinked?.let {
             EnglishWordAlignment.reviewedPresentation(text, record.inkAnchors, record.heads, it, glosses)
+                ?: return null
         }
         return EnglishAlignment(ends, spans(record.heads), phrases = presentation?.first,
             readingText = text, timingWords = presentation?.second.orEmpty(),

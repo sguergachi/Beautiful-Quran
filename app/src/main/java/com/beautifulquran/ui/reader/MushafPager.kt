@@ -330,7 +330,11 @@ internal fun MushafPager(
         val clock = washClock.value?.takeIf { it.followsFirstWash(word, loadedSurahId) } ?: return null
         val alignment = alignmentsNow.value.alignment(word.ayah) ?: return null
         val windows = washWindowsNow.value[loadedSurahId to word.ayah] ?: return null
-        return englishWashThrough(windows, clock.positionMs + aheadMs)
+        // Where the ink is painted: the conductor re-times the verse (up to its
+        // tolerance or inertia, ~200-300 ms), and reading the raw plan here turned
+        // the leaf while the drawn edge was still short of the cut.
+        val at = clock.positionMs + aheadMs
+        return englishWashThrough(windows, windows.conductor?.presentedMs(at) ?: at)
     }
     // The leaf the voice is on, 1-based, or null. A Madinah page may be two
     // leaves, so which of them holds the verse is a question the book answers.

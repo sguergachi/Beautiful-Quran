@@ -109,7 +109,9 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   rides the repeat wash; on the glow themes that wash, and so its glimmer, is
   drawn per printed word on the creep edge like the first pass
   (`englishRepeatReveals`), not one broad reveal across the gloss. Paper keeps
-  its single repeat reveal. Both glimmers carry the Arabic's warmed veil colour
+  its single repeat reveal. A printed word straddling two glosses ("God-fearing"
+  split between owners) is clipped to each (`englishWordsIn`): kept only when
+  wholly inside, it fell out of both and drew no glimmer or tint. Both glimmers carry the Arabic's warmed veil colour
   (`glintVeilColor`, #816); the English layer had none.
   On steady reading each connected word's cover progress also *trails* the edge by
   its ramp width (`englishTrailedWordProgress`, `englishWordTrails`), so the
