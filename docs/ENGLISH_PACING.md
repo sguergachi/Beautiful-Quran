@@ -136,6 +136,55 @@ smoothing is applied to its ink distance — before blank space is mapped back,
 so spaces still take no time. On Hani 64:1 the largest 60 ms speed change went
 from 2.4× to 1.25×.
 
+**Pause checkpoints.** A pause re-syncs the leaf. Literal word finishes cover
+only words with a single literal match, so at most pauses the steady clock
+froze the English wherever it stood, often mid-word or a word ahead of or
+behind the one the reciter stopped on. Every pause of `ENGLISH_PAUSE_MS` or more
+is now a knot of the reading pace (`englishPauseCheckpoints`): at the pause's
+start the English stands at the printed end of the phrases owned by the Arabic
+word the reciter paused on. Checkpoints go in before word finishes.
+
+- **Which word.** A pause at a marked stop (a word carrying a waqf mark, its
+  next word's timed start within the detector's window, 600 ms before to 800 ms
+  after) was paused on the marked word: timings often start the next word a
+  breath before the silence (Alafasy 4:143 times وَمَن 131 ms before his waqf on
+  هَـٰٓؤُلَآءِۚ, over the 120 ms sliver allowance). Otherwise it is the last onset
+  at least 100 ms before the pause, so a pause inside a contiguous timing row
+  (Hani) still finds the word it ends.
+- **Reordered phrases.** These read at one steady rate inside (no literal word
+  can rush them) and used to sit on the steady clock's own time. After a
+  checkpoint they are placed over the time their own Arabic words are heard.
+  On the steady clock, 4:143's "Allah leaves astray" was reached during his
+  4 s held هَـٰٓؤُلَآءِ, four seconds before يُضۡلِلِ, and it blocked the waqf's
+  checkpoint (the English stood at "Allah lea|ves" through the pause). If the
+  voice placement breaks the pace bound, the phrase stays on the steady clock.
+  Before any checkpoint nothing changes. A phrase's rate is the secant between
+  the knots that survive at its ends: an end sharing its ink with an earlier knot
+  (the verse end, a checkpoint) takes that knot's time, and a rate placed for the
+  dropped time bent a terminal residual into an overshoot.
+- **A pause just before a reordered phrase** is a checkpoint: it shares the
+  phrase's start ink (blanks carry none) and takes it. It used to count as
+  already pinned and was silently dropped.
+- **Skipped** where the boundary falls inside or at the end of a reordered
+  phrase, where an earlier timing row still sounds past an unmarked pause (the
+  paused-on word is ambiguous), or where meeting it needs a pace outside 0.2–5×
+  the steady clock.
+- **Repeats are checkpoints too.** The first pass reads only forward speech, so
+  a repeat is a stop: it meets the end of the last word said before the reciter
+  goes back, so the repeat tint never lands on bare paper.
+- **Word finishes after a brisk one.** A word finish is judged only on the
+  intervals its knot bends (out to its neighbours' neighbours), and there it may
+  not leave 0.25–4× or the pace that stretch already had, whichever is looser.
+  Judged on the whole curve, one kept 4–5× checkpoint rejected every word finish
+  in the verse.
+
+Over 166 sampled pauses (every 50th row, runtime tempo, smoothing, lead and
+ease, stop marks): 144 kept (141 before pauses could meet a reordered phrase's start), every kept one landing exactly (the edge stands on
+the word's end, the blank after it sharing that instant); 9 inside reordered
+phrases, 2 on pace, 1 on order, the rest ambiguous. Alafasy 4:143 replayed
+with his detected quiet: the English holds on "…the disbelievers." through the
+waqf, "And whoever" goes with وَمَن, "Allah leaves astray" across يُضۡلِلِ ٱللَّهُ.
+
 On the leaf each printed word also has its own ink field whose liquid eases in
 and out, so butted end to end the fill stalled for most of a letter at every
 space. Where speech runs on, a word's fill now starts half a letter before the
@@ -264,6 +313,101 @@ reciters): the fastest gloss 66 → 39 letters/s, p99 29 → 23. Levelling every
 boundary to 1.6× was tried and rejected: it moved ordinary words off their
 Arabic (gloss-middle to Arabic-middle p90 35 → 180 ms). Targeted, the median
 stays at 10 ms and p90 is 115 ms — the fast glosses themselves.
+
+## 10. The conductor: one verse, re-timed as a whole
+
+What a reader sees standing still is the *drawn light*, not the plan's edge.
+Two things made the English leaf start and stop word by word, and a third is the
+tool that removes what is left.
+
+**Repeats used to drop the steady clock.** A verse in which the reciter goes
+back over words (`source_repeat`) fell back to the legacy occurrence windows,
+which ink a word in a fraction of its period and then stand still: 21% of
+speech time idle on Fares Abbad 4:140, 57 of the 63 fallbacks in a 499-row
+sample. The steady clock now reads only the *forward* speech: a repeated
+stretch (`englishRepeatSpans`) is quiet to the English first pass, which holds
+there while the repeat tint plays, and the clock carries the rest. The phrase
+plan's own repeat splitting is unchanged. Source-overlap partitions still keep
+their occurrence bands (6 of 500 rows).
+
+**Butted word ramps stall at every space.** Each printed word's cover is its own
+smootherstep ramp; one eases to rest just as the next eases in, so the zero-time
+space was a stall (21.3% of the path on 4:139, whose edge never stopped). On the
+glow themes a connected word's progress *trails* the edge by its ramp width
+(`englishTrailedWordProgress`, `englishWordTrails`; three letters, or the whole
+word if shorter): the cover's head is the edge, neighbouring ramps overlap, and
+the light runs through the space (0.6%). A shift of time, never light ahead of
+the edge. A word before a pause, or the last of a verse, has no trail.
+
+The trail is counted in *letters* of the words it reaches (`EnglishTrail`),
+never in blanks. The plan crosses a blank in no time (`EnglishReadingExtent`),
+so the printed edge leaps each space in one frame; a trail measured in
+characters made every still-settling word jump by a space's width there, about
+five frames of motion at once, a tick at each word boundary. In letters the
+leap moves nothing.
+
+**The conductor (`EnglishConductor`, `englishConductedPlan`).** It works in
+letters for the same reason: in printed characters the plan jumps at every
+space, and a path smoothed across a jump has no plan time to present (the
+light held before each space, then leapt). Between each
+pair of stops (the voice's start, the plan's end, every real pause of
+`ENGLISH_PAUSE_MS` or more, each end of a repeated stretch) it draws the
+straightest monotone path that stays within a tube `[plan(t − τ), plan(t + τ)]`
+(`englishTautString`), rounds its corners (σ 60 ms) inside the tube, and turns
+it into a time warp, media → plan time. The tube narrows to nothing as a stop
+nears, so a stop and the plan's ease into and out of it are exact. The tube is
+also *local*: it opens only within τ of a stall in the plan's own drawn light
+(speed under a quarter of its 600 ms mean), closing over 150 ms past that, and
+is zero width everywhere else. So the path *is* the plan wherever the light
+moves: the voice's timing and the tajweed tempo (a held madd, a quick run of
+short letters) are kept exactly, and only dead stops between words are bridged.
+τ is chosen *per phrase*, the smallest of 0/100/150/200 ms under which the phrase's
+drawn light (creep ramps trailing the edge) moves below a quarter of its mean
+speed less than 2% of the time (600 ms windows, not within 300 ms of a stop).
+A phrase that already flows keeps τ = 0 and is untouched. No word is ever moved
+more than its phrase's τ, by construction (the Gaussian blur this replaced
+moved one word 530 ms).
+
+Every layer reads the conducted time: the glow cover and glimmer, and Paper's
+liquid ink together with its freshness and drying clocks, so the themes share
+one orchestration. It is built once per plan on `Dispatchers.Default`; until
+it arrives the plan is read as is (they agree near the voice's start). A
+per-verse analysis inside the draw pass froze the reader once (about 1.1 s
+frames); do not move it back.
+
+**Inertia.** Then, within `ENGLISH_CONDUCTOR_INERTIA_MS` (150 ms; Ink Lab →
+Tajweed → **English inertia**) of the plan everywhere, narrowing to the plan at
+each stop, the path becomes a damped spline (`englishInertia`: least squares
+plus λ·Σ(second difference)², λ = length⁴). Where it would leave the bound its
+weight there is raised and it is solved again, so it stiffens only where it
+must and has no kink at the bound (hard clamping left one). Measured in letters
+with the runtime tempo, the plan's pace is already smooth (`EnglishSmoothTrack`
+blends it over seconds), so inertia is a light touch: roughness at 60 ms
+sampling falls 12% (median; 19% at p10), the light moves a median 4 ms from the
+plan (35 ms at most, per verse median), and no hold-then-leap frames remain.
+
+Ink Lab → Tajweed → **English conductor** turns it off (the plan is read as
+is); it is part of the plan's remember key, so toggling rebuilds at once.
+
+Everything that asks where the edge is reads the conducted time, not only the
+paint: the carried-leaf follow (`timedThrough` in `MushafPager`) turned the
+leaf off the raw plan, up to max(τ, inertia) ahead of the drawn ink. A plan
+rebuilt mid-verse (a pause pinned from the audio) keeps the verse's previous
+conducted plan until its own arrives (`englishPresentedPlans`); falling back to
+the raw plan stepped the edge back and forward again.
+
+With the runtime tajweed tempo (0.6, the default) the plan itself rarely
+stalls: over 493 sampled rows the conductor re-times 15 verses (none for Fares
+Abbad, 4:140 included) and leaves the rest exactly on the plan, median shift
+0 ms. The figures below are from the earlier global tube with tempo off.
+
+Over 500 sampled rows (QF cache plus the bundled reciters, tempo off): 494
+steady, 6 overlap fallbacks. Drawn-light idle 0.4% as planned, 0.3% conducted;
+478 verses keep τ = 0 everywhere; 10 still exceed 2% (short single-phrase
+verses, worst 36:4 at 5.7% with τ capped at 300 ms). Conducting a verse takes a
+median 0.2 ms (max 18 ms) on a desktop JIT. 4:140 is now steady with 0.01%
+idle and needs no re-timing. Measured offline with the production plan code;
+not an acoustic or readability score.
 
 ## Fences
 

@@ -364,4 +364,38 @@ class EnglishWordAlignmentTest {
         assertNull(held("them"))
         assertNull(held("habitually"))
     }
+
+    /** The Arabic owner of the printed word starting at [word] (first occurrence). */
+    private fun ownerOf(alignment: EnglishAlignment, text: String, word: String): Int {
+        val at = (text.indexOf(word) + .5f) / text.length
+        return alignment.spans.first { at >= it.from && at < it.to }.position
+    }
+
+    @Test
+    fun `a clause opening so belongs to the fa word, not the word before it`() {
+        // Alafasy 4:140: "so" sat with bi-ha, so the English passed it before fa, and a repeat of fa skipped it.
+        val text = "they are denied [by them] and ridiculed; so do not sit with them until they enter into another conversation."
+        val glosses = listOf("being rejected", "[it]", "and ridiculed", "at [it]", "then do not", "sit", "with them",
+            "until", "they engage", "in", "a conversation", "other than that")
+        val arabic = listOf("يُكۡفَرُ", "بِهَا", "وَيُسۡتَهۡزَأُ", "بِهَا", "فَلَا", "تَقۡعُدُواْ", "مَعَهُمۡ", "حَتَّىٰ",
+            "يَخُوضُواْ", "فِي", "حَدِيثٍ", "غَيۡرِهِۦٓ")
+        val alignment = EnglishWordAlignment.align(text, glosses, arabic = arabic)!!
+        assertEquals(5, ownerOf(alignment, text, "so do"))
+        // Its own gloss keeps a word ("Thus" is kadhalika's), and "does so" ends a clause rather than opening one.
+        val thus = "Thus. And We caused to inherit it"
+        val kept = EnglishWordAlignment.align(thus, listOf("Thus", "And We caused to inherit it"),
+            arabic = listOf("كَذَٰلِكَۖ", "وَأَوۡرَثۡنَٰهَا"))!!
+        assertEquals(1, ownerOf(kept, thus, "Thus"))
+    }
+
+    @Test
+    fun `interpolation does not carry a clause's end across its comma to the next word`() {
+        // Alafasy 4:141: "success," went to qalu ("they say"), so his repeat of qalu washed "success".
+        val text = "But if the disbelievers have a success, they say [to them], “Did we not gain the advantage over you"
+        val glosses = listOf("But if", "(there) was", "for the disbelievers", "a chance", "they said", "Did not",
+            "we have advantage", "over you")
+        val alignment = EnglishWordAlignment.align(text, glosses)!!
+        assertEquals(4, ownerOf(alignment, text, "success"))
+        assertEquals(5, ownerOf(alignment, text, "they say"))
+    }
 }

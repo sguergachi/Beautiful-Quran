@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import androidx.compose.runtime.produceState
 import com.beautifulquran.ui.theme.paperink.PaperInk
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -632,10 +633,10 @@ internal fun rememberEnglishWashWindows(
     val reciter by remember { derivedStateOf { clock.value?.reciterId } }
     val tuning = InkEngine.tuning
     val tempoKey = listOf(tuning.englishTajweedTempo.takeIf { tuning.tajweedPacing }, tuning.englishSmoothMs,
-        tuning.englishLeadMs, tuning.englishEaseMs,
+        tuning.englishLeadMs, tuning.englishEaseMs, tuning.englishConductor, tuning.englishInertiaMs,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
         tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep)
-    return remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
+    val plans = remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
         verse?.takeIf { it.first == content.surah.id }?.let { key ->
             val alignment = alignments.alignment(key.second)
             val words = content.ayahs.firstOrNull { it.number == key.second }?.words.orEmpty()
@@ -648,11 +649,48 @@ internal fun rememberEnglishWashWindows(
                         words.getOrNull(index - 1)?.arabic)
                 }
             }
-            mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence, tempo,
-                tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs) }
+            val stopWords = words.filter { EnglishPauses.marksStop(it.arabic) }.map { it.position }.toSet()
+            mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence,
+                tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs, stopWords) }
                 ?: EnglishWashPlan(emptyList(), englishWashWindows(positions, segments))))
         }.orEmpty()
     }
+    // The conductor re-times the whole verse once per plan, off the main thread
+    // (never in a frame: a per-verse analysis in the draw pass froze the reader).
+    // Until it arrives the plan is read as is; near the voice's start the two agree.
+    // A plan rebuilt mid-verse keeps its previous conducted plan meanwhile
+    // ([englishPresentedPlans]).
+    val conduct = tuning.englishConductor
+    val inertiaMs = tuning.englishInertiaMs
+    val voiceStartNow = voiceStart
+    val silenceNow = silence
+    val segmentsNow = segments
+    val conducted by produceState<Pair<Map<Pair<Int, Int>, EnglishWashPlan>, Map<Pair<Int, Int>, EnglishWashPlan>>?>(
+        null, plans,
+    ) {
+        if (!conduct) { value = plans to plans; return@produceState }
+        val text = plans.keys.associateWith { alignments.alignment(it.second)?.readingText }
+        value = plans to withContext(Dispatchers.Default) {
+            plans.mapValues { (key, plan) -> englishConductedPlan(plan, voiceStartNow, silenceNow, segmentsNow, text[key], inertiaMs) }
+        }
+    }
+    return englishPresentedPlans(plans, conducted)
+}
+
+/**
+ * The plans to draw while [conducted] (built from some earlier plans) may be stale.
+ * A plan rebuilt mid-verse (a pause pinned from the audio, refined timings) keeps
+ * that verse's previous conducted plan until its own arrives: the raw plan sits up
+ * to max(tolerance, inertia) ms from the conducted one, so falling back to it
+ * stepped the edge back and then forward again. A verse with none yet reads raw.
+ */
+internal fun <K> englishPresentedPlans(
+    plans: Map<K, EnglishWashPlan>,
+    conducted: Pair<Map<K, EnglishWashPlan>, Map<K, EnglishWashPlan>>?,
+): Map<K, EnglishWashPlan> = when {
+    conducted == null -> plans
+    conducted.first === plans -> conducted.second
+    else -> plans.mapValues { (key, plan) -> conducted.second[key] ?: plan }
 }
 
 /** Projects the continuous wash or semantic ownership through asides and page cuts. */
@@ -1532,6 +1570,23 @@ private fun EnglishProseBlock(
             }
         }.toMap()
     }
+    // On the glow themes every plan's cover trails the edge into the next word of
+    // connected speech, so the light runs on across the space (see
+    // englishTrailedWordProgress); a pause keeps each word's own finish.
+    val wordTrails = remember(block, washWindows, printedWords) {
+        block.verses.flatMap { verse ->
+            val plan = washWindows[verse.surahId to verse.ayah]
+            if (plan == null) return@flatMap emptyList()
+            fun exposure(range: IntRange) = englishWordExposure(plan,
+                verse.verseFractionAt(range.first - verse.range.first),
+                verse.verseFractionAt(range.last + 1 - verse.range.first))
+            englishWordTrails(printedWords[verse.range].orEmpty()) { previous, next ->
+                val before = exposure(previous)
+                val after = exposure(next)
+                before != null && after != null && after.startMs - before.endMs < ENGLISH_PAUSE_MS
+            }.toList()
+        }.toMap()
+    }
     Text(
         text = set,
         style = style,
@@ -1564,9 +1619,11 @@ private fun EnglishProseBlock(
                                 clock = clock.value,
                                 windows = washWindows[verse.surahId to verse.ayah]?.windows.orEmpty(),
                                 steadyReading = washWindows[verse.surahId to verse.ayah]?.readingFlow != null,
+                                conductor = washWindows[verse.surahId to verse.ayah]?.conductor,
                                 presentationSpans = presentationSpans[verse.range],
                                 wordFinishes = wordFinishes,
                                 wordLeads = wordLeads,
+                                wordTrails = wordTrails,
                                 paperDeposits = paperDeposits,
                                 paperDeparture = paperDeparture,
                                 printedWords = printedWords[verse.range].orEmpty(),
@@ -1657,9 +1714,12 @@ private fun englishVerseBlooms(
     clock: EnglishWashClock?,
     windows: Map<Int, EnglishWashWindow>,
     steadyReading: Boolean,
+    /** The verse re-timed as a whole ([englishConductedPlan]); every layer reads its plan time. */
+    conductor: EnglishConductor?,
     presentationSpans: List<EnglishInkSpan>?,
     wordFinishes: Map<Int, Long>,
     wordLeads: Map<Int, EnglishWordLead>,
+    wordTrails: Map<Int, EnglishTrail>,
     paperDeposits: MutableMap<Int, PaperInkDeposit>,
     paperDeparture: EnglishPaperDeparture,
     printedWords: List<IntRange>,
@@ -1684,7 +1744,10 @@ private fun englishVerseBlooms(
     val washSpans = presentationSpans ?: verse.washSpans ?: spans
     val performing = word?.takeIf { motions.any { motion -> motion.isActive } }
     val sample = performing?.let { active -> clock?.takeIf { it.matches(active, verse.surahId) } }
+    // The conductor re-times the verse as a whole: the glow cover, the glimmer and
+    // Paper's liquid ink (with its drying clocks) all read the same plan time.
     val positionMs = performing?.let { englishWashPositionMs(it, sample, verse.surahId) }
+        ?.let { conductor?.presentedMs(it) ?: it }
     fun progress(span: EnglishInkSpan, motion: InkMotion): Float =
         if (positionMs != null && windows[span.position] != null) {
             englishWashFragmentProgress(span, windows.getValue(span.position).progress(positionMs), verse.washProgress)
@@ -1695,6 +1758,10 @@ private fun englishVerseBlooms(
             } ?: motion.plainSweepProgress.coerceIn(0f, 1f)
             else -> 1f
         }
+    // The glow themes draw one continuous ramp for every plan: a creep-wide feather
+    // trailing the edge. Only Paper's liquid ink keeps its own per-word material.
+    val glow = palette.paperInk == null
+    val glowTrails = if (glow) wordTrails else emptyMap()
     var washEdge = verse.range.first.toFloat()
     if (motions.isEmpty()) {
         // No clock of its own: a leaf the voice is not on, waiting or settled.
@@ -1721,10 +1788,10 @@ private fun englishVerseBlooms(
                     revealedAlpha = resting + (1f - resting) * paperDeparture.opacity(range.first),
                 )
             } else englishWordWashCover(
-                range, englishPaperInkWordProgress(washEdge, range.first, range.last + 1),
+                range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first]),
                 paper, resting, waiting,
                 if (performing != null) washEntry.recitedCover(range, cover) else cover,
-                letterFeather = steadyReading,
+                letterFeather = steadyReading || glow,
             )
             val previous = blooms.lastOrNull() as? ShapedWordBloom.UpcomingDim
             if (bloom is ShapedWordBloom.UpcomingDim && previous != null &&
@@ -1745,9 +1812,11 @@ private fun englishVerseBlooms(
     }
     if (motions.isNotEmpty()) {
         blooms.addEnglishInkLayerBlooms(washSpans, motions, palette, glintInk, repeatLayers = false, washEdge,
-            performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) })
+            performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
+            printedWords = printedWords, steadyReading = steadyReading || glow, trails = glowTrails)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
-            departures = paperDeposits.takeIf { palette.paperInk != null })
+            departures = paperDeposits.takeIf { palette.paperInk != null },
+            printedWords = printedWords, steadyReading = glow)
     }
     return blooms
 }
@@ -1872,6 +1941,9 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     washEdge: Float,
     departures: MutableMap<Int, PaperInkDeposit>? = null,
     performingMotion: InkMotion? = null,
+    printedWords: List<IntRange> = emptyList(),
+    steadyReading: Boolean = false,
+    trails: Map<Int, EnglishTrail> = emptyMap(),
 ) {
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
@@ -1896,46 +1968,63 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         val span = owned.range
         if (laid <= 0f) return@forEach
         val repeatProgress = old?.progress ?: motion.repeatProgress
+        // On the glow themes a repeat is drawn as the first pass is: per printed
+        // word, on the creep edge (englishRepeatReveals).
+        val repeatReveals = if (repeatLayers) {
+            englishRepeatReveals(span, printedWords, minOf(repeatProgress, laid), steadyReading, motion.repeatFeather)
+        } else emptyList()
         if (repeating) {
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = span,
-                    progress = minOf(repeatProgress, laid),
-                    color = palette.repeatInkColor,
-                    restingAlpha = 0f,
-                    layerAlpha = repeatAlpha,
-                    feather = motion.repeatFeather,
-                    colorAlpha = InkEngine.tuning.repeatInkAlpha,
-                ),
-            )
+            for (reveal in repeatReveals) {
+                add(
+                    ShapedWordBloom.ColorReveal(
+                        range = reveal.range,
+                        progress = reveal.progress,
+                        color = palette.repeatInkColor,
+                        restingAlpha = 0f,
+                        layerAlpha = repeatAlpha,
+                        feather = reveal.feather,
+                        colorAlpha = InkEngine.tuning.repeatInkAlpha,
+                    ),
+                )
+            }
         }
         if (glinting) {
             val onRepeat = motion.glintIsRepeat
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = span,
-                    progress = minOf(laid, if (onRepeat) {
-                        repeatProgress
-                    } else {
-                        laid
-                    }),
-                    color = motion.glintColor(if (onRepeat) palette.repeatInkColor else glintInk),
-                    restingAlpha = 0f,
-                    layerAlpha = motion.glintLayerAlpha,
-                    feather = if (onRepeat) motion.repeatFeather else null,
-                    colorAlpha = motion.glintTintColorAlpha(
-                        if (onRepeat) {
-                            InkEngine.tuning.repeatInkAlpha
-                        } else {
-                            InkEngine.tuning.glintTintAlpha
-                        },
+            // A repeat's glimmer rides the repeat wash. The first-pass glimmer
+            // rides the *wash cover*: the same printed word, the same progress
+            // and the same edge width, so the light arrives with the ink that
+            // lifts the paper rather than after it. One reveal over the whole
+            // gloss, on the engine's wide default feather, was still dim at the
+            // front of a word the cover had already inked.
+            val reveals = if (onRepeat) repeatReveals
+                else englishGlowReveals(span, printedWords, washEdge, steadyReading, trails)
+            val light = if (onRepeat) palette.repeatInkColor else glintInk
+            for (reveal in reveals) {
+                add(
+                    ShapedWordBloom.ColorReveal(
+                        range = reveal.range,
+                        progress = reveal.progress,
+                        color = motion.glintColor(light),
+                        restingAlpha = 0f,
+                        layerAlpha = motion.glintLayerAlpha,
+                        feather = reveal.feather,
+                        colorAlpha = motion.glintTintColorAlpha(
+                            if (onRepeat) {
+                                InkEngine.tuning.repeatInkAlpha
+                            } else {
+                                InkEngine.tuning.glintTintAlpha
+                            },
+                        ),
+                        glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
+                        glowRadius = InkEngine.tuning.glintGlowRadius,
+                        bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
+                        veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
+                        // The same warmed veil as the Arabic glimmer (#816); the English
+                        // layer had none, so its outer light was the flat glimmer colour.
+                        veilColor = motion.glintVeilColor(light),
                     ),
-                    glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
-                    glowRadius = InkEngine.tuning.glintGlowRadius,
-                    bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
-                    veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
-                ),
-            )
+                )
+            }
         }
     }
 }

@@ -889,8 +889,10 @@ must never re-anchor or clip the default runtime projection.
 
 Word-card English (`phrases == null`) retains its actual linear legacy windows,
 including the pause before the next owner. Ambiguous source partitions retain
-the complete legacy occurrence bands (`sourceOverlapFallbacks`); verses with
-backward/same-word source repeats keep their reviewed occurrence policy too.
+the complete legacy occurrence bands (`sourceOverlapFallbacks`). Verses with
+backward/same-word source repeats read the steady clock over their forward
+speech only; a repeated stretch is quiet to the first pass, which holds there
+(ENGLISH_PACING.md §10).
 Zero audible time or unusable source windows have explicit reading-flow fallback
 reasons. The 24:1 repeat and 24:2 terminal-tail/carried-cut guards remain.
 
@@ -899,8 +901,9 @@ audio ayah and reciter to `EnglishWashClock`; other voices use known timing gaps
 This is limited pause evidence, not a claim that timing segments detect every
 acoustic stop. See the [steady-reading report](quality-reviews/ENGLISH_READING_FLOW_2026-10-25.md).
 
-The published steady-reading path also gives its fallback cover a feather one
-mean printed character wide instead of the generic whole-word feather. Its
+The published steady-reading path also gives its fallback cover a feather three
+printed letters wide (`englishCreepFeather`; one letter read as a side wipe on
+the glow themes) instead of the generic whole-word feather. Its
 zero-progress unread floor and word-local soft entry remain. The Paper shader's
 lead-entry field is unchanged; matching edge width does not make their material
 kinetics identical. Cards, Scroll and occurrence fallback verses keep their

@@ -2,6 +2,9 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.EnglishAlignment
+import com.beautifulquran.domain.EnglishPhrase
+import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.EnglishWordAlignment
 import org.junit.Assert.*
 import org.junit.Test
@@ -183,5 +186,25 @@ class EnglishReadingPaceTest {
                 previous = edge
             }
         }
+    }
+
+    @Test
+    fun `a placed terminal residual reads at one steady rate to the verse end`() {
+        // Words 1-2, a pause, then the residual 3-4 (one reordered phrase ending the English)
+        // heard 2500-3200, and the trailing Arabic word 5 has no English of its own.
+        val spans = listOf(EnglishWordSpan(0f, .25f, 1), EnglishWordSpan(.25f, .5f, 2), EnglishWordSpan(.5f, 1f, 3))
+        val alignment = EnglishAlignment(FloatArray(5), spans, listOf(EnglishPhrase(0f, .25f, 1),
+            EnglishPhrase(.25f, .5f, 2), EnglishPhrase(.5f, 1f, 3, lastPosition = 4)))
+        val source = listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2500, 3000),
+            Segment(4, 3000, 3200), Segment(5, 3200, 3600))
+        val plan = englishPresentationPlan(alignment, source)
+        // The pause on word 2 is a checkpoint even though the residual starts on that ink.
+        assertEquals(listOf(2000L to .5f), plan.readingFlow!!.pace!!.checkpoints)
+        for (at in listOf(2000L, 2300L, 2500L)) assertEquals(.5f, englishWashThrough(plan, at)!!, .0001f)
+        // Its end knot shares ink 1 with the verse end and gives way to it; the rate placed for
+        // 3200 used to bend the reading to 3600 into an overshoot. One steady rate instead.
+        val steps = (2600L..3500L step 100).map { englishWashThrough(plan, it + 100)!! - englishWashThrough(plan, it)!! }
+        for (step in steps) assertEquals(steps.first(), step, .0005f)
+        assertEquals(1f, englishWashThrough(plan, 3600)!!, 0f)
     }
 }

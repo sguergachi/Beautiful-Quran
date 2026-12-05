@@ -1,0 +1,17 @@
+{
+  "verses": 6236,
+  "arabic_slots": 77429,
+  "printed_tokens": 158066,
+  "manifest_sha256": "09adc4c92bc7c6cfa20e495df9d04ab6aae74a23122f2a1c9a8f76f0024de230",
+  "approved_verses": 2526,
+  "approved_tokens": 76178,
+  "fallback_verses": 3710,
+  "statuses": {
+    "model_reviewed": 76178,
+    "unresolved": 81888
+  },
+  "approval_policy": "ai_reviewed",
+  "ai_reviewed_verses": 2526,
+  "semantic_accuracy_established": false,
+  "artifact_sha256": "6435e3e4496aadf3c56bd31620dae2b7f91e7f5b02a4ed950896d2b06d686c3c"
+}

@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.ui.graphics.Color
+import com.beautifulquran.ui.theme.InkWashFeather
 import com.beautifulquran.ui.theme.ShapedWordBloom
 
 /** The shader doubles this dial value: English leads by exactly one letter slot. */
@@ -82,7 +83,7 @@ internal fun englishWordWashCover(
 ): ShapedWordBloom? = when {
     progress <= 0f -> ShapedWordBloom.UpcomingDim(range, paper, waitingCover)
     progress < 1f -> ShapedWordBloom.InkReveal(range, progress, paper, restingAlpha,
-        feather = if (letterFeather) 1f / range.count().coerceAtLeast(1) else null)
+        feather = if (letterFeather) englishCreepFeather(range.count()) else null)
     recitedCover > 0f -> ShapedWordBloom.UpcomingDim(range, paper, recitedCover)
     else -> null
 }
@@ -121,4 +122,71 @@ internal class EnglishWashEntry {
 
     fun recitedCover(range: IntRange, cover: Float): Float =
         if (range.last + 1 <= entryEdge) cover else 0f
+}
+
+/**
+ * The repeat wash and its glimmer for one gloss, split into printed words as the
+ * first pass is ([englishGlowReveals]): the repeat's edge at [progress] of the
+ * gloss, each word on its own share of it with the creep edge when [creep]. One
+ * reveal over the whole gloss on the wide repeat feather read as a broad orange
+ * blob crossing the gloss, unlike the first pass's soft creeping light. Without
+ * [creep], or with no printed words, it stays one reveal on [repeatFeather].
+ */
+internal fun englishRepeatReveals(
+    span: IntRange,
+    printedWords: List<IntRange>,
+    progress: Float,
+    creep: Boolean,
+    repeatFeather: Float?,
+): List<EnglishGlowReveal> {
+    val words = if (creep) englishWordsIn(span, printedWords) else emptyList()
+    if (words.isEmpty()) return listOf(EnglishGlowReveal(span, progress, repeatFeather))
+    val edge = span.first + (span.last + 1 - span.first) * progress
+    return words.mapNotNull { (_, piece) ->
+        val p = englishTrailedWordProgress(edge, piece, null)
+        if (p <= 0f) null else EnglishGlowReveal(piece, p, englishCreepFeather(piece.count()))
+    }
+}
+
+/**
+ * Each printed word touching [span], with the piece of it inside the span. A
+ * joined run ("God-fearing") can straddle two owners' spans; kept only when wholly
+ * inside, it fell out of both and got no glimmer or repeat tint at all. Clipped,
+ * each owner draws its own part, and no letter is drawn by two.
+ */
+internal fun englishWordsIn(span: IntRange, printedWords: List<IntRange>): List<Pair<IntRange, IntRange>> =
+    printedWords.mapNotNull { word ->
+        if (word.last < span.first || word.first > span.last) null
+        else word to maxOf(word.first, span.first)..minOf(word.last, span.last)
+    }
+
+/** One reveal of the first-pass glimmer: a printed word (or a whole span, with no words to split). */
+internal data class EnglishGlowReveal(val range: IntRange, val progress: Float, val feather: Float?)
+
+/**
+ * The first-pass glimmer for one gloss, split into the printed words the wash
+ * cover draws, each on that word's own progress and the cover's own feather
+ * ([englishCreepFeather] on steady reading, the engine default otherwise). Sharing
+ * both is what keeps the light on the edge of the ink; the glimmer used to take a
+ * single reveal over the whole gloss on the wide default feather, which is still
+ * dim at the front of a word the cover has already inked. Words the edge has not
+ * reached draw nothing, and a gloss with no printed words keeps one span reveal.
+ */
+internal fun englishGlowReveals(
+    span: IntRange,
+    printedWords: List<IntRange>,
+    washEdge: Float,
+    steadyReading: Boolean,
+    trails: Map<Int, EnglishTrail> = emptyMap(),
+): List<EnglishGlowReveal> {
+    val words = englishWordsIn(span, printedWords)
+    if (words.isEmpty()) {
+        return listOf(EnglishGlowReveal(span, englishInkLayerProgress(span, washEdge), null))
+    }
+    return words.mapNotNull { (word, piece) ->
+        // A whole word rides the cover's own trailed ramp; a clipped piece ramps on its own letters.
+        val progress = englishTrailedWordProgress(washEdge, piece, trails[word.first].takeIf { piece == word })
+        if (progress <= 0f) null
+        else EnglishGlowReveal(piece, progress, if (steadyReading) englishCreepFeather(piece.count()) else null)
+    }
 }

@@ -65,7 +65,9 @@ class EnglishReadingFlowTest {
                 AudibleSilence(1800, 3000)))
         val clock = plan.readingFlow!!.clock
         assertEquals(listOf(300L..500L, 1000L..1800L), clock.spoken)
-        assertEquals(.2f, englishWashThrough(plan, 900)!!, .000001f)
+        // 200 of 1000 audible ms in, but the quiet after word 1 is a checkpoint: its English end.
+        assertEquals(listOf(500L to 1f / 3), plan.readingFlow.pace!!.checkpoints)
+        assertEquals(1f / 3, englishWashThrough(plan, 900)!!, .000001f)
         assertEquals(1f, englishWashThrough(plan, 1900)!!, 0f)
     }
 
@@ -86,13 +88,76 @@ class EnglishReadingFlowTest {
     }
 
     @Test
-    fun `repeat and source overlap fallbacks retain their original clocks`() {
+    fun `a repeat reads only the forward speech and holds while it is re-said`() {
         val repeat = aligned(1, 2, 3)
+        // 1, 2, then 1 and 2 again, then 3: the English first pass holds through the repeat.
         val timings = listOf(1, 2, 1, 2, 3).mapIndexed { i, owner -> Segment(owner, i * 1000L, (i + 1) * 1000L) }
-        val anchor = englishPhrasePlan(repeat, timings)
         val plan = englishPresentationPlan(repeat, timings)
-        assertEquals(anchor.windows, plan.windows)
-        assertEquals("source_repeat", plan.readingFlowFallback)
+        assertNotNull("a repeat no longer drops the steady clock", plan.readingFlow)
+        assertNull(plan.readingFlowFallback)
+        val reached = englishWashThrough(plan, 2000)!!
+        assertEquals("the first pass reaches owner 2's English before the repeat", 2f / 3, reached, .02f)
+        for (at in listOf(2200L, 3000L, 3800L)) assertEquals(reached, englishWashThrough(plan, at)!!, .0001f)
+        assertTrue(englishWashThrough(plan, 4500)!! > reached)
+        assertEquals(1f, englishWashThrough(plan, 5000)!!, 0f)
+        assertEquals(listOf(2000L..4000L), englishRepeatSpans(timings))
+        // The repeat is where forward speech stops, so it is a checkpoint: the first pass has
+        // owner 2 fully inked before the repeat tints it (the tint never lands on bare paper).
+        assertEquals(listOf(2000L to 2f / 3), plan.readingFlow!!.pace!!.checkpoints)
+    }
+
+    @Test
+    fun `a pause is a checkpoint where the English meets the word the reciter stopped on`() {
+        // Word 2 is said at length, then a pause: the steady clock alone would stand at
+        // 80% of the reading (2000 of 2500 audible ms), past word 2's English end at 2/3.
+        val timings = listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2500, 3000))
+        val plan = englishPresentationPlan(aligned(1, 2, 3), timings)
+        assertEquals(listOf(2000L to 2f / 3), plan.readingFlow!!.pace!!.checkpoints)
+        for (at in listOf(2000L, 2200L, 2500L)) assertEquals(2f / 3, englishWashThrough(plan, at)!!, .0001f)
+        assertTrue(englishWashThrough(plan, 1000)!! < 2f / 3)
+        assertTrue(englishWashThrough(plan, 2600)!! > 2f / 3)
+        assertEquals(1f, englishWashThrough(plan, 3000)!!, 0f)
+        // A pause inside a contiguous row finds the word it ends, not the next onset.
+        assertEquals(listOf(1900L to 2f / 3), englishPauseCheckpoints(aligned(1, 2, 3).presentationSpans,
+            listOf(Segment(1, 0, 400), Segment(2, 400, 2500), Segment(3, 2500, 3000)), listOf(0L..1900L, 2400L..3000L)))
+    }
+
+    @Test
+    fun `a brisk checkpoint does not veto the word finishes after it`() {
+        // Words 1-2 are said in 330 ms before a pause, so meeting word 2's end takes a
+        // 4.4x catch-up: kept (checkpoints allow fivefold). Word 4's finish bends only the
+        // reading after it, and judged on the whole curve that fourfold catch-up rejected it.
+        val words = (0 until 5).map { EnglishWordSpan(it / 5f, (it + 1) / 5f, it + 1) }
+        val alignment = EnglishAlignment(FloatArray(5), words, words.map { EnglishPhrase(it.from, it.to, it.position) },
+            timingWords = listOf(words[3]))
+        val timings = listOf(Segment(1, 0, 165), Segment(2, 165, 330), Segment(3, 1000, 1890),
+            Segment(4, 1890, 2780), Segment(5, 2780, 3670))
+        val pace = englishPresentationPlan(alignment, timings).readingFlow!!.pace!!
+        assertEquals(listOf(330L to .4f), pace.checkpoints)
+        assertTrue(pace.velocityBounds.second > 4.0)
+        assertEquals(listOf(4), pace.finishes.map { it.word.position })
+    }
+
+    @Test
+    fun `a pause at a marked stop checkpoints the marked word even when the next is timed early`() {
+        // Alafasy 4:143: the timings start the word after his waqf 131 ms before the silence.
+        val timings = listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2000, 3500))
+        val silence = listOf(AudibleSilence(2130, 2500))
+        val heard = listOf(0L..2130L, 2500L..3500L)
+        val phrases = aligned(1, 2, 3).presentationSpans
+        assertEquals("unmarked, the early onset reads as the word paused on (none here: it ends the verse)",
+            emptyList<Pair<Long, Float>>(), englishPauseCheckpoints(phrases, timings, heard))
+        assertEquals(listOf(2130L to 2f / 3), englishPauseCheckpoints(phrases, timings, heard, setOf(2)))
+        val plan = englishPresentationPlan(aligned(1, 2, 3), timings, silence = silence, stopWords = setOf(2))
+        for (at in listOf(2130L, 2300L, 2500L)) assertEquals(2f / 3, englishWashThrough(plan, at)!!, .0001f)
+        // A marked word far from the pause does not claim it.
+        assertEquals(emptyList<Pair<Long, Float>>(), englishPauseCheckpoints(phrases,
+            listOf(Segment(1, 0, 400), Segment(2, 400, 2000), Segment(3, 2000, 5000)),
+            listOf(0L..4000L, 4400L..5000L), setOf(1)))
+    }
+
+    @Test
+    fun `source overlap fallbacks retain their original clocks`() {
         val overlap = aligned(1, 2, 3).copy(phrases = listOf(EnglishPhrase(0f, .6f, 1, 2), EnglishPhrase(.6f, 1f, 2)))
         val forward = listOf(Segment(1, 0, 400), Segment(2, 400, 800), Segment(3, 800, 1200))
         assertEquals(englishPhrasePlan(overlap, forward).windows, englishPresentationPlan(overlap, forward).windows)
@@ -118,7 +183,10 @@ class EnglishReadingFlowTest {
         val segments = starts.zipWithNext().mapIndexed { i, (start, end) -> Segment(i + 1, start.toLong(), end.toLong()) }
         val plan = englishPresentationPlan(alignment, segments, 1020, listOf(AudibleSilence(9442, 9813)))
         val held = englishWashThrough(plan, 9442)!!
-        assertEquals(listOf(10, 12), plan.readingFlow!!.pace!!.finishes.map { it.word.position })
+        // The pause is a checkpoint: word 12's English end is pinned to the pause's start
+        // (it was a literal finish at the same place); word 10 keeps its literal finish.
+        assertEquals(listOf(10), plan.readingFlow!!.pace!!.finishes.map { it.word.position })
+        assertEquals(9442L, plan.readingFlow.pace!!.checkpoints.single().first)
         for (at in 9442L..9813L step 17) assertEquals(held, englishWashThrough(plan, at)!!, .000001f)
         assertEquals(held, englishWashThrough(plan, 9813)!!, .000001f)
         assertTrue(englishWashThrough(plan, 9814)!! > held)

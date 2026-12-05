@@ -280,6 +280,7 @@ internal fun MushafPager(
      */
     english: Boolean = false,
     wordByWord: Boolean = false,
+    useAiReviewedAlignment: Boolean = false,
     verseNumberScript: VerseNumberScript = VerseNumberScript.ARABIC,
     pageNumberScript: PageNumberScript = PageNumberScript.BOTH,
     /** The English leaf's well and measure, once it has laid out. */
@@ -315,7 +316,9 @@ internal fun MushafPager(
     // ask and kept. The English leaf's wash, the leaf a carried verse's voice
     // is on, and the lead onto the book's own cut all read the same map — if
     // they disagreed, the page would turn away from ink still running.
-    val alignments = remember(content, wordByWord) { EnglishVerseAlignments(content, wordByWord) }
+    val alignments = remember(content, wordByWord, useAiReviewedAlignment) {
+        EnglishVerseAlignments(content, wordByWord, useAiReviewedAlignment)
+    }
     val alignmentsNow = rememberUpdatedState(alignments)
     val heldPageNow = rememberUpdatedState(heldPage)
     val lastVoiceWord = remember(loadedSurahId) { mutableStateOf<ActiveWord?>(null) }
@@ -327,7 +330,11 @@ internal fun MushafPager(
         val clock = washClock.value?.takeIf { it.followsFirstWash(word, loadedSurahId) } ?: return null
         val alignment = alignmentsNow.value.alignment(word.ayah) ?: return null
         val windows = washWindowsNow.value[loadedSurahId to word.ayah] ?: return null
-        return englishWashThrough(windows, clock.positionMs + aheadMs)
+        // Where the ink is painted: the conductor re-times the verse (up to its
+        // tolerance or inertia, ~200-300 ms), and reading the raw plan here turned
+        // the leaf while the drawn edge was still short of the cut.
+        val at = clock.positionMs + aheadMs
+        return englishWashThrough(windows, windows.conductor?.presentedMs(at) ?: at)
     }
     // The leaf the voice is on, 1-based, or null. A Madinah page may be two
     // leaves, so which of them holds the verse is a question the book answers.

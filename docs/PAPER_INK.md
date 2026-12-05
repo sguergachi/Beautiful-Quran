@@ -91,12 +91,39 @@ The basmalah sites (drawable and QCF glyph) keep their wash for now.
   applies to the prefix present on entry, so newly washed words do not flash
   back under the verse cover while it is still lifting.
   Published Translation Mushaf with an active steady-reading plan gives the
-  fallback cover a feather of `1 / printedWordLength`, approximately one mean
-  character advance at its zero cover padding. This shortens the broad
-  whole-word entrance/settling breath while retaining the zero-progress unread
-  floor. It changes fallback edge width, not the shader's per-letter lead-entry
-  or arrival field. Glyph widths and punctuation still vary. Cards, Scroll and
-  source-overlap/repeat fallback verses retain the default cover feather.
+  fallback cover (the glow themes, Royal Green and Nightfall) a feather of
+  three printed letters (`englishCreepFeather`, capped at the generic feather
+  for words shorter than that). The first steady-reading width, one letter,
+  removed the broad whole-word breath but read as a hard side wipe: a narrow
+  front crossing each word. Three letters keeps letters arriving one behind
+  another, a fading creep with a visible faded leading edge, and the zero-progress
+  unread floor is unchanged. It changes fallback edge width, not the shader's
+  per-letter lead-entry or arrival field. Glyph widths and punctuation still
+  vary. Cards and Scroll retain the default cover feather; the glow themes use
+  the creep feather and trailing ramp on every plan, fallback verses included.
+  The first-pass fresh-ink glimmer on the glow themes rides that same cover:
+  `englishGlowReveals` splits each gloss into its printed words, each on the
+  cover's word progress and feather, so the light arrives with the ink that
+  lifts the paper. It previously took one reveal over the whole gloss on the
+  wide default feather and filled in after the wash. Repeat glimmer still
+  rides the repeat wash; on the glow themes that wash, and so its glimmer, is
+  drawn per printed word on the creep edge like the first pass
+  (`englishRepeatReveals`), not one broad reveal across the gloss. Paper keeps
+  its single repeat reveal. A printed word straddling two glosses ("God-fearing"
+  split between owners) is clipped to each (`englishWordsIn`): kept only when
+  wholly inside, it fell out of both and drew no glimmer or tint. Both glimmers carry the Arabic's warmed veil colour
+  (`glintVeilColor`, #816); the English layer had none.
+  On steady reading each connected word's cover progress also *trails* the edge by
+  its ramp width (`englishTrailedWordProgress`, `englishWordTrails`), so the
+  cover's head is the edge and neighbouring words' ramps overlap: butted
+  smootherstep ramps each settle to rest as the next starts, a stall at every
+  space (21% of the path on Fares Abbad 4:139). The trail counts letters of
+  the words it reaches, never blanks (`EnglishTrail`): the plan leaps a space in
+  one frame, and a trail in characters ticked every settling word forward there.
+  See ENGLISH_PACING.md §10.
+  Every theme, Paper included, reads the verse through the conductor's time
+  warp (`EnglishConductor`): Paper's liquid ink and its freshness and drying
+  clocks follow the same re-timed verse as the glow themes' cover.
   Reordered English phrases keep material freshness on each printed word's
   presentation window, across Arabic owner boundaries. Pause/resume cannot
   re-wet a settled word. A generation/reciter-scoped 850 ms cosmetic departure

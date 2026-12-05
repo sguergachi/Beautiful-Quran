@@ -47,8 +47,8 @@ internal object EnglishPauses {
      */
     const val MARKED_DB = -12f
     const val MARKED_MIN_MS = 150L
-    private const val MARKED_BEFORE_MS = 600L
-    private const val MARKED_AFTER_MS = 800L
+    const val MARKED_BEFORE_MS = 600L
+    const val MARKED_AFTER_MS = 800L
 
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }

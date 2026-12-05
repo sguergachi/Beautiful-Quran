@@ -184,6 +184,12 @@ object InkEngine {
          *  reading. A reader takes in the meaning as the word is heard; ink that
          *  only finishes as the Arabic word ends reads as behind. */
         val englishLeadMs: Float = 200f,
+        /** Re-time each English Mushaf verse so its light bridges the stalls
+         *  between words ([EnglishConductor]). Off reads the plan as is. */
+        val englishConductor: Boolean = true,
+        /** How far the conductor's inertia may carry English light from the plan
+         *  ([ENGLISH_CONDUCTOR_INERTIA_MS]); 0 lets its pace change at once. */
+        val englishInertiaMs: Float = ENGLISH_CONDUCTOR_INERTIA_MS,
         /** Feather of a paced word. Slightly sharper than [washFeather] so
          *  holds read clearly while the edge stays soft (see
          *  docs/TAJWEED_PACING.md). */

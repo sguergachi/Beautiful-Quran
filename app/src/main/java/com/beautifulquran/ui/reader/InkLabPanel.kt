@@ -223,6 +223,14 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(englishLeadMs = it)
                         }
                         LabCaption("How far English ink runs ahead of the voice, so the meaning is read as the word is heard.")
+                        TuningToggle("English conductor", t.englishConductor) {
+                            InkEngine.tuning = t.copy(englishConductor = it)
+                        }
+                        LabCaption("Re-times each English Mushaf verse so the light bridges the stalls between words: up to 200 ms where it stalls, and up to the inertia below everywhere, whichever is wider. Exact at every pause. Off follows the plan exactly.")
+                        TuningSlider("English inertia (ms)", t.englishInertiaMs, 0f..300f) {
+                            InkEngine.tuning = t.copy(englishInertiaMs = it)
+                        }
+                        LabCaption("Gives the conductor's pace weight: English light gathers and settles speed gradually, never further than this from the voice. 0 changes pace at once.")
                         TuningToggle("Hold: madd", t.holdMadd) {
                             InkEngine.tuning = t.copy(holdMadd = it)
                         }
@@ -732,6 +740,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    englishSmoothMs = ${f(t.englishSmoothMs)},")
         appendLine("    englishEaseMs = ${f(t.englishEaseMs)},")
         appendLine("    englishLeadMs = ${f(t.englishLeadMs)},")
+        appendLine("    englishConductor = ${t.englishConductor},")
+        appendLine("    englishInertiaMs = ${f(t.englishInertiaMs)},")
         appendLine("    pacedFeather = ${f(t.pacedFeather)},")
         appendLine("    holdMadd = ${t.holdMadd},")
         appendLine("    holdGhunnah = ${t.holdGhunnah},")

@@ -16,20 +16,13 @@ data class EnglishAlignment(
     val readingText: String? = null,
     /** Verified literal words before owner coalescing; interpolation and synonyms cannot set deadlines. */
     val timingWords: List<EnglishWordSpan> = emptyList(),
+    /** Human review coverage; AI approval is recorded separately. */
+    val usesApprovedRecord: Boolean = false,
+    /** Enabled only by the developer experiment, never human approval. */
+    val usesAiReviewedRecord: Boolean = false,
+    /** Legacy occurrence ranges may use reviewed ink contributors instead of tap heads. */
+    val washSpans: List<EnglishWordSpan> = continuousEnglishWash(spans),
 ) {
-    /** Legacy immediate-meaning ranges, retained for occurrence fallback and ownership diagnostics. */
-    val washSpans: List<EnglishWordSpan> = buildList {
-        var position = Int.MAX_VALUE
-        for (span in spans.asReversed()) {
-            position = minOf(position, span.position)
-            val previous = lastOrNull()
-            if (previous?.position == position) {
-                this[lastIndex] = previous.copy(from = span.from)
-            } else add(span.copy(position = position))
-        }
-        reverse()
-    }
-
     /** Reordered translation phrases retain one forward edge without the immediate-meaning rush. */
     val presentationSpans: List<EnglishPhrase> = phrases
         ?: washSpans.map { EnglishPhrase(it.from, it.to, it.position) }
@@ -40,6 +33,19 @@ data class EnglishAlignment(
 
     /** Where the forward wash begins; words already included never move it backwards. */
     fun through(position: Int): Float = washSpans.firstOrNull { it.position >= position }?.from ?: 1f
+}
+
+/** A later spoken meaning brings every preceding English word into the same wash. */
+internal fun continuousEnglishWash(spans: List<EnglishWordSpan>): List<EnglishWordSpan> = buildList {
+    var position = Int.MAX_VALUE
+    for (span in spans.asReversed()) {
+        position = minOf(position, span.position)
+        val previous = lastOrNull()
+        if (previous?.position == position) {
+            this[lastIndex] = previous.copy(from = span.from)
+        } else add(span.copy(position = position))
+    }
+    reverse()
 }
 
 /**
@@ -72,6 +78,41 @@ data class EnglishAlignment(
  * alignment table, which is nothing.
  */
 object EnglishWordAlignment {
+
+    /**
+     * Reviewed ink contributors define phrases; only equal literal glosses establish finish targets.
+     * Null when this tokenizer and the ledger's ([ReviewedEnglishAlignment.tokens]) split [text]
+     * differently ("it''s"): the record cannot be placed word for word, so the caller falls back.
+     */
+    internal fun reviewedPresentation(
+        text: String, owners: List<Int>, heads: List<Int>, linked: List<Boolean>, glosses: List<String>,
+    ): Pair<List<EnglishPhrase>, List<EnglishWordSpan>>? {
+        val prose = words(text, emptySet())
+        if (prose.size != owners.size) return null
+        val phrases = englishPhraseSpans(prose.mapIndexed { index, word ->
+            EnglishPhraseWord(if (index == 0) 0f else prose[index - 1].end.toFloat() / text.length,
+                if (index == prose.lastIndex) 1f else word.end.toFloat() / text.length,
+                owners[index], word.sentence, linked[index] && !word.added && word.text !in GRAMMAR)
+        })
+        val literals = glosses.map { words(it, emptySet()).map { word -> word.text }.toSet() }
+        val timing = prose.mapIndexedNotNull { index, word ->
+            if (!linked[index] || word.added || word.text in GRAMMAR || heads[index] != owners[index] ||
+                word.text !in literals.getOrElse(owners[index] - 1) { emptySet() }) null
+            else literalTimingWord(text, word, owners[index])
+        }
+        return phrases to timing
+    }
+
+    private fun literalTimingWord(text: String, word: ProseWord, owner: Int): EnglishWordSpan? {
+        val start = word.end - word.text.length
+        var first = start
+        while (first > 0 && !text[first - 1].isWhitespace()) first--
+        var end = word.end
+        while (end < text.length && !text[end].isWhitespace()) end++
+        if (text.substring(first, start).any { it.isLetterOrDigit() } ||
+            text.substring(word.end, end).any { it.isLetterOrDigit() }) return null
+        return EnglishWordSpan(first.toFloat() / text.length, end.toFloat() / text.length, owner)
+    }
 
     /**
      * The share of [translation] each of [glosses] ends at, 0..1 and
@@ -133,6 +174,8 @@ object EnglishWordAlignment {
             else if (head >= 0 && word.sentence == prose[head].sentence &&
                 word.text in grammar[positions[head]]) positions[index] = positions[head]
         }
+        fenceInterpolatedClauses(translation, prose, positions, verified, claimed)
+        moveOpeningConnectives(translation, prose, positions, glosses, arabic)
         val spans = ArrayList<EnglishWordSpan>(prose.size)
         prose.forEachIndexed { index, word ->
             val span = EnglishWordSpan(
@@ -158,15 +201,7 @@ object EnglishWordAlignment {
             if (word.added || word.text in GRAMMAR || verified[index] != at ||
                 word.text.any { it.isWhitespace() } || spoken.none { it.second == at && it.first.text == word.text }) null
             else {
-                val start = word.end - word.text.length
-                var first = start
-                while (first > 0 && !translation[first - 1].isWhitespace()) first--
-                var end = word.end
-                while (end < translation.length && !translation[end].isWhitespace()) end++
-                if (translation.substring(first, start).any { it.isLetterOrDigit() } ||
-                    translation.substring(word.end, end).any { it.isLetterOrDigit() }) null
-                else EnglishWordSpan(first.toFloat() / translation.length,
-                    end.toFloat() / translation.length, at + 1)
+                literalTimingWord(translation, word, at + 1)
             }
         }
         return EnglishAlignment(shares, spans, phrases, readingText = translation, timingWords = timingWords)
@@ -475,6 +510,83 @@ object EnglishWordAlignment {
         }
         return anchor
     }
+
+    /**
+     * Interpolation spreads an unmatched stretch between two anchors without
+     * looking at punctuation, so it can hand the end of one clause to the next
+     * word's owner: نَصِيبٞ is glossed "a chance", the print says "success", and
+     * "success," went to قَالُوٓاْ ("they say") after it, so a repeat of qalu
+     * washed "success" (Alafasy 4:141). Where an owner's run starts with
+     * unmatched words, then a clause break (, ; : . ? ! or a dash), then its own
+     * matched word, the words before the break return to the owner before it,
+     * when they continue that owner's clause.
+     */
+    private fun fenceInterpolatedClauses(
+        translation: String, prose: List<ProseWord>, positions: IntArray, verified: IntArray, claimed: IntArray,
+    ) {
+        var start = 1
+        while (start < prose.size) {
+            val owner = positions[start]
+            var end = start
+            while (end + 1 < prose.size && positions[end + 1] == owner) end++
+            if (owner > 0 && positions[start - 1] == owner - 1) {
+                val head = (start..end).firstOrNull { verified[it] == owner || claimed[it] == owner }
+                val cut = head?.let { (start until it).lastOrNull { k -> clauseBreak(translation, prose[k], prose[k + 1]) } }
+                // Only the tail of the previous owner's own clause moves: no break before
+                // the cut, so a bracketed "[Allah said]" opening a new sentence stays.
+                if (cut != null && (start..cut).none { verified[it] >= 0 || claimed[it] >= 0 } &&
+                    (start - 1 until cut).none { k -> clauseBreak(translation, prose[k], prose[k + 1]) }) {
+                    for (k in start..cut) positions[k] = owner - 1
+                }
+            }
+            start = end + 1
+        }
+    }
+
+    private fun clauseBreak(translation: String, word: ProseWord, next: ProseWord): Boolean =
+        translation.substring(word.end, (next.end - next.text.length).coerceAtLeast(word.end)).any { it in CLAUSE_MARKS }
+
+    private const val CLAUSE_MARKS = ",;:.?!–—"
+
+    /**
+     * A connective that opens a clause ("; so do not sit") belongs to the Arabic
+     * word that opens with the conjunction (فَلَا, glossed "then do not"), not
+     * to the word before it. Printed and glossed connectives differ (so/then),
+     * so the match never claims it and interpolation left it on the previous
+     * owner: the English reached "so" before the reciter said fa, and a repeat
+     * of fa did not wash it (Alafasy 4:140). Moved only when the next printed
+     * word already belongs to that following Arabic word, its gloss opens with a
+     * connective, and the Arabic word starts with fa or wa; never when its own
+     * owner's gloss says the word ("Thus" for كَذَٰلِكَ, "have done so"). Only
+     * "and" moves mid-clause; so/then/thus must open one (after punctuation),
+     * since "does so" ends a clause.
+     */
+    private fun moveOpeningConnectives(
+        translation: String, prose: List<ProseWord>, positions: IntArray, glosses: List<String>, arabic: List<String>,
+    ) {
+        if (arabic.size != glosses.size) return
+        for (index in 0 until prose.lastIndex) {
+            val word = prose[index]
+            if (word.added || word.text !in CONNECTIVES) continue
+            if (words(glosses[positions[index]]).any { it.text == word.text }) continue
+            if (word.text != "and") {
+                val before = translation.substring(0, word.end - word.text.length).trimEnd()
+                if (before.isNotEmpty() && before.last().isLetterOrDigit()) continue
+            }
+            // The very next printed word, a bracketed addition included ("and [gave you] a place").
+            val owner = positions[index + 1]
+            if (owner != positions[index] + 1) continue
+            if (words(glosses[owner]).firstOrNull()?.text !in CONNECTIVES) continue
+            if (arabic[owner].firstOrNull { it.isLetter() } !in CONJUNCTIONS) continue
+            positions[index] = owner
+        }
+    }
+
+    /** Words that open a clause as a conjunction. */
+    private val CONNECTIVES = setOf("so", "then", "thus", "therefore", "hence", "and")
+
+    /** Arabic conjunction prefixes: fa and wa. */
+    private val CONJUNCTIONS = setOf('\u0641', '\u0648')
 
     /** Unspoken grammar tails stay in their sentence between adjacent Arabic anchors. */
     private fun closeAnchoredSentences(anchor: IntArray, claimed: IntArray, prose: List<ProseWord>, positions: IntArray, glosses: List<String>) {
@@ -894,7 +1006,11 @@ object EnglishWordAlignment {
  * [NONE] rather than not stored, so an unalignable verse is not re-solved on
  * every frame that asks.
  */
-class EnglishVerseAlignments(private val content: SurahContent, private val wordByWord: Boolean = false) {
+class EnglishVerseAlignments(
+    private val content: SurahContent,
+    private val wordByWord: Boolean = false,
+    private val useAiReviewed: Boolean = false,
+) {
 
     private val solved = ConcurrentHashMap<Int, EnglishAlignment>()
 
@@ -908,7 +1024,15 @@ class EnglishVerseAlignments(private val content: SurahContent, private val word
             content.ayahs
                 .firstOrNull { it.number == number }
                 ?.let { verse ->
-                    EnglishWordAlignment.align(
+                    val approved = if (wordByWord) null else content.englishAlignmentRecords[number]?.let { record ->
+                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                    }
+                    val aiReviewed = if (wordByWord || !useAiReviewed || approved != null) null else
+                        content.aiEnglishAlignmentRecords[number]?.let { record ->
+                            ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                                ?.copy(usesApprovedRecord = false, usesAiReviewedRecord = true)
+                        }
+                    approved ?: aiReviewed ?: EnglishWordAlignment.align(
                         if (wordByWord) EnglishTypography.lyricize(
                             verse.words.map { it.translation }, verse.words.map { it.arabic },
                         ).filter { it.isNotBlank() }.joinToString(" ") else verse.translation,
