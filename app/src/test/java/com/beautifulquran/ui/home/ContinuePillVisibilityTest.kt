@@ -10,50 +10,12 @@ import org.junit.Test
 class ContinuePillVisibilityTest {
 
     @Test
-    fun visibleWhenRowScrolledOutOfView() {
+    fun visibleWheneverAPlaceExists() {
         assertTrue(
             shouldShowContinuePill(
                 continuePresent = true,
                 searchActive = false,
                 coverVisible = true,
-                continueRowVisible = false,
-            ),
-        )
-    }
-
-    @Test
-    fun heldBackUntilTheListHasLaidOut() {
-        // First composition: no measured rows yet, so the rule cannot tell
-        // that the reading-place row is already in view. Hold the pill.
-        assertFalse(
-            shouldShowContinuePill(
-                continuePresent = true,
-                searchActive = false,
-                coverVisible = true,
-                continueRowVisible = false,
-                listLaidOut = false,
-            ),
-        )
-        // Once the list has measured, geometry decides as usual.
-        assertTrue(
-            shouldShowContinuePill(
-                continuePresent = true,
-                searchActive = false,
-                coverVisible = true,
-                continueRowVisible = false,
-                listLaidOut = true,
-            ),
-        )
-    }
-
-    @Test
-    fun hiddenWhenChapterRowInView() {
-        assertFalse(
-            shouldShowContinuePill(
-                continuePresent = true,
-                searchActive = false,
-                coverVisible = true,
-                continueRowVisible = true,
             ),
         )
     }
@@ -65,7 +27,6 @@ class ContinuePillVisibilityTest {
                 continuePresent = false,
                 searchActive = false,
                 coverVisible = true,
-                continueRowVisible = false,
             ),
         )
     }
@@ -77,7 +38,6 @@ class ContinuePillVisibilityTest {
                 continuePresent = true,
                 searchActive = true,
                 coverVisible = true,
-                continueRowVisible = false,
             ),
         )
     }
@@ -89,7 +49,6 @@ class ContinuePillVisibilityTest {
                 continuePresent = true,
                 searchActive = false,
                 coverVisible = false,
-                continueRowVisible = false,
             ),
         )
     }
@@ -129,69 +88,21 @@ class ContinuePillVisibilityTest {
     }
 
     @Test
-    fun dockHoldsOpaqueThenFadesIntoRow() {
-        assertEquals(1f, continueDockAlpha(0f), 0.001f)
-        assertEquals(1f, continueDockAlpha(ContinueDockFadeFrom), 0.001f)
-        assertEquals(0.3f, continueDockAlpha(0.85f), 0.001f)
-        assertEquals(0f, continueDockAlpha(1f), 0.001f)
-    }
-    @Test
-    fun dockCollapsesPillRadiusToRow() {
-        assertEquals(ContinuePillRadius, continueDockRadius(0f))
-        assertEquals(0.dp, continueDockRadius(1f))
-    }
-
-    @Test
-    fun dockSettlesOntoRowGeometry() {
-        assertEquals(16.dp, continueDockMargin(0f))
-        assertEquals(0.dp, continueDockMargin(1f))
-        assertEquals(8.dp, continueDockStartInset(0f))
-        assertEquals(0.dp, continueDockStartInset(1f))
-        assertEquals(16.dp, continueDockEndInset(0f))
-        assertEquals(28.dp + 4.dp, continueDockEndInset(1f))
-        assertEquals(1f, continueDockCapsAlpha(0f), 0.001f)
-        assertEquals(0f, continueDockCapsAlpha(1f), 0.001f)
-    }
-
-    @Test
-    fun dockWaitsForASettledRow() {
-        assertEquals(500L, ContinueDockDwellMs)
-    }
-
-    @Test
     fun hiddenWhileTransportOwnsThePaper() {
         assertFalse(
             shouldShowContinuePill(
                 continuePresent = true,
                 searchActive = false,
                 coverVisible = true,
-                continueRowVisible = false,
                 transportVisible = true,
             ),
         )
     }
 
     @Test
-    fun continueRowIndexIsItsSurahPosition() {
-        val ids = (1..114).toList()
-        assertEquals(0, continueLazyIndex(ids, 1, false))
-        assertEquals(17, continueLazyIndex(ids, 18, false))
-        assertEquals(113, continueLazyIndex(ids, 114, false))
-    }
-
-    @Test
-    fun pinnedChapterOwnsThePlaceAtopTheList() {
-        val ids = (1..114).toList()
-        val pinned = listOf(18, 67)
-        // Air, flag, then the pinned rows: 67's copy is the fourth item.
-        assertEquals(3, continueLazyIndex(ids, 67, false, pinned))
+    fun placeRowKeepsItsOneKey() {
         // One key per chapter, on the band or in the list, so a pin moves it.
         assertEquals("chapter-67", placeRowKey(67))
-        // Pinned chapters leave the list below, so unpinned ones sit after
-        // air, flag and both rows, at their place among the rest.
-        val listed = ids - pinned.toSet()
-        assertEquals(4, continueLazyIndex(listed, 1, false, pinned))
-        assertEquals(4 + 18, continueLazyIndex(listed, 20, false, pinned))
         assertEquals("chapter-1", placeRowKey(1))
         assertEquals(null, placeRowKey(null))
     }
@@ -242,14 +153,6 @@ class ContinuePillVisibilityTest {
         assertEquals(HoldOutcome.Tap, holdOutcome(900L, pace))
         assertEquals(0f, holdFillProgress(500L, pace), 0f)
         assertEquals(1f, holdFillProgress(2_625L, pace), 0f)
-    }
-
-    @Test
-    fun continueRowOffSheetWhileSearching() {
-        val ids = (1..114).toList()
-        assertEquals(-1, continueLazyIndex(ids, 18, true))
-        assertEquals(-1, continueLazyIndex(ids, null, false))
-        assertEquals(-1, continueLazyIndex(ids, 200, false))
     }
 
     @Test
