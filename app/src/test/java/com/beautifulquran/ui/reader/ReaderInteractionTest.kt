@@ -127,6 +127,18 @@ class ReaderInteractionTest {
                 playbackRequested = true,
             ),
         )
+        // A plain open restoring the chapter's last place asked for no verse:
+        // it must not seek the paused playback there.
+        assertEquals(
+            idle,
+            ReaderInteraction.initialState(
+                requestedAyah = 8,
+                isThisSurahPlaying = true,
+                isPlaying = false,
+                playbackAyah = 2,
+                restoredPlace = true,
+            ),
+        )
     }
 
     @Test

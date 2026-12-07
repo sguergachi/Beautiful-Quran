@@ -63,6 +63,9 @@ object ReaderInteraction {
      * the held media item, park it as a jump so playback cannot reclaim focus
      * before the playlist seeks there. An autoplay request already owns focus
      * through playback and must not be mistaken for a paused selection.
+     * Neither is a [restoredPlace] (the verse the chapter was last left on,
+     * see ChapterPlace): the reader asked for no verse, so opening there must
+     * not move the paused playback.
      */
     fun initialState(
         requestedAyah: Int?,
@@ -70,10 +73,11 @@ object ReaderInteraction {
         isPlaying: Boolean,
         playbackAyah: Int?,
         playbackRequested: Boolean = false,
+        restoredPlace: Boolean = false,
     ): ReaderInteractionState {
         val target = requestedAyah?.takeIf {
             it > 0 && isThisSurahPlaying && !isPlaying &&
-                !playbackRequested && it != playbackAyah
+                !playbackRequested && !restoredPlace && it != playbackAyah
         } ?: return ReaderInteractionState()
         return reduce(
             ReaderInteractionState(),

@@ -5,7 +5,7 @@ package com.beautifulquran.ui.reader
  * start. Every chapter remembers the verse the reader was last on (scrolled,
  * turned to, or heard); a plain open of that chapter returns there, and the
  * reader shows "Back to start" for a short while. See docs/DESIGN.md
- * ("Back to start").
+ * ("Chapter place").
  */
 internal data class ChapterOpen(
     /** Verse to open on, or null for the top of the chapter. */
@@ -15,7 +15,7 @@ internal data class ChapterOpen(
 )
 
 internal object ChapterPlace {
-    /** How long the "Back to start" capsule waits before it goes on its own. */
+    /** How long the "Back to start" pill waits before it goes on its own. */
     const val BACK_TO_START_MS = 10_000L
 
     /**

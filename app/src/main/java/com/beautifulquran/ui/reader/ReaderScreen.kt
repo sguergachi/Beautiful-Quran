@@ -637,6 +637,7 @@ fun ReaderScreen(
                 isPlaying = playerState.isPlaying,
                 playbackAyah = playerState.nowPlaying?.ayah,
                 playbackRequested = startPlaybackRequested,
+                restoredPlace = startAyahRestored,
             ),
         )
     }
@@ -1236,6 +1237,9 @@ fun ReaderScreen(
                         return@collectLatest
                     }
                     pending = ayah
+                    // Readable at once, so a quick leave-and-reopen still lands
+                    // here; written to disk only once the scroll rests.
+                    viewModel.settings.draftChapterPlace(sid, ayah)
                     delay(CHAPTER_PLACE_SETTLE_MS)
                     viewModel.settings.updateChapterPlace(sid, ayah)
                     pending = null
@@ -1249,19 +1253,28 @@ fun ReaderScreen(
     // already remembered exactly; a turn would only pull it back to the
     // leaf's first verse.
     val chapterPlaceReciting = rememberUpdatedState(recitingActive)
-    LaunchedEffect(mushafMode, mushafPagerState, mushafCatalog, renderedSurahId) {
+    // Keyed on the English book too: a re-pagination (font size, leaf text)
+    // renumbers the leaves, and the old book would name the wrong verses.
+    LaunchedEffect(mushafMode, mushafPagerState, mushafCatalog, englishBook, renderedSurahId) {
         if (!mushafMode) return@LaunchedEffect
         val catalog = mushafCatalog ?: return@LaunchedEffect
+        val book = englishBook
         val sid = renderedSurahId
         snapshotFlow { mushafPagerState.settledPage }
             .drop(1)
             .collect { leaf ->
                 if (chapterPlaceReciting.value) return@collect
-                val page = catalog.page(leafPage(leaf)) ?: return@collect
+                // An English leaf is a slice of its Madinah page: remember the
+                // verses it sets, not the page's first.
+                val keys = if (book != null) {
+                    book.leaf(leaf)?.verses
+                } else {
+                    catalog.page(leaf + 1)?.ayahKeys
+                } ?: return@collect
                 // The chapter being read when the leaf carries it, else the
                 // chapter the leaf has turned into.
-                val key = page.ayahKeys.filter { it.first == sid }.minByOrNull { it.second }
-                    ?: page.ayahKeys.firstOrNull()
+                val key = keys.filter { it.first == sid }.minByOrNull { it.second }
+                    ?: keys.firstOrNull()
                     ?: return@collect
                 if (ChapterPlace.shouldRemember(key.first, key.second, settled = true)) {
                     viewModel.settings.updateChapterPlace(key.first, key.second)
@@ -1276,10 +1289,14 @@ fun ReaderScreen(
     LaunchedEffect(uiState.content?.surah?.id) {
         val content = uiState.content ?: return@LaunchedEffect
         if (backToStartConsidered || content.surah.id != surahId) return@LaunchedEffect
-        backToStartConsidered = true
-        ChapterPlace.backToStartAyah(startAyahRestored, startAyah, content.surah.ayahCount)
-            ?: return@LaunchedEffect
+        if (ChapterPlace.backToStartAyah(startAyahRestored, startAyah, content.surah.ayahCount) == null) {
+            backToStartConsidered = true
+            return@LaunchedEffect
+        }
         snapshotFlow { chapterPlaceSheetSettled.value() }.first { it }
+        // Marked only once made: content swapping while the sheet turns in
+        // cancels this wait, and the next run must still be free to offer.
+        backToStartConsidered = true
         backToStartSurah = surahId
     }
     LaunchedEffect(backToStartSurah) {
@@ -2944,8 +2961,8 @@ fun ReaderScreen(
             val revealDp = with(density) { revealPx.toDp() }
             val pullT = previousChapterPull.coerceIn(0f, 1f)
             // Ornamented return-to-ayah. Yields while MainActivity's concordance
-            // Back-to capsule is showing so the two never compete. Lab freeze
-            // already parks the page; suppress the return capsule so it does
+            // Back-to pill is showing so the two never compete. Lab freeze
+            // already parks the page; suppress the return roundel so it does
             // not fight the deliberate "leave me alone" state.
             val showReturnToAyah =
                 playerState.error == null &&

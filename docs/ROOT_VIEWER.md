@@ -144,12 +144,12 @@ Jump behaviour:
   `FloatingPaperControl` with the return-to-ayah roundel for
   entrance / exit (full-height slide + fade) and bottom inset. Hosted in
   `MainActivity`, not inside the reader sheet, so closing the reader or
-  returning to chapter selection leaves it in view. The whole capsule is
+  returning to chapter selection leaves it in view. The whole pill is
   one tap target (returns there); there is no separate dismiss control —
   the first hand scroll, drag, or paper-stack page turn after the jump
   settles arms a **30-second** countdown that then clears it (the
   programmatic settle itself does not start the timer). The ornamented
-  return-to-ayah control yields to this capsule while it is visible.
+  return-to-ayah control yields to this pill while it is visible.
   Ink-bleed overlays (Root Viewer / Lab / chooser) temporarily cover it.
 - Closing the reader sheet (paper-stack back) does not reopen the lexicon.
 

@@ -1671,7 +1671,7 @@ private fun PaperStackApp(
             )
         }
 
-        // Concordance "Back to …" — opaque floating capsule above the paper
+        // Concordance "Back to …" — floating return pill above the paper
         // stack so it survives closing the reader / returning to chapter
         // selection. Same FloatingPaperControl host (enter/exit + bottom
         // inset) as the return-to-ayah roundel. On the cover it clears the

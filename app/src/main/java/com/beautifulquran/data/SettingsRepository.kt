@@ -362,15 +362,29 @@ class SettingsRepository(context: Context) {
      * write touches only its own chapter. See ui/reader/ChapterPlace.kt.
      */
     fun chapterPlace(surahId: Int): Int? =
-        prefs.getInt(chapterPlaceKey(surahId), 0).takeIf { it >= 1 }
+        chapterPlaceDrafts[surahId]
+            ?: prefs.getInt(chapterPlaceKey(surahId), 0).takeIf { it >= 1 }
 
     /** Remembers [ayah] as the verse [surahId] was left on. */
     fun updateChapterPlace(surahId: Int, ayah: Int) {
         if (surahId !in 1..114 || ayah < 1) return
+        chapterPlaceDrafts.remove(surahId)
         val key = chapterPlaceKey(surahId)
         if (prefs.getInt(key, 0) == ayah) return
         prefs.edit { putInt(key, ayah) }
     }
+
+    /**
+     * Holds [ayah] as [surahId]'s place in memory only, while a scroll is
+     * still settling and the write waits. A reopen in that gap reads the
+     * draft instead of the verse before it; [updateChapterPlace] replaces it.
+     */
+    fun draftChapterPlace(surahId: Int, ayah: Int) {
+        if (surahId !in 1..114 || ayah < 1) return
+        chapterPlaceDrafts[surahId] = ayah
+    }
+
+    private val chapterPlaceDrafts = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
     private fun chapterPlaceKey(surahId: Int) = "chapterPlace_$surahId"
 
