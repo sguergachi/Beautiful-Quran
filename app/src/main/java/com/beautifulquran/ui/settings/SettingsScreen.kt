@@ -43,9 +43,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,9 +75,6 @@ import com.beautifulquran.data.RuntimeMushafCache
 import com.beautifulquran.data.RuntimeTimingCache
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
-import com.beautifulquran.playback.RecitationCache
-import com.beautifulquran.playback.RecitationUsage
-import com.beautifulquran.playback.formatUsage
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.AlphaTag
 import com.beautifulquran.ui.theme.BrushCheckParams
@@ -113,7 +108,7 @@ private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f
 
-internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, DOWNLOADS, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
+internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
 
 /** Session-only brush lab state shared by Settings and its Customize leaf. */
 internal class SettingsInkPreviewState(initialStyle: BrushCircleStyle) {
@@ -160,25 +155,16 @@ internal fun SettingsScreen(
     onOpenReciters: () -> Unit = {},
     onOpenPlayback: () -> Unit = {},
     onOpenCustomize: () -> Unit = {},
-    onOpenDownloads: () -> Unit = {},
     onOpenAcknowledgements: () -> Unit = {},
     onOpenStyleKit: () -> Unit = {},
     onOpenTimingsLab: () -> Unit = {},
     onOpenTarjiLab: () -> Unit = {},
     onLogExport: () -> Unit = {},
     onShareLogExport: () -> Unit = {},
-    downloadsRefreshKey: Int = 0,
 ) {
     val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
     val reciters by viewModel.reciters.collectAsStateWithLifecycle()
     val favoriteReciters = reciters.filter { it.id in settings.favoriteReciterIds }
-    val context = LocalContext.current
-    var usage by remember { mutableStateOf<RecitationUsage?>(null) }
-    LaunchedEffect(downloadsRefreshKey) {
-        usage = withContext(Dispatchers.IO) {
-            RecitationCache.usage(context)
-        }
-    }
 
     var developerTapCount by remember { mutableStateOf(0) }
     val checkParams = inkPreview.checkParams
@@ -274,7 +260,12 @@ internal fun SettingsScreen(
             if (favoriteReciters.isEmpty()) {
                 Caption("No favorites yet — keep them from the full list.")
             }
-            ShowAllRecitersLink(total = reciters.size, onClick = onOpenReciters)
+            // Downloads live on the same leaf as the voices (#952), so the
+            // link names both: there is no other way to them.
+            ShowAllRecitersLink(
+                label = "Show all ${reciters.size} reciters and downloads",
+                onClick = onOpenReciters,
+            )
 
             // The reciter section stands apart from the page rows by the same
             // visible air as the colophon below Acknowledgements (76 dp ink to
@@ -296,12 +287,6 @@ internal fun SettingsScreen(
                 onClick = { onOpenCustomize() },
             )
 
-            Spacer(Modifier.height(20.dp))
-            NavigateRow(
-                label = "Download manager",
-                note = usage?.let(::formatUsage) ?: "…",
-                onClick = { onOpenDownloads() },
-            )
 
             Spacer(Modifier.height(20.dp))
             NavigateRow(
@@ -606,7 +591,11 @@ private fun Colophon(
  * chevron right after the words: green text would compete with the selected
  * voice's nuqta, the one thing in this section that should hold the eye. */
 @Composable
-internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
+internal fun ShowAllRecitersLink(
+    total: Int = 0,
+    onClick: () -> Unit,
+    label: String = "Show all $total reciters",
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -619,7 +608,7 @@ internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
             ),
     ) {
         Text(
-            text = "Show all $total reciters",
+            text = label,
             style = MaterialTheme.typography.labelLarge,
             color = QuranTheme.ink.muted,
         )

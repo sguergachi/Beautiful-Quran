@@ -34,6 +34,27 @@ export interface Reciter {
   hasTimings: boolean
   /** Each verse is a byte range of a whole-surah recording (`audio_clips`), not an EveryAyah file. */
   rangeSourced?: boolean
+  /** Where the recording is published, as the reader would name the site (default everyayah.com). */
+  sourceHost?: string
+}
+
+/** The recording's MP3 bitrate. Every catalogue slug states it, and the files were measured to match (2026-12-07). */
+export function reciterBitrateKbps(reciter: Reciter): number | null {
+  const match = /(\d+)kbps/.exec(reciter.slug)
+  return match ? Number(match[1]) : null
+}
+
+/** A voice's facts under its name: style, audio quality, and its source (Android `reciterAudioLine`). */
+export function reciterAudioLine(reciter: Reciter): string {
+  const kbps = reciterBitrateKbps(reciter)
+  return [reciter.style, kbps != null ? `${kbps} kbps` : null, reciter.sourceHost ?? 'everyayah.com']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** `https://download.quranicaudio.com/…` → `quranicaudio.com`: the site, not its CDN. */
+export function audioSourceHost(url: string): string {
+  return url.replace(/^[a-z]+:\/\//, '').split('/')[0].split('.').slice(-2).join('.')
 }
 
 /** Host of a range-sourced reciter's per-verse URLs; never resolves (see playback/verseClips.ts). */

@@ -15,6 +15,7 @@ import type {
   Word,
   WordMorphology,
 } from './models'
+import { audioSourceHost } from './models'
 import {
   matchWordSearch,
   matchWordSearchAsync,
@@ -91,7 +92,7 @@ export function reciters(): Reciter[] {
   if (recitersCache) return recitersCache
   recitersCache = queryAll(
     `SELECT id, slug, name, style, has_timings,
-            EXISTS (SELECT 1 FROM audio_clips WHERE reciter_id = reciters.id) AS range_sourced
+            (SELECT source_url FROM audio_clips WHERE reciter_id = reciters.id LIMIT 1) AS clip_source
      FROM reciters ORDER BY id`,
     [],
     (r) => ({
@@ -100,7 +101,8 @@ export function reciters(): Reciter[] {
       name: String(r.name),
       style: String(r.style),
       hasTimings: Number(r.has_timings) === 1,
-      rangeSourced: Number(r.range_sourced) === 1,
+      rangeSourced: r.clip_source != null,
+      sourceHost: r.clip_source != null ? audioSourceHost(String(r.clip_source)) : 'everyayah.com',
     }),
   )
   return recitersCache

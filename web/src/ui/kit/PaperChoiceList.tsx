@@ -19,6 +19,9 @@ export type PaperChoiceOption<T extends string = string> = {
   description?: string
   /** Optional ornament or action, outside the selection label. */
   trailing?: ReactNode
+  /** Set under the row in the labels' column, outside the selection label
+   * (the Reciters page's download line). */
+  footer?: ReactNode
 }
 
 type Props<T extends string> = {
@@ -52,7 +55,7 @@ export function PaperChoiceList<T extends string>({
     >
       {options.map((opt) => {
         const selected = opt.value === value
-        return (
+        const row = (
           <div
             key={opt.value}
             className={`paper-choice-row${selected ? ' is-selected' : ''}`}
@@ -72,6 +75,14 @@ export function PaperChoiceList<T extends string>({
               <span className="paper-choice-trailing">{opt.trailing}</span>
             ) : null}
           </div>
+        )
+        return opt.footer ? (
+          <div key={opt.value} className="paper-choice-item">
+            {row}
+            <div className="paper-choice-footer">{opt.footer}</div>
+          </div>
+        ) : (
+          row
         )
       })}
     </RadioGroup>

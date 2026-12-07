@@ -48,7 +48,13 @@ data class Reciter(
     val hasTimings: Boolean,
     /** True when each verse is a byte range of a whole-surah recording (`audio_clips`). */
     val rangeSourced: Boolean = false,
+    /** Where the recording is published, as the reader would name the site. */
+    val sourceHost: String = "everyayah.com",
 ) {
+    /** The recording's MP3 bitrate. Every catalogue slug states it, and the
+     * files were measured to match (2026-12-07). */
+    val bitrateKbps: Int? get() = BITRATE.find(slug)?.groupValues?.get(1)?.toInt()
+
     fun audioUrl(surah: Int, ayah: Int): String {
         val s = surah.toString().padStart(3, '0')
         val a = ayah.toString().padStart(3, '0')
@@ -63,7 +69,20 @@ data class Reciter(
      * calligraphy ink wash share one source of truth.
      */
     fun basmalahAudioUrl(): String = audioUrl(surah = 1, ayah = 1)
+
+    private companion object {
+        val BITRATE = Regex("""(\d+)kbps""")
+    }
 }
+
+/** A voice's facts under its name: style, audio quality, and its source. */
+fun reciterAudioLine(reciter: Reciter): String =
+    listOfNotNull(reciter.style, reciter.bitrateKbps?.let { "$it kbps" }, reciter.sourceHost)
+        .joinToString(" · ")
+
+/** `https://download.quranicaudio.com/…` → `quranicaudio.com`: the site, not its CDN. */
+fun audioSourceHost(url: String): String =
+    url.substringAfter("://").substringBefore('/').split('.').takeLast(2).joinToString(".")
 
 /** One highlighted span: word [position] is active from [startMs] until [endMs]. */
 data class Segment(

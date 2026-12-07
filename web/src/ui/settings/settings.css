@@ -161,10 +161,42 @@
   padding-bottom: 20px;
 }
 
-/* ── Download manager (Android DownloadManagerPage) ──────────────────── */
+/* ── Reciters and their downloads (Android RecitersPage, #952) ───────── */
 
-.app-shell .sheet[data-name='settings'] .download-manager h1 {
-  margin-bottom: 2px;
+/* The storage line follows the leaf's opening sentence; then the voices. */
+.sheet[data-name='settings'] .reciters-list {
+  margin-top: 24px;
+}
+
+/* Each voice is three lines — name, facts, download line — then its chapters. */
+.reciters-list .paper-choice-item + .paper-choice-item {
+  margin-top: 12px;
+}
+
+.reciters-list .paper-choice-item > .paper-choice-row {
+  padding-bottom: 0;
+}
+
+/* The download line hangs in the names' column (nuqta + 16px gap). */
+.paper-choice-footer {
+  padding: 0 0 0.5rem calc(1.4375rem + 16px);
+}
+
+/* Fact + chevron open the voice's chapters; the verb keeps to the right edge. */
+.download-reciter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  margin-inline-end: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .download-fact-row {
@@ -228,7 +260,7 @@
 }
 
 .download-action:focus-visible,
-.download-reciter-name:focus-visible {
+.download-reciter-toggle:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 3px;
 }
@@ -237,48 +269,8 @@
   margin-top: 18px;
 }
 
-.sheet[data-name='settings'] .download-reciters {
-  margin-top: 32px;
-}
-
-.sheet[data-name='settings'] .download-reciters h2 {
-  margin-bottom: 10px;
-}
-
-.download-reciter {
-  padding: 8px 0;
-}
-
-.download-reciter + .download-reciter {
-  margin-top: 20px;
-}
-
-.download-reciter-name {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 17px;
-  line-height: 26px;
-  font-weight: 500;
-  color: var(--ink);
-  text-align: start;
-  cursor: pointer;
-}
-
-.download-reciter-name > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .download-chapters {
-  margin-top: 16px;
+  margin-top: 8px;
 }
 
 .download-chapter-row {

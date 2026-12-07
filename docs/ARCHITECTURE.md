@@ -545,16 +545,20 @@ current listening cache wins and the legacy evictable copy is discarded. The
 completion marker is written only after relocation succeeds, preventing later
 explicit downloads from ever being reclassified as cache. Delete all empties
 the live caches in place so playback keeps the same instances. Settings →
-Download manager shows total audio storage plus the listening-cache share, but
+Reciters (which absorbed the Download manager, #952) shows total audio storage plus the listening-cache share, but
 its chapter catalog reads permanent keep storage only—ordinary listening never
 appears as a download. Chapter and reciter Delete preserve the evictable
 listening cache; Delete all intentionally clears both trees. Every reciter
 starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
-initial cache scan changes the ink without moving the page. Reciters sit
-24 dp apart. The chevron is the only trailing
-control on the name. Download all, Pause, Resume, and Delete sit
-16 dp after the subtitle facts, never under the chevron. Open catalog is flush with the reciter spine,
+initial cache scan changes the ink without moving the page. Each voice is
+its select row (name, then style · bitrate · source) with its download line
+under it in the names' column; the line's chevron follows the facts and opens
+the chapters. Download all, Pause, Resume, and Delete sit at the right edge of
+that line, never on the name (a tap there selects the voice). The bitrate comes
+from the catalogue slug (every slug's rate was measured against its files); the
+source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
+URL. Open catalog is flush with the names' column,
 gold hairlines below chapters. While a chapter downloads, its hairline becomes
 a dark page-ink progress fill based only on ayahs already complete in permanent
 storage; the whole completed/total verses and percentage line uses that exact

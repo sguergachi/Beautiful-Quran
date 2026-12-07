@@ -3918,14 +3918,17 @@ button.ayah-mark {
   color: var(--ink-rung-secondary);
 }
 
-/* A style (Mujawwad, Muallim) is a fact under a name: Settings' note rung. */
+/* A voice's facts (style, quality, source) under its name: Settings' note rung. */
 .reciter-choices .paper-choice-desc {
   color: var(--ink-rung-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Every voice on the full list carries its style (Murattal / Mujawwad /
-   Muallim) on a second line, so all rows share one height; Settings'
-   favourites show none (Android ReciterChoiceRow showStyle). */
+/* Every voice on the full list carries its facts on a second line, so all
+   rows share one height; Settings' favourites show none (Android
+   ReciterChoiceRow detail). */
 .reciter-choices .paper-choice-label {
   min-width: 0;
   overflow: hidden;
@@ -4201,7 +4204,7 @@ button.ayah-mark {
 /* The leaf's opening sentence is read, so it takes the reading size
    (Android LeafIntro: bodyMedium 15/22, muted), not a 12px caption. */
 .settings .reciters-caption {
-  margin: 0 0 24px;
+  margin: 0;
   font-size: 15px;
   line-height: 22px;
   color: var(--ink-rung-muted);
