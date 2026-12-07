@@ -105,7 +105,8 @@
   pointer-events: none;
 }
 
-.continue-float .continue {
+.continue-float .continue,
+.continue-ghost .continue {
   pointer-events: auto;
 }
 
@@ -127,6 +128,25 @@
 
 .continue-float:not([data-shown]) .continue {
   pointer-events: none;
+}
+
+.continue-float[data-instant] .continue {
+  transition: none;
+}
+
+.continue-ghost {
+  position: absolute;
+  z-index: 7;
+  overflow: hidden;
+  border-radius: 28px;
+  pointer-events: none;
+}
+
+.continue-ghost .continue {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: var(--green-wash);
 }
 
 /* The pill's name is the primary green; its place and Arabic the green ink. */

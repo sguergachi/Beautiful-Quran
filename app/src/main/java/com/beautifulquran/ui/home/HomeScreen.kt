@@ -3,6 +3,10 @@ package com.beautifulquran.ui.home
 import com.beautifulquran.ui.theme.fitOneLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -31,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -70,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -82,6 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +104,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import androidx.compose.runtime.rememberCoroutineScope
@@ -159,6 +167,38 @@ private const val SEARCH_ITEM_INDEX = 0
 
 /** How far (px) the list must move before a scroll counts as "dismiss". */
 internal const val DISMISS_SCROLL_THRESHOLD_PX = 24
+
+/**
+ * Whether the Continue pill docks away into its chapter row once the row is
+ * fully in view. OFF: the pill stays at the foot of Chapters whenever a place
+ * exists, so the way back to listening is always within reach (PR #970).
+ *
+ * The whole dock/undock flight below (dwell, ghost flight, row-bounds morph)
+ * is kept as dead code behind this flag in case we want it back later:
+ * flip it to `true` to restore the earlier behaviour. With it off,
+ * [continueRowVisible] is always false, so no flight ever arms.
+ */
+internal const val ContinueDocksIntoRow = false
+
+/** The pill's flight up to its row: far enough to travel that it earns a
+ * drawer-scale duration; the strong ease-in-out keeps both ends graceful. */
+internal const val ContinueDockMs = 500
+
+/** The return flight settles at the same graceful pace. */
+internal const val ContinueUndockMs = 500
+
+/**
+ * Strong ease-in-out for on-screen movement: the flight leaves and lands
+ * gently instead of snapping at either end.
+ */
+internal val ContinueFlightEase = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
+
+/** Grace so fast scrolls never flap the pill: the row must sit fully in
+ * view a beat before the dock flight runs. */
+internal const val ContinueDockDwellMs = 500L
+
+/** Raw flight progress where the docked pill starts fading into its row. */
+internal const val ContinueDockFadeFrom = 0.5f
 
 private val HomeRibbonLane = 28.dp
 private val HomeRibbonWidth = 13.dp
@@ -322,27 +362,186 @@ fun HomeScreen(
     // The transport owns the bottom paper while it is up: the pill stands
     // down entirely instead of stacking above it.
     val transportOnScreen = !playbackPinned && showFloatingPlayback
-    // The reading place lives in its chapter row, marked by its ribbon. The
-    // pill stays at the bottom whenever a place exists, even while that row
-    // is in view, so the way back to listening is always within reach.
+    // The reading place lives in its chapter row. While that row is
+    // scrolled out of view the pill floats at the bottom; once the row
+    // itself is visible the pill docks away so the row owns the tap.
+    val continueSurahId = uiState.continueTarget?.surah?.id
     // Pinned chapters lead the list (search owns the sheet while active);
     // a pinned chapter's copy up there owns the place.
     val showPinned = !searching && uiState.pinned.isNotEmpty()
-    val placeKey = placeRowKey(uiState.continueTarget?.surah?.id)
+    val pinnedOrder = if (showPinned) uiState.pinned.map { it.id } else emptyList()
+    val placeKey = placeRowKey(continueSurahId)
+    // The list must have measured before the pill may rise: on the sheet's
+    // first composition the row-visibility rule cannot see any row yet, and
+    // a pill that shows before then pops, dwells, and flies to a row that
+    // was in view all along — instead of never appearing.
+    val continueListLaidOut by remember(listState) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }
+    }
+    // Dock only once the row is fully in view — flying to a sliver reads
+    // as a miss. The row then owns the tap; the pill lands on its bounds.
+    val continueRowVisible by remember(placeKey, searching) {
+        derivedStateOf {
+            if (!ContinueDocksIntoRow || continueSurahId == null || searching) {
+                false
+            } else {
+                val info = listState.layoutInfo
+                info.visibleItemsInfo.firstOrNull { it.key == placeKey }?.let { item ->
+                    item.offset >= info.viewportStartOffset &&
+                        item.offset + item.size <= info.viewportEndOffset
+                } == true
+            }
+        }
+    }
     val showContinuePill = shouldShowContinuePill(
         continuePresent = uiState.continueTarget != null,
         searchActive = searchActive,
         coverVisible = coverSheetVisible,
+        continueRowVisible = continueRowVisible,
         transportVisible = transportOnScreen,
+        listLaidOut = continueListLaidOut,
     )
     var continuePillHeight by remember { mutableStateOf(0.dp) }
+    // Window bounds of the resting pill and its chapter row, for the dock
+    // flight. The seat freezes while the pill is up: exit frames must not
+    // shift the launch point. The row rect tracks live so the ghost homes
+    // onto the row even while the list is still moving under it.
+    var pillSeatRect by remember { mutableStateOf<Rect?>(null) }
+    var continueRowRect by remember { mutableStateOf<Rect?>(null) }
+    var pillWasShown by remember { mutableStateOf(false) }
+    var dockStart by remember { mutableStateOf<Rect?>(null) }
+    var docking by remember { mutableStateOf(false) }
+    var dockProgress by remember { mutableFloatStateOf(0f) }
+    var undockStart by remember { mutableStateOf<Rect?>(null) }
+    var undocking by remember { mutableStateOf(false) }
+    var undockProgress by remember { mutableFloatStateOf(0f) }
+    var rowWasVisible by remember { mutableStateOf(false) }
+    var dockReady by remember { mutableStateOf(false) }
+    var undockArrived by remember { mutableStateOf(false) }
+    /** True once a dock flight has landed and the row owns the place. */
+    var docked by remember { mutableStateOf(false) }
+    // The transport owns the bottom paper while it is up: stand the pill
+    // down and forget its flight history so nothing launches from a stale
+    // seat or lands on the transport's paper.
+    if (transportOnScreen) {
+        pillWasShown = false
+        rowWasVisible = false
+        docked = false
+        docking = false
+        dockStart = null
+        undocking = false
+        undockStart = null
+    }
+    // The pill holds its seat through the dwell so the flight launches
+    // from the visible pill instead of chasing a half-second-old fade —
+    // and keeps its list clearance, so arrival never shifts rows under
+    // the waiting row and flaps the visibility guard.
+    val dwellHolding = continueRowVisible && pillWasShown && !searchActive && coverSheetVisible
+    // Dock flights run once the row has sat fully in view through the
+    // dwell: fly the pill to the row — morphing onto its exact bounds —
+    // instead of fading it away. Fast scrolls never arm the flight.
+    if (showContinuePill) pillWasShown = true
+    if (continueRowVisible && pillWasShown && !docking && !undocking && dockReady) {
+        val start = pillSeatRect
+        val end = if (!searching && coverSheetVisible) continueRowRect else null
+        if (start != null && end != null) {
+            dockStart = start
+            docking = true
+            pillWasShown = false
+        }
+    }
+    if (continueRowVisible) rowWasVisible = true
+    // The row left through the top while it owned the place: peel a copy
+    // off the row and fly it back down to the pill's seat. A bottom exit
+    // just lets the pill slide up on its own enter.
+    val continueIndex = continueLazyIndex(
+        uiState.surahs.map { it.id }.filterNot { it in pinnedOrder },
+        continueSurahId,
+        searching,
+        pinnedOrder,
+    )
+    if (!continueRowVisible && rowWasVisible && !docking && !undocking) {
+        val seat = pillSeatRect
+        val start = continueRowRect
+        if (seat != null && start != null && !searchActive && coverSheetVisible &&
+            continueIndex >= 0 && listState.firstVisibleItemIndex >= continueIndex &&
+            docked
+        ) {
+            undockStart = start
+            undocking = true
+        } else {
+            // No landing owns the row, a bottom exit, or nowhere to fly
+            // from: the pill returns on its plain enter, flightless.
+            docked = false
+        }
+        rowWasVisible = false
+    }
+    LaunchedEffect(continueRowVisible, pillWasShown, searchActive, coverSheetVisible) {
+        // showContinuePill is already false once the row is visible, so the
+        // dwell watches pillWasShown (the pill was up when the row arrived).
+        if (continueRowVisible && pillWasShown && !searchActive && coverSheetVisible) {
+            delay(ContinueDockDwellMs)
+            dockReady = true
+        } else {
+            dockReady = false
+        }
+    }
+    LaunchedEffect(docking) {
+        if (docking) {
+            dockProgress = 0f
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(ContinueDockMs, easing = LinearEasing),
+            ) { value, _ -> dockProgress = value }
+            docked = true
+            docking = false
+            dockStart = null
+        }
+    }
+    LaunchedEffect(undocking) {
+        if (undocking) {
+            undockProgress = 0f
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(ContinueUndockMs, easing = LinearEasing),
+            ) { value, _ -> undockProgress = value }
+            docked = false
+            undocking = false
+            undockStart = null
+            undockArrived = true
+        }
+    }
+    // The row came back, or search/cover took the sheet: abandon any
+    // flight and let the floats' own enters bring them back.
+    LaunchedEffect(continueRowVisible, searchActive, coverSheetVisible) {
+        if (!continueRowVisible || searchActive || !coverSheetVisible) {
+            docking = false
+            dockStart = null
+        }
+        if (continueRowVisible || searchActive || !coverSheetVisible) {
+            undocking = false
+            undockStart = null
+        }
+        if (searchActive || !coverSheetVisible) {
+            pillWasShown = false
+            rowWasVisible = false
+            docked = false
+        }
+    }
+    // The undocked pill lands exactly on its seat: skip its enter so the
+    // handoff from the ghost is seamless. Any later hide re-arms it.
+    LaunchedEffect(showContinuePill) {
+        if (!showContinuePill) undockArrived = false
+    }
     val listBottomInsetTarget = homeListBottomInset(
         pinnedSession = pinnedSession,
         pinnedHeight = if (pinnedSession) pinnedPlaybackHeight() else 0.dp,
         floatingVisible = showFloatingPlayback,
         floatingHeight = floatingPlaybackHeight,
         navigationBottom = navigationBottom,
-        continueVisible = showContinuePill,
+        continueVisible = showContinuePill || dwellHolding,
         continueHeight = continuePillHeight,
     )
     // One motion, not two: the sweep and the inset share duration and
@@ -528,6 +727,7 @@ fun HomeScreen(
     // scroll, spent without being seen.
     val pinTipEligible = coverSheetVisible && chapterRibbonReady && !searchActive &&
         pinTipChapter != null && uiState.pinned.isEmpty() && pinTipRowVisible &&
+        !docking && !undocking &&
         !transportOnScreen && placeRowMeasured && !listScrolling
     // The chapter that earned the lesson may be nowhere near the list's last
     // position (Continue and search open it from anywhere): bring its row into
@@ -834,7 +1034,15 @@ fun HomeScreen(
                                 null,
                             )
                         },
-                        modifier = modifier.then(
+                        modifier = (
+                            if (!searching && key == placeKey) {
+                                modifier.onGloballyPositioned {
+                                    continueRowRect = it.boundsInWindow()
+                                }
+                            } else {
+                                modifier
+                            }
+                            ).then(
                             if (moving) {
                                 Modifier
                                     .zIndex(1f)
@@ -1130,9 +1338,12 @@ fun HomeScreen(
             ) {
                 uiState.continueTarget?.let { target ->
                     FloatingPaperControl(
-                        visible = showContinuePill,
-                        enter = FloatingPaperEnter,
-                        exit = FloatingPaperExit,
+                        visible = (showContinuePill || dwellHolding) && !docking && !undocking,
+                        enter = if (undockArrived) EnterTransition.None else FloatingPaperEnter,
+                        // The dock ghost replaces the resting pill at its exact
+                        // seat on the same frame docking starts; a retirement
+                        // fade would read as a second animation under it.
+                        exit = if (docking) ExitTransition.None else FloatingPaperExit,
                         modifier = Modifier
                             .fillMaxWidth()
                             // The pill only ever shows while the transport is
@@ -1144,8 +1355,17 @@ fun HomeScreen(
                                 }
                             },
                     ) {
+                        // Seat on the ink, not the host: the AnimatedVisibility
+                        // wrapper carries the bottom clearance and nav pad,
+                        // which would launch every flight tall and drift it.
                         Box(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coords ->
+                                    if (showContinuePill || dwellHolding) {
+                                        pillSeatRect = coords.boundsInWindow()
+                                    }
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             ContinuePill(
@@ -1194,9 +1414,59 @@ fun HomeScreen(
                         },
                 )
             }
+            // Dock flights: a live copy of the pill travels between its
+            // resting seat and the chapter row — resizing, squaring its
+            // corners, settling every inset onto the row, then fading to
+            // reveal it (or landing back on its seat, seamless, on the way
+            // out). Sizing runs on layout because only a full morph lands
+            // exactly; the tree is tiny and the flight is half a second.
+            // The landing end tracks live bounds so flights still connect
+            // while the list moves. Undock reverses the morph instead of
+            // fading.
+            if (docking || undocking) {
+                val start = if (docking) dockStart else undockStart
+                val end = if (docking) continueRowRect else pillSeatRect
+                val target = uiState.continueTarget
+                val raw = if (docking) dockProgress else undockProgress
+                if (start != null && end != null && target != null &&
+                    start.width > 0f && start.height > 0f
+                ) {
+                    val flight = ContinueFlightEase.transform(raw.coerceIn(0f, 1f))
+                    val settled = if (docking) flight else 1f - flight
+                    // The Box origin is already the content origin: the
+                    // onGloballyPositioned feeding boxLeft/boxTop sits after
+                    // the Scaffold padding in the chain, so no padding math
+                    // belongs here (subtracting it lands every flight high).
+                    val left = lerp(start.left, end.left, flight) - boxLeft
+                    val top = lerp(start.top, end.top, flight) - boxTop
+                    val width = with(density) { lerp(start.width, end.width, flight).toDp() }
+                    val height = with(density) { lerp(start.height, end.height, flight).toDp() }
+                    Box(
+                        modifier = Modifier
+                            .absoluteOffset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                            .width(width)
+                            .height(height)
+                            .graphicsLayer {
+                                shape = RoundedCornerShape(continueDockRadius(settled))
+                                clip = true
+                                alpha = if (docking) continueDockAlpha(raw) else 1f
+                            }
+                            .clearAndSetSemantics {},
+                    ) {
+                        ContinuePill(
+                            target = target,
+                            onClick = {
+                                focusManager.clearFocus()
+                                onOpenSurah(target.surah.id, target.ayah, null, null)
+                            },
+                            docked = settled,
+                        )
+                    }
+                }
+            }
             // The pinning lesson is the sheet's topmost layer: composed
-            // last, above the bottom stack, the search pane and the
-            // bookmarks ribbon, so nothing on the sheet can
+            // last, above the dock flight, the bottom stack, the search
+            // pane and the bookmarks ribbon, so nothing on the sheet can
             // draw over its vellum, copy or Got it pill. Composed only
             // while it shows: the place row's bounds change every scroll
             // frame and are read here only then.
@@ -1319,9 +1589,53 @@ internal val ContinuePillVertical: Dp = 12.dp
 internal val ContinuePillRibbonHeight: Dp = 40.dp
 internal val ContinuePillArabicSize: TextUnit = 20.sp
 
-/** The chapter row's vertical band. */
+/** The chapter row geometry the flight lands on. */
 internal val ContinueRowVertical: Dp = 15.dp
 internal val ContinueRowRibbonHeight: Dp = 44.dp
+internal val ContinueRowEndInset: Dp = HomeEndInset + HomeArabicOpticalInset
+
+/** Wash-to-row corner collapse over the dock flight (pill radius → rectangle). */
+internal fun continueDockRadius(flight: Float): Dp =
+    ContinuePillRadius * (1f - flight.coerceIn(0f, 1f))
+
+/** The docked pill holds opaque through the flight, then fades into its row. */
+internal fun continueDockAlpha(progress: Float): Float =
+    1f - ((progress - ContinueDockFadeFrom) / (1f - ContinueDockFadeFrom)).coerceIn(0f, 1f)
+
+/** Outer margin melts so the wash lands full-bleed on the row's width. */
+internal fun continueDockMargin(docked: Float): Dp =
+    ContinuePillMargin * (1f - docked.coerceIn(0f, 1f))
+
+/** Ribbon lane slides to the row's lane so the cloths coincide on landing. */
+internal fun continueDockStartInset(docked: Float): Dp =
+    ContinuePillStartInset * (1f - docked.coerceIn(0f, 1f))
+
+/** Trailing inset glides out so the Arabic lands on the row's Arabic rail. */
+internal fun continueDockEndInset(docked: Float): Dp =
+    ContinuePillEndInset + (ContinueRowEndInset - ContinuePillEndInset) * docked.coerceIn(0f, 1f)
+
+/** The CONTINUE flag dissolves across the flight; the row has none. */
+internal fun continueDockCapsAlpha(docked: Float): Float = 1f - docked.coerceIn(0f, 1f)
+
+/**
+ * Lazy-column index of the reading-place row: the surahs lead the list in
+ * order (no section label outside search, no spacer above them). Negative when the row
+ * is not on the sheet — searching, or no reading place at all.
+ */
+internal fun continueLazyIndex(
+    surahIds: List<Int>,
+    continueId: Int?,
+    searching: Boolean,
+    /** The pinned block leads the list: air, then its flag, then its rows. */
+    pinnedOrder: List<Int> = emptyList(),
+): Int {
+    if (searching || continueId == null) return -1
+    val pinned = pinnedOrder.indexOf(continueId)
+    if (pinned >= 0) return 2 + pinned
+    val position = surahIds.indexOf(continueId)
+    val lead = if (pinnedOrder.isEmpty()) 0 else pinnedOrder.size + 2
+    return if (position < 0) -1 else lead + position
+}
 
 /**
  * The pinned band: the Continue pill's green wash laid edge to edge across
@@ -1397,28 +1711,34 @@ private val LiftScrollZone = 72.dp
 private val LiftScrollSpeed = 14.dp
 
 /**
- * The reading place floats at the foot of Chapters whenever it exists.
- * Search owns the sheet while active, and the pill is cover-gated like the
- * transport, so it never stacks on the pinned chapter session or the
- * playback bar.
+ * The reading place floats only while its chapter row is scrolled out of
+ * view. Search owns the sheet while active, and the pill is cover-gated
+ * like the transport, so it never stacks on the pinned chapter session.
+ * [listLaidOut] holds the pill back until the chapter list has measured:
+ * on the first composition the row-visibility rule sees no rows, and a
+ * pill that showed would dwell and fly to a row that was already in view.
  */
 internal fun shouldShowContinuePill(
     continuePresent: Boolean,
     searchActive: Boolean = false,
     coverVisible: Boolean = true,
+    continueRowVisible: Boolean = false,
     /** The transport owns the bottom paper while it is up: no stacking. */
     transportVisible: Boolean = false,
-): Boolean = continuePresent &&
+    listLaidOut: Boolean = true,
+): Boolean = listLaidOut &&
+    continuePresent &&
     !searchActive &&
     coverVisible &&
+    !continueRowVisible &&
     !transportVisible
 
 /**
  * Pill-shaped stand-in for the chapter row: the green place ribbon and a
  * small-caps CONTINUE flag over the same bilingual identity
  * (transliterated name, ayah place, Arabic name) on the same quiet green wash
- * as [ReturnToAyahPill], floating over the paper as the always-available way
- * back to listening. No card, elevation, or border — the wash
+ * as [ReturnToAyahPill], floating over the paper until its row scrolls into
+ * view and the pill docks away. No card, elevation, or border — the wash
  * is the container. The ribbon is the shared
  * [VerseBookmarkRibbon] place cloth, not a bespoke mark. Ribbon, gold
  * number, and bilingual name keep the chapter row's order; Arabic ends
@@ -1428,19 +1748,23 @@ internal fun shouldShowContinuePill(
 private fun ContinuePill(
     target: ContinueTarget,
     onClick: () -> Unit,
+    /** Dock flight progress: 0 resting, 1 settled exactly onto the chapter row. */
+    docked: Float = 0f,
     pinned: Boolean = false,
-    /** Holding the pill pins its chapter, or unpins it; null leaves it a tap. */
+    /** Holding the pill pins its chapter, or unpins it; null leaves it a tap (the dock ghost). */
     onHeld: (() -> Unit)? = null,
     /** Wet ink left on the pill after a hold, 1 → 0 as it dries; read at draw time. */
     wet: () -> Float = { 0f },
 ) {
     val colors = MaterialTheme.colorScheme
+    val settled = docked.coerceIn(0f, 1f)
     val wetInkColor = colors.primary.copy(alpha = WetInkAlpha)
-    val shape = ContinuePillShape
+    val vertical = ContinuePillVertical + (ContinueRowVertical - ContinuePillVertical) * settled
+    val shape = RoundedCornerShape(continueDockRadius(settled))
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .padding(horizontal = ContinuePillMargin)
+            .padding(horizontal = continueDockMargin(settled))
             .background(QuranTheme.accents.greenWash, shape)
             // Clip the cloth to the wash so the ribbon's straight-cut ends
             // can never poke past the curve.
@@ -1458,10 +1782,10 @@ private fun ContinuePill(
                 if (ink > 0f) drawRect(wetInkColor.copy(alpha = wetInkColor.alpha * ink))
             }
             .padding(
-                start = ContinuePillStartInset,
-                end = ContinuePillEndInset,
-                top = ContinuePillVertical,
-                bottom = ContinuePillVertical,
+                start = continueDockStartInset(settled),
+                end = continueDockEndInset(settled),
+                top = vertical,
+                bottom = vertical,
             )
             .semantics {
                 contentDescription =
@@ -1483,7 +1807,10 @@ private fun ContinuePill(
             bottomGap = 0.dp,
             modifier = Modifier
                 .width(HomeRibbonLane)
-                .height(ContinuePillRibbonHeight),
+                .height(
+                    ContinuePillRibbonHeight +
+                        (ContinueRowRibbonHeight - ContinuePillRibbonHeight) * settled,
+                ),
         )
         // Row order, compacted: ribbon, gold number, then the name —
         // the pill keeps the chapter row's structure, not its rails.
@@ -1501,7 +1828,7 @@ private fun ContinuePill(
                 text = "CONTINUE",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = CAPS_TRACKING),
                 fontSize = 10.sp,
-                color = QuranTheme.accents.greenQuiet,
+                color = QuranTheme.accents.greenQuiet.copy(alpha = continueDockCapsAlpha(settled)),
                 maxLines = 1,
             )
             Spacer(Modifier.height(2.dp))
@@ -1524,11 +1851,15 @@ private fun ContinuePill(
             }
         }
         Spacer(Modifier.width(12.dp))
-        // 16 margin + 16 inset = 32, the rows' Arabic rail (28 + 4 optical).
+        // At rest 16 margin + 16 inset = 32, the rows' Arabic rail (28 + 4
+        // optical); docked the wash is full-bleed with the rail's own 32.
         Text(
             text = target.surah.nameArabic,
             style = ArabicTitleStyle,
-            fontSize = ContinuePillArabicSize,
+            fontSize = (
+                ContinuePillArabicSize.value +
+                    (ArabicTitleStyle.fontSize.value - ContinuePillArabicSize.value) * settled
+                ).sp,
             color = QuranTheme.accents.greenInk,
             maxLines = 1,
         )

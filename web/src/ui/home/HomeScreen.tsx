@@ -666,6 +666,10 @@ export function HomeScreen({
         surah={continueSurah}
         ayah={lastAyah}
         eligible={continueEligible}
+        rowKey={placeKey}
+        sheetRef={sheetRef}
+        scrollerRef={scrollerRef}
+        layoutKey={`${filtered.length}|${pinnedSurahIds.join(',')}|${showFloat}`}
         onFloatChange={onContinueFloat}
         onPrepare={() => continueSurah && prepareChapter(continueSurah.id)}
         onOpen={() => continueSurah && appStore.openReading(continueSurah.id, lastAyah)}

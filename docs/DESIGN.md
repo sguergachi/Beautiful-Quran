@@ -1836,6 +1836,9 @@ behind it. Web keeps its pill, in the same green wash, at the foot of the
 list: a 28 px radius, 16 px outer inset, 40 px green place cloth,
 gold chapter number, CONTINUE flag, and compact bilingual chapter and ayah,
 also persistent regardless of the place row's visibility.
+The earlier dock/undock flight (the pill flying into its row once it sat fully in
+view) is parked, not deleted: Android `ContinueDocksIntoRow` and web
+`DOCKS_INTO_ROW` are `false`, and flipping them restores it.
 The shared ribbon is decorative inside one accessible resume button. Only one
 continue pill appears: it resumes the last-heard place, using the saved reading
 place before any listening. Both platforms keep the 28 dp/px outer lane, 26 dp/px number
