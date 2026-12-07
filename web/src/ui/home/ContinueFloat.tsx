@@ -3,6 +3,14 @@ import type { Surah } from '../../data/models'
 import { VerseBookmarkRibbon } from '../../render/VerseBookmarkRibbon'
 import { rowPlacement, type RowPlacement } from './continuePlace'
 
+/**
+ * Whether the pill docks away into its chapter row once the row is in view.
+ * OFF: the pill stays at the foot of Chapters whenever a place exists (PR #970,
+ * mirroring Android `ContinueDocksIntoRow`). The dock/undock flight below is
+ * kept as dead code behind this flag in case we want it back: flip to `true`.
+ */
+const DOCKS_INTO_ROW = false
+
 /** Android `ContinueDockDwellMs`: the row must sit in view a beat first. */
 const DOCK_DWELL_MS = 500
 /** Android `ContinueDockMs` / `ContinueUndockMs`. */
@@ -93,6 +101,8 @@ export function ContinueFloat({
   }
   const placementNow = (): RowPlacement => {
     const scroller = scrollerRef.current
+    // Docking off: the row never owns the place, so the pill is never docked.
+    if (!DOCKS_INTO_ROW) return scroller?.querySelector('[data-row-key]') ? 'none' : 'unmeasured'
     const row = rowElement()
     if (!scroller || !row) return scroller?.querySelector('[data-row-key]') ? 'none' : 'unmeasured'
     const view = scroller.getBoundingClientRect()

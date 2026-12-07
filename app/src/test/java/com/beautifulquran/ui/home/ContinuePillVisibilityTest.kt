@@ -10,6 +10,12 @@ import org.junit.Test
 class ContinuePillVisibilityTest {
 
     @Test
+    fun pillDoesNotDockIntoItsRow() {
+        // The dock flight is parked behind this flag (see HomeScreen.kt).
+        assertFalse(ContinueDocksIntoRow)
+    }
+
+    @Test
     fun visibleWhenRowScrolledOutOfView() {
         assertTrue(
             shouldShowContinuePill(

@@ -1822,27 +1822,23 @@ flash; ayah-level concept and quoted-phrase hits open the verse without
 inventing an Arabic word to highlight.
 **Android:** continue listening no longer takes a persistent top band in the
 scrolling chapter document: the reading place lives in its chapter row, marked
-by the place ribbon in situ. While that row is scrolled out of view a quiet green
-pill (the same `greenWash` as the playback bar's return button) — the place
-ribbon, gold number, and a small-caps CONTINUE flag
-over the chapter row's bilingual identity, set in a rounded wash on the rows'
-own Arabic rail — floats at the bottom (above the gesture inset). It stands
-down entirely while the playback bar is up; the bar owns the bottom paper and
-the two never stack. Once the row sits fully in view for half a second the
-pill — which holds its seat through the wait instead of fading early — flies
-up to the row — resizing onto its exact bounds, squaring its corners, settling
-every inset, then fading to reveal the row — so the row owns the tap, and
-scrolling back down peels it off the top and settles it home again. Flights
-only ever arm off a fully-visible row and cancel the moment it leaves, so
-flings pass through untouched. The pill also never rises until the chapter
-list has measured its first pass: on the list's first composition the
-row-visibility rule cannot see the row yet, and a launch whose reading row
-is already in view must behave as if the pill had always been docked away —
-no pop, dwell, or late flight. On departure the resting pill does not fade:
-it is replaced in place by the flight's own copy, so the departure is only
-ever one motion. Web keeps its pill, in the same green wash, in its top
-continue area: a 28 px radius, 16 px outer inset, 40 px green place cloth,
-gold chapter number, CONTINUE flag, and compact bilingual chapter and ayah.
+by the place ribbon in situ. A quiet green pill (the same `greenWash` as the
+playback bar's return button) — the place ribbon, gold number, and a small-caps
+CONTINUE flag over the chapter row's bilingual identity, set in a rounded wash
+on the rows' own Arabic rail — floats at the bottom (above the gesture inset)
+whenever a place exists, even while its chapter row is in view, so the way back
+to listening is always within reach. The row's own ribbon remains the place
+marker; the pill does not dock away, so there is no dwell, flight, or layout
+shift as the list scrolls. It stands down entirely while the playback bar is
+up; the bar owns the bottom paper and the two never stack. The list's bottom
+clearance follows the pill's presence and measured height, so rows never hide
+behind it. Web keeps its pill, in the same green wash, at the foot of the
+list: a 28 px radius, 16 px outer inset, 40 px green place cloth,
+gold chapter number, CONTINUE flag, and compact bilingual chapter and ayah,
+also persistent regardless of the place row's visibility.
+The earlier dock/undock flight (the pill flying into its row once it sat fully in
+view) is parked, not deleted: Android `ContinueDocksIntoRow` and web
+`DOCKS_INTO_ROW` are `false`, and flipping them restores it.
 The shared ribbon is decorative inside one accessible resume button. Only one
 continue pill appears: it resumes the last-heard place, using the saved reading
 place before any listening. Both platforms keep the 28 dp/px outer lane, 26 dp/px number
@@ -1920,9 +1916,8 @@ capsules; a feathered ink wash (its soft edge reads as a shadow). The owner
 chose the band from an on-device comparison of rectangle, capsules, band and
 wash.
 
-The current-place ribbon (and the Continue pill's docking target) is on the
-pinned row when the chapter is pinned; it hangs in the sheet-edge lane on
-the band. Search owns the sheet while active, so the band stands down.
+The current-place ribbon is on the pinned row when the chapter is pinned; it
+hangs in the sheet-edge lane on the band. Search owns the sheet while active, so the band stands down.
 Pinning from the top of the sheet scrolls the band into view; a reader deep
 in the list keeps their place. Stored as `Settings.pinnedSurahIds`. The web
 mirrors it (`docs/WEB.md` §6.3) in the same Continue green, `--green-wash`.

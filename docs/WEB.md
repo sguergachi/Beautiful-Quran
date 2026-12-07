@@ -806,9 +806,12 @@ Below that size nothing changes. Rationale in
    Android-style continue pill, and compact 28 / 26 / 4 px chapter grid mirror
    the Android Home sheet while the whole composition remains centred at a
    640 px maximum measure.
-   The top continue area uses Android's resting pill geometry: 28 px corners,
-   16 px outer insets, a passive green place ribbon, gold chapter number,
-   small CONTINUE flag, and bilingual chapter identity with the saved ayah.
+   The continue pill floats at the foot of the chapter list whenever a place
+   exists, using Android's resting pill geometry: 28 px corners, 16 px outer
+   insets, a passive green place ribbon, gold chapter number, small CONTINUE
+   flag, and bilingual chapter identity with the saved ayah. It stays put even
+   while its chapter row is in view, so the way back to listening is always
+   within reach; the list reserves its seat and nothing docks or shifts.
    It is washed in `--green-wash`, Android's `greenWash`. A dedicated mint
    `--continue-wash` (from Android PR #871, since reverted there) was removed:
    the owner rejects mint anywhere in the app.

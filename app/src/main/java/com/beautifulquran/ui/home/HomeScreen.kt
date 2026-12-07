@@ -168,6 +168,18 @@ private const val SEARCH_ITEM_INDEX = 0
 /** How far (px) the list must move before a scroll counts as "dismiss". */
 internal const val DISMISS_SCROLL_THRESHOLD_PX = 24
 
+/**
+ * Whether the Continue pill docks away into its chapter row once the row is
+ * fully in view. OFF: the pill stays at the foot of Chapters whenever a place
+ * exists, so the way back to listening is always within reach (PR #970).
+ *
+ * The whole dock/undock flight below (dwell, ghost flight, row-bounds morph)
+ * is kept as dead code behind this flag in case we want it back later:
+ * flip it to `true` to restore the earlier behaviour. With it off,
+ * [continueRowVisible] is always false, so no flight ever arms.
+ */
+internal const val ContinueDocksIntoRow = false
+
 /** The pill's flight up to its row: far enough to travel that it earns a
  * drawer-scale duration; the strong ease-in-out keeps both ends graceful. */
 internal const val ContinueDockMs = 500
@@ -370,7 +382,7 @@ fun HomeScreen(
     // as a miss. The row then owns the tap; the pill lands on its bounds.
     val continueRowVisible by remember(placeKey, searching) {
         derivedStateOf {
-            if (continueSurahId == null || searching) {
+            if (!ContinueDocksIntoRow || continueSurahId == null || searching) {
                 false
             } else {
                 val info = listState.layoutInfo
