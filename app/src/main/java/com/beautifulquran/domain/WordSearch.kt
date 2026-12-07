@@ -115,6 +115,19 @@ fun matchWordSearch(
 ): List<WordSearchHit> {
     val parsed = parseSearchQuery(query)
     if (parsed.text.length < WORD_SEARCH_MIN_QUERY_LENGTH || maxHits <= 0) return emptyList()
+    // An Arabic query searches the Arabic text itself, whatever English
+    // surface the reader shows; its literal matches then bridge to the
+    // English semantic tiers through their own word glosses (see below).
+    val arabicText = normalizeArabicForSearch(parsed.text)
+    val isArabicQuery = arabicText.isNotEmpty()
+    val sources = if (isArabicQuery) sources.copy(arabic = true) else sources
+    // Glosses of the literally matched Arabic words (with how many words
+    // carry each) and their ayahs' verse translations: the semantic bridge.
+    val arabicSeedGlosses = LinkedHashMap<String, Int>()
+    val arabicSeedTranslations = linkedSetOf<String>()
+    // Ayahs that visibly show the typed Arabic (concept evidence).
+    val arabicLiteralKeys = HashSet<Int>()
+    var arabicSeedCache: List<ParsedSearchQuery>? = null
     data class RankedHit(
         val key: Int,
         val indexAt: Int,
@@ -158,9 +171,11 @@ fun matchWordSearch(
     }
 
     fun scanOriginal(allowFuzzy: Boolean) {
+        arabicSeedCache = null
         val arabic = normalizeArabicForSearch(parsed.text)
+        // Ayah-level Arabic keeps word boundaries so a phrase can be bounded.
+        val arabicPhrase = normalizeArabicPhraseForSearch(parsed.text)
         val latin = parsed.copy(text = if (arabic.isEmpty()) parsed.text.lowercase() else "")
-        val arabicQuery = parsed.copy(text = arabic)
         val arabicCache = HashMap<String, Int>()
         val glossCache = HashMap<String, Int>(24_000)
         val transliterationCache = HashMap<String, Int>(20_000)
@@ -175,7 +190,14 @@ fun matchWordSearch(
             if ((i and 0xfff) == 0) checkCancelled()
             val entry = index[i]
             val arabicMatch = if (sources.arabic && arabic.isNotEmpty()) {
-                cached(entry.arabicNorm, arabicQuery, arabicCache)
+                // Arabic words carry proclitics (و ف ب ك ل ال) the typist
+                // omits; the typed word must still begin the stripped word.
+                arabicCache.getOrPut(entry.arabicNorm) {
+                    maxOf(
+                        arabicWordRelevance(entry.arabicNorm, arabic, parsed.exactOnly),
+                        searchLowerTextRelevance(entry.arabicNorm, arabic, parsed.exactOnly, allowFuzzy),
+                    )
+                }
             } else null
             val glossMatch = if (sources.wordGloss) {
                 cached(entry.translationLower, latin, glossCache)
@@ -204,7 +226,13 @@ fun matchWordSearch(
                 reason = if (allowFuzzy) "Spelling match" else "Text match",
             )
             if (!parsed.exactOnly && score > 0 && entry.root.isNotEmpty()) matchedRoots += entry.root
-            firstIndex.putIfAbsent(entry.surahId * 1_000 + entry.ayahNumber, i)
+            val key = entry.surahId * 1_000 + entry.ayahNumber
+            if (isArabicQuery && arabicMatch != null && arabicMatch > 0) {
+                arabicSeedGlosses.merge(entry.translationLower, 1, Int::plus)
+                arabicSeedTranslations += entry.ayahTranslation
+                arabicLiteralKeys += key
+            }
+            firstIndex.putIfAbsent(key, i)
         }
         var at = 0
         while (at < index.size) {
@@ -216,12 +244,17 @@ fun matchWordSearch(
             ) {
                 end++
             }
+            val ayahArabic = if (sources.arabic && arabic.isNotEmpty()) {
+                normalizeArabicPhraseForSearch(anchor.ayahText)
+            } else ""
+            val arabicScore = if (ayahArabic.isEmpty()) 0 else searchTextRelevance(
+                ayahArabic,
+                parsed.copy(text = arabicPhrase),
+                allowFuzzy,
+            )
+            if (arabicScore > 0) arabicLiteralKeys += anchor.surahId * 1_000 + anchor.ayahNumber
             val score = maxOf(
-                if (!sources.arabic || arabic.isEmpty()) 0 else searchTextRelevance(
-                    normalizeArabicForSearch(anchor.ayahText),
-                    parsed.copy(text = arabic),
-                    allowFuzzy,
-                ),
+                arabicScore,
                 if (sources.verseTranslation) {
                     searchTextRelevance(anchor.ayahTranslation, latin, allowFuzzy)
                 } else 0,
@@ -236,7 +269,7 @@ fun matchWordSearch(
             )
             val correction = if (allowFuzzy && score > 0) {
                 if (sources.arabic && arabic.isNotEmpty()) {
-                    fuzzyWordMatch(normalizeArabicForSearch(anchor.ayahText), arabic)
+                    fuzzyWordMatch(ayahArabic, arabicPhrase)
                 } else {
                     (if (sources.verseTranslation) {
                         fuzzyWordMatch(EnglishTypography.fold(anchor.ayahTranslation).lowercase(), latin.text)
@@ -259,7 +292,61 @@ fun matchWordSearch(
         }
     }
 
-    fun scanConcepts(allowFuzzy: Boolean) {
+    /**
+     * Each content word of a phrase whose whole run matched no single word
+     * (الرحمن الرحيم), with its own glosses and translations, so every word
+     * contributes seeds. Particles never seed: في reaches every surah.
+     */
+    fun arabicPhraseSeedGroups(): List<ArabicSeedGroup> {
+        if (normalizeArabicPhraseForSearch(parsed.text).split(' ').size < 2) return emptyList()
+        val terms = arabicQueryTerms(parsed.text)
+        if (terms.isEmpty()) return emptyList()
+        val groups = terms.map { ArabicSeedGroup(LinkedHashMap(), linkedSetOf()) }
+        val caches = terms.map { HashMap<String, Boolean>() }
+        for (i in index.indices) {
+            if ((i and 0xfff) == 0) checkCancelled()
+            val entry = index[i]
+            terms.forEachIndexed { t, term ->
+                val hit = caches[t].getOrPut(entry.arabicNorm) {
+                    arabicWordRelevance(entry.arabicNorm, term, exactOnly = false) > 0
+                }
+                if (hit) {
+                    groups[t].glosses.merge(entry.translationLower, 1, Int::plus)
+                    groups[t].translations += entry.ayahTranslation
+                }
+            }
+        }
+        return groups
+    }
+
+    /**
+     * English queries that carry an Arabic query to its semantic tiers, the
+     * most attested first: content words of the literally matched words'
+     * glosses. Before word glosses sync, verse translations bridge instead.
+     * Computed once per literal scan.
+     */
+    fun arabicSeedQueries(): List<ParsedSearchQuery> {
+        if (parsed.exactOnly) return emptyList()
+        arabicSeedCache?.let { return it }
+        val groups = if (arabicSeedTranslations.isNotEmpty()) {
+            listOf(ArabicSeedGroup(arabicSeedGlosses, arabicSeedTranslations))
+        } else {
+            arabicPhraseSeedGroups()
+        }
+        val glossSeeds = interleaveSeeds(groups.map { arabicGlossSeeds(it.glosses) }).take(12)
+        val seeds = glossSeeds.ifEmpty {
+            val quranTranslations = firstIndex.values
+                .map { index[it].ayahTranslation.lowercase() }
+                .distinct()
+            interleaveSeeds(groups.map { arabicTranslationSeeds(it.translations, quranTranslations) }).take(4)
+        }
+        return seeds.map { ParsedSearchQuery(it, exactOnly = false) }.also { arabicSeedCache = it }
+    }
+
+    fun scanConcepts(
+        allowFuzzy: Boolean,
+        seedQueries: List<ParsedSearchQuery>? = null,
+    ) {
         if (parsed.exactOnly || concepts.isEmpty()) return
         data class SemanticRank(
             val best: Int,
@@ -271,11 +358,16 @@ fun matchWordSearch(
             val total: Int get() = best + bonus
         }
         val semantic = HashMap<Int, SemanticRank>()
+        val evidenceCache = HashMap<Int, Boolean>()
         for (concept in concepts) {
             checkCancelled()
-            val score = conceptRelevance(concept, parsed, allowFuzzy)
+            val score = if (seedQueries != null) {
+                seedQueries.maxOfOrNull { conceptRelevance(concept, it, allowFuzzy = false) } ?: 0
+            } else {
+                conceptRelevance(concept, parsed, allowFuzzy)
+            }
             if (score <= 0) continue
-            val correction = if (allowFuzzy) {
+            val correction = if (seedQueries != null) null else if (allowFuzzy) {
                 sequenceOf(concept.name)
                     .plus(concept.primaryTerms)
                     .plus(concept.secondaryTerms)
@@ -285,21 +377,30 @@ fun matchWordSearch(
                 null
             }
             val terms = conceptHighlightTerms(concept)
-            val evidenceQuery = ParsedSearchQuery(correction ?: parsed.text, exactOnly = false)
+            val evidenceQueries = seedQueries
+                ?: listOf(ParsedSearchQuery(correction ?: parsed.text, exactOnly = false))
             for (key in concept.ayahKeys) {
-                val hasVisibleEvidence = firstIndex[key]?.let { at ->
-                    maxOf(
-                        if (sources.verseTranslation) {
-                            searchTextRelevance(index[at].ayahTranslation, evidenceQuery, false)
-                        } else 0,
-                        if (sources.wordGloss) {
-                            searchTextRelevance(sameAyahGlossLine(index, at), evidenceQuery, false)
-                        } else 0,
-                        if (sources.transliteration) {
-                            searchTextRelevance(sameAyahTransliterationLine(index, at), evidenceQuery, false)
-                        } else 0,
-                    ) > 0
-                } == true
+                fun evidence(): Boolean {
+                    if (isArabicQuery && key in arabicLiteralKeys) return true
+                    val at = firstIndex[key] ?: return false
+                    val ayahTranslation = if (sources.verseTranslation) index[at].ayahTranslation else null
+                    val glossLine = if (sources.wordGloss) sameAyahGlossLine(index, at) else null
+                    val transliterationLine = if (sources.transliteration) {
+                        sameAyahTransliterationLine(index, at)
+                    } else null
+                    return evidenceQueries.any { evidenceQuery ->
+                        listOfNotNull(ayahTranslation, glossLine, transliterationLine).any {
+                            searchTextRelevance(it, evidenceQuery, false) > 0
+                        }
+                    }
+                }
+                // Without a per-concept correction the evidence queries are
+                // the same for every concept: judge each ayah once.
+                val hasVisibleEvidence = if (correction == null) {
+                    evidenceCache.getOrPut(key, ::evidence)
+                } else {
+                    evidence()
+                }
                 val groundedScore = score + if (hasVisibleEvidence) {
                     VISIBLE_CONCEPT_EVIDENCE_BONUS
                 } else {
@@ -407,15 +508,33 @@ fun matchWordSearch(
     }
 
     scanOriginal(allowFuzzy = false)
-    scanConcepts(allowFuzzy = false)
+    if (isArabicQuery) {
+        if (!parsed.exactOnly) scanConcepts(allowFuzzy = false, seedQueries = arabicSeedQueries())
+    } else {
+        scanConcepts(allowFuzzy = false)
+    }
     if (ranked.size < 3) {
-        thesaurusLookupKey(parsed)?.let { key ->
-            scanRelated(thesaurus[key].orEmpty())
+        if (isArabicQuery) {
+            if (!parsed.exactOnly) {
+                val related = arabicSeedQueries()
+                    .flatMap { seed -> seed.text.split(' ').filter { it.length >= 3 } }
+                    .flatMap { word -> thesaurus[word].orEmpty() }
+                    .distinctBy { it.text.lowercase() }
+                scanRelated(related)
+            }
+        } else {
+            thesaurusLookupKey(parsed)?.let { key ->
+                scanRelated(thesaurus[key].orEmpty())
+            }
         }
     }
     if (ranked.isEmpty()) {
         scanOriginal(allowFuzzy = true)
-        scanConcepts(allowFuzzy = true)
+        if (isArabicQuery) {
+            if (!parsed.exactOnly) scanConcepts(allowFuzzy = false, seedQueries = arabicSeedQueries())
+        } else {
+            scanConcepts(allowFuzzy = true)
+        }
     }
     if (!parsed.exactOnly && matchedRoots.isNotEmpty()) {
         for (i in index.indices) {
@@ -565,6 +684,10 @@ internal fun snippetDisplayText(
     sources: WordSearchSources = WordSearchSources(),
 ): WordSearchSnippet {
     val candidates = buildList {
+        // An Arabic query is shown its Arabic ayah, not the English surface.
+        if (sources.arabic && normalizeArabicForSearch(query).isNotEmpty()) {
+            add(WordSearchSnippet(entry.ayahText, WordSearchDisplaySource.ARABIC))
+        }
         if (sources.verseTranslation) {
             add(WordSearchSnippet(entry.ayahTranslation, WordSearchDisplaySource.VERSE_TRANSLATION))
         }
@@ -582,6 +705,12 @@ internal fun snippetDisplayText(
         if (sources.arabic) {
             add(WordSearchSnippet(entry.ayahText, WordSearchDisplaySource.ARABIC))
         }
+    }
+    // An Arabic query's snippet is its Arabic ayah even when the match is
+    // semantic and no typed word appears in it (whole excerpt goes gold).
+    if (normalizeArabicForSearch(query).isNotEmpty()) {
+        candidates.firstOrNull { it.source == WordSearchDisplaySource.ARABIC }
+            ?.let { return it }
     }
     return candidates.firstOrNull { candidate ->
         highlightNeedles(
@@ -633,21 +762,34 @@ private fun visibleSearchTargetIndices(
         index[hi + 1].ayahNumber == anchor.ayahNumber
     ) hi++
 
-    val arabicTerms = query.split(Regex("[^\\p{L}\\p{N}]+"))
-        .map(::normalizeArabicForSearch)
-        .filter(String::isNotEmpty)
+    val parsedQuery = parseSearchQuery(query)
+    val arabicQuery = normalizeArabicForSearch(parsedQuery.text).isNotEmpty()
+    val arabicTerms = arabicQueryTerms(parsedQuery.text)
     if (arabicTerms.isNotEmpty()) {
-        return (lo..hi).filter { i ->
-            arabicTerms.any { term -> index[i].arabicNorm.contains(term) }
+        val arabicTargets = (lo..hi).filter { i ->
+            arabicTerms.any { term ->
+                arabicWordRelevance(index[i].arabicNorm, term, parsedQuery.exactOnly) > 0
+            }
         }
+        // Semantic (concept/related) ayahs may not contain the typed word:
+        // fall through and ground them in the gloss behind the gold term.
+        if (arabicTargets.isNotEmpty()) return arabicTargets
     }
 
     val needles = highlightNeedles(displayText, query, "", semanticLabel, semanticTerms)
-    val terms = needles
+    val terms = (needles
         .flatMap { needle ->
             listOf(needle) + Regex("[\\p{L}\\p{N}]+").findAll(needle).map { it.value } +
                 if (EnglishContractions.mayExpand(needle)) EnglishContractions.words(needle) else emptyList()
-        }
+        } + if (arabicQuery) {
+            // Arabic display can never show the English semantic terms, so
+            // ground the hit in the word gloss behind them directly.
+            (semanticTerms + semanticLabel).flatMap {
+                Regex("[\\p{L}\\p{N}]+").findAll(it).map(MatchResult::value)
+            }
+        } else {
+            emptyList()
+        })
         .filter { it.length >= 3 && it.lowercase() !in highlightFillers }
         .distinctBy(String::lowercase)
     val targets = (lo..hi).filter { i ->
@@ -961,6 +1103,17 @@ private fun highlightNeedleSpecs(
     }
     val parsed = parseSearchQuery(query)
     add(parsed.text, wholeWord = parsed.exactOnly, wordPrefix = !parsed.exactOnly)
+    // Typed Arabic has no tashkeel, the page does: gold the surface word
+    // whose stripped form carries the typed word instead of nothing.
+    val arabicTerms = arabicQueryTerms(parsed.text)
+    if (arabicTerms.isNotEmpty()) {
+        Regex("\\S+").findAll(haystack).forEach { match ->
+            val surface = normalizeArabicForSearch(match.value)
+            if (arabicTerms.any { arabicWordRelevance(surface, it, parsed.exactOnly) > 0 }) {
+                add(match.value, wholeWord = false)
+            }
+        }
+    }
     if (!parsed.exactOnly) {
         EnglishContractions.ranges(haystack, parsed.text).forEach { add(haystack.substring(it)) }
     }
@@ -1052,6 +1205,73 @@ private val targetContextFillers = highlightFillers + setOf(
     "them", "there", "these", "to", "we", "what", "when", "where", "which", "who",
     "whom", "whose", "why", "would",
 )
+
+/**
+ * Gloss words that never stand for an Arabic query's meaning: pronouns,
+ * auxiliaries and the Quran-wide connectives of the word-by-word gloss.
+ * Declared after [targetContextFillers], which it extends.
+ */
+private val arabicSeedFillers = targetContextFillers + setOf(
+    "all", "also", "any", "been", "being", "did", "does", "each", "even", "every",
+    "indeed", "most", "one", "ones", "only", "our", "over", "own", "said", "say",
+    "says", "some", "surely", "upon", "verily", "very", "yourselves", "themselves",
+)
+
+private val seedWordSeparator = Regex("[^\\p{L}\\p{N}]+")
+
+/** One Arabic word's matches: gloss → matched words carrying it, and their ayahs' translations. */
+private class ArabicSeedGroup(
+    val glosses: MutableMap<String, Int>,
+    val translations: MutableSet<String>,
+)
+
+/** Content words (and multi-word content phrases) of matched glosses, most-carried first. */
+private fun arabicGlossSeeds(glosses: Map<String, Int>): List<String> {
+    val weights = LinkedHashMap<String, Int>()
+    for ((gloss, count) in glosses) {
+        val words = gloss.lowercase().split(seedWordSeparator)
+            .filter { it.length >= 3 && it !in arabicSeedFillers }
+            .distinct()
+        if (words.size > 1) weights.merge(words.joinToString(" "), count, Int::plus)
+        words.forEach { weights.merge(it, count, Int::plus) }
+    }
+    // Stable: equally carried seeds keep Quran order.
+    return weights.entries.sortedByDescending { it.value }.map { it.key }
+}
+
+/**
+ * Words repeated across most matched verses' translations and rare in the
+ * whole Quran ([quranTranslations]) — the query's meaning, not one verse's
+ * other subjects. One verse is no evidence: a seed needs two verses and half.
+ */
+private fun arabicTranslationSeeds(
+    translations: Set<String>,
+    quranTranslations: List<String>,
+): List<String> {
+    val matched = translations.size
+    if (matched < 2) return emptyList()
+    val minCount = maxOf(2, (matched + 1) / 2)
+    val counts = HashMap<String, Int>()
+    for (translation in translations) {
+        translation.lowercase().split(seedWordSeparator)
+            .filter { it.length >= 3 && it !in arabicSeedFillers }
+            .distinct()
+            .forEach { counts.merge(it, 1, Int::plus) }
+    }
+    return counts.filterValues { it >= minCount }.keys
+        .map { word -> word to quranTranslations.count { word in it } }
+        .filter { it.second in 1..200 }
+        .sortedBy { it.second }
+        .map { it.first }
+}
+
+/** Round-robin over each word's seeds so a phrase's every word contributes. */
+private fun interleaveSeeds(lists: List<List<String>>): List<String> {
+    val out = LinkedHashSet<String>()
+    val longest = lists.maxOfOrNull { it.size } ?: 0
+    for (i in 0 until longest) for (list in lists) list.getOrNull(i)?.let(out::add)
+    return out.toList()
+}
 
 private val translationOnlyAuxiliaries = setOf(
     "can", "could", "may", "might", "shall", "should", "will", "would",

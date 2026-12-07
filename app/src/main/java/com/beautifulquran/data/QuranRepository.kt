@@ -27,6 +27,7 @@ import com.beautifulquran.domain.buildMushafCatalog
 import com.beautifulquran.domain.conceptRelevance
 import com.beautifulquran.domain.isWordSearchQuery
 import com.beautifulquran.domain.matchWordSearch
+import com.beautifulquran.domain.normalizeArabicForSearch
 import com.beautifulquran.domain.parseSearchQuery
 import com.beautifulquran.domain.quickSearchFallbackTerm
 import com.beautifulquran.domain.quranWordKey
@@ -691,6 +692,9 @@ class QuranRepository(
         val wordFilter = keys?.let { wordSearchAyahFilter("w", it) }.orEmpty()
         // Word gloss lives in the runtime cache, never in the bundled database.
         val runtime = runtimeMushaf?.snapshotWords().orEmpty()
+        // Arabic search keys: 77,429 words but only ~14.7k distinct stripped
+        // forms, so share one String per form (~3 MB of duplicates saved).
+        val arabicKeys = HashMap<String, String>(16_384)
         // Read ayah-wide strings only 6,236 times. Joining them onto the word
         // cursor decoded and discarded the same large strings 77,429 times,
         // making the first search pay for ~31 M transient characters.
@@ -698,7 +702,7 @@ class QuranRepository(
         database.db.rawQuery(
             """
             SELECT a.surah_id, a.ayah_number, a.translation_en,
-                   s.name_transliteration, s.name_arabic
+                   s.name_transliteration, s.name_arabic, a.text_uthmani
             FROM ayahs a
             JOIN surahs s ON s.id = a.surah_id
             $ayahFilter
@@ -710,7 +714,9 @@ class QuranRepository(
                 val surahId = c.getInt(0)
                 val ayahNumber = c.getInt(1)
                 contexts[surahId * 1_000 + ayahNumber] = WordSearchAyahContext(
-                    ayahText = "",
+                    // Arabic search shows and scans the ayah's own text;
+                    // held once per ayah like the translation beside it.
+                    ayahText = c.getString(5),
                     ayahTranslation = translation(surahId, ayahNumber, c.getString(2)),
                     surahNameTransliteration = EnglishTypography.typesetName(c.getString(3)),
                     surahNameArabic = c.getString(4),
@@ -741,7 +747,7 @@ class QuranRepository(
                 ayahNumber = ayahNumber,
                 position = c.getInt(2),
                 arabic = arabic,
-                arabicNorm = "",
+                arabicNorm = normalizeArabicForSearch(arabic).let { arabicKeys.getOrPut(it) { it } },
                 translation = translation,
                 translationLower = translation.lowercase(),
                 transliteration = "",
