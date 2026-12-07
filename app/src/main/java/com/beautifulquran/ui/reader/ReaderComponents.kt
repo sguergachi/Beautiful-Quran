@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -4528,7 +4529,8 @@ enum class ReturnPillHeading { Back, Up }
 /**
  * The reader's floating "take me back" control, in the same language as the
  * NEXT / Open pill ([NextChapterOpenPill]): a 44 dp stadium of `greenWash`
- * (green is action; gold stays Quranic ornament), the sans `labelLarge` verb
+ * (green is action; gold stays Quranic ornament) edged with the search dials
+ * pane's 1 dp `outlineVariant` hairline, the sans `labelLarge` verb
  * and a 1.6 dp chevron at the label's stem weight. The chevron leads because
  * the motion is backwards. [detail] is the destination's reference in green
  * ink; [onDismiss] adds a quiet × as its own 44 dp target at the end.
@@ -4553,6 +4555,9 @@ fun ReturnPill(
             .height(44.dp)
             .widthIn(max = 340.dp)
             .background(accents.greenWash, CircleShape)
+            // The search dials pane's hairline (SearchDialsPane), so the
+            // floats over the page share one edge.
+            .border(1.dp, colors.outlineVariant, CircleShape)
             .clip(CircleShape)
             .quietClickable(role = Role.Button, onClick = onClick)
             .padding(

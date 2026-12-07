@@ -500,7 +500,9 @@ Hard rules:
   reader's **Back to start** (see "Chapter place"). Return pills are
   controls, not ornament: the NEXT / Open pill's opaque green wash, 44 dp
   stadium, sans `labelLarge` verb and a leading 1.6 dp chevron
-  (`ReturnPill`), the destination's reference in green ink. Never gold,
+  (`ReturnPill`), the destination's reference in green ink, edged with the
+  search dials pane's 1 dp hairline (`outlineVariant`; web
+  `--ink-rung-hairline`) so floats over the page share one edge. Never gold,
   rim, emboss or a drawn qalam on them — gold is Quranic ornament and the
   reader's ornament budget is spent (Restraint rule). The cover sheet's **floating playback control** reuses that
   same motion over the chapter list while a verse is loaded. The stack stays
