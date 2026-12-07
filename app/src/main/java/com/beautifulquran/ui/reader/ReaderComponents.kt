@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicTextField
@@ -158,7 +161,6 @@ import com.beautifulquran.ui.theme.ArabicWordStyle
 import com.beautifulquran.ui.theme.GeneratedChapterRosette
 import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalScrollArabicType
-import com.beautifulquran.ui.theme.IslamicBackToOriginCapsule
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.ShapedWordBloom
 import com.beautifulquran.ui.theme.ScribeFontFamily
@@ -4473,10 +4475,10 @@ fun PreviousChapterPullChrome(
 }
 
 /**
- * Opaque floating capsule after a Root Viewer concordance jump — stadium twin
- * of the return-to-ayah roundel (paper fill, gilt rim, drawn qalam arrow).
- * Hosted above the paper stack in MainActivity so it survives closing the
- * reader; tap returns, scroll or page-turn arms the 30s fade. See
+ * The way back after a Root Viewer concordance jump: "‹ Back to Al-Baqarah ·
+ * 2:255" on the reader's green action wash ([ReturnPill]). Hosted above the
+ * paper stack in MainActivity so it survives closing the reader; the whole
+ * pill returns, and scroll or page-turn arms the 30s fade. See
  * docs/ROOT_VIEWER.md and docs/DESIGN.md.
  */
 @Composable
@@ -4485,9 +4487,10 @@ fun BackToOriginPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IslamicBackToOriginCapsule(
-        chapterLabel = target.chapterLabel,
-        ayahLabel = target.ayahLabel,
+    ReturnPill(
+        label = "Back to ${target.chapterLabel}",
+        detail = target.ayahLabel,
+        heading = ReturnPillHeading.Back,
         contentDescription = target.label,
         onClick = onClick,
         modifier = modifier,
@@ -4496,10 +4499,10 @@ fun BackToOriginPill(
 
 /**
  * "Back to start" after a chapter reopens at the verse it was left on: the
- * same gilt capsule as [BackToOriginPill], its arrow pointing up to the top
- * of the chapter, with a drawn × that puts it away. Goes on its own after
+ * same [ReturnPill], its chevron pointing up to the top of the chapter, with
+ * a drawn × that puts it away. Goes on its own after
  * [ChapterPlace.BACK_TO_START_MS] or the first hand scroll / page turn. See
- * docs/DESIGN.md ("Back to start").
+ * docs/DESIGN.md ("Chapter place").
  */
 @Composable
 fun BackToStartPill(
@@ -4507,14 +4510,118 @@ fun BackToStartPill(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IslamicBackToOriginCapsule(
-        chapterLabel = "Back to start",
-        ayahLabel = null,
+    ReturnPill(
+        label = "Back to start",
+        detail = null,
+        heading = ReturnPillHeading.Up,
         contentDescription = "Back to the start of the chapter",
         onClick = onClick,
-        modifier = modifier,
-        arrowRotation = 180f,
         onDismiss = onDismiss,
         dismissDescription = "Stay here",
+        modifier = modifier,
     )
+}
+
+/** Which way a [ReturnPill]'s chevron points: back (left) or up the page. */
+enum class ReturnPillHeading { Back, Up }
+
+/**
+ * The reader's floating "take me back" control, in the same language as the
+ * NEXT / Open pill ([NextChapterOpenPill]): a 44 dp stadium of `greenWash`
+ * (green is action; gold stays Quranic ornament), the sans `labelLarge` verb
+ * and a 1.6 dp chevron at the label's stem weight. The chevron leads because
+ * the motion is backwards. [detail] is the destination's reference in green
+ * ink; [onDismiss] adds a quiet × as its own 44 dp target at the end.
+ */
+@Composable
+fun ReturnPill(
+    label: String,
+    detail: String?,
+    heading: ReturnPillHeading,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
+    dismissDescription: String = "Dismiss",
+) {
+    val colors = MaterialTheme.colorScheme
+    val accents = QuranTheme.accents
+    val verb = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.6.sp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(44.dp)
+            .widthIn(max = 340.dp)
+            .background(accents.greenWash, CircleShape)
+            .clip(CircleShape)
+            .quietClickable(role = Role.Button, onClick = onClick)
+            .padding(
+                start = 14.dp,
+                end = if (onDismiss != null) 0.dp else ScrollGrid.PILL_INSET,
+            )
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+            },
+    ) {
+        Canvas(Modifier.size(18.dp)) {
+            val stroke = Stroke(
+                width = 1.6.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            )
+            val w = size.width
+            val h = size.height
+            val path = Path().apply {
+                when (heading) {
+                    ReturnPillHeading.Back -> {
+                        moveTo(w * 0.62f, h * 0.22f)
+                        lineTo(w * 0.38f, h * 0.50f)
+                        lineTo(w * 0.62f, h * 0.78f)
+                    }
+                    ReturnPillHeading.Up -> {
+                        moveTo(w * 0.22f, h * 0.62f)
+                        lineTo(w * 0.50f, h * 0.38f)
+                        lineTo(w * 0.78f, h * 0.62f)
+                    }
+                }
+            }
+            drawPath(path, colors.primary, style = stroke)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = verb,
+            color = colors.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (detail != null) {
+            Text(
+                text = " · $detail",
+                style = verb,
+                color = accents.greenInk,
+                maxLines = 1,
+            )
+        }
+        if (onDismiss != null) {
+            val mark = QuranTheme.ink.quiet
+            // Its own target: the inner clickable takes the touch before the
+            // pill's, so × never also goes back.
+            Canvas(
+                Modifier
+                    .padding(start = 4.dp)
+                    .size(44.dp)
+                    .quietClickable(role = Role.Button, onClick = onDismiss)
+                    .semantics { this.contentDescription = dismissDescription },
+            ) {
+                val arm = 4.dp.toPx()
+                val stroke = 1.6.dp.toPx()
+                val c = center
+                drawLine(mark, c + Offset(-arm, -arm), c + Offset(arm, arm), stroke, StrokeCap.Round)
+                drawLine(mark, c + Offset(-arm, arm), c + Offset(arm, -arm), stroke, StrokeCap.Round)
+            }
+        }
+    }
 }

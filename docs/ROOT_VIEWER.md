@@ -134,12 +134,14 @@ Jump behaviour:
   ayah (same "open surah at ayah" path Home already uses), so the reader
   never nests a second bleed or a modal route.
 - **Way back** — after a jump to a different ayah (same or other chapter),
-  an **opaque floating capsule** appears above the paper stack (centred near
+  a **Back-to pill** appears above the paper stack (centred near
   the bottom; above the player bar while the reader is open, and above the
-  chapter-list floating transport on the cover). It is the stadium twin of
-  the return-to-ayah roundel: paper fill, embossed gilt rim, and the same
-  drawn reed-pen arrow (pointing back), with chapter name · `surah:ayah`
-  as quiet ink inside. Both ornaments share `FloatingPaperControl` for
+  chapter-list floating transport on the cover): "‹ Back to Al-Baqarah ·
+  2:255" on the reader's green action wash, the same 44 dp stadium, sans
+  verb and 1.6 dp chevron as the NEXT / Open pill (`ReturnPill`). It was
+  once a gilt, embossed capsule with a reed-pen arrow; that made a control
+  out of Quranic ornament and was retired (2026-12). It shares
+  `FloatingPaperControl` with the return-to-ayah roundel for
   entrance / exit (full-height slide + fade) and bottom inset. Hosted in
   `MainActivity`, not inside the reader sheet, so closing the reader or
   returning to chapter selection leaves it in view. The whole capsule is

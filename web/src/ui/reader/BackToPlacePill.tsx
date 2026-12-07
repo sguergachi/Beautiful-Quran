@@ -1,8 +1,9 @@
 /**
- * "Back to {chapter · ayah}" after a Root Viewer concordance jump — Android
- * `BackToOriginPill` / `IslamicBackToOriginCapsule`: an opaque paper capsule
- * with a gilt rim and a reed-pen arrow that inks in, the stadium twin of the
- * return-to-ayah roundel. Tap returns; a hand move arms the 30 s fade.
+ * "‹ Back to {chapter} · {surah:ayah}" after a Root Viewer concordance jump —
+ * Android `BackToOriginPill` / `ReturnPill`: the reader's green action wash in
+ * the same language as the NEXT / Open pill (44 px stadium, sans verb, 1.6
+ * stroke chevron), never gold — gold stays Quranic ornament. Tap returns; a
+ * hand move arms the 30 s fade.
  */
 import {
   backToPlaceAyahLabel,
@@ -22,17 +23,18 @@ export function BackToPlacePill() {
       aria-label={backToPlaceLabel(target)}
       onClick={returnToPlace}
     >
-      <svg className="back-to-place-arrow" viewBox="0 0 28 28" aria-hidden="true">
-        {/* Qalam arrow pointing back: shaft, then each barb. */}
-        <path className="back-to-place-stroke s1" d="M23 14.4 C17 13.6 11 13.7 6.2 14" />
-        <path className="back-to-place-stroke s2" d="M6.2 14 C8.6 12.2 10.6 10.4 12.2 8.4" />
-        <path className="back-to-place-stroke s3" d="M6.2 14 C8.7 15.6 10.8 17.4 12.4 19.6" />
+      <svg className="back-to-place-chevron" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d="M11.2 4 L6.8 9 L11.2 14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
-      <span className="back-to-place-chapter">{backToPlaceChapterLabel(target)}</span>
-      <span className="back-to-place-sep" aria-hidden="true">
-        {'  ·  '}
-      </span>
-      <span className="back-to-place-ayah">{backToPlaceAyahLabel(target)}</span>
+      <span className="back-to-place-label">Back to {backToPlaceChapterLabel(target)}</span>
+      <span className="back-to-place-detail">{` · ${backToPlaceAyahLabel(target)}`}</span>
     </button>
   )
 }

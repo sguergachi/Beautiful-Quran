@@ -493,12 +493,16 @@ Hard rules:
   Anything that would traditionally float becomes a line *in* the page
   (error messages), its own sheet (Settings), or an **ink bleed** that
   turns the current sheet into the message (system prompts — see below).
-  The deliberate exceptions are quiet paper ornaments hosted by the shared
+  The deliberate exceptions are quiet controls hosted by the shared
   `FloatingPaperControl` (same enter / exit slide+fade and **10 dp** bottom
-  inset): the reader's **return-to-ayah roundel**, the stack-level
-  **Back-to capsule** (opaque stadium with the same gilt rim and drawn
-  qalam arrow), and its reader twin **Back to start** (see "Chapter
-  place"). The cover sheet's **floating playback control** reuses that
+  inset): the reader's **return-to-ayah roundel**, and the **return pills**
+  — the stack-level **Back-to** pill after a concordance jump and the
+  reader's **Back to start** (see "Chapter place"). Return pills are
+  controls, not ornament: the NEXT / Open pill's opaque green wash, 44 dp
+  stadium, sans `labelLarge` verb and a leading 1.6 dp chevron
+  (`ReturnPill`), the destination's reference in green ink. Never gold,
+  rim, emboss or a drawn qalam on them — gold is Quranic ornament and the
+  reader's ornament budget is spent (Restraint rule). The cover sheet's **floating playback control** reuses that
   same motion over the chapter list while a verse is loaded. The stack stays
   vertical — reciter, quiet green return pill, then transport — and the paper
   runs to the bottom edge of the screen. A 4 dp foot sits under the transport,
@@ -1696,8 +1700,9 @@ without a verse — returns there. Anything that names a verse (search hits, the
 Continue pill, bookmarks, the voice assistant, a concordance jump) still opens
 that verse, and the next-chapter hand-offs still open at the top.
 
-A restored open offers **Back to start**: the Back-to capsule's twin at the
-page's foot, its qalam arrow pointing up and a drawn × at its end. Tapping it
+A restored open offers **Back to start**: a return pill at the page's foot,
+its chevron pointing up and a quiet drawn × (its own 44 dp target) at its
+end. Tapping it
 returns to the very top (the chapter title and basmalah; in the Mushaf the
 chapter's opening leaf). It goes on its own after **10 s** (counted from the
 reader settling on screen), on the first hand scroll or page turn, on a rail

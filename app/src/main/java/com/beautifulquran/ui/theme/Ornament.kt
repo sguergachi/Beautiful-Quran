@@ -1,28 +1,21 @@
 package com.beautifulquran.ui.theme
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,13 +34,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
@@ -397,146 +388,8 @@ fun IslamicReturnToAyahButton(
 }
 
 /**
- * Opaque floating capsule for "Back to" after a concordance jump — the
- * stadium twin of [IslamicReturnToAyahButton]. Same paper fill, embossed
- * gilt rim, and reed-pen arrow (pointing back); destination text sits in
- * the capsule as quiet ink. No Material icon, no chip chrome.
- *
- * Also "Back to start" after a chapter reopens at its remembered verse: the
- * arrow then points up ([arrowRotation] 180), there is no [ayahLabel], and
- * [onDismiss] adds a drawn × at the capsule's end that puts it away.
- */
-@Composable
-fun IslamicBackToOriginCapsule(
-    chapterLabel: String,
-    ayahLabel: String?,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    height: Dp = 44.dp,
-    /** Degrees from the arrow's drawn heading (down); 90 points back (left). */
-    arrowRotation: Float = 90f,
-    onDismiss: (() -> Unit)? = null,
-    dismissDescription: String = "Dismiss",
-) {
-    val accents = LocalQuranAccents.current
-    val colors = MaterialTheme.colorScheme
-    val ink = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        ink.snapTo(0f)
-        ink.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 1100, delayMillis = 80, easing = LinearEasing),
-        )
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .height(height)
-            .widthIn(max = 320.dp)
-            .drawBehind {
-                val h = size.height
-                val r = h / 2f
-                val capsule = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = 0f,
-                            right = size.width,
-                            bottom = h,
-                            cornerRadius = CornerRadius(r, r),
-                        ),
-                    )
-                }
-                val gold = Brush.linearGradient(
-                    colors = oneSpace(listOf(accents.goldBright, accents.gold, accents.goldDeep)),
-                    start = Offset(0f, 0f),
-                    end = Offset(0f, h),
-                )
-                val edge = Stroke(width = h * 0.045f, join = StrokeJoin.Round)
-                // Opaque paper body — same fill language as the ayah roundel.
-                drawPath(capsule, colors.background)
-                drawPath(
-                    capsule,
-                    Brush.verticalGradient(
-                        *oneSpace(
-                            0f to accents.gold.copy(alpha = 0.10f),
-                            0.55f to Color.Transparent,
-                            1f to accents.gold.copy(alpha = 0.08f),
-                        ),
-                    ),
-                )
-                embossed(capsule, edge, accents.embossDark, accents.embossLight)
-                drawPath(capsule, gold, style = edge)
-            }
-            .quietClickable(onClick = onClick)
-            .padding(start = 10.dp, end = if (onDismiss != null) 4.dp else 18.dp)
-            .semantics {
-                this.contentDescription = contentDescription
-                role = Role.Button
-            },
-    ) {
-        val inkProgress = ink.value
-        Canvas(Modifier.size(28.dp)) {
-            val s = min(this.size.width, this.size.height)
-            val center = Offset(s / 2f, s / 2f)
-            // Same strokes as the roundel's arrow; left ("back") by default.
-            rotate(arrowRotation, center) {
-                drawQalamArrow(
-                    size = s,
-                    center = center,
-                    ink = colors.primary,
-                    progress = inkProgress,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = chapterLabel,
-            style = MaterialTheme.typography.titleSmall,
-            color = QuranTheme.ink.strong,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 160.dp),
-        )
-        if (ayahLabel != null) {
-            Text(
-                text = "  ·  ",
-                style = MaterialTheme.typography.titleSmall,
-                color = QuranTheme.ink.quiet,
-            )
-            Text(
-                text = ayahLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = QuranTheme.ink.secondary,
-                maxLines = 1,
-            )
-        }
-        if (onDismiss != null) {
-            val mark = QuranTheme.ink.quiet
-            // Its own tap target inside the capsule: the inner clickable takes
-            // the touch before the capsule's, so × never also goes back.
-            Canvas(
-                Modifier
-                    .padding(start = 6.dp)
-                    .size(36.dp)
-                    .quietClickable(role = Role.Button, onClick = onDismiss)
-                    .semantics { this.contentDescription = dismissDescription },
-            ) {
-                val arm = 4.5.dp.toPx() * inkProgress
-                val c = center
-                val stroke = 1.6.dp.toPx()
-                drawLine(mark, c + Offset(-arm, -arm), c + Offset(arm, arm), stroke, StrokeCap.Round)
-                drawLine(mark, c + Offset(-arm, arm), c + Offset(arm, -arm), stroke, StrokeCap.Round)
-            }
-        }
-    }
-}
-
-/**
  * Three calligraphic strokes of the reed-pen arrow used by the return-to-ayah
- * roundel and the Back-to capsule. [progress] 0..1 wipes the ink in.
+ * roundel. [progress] 0..1 wipes the ink in.
  */
 private fun DrawScope.drawQalamArrow(
     size: Float,
