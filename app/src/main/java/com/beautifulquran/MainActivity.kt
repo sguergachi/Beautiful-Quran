@@ -97,6 +97,7 @@ import com.beautifulquran.ui.home.FloatingPlaybackListClearance
 import com.beautifulquran.ui.home.HomeScreen
 import com.beautifulquran.ui.home.HomeViewModel
 import com.beautifulquran.ui.reader.BackToOriginPill
+import com.beautifulquran.ui.reader.ChapterPlace
 import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.ui.reader.PinnedChapterPlayback
 import com.beautifulquran.ui.reader.PinnedPlaybackHost
@@ -647,6 +648,12 @@ private fun PaperStackApp(
      * the continuous scroll transition can keep the same composition.
      */
     var readerSession by rememberSaveable { mutableIntStateOf(0) }
+    /**
+     * The [readerSession] whose open returned to the chapter's remembered
+     * verse, so that reader offers "Back to start". Not saveable: a recreated
+     * activity reopens where it was, with nothing to offer.
+     */
+    var restoredOpenSession by remember { mutableIntStateOf(-1) }
     var settledLayer by rememberSaveable { mutableIntStateOf(COVER_LAYER) }
     var ayahSelectorExpanded by remember { mutableStateOf(false) }
     // A tap on dim the root owns (over the pinned player bar) asks the reader to
@@ -1436,6 +1443,7 @@ private fun PaperStackApp(
                     ReaderScreen(
                         surahId = selectedSurahId,
                         startAyah = selectedStartAyah.takeIf { it > 0 },
+                        startAyahRestored = restoredOpenSession == readerSession,
                         startPlaybackRequested = selectedStartPlayback,
                         startWordPosition = selectedStartWord.takeIf { it >= 0 },
                         startWordPositions = selectedStartWords,
@@ -1564,13 +1572,22 @@ private fun PaperStackApp(
                 viewModel = homeViewModel,
                 onOpenSurah = { surahId, ayah, wordPosition, searchText ->
                     readerViewModel.load(surahId)
+                    // No verse asked for: the chapter opens where it was left.
+                    val open = ChapterPlace.open(
+                        surahId = surahId,
+                        explicitAyah = ayah,
+                        rememberedAyah = app.settings.chapterPlace(surahId),
+                        lastHeardSurah = settings.lastSurah,
+                        lastHeardAyah = settings.lastAyah,
+                    )
                     selectedSurahId = surahId
-                    selectedStartAyah = ayah ?: 0
+                    selectedStartAyah = open.ayah ?: 0
                     selectedStartPlayback = false
                     selectedStartWord = wordPosition ?: -1
                     selectedStartWords = listOfNotNull(wordPosition?.takeIf { it > 0 })
                     selectedSearchText = searchText
                     readerSession++
+                    restoredOpenSession = if (open.restored) readerSession else -1
                     animateTo(AYAH_LAYER)
                 },
                 onOpenSearchHit = { hit, query ->

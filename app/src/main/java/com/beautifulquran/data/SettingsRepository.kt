@@ -345,6 +345,8 @@ class SettingsRepository(context: Context) {
     }
 
     fun updateListeningPosition(surah: Int, ayah: Int) {
+        // A verse heard is also where its chapter was left.
+        updateChapterPlace(surah, ayah)
         val current = _settings.value
         if (current.lastSurah == surah && current.lastAyah == ayah) return
         _settings.value = current.copy(lastSurah = surah, lastAyah = ayah)
@@ -353,6 +355,24 @@ class SettingsRepository(context: Context) {
             putInt("lastAyah", ayah)
         }
     }
+
+    /**
+     * The verse [surahId] was last on — scrolled to, turned to, or heard — or
+     * null when the chapter has never been read. One key per chapter, so a
+     * write touches only its own chapter. See ui/reader/ChapterPlace.kt.
+     */
+    fun chapterPlace(surahId: Int): Int? =
+        prefs.getInt(chapterPlaceKey(surahId), 0).takeIf { it >= 1 }
+
+    /** Remembers [ayah] as the verse [surahId] was left on. */
+    fun updateChapterPlace(surahId: Int, ayah: Int) {
+        if (surahId !in 1..114 || ayah < 1) return
+        val key = chapterPlaceKey(surahId)
+        if (prefs.getInt(key, 0) == ayah) return
+        prefs.edit { putInt(key, ayah) }
+    }
+
+    private fun chapterPlaceKey(surahId: Int) = "chapterPlace_$surahId"
 
     /** Persists a live reader resize without rewriting every unrelated setting. */
     fun updateFontScale(fontScale: Float) {

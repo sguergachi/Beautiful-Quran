@@ -1025,14 +1025,9 @@ fun HomeScreen(
                             focusManager.clearFocus()
                             // Leaving for the reader puts the lesson away with it.
                             if (pinTipOpen) closePinTip()
-                            onOpenSurah(
-                                surah.id,
-                                uiState.ayahTarget ?: uiState.continueTarget
-                                    ?.takeIf { it.surah.id == surah.id }
-                                    ?.ayah,
-                                null,
-                                null,
-                            )
+                            // Without a typed verse the root opens the chapter
+                            // where it was last left (ui/reader/ChapterPlace).
+                            onOpenSurah(surah.id, uiState.ayahTarget, null, null)
                         },
                         modifier = (
                             if (!searching && key == placeKey) {

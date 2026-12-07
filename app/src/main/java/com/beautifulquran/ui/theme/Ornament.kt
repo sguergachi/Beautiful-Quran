@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -400,15 +401,23 @@ fun IslamicReturnToAyahButton(
  * stadium twin of [IslamicReturnToAyahButton]. Same paper fill, embossed
  * gilt rim, and reed-pen arrow (pointing back); destination text sits in
  * the capsule as quiet ink. No Material icon, no chip chrome.
+ *
+ * Also "Back to start" after a chapter reopens at its remembered verse: the
+ * arrow then points up ([arrowRotation] 180), there is no [ayahLabel], and
+ * [onDismiss] adds a drawn × at the capsule's end that puts it away.
  */
 @Composable
 fun IslamicBackToOriginCapsule(
     chapterLabel: String,
-    ayahLabel: String,
+    ayahLabel: String?,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 44.dp,
+    /** Degrees from the arrow's drawn heading (down); 90 points back (left). */
+    arrowRotation: Float = 90f,
+    onDismiss: (() -> Unit)? = null,
+    dismissDescription: String = "Dismiss",
 ) {
     val accents = LocalQuranAccents.current
     val colors = MaterialTheme.colorScheme
@@ -462,7 +471,7 @@ fun IslamicBackToOriginCapsule(
                 drawPath(capsule, gold, style = edge)
             }
             .quietClickable(onClick = onClick)
-            .padding(start = 10.dp, end = 18.dp)
+            .padding(start = 10.dp, end = if (onDismiss != null) 4.dp else 18.dp)
             .semantics {
                 this.contentDescription = contentDescription
                 role = Role.Button
@@ -472,8 +481,8 @@ fun IslamicBackToOriginCapsule(
         Canvas(Modifier.size(28.dp)) {
             val s = min(this.size.width, this.size.height)
             val center = Offset(s / 2f, s / 2f)
-            // Tip points left — "back" — same strokes as the roundel's arrow.
-            rotate(90f, center) {
+            // Same strokes as the roundel's arrow; left ("back") by default.
+            rotate(arrowRotation, center) {
                 drawQalamArrow(
                     size = s,
                     center = center,
@@ -491,17 +500,37 @@ fun IslamicBackToOriginCapsule(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 160.dp),
         )
-        Text(
-            text = "  ·  ",
-            style = MaterialTheme.typography.titleSmall,
-            color = QuranTheme.ink.quiet,
-        )
-        Text(
-            text = ayahLabel,
-            style = MaterialTheme.typography.titleSmall,
-            color = QuranTheme.ink.secondary,
-            maxLines = 1,
-        )
+        if (ayahLabel != null) {
+            Text(
+                text = "  ·  ",
+                style = MaterialTheme.typography.titleSmall,
+                color = QuranTheme.ink.quiet,
+            )
+            Text(
+                text = ayahLabel,
+                style = MaterialTheme.typography.titleSmall,
+                color = QuranTheme.ink.secondary,
+                maxLines = 1,
+            )
+        }
+        if (onDismiss != null) {
+            val mark = QuranTheme.ink.quiet
+            // Its own tap target inside the capsule: the inner clickable takes
+            // the touch before the capsule's, so × never also goes back.
+            Canvas(
+                Modifier
+                    .padding(start = 6.dp)
+                    .size(36.dp)
+                    .quietClickable(role = Role.Button, onClick = onDismiss)
+                    .semantics { this.contentDescription = dismissDescription },
+            ) {
+                val arm = 4.5.dp.toPx() * inkProgress
+                val c = center
+                val stroke = 1.6.dp.toPx()
+                drawLine(mark, c + Offset(-arm, -arm), c + Offset(arm, arm), stroke, StrokeCap.Round)
+                drawLine(mark, c + Offset(-arm, arm), c + Offset(arm, -arm), stroke, StrokeCap.Round)
+            }
+        }
     }
 }
 

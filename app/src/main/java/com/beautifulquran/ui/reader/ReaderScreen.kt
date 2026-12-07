@@ -173,6 +173,7 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,6 +196,9 @@ private const val ReaderEntranceFadeMs = 450
  * download bursts instead of holding the one synchronized fade.
  */
 private const val STREAM_WAIT_RELEASE_HOLD_MS = 700L
+
+/** A verse the list rests on this long is remembered as where its chapter was left. */
+private const val CHAPTER_PLACE_SETTLE_MS = 400L
 
 /** One-shot request to reveal a held word after opening or foreground resume. */
 private data class WordFocusRequest(
@@ -248,6 +252,9 @@ private sealed interface LazyItem {
 fun ReaderScreen(
     surahId: Int,
     startAyah: Int?,
+    /** True when [startAyah] is the verse this chapter was last left on rather
+     *  than one asked for, so the reader offers "Back to start" (ChapterPlace). */
+    startAyahRestored: Boolean = false,
     /** True when [startAyah] came from an autoplay intent, not a bare focus selection. */
     startPlaybackRequested: Boolean = false,
     /** Positive = word hit; zero = translator-only [startSearchText] hit. */
@@ -348,6 +355,10 @@ fun ReaderScreen(
         )
     }
     var placeUnfurlTarget by remember(surahId) { mutableStateOf<ReadingPlace?>(null) }
+    // "Back to start": the chapter the offer was made for while it stands, or
+    // null once it has gone (timed out, scrolled, turned, dismissed, taken).
+    var backToStartSurah by remember { mutableStateOf<Int?>(null) }
+    var backToStartConsidered by remember { mutableStateOf(false) }
     var placeUnfurlToken by remember(surahId) { mutableIntStateOf(0) }
     val mushafUi by viewModel.mushaf.collectAsStateWithLifecycle()
     val mushafMode = settings.readingLayout == ReadingLayout.MUSHAF
@@ -1206,6 +1217,94 @@ fun ReaderScreen(
         return page.ayahKeys
             .filter { it.first == renderedSurahId }
             .minOfOrNull { it.second }
+    }
+
+    // Every chapter remembers the verse it was left on (ChapterPlace). The
+    // list reports the verse under its reading line once the opening settle
+    // has placed it. A leaf reports only when a page is really turned: its
+    // first verse is not the exact verse it opened on, and writing it at open
+    // would walk the remembered verse back to the top of its page.
+    val chapterPlaceSettled = rememberUpdatedState(initialFocusSettled)
+    LaunchedEffect(mushafMode, renderedSurahId) {
+        if (mushafMode) return@LaunchedEffect
+        val sid = renderedSurahId
+        var pending: Int? = null
+        try {
+            snapshotFlow { scrolledAyah.value.takeIf { chapterPlaceSettled.value } }
+                .collectLatest { ayah ->
+                    if (ayah == null || !ChapterPlace.shouldRemember(sid, ayah, settled = true)) {
+                        return@collectLatest
+                    }
+                    pending = ayah
+                    delay(CHAPTER_PLACE_SETTLE_MS)
+                    viewModel.settings.updateChapterPlace(sid, ayah)
+                    pending = null
+                }
+        } finally {
+            // Leaving mid-scroll still keeps the verse the reader stopped on.
+            pending?.let { viewModel.settings.updateChapterPlace(sid, it) }
+        }
+    }
+    // While reciting, follow turns the leaves and every heard verse is
+    // already remembered exactly; a turn would only pull it back to the
+    // leaf's first verse.
+    val chapterPlaceReciting = rememberUpdatedState(recitingActive)
+    LaunchedEffect(mushafMode, mushafPagerState, mushafCatalog, renderedSurahId) {
+        if (!mushafMode) return@LaunchedEffect
+        val catalog = mushafCatalog ?: return@LaunchedEffect
+        val sid = renderedSurahId
+        snapshotFlow { mushafPagerState.settledPage }
+            .drop(1)
+            .collect { leaf ->
+                if (chapterPlaceReciting.value) return@collect
+                val page = catalog.page(leafPage(leaf)) ?: return@collect
+                // The chapter being read when the leaf carries it, else the
+                // chapter the leaf has turned into.
+                val key = page.ayahKeys.filter { it.first == sid }.minByOrNull { it.second }
+                    ?: page.ayahKeys.firstOrNull()
+                    ?: return@collect
+                if (ChapterPlace.shouldRemember(key.first, key.second, settled = true)) {
+                    viewModel.settings.updateChapterPlace(key.first, key.second)
+                }
+            }
+    }
+
+    // Offer the way back to the top once per open, when this reader came back
+    // to the chapter's remembered verse. The clock starts with the reader on
+    // screen, not while the sheet is still turning in.
+    val chapterPlaceSheetSettled = rememberUpdatedState(readerSheetSettled)
+    LaunchedEffect(uiState.content?.surah?.id) {
+        val content = uiState.content ?: return@LaunchedEffect
+        if (backToStartConsidered || content.surah.id != surahId) return@LaunchedEffect
+        backToStartConsidered = true
+        ChapterPlace.backToStartAyah(startAyahRestored, startAyah, content.surah.ayahCount)
+            ?: return@LaunchedEffect
+        snapshotFlow { chapterPlaceSheetSettled.value() }.first { it }
+        backToStartSurah = surahId
+    }
+    LaunchedEffect(backToStartSurah) {
+        if (backToStartSurah == null) return@LaunchedEffect
+        delay(ChapterPlace.BACK_TO_START_MS)
+        backToStartSurah = null
+    }
+    // Recitation takes the page: the voice decides where the reader is now.
+    LaunchedEffect(recitingActive) {
+        if (recitingActive) backToStartSurah = null
+    }
+    fun goBackToStart() {
+        backToStartSurah = null
+        if (mushafMode) {
+            val catalog = mushafCatalog ?: return
+            val sid = renderedSurahId
+            val page = catalog.readingPageOf(sid, 1, 1, wholeVerses = mushafWholeVerses)
+            val leaves = englishBook?.leafCount ?: catalog.pageCount
+            val leaf = englishBook?.leafOfVerse(sid, 1, page) ?: (page - 1)
+            scope.launch { mushafPagerState.scrollToPage(mushafLeafIndex(leaf, leaves)) }
+        } else {
+            // The same way back as the bar's chapter name: the very top, so the
+            // chapter's title and basmalah open the page again.
+            scope.launch { listState.animateScrollToItem(0) }
+        }
     }
 
     /**
@@ -2854,6 +2953,13 @@ fun ReaderScreen(
                     !followEnabled &&
                     labFocusEnabled &&
                     recitingActive
+            val showBackToStart = ChapterPlace.backToStartVisible(
+                offerSurahId = backToStartSurah,
+                renderedSurahId = renderedSurahId,
+                recitingActive = recitingActive,
+                slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
+                    editingAnnotationAyah != 0 || gathering,
+            )
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -3025,6 +3131,12 @@ fun ReaderScreen(
                                     },
                                 )
                             }
+                            FloatingPaperControl(visible = showBackToStart) {
+                                BackToStartPill(
+                                    onClick = ::goBackToStart,
+                                    onDismiss = { backToStartSurah = null },
+                                )
+                            }
                         },
                     ) {
                     if (mushafReady == null) {
@@ -3094,6 +3206,7 @@ fun ReaderScreen(
                     val onMushafTurnedPage = remember {
                         {
                             mushafTappedPage = null
+                            backToStartSurah = null
                             mushafDispatch.value(ReaderInteractionEvent.UserMovedPage)
                             mushafRootMoved.value()
                         }
@@ -3336,6 +3449,7 @@ fun ReaderScreen(
                                                     (change.position - down.position).getDistance()
                                                 if (distance > touchSlop) {
                                                     dragStarted = true
+                                                    backToStartSurah = null
                                                     if (rootReturnVisible) {
                                                         onRootReturnUserMovedLatest.value()
                                                     }
@@ -3837,6 +3951,7 @@ fun ReaderScreen(
                     chromeAlpha = { topBarAlpha.value },
                     interactive = !recitingActive,
                     onJumpToAyah = { ayah ->
+                        backToStartSurah = null
                         dispatch(
                             ReaderInteractionEvent.JumpRequested(
                                 ayah = ayah,
@@ -3894,6 +4009,12 @@ fun ReaderScreen(
                             onClick = {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
                             },
+                        )
+                    }
+                    FloatingPaperControl(visible = showBackToStart) {
+                        BackToStartPill(
+                            onClick = ::goBackToStart,
+                            onDismiss = { backToStartSurah = null },
                         )
                     }
                 }

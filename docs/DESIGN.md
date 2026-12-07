@@ -495,9 +495,10 @@ Hard rules:
   turns the current sheet into the message (system prompts — see below).
   The deliberate exceptions are quiet paper ornaments hosted by the shared
   `FloatingPaperControl` (same enter / exit slide+fade and **10 dp** bottom
-  inset): the reader's **return-to-ayah roundel** and the stack-level
+  inset): the reader's **return-to-ayah roundel**, the stack-level
   **Back-to capsule** (opaque stadium with the same gilt rim and drawn
-  qalam arrow). The cover sheet's **floating playback control** reuses that
+  qalam arrow), and its reader twin **Back to start** (see "Chapter
+  place"). The cover sheet's **floating playback control** reuses that
   same motion over the chapter list while a verse is loaded. The stack stays
   vertical — reciter, quiet green return pill, then transport — and the paper
   runs to the bottom edge of the screen. A 4 dp foot sits under the transport,
@@ -1674,12 +1675,41 @@ chapter returns to the parked ayah. The ayah rail recolors the nearest existing
 collapsed bar green rather than adding another tick; in the expanded wheel
 that parked ayah is green until gold scrub focus reaches it. A bookmarked
 parked ayah keeps its ruby number while its rail tick is green. Continue
-Listening and green deliberately share the last verse actually heard; tapping
-either the Continue row or the green-marked chapter opens that same ayah.
+Listening and green deliberately share the last verse actually heard; the
+Continue pill opens that same ayah. Tapping the green-marked chapter's row opens
+the chapter where it was last left (see "Chapter place"), which is the green
+verse unless the reader scrolled on after hearing it.
 
 Implementation: `ui/reader/VerseBookmarkRibbon.kt`,
 `ui/reader/AyahSelectorRail.kt`, and `ui/home/HomeScreen.kt` over
 `Settings.lastSurah` / `lastAyah` and `HomeUiState.continueTarget`.
+
+## Chapter place
+
+Every chapter remembers the verse it was last on, like a book that falls open
+where it was put down. The place is whatever the reader last did there: the
+verse under the reading line once the list rests on it (400 ms), the first verse
+of a leaf really turned to in the Mushaf (never the leaf it merely opened on, so
+a restored verse is not walked back to the top of its page), and every verse
+heard. A plain open of the chapter — its row on Chapters, the search dials
+without a verse — returns there. Anything that names a verse (search hits, the
+Continue pill, bookmarks, the voice assistant, a concordance jump) still opens
+that verse, and the next-chapter hand-offs still open at the top.
+
+A restored open offers **Back to start**: the Back-to capsule's twin at the
+page's foot, its qalam arrow pointing up and a drawn × at its end. Tapping it
+returns to the very top (the chapter title and basmalah; in the Mushaf the
+chapter's opening leaf). It goes on its own after **10 s** (counted from the
+reader settling on screen), on the first hand scroll or page turn, on a rail
+jump, on × , or when recitation starts. It never shares the foot with the
+return-to-ayah roundel, the concordance Back-to line, the open verse wheel, a
+note being written, or gathering. Opening at verse 1, or at a stale verse past
+the chapter's end, offers nothing.
+
+Implementation: `ui/reader/ChapterPlace.kt` (resolution and visibility, unit
+tested), `SettingsRepository.chapterPlace` / `updateChapterPlace` (one
+`chapterPlace_<id>` key per chapter; `updateListeningPosition` writes it too),
+`MainActivity` `onOpenSurah`, and `BackToStartPill` in `ReaderComponents.kt`.
 
 ## Bookmark ribbon
 

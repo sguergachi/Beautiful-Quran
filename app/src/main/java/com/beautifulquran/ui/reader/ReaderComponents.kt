@@ -4493,3 +4493,28 @@ fun BackToOriginPill(
         modifier = modifier,
     )
 }
+
+/**
+ * "Back to start" after a chapter reopens at the verse it was left on: the
+ * same gilt capsule as [BackToOriginPill], its arrow pointing up to the top
+ * of the chapter, with a drawn × that puts it away. Goes on its own after
+ * [ChapterPlace.BACK_TO_START_MS] or the first hand scroll / page turn. See
+ * docs/DESIGN.md ("Back to start").
+ */
+@Composable
+fun BackToStartPill(
+    onClick: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IslamicBackToOriginCapsule(
+        chapterLabel = "Back to start",
+        ayahLabel = null,
+        contentDescription = "Back to the start of the chapter",
+        onClick = onClick,
+        modifier = modifier,
+        arrowRotation = 180f,
+        onDismiss = onDismiss,
+        dismissDescription = "Stay here",
+    )
+}
