@@ -894,8 +894,9 @@ line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
 The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
-as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
-the Reciters leaf). While open, the name reads **Close** and the arrow turns to
+as nuqta rows and a "Show all N reciters" link (which turns to the Reciters
+leaf). This is the only place favourites are listed; Settings itself has a
+single Reciters row. While open, the name reads **Close** and the arrow turns to
 point down. Name and Close cross through a feathered window, drawn
 entirely in the draw phase on one 340 ms clock shared with the arrow's turn:
 the button keeps the wider label's width, so nothing re-measures or re-centres
@@ -1165,17 +1166,23 @@ not the app's.
   source (`Murattal · 128 kbps · everyayah.com`, #952) — 12 / 16 `muted`, so
   all rows share one height (the star's 48 dp target overhangs the text block).
   Never inline after the name. A third line in the names' column is the voice's
-  download line (see below). Settings' favourites and the player's picker show
-  no facts and stay one line (42 dp).
+  download line (see below). The player's picker shows no facts and stays one
+  line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
-  the separate Download manager until #952): the storage line sits under the
-  leaf intro (`bodyMedium` with lining figures, Delete all trailing); under each
-  voice's facts, its download line (`3 of 114 · 210 MB` + chevron, tapping it
-  opens the chapters) carries one verb at the right edge. Every fact line holds
-  its verb's 44 dp target without adding height, so the lines sit tight and
-  every voice block is the same height, verb or not. Chapters hang from the
-  names' column under their voice.
+  the separate Download manager until #952): the storage line stands 16 dp
+  under the leaf intro (`bodyMedium` with lining figures) — a fact about the
+  page, not more of its sentence. Under each voice's facts is its download line
+  (`3 of 114 · 210 MB`). On this leaf **words stay in the names' column and the
+  right edge holds only glyphs**: every verb (Delete all, Download all, Pause,
+  Resume, Delete) sits 16 dp after its facts, and the line's disclosure chevron
+  sits at the right edge centred on the star's 22 dp glyph column above it. The
+  whole download line opens the voice's chapters; its verb is its own target.
+  Every fact line holds its verb's 44 dp target without adding height, so every
+  voice block is the same height, verb or not. Chapters hang from the names'
+  column under their voice, one rung down (`bodyMedium` 15 / 22 `body`, not the
+  17 / 26 Medium of a voice), so they never read as more voices; their verbs
+  trail in the reserved slot at the right edge.
 - **Product stage** (`Alpha`): the same letterspaced labelSmall whisper as a
   settings section label, sitting next to the product name on the home
   masthead and the settings colophon. Never a chip, pill, or badge with a
@@ -2042,20 +2049,17 @@ Chapters ribbon is navigation only and never retracts when tapped.
 Settings, **Reciters**, and **Customize** are consecutive
 leaves in the physical paper stack. Their rows turn to the requested detail leaf, and
 the back chevron or a rightward swipe returns to main Settings while leaving
-that detail underneath for a forward swipe to reopen. Main Settings
-shows only favorite voices, unselected ones on the `secondary` ink rung (live
-choices, never a disabled-looking fade), then a "Show all N reciters and downloads" link in
-Home search's "Show N more" voice (sans labelLarge) in quiet `muted` ink —
-green text would compete with the selected voice's nuqta — started in the
-names' column and followed directly by the page rows' chevron (not at the right
-edge, where it floated away from the words), that opens the Reciters leaf. The Reciters leaf always
-keeps the complete catalog accessible and uses a qalam nuqta for the selected
-voice plus quiet gold stars for favorites. It is also where recitation is
-downloaded and deleted: voices and their downloads are one list (#952), so the
-link names both and Settings has no separate Download manager row. The original seven voices begin as
-favorites when this preference does not exist, preserving the old main leaf;
-an explicitly empty favorite set stays empty. Main Settings does not repeat
-section labels above Customize. Text size,
+that detail underneath for a forward swipe to reopen. Main Settings lists no
+voices: its first row is **Reciters**, noting the chosen voice, ahead of
+Playback, Customize and Acknowledgements (#952). The Reciters leaf keeps the
+complete catalog, uses a qalam nuqta for the selected voice (unselected ones on
+the `secondary` ink rung — live choices, never a disabled-looking fade) plus
+quiet gold stars for favorites, and is also where recitation is downloaded and
+deleted: voices and their downloads are one list, so there is no separate
+Download manager. Favorites are the voices the player's picker offers. The
+original seven voices begin as favorites when this preference does not exist;
+an explicitly empty favorite set stays empty. Main Settings uses no section
+labels. Text size,
 transliteration, and ayah translation live in Customize with theme, view,
 layout, numeral scripts, verse annotations, the ayah-selector side, and
 word-by-word English under Arabic.

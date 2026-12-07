@@ -3896,23 +3896,6 @@ button.ayah-mark {
   cursor: pointer;
 }
 
-/* Under the favourites: Home search's "Show N more" voice, started in the
-   names' column (nuqta width + 16px gap). Quiet ink, not accent: green text
-   would compete with the selected voice's nuqta. */
-.settings-show-all-reciters {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0.75rem 0 0.75rem calc(1.4375rem + 16px);
-  text-align: start;
-  font-size: 0.95rem;
-  color: var(--ink-rung-muted);
-  cursor: pointer;
-}
-
 /* Unselected voices are live choices: the secondary rung, not a 55% fade. */
 .reciter-choices .paper-choice-label {
   color: var(--ink-rung-secondary);
@@ -4155,12 +4138,6 @@ button.ayah-mark {
 
 .settings-section {
   margin-bottom: 20px;
-}
-
-/* The reciter section stands apart from the page rows by the same air as the
-   colophon below Acknowledgements (Android: 48dp spacer, 76dp ink to ink). */
-.settings-section-reciter {
-  margin-bottom: 48px;
 }
 
 .settings-section-toggles {

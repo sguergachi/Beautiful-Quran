@@ -16,7 +16,6 @@ import { CustomizeScreen } from './CustomizeScreen'
 import { AcknowledgementsScreen } from './AcknowledgementsScreen'
 import { ComponentKitScreen, type InkLabState } from './ComponentKitScreen'
 import { ReadingHelp } from './ReadingHelp'
-import { ReciterChoices } from './ReciterChoices'
 import { RecitersScreen } from './RecitersScreen'
 import { PlaybackScreen } from './PlaybackScreen'
 import { playbackSummary } from '../../data/playbackPolicy'
@@ -66,7 +65,6 @@ export function SettingsScreen({
   const depth = Math.max(0, stackLayer - layer)
   const [page, setPage] = useState<SettingsPage>('main')
   const scrollRef = useRef<HTMLDivElement>(null)
-  const favoriteReciters = reciters.filter((reciter) => s.favoriteReciterIds.includes(reciter.id))
 
   useEffect(() => {
     if (!isTop) setPage('main')
@@ -231,28 +229,15 @@ export function SettingsScreen({
           <BackChevron />
         </button>
         <h1>Settings</h1>
-        <section className="settings-section settings-section-reciter">
-          <h2>Reciter</h2>
-          <ReciterChoices
-            reciters={favoriteReciters}
-            selectedId={s.reciterId}
-            onSelect={(reciterId) => appStore.selectReciter(reciterId)}
-          />
-          {favoriteReciters.length === 0 ? (
-            <p className="settings-caption">No favorites yet — keep them from the full list.</p>
-          ) : null}
-          {/* A link under the favourites, in Home search's "Show N more" voice.
-              Downloads live on the same leaf as the voices (#952), so it names both. */}
-          <button type="button" className="settings-show-all-reciters" onClick={() => setPage('reciters')}>
-            <span>Show all {reciters.length} reciters and downloads</span>
-            <DisclosureChevron expanded={false} />
-          </button>
-        </section>
-
-        {/* Android: Playback, then Customize, follow reciter selection without
-            another heading; then Acknowledgements, 20px apart.
-            Reading help (keyboard shortcuts) is the web's own, so it follows. */}
+        {/* Android: Reciters (voices and their downloads, #952), Playback,
+            Customize, Acknowledgements, 20px apart. Reading help (keyboard
+            shortcuts) is the web's own, so it follows. */}
         <section className="settings-section settings-section-nav">
+          <NavRow
+            label="Reciters"
+            note={reciters.find((reciter) => reciter.id === s.reciterId)?.name ?? '…'}
+            onClick={() => setPage('reciters')}
+          />
           <NavRow label="Playback" note={playbackSummary(s.verseGapSeconds)} onClick={() => setPage('playback')} />
           <NavRow label="Customize" note={customizeSummary(s)} onClick={() => setPage('customize')} />
           <NavRow

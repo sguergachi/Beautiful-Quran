@@ -553,9 +553,10 @@ starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
 its select row (name, then style · bitrate · source) with its download line
-under it in the names' column; the line's chevron follows the facts and opens
-the chapters. Download all, Pause, Resume, and Delete sit at the right edge of
-that line, never on the name (a tap there selects the voice). The bitrate comes
+under it in the names' column. The whole download line opens the chapters;
+its chevron sits at the right edge in the star's glyph column, and Download all,
+Pause, Resume, and Delete sit 16 dp after its facts, never on the name (a tap
+there selects the voice). The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
 source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
 URL. Open catalog is flush with the names' column,
@@ -566,7 +567,7 @@ same dark ink as one active progress state. Completed chapters keep the full
 divider and their downloaded facts in that dark ink, so completion remains active;
 pausing freezes the same partial divider at its last fully stored ayah and shows
 only the matching completed/total verse fraction in dark ink.
-A chapter row is bodyLarge name, labelSmall verses · size · status, with
+A chapter row is bodyMedium name, labelSmall verses · size · status, with
 trailing verbs in a reserved 128 dp slot (Download, Pause, Resume,
 Delete). A paused chapter shows Delete then Resume in that slot, Resume
 on the right edge. Fetch verbs are green;

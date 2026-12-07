@@ -454,14 +454,15 @@ sets the same sizes on the same widths. Masthead 34/40, chapter rows
 48 px icon targets around 24 px glyphs, transport 48 / 56 / 48 with a 34 px
 play glyph, chapter opening as `سُورَةُ name` (32 px) · transliteration ·
 meaning · `Chapter N · Place · N ayahs`. Settings keeps Android's order:
-the favorite reciters, a "Show all N reciters and downloads" link, then Customize. Favorites persist separately
+a Reciters row naming the chosen voice, then Playback and Customize. Favorites persist separately
 from the selected voice and migrate existing installs to Android's original
 seven. The Reciters leaf shows the same 13 performances from the shared database,
 sorted by name, with style · bitrate · source subtitles, independent star
 targets, and each voice's download line and chapters beneath it (the former
 Download manager, merged in #952).
-Choosing a voice switches its exact audio and timing corpus; starring only
-changes which voices appear on Settings. Empty favorites have an inline prompt.
+Choosing a voice switches its exact audio and timing corpus. Starring is kept
+for parity with Android, where favourites fill the player's quick picker; the
+web player has no such picker yet, so on web a star has no other effect.
 Text size and the bilingual scrolling toggles live in Customize.
 The preview applies the same font scale and text toggles; Mushaf shows printed
 paper with its folio and no Scroll rail, gloss or size scaling. Preview paper

@@ -136,46 +136,50 @@ export function RecitersScreen({
           break
       }
     }
-    // A voice's download line: what of it is kept, a chevron that opens its
-    // chapters, and the one verb that fits.
-    const toggle = (
-      <button
-        type="button"
-        className="download-reciter-toggle"
-        aria-expanded={isOpen}
-        aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
-        onClick={() => {
-          if (!loaded) return
-          setPending(null)
-          setExpanded((prev) => {
-            const next = new Set(prev)
-            if (next.has(reciterId)) next.delete(reciterId)
-            else next.add(reciterId)
-            return next
-          })
-        }}
-      >
-        <span className="download-fact">{fact}</span>
-        <DisclosureChevron expanded={isOpen} />
-      </button>
-    )
+    const toggle = () => {
+      if (!loaded) return
+      setPending(null)
+      setExpanded((prev) => {
+        const next = new Set(prev)
+        if (next.has(reciterId)) next.delete(reciterId)
+        else next.add(reciterId)
+        return next
+      })
+    }
+    // A voice's download line (Android ReciterDownloadLine): what of it is
+    // kept, its one verb 16px after the facts, and at the right edge the
+    // chevron in the star's column. The whole line toggles; the verb is its own.
     return (
       <>
-        <div className="download-fact-row">
-          {toggle}
-          {confirming ? (
-            <ConfirmActions
-              onKeep={() => setPending(null)}
-              onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
-            />
-          ) : action ? (
-            <ActionWord
-              label={action}
-              enabled={!deleting && action !== '…'}
-              aria-label={`${action} ${reciter.name}`}
-              onClick={onAction}
-            />
-          ) : null}
+        <div className="download-fact-row download-voice-line" onClick={toggle}>
+          <span className="download-fact">{fact}</span>
+          <span onClick={(event) => event.stopPropagation()} className="download-voice-verb">
+            {confirming ? (
+              <ConfirmActions
+                onKeep={() => setPending(null)}
+                onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
+              />
+            ) : action ? (
+              <ActionWord
+                label={action}
+                enabled={!deleting && action !== '…'}
+                aria-label={`${action} ${reciter.name}`}
+                onClick={onAction}
+              />
+            ) : null}
+          </span>
+          <button
+            type="button"
+            className="download-voice-toggle"
+            aria-expanded={isOpen}
+            aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggle()
+            }}
+          >
+            <DisclosureChevron expanded={isOpen} />
+          </button>
         </div>
         {isOpen ? (
           <div className="download-chapters">
@@ -205,7 +209,7 @@ export function RecitersScreen({
       </button>
       <h1>Reciters</h1>
       <p className="settings-caption reciters-caption">
-        Choose a voice. Star favorites for Settings.
+        Choose a voice. Star the ones you return to.
       </p>
       {!loaded ? (
         <FactActionRow lead fact="Downloads" action="…" enabled={false} />

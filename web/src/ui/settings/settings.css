@@ -163,9 +163,15 @@
 
 /* ── Reciters and their downloads (Android RecitersPage, #952) ───────── */
 
-/* The storage line follows the leaf's opening sentence; then the voices. */
+/* The storage line is a fact about the page, not more of its opening
+   sentence: it stands 16px below it (the lead row trims 11px of its 44px). */
+.reciters .download-fact-row--lead {
+  margin-top: 5px;
+}
+
+/* Then the voices, 28px below the storage line. */
 .sheet[data-name='settings'] .reciters-list {
-  margin-top: 24px;
+  margin-top: 28px;
 }
 
 /* Each voice is three lines — name, facts, download line — then its chapters. */
@@ -182,20 +188,29 @@
   padding: 0 0 0.5rem calc(1.4375rem + 16px);
 }
 
-/* Fact + chevron open the voice's chapters; the verb keeps to the right edge. */
-.download-reciter-toggle {
+/* A voice's download line: the whole line opens its chapters; its verb sits
+   16px after the facts; the chevron keeps to the star's 22px glyph column. */
+.download-voice-line {
+  cursor: pointer;
+}
+
+.download-voice-verb {
+  display: inline-flex;
+  margin-inline: 16px auto;
+}
+
+.download-voice-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 2px;
-  min-width: 0;
+  justify-content: center;
+  width: 22px;
   min-height: 44px;
-  margin-inline-end: auto;
+  margin-inline-start: 12px;
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
   color: inherit;
-  text-align: start;
   cursor: pointer;
 }
 
@@ -260,7 +275,7 @@
 }
 
 .download-action:focus-visible,
-.download-reciter-toggle:focus-visible {
+.download-voice-toggle:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 3px;
 }
@@ -287,11 +302,12 @@
   padding-inline-end: 12px;
 }
 
+/* A rung under the voices' names: chapters belong to the voice above them. */
 .download-chapter-name {
-  font-size: 17px;
-  line-height: 26px;
-  font-weight: 500;
-  color: var(--ink);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--ink-rung-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

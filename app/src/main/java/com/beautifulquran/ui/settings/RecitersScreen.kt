@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -230,7 +231,10 @@ internal fun RecitersPage(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(2.dp))
-                    LeafIntro("Choose a voice. Star favorites to keep them in Settings.")
+                    LeafIntro("Choose a voice. Starred voices wait in the player's quick list.")
+                    // The storage line is a fact about the page, not more of its
+                    // opening sentence: it stands a line's air below it.
+                    Spacer(Modifier.height(16.dp))
                     when {
                         !catalogLoaded -> FactActionRow(
                             factStyle = MaterialTheme.typography.bodyMedium.lining(),
@@ -293,7 +297,7 @@ internal fun RecitersPage(
                         )
                     }
                     // No "All reciters" label: the title already says it.
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(28.dp))
                 }
             }
             visibleRows.forEachIndexed { index, reciterRow ->
@@ -503,8 +507,11 @@ internal fun RecitersPage(
 }
 
 /**
- * A voice's download line: what of it is kept, a chevron that opens its
- * chapters, and the one verb that fits (Download all, Pause, Resume, Delete).
+ * A voice's download line: what of it is kept, its one verb 16 dp after the
+ * facts (as the storage line's Delete all), and at the right edge the chevron
+ * that opens its chapters — in the star's column, so the right edge holds only
+ * glyphs and every word stays in the names' column. The whole line is the
+ * toggle; the verb is its own target.
  */
 @Composable
 private fun ReciterDownloadLine(
@@ -524,51 +531,49 @@ private fun ReciterDownloadLine(
         modifier = Modifier
             .tightToFactLine(MaterialTheme.typography.labelSmall.lineHeight)
             .fillMaxWidth()
-            .heightIn(min = 44.dp),
+            .heightIn(min = 44.dp)
+            .quietClickable(role = Role.Button, onClick = onToggle)
+            .semantics {
+                contentDescription = if (expanded) {
+                    "Hide chapters of $name"
+                } else {
+                    "Show chapters of $name"
+                }
+            },
     ) {
-        // The fact takes the spare width, so the verb keeps to the right edge;
-        // only the words and chevron are the toggle, not the air after them.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .quietClickable(role = Role.Button, onClick = onToggle)
-                    .semantics {
-                        contentDescription = if (expanded) {
-                            "Hide chapters of $name"
-                        } else {
-                            "Show chapters of $name"
-                        }
-                    },
-            ) {
-                Text(
-                    text = fact,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = QuranTheme.ink.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = fact,
+                style = MaterialTheme.typography.labelSmall,
+                color = QuranTheme.ink.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            when {
+                confirming -> ConfirmActions(
+                    confirmLabel = "Delete",
+                    onKeep = onKeep,
+                    onConfirm = onDelete,
+                    modifier = Modifier.padding(start = 16.dp),
                 )
-                DisclosureChevron(expanded = expanded)
+                action != null -> ActionWord(
+                    label = action,
+                    fetch = reciterHeaderActionIsFetch(action),
+                    enabled = actionEnabled,
+                    onClick = onAction,
+                    modifier = Modifier
+                        .padding(start = 16.dp)
+                        .semantics { contentDescription = "$action $name" },
+                )
             }
         }
-        when {
-            confirming -> ConfirmActions(
-                confirmLabel = "Delete",
-                onKeep = onKeep,
-                onConfirm = onDelete,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-            action != null -> ActionWord(
-                label = action,
-                fetch = reciterHeaderActionIsFetch(action),
-                enabled = actionEnabled,
-                onClick = onAction,
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .semantics { contentDescription = "$action $name" },
-            )
+        // Centred on the star's 22 dp glyph above it.
+        Box(Modifier.padding(start = 12.dp).width(22.dp), contentAlignment = Alignment.Center) {
+            DisclosureChevron(expanded = expanded)
         }
     }
 }
@@ -753,11 +758,12 @@ private fun ChapterRow(
                 .weight(1f)
                 .padding(end = 12.dp),
         ) {
+            // A rung under the voices' names: chapters belong to the voice
+            // above them and must not read as more voices.
             Text(
                 text = row.surah.nameTransliteration,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                color = QuranTheme.ink.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
