@@ -143,32 +143,50 @@ such as `hearts` is also the word that breathes in the reader.
 
 ## Arabic queries
 
-A query holding Arabic letters runs the same five tiers over the Arabic
-text, whatever English surface the reader shows:
+A query holding Arabic letters runs four tiers over the Arabic text,
+whatever English surface the reader shows:
 
 1. **Literal Arabic** — typed Arabic is stripped of tashkeel and matched
-   against each word's stripped form. The English word-edge rule does not
-   apply: Arabic words carry clitics the typist omits (`الرحيم` finds
-   `ٱلرَّحِيمِ`, and `رحيم` finds it too, ranked below the exact form).
+   against each word's stripped form. The typed word must begin the word,
+   either bare or after stripping a known proclitic: conjunction (و ف),
+   preposition (ب ك ل) and article (ال), stacked in that order, with ل + ال
+   written لل. `الرحيم` and `رحيم` both find `ٱلرَّحِيمِ`, but `رب` never finds
+   `ضرب` or `اقترب`. Typed words under three letters skip proclitic stripping,
+   since `له` would otherwise match every `الله`. Ranking is exact word
+   (3,200), proclitic + whole word (3,000), word prefix (2,800), proclitic +
+   prefix (2,700). Every literal form ranks above the semantic tiers, whose
+   concept scores top out near 2,500. Ayah-level phrase matching keeps word
+   boundaries, so `الرحمن الرحيم` finds 1:1 mid-ayah.
 2. **Gloss bridge to concepts and related terms** — every literally matched
-   word carries its English gloss into the English tiers: the gloss (and
-   each content word in it) is scored against QSAC concept vocabulary, and
-   when fewer than three results exist, its WordNet related terms are
-   scanned the same way an English query scans them. `رحمة` thus reaches
-   `Concept · Divine Mercy` ayahs that never contain the word, grounded in
-   the reader on the Arabic word whose gloss speaks the concept term.
-   Before the QF word gloss has synced, the bundled verse translations of
-   the matched ayahs bridge instead: only words repeated in most of them
-   and rare across the Quran (≤200 ayahs) may seed, so a verse's other
-   subjects never seed concepts.
+   word carries its English gloss into the English tiers. The content words
+   of the gloss (and a multi-word content phrase) are scored against QSAC
+   concept vocabulary, with the most-carried seeds first and at most twelve.
+   When fewer than three results exist, the seeds' WordNet related terms are
+   scanned the same way an English query scans them. Pronouns, auxiliaries
+   and gloss connectives (`his`, `who`, `not`, `said`, `most`, …) never seed.
+   `رحمة` thus reaches `Concept · Divine Mercy` ayahs that never contain the
+   word. A phrase that no single word matches seeds from each of its
+   content words in turn. Particles (`في`, `من`, `الذي`, …) and words under
+   three letters never seed, so `في سبيل الله` seeds from `سبيل` and `الله`
+   only. Before the QF word gloss has synced, the bundled verse translations
+   of the matched ayahs bridge instead. Only words that appear in at least two
+   of those verses and half of them, and in at most 200 ayahs across the
+   Quran, may seed, so a single verse's other subjects never seed concepts.
 3. **QAC roots** — literal Arabic matches seed their root exactly as
    English gloss matches do (`Same Arabic root`).
 4. **Spelling fallback** — the same one-edit tier, over stripped Arabic.
 
-Quoted Arabic stays literal, like quoted English. Arabic snippets show the
-Arabic ayah with the surface word gold; semantic ayahs with no precise word
-go gold as a whole excerpt and breathe the whole ayah in the reader, as
-English semantic hits do.
+Quoted Arabic stays literal: it matches the whole word, bare or behind a
+proclitic (`"رحيم"` finds `ٱلرَّحِيمِ`), never a longer word (`"رحم"` does not
+find `رحمة`), and runs no semantic, root or spelling tier. Arabic snippets show
+the Arabic ayah with the matched surface words gold. A semantic ayah grounds
+on the words whose gloss carries the concept or related terms. When no gloss
+word does (for example before gloss sync), its excerpt goes gold as a whole
+and the whole ayah breathes in the reader.
+
+Android has no cold quick path for Arabic: the quick literal-first pass
+queries only the English SQL columns, so an Arabic query waits for the full
+index (see PERFORMANCE.md §7b).
 
 ## In-chapter search
 

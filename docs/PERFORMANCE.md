@@ -817,9 +817,19 @@ words duplicated it ~12×.
 Anything ayah-wide therefore lives behind one shared `WordSearchAyahContext`
 per ayah (6,236 instances) instead of per word. The loader reads those large
 translation/name strings in a separate 6,236-row cursor rather than decoding
-and discarding them on every word row. Product search is English-only, so it
-also does not manufacture Arabic or transliteration search keys that no active
-reader source can use.
+and discarding them on every word row. Transliteration search keys are not
+built, because no active reader source can use them.
+
+Arabic queries search the Arabic text, so the index holds each word's stripped
+form (`arabicNorm`) and each ayah's Uthmani text. Measured on the bundled DB,
+that is 325,386 stripped characters across 77,429 words but only 14,702
+distinct forms. The loader shares one `String` per distinct form, which avoids
+roughly 3 MB of duplicate UTF-16 strings and headers. The 6,236 ayah texts
+(700,236 characters, ~1.4 MB as UTF-16) live once on the shared ayah context.
+The quick literal-first path below queries only English SQL columns, because
+Uthmani text cannot be `LIKE`-matched against undiacritized typing. A cold
+Arabic query therefore waits for the full index, and a quick Arabic path
+would need a stripped Arabic column in `quran.db`.
 
 Cold first results do not wait for that process-lifetime index. Focus warms a
 179 KB concept-only candidate asset; after the 120 ms typing debounce, Android

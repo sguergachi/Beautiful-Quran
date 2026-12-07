@@ -199,6 +199,118 @@ class WordSearchTest {
     }
 
     @Test
+    fun `arabic word must begin the word or follow a known proclitic`() {
+        // Never inside another word: رب is not in ضرب, له is not in الله.
+        assertEquals(0, arabicWordRelevance("ضرب", "رب", exactOnly = false))
+        assertEquals(0, arabicWordRelevance("اقترب", "رب", exactOnly = false))
+        assertEquals(0, arabicWordRelevance("الله", "له", exactOnly = false))
+        assertEquals(3_200, arabicWordRelevance("رحيم", "رحيم", exactOnly = false))
+        assertEquals(3_000, arabicWordRelevance("الرحيم", "رحيم", exactOnly = false))
+        assertEquals(3_000, arabicWordRelevance("وللرحيم", "رحيم", exactOnly = false))
+        assertEquals(2_800, arabicWordRelevance("رحيما", "رحيم", exactOnly = false))
+        assertEquals(2_700, arabicWordRelevance("برحمته", "رحمت", exactOnly = false))
+        // Quoted: the whole word, bare or behind a proclitic, nothing longer.
+        assertEquals(3_000, arabicWordRelevance("الرحيم", "رحيم", exactOnly = true))
+        assertEquals(0, arabicWordRelevance("رحيما", "رحيم", exactOnly = true))
+        assertEquals(listOf("سبيل", "الله"), arabicQueryTerms("فِي سَبِيلِ ٱللَّهِ"))
+        assertEquals(listOf("في"), arabicQueryTerms("في"))
+    }
+
+    @Test
+    fun `quoted arabic never matches inside longer words`() {
+        val entries = listOf(
+            entry(1, 1, 3, "ٱلرَّحۡمَٰنِ", "the Most Gracious").copy(root = "رحم"),
+            entry(2, 29, 1, "رَحْمَةٍ", "mercy").copy(root = "رحم"),
+            entry(7, 156, 1, "رَحِمَ", "had mercy").copy(root = "رحم"),
+        )
+        assertEquals(listOf(7), matchWordSearch(entries, "\"رحم\"").map { it.surahId })
+        assertEquals(
+            setOf(1, 2, 7),
+            matchWordSearch(entries, "رحم").filter { it.matchReason == "Text match" }.map { it.surahId }.toSet(),
+        )
+    }
+
+    @Test
+    fun `literal arabic forms outrank the concepts they seed`() {
+        val entries = listOf(
+            entry(1, 1, 4, "ٱلرَّحِيمِ", "the Most Merciful", ayahText = "ٱلرَّحِيمِ"),
+            entry(39, 53, 1, "ٱلْغَفُورُ", "merciful forgiving", ayahText = "ٱلْغَفُورُ"),
+        )
+        val concept = SearchConcept(
+            name = "Merciful",
+            primaryTerms = listOf("merciful"),
+            secondaryTerms = emptyList(),
+            category = "Divine Attributes and Signs",
+            domain = "Aqeedah",
+            ayahKeys = intArrayOf(39_053),
+        )
+        val hits = matchWordSearch(entries, "رحيم", concepts = listOf(concept))
+        assertEquals(listOf(1, 39), hits.map { it.surahId })
+        assertEquals("Concept · Merciful", hits.last().matchReason)
+    }
+
+    @Test
+    fun `arabic phrase particles and gloss pronouns never seed concepts`() {
+        val entries = listOf(
+            entry(4, 57, 1, "فِيهَا", "therein", ayahText = "فِيهَا"),
+            entry(2, 154, 1, "فِي", "in", ayahText = "فِي سَبِيلِ ٱللَّهِ"),
+            entry(2, 154, 2, "سَبِيلِ", "(the) way", ayahText = "فِي سَبِيلِ ٱللَّهِ"),
+            entry(2, 154, 3, "ٱللَّهِ", "(of) Allah", ayahText = "فِي سَبِيلِ ٱللَّهِ"),
+            entry(6, 153, 1, "صِرَٰطِي", "My path", ayahText = "صِرَٰطِي"),
+            entry(18, 1, 1, "رَبِّهِۦ", "his Lord", ayahText = "رَبِّهِۦ"),
+            entry(12, 111, 1, "قَصَصِهِمۡ", "their stories", ayahText = "قَصَصِهِمۡ"),
+        )
+        fun concept(name: String, term: String, key: Int) = SearchConcept(
+            name = name,
+            primaryTerms = listOf(term),
+            secondaryTerms = emptyList(),
+            category = "",
+            domain = "",
+            ayahKeys = intArrayOf(key),
+        )
+        val concepts = listOf(
+            concept("Gardens", "therein", 4_057),
+            concept("Straight Path", "way", 6_153),
+            concept("History", "history", 12_111),
+        )
+        val phrase = matchWordSearch(entries, "في سبيل الله", concepts = concepts).map { it.matchReason }
+        assertTrue(phrase.toString(), "Concept · Straight Path" in phrase)
+        assertFalse(phrase.toString(), "Concept · Gardens" in phrase)
+        // "his Lord" seeds "lord", never "his" (which would reach "history").
+        val lord = matchWordSearch(entries, "ربه", concepts = concepts).map { it.matchReason }
+        assertFalse(lord.toString(), "Concept · History" in lord)
+    }
+
+    @Test
+    fun `one matched verse never seeds its other subjects`() {
+        val entries = listOf(
+            entry(
+                16, 68, 1, "ٱلنَّحۡلِ", "",
+                ayahText = "ٱلنَّحۡلِ",
+                ayahTranslation = "the bee in the mountains",
+            ),
+            entry(7, 54, 1, "جِبَالٗا", "", ayahText = "جِبَالٗا"),
+        )
+        val concept = SearchConcept(
+            name = "Mountains",
+            primaryTerms = listOf("mountains"),
+            secondaryTerms = emptyList(),
+            category = "",
+            domain = "",
+            ayahKeys = intArrayOf(7_054),
+        )
+        val hits = matchWordSearch(entries, "النحل", concepts = listOf(concept))
+        assertEquals(listOf(16), hits.map { it.surahId })
+    }
+
+    @Test
+    fun `arabic phrase matches mid-ayah`() {
+        val hit = matchWordSearch(index, "الرحمن الرحيم").first()
+        assertEquals(1 to 1, hit.surahId to hit.ayahNumber)
+        assertEquals("Text match", hit.matchReason)
+    }
+
+    @Test
     fun `arabic snippet golds the surface word`() {
         val hits = matchWordSearch(index, "الرحمن")
         val hit = hits.first { it.surahId == 1 }

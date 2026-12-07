@@ -284,6 +284,91 @@ export function normalizeArabicForSearch(input: string): string {
   return out
 }
 
+const ARABIC_WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u
+
+/**
+ * `normalizeArabicForSearch` per word, keeping one space between words so a
+ * phrase still has word boundaries (the plain form joins an ayah into one
+ * run of letters, where no typed phrase can be bounded).
+ */
+export function normalizeArabicPhraseForSearch(input: string): string {
+  return input
+    .split(ARABIC_WORD_SEPARATOR)
+    .map(normalizeArabicForSearch)
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * Attached proclitics a typist omits: conjunction (و ف), preposition
+ * (ب ك ل) and article (ال), stacked in that order; ل + ال is written لل.
+ */
+const ARABIC_PROCLITICS: string[] = (() => {
+  const out = new Set<string>()
+  for (const conjunction of ['', 'و', 'ف']) {
+    for (const preposition of ['', 'ب', 'ك', 'ل']) {
+      for (const article of ['', 'ال']) {
+        const clitic = conjunction + (preposition === 'ل' && article === 'ال' ? 'لل' : preposition + article)
+        if (clitic) out.add(clitic)
+      }
+    }
+  }
+  return [...out].sort((a, b) => b.length - a.length)
+})()
+
+/** Shorter typed words would match inside unrelated words once a clitic is stripped (له in الله). */
+const ARABIC_CLITIC_MIN_QUERY = 3
+
+/**
+ * Relevance of one normalized Arabic `word` to one normalized typed `query`
+ * word. The typed word must begin the word, or begin it once a known
+ * proclitic is stripped — never sit inside it (رب is not in ضرب). Every
+ * literal form outranks the semantic tiers (concepts top out near 2,500).
+ * `exactOnly` (quoted) keeps the whole word, bare or behind a proclitic —
+ * never a longer word that merely begins with it. Mirrors Android.
+ */
+export function arabicWordRelevance(word: string, query: string, exactOnly: boolean): number {
+  if (!word || !query) return 0
+  if (word === query) return 3_200
+  let cliticPrefix = false
+  if (query.length >= ARABIC_CLITIC_MIN_QUERY) {
+    for (const clitic of ARABIC_PROCLITICS) {
+      if (word.length <= clitic.length || !word.startsWith(clitic)) continue
+      if (word.length - clitic.length === query.length && word.startsWith(query, clitic.length)) {
+        return 3_000
+      }
+      if (word.startsWith(query, clitic.length)) cliticPrefix = true
+    }
+  }
+  if (exactOnly) return 0
+  if (word.startsWith(query)) return 2_800
+  return cliticPrefix ? 2_700 : 0
+}
+
+/**
+ * Common Arabic particles, already normalized (ى→ي, أ/إ→ا): too frequent to
+ * stand for a phrase's meaning.
+ */
+const ARABIC_STOPWORDS = new Set([
+  'في', 'من', 'علي', 'الي', 'عن', 'ما', 'لا', 'ان', 'او', 'ام', 'ثم', 'قد', 'لم',
+  'لن', 'يا', 'هو', 'هي', 'هم', 'انا', 'نحن', 'انت', 'انتم', 'الذي', 'الذين',
+  'التي', 'هذا', 'هذه', 'ذلك', 'تلك', 'كان', 'كانوا', 'اذا', 'اذ', 'كل', 'حتي',
+  'بل', 'مع', 'عند', 'لما', 'قال', 'قالوا', 'ولا', 'وما', 'ومن', 'فيها', 'منهم',
+])
+
+/**
+ * The normalized typed Arabic words worth matching on their own: a single
+ * word always, but in a phrase only words of three letters or more that are
+ * not particles (في would otherwise match everything).
+ */
+export function arabicQueryTerms(query: string): string[] {
+  const words = query.split(ARABIC_WORD_SEPARATOR).map(normalizeArabicForSearch).filter(Boolean)
+  if (words.length <= 1) return words
+  return [...new Set(
+    words.filter((word) => word.length >= ARABIC_CLITIC_MIN_QUERY && !ARABIC_STOPWORDS.has(word)),
+  )]
+}
+
 export function isWordSearchQuery(query: string): boolean {
   return parseSearchQuery(query).text.length >= WORD_SEARCH_MIN_QUERY_LENGTH
 }
@@ -375,8 +460,15 @@ interface RankingState {
   firstIndex: Map<number, number>
   matchedRoots: Set<string>
   sources: WordSearchSources
-  seedGlosses: Set<string>
+  /** Glosses of literally matched Arabic words → how many words carry each. */
+  seedGlosses: Map<string, number>
+  /** Verse translations of those words' ayahs (bridge before gloss sync). */
   seedTranslations: Set<string>
+  /** Ayahs that visibly show the typed Arabic (concept evidence). */
+  arabicLiteralKeys: Set<number>
+  /** The typed Arabic with word boundaries, for ayah-level phrase matches. */
+  arabicPhrase: string
+  seedCache: ParsedSearchQuery[] | null
 }
 
 interface LexicalCaches {
@@ -410,8 +502,11 @@ function createRanking(
     // An Arabic query searches the Arabic text itself, whatever English
     // surface the reader shows; its literal matches bridge semantically.
     sources: arabic ? { ...sources, arabic: true } : sources,
-    seedGlosses: new Set(),
+    seedGlosses: new Map(),
     seedTranslations: new Set(),
+    arabicLiteralKeys: new Set(),
+    arabicPhrase: arabic ? normalizeArabicPhraseForSearch(parsed.text) : '',
+    seedCache: null,
   }
 }
 
@@ -454,7 +549,7 @@ function scanLexical(
   allowFuzzy: boolean,
   caches: LexicalCaches,
 ): void {
-  const arabicQuery = { ...state.parsed, text: state.arabic }
+  state.seedCache = null
   const cached = (
     text: string,
     query: ParsedSearchQuery,
@@ -468,16 +563,23 @@ function scanLexical(
   }
   for (let i = from; i < to; i++) {
     const entry = state.index[i]!
-    const arabicRaw = state.sources.arabic && state.arabic
-      ? cached(entry.arabicNorm, arabicQuery, caches.arabic)
-      : null
-    // Arabic words carry clitics (ال، و، ب، ل) the typist omits.
-    const arabic = arabicRaw != null && arabicRaw <= 0 && entry.arabicNorm.includes(state.arabic)
-      ? 2_000
-      : arabicRaw
+    // Arabic words carry proclitics (و ف ب ك ل ال) the typist omits; the
+    // typed word must still begin the stripped word.
+    let arabic: number | null = null
+    if (state.sources.arabic && state.arabic) {
+      arabic = caches.arabic.get(entry.arabicNorm) ?? null
+      if (arabic == null) {
+        arabic = Math.max(
+          arabicWordRelevance(entry.arabicNorm, state.arabic, state.parsed.exactOnly),
+          searchLowerTextRelevance(entry.arabicNorm, state.arabic, state.parsed.exactOnly, allowFuzzy),
+        )
+        caches.arabic.set(entry.arabicNorm, arabic)
+      }
+    }
     if (arabic != null && arabic > 0) {
-      state.seedGlosses.add(entry.translationLower)
+      state.seedGlosses.set(entry.translationLower, (state.seedGlosses.get(entry.translationLower) ?? 0) + 1)
       state.seedTranslations.add(entry.ayahTranslation)
+      state.arabicLiteralKeys.add(entry.surahId * 1_000 + entry.ayahNumber)
     }
     const gloss = state.sources.wordGloss
       ? cached(entry.translationLower, state.latin, caches.gloss)
@@ -531,14 +633,17 @@ function scanAyahText(state: RankingState, allowFuzzy: boolean): void {
     const transliterationScore = state.sources.transliteration && /\s/u.test(state.parsed.text)
       ? searchTextRelevance(sameAyahTransliterationLine(state.index, at), state.latin, allowFuzzy)
       : 0
+    // Ayah-level Arabic keeps word boundaries so a phrase can be bounded.
+    const ayahArabic = state.sources.arabic && state.arabic
+      ? normalizeArabicPhraseForSearch(anchor.ayahText)
+      : ''
+    const arabicPhrase = state.arabicPhrase
+    const arabicScore = ayahArabic
+      ? searchTextRelevance(ayahArabic, { ...state.parsed, text: arabicPhrase }, allowFuzzy)
+      : 0
+    if (arabicScore > 0) state.arabicLiteralKeys.add(anchor.surahId * 1_000 + anchor.ayahNumber)
     const score = Math.max(
-      state.sources.arabic && state.arabic
-        ? searchTextRelevance(
-            normalizeArabicForSearch(anchor.ayahText),
-            { ...state.parsed, text: state.arabic },
-            allowFuzzy,
-          )
-        : 0,
+      arabicScore,
       state.sources.verseTranslation
         ? searchTextRelevance(anchor.ayahTranslation, state.latin, allowFuzzy)
         : 0,
@@ -547,7 +652,7 @@ function scanAyahText(state: RankingState, allowFuzzy: boolean): void {
     )
     const correction = allowFuzzy && score > 0
       ? state.sources.arabic && state.arabic
-        ? fuzzyWordMatch(normalizeArabicForSearch(anchor.ayahText), state.arabic)
+        ? fuzzyWordMatch(ayahArabic, arabicPhrase)
         : (state.sources.verseTranslation
             ? fuzzyWordMatch(anchor.ayahTranslation.toLowerCase(), state.latin.text)
             : null) ??
@@ -590,63 +695,63 @@ function scanRoots(state: RankingState, from: number, to: number): void {
   }
 }
 
-/** English queries carrying an Arabic word to its semantic tiers. */
-function arabicSeedQueries(state: RankingState): ParsedSearchQuery[] {
-  if (state.seedGlosses.size === 0 && !state.parsed.exactOnly) {
-    const tokens = state.parsed.text
-      .split(/[^\p{L}\p{N}]+/u)
-      .map(normalizeArabicForSearch)
-      .filter(Boolean)
-    if (tokens.length > 1) {
-      for (const entry of state.index) {
-        if (tokens.some((token) => entry.arabicNorm.includes(token))) {
-          state.seedGlosses.add(entry.translationLower)
-          state.seedTranslations.add(entry.ayahTranslation)
-        }
+interface ArabicSeedGroup {
+  glosses: Map<string, number>
+  translations: Set<string>
+}
+
+/**
+ * Each content word of a phrase whose whole run matched no single word
+ * (الرحمن الرحيم), with its own glosses and translations, so every word
+ * contributes seeds. Particles never seed: في reaches every surah.
+ */
+function arabicPhraseSeedGroups(state: RankingState): ArabicSeedGroup[] {
+  if (normalizeArabicPhraseForSearch(state.parsed.text).split(' ').length < 2) return []
+  const terms = arabicQueryTerms(state.parsed.text)
+  const groups = terms.map((): ArabicSeedGroup => ({ glosses: new Map(), translations: new Set() }))
+  const caches = terms.map(() => new Map<string, boolean>())
+  for (const entry of state.index) {
+    terms.forEach((term, t) => {
+      let hit = caches[t]!.get(entry.arabicNorm)
+      if (hit === undefined) {
+        hit = arabicWordRelevance(entry.arabicNorm, term, false) > 0
+        caches[t]!.set(entry.arabicNorm, hit)
       }
-    }
+      if (hit) {
+        const group = groups[t]!
+        group.glosses.set(entry.translationLower, (group.glosses.get(entry.translationLower) ?? 0) + 1)
+        group.translations.add(entry.ayahTranslation)
+      }
+    })
   }
-  const seeds = new Set<string>()
-  for (const gloss of state.seedGlosses) {
-    const trimmed = gloss.trim()
-    if (trimmed.includes(' ')) seeds.add(trimmed)
-    for (const word of trimmed.split(/[^\p{L}\p{N}]+/u)) {
-      if (word.length >= 3 && !HIGHLIGHT_FILLERS.has(word.toLowerCase())) seeds.add(word)
-    }
-  }
-  if (seeds.size === 0) {
-    // No word gloss yet (bundled DB withholds it until sync): bridge
-    // through the matched ayahs' bundled verse translations, keeping only
-    // words repeated across them and rare in the whole Quran.
-    const counts = new Map<string, number>()
-    for (const translation of state.seedTranslations) {
-      const words = new Set(
-        translation.toLowerCase().split(/[^\p{L}\p{N}]+/u)
-          .filter((word) => word.length >= 3 && !HIGHLIGHT_FILLERS.has(word)),
-      )
-      for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
-    }
-    // The meaning word repeats in most matched verses; subjects
-    // mentioned once or twice, and Quran-common words, do not seed.
-    const candidates = [...counts.keys()]
-      .filter((word) => (counts.get(word) ?? 0) * 2 >= state.seedTranslations.size)
-    if (candidates.length === 0) return []
-    const translations = [
+  return groups
+}
+
+/**
+ * English queries that carry an Arabic query to its semantic tiers, the
+ * most attested first: content words of the literally matched words'
+ * glosses. Before word glosses sync, verse translations bridge instead.
+ * Computed once per literal scan.
+ */
+function arabicSeedQueries(state: RankingState): ParsedSearchQuery[] {
+  if (state.parsed.exactOnly) return []
+  if (state.seedCache) return state.seedCache
+  const groups = state.seedTranslations.size > 0
+    ? [{ glosses: state.seedGlosses, translations: state.seedTranslations }]
+    : arabicPhraseSeedGroups(state)
+  let seeds = interleaveSeeds(groups.map((group) => arabicGlossSeeds(group.glosses))).slice(0, 12)
+  if (seeds.length === 0) {
+    const quranTranslations = [
       ...new Set(
         [...state.firstIndex.values()].map((at) => state.index[at]!.ayahTranslation.toLowerCase()),
       ),
     ]
-    return candidates
-      .map((word) => ({
-        word,
-        df: translations.filter((text) => text.includes(word)).length,
-      }))
-      .filter(({ df }) => df >= 1 && df <= 200)
-      .sort((a, b) => a.df - b.df)
-      .slice(0, 4)
-      .map(({ word }) => ({ text: word, exactOnly: false }))
+    seeds = interleaveSeeds(
+      groups.map((group) => arabicTranslationSeeds(group.translations, quranTranslations)),
+    ).slice(0, 4)
   }
-  return [...seeds].slice(0, 12).map((text) => ({ text, exactOnly: false }))
+  state.seedCache = seeds.map((text) => ({ text, exactOnly: false }))
+  return state.seedCache
 }
 
 /** Concept tier for either query language; Arabic reaches it via seeds. */
@@ -693,6 +798,7 @@ function scanConcepts(
     number,
     { best: number; bonus: number; label: string; correction: string | null; terms: string[] }
   >()
+  const evidenceCache = new Map<number, boolean>()
   for (const concept of concepts) {
     const score = seedQueries
       ? seedQueries.reduce(
@@ -711,25 +817,27 @@ function scanConcepts(
       { text: correction ?? state.parsed.text, exactOnly: false },
     ]
     for (const key of concept.ayahKeys) {
-      const indexAt = state.firstIndex.get(key)
-      const hasVisibleEvidence = indexAt != null && evidenceQueries.some((evidenceQuery) => Math.max(
-        state.sources.arabic && state.arabic
-          ? searchTextRelevance(
-              normalizeArabicForSearch(state.index[indexAt]!.ayahText),
-              { ...state.parsed, text: state.arabic },
-              false,
-            )
-          : 0,
-        state.sources.verseTranslation
-          ? searchTextRelevance(state.index[indexAt]!.ayahTranslation, evidenceQuery, false)
-          : 0,
-        state.sources.wordGloss
-          ? searchTextRelevance(sameAyahGlossLine(state.index, indexAt), evidenceQuery, false)
-          : 0,
-        state.sources.transliteration
-          ? searchTextRelevance(sameAyahTransliterationLine(state.index, indexAt), evidenceQuery, false)
-          : 0,
-      ) > 0)
+      const evidence = (): boolean => {
+        if (state.arabic && state.arabicLiteralKeys.has(key)) return true
+        const indexAt = state.firstIndex.get(key)
+        if (indexAt == null) return false
+        const lines = [
+          state.sources.verseTranslation ? state.index[indexAt]!.ayahTranslation : null,
+          state.sources.wordGloss ? sameAyahGlossLine(state.index, indexAt) : null,
+          state.sources.transliteration ? sameAyahTransliterationLine(state.index, indexAt) : null,
+        ].filter((line): line is string => line != null)
+        return evidenceQueries.some((evidenceQuery) =>
+          lines.some((line) => searchTextRelevance(line, evidenceQuery, false) > 0))
+      }
+      // Without a per-concept correction the evidence queries are the same
+      // for every concept: judge each ayah once.
+      let hasVisibleEvidence: boolean
+      if (correction == null) {
+        hasVisibleEvidence = evidenceCache.get(key) ?? evidence()
+        evidenceCache.set(key, hasVisibleEvidence)
+      } else {
+        hasVisibleEvidence = evidence()
+      }
       const groundedScore = score + (hasVisibleEvidence ? VISIBLE_CONCEPT_EVIDENCE_BONUS : 0)
       const current = semantic.get(key)
       semantic.set(
@@ -1041,13 +1149,13 @@ function visibleSearchTargetIndices(
     index[hi + 1]!.ayahNumber === anchor.ayahNumber
   ) hi++
 
-  const arabicTerms = query
-    .split(SEARCH_SEPARATOR)
-    .map(normalizeArabicForSearch)
-    .filter(Boolean)
+  const parsedQuery = parseSearchQuery(query)
+  const arabicQuery = normalizeArabicForSearch(parsedQuery.text) !== ''
+  const arabicTerms = arabicQueryTerms(parsedQuery.text)
   if (arabicTerms.length) {
     const arabicTargets = Array.from({ length: hi - lo + 1 }, (_, offset) => lo + offset)
-      .filter((i) => arabicTerms.some((term) => index[i]!.arabicNorm.includes(term)))
+      .filter((i) => arabicTerms.some((term) =>
+        arabicWordRelevance(index[i]!.arabicNorm, term, parsedQuery.exactOnly) > 0))
     // Semantic ayahs may lack the typed word: ground them by gloss below.
     if (arabicTargets.length) return arabicTargets
   }
@@ -1058,7 +1166,7 @@ function visibleSearchTargetIndices(
       ...needles.flatMap((needle) => [needle, ...(needle.match(/[\p{L}\p{N}]+/gu) ?? []),
         ...(mayExpandContractions(needle) ? contractionWords(needle) : [])]),
       // Arabic display can never show the English semantic terms.
-      ...(arabicTerms.length
+      ...(arabicQuery
         ? [...semanticTerms, semanticLabel].flatMap(
             (text) => text.match(/[\p{L}\p{N}]+/gu) ?? [],
           )
@@ -1464,18 +1572,11 @@ function highlightNeedleSpecs(
   const parsed = parseSearchQuery(query)
   add(parsed.text, parsed.exactOnly, !parsed.exactOnly)
   // Typed Arabic has no tashkeel, the page does: gold the surface word.
-  const arabicNeedle = normalizeArabicForSearch(parsed.text)
-  if (arabicNeedle) {
-    const arabicTokens = parsed.text
-      .split(/[^\p{L}\p{N}]+/u)
-      .map(normalizeArabicForSearch)
-      .filter(Boolean)
+  const arabicTerms = arabicQueryTerms(parsed.text)
+  if (arabicTerms.length) {
     for (const match of haystack.matchAll(/\S+/gu)) {
       const surface = normalizeArabicForSearch(match[0])
-      if (
-        surface.includes(arabicNeedle) ||
-        arabicTokens.some((token) => surface.includes(token))
-      ) {
+      if (arabicTerms.some((term) => arabicWordRelevance(surface, term, parsed.exactOnly) > 0)) {
         add(match[0], false)
       }
     }
@@ -1591,6 +1692,73 @@ const TARGET_CONTEXT_FILLERS = new Set([
   'them', 'there', 'these', 'to', 'we', 'what', 'when', 'where', 'which', 'who',
   'whom', 'whose', 'why', 'would',
 ])
+
+/**
+ * Gloss words that never stand for an Arabic query's meaning: pronouns,
+ * auxiliaries and the Quran-wide connectives of the word-by-word gloss.
+ */
+const ARABIC_SEED_FILLERS = new Set([
+  ...TARGET_CONTEXT_FILLERS,
+  'all', 'also', 'any', 'been', 'being', 'did', 'does', 'each', 'even', 'every',
+  'indeed', 'most', 'one', 'ones', 'only', 'our', 'over', 'own', 'said', 'say',
+  'says', 'some', 'surely', 'upon', 'verily', 'very', 'yourselves', 'themselves',
+])
+
+const SEED_WORD_SEPARATOR = /[^\p{L}\p{N}]+/u
+
+/** Content words (and multi-word content phrases) of matched glosses, most-carried first. */
+function arabicGlossSeeds(glosses: Map<string, number>): string[] {
+  const weights = new Map<string, number>()
+  const bump = (seed: string, count: number) => weights.set(seed, (weights.get(seed) ?? 0) + count)
+  for (const [gloss, count] of glosses) {
+    const words = [...new Set(
+      gloss.toLowerCase().split(SEED_WORD_SEPARATOR)
+        .filter((word) => word.length >= 3 && !ARABIC_SEED_FILLERS.has(word)),
+    )]
+    if (words.length > 1) bump(words.join(' '), count)
+    for (const word of words) bump(word, count)
+  }
+  // Stable: equally carried seeds keep Quran order.
+  return [...weights.entries()].sort((a, b) => b[1] - a[1]).map(([seed]) => seed)
+}
+
+/**
+ * Words repeated across most matched verses' translations and rare in the
+ * whole Quran — the query's meaning, not one verse's other subjects. One
+ * verse is no evidence: a seed needs two verses and half of them.
+ */
+function arabicTranslationSeeds(translations: Set<string>, quranTranslations: string[]): string[] {
+  const matched = translations.size
+  if (matched < 2) return []
+  const minCount = Math.max(2, Math.ceil(matched / 2))
+  const counts = new Map<string, number>()
+  for (const translation of translations) {
+    const words = new Set(
+      translation.toLowerCase().split(SEED_WORD_SEPARATOR)
+        .filter((word) => word.length >= 3 && !ARABIC_SEED_FILLERS.has(word)),
+    )
+    for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count >= minCount)
+    .map(([word]) => ({ word, df: quranTranslations.filter((text) => text.includes(word)).length }))
+    .filter(({ df }) => df >= 1 && df <= 200)
+    .sort((a, b) => a.df - b.df)
+    .map(({ word }) => word)
+}
+
+/** Round-robin over each word's seeds so a phrase's every word contributes. */
+function interleaveSeeds(lists: string[][]): string[] {
+  const out = new Set<string>()
+  const longest = Math.max(0, ...lists.map((list) => list.length))
+  for (let i = 0; i < longest; i++) {
+    for (const list of lists) {
+      const seed = list[i]
+      if (seed !== undefined) out.add(seed)
+    }
+  }
+  return [...out]
+}
 
 const TRANSLATION_ONLY_AUXILIARIES = new Set([
   'can', 'could', 'may', 'might', 'shall', 'should', 'will', 'would',
