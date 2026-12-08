@@ -554,9 +554,9 @@ one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
 its select row (name, then style · bitrate · source) with its download line
 under it in the names' column. The whole download line opens the chapters;
-its chevron sits at the right edge in the star's glyph column, and Download all,
-Pause, Resume, and Delete sit 16 dp after its facts, never on the name (a tap
-there selects the voice). The bitrate comes
+a muted chevron follows its facts, and Download all, Pause, Resume, and Delete
+sit 16 dp after them, never on the name (a tap there selects the voice). The
+right edge is the star's alone. The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
 source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
 URL. Open catalog is flush with the names' column,

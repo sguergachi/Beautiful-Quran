@@ -1174,10 +1174,13 @@ not the app's.
   under the leaf intro (`bodyMedium` with lining figures) — a fact about the
   page, not more of its sentence. Under each voice's facts is its download line
   (`3 of 114 · 210 MB`). On this leaf **words stay in the names' column and the
-  right edge holds only glyphs**: every verb (Delete all, Download all, Pause,
-  Resume, Delete) sits 16 dp after its facts, and the line's disclosure chevron
-  sits at the right edge centred on the star's 22 dp glyph column above it. The
-  whole download line opens the voice's chapters; its verb is its own target.
+  right edge is the star's alone**: the download line's disclosure chevron
+  follows its facts in `muted` ink (not the page rows' green — nineteen green
+  marks would compete with the selected voice's nuqta), and every verb (Delete
+  all, Download all, Pause, Resume, Delete) sits 16 dp after its facts. Never
+  put the chevron under the star: stacked there it read as a second control of
+  the same voice. The whole download line opens the voice's chapters; its verb
+  is its own target.
   Every fact line holds its verb's 44 dp target without adding height, so every
   voice block is the same height, verb or not. Chapters hang from the names'
   column under their voice, one rung down (`bodyMedium` 15 / 22 `body`, not the
@@ -2051,7 +2054,10 @@ leaves in the physical paper stack. Their rows turn to the requested detail leaf
 the back chevron or a rightward swipe returns to main Settings while leaving
 that detail underneath for a forward swipe to reopen. Main Settings lists no
 voices: its first row is **Reciters**, noting the chosen voice, ahead of
-Playback, Customize and Acknowledgements (#952). The Reciters leaf keeps the
+Playback, Customize and Acknowledgements (#952). The rows sit at the **foot**
+of the sheet, under the thumb, with the colophon after them; the title keeps
+the top and the air between gives way first (never under 36 dp), so a longer
+page (Developer) simply scrolls. The Reciters leaf keeps the
 complete catalog, uses a qalam nuqta for the selected voice (unselected ones on
 the `secondary` ink rung — live choices, never a disabled-looking fade) plus
 quiet gold stars for favorites, and is also where recitation is downloaded and

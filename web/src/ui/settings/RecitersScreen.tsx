@@ -147,12 +147,24 @@ export function RecitersScreen({
       })
     }
     // A voice's download line (Android ReciterDownloadLine): what of it is
-    // kept, its one verb 16px after the facts, and at the right edge the
-    // chevron in the star's column. The whole line toggles; the verb is its own.
+    // kept, a quiet chevron right after, then its one verb. The whole line
+    // toggles; the verb is its own. The right edge stays the star's alone.
     return (
       <>
         <div className="download-fact-row download-voice-line" onClick={toggle}>
           <span className="download-fact">{fact}</span>
+          <button
+            type="button"
+            className="download-voice-toggle"
+            aria-expanded={isOpen}
+            aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggle()
+            }}
+          >
+            <DisclosureChevron expanded={isOpen} />
+          </button>
           <span onClick={(event) => event.stopPropagation()} className="download-voice-verb">
             {confirming ? (
               <ConfirmActions
@@ -168,18 +180,6 @@ export function RecitersScreen({
               />
             ) : null}
           </span>
-          <button
-            type="button"
-            className="download-voice-toggle"
-            aria-expanded={isOpen}
-            aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              toggle()
-            }}
-          >
-            <DisclosureChevron expanded={isOpen} />
-          </button>
         </div>
         {isOpen ? (
           <div className="download-chapters">

@@ -219,7 +219,7 @@ export function SettingsScreen({
         ) : page === 'acknowledgements' ? (
           <AcknowledgementsScreen onBack={back} />
         ) : (
-          <>
+          <div className="settings-main">
         <button
           type="button"
           className="back settings-back"
@@ -381,7 +381,7 @@ export function SettingsScreen({
             {s.developerMode ? ' · developer mode' : ''}
           </p>
         </footer>
-          </>
+          </div>
         )}
       </div>
       </NuqtaParamsContext.Provider>

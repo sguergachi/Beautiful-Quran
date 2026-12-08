@@ -507,11 +507,11 @@ internal fun RecitersPage(
 }
 
 /**
- * A voice's download line: what of it is kept, its one verb 16 dp after the
- * facts (as the storage line's Delete all), and at the right edge the chevron
- * that opens its chapters — in the star's column, so the right edge holds only
- * glyphs and every word stays in the names' column. The whole line is the
- * toggle; the verb is its own target.
+ * A voice's download line: what of it is kept, a quiet chevron right after the
+ * facts, then its one verb 16 dp on (as the storage line's Delete all). The
+ * whole line opens the chapters; the verb is its own target. Nothing of it
+ * reaches the right edge: that column is the star's alone, and a chevron under
+ * it read as a second control of the same voice.
  */
 @Composable
 private fun ReciterDownloadLine(
@@ -553,6 +553,9 @@ private fun ReciterDownloadLine(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            // Muted, not the page rows' green: nineteen green marks would
+            // compete with the selected voice's nuqta.
+            DisclosureChevron(expanded = expanded, tint = QuranTheme.ink.muted)
             when {
                 confirming -> ConfirmActions(
                     confirmLabel = "Delete",
@@ -570,10 +573,6 @@ private fun ReciterDownloadLine(
                         .semantics { contentDescription = "$action $name" },
                 )
             }
-        }
-        // Centred on the star's 22 dp glyph above it.
-        Box(Modifier.padding(start = 12.dp).width(22.dp), contentAlignment = Alignment.Center) {
-            DisclosureChevron(expanded = expanded)
         }
     }
 }

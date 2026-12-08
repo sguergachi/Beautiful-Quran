@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -220,20 +221,27 @@ internal fun SettingsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxHeight()
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(WindowInsets.systemBars),
+        ) {
+        val viewportHeight = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .verticalFadingEdges(
                     color = MaterialTheme.colorScheme.background,
                     top = 20.dp,
                     bottom = 40.dp,
                 )
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 28.dp)
+                // At least a screen tall, so the rows can sit at its foot.
+                .heightIn(min = viewportHeight),
         ) {
             // Match the top dissolve so the chevron/title sit clear at rest.
             Spacer(Modifier.height(20.dp))
@@ -245,7 +253,10 @@ internal fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            Spacer(Modifier.height(36.dp))
+            // The rows sit at the foot of the sheet, under the thumb; the title
+            // keeps the top. The air between gives way first (never under the
+            // old 36 dp), so a long page (Developer) simply scrolls.
+            Spacer(Modifier.weight(1f).heightIn(min = 36.dp))
 
             // Voices — choosing, starring, downloading — live on their own
             // leaf (#952); Settings names the chosen one and turns to it.
@@ -313,6 +324,7 @@ internal fun SettingsScreen(
             )
 
             Spacer(Modifier.height(48.dp))
+        }
         }
     }
     }
