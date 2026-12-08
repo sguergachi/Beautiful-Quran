@@ -696,16 +696,6 @@ class AppStore {
     this.updateSettings(reciterChoice(this.state.settings, id))
   }
 
-  /** Keep a voice on Settings without changing playback. */
-  toggleFavoriteReciter(id: number) {
-    const favorites = this.state.settings.favoriteReciterIds
-    this.updateSettings({
-      favoriteReciterIds: favorites.includes(id)
-        ? favorites.filter((favorite) => favorite !== id)
-        : [...favorites, id],
-    })
-  }
-
   /** Pin a chapter to the top of Chapters, or return it to its place. */
   togglePinnedSurah(id: number) {
     const pinned = this.state.settings.pinnedSurahIds

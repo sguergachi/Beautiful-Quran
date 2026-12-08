@@ -3919,18 +3919,6 @@ button.ayah-mark {
   white-space: nowrap;
 }
 
-/* The star's 48px target draws its glyph at the right edge; let text run into
-   the empty left of it (12px clear of the glyph) so long names keep their style. */
-.reciter-choices .paper-choice-trailing {
-  margin-inline-start: -14px;
-}
-
-/* The row is its two-line text block; the star's 48px target overhangs it
-   into the row padding instead of setting the pitch. */
-.reciter-choices .reciter-favorite {
-  margin-block: -3px;
-}
-
 .settings-nav-copy {
   display: flex;
   flex-direction: column;
@@ -4185,28 +4173,6 @@ button.ayah-mark {
   font-size: 15px;
   line-height: 22px;
   color: var(--ink-rung-muted);
-}
-
-.reciter-favorite {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: color-mix(in srgb, var(--ink-muted) 35%, transparent);
-  cursor: pointer;
-}
-
-.reciter-favorite[aria-pressed='true'] {
-  color: var(--gold);
-}
-
-.reciter-favorite:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .settings-body-label {

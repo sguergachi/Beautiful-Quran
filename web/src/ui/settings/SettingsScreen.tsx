@@ -191,9 +191,7 @@ export function SettingsScreen({
             reciters={reciters}
             surahs={surahs}
             selectedId={s.reciterId}
-            favorites={s.favoriteReciterIds}
             onSelect={(reciterId) => appStore.selectReciter(reciterId)}
-            onToggleFavorite={(id) => appStore.toggleFavoriteReciter(id)}
             onBack={back}
           />
         ) : page === 'playback' ? (

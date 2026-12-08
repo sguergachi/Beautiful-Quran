@@ -209,7 +209,7 @@ export function RecitersScreen({
       </button>
       <h1>Reciters</h1>
       <p className="settings-caption reciters-caption">
-        Choose a voice. Star the ones you return to.
+        Choose a voice, and keep its chapters for listening offline.
       </p>
       {!loaded ? (
         <FactActionRow lead fact="Downloads" action="…" enabled={false} />
