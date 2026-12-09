@@ -1165,6 +1165,8 @@ not the app's.
   leaf every voice names its facts on a second line — style, audio quality,
   source (`Murattal · 128 kbps · everyayah.com`, #952) — 12 / 16 `muted`, so
   all rows share one height (the star's 48 dp target overhangs the text block).
+  On the Reciters leaf the favourite star is a mark set 6 dp after the name
+  (18 dp gold glyph), never at the right edge: the edge is the voice's verb.
   Never inline after the name. A third line in the names' column is the voice's
   download line (see below). The player's picker shows no facts and stays one
   line (42 dp).
@@ -1177,13 +1179,14 @@ not the app's.
   `body` ink) with the page rows' green 20 dp chevron right after it: a muted
   12 sp line with a muted chevron was too small and read as tucked away. **A
   tap on the voice opens its chapters**; on this leaf only the nuqta chooses
-  the voice (its target runs over the 16 dp gap to the name). Never put the
-  chevron under the star: stacked there it read as a second control of the
-  same voice. Closed, the download line carries the voice's one live verb —
-  **Download all**, or Pause / Resume while it fetches — at the right edge,
-  over the chapters' verb column, so a voice can be fetched without opening
-  it (never inline after the chevron, where it read as a second choice of the
-  voice). Delete never sits there. Open, the line has no verb: the voice's
+  the voice (its target runs over the 16 dp gap to the name). Nothing stacks
+  under a star: a chevron or Download all set under one read as a second
+  control of the same voice, so the star follows the name instead. Closed, a
+  voice carries its one live verb — **Download all**, or Pause / Resume while
+  it fetches — at the right edge, over the chapters' verb column, centred on
+  the lines under the name (the name keeps the full width), so a voice can be
+  fetched without opening it (never inline after the chevron, where it read
+  as a second choice of the voice). Delete never sits there. Open, the line has no verb: the voice's
   verbs head its open chapters, on a header in a chapter row's grammar (the original Download
   manager's reciter header): what is kept and its size (`12 of 114 · 340 MB`,
   `bodyMedium`), then what is happening or left (`102 chapters left · 5,190

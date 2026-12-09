@@ -358,21 +358,32 @@ internal fun RecitersPage(
                             detail = reciterAudioLine(reciter),
                             footer = {
                                 ReciterDownloadLine(
-                                    name = reciter.name,
                                     expanded = expanded,
                                     fact = when {
                                         !catalogLoaded -> "…"
                                         liveLabel.isNotEmpty() -> liveLabel
                                         else -> reciterDownloadLabel(reciterRow)
                                     },
-                                    // Open, the header over the chapters
-                                    // carries the voice's verbs instead.
-                                    action = if (expanded || !catalogLoaded) null else closedVoiceAction(voiceLabels),
-                                    reconciling = reconciling,
-                                    actionEnabled = deleting == null && !reconciling,
-                                    onAction = onVoiceAction,
                                 )
                             },
+                            // Closed, the voice's one live verb sits at the
+                            // right edge as a chapter's does; open, the header
+                            // over the chapters carries the verbs instead.
+                            trailing = closedVoiceAction(voiceLabels)
+                                ?.takeIf { catalogLoaded && !expanded }
+                                ?.let { action ->
+                                    {
+                                        ActionWord(
+                                            label = if (reconciling) "…" else action,
+                                            fetch = chapterActionIsFetch(action),
+                                            enabled = deleting == null && !reconciling,
+                                            onClick = { onVoiceAction(action) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "$action chapters of ${reciter.name}"
+                                            },
+                                        )
+                                    }
+                                },
                             onOpen = toggle,
                             openLabel = if (expanded) "Hide chapters" else "Show chapters",
                         )
@@ -512,57 +523,28 @@ internal fun RecitersPage(
 /**
  * A voice's download line: what of it is kept (or fetching now), set a rung
  * above a fact in body ink, with a green chevron right after: a tap anywhere
- * on the voice opens its chapters, and the chevron says so. Closed, the line
- * also carries the voice's one live verb (Download all, Pause, Resume) at the
- * right edge, over the chapters' verb column, so a voice can be fetched
- * without opening it; open, the header over the chapters has the verbs.
+ * on the voice opens its chapters, and the chevron says so. The voice's
+ * closed verb is the row's trailing slot, not part of this line.
  */
 @Composable
 private fun ReciterDownloadLine(
-    name: String,
     expanded: Boolean,
     fact: String,
-    action: String?,
-    reconciling: Boolean,
-    actionEnabled: Boolean,
-    onAction: (String) -> Unit,
 ) {
     val factStyle = MaterialTheme.typography.labelMedium.lining()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .tightToFactLine(factStyle.lineHeight)
-            .fillMaxWidth()
-            .heightIn(min = 44.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = fact,
-                style = factStyle,
-                color = QuranTheme.ink.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            DisclosureChevron(
-                expanded = expanded,
-                modifier = Modifier.padding(start = 2.dp),
-            )
-        }
-        if (action != null) {
-            ActionSlot {
-                ActionWord(
-                    label = if (reconciling) "…" else action,
-                    fetch = chapterActionIsFetch(action),
-                    enabled = actionEnabled && !reconciling,
-                    onClick = { onAction(action) },
-                    modifier = Modifier.semantics { contentDescription = "$action chapters of $name" },
-                )
-            }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = fact,
+            style = factStyle,
+            color = QuranTheme.ink.body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        DisclosureChevron(
+            expanded = expanded,
+            modifier = Modifier.padding(start = 2.dp),
+        )
     }
 }
 

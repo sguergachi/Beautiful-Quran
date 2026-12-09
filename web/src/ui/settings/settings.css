@@ -208,7 +208,8 @@
 /* A voice's download line: what of it is kept, a rung above a fact in body
    ink, and a green chevron; a tap on it (or on the name) opens the chapters.
    Closed, the voice's one live verb (Download all, Pause, Resume) sits at
-   the right edge, over the chapters' verb column. */
+   the right edge, over the chapters' verb column, centred on the lines
+   under the name. */
 .download-fact-row.download-voice-line {
   font-size: 13px;
   line-height: 17px;
@@ -238,6 +239,10 @@
 .download-fact-row.download-voice-line > .download-action {
   margin-inline-start: auto;
   padding-inline-start: 16px;
+  /* Centred on the facts and this line together, as Android's trailing
+     slot sits beside the lines under the name (half the 16px facts line). */
+  position: relative;
+  top: -8px;
 }
 
 /* On the Reciters page the name opens the chapters; the nuqta alone chooses,

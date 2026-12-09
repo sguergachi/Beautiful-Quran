@@ -57,6 +57,10 @@ internal fun ReciterChoiceRow(
      * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
+    /** At the right edge, centred on the lines under the name (facts and
+     * footer), as a chapter row's verb sits beside its facts: the Reciters
+     * page's closed-voice verb. The name runs over it at full width. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalView.current
     val choose = {
@@ -133,6 +137,9 @@ internal fun ReciterChoiceRow(
             if (footer != null) {
                 Box(Modifier.layoutId(FooterSlot)) { footer() }
             }
+            if (trailing != null) {
+                Box(Modifier.layoutId(TrailingSlot)) { trailing() }
+            }
             if (favorite != null && onToggleFavorite != null) {
                 val gold = LocalQuranAccents.current.gold
                 Box(
@@ -155,7 +162,9 @@ internal fun ReciterChoiceRow(
                             view.paperToggleHaptic(!favorite)
                             onToggleFavorite()
                         },
-                    contentAlignment = Alignment.CenterEnd,
+                    // A mark set right after the name, as a bookmark on a
+                    // title; its target runs on past the glyph.
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     Icon(
                         imageVector = if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -165,7 +174,9 @@ internal fun ReciterChoiceRow(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                         },
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier
+                            .padding(start = StarGapDp.dp)
+                            .size(StarGlyphDp.dp),
                     )
                 }
             }
@@ -176,36 +187,48 @@ internal fun ReciterChoiceRow(
         val gap = if (onOpen == null) 16.dp.roundToPx() else 0
         val nuqta = measurables.first { it.layoutId == NuqtaSlot }.measure(loose)
         val star = measurables.firstOrNull { it.layoutId == StarSlot }?.measure(loose)
-        // The star's 48 dp target draws its 22 dp glyph at the right edge; text
-        // may run into the empty left of that target (12 dp clear of the glyph).
-        val starReserve = if (star != null) (22 + 12).dp.roundToPx() else 0
-        val textWidth = (constraints.maxWidth - nuqta.width - gap - starReserve).coerceAtLeast(0)
-        val textConstraints = Constraints(maxWidth = textWidth)
-        val name = measurables.first { it.layoutId == NameSlot }.measure(textConstraints)
-        val style = measurables.firstOrNull { it.layoutId == StyleSlot }?.measure(textConstraints)
+        val trailingPlaceable = measurables.firstOrNull { it.layoutId == TrailingSlot }?.measure(loose)
+        val textX = nuqta.width + gap
+        val fullWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
+        // The trailing verb keeps 12 dp clear of the lines to its left; the
+        // name, above it, keeps the full width so no voice loses its surname.
+        val trailingReserve = trailingPlaceable?.let { it.width + 12.dp.roundToPx() } ?: 0
+        val textWidth = (fullWidth - trailingReserve).coerceAtLeast(0)
+        // The star follows the name; the name gives up the glyph's room.
+        val starReserve = if (star != null) (StarGapDp + StarGlyphDp).dp.roundToPx() else 0
+        val name = measurables.first { it.layoutId == NameSlot }
+            .measure(Constraints(maxWidth = (fullWidth - starReserve).coerceAtLeast(0)))
+        val style = measurables.firstOrNull { it.layoutId == StyleSlot }
+            ?.measure(Constraints(maxWidth = textWidth))
         // The row is its text block; the star's 48 dp target may overhang it
         // into the row padding rather than set the pitch.
         val block = name.height + (style?.height ?: 0)
         // A wide nuqta target may overhang the row padding; the mark sets no pitch.
         val height = if (onOpen == null) maxOf(block, nuqta.height) else block
-        val textX = nuqta.width + gap
         val footer = measurables.firstOrNull { it.layoutId == FooterSlot }
-            ?.measure(Constraints(maxWidth = (constraints.maxWidth - textX).coerceAtLeast(0)))
-        layout(constraints.maxWidth, height + (footer?.height ?: 0)) {
+            ?.measure(Constraints(maxWidth = textWidth))
+        val total = height + (footer?.height ?: 0)
+        layout(constraints.maxWidth, total) {
             val textY = (height - block) / 2
             nuqta.place(0, (height - nuqta.height) / 2)
             name.place(textX, textY)
             style?.place(textX, textY + name.height)
             footer?.place(textX, height)
-            // Placed last so the star, not the footer's verb, takes a touch
-            // where their targets meet at the right edge.
-            star?.place(constraints.maxWidth - star.width, (height - star.height) / 2)
+            val under = textY + name.height
+            trailingPlaceable?.place(
+                constraints.maxWidth - trailingPlaceable.width,
+                under + (total - under - trailingPlaceable.height) / 2,
+            )
+            star?.place(textX + name.width, textY + (name.height - star.height) / 2)
         }
     }
 }
 
+private const val StarGapDp = 6
+private const val StarGlyphDp = 18
 private const val NuqtaSlot = "nuqta"
 private const val NameSlot = "name"
 private const val StyleSlot = "style"
 private const val StarSlot = "star"
 private const val FooterSlot = "footer"
+private const val TrailingSlot = "trailing"

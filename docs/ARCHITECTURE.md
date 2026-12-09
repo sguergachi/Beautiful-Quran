@@ -557,8 +557,9 @@ under it in the names' column: kept facts (or live progress) and a green
 chevron. A tap on the voice (name, facts or that line) opens its chapters;
 only the nuqta selects it (`ReciterChoiceRow`'s `onOpen`; the player's picker
 leaves it unset and selects on any tap). Closed, the line carries
-`closedVoiceAction` — the header's verbs without Delete — at the right edge,
-under the star. An open voice's
+`closedVoiceAction` — the header's verbs without Delete — at the right edge
+(`ReciterChoiceRow`'s `trailing`, centred on the lines under the name); the
+star is a mark right after the name. An open voice's
 chapters start with a header in a chapter row's shape (`chaptersHeadline`,
 `chaptersDetail`: kept count and size, then live progress or chapters and
 verses left; its hairline is the kept share of all verses) whose verbs sit in
