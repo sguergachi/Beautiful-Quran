@@ -8,6 +8,8 @@ export type ReciterChoicesProps = {
   onSelect: (id: number) => void
   /** Under each voice, in the names' column: the Reciters page's download line. */
   footer?: (reciter: Reciter) => ReactNode
+  /** When set, a tap on the voice opens its chapters; only the nuqta chooses. */
+  open?: (reciter: Reciter) => { expanded: boolean; label: string; onToggle: () => void }
 }
 
 /**
@@ -16,7 +18,7 @@ export type ReciterChoicesProps = {
  * Android's favourites fill the player's quick picker, which the web player
  * does not have, so a star here would do nothing.
  */
-export function ReciterChoices({ reciters, selectedId, onSelect, footer }: ReciterChoicesProps) {
+export function ReciterChoices({ reciters, selectedId, onSelect, footer, open }: ReciterChoicesProps) {
   return (
     <div className="reciter-choices">
       <PaperChoiceList
@@ -27,6 +29,7 @@ export function ReciterChoices({ reciters, selectedId, onSelect, footer }: Recit
           label: reciter.name,
           description: reciterAudioLine(reciter),
           footer: footer?.(reciter),
+          open: open?.(reciter),
         }))}
         onChange={(id) => onSelect(Number(id))}
       />

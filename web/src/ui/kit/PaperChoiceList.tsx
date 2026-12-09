@@ -22,6 +22,9 @@ export type PaperChoiceOption<T extends string = string> = {
   /** Set under the row in the labels' column, outside the selection label
    * (the Reciters page's download line). */
   footer?: ReactNode
+  /** When set, the label opens something (the Reciters page's chapters) and
+   * only the nuqta chooses. */
+  open?: { expanded: boolean; label: string; onToggle: () => void }
 }
 
 type Props<T extends string> = {
@@ -60,17 +63,43 @@ export function PaperChoiceList<T extends string>({
             key={opt.value}
             className={`paper-choice-row${selected ? ' is-selected' : ''}`}
           >
-            <label className="paper-choice-select">
-              <Radio.Root value={opt.value} className="paper-choice-radio ink-nuqta">
-                <InkNuqta selected={selected} />
-              </Radio.Root>
-              <span className="paper-choice-copy">
-                <span className="paper-choice-label">{opt.label}</span>
-                {opt.description ? (
-                  <span className="paper-choice-desc">{opt.description}</span>
-                ) : null}
-              </span>
-            </label>
+            {opt.open ? (
+              <>
+                <label className="paper-choice-select paper-choice-select--nuqta">
+                  <Radio.Root
+                    value={opt.value}
+                    className="paper-choice-radio ink-nuqta"
+                    aria-label={`Choose ${opt.label}`}
+                  >
+                    <InkNuqta selected={selected} />
+                  </Radio.Root>
+                </label>
+                <button
+                  type="button"
+                  className="paper-choice-copy paper-choice-open"
+                  aria-expanded={opt.open.expanded}
+                  aria-label={opt.open.label}
+                  onClick={opt.open.onToggle}
+                >
+                  <span className="paper-choice-label">{opt.label}</span>
+                  {opt.description ? (
+                    <span className="paper-choice-desc">{opt.description}</span>
+                  ) : null}
+                </button>
+              </>
+            ) : (
+              <label className="paper-choice-select">
+                <Radio.Root value={opt.value} className="paper-choice-radio ink-nuqta">
+                  <InkNuqta selected={selected} />
+                </Radio.Root>
+                <span className="paper-choice-copy">
+                  <span className="paper-choice-label">{opt.label}</span>
+                  {opt.description ? (
+                    <span className="paper-choice-desc">{opt.description}</span>
+                  ) : null}
+                </span>
+              </label>
+            )}
             {opt.trailing ? (
               <span className="paper-choice-trailing">{opt.trailing}</span>
             ) : null}

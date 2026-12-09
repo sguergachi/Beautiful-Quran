@@ -205,19 +205,62 @@
   padding: 0 0 0.5rem calc(1.4375rem + 16px);
 }
 
-/* A voice's download line: what of it is kept and a quiet (muted, not green)
-   chevron; the whole line opens its chapters. No verb: the voice's verbs head
-   its chapters, in their column. The right edge stays the star's alone. */
-.download-voice-line {
-  width: fit-content;
-  max-width: 100%;
+/* A voice's download line: what of it is kept, a rung above a fact in body
+   ink, and a green chevron; a tap on it (or on the name) opens the chapters.
+   Closed, the voice's one live verb (Download all, Pause, Resume) sits at
+   the right edge, over the chapters' verb column. */
+.download-fact-row.download-voice-line {
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ink-rung-body);
+}
+
+.download-voice-open {
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
+  min-width: 0;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  font-family: inherit;
+  font: inherit;
+  color: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.download-voice-open > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.download-fact-row.download-voice-line > .download-action {
+  margin-inline-start: auto;
+  padding-inline-start: 16px;
+}
+
+/* On the Reciters page the name opens the chapters; the nuqta alone chooses,
+   its target running over the 16px gap to the name. */
+.reciters-list .paper-choice-select--nuqta {
+  flex: 0 0 auto;
+  padding-inline-end: 16px;
+  margin-inline-end: -1rem;
+}
+
+.reciters-list .paper-choice-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.reciters-list .paper-choice-open:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .download-fact-row {
@@ -280,8 +323,7 @@
   opacity: 0.55;
 }
 
-.download-action:focus-visible,
-.download-voice-line:focus-visible {
+.download-action:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 3px;
 }

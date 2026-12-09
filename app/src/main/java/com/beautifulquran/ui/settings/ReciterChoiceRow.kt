@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -51,8 +53,16 @@ internal fun ReciterChoiceRow(
     /** Set under the facts in the names' column, running to the right edge:
      * the Reciters page's download line for this voice. */
     footer: (@Composable () -> Unit)? = null,
+    /** When set, a tap on the voice opens its chapters (the Reciters page)
+     * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
+    onOpen: (() -> Unit)? = null,
+    openLabel: String? = null,
 ) {
     val view = LocalView.current
+    val choose = {
+        if (!selected) view.paperSelectHaptic()
+        onSelect()
+    }
     // Unselected voices sit on the secondary rung, not a 55 % fade: they are
     // live choices and must not read as disabled (#897).
     val nameInk by animateColorAsState(
@@ -66,14 +76,37 @@ internal fun ReciterChoiceRow(
     Layout(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { this.selected = selected }
-            .quietClickable {
-                if (!selected) view.paperSelectHaptic()
-                onSelect()
-            }
+            .then(
+                if (onOpen == null) {
+                    Modifier
+                        .semantics { this.selected = selected }
+                        .quietClickable(onClick = choose)
+                } else {
+                    Modifier
+                        .quietClickable(onClick = onOpen)
+                        .semantics { onClick(label = openLabel) { onOpen(); true } }
+                },
+            )
             .padding(vertical = 8.dp),
         content = {
-            Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
+            if (onOpen == null) {
+                Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
+            } else {
+                // The nuqta is the choice: its own target runs over the gap
+                // to the name and a touch height, set wider than its mark.
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .layoutId(NuqtaSlot)
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            this.selected = selected
+                            contentDescription = "Choose ${reciter.name}"
+                        }
+                        .quietClickable(role = Role.RadioButton, onClick = choose)
+                        .padding(end = 16.dp),
+                ) { InkNuqta(selected = selected) }
+            }
             Text(
                 text = reciter.name,
                 style = MaterialTheme.typography.bodyLarge,
@@ -139,7 +172,8 @@ internal fun ReciterChoiceRow(
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val gap = 16.dp.roundToPx()
+        // An own-target nuqta carries the gap to the name in its padding.
+        val gap = if (onOpen == null) 16.dp.roundToPx() else 0
         val nuqta = measurables.first { it.layoutId == NuqtaSlot }.measure(loose)
         val star = measurables.firstOrNull { it.layoutId == StarSlot }?.measure(loose)
         // The star's 48 dp target draws its 22 dp glyph at the right edge; text
@@ -152,7 +186,8 @@ internal fun ReciterChoiceRow(
         // The row is its text block; the star's 48 dp target may overhang it
         // into the row padding rather than set the pitch.
         val block = name.height + (style?.height ?: 0)
-        val height = maxOf(block, nuqta.height)
+        // A wide nuqta target may overhang the row padding; the mark sets no pitch.
+        val height = if (onOpen == null) maxOf(block, nuqta.height) else block
         val textX = nuqta.width + gap
         val footer = measurables.firstOrNull { it.layoutId == FooterSlot }
             ?.measure(Constraints(maxWidth = (constraints.maxWidth - textX).coerceAtLeast(0)))

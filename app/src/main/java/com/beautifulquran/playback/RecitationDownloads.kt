@@ -351,8 +351,9 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
  * fetches, Resume while some are paused (only those: Resume never starts a
  * chapter). Otherwise Download all fetches every chapter not yet whole,
  * partials included, and Delete lets the kept ones go, to its left as on a
- * partial chapter. On the voice's own line, after the chevron, Download all
- * read as a second choice of the voice.
+ * partial chapter. Set inline after the voice line's chevron, Download all
+ * read as a second choice of the voice; the closed line carries it at the
+ * right edge instead (see [closedVoiceAction]).
  */
 internal fun allChaptersLabels(
     busy: Boolean,
@@ -366,6 +367,15 @@ internal fun allChaptersLabels(
     hasBytes -> listOf("Delete")
     else -> emptyList()
 }
+
+/**
+ * The one verb a voice's line carries while its chapters are closed, at the
+ * right edge over the chapters' verb column: Download all, Pause or Resume,
+ * so a voice can be fetched without opening it. Delete waits in the open
+ * header, next to what it would let go.
+ */
+internal fun closedVoiceAction(labels: List<String>): String? =
+    labels.lastOrNull { it != "Delete" }
 
 /**
  * First line of the header over a voice's open chapters: what of it is kept

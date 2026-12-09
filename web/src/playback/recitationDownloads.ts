@@ -163,6 +163,16 @@ export function allChaptersLabels(o: {
   return o.hasBytes ? ['Delete'] : []
 }
 
+/**
+ * The one verb a voice's line carries while its chapters are closed, at the
+ * right edge (Android `closedVoiceAction`): Download all, Pause or Resume.
+ * Delete waits in the open header, next to what it would let go.
+ */
+export function closedVoiceAction(labels: string[]): string | null {
+  for (let i = labels.length - 1; i >= 0; i--) if (labels[i] !== 'Delete') return labels[i]
+  return null
+}
+
 /** Header over a voice's open chapters, line one (Android `chaptersHeadline`). */
 export function chaptersHeadline(row: ReciterDownloads): string {
   const total = row.chapters.length

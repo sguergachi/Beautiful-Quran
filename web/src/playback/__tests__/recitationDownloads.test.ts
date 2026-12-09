@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { audioUrl, type Reciter, type Surah } from '../../data/models'
 import {
   allChaptersLabels,
+  closedVoiceAction,
   chaptersDetail,
   chaptersHeadline,
   chaptersProgressFraction,
@@ -97,5 +98,10 @@ describe('recitation download model (Android RecitationDownloads parity)', () =>
     expect(allChaptersLabels({ ...base, paused: true, hasBytes: true })).toEqual(['Delete', 'Resume'])
     expect(allChaptersLabels({ ...base, hasDownloadable: false, hasBytes: true })).toEqual(['Delete'])
     expect(allChaptersLabels({ ...base, hasDownloadable: false })).toEqual([])
+    expect(closedVoiceAction(['Delete', 'Download all'])).toBe('Download all')
+    expect(closedVoiceAction(['Delete', 'Resume'])).toBe('Resume')
+    expect(closedVoiceAction(['Pause'])).toBe('Pause')
+    expect(closedVoiceAction(['Delete'])).toBeNull()
+    expect(closedVoiceAction([])).toBeNull()
   })
 })

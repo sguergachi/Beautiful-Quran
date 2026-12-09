@@ -553,9 +553,12 @@ starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
 its select row (name, then style · bitrate · source) with its download line
-under it in the names' column: kept facts (or live progress) and a muted
-chevron, no verb. The whole line opens the chapters, never the name (a tap
-there selects the voice). The right edge is the star's alone. An open voice's
+under it in the names' column: kept facts (or live progress) and a green
+chevron. A tap on the voice (name, facts or that line) opens its chapters;
+only the nuqta selects it (`ReciterChoiceRow`'s `onOpen`; the player's picker
+leaves it unset and selects on any tap). Closed, the line carries
+`closedVoiceAction` — the header's verbs without Delete — at the right edge,
+under the star. An open voice's
 chapters start with a header in a chapter row's shape (`chaptersHeadline`,
 `chaptersDetail`: kept count and size, then live progress or chapters and
 verses left; its hairline is the kept share of all verses) whose verbs sit in
@@ -586,7 +589,7 @@ or stranded behind the queue. Disk scans use one serialized refresh path, so
 an older concurrent scan can never restore stale controls. Explicit chapter
 ownership keeps the shared basmalah while any downloaded chapter still needs it
 and removes it after the last owner is deleted.
-The voice's verbs live only on the header over its open chapters. Its Resume continues
+Open, the voice's verbs live only on the header over its chapters. Its Resume continues
 paused chapters only and never starts an empty one; the Resume verb already
 communicates pause, so the progress line does not repeat “Paused.”
 Collapsing a reciter does not reopen it because a download is running.

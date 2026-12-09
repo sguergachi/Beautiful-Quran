@@ -3,6 +3,7 @@ import type { Reciter, Surah } from '../../data/models'
 import {
   actionIsFetch,
   allChaptersLabels,
+  closedVoiceAction,
   chaptersDetail,
   chaptersHeadline,
   chaptersProgressFraction,
@@ -48,7 +49,7 @@ export function RecitersScreen({
   surahs,
   onBack,
   ...choices
-}: Omit<ReciterChoicesProps, 'footer'> & { surahs: Surah[]; onBack: () => void }) {
+}: Omit<ReciterChoicesProps, 'footer' | 'open'> & { surahs: Surah[]; onBack: () => void }) {
   const { reciters } = choices
   const progress = useSyncExternalStore(recitationDownloads.subscribe, recitationDownloads.getProgress)
   const [usage, setUsage] = useState<RecitationUsage | null>(null)
@@ -90,6 +91,28 @@ export function RecitersScreen({
   const surahName = (id: number) => surahs.find((s) => s.id === id)?.nameTransliteration ?? ''
   const loaded = rows != null && usage != null
 
+  const toggle = (reciterId: number) => {
+    if (!loaded) return
+    setPending(null)
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(reciterId)) next.delete(reciterId)
+      else next.add(reciterId)
+      return next
+    })
+  }
+
+  // A tap on the voice opens its chapters (Android ReciterChoiceRow onOpen);
+  // the nuqta alone chooses it.
+  const open = (reciter: Reciter) => {
+    const expandedNow = loaded && expanded.has(reciter.id)
+    return {
+      expanded: expandedNow,
+      label: `${expandedNow ? 'Hide' : 'Show'} chapters of ${reciter.name}`,
+      onToggle: () => toggle(reciter.id),
+    }
+  }
+
   const downloads = (reciter: Reciter) => {
     const row = rows?.find((r) => r.reciter.id === reciter.id) ?? { reciter, chapters: [] }
     const reciterId = reciter.id
@@ -125,31 +148,34 @@ export function RecitersScreen({
           break
       }
     }
-    const toggle = () => {
-      if (!loaded) return
-      setPending(null)
-      setExpanded((prev) => {
-        const next = new Set(prev)
-        if (next.has(reciterId)) next.delete(reciterId)
-        else next.add(reciterId)
-        return next
-      })
-    }
+    // Closed, the line carries the voice's one live verb at the right edge,
+    // over the chapters' verb column; open, the header has the verbs.
+    const action = isOpen || !loaded ? null : closedVoiceAction(labels)
     // A voice's download line (Android ReciterDownloadLine): what of it is
-    // kept and a quiet chevron right after; the whole line opens its chapters.
-    // No verb here: the voice's verbs head its chapters, in their column.
+    // kept, in body ink, and a green chevron; a tap on it opens the chapters
+    // as a tap on the name does (that button is the one assistive tech hears).
     return (
       <>
-        <button
-          type="button"
-          className="download-fact-row download-voice-line"
-          aria-expanded={isOpen}
-          aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
-          onClick={toggle}
-        >
-          <span className="download-fact">{fact}</span>
-          <DisclosureChevron expanded={isOpen} />
-        </button>
+        <div className="download-fact-row download-voice-line">
+          <button
+            type="button"
+            className="download-voice-open"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => toggle(reciterId)}
+          >
+            <span className="download-fact">{fact}</span>
+            <DisclosureChevron expanded={isOpen} />
+          </button>
+          {action ? (
+            <ActionWord
+              label={action}
+              enabled={!deleting}
+              aria-label={`${action} chapters of ${reciter.name}`}
+              onClick={() => run(action)}
+            />
+          ) : null}
+        </div>
         {isOpen ? (
           <div className="download-chapters">
             {/* The original Download manager's reciter header, over the
@@ -225,6 +251,7 @@ export function RecitersScreen({
           {...choices}
           reciters={[...reciters].sort((a, b) => a.name.localeCompare(b.name))}
           footer={downloads}
+          open={open}
         />
       </section>
     </div>

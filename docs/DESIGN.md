@@ -1173,15 +1173,18 @@ not the app's.
   the separate Download manager until #952): the storage line stands 16 dp
   under the leaf intro (`bodyMedium` with lining figures) — a fact about the
   page, not more of its sentence. Under each voice's facts is its download line
-  (`3 of 114 · 210 MB`). In a voice block **words stay in the names' column and
-  the right edge is the star's alone**: the download line's disclosure chevron
-  follows its facts in `muted` ink (not the page rows' green — nineteen green
-  marks would compete with the selected voice's nuqta). Never put the chevron
-  under the star: stacked there it read as a second control of the same voice.
-  The download line carries **no verb**: the whole line opens the voice's
-  chapters, and that is all it does. Download all after the chevron read as a
-  second choice of the voice. The voice's verbs head its open chapters
-  instead, on a header in a chapter row's grammar (the original Download
+  (`3 of 114 · 210 MB`), set a rung above a fact (`labelMedium` 13 / 17,
+  `body` ink) with the page rows' green 20 dp chevron right after it: a muted
+  12 sp line with a muted chevron was too small and read as tucked away. **A
+  tap on the voice opens its chapters**; on this leaf only the nuqta chooses
+  the voice (its target runs over the 16 dp gap to the name). Never put the
+  chevron under the star: stacked there it read as a second control of the
+  same voice. Closed, the download line carries the voice's one live verb —
+  **Download all**, or Pause / Resume while it fetches — at the right edge,
+  over the chapters' verb column, so a voice can be fetched without opening
+  it (never inline after the chevron, where it read as a second choice of the
+  voice). Delete never sits there. Open, the line has no verb: the voice's
+  verbs head its open chapters, on a header in a chapter row's grammar (the original Download
   manager's reciter header): what is kept and its size (`12 of 114 · 340 MB`,
   `bodyMedium`), then what is happening or left (`102 chapters left · 5,190
   verses`, live progress while it fetches — counts, never a guessed size),
