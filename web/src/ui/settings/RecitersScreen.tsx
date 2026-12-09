@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Reciter, Surah } from '../../data/models'
 import {
   actionIsFetch,
+  allChaptersFactLine,
+  allChaptersLabels,
+  allChaptersProgressFraction,
   chapterActionLabel,
   chapterComplete,
-  chapterEmpty,
   chapterFactLine,
   chapterKey,
   chapterOffersDelete,
@@ -18,7 +20,6 @@ import {
   recitationDownloads,
   reciterBytes,
   reciterDownloadLabel,
-  reciterHeaderAction,
   reciterProgressLabel,
   type ChapterDownload,
   type RecitationUsage,
@@ -98,40 +99,27 @@ export function RecitersScreen({
       const key = chapterKey(reciterId, ch.surah.id)
       return !chapterComplete(ch) && progress.active !== key && !progress.queued.includes(key) && !progress.paused.has(key)
     })
-    const hasResumable = hasPaused || row.chapters.some((ch) => !chapterComplete(ch) && !chapterEmpty(ch))
     const confirming = samePending(pending, { kind: 'reciter', reciterId })
-    const action = !loaded
-      ? null
-      : deleting
-        ? '…'
-        : reciterHeaderAction({
-            expanded: isOpen,
-            busy,
-            paused: hasPaused && !busy,
-            hasDownloadable: downloadable.length > 0,
-            hasBytes: reciterBytes(row) > 0,
-            hasResumable,
-            confirming,
-          })
     const live = reciterProgressLabel(progress, reciterId, surahName)
-    const fact = !loaded ? '…' : !isOpen && live ? live : reciterDownloadLabel(row)
-    const onAction = () => {
-      switch (action) {
+    const fact = !loaded ? '…' : live || reciterDownloadLabel(row)
+    const labels = allChaptersLabels({
+      busy,
+      paused: hasPaused && !busy,
+      hasDownloadable: downloadable.length > 0,
+      hasBytes: reciterBytes(row) > 0,
+    })
+    const run = (label: string) => {
+      switch (label) {
         case 'Pause':
           recitationDownloads.pauseReciter(reciterId)
           break
         case 'Resume':
-          if (hasPaused) recitationDownloads.resumeReciter(reciter, surahs)
-          else
-            recitationDownloads.downloadAll(
-              reciter,
-              row.chapters.filter((ch) => !chapterComplete(ch) && !chapterEmpty(ch)).map((ch) => ch.surah),
-            )
+          recitationDownloads.resumeReciter(reciter, surahs)
           break
         case 'Delete':
           setPending({ kind: 'reciter', reciterId })
           break
-        case 'Download all':
+        case 'Download':
           recitationDownloads.downloadAll(reciter, downloadable.map((ch) => ch.surah))
           break
       }
@@ -147,42 +135,38 @@ export function RecitersScreen({
       })
     }
     // A voice's download line (Android ReciterDownloadLine): what of it is
-    // kept, a quiet chevron right after, then its one verb. The whole line
-    // toggles; the verb is its own. The right edge stays the star's alone.
+    // kept and a quiet chevron right after; the whole line opens its chapters.
+    // No verb here: the voice's verbs head its chapters, in their column.
     return (
       <>
-        <div className="download-fact-row download-voice-line" onClick={toggle}>
+        <button
+          type="button"
+          className="download-fact-row download-voice-line"
+          aria-expanded={isOpen}
+          aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
+          onClick={toggle}
+        >
           <span className="download-fact">{fact}</span>
-          <button
-            type="button"
-            className="download-voice-toggle"
-            aria-expanded={isOpen}
-            aria-label={`${isOpen ? 'Hide' : 'Show'} chapters of ${reciter.name}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              toggle()
-            }}
-          >
-            <DisclosureChevron expanded={isOpen} />
-          </button>
-          <span onClick={(event) => event.stopPropagation()} className="download-voice-verb">
-            {confirming ? (
-              <ConfirmActions
-                onKeep={() => setPending(null)}
-                onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
-              />
-            ) : action ? (
-              <ActionWord
-                label={action}
-                enabled={!deleting && action !== '…'}
-                aria-label={`${action} ${reciter.name}`}
-                onClick={onAction}
-              />
-            ) : null}
-          </span>
-        </div>
+          <DisclosureChevron expanded={isOpen} />
+        </button>
         {isOpen ? (
           <div className="download-chapters">
+            <ListRow
+              name="All chapters"
+              facts={allChaptersFactLine(row)}
+              fill={allChaptersProgressFraction(row)}
+              verbs={
+                <Verbs
+                  labels={labels}
+                  subject={`all chapters of ${reciter.name}`}
+                  confirming={confirming}
+                  enabled={!deleting}
+                  onAction={run}
+                  onKeep={() => setPending(null)}
+                  onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
+                />
+              }
+            />
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}
@@ -297,34 +281,89 @@ function ChapterRow({
     }
   }
   return (
+    <ListRow
+      name={row.surah.nameTransliteration}
+      facts={facts}
+      live={downloading || paused || complete}
+      fill={fill}
+      verbs={
+        <Verbs
+          labels={labels}
+          subject={row.surah.nameTransliteration}
+          confirming={confirming}
+          enabled={enabled}
+          onAction={run}
+          onKeep={onKeep}
+          onDelete={onDelete}
+        />
+      }
+    />
+  )
+}
+
+/** One row of a voice's chapter list (the "All chapters" head, or a chapter). */
+function ListRow({
+  name,
+  facts,
+  live = false,
+  fill,
+  verbs,
+}: {
+  name: string
+  facts: string
+  live?: boolean
+  fill: number | null
+  verbs: ReactNode
+}) {
+  return (
     <div className="download-chapter">
       <div className="download-chapter-row">
         <div className="download-chapter-copy">
-          <span className="download-chapter-name">{row.surah.nameTransliteration}</span>
-          <span className="download-chapter-facts" data-live={downloading || paused || complete || undefined}>
+          <span className="download-chapter-name">{name}</span>
+          <span className="download-chapter-facts" data-live={live || undefined}>
             {facts}
           </span>
         </div>
-        <div className="download-action-slot">
-          {confirming ? (
-            <ConfirmActions onKeep={onKeep} onDelete={onDelete} />
-          ) : (
-            labels.map((label) => (
-              <ActionWord
-                key={label}
-                label={label}
-                enabled={enabled}
-                aria-label={`${label} ${row.surah.nameTransliteration}`}
-                onClick={() => run(label)}
-              />
-            ))
-          )}
-        </div>
+        <div className="download-action-slot">{verbs}</div>
       </div>
       <div className="download-hairline" aria-hidden="true">
         {fill != null && fill > 0 ? <i style={{ transform: `scaleX(${fill})` }} /> : null}
       </div>
     </div>
+  )
+}
+
+/** A chapter-column verb group: the verbs, or Keep / Delete while confirming. */
+function Verbs({
+  labels,
+  subject,
+  confirming,
+  enabled,
+  onAction,
+  onKeep,
+  onDelete,
+}: {
+  labels: string[]
+  subject: string
+  confirming: boolean
+  enabled: boolean
+  onAction: (label: string) => void
+  onKeep: () => void
+  onDelete: () => void
+}) {
+  if (confirming) return <ConfirmActions onKeep={onKeep} onDelete={onDelete} />
+  return (
+    <>
+      {labels.map((label) => (
+        <ActionWord
+          key={label}
+          label={label}
+          enabled={enabled}
+          aria-label={`${label} ${subject}`}
+          onClick={() => onAction(label)}
+        />
+      ))}
+    </>
   )
 }
 

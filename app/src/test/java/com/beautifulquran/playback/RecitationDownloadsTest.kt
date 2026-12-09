@@ -341,11 +341,19 @@ class RecitationDownloadsTest {
     }
 
     @Test
-    fun collapsedResumeDoesNotEnqueueEmptyChapters() {
-        val empty = ChapterDownload(fatiha, 0)
-        val partial = ChapterDownload(ikhlas, 2, bytes = 1_000)
-        assertEquals(emptyList<Surah>(), reciterResumeSurahs(listOf(empty, partial), paused = true))
-        assertEquals(listOf(ikhlas), reciterResumeSurahs(listOf(empty, partial), paused = false))
+    fun allChaptersRowNamesTheWholeRecitation() {
+        val row = ReciterDownloads(
+            alafasy,
+            listOf(ChapterDownload(fatiha, 7, bytes = 1_000), ChapterDownload(ikhlas, 0)),
+        )
+        assertEquals("2 chapters · 11 verses", allChaptersFactLine(row))
+        assertEquals(7f / 11f, allChaptersProgressFraction(row)!!, 0.0001f)
+        assertNull(allChaptersProgressFraction(ReciterDownloads(alafasy, listOf(ChapterDownload(ikhlas, 0)))))
+        val quran = ReciterDownloads(
+            alafasy,
+            List(114) { ChapterDownload(fatiha.copy(id = it + 1, ayahCount = if (it == 0) 6236 - 113 else 1), 0) },
+        )
+        assertEquals("114 chapters · 6,236 verses", allChaptersFactLine(quran))
     }
 
     @Test
@@ -488,107 +496,33 @@ class RecitationDownloadsTest {
         assertEquals("1 waiting", reciterProgressLabel(live, reciterId = 2))
         assertEquals("", reciterProgressLabel(DownloadProgress(), reciterId = 1))
         assertEquals(
-            "Al-Fatihah · 42% · 1 waiting",
-            reciterHeaderSubtitle(
-                expanded = false,
-                liveLabel = "Al-Fatihah · 42% · 1 waiting",
-                catalogLabel = "1 of 114 chapters",
-            ),
+            listOf("Pause"),
+            allChaptersLabels(busy = true, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            "1 of 114 chapters",
-            reciterHeaderSubtitle(
-                expanded = true,
-                liveLabel = "Al-Fatihah · 42% · 1 waiting",
-                catalogLabel = "1 of 114 chapters",
-            ),
+            listOf("Delete", "Resume"),
+            allChaptersLabels(busy = false, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            "Pause",
-            reciterHeaderAction(
-                expanded = false,
-                busy = true,
-                paused = false,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-            ),
+            listOf("Download"),
+            allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = false),
         )
         assertEquals(
-            "Pause",
-            reciterHeaderAction(
-                expanded = false,
-                busy = true,
-                paused = true,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-            ),
+            listOf("Delete", "Download"),
+            allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            "Resume",
-            reciterHeaderAction(
-                expanded = false,
-                busy = false,
-                paused = true,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-            ),
+            listOf("Delete"),
+            allChaptersLabels(busy = false, paused = false, hasDownloadable = false, hasBytes = true),
         )
         assertEquals(
-            "Resume",
-            reciterHeaderAction(
-                expanded = false,
-                busy = false,
-                paused = false,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-                hasResumable = true,
-            ),
-        )
-        assertEquals(
-            "Delete",
-            reciterHeaderAction(
-                expanded = false,
-                busy = false,
-                paused = false,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-            ),
-        )
-        assertEquals(
-            "Download all",
-            reciterHeaderAction(
-                expanded = true,
-                busy = true,
-                paused = false,
-                hasDownloadable = true,
-                hasBytes = true,
-                confirming = false,
-            ),
-        )
-        assertEquals(
-            null,
-            reciterHeaderAction(
-                expanded = true,
-                busy = true,
-                paused = false,
-                hasDownloadable = false,
-                hasBytes = true,
-                confirming = false,
-            ),
+            emptyList<String>(),
+            allChaptersLabels(busy = false, paused = false, hasDownloadable = false, hasBytes = false),
         )
         assertTrue(chapterActionIsFetch("Download"))
         assertTrue(chapterActionIsFetch("Pause"))
         assertTrue(chapterActionIsFetch("Resume"))
         assertFalse(chapterActionIsFetch("Delete"))
-        assertTrue(reciterHeaderActionIsFetch("Download all"))
-        assertTrue(reciterHeaderActionIsFetch("Pause"))
-        assertTrue(reciterHeaderActionIsFetch("Resume"))
-        assertFalse(reciterHeaderActionIsFetch("Delete"))
     }
 
     @Test

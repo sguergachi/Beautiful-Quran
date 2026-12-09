@@ -71,7 +71,7 @@ internal fun requireOfflineRecitationFixture() {
     check(value.equals("true", ignoreCase = true) || value == "1") {
         "Recitation needs a pre-cached Alafasy fixture and network off. " +
             "Prepare Al-Fatihah and 2:282 by playing them once while online " +
-            "(do not Download all), then pass " +
+            "(do not download them), then pass " +
             "-Pandroid.testInstrumentationRunnerArguments.$OfflineFixtureArg=true. " +
             "See docs/PROFILING.md."
     }

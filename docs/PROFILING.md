@@ -74,7 +74,7 @@ while online, then freeze the network:
 1. On the physical device, Settings → **Mishary Rashid Alafasy**.
 2. Play **Al-Fatihah** through (profile generation).
 3. Open **2:282** in Scroll and play that verse through
-   (`longAyahRecitation`). Do **not** tap Download all / Download chapter.
+   (`longAyahRecitation`). Do **not** tap a Download (All chapters or one chapter).
 4. Turn Wi-Fi and mobile data off before running. The harness leaves device
    connectivity settings alone; the argument below acknowledges this preparation.
 5. Pass the acknowledgement argument — without it recitation tests fail closed:

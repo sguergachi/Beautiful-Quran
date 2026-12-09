@@ -130,7 +130,7 @@ export function chapterTrailingLabels(action: string, alsoDelete: boolean): stri
 }
 
 export function actionIsFetch(action: string): boolean {
-  return action === 'Download' || action === 'Download all' || action === 'Pause' || action === 'Resume'
+  return action === 'Download' || action === 'Pause' || action === 'Resume'
 }
 
 export function chapterProgressFraction(
@@ -144,22 +144,37 @@ export function chapterProgressFraction(
   return null
 }
 
-export function reciterHeaderAction(o: {
-  expanded: boolean
+/**
+ * Verbs of a voice's "All chapters" row, left to right, in the chapters' verb
+ * column (Android `allChaptersLabels`). Live work first: Pause while any
+ * chapter fetches, Resume while some are paused. Otherwise Download fetches
+ * every chapter not yet whole, and Delete sits to its left once any is kept.
+ */
+export function allChaptersLabels(o: {
   busy: boolean
   paused: boolean
   hasDownloadable: boolean
   hasBytes: boolean
-  confirming: boolean
-  hasResumable: boolean
-}): string | null {
-  if (o.confirming) return null
-  if (o.busy && !o.expanded) return 'Pause'
-  if (o.paused && !o.expanded) return 'Resume'
-  if (!o.expanded && o.hasResumable) return 'Resume'
-  if (!o.expanded && o.hasBytes) return 'Delete'
-  if (o.expanded && o.hasDownloadable) return 'Download all'
-  return null
+}): string[] {
+  if (o.busy) return ['Pause']
+  if (o.paused) return o.hasBytes ? ['Delete', 'Resume'] : ['Resume']
+  if (o.hasDownloadable) return o.hasBytes ? ['Delete', 'Download'] : ['Download']
+  return o.hasBytes ? ['Delete'] : []
+}
+
+/** The "All chapters" row's facts: how much a voice's whole recitation is. */
+export function allChaptersFactLine(row: ReciterDownloads): string {
+  const chapters = row.chapters.length
+  const verses = row.chapters.reduce((sum, ch) => sum + ch.surah.ayahCount, 0)
+  return `${chapters} ${chapters === 1 ? 'chapter' : 'chapters'} · ${verses.toLocaleString('en-US')} verses`
+}
+
+/** Kept share of a voice's verses, for its "All chapters" hairline. */
+export function allChaptersProgressFraction(row: ReciterDownloads): number | null {
+  const verses = row.chapters.reduce((sum, ch) => sum + ch.surah.ayahCount, 0)
+  const cached = row.chapters.reduce((sum, ch) => sum + ch.cached, 0)
+  if (verses <= 0 || cached <= 0) return null
+  return Math.min(cached, verses) / verses
 }
 
 export function reciterDownloadLabel(row: ReciterDownloads): string {

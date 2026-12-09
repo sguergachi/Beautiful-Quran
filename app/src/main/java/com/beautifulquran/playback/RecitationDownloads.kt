@@ -10,6 +10,7 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.surahOpensWithBasmalahPreface
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -238,16 +239,6 @@ internal class DownloadQueue {
     }
 }
 
-/** Collapsed Resume continues partials; empty chapters stay off Download all. */
-internal fun reciterResumeSurahs(
-    chapters: List<ChapterDownload>,
-    paused: Boolean,
-): List<Surah> = if (paused) {
-    emptyList()
-} else {
-    chapters.filter { !it.complete && !it.empty }.map { it.surah }
-}
-
 internal fun isChapterDownloading(progress: DownloadProgress, reciterId: Int, surahId: Int): Boolean =
     progress.active == ChapterRef(reciterId, surahId)
 
@@ -354,33 +345,42 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
     return parts.joinToString(" · ")
 }
 
-/** Expanded catalog owns live state; collapsed header summarises it. */
-internal fun reciterHeaderSubtitle(
-    expanded: Boolean,
-    liveLabel: String,
-    catalogLabel: String,
-): String = if (!expanded && liveLabel.isNotEmpty()) liveLabel else catalogLabel
-
-internal fun reciterHeaderAction(
-    expanded: Boolean,
+/**
+ * Verbs of a voice's "All chapters" row, left to right, in the chapters' own
+ * verb column. Live work first: Pause while any chapter fetches, Resume while
+ * some are paused (only those: Resume never starts a chapter). Otherwise
+ * Download fetches every chapter not yet whole, partials included, and Delete
+ * lets the kept ones go, to Download's left as on a partial chapter. A
+ * "Download all" on the voice's own line read as a second choice of the voice
+ * and appeared only once its chapters were open.
+ */
+internal fun allChaptersLabels(
     busy: Boolean,
     paused: Boolean,
     hasDownloadable: Boolean,
     hasBytes: Boolean,
-    confirming: Boolean,
-    hasResumable: Boolean = false,
-): String? = when {
-    confirming -> null
-    busy && !expanded -> "Pause"
-    paused && !expanded -> "Resume"
-    !expanded && hasResumable -> "Resume"
-    !expanded && hasBytes -> "Delete"
-    expanded && hasDownloadable -> "Download all"
-    else -> null
+): List<String> = when {
+    busy -> listOf("Pause")
+    paused -> if (hasBytes) listOf("Delete", "Resume") else listOf("Resume")
+    hasDownloadable -> if (hasBytes) listOf("Delete", "Download") else listOf("Download")
+    hasBytes -> listOf("Delete")
+    else -> emptyList()
 }
 
-internal fun reciterHeaderActionIsFetch(action: String): Boolean =
-    action == "Download all" || action == "Pause" || action == "Resume"
+/** The "All chapters" row's facts: how much a voice's whole recitation is. */
+internal fun allChaptersFactLine(row: ReciterDownloads): String {
+    val chapters = row.chapters.size
+    val verses = row.chapters.sumOf { it.ayahCount }
+    val chapterWord = if (chapters == 1) "chapter" else "chapters"
+    return "$chapters $chapterWord · ${String.format(Locale.ROOT, "%,d", verses)} verses"
+}
+
+/** Kept share of a voice's verses, for its "All chapters" hairline. */
+internal fun allChaptersProgressFraction(row: ReciterDownloads): Float? {
+    val verses = row.chapters.sumOf { it.ayahCount }
+    if (verses <= 0 || row.cachedAyahs <= 0) return null
+    return (row.cachedAyahs.coerceAtMost(verses)).toFloat() / verses
+}
 
 internal fun verseCountLabel(count: Int): String =
     if (count == 1) "1 verse" else "$count verses"

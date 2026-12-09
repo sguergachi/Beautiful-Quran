@@ -553,10 +553,13 @@ starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
 its select row (name, then style · bitrate · source) with its download line
-under it in the names' column. The whole download line opens the chapters;
-a muted chevron follows its facts, and Download all, Pause, Resume, and Delete
-sit 16 dp after them, never on the name (a tap there selects the voice). The
-right edge is the star's alone. The bitrate comes
+under it in the names' column: kept facts (or live progress) and a muted
+chevron, no verb. The whole line opens the chapters, never the name (a tap
+there selects the voice). The right edge is the star's alone. An open voice's
+chapters start with an **All chapters** row (`allChaptersLabels`): Pause while
+any chapter fetches, else Resume (paused chapters only), else Download (every
+chapter not yet whole, partials included), with Delete to its left once
+anything is kept; its hairline is the kept share of all verses. The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
 source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
 URL. Open catalog is flush with the names' column,
@@ -581,15 +584,15 @@ or stranded behind the queue. Disk scans use one serialized refresh path, so
 an older concurrent scan can never restore stale controls. Explicit chapter
 ownership keeps the shared basmalah while any downloaded chapter still needs it
 and removes it after the last owner is deleted.
-Download all stays on an open reciter. Collapsed Resume
-continues a pause or unfinished partials, not empty chapters; the Resume verb
-already communicates pause, so the progress line does not repeat “Paused.”
+The voice's verbs live only on its All chapters row. Its Resume continues
+paused chapters only and never starts an empty one; the Resume verb already
+communicates pause, so the progress line does not repeat “Paused.”
 Collapsing a reciter does not reopen it because a download is running.
 An ayah counts as complete only when Media3 records its content length and the
 cache holds that full length; partial spans stay resumable. A chapter download
 also keeps the shared basmalah clip when its playback queue begins with one. Playback
 strips Media3's `FLAG_DONT_CACHE_IF_LENGTH_UNKNOWN` so streamed ayahs stay
-on disk the same way Download all / Wi‑Fi prefetch already did. Storage
+on disk the same way All chapters' Download / Wi‑Fi prefetch already did. Storage
 changes and the catalog scan form one visible transition: the affected action
 shows an ellipsis until the post-operation scan is applied. Completion tokens
 are revisioned, so an older scan cannot uncover a stale Download / Resume /

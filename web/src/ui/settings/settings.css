@@ -205,29 +205,18 @@
   padding: 0 0 0.5rem calc(1.4375rem + 16px);
 }
 
-/* A voice's download line: the whole line opens its chapters; a quiet (muted,
-   not green) chevron follows the facts, then the verb; the right edge stays
-   the star's alone. */
+/* A voice's download line: what of it is kept and a quiet (muted, not green)
+   chevron; the whole line opens its chapters. No verb: the voice's verbs head
+   its chapters, in their column. The right edge stays the star's alone. */
 .download-voice-line {
-  cursor: pointer;
-}
-
-.download-voice-verb {
-  display: inline-flex;
-  margin-inline: 16px auto;
-}
-
-.download-voice-toggle {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-inline-start: 2px;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  font-family: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -292,7 +281,7 @@
 }
 
 .download-action:focus-visible,
-.download-voice-toggle:focus-visible {
+.download-voice-line:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 3px;
 }

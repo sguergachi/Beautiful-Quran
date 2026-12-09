@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { audioUrl, type Reciter, type Surah } from '../../data/models'
 import {
+  allChaptersFactLine,
+  allChaptersLabels,
+  allChaptersProgressFraction,
   buildReciterDownloads,
   chapterActionLabel,
   chapterAudioUrls,
@@ -12,7 +15,6 @@ import {
   keepsSharedBasmalahAfterDeleting,
   parseEveryayahUrl,
   reciterDownloadLabel,
-  reciterHeaderAction,
 } from '../recitationDownloads'
 
 const reciter: Reciter = { id: 1, slug: 'Alafasy_128kbps', name: 'Mishary', style: 'Murattal', hasTimings: true }
@@ -76,11 +78,15 @@ describe('recitation download model (Android RecitationDownloads parity)', () =>
     const some = { reciter, chapters: [{ surah: ikhlas, cached: 4, bytes: 4 * MB }, { surah: fatihah, cached: 0, bytes: 0 }] }
     expect(reciterDownloadLabel(none)).toBe('Nothing downloaded')
     expect(reciterDownloadLabel(some)).toBe('1 of 2 · 4 MB')
-    const base = { expanded: false, busy: false, paused: false, hasDownloadable: true, hasBytes: false, confirming: false, hasResumable: false }
-    expect(reciterHeaderAction(base)).toBeNull()
-    expect(reciterHeaderAction({ ...base, expanded: true })).toBe('Download all')
-    expect(reciterHeaderAction({ ...base, busy: true })).toBe('Pause')
-    expect(reciterHeaderAction({ ...base, hasBytes: true })).toBe('Delete')
-    expect(reciterHeaderAction({ ...base, hasBytes: true, confirming: true })).toBeNull()
+    expect(allChaptersFactLine(some)).toBe('2 chapters · 11 verses')
+    expect(allChaptersProgressFraction(some)).toBeCloseTo(4 / 11)
+    expect(allChaptersProgressFraction(none)).toBeNull()
+    const base = { busy: false, paused: false, hasDownloadable: true, hasBytes: false }
+    expect(allChaptersLabels(base)).toEqual(['Download'])
+    expect(allChaptersLabels({ ...base, hasBytes: true })).toEqual(['Delete', 'Download'])
+    expect(allChaptersLabels({ ...base, busy: true, paused: true })).toEqual(['Pause'])
+    expect(allChaptersLabels({ ...base, paused: true, hasBytes: true })).toEqual(['Delete', 'Resume'])
+    expect(allChaptersLabels({ ...base, hasDownloadable: false, hasBytes: true })).toEqual(['Delete'])
+    expect(allChaptersLabels({ ...base, hasDownloadable: false })).toEqual([])
   })
 })

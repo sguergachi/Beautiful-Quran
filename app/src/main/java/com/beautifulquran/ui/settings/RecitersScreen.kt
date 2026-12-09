@@ -57,6 +57,9 @@ import com.beautifulquran.playback.RecitationCache
 import com.beautifulquran.playback.RecitationDownloads
 import com.beautifulquran.playback.RecitationUsage
 import com.beautifulquran.playback.ReciterDownloads
+import com.beautifulquran.playback.allChaptersFactLine
+import com.beautifulquran.playback.allChaptersLabels
+import com.beautifulquran.playback.allChaptersProgressFraction
 import com.beautifulquran.playback.chapterActionIsFetch
 import com.beautifulquran.playback.chapterActionLabel
 import com.beautifulquran.playback.chapterFactLine
@@ -75,11 +78,7 @@ import com.beautifulquran.playback.isReciterActionSettling
 import com.beautifulquran.playback.isReciterBusy
 import com.beautifulquran.playback.isReciterPaused
 import com.beautifulquran.playback.reciterDownloadLabel
-import com.beautifulquran.playback.reciterHeaderAction
-import com.beautifulquran.playback.reciterHeaderActionIsFetch
-import com.beautifulquran.playback.reciterHeaderSubtitle
 import com.beautifulquran.playback.reciterProgressLabel
-import com.beautifulquran.playback.reciterResumeSurahs
 import com.beautifulquran.ui.theme.lining
 import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -313,25 +312,8 @@ internal fun RecitersPage(
                         !isChapterPaused(progress, reciterId, ch.surah.id)
                 }
                 val busy = isReciterBusy(progress, reciterId)
-                val hasPaused = isReciterPaused(progress, reciterId)
-                val paused = hasPaused && !busy
-                val confirmingDelete = pending == Pending.DeleteReciter(reciterId)
-                val hasResumable = hasPaused || reciterRow.chapters.any { !it.complete && !it.empty }
-                val headerAction = if (!catalogLoaded) {
-                    null
-                } else if (reconciling) {
-                    "…"
-                } else {
-                    reciterHeaderAction(
-                        expanded = expanded,
-                        busy = busy,
-                        paused = paused,
-                        hasDownloadable = downloadable.isNotEmpty(),
-                        hasBytes = reciterRow.bytes > 0L,
-                        hasResumable = hasResumable,
-                        confirming = confirmingDelete,
-                    )
-                }
+                val paused = isReciterPaused(progress, reciterId) && !busy
+                val liveLabel = reciterProgressLabel(progress, reciterId)
                 item(key = "reciter-$reciterId") {
                     val reciter = reciterRow.reciter
                     Column {
@@ -347,18 +329,11 @@ internal fun RecitersPage(
                                 ReciterDownloadLine(
                                     name = reciter.name,
                                     expanded = expanded,
-                                    fact = if (catalogLoaded) {
-                                        reciterHeaderSubtitle(
-                                            expanded = expanded,
-                                            liveLabel = reciterProgressLabel(progress, reciterId),
-                                            catalogLabel = reciterDownloadLabel(reciterRow),
-                                        )
-                                    } else {
-                                        "…"
+                                    fact = when {
+                                        !catalogLoaded -> "…"
+                                        liveLabel.isNotEmpty() -> liveLabel
+                                        else -> reciterDownloadLabel(reciterRow)
                                     },
-                                    action = headerAction,
-                                    confirming = confirmingDelete,
-                                    actionEnabled = catalogLoaded && deleting == null && !reconciling,
                                     onToggle = {
                                         if (catalogLoaded) {
                                             pending = null
@@ -369,47 +344,56 @@ internal fun RecitersPage(
                                             }
                                         }
                                     },
-                                    onAction = {
-                                        when (headerAction) {
-                                            "Pause" -> RecitationDownloads.pauseReciter(reciterId)
-                                            "Resume" -> {
-                                                if (hasPaused) {
-                                                    RecitationDownloads.resumeReciter(context, reciterId)
-                                                } else {
-                                                    RecitationDownloads.downloadAll(
-                                                        context,
-                                                        reciter,
-                                                        reciterResumeSurahs(
-                                                            reciterRow.chapters,
-                                                            paused = false,
-                                                        ),
-                                                    )
-                                                }
-                                            }
-                                            "Delete" -> pending = Pending.DeleteReciter(reciterId)
-                                            "Download all" -> RecitationDownloads.downloadAll(
-                                                context,
-                                                reciter,
-                                                downloadable.map { it.surah },
-                                            )
-                                        }
-                                    },
-                                    onKeep = { pending = null },
-                                    onDelete = {
-                                        delete(Pending.DeleteReciter(reciterId)) {
-                                            RecitationDownloads.clearReciter(context, reciter)
-                                        }
-                                    },
                                 )
                             },
                         )
                     }
                 }
                 if (expanded) {
+                    item(key = "all-chapters-$reciterId") {
+                        // The voice's verbs live here, at the head of its
+                        // chapters and in their verb column — never on the
+                        // voice line, where they read as a second choice.
+                        Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                            Spacer(Modifier.height(8.dp))
+                            AllChaptersRow(
+                                name = reciterRow.reciter.name,
+                                facts = allChaptersFactLine(reciterRow),
+                                labels = allChaptersLabels(
+                                    busy = busy,
+                                    paused = paused,
+                                    hasDownloadable = downloadable.isNotEmpty(),
+                                    hasBytes = reciterRow.bytes > 0L,
+                                ),
+                                confirming = pending == Pending.DeleteReciter(reciterId),
+                                reconciling = reconciling,
+                                actionEnabled = deleting == null && !reconciling,
+                                onAction = { action ->
+                                    when (action) {
+                                        "Pause" -> RecitationDownloads.pauseReciter(reciterId)
+                                        "Resume" -> RecitationDownloads.resumeReciter(context, reciterId)
+                                        "Delete" -> pending = Pending.DeleteReciter(reciterId)
+                                        "Download" -> RecitationDownloads.downloadAll(
+                                            context,
+                                            reciterRow.reciter,
+                                            downloadable.map { it.surah },
+                                        )
+                                    }
+                                },
+                                onKeep = { pending = null },
+                                onDelete = {
+                                    delete(Pending.DeleteReciter(reciterId)) {
+                                        RecitationDownloads.clearReciter(context, reciterRow.reciter)
+                                    }
+                                },
+                            )
+                            ChapterHairline(progress = allChaptersProgressFraction(reciterRow))
+                        }
+                    }
                     itemsIndexed(
                         items = reciterRow.chapters,
                         key = { _, row -> "chapter-$reciterId-${row.surah.id}" },
-                    ) { chapterIndex, row ->
+                    ) { _, row ->
                         val confirming = pending ==
                             Pending.DeleteChapter(reciterId, row.surah.id)
                         val downloading = isChapterDownloading(
@@ -443,9 +427,6 @@ internal fun RecitersPage(
                         }
                         // Chapters hang from the names' column, under their voice.
                         Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
-                            if (chapterIndex == 0) {
-                                Spacer(Modifier.height(8.dp))
-                            }
                             ChapterRow(
                                 row = row,
                                 downloading = downloading,
@@ -507,30 +488,22 @@ internal fun RecitersPage(
 }
 
 /**
- * A voice's download line: what of it is kept, a quiet chevron right after the
- * facts, then its one verb 16 dp on (as the storage line's Delete all). The
- * whole line opens the chapters; the verb is its own target. Nothing of it
- * reaches the right edge: that column is the star's alone, and a chevron under
- * it read as a second control of the same voice.
+ * A voice's download line: what of it is kept (or fetching now) and a quiet
+ * chevron right after. The whole line opens its chapters. It carries no verb:
+ * the voice's Download / Pause / Resume / Delete head its chapter list, in the
+ * chapters' verb column. Nothing of it reaches the right edge, the star's.
  */
 @Composable
 private fun ReciterDownloadLine(
     name: String,
     expanded: Boolean,
     fact: String,
-    action: String?,
-    confirming: Boolean,
-    actionEnabled: Boolean,
     onToggle: () -> Unit,
-    onAction: () -> Unit,
-    onKeep: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .tightToFactLine(MaterialTheme.typography.labelSmall.lineHeight)
-            .fillMaxWidth()
             .heightIn(min = 44.dp)
             .quietClickable(role = Role.Button, onClick = onToggle)
             .semantics {
@@ -541,39 +514,17 @@ private fun ReciterDownloadLine(
                 }
             },
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = fact,
-                style = MaterialTheme.typography.labelSmall,
-                color = QuranTheme.ink.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            // Muted, not the page rows' green: nineteen green marks would
-            // compete with the selected voice's nuqta.
-            DisclosureChevron(expanded = expanded, tint = QuranTheme.ink.muted)
-            when {
-                confirming -> ConfirmActions(
-                    confirmLabel = "Delete",
-                    onKeep = onKeep,
-                    onConfirm = onDelete,
-                    modifier = Modifier.padding(start = 16.dp),
-                )
-                action != null -> ActionWord(
-                    label = action,
-                    fetch = reciterHeaderActionIsFetch(action),
-                    enabled = actionEnabled,
-                    onClick = onAction,
-                    modifier = Modifier
-                        .padding(start = 16.dp)
-                        .semantics { contentDescription = "$action $name" },
-                )
-            }
-        }
+        Text(
+            text = fact,
+            style = MaterialTheme.typography.labelSmall,
+            color = QuranTheme.ink.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        // Muted, not the page rows' green: nineteen green marks would
+        // compete with the selected voice's nuqta.
+        DisclosureChevron(expanded = expanded, tint = QuranTheme.ink.muted)
     }
 }
 
@@ -719,6 +670,106 @@ private fun ActionSlot(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * The head of a voice's chapters: the whole recitation as one more row, so
+ * its verbs share the chapters' column and words (Download, not "Download
+ * all"). Its hairline fills with the kept share of every verse.
+ */
+@Composable
+private fun AllChaptersRow(
+    name: String,
+    facts: String,
+    labels: List<String>,
+    confirming: Boolean,
+    reconciling: Boolean,
+    actionEnabled: Boolean,
+    onAction: (String) -> Unit,
+    onKeep: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = RowPad),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
+            Text(
+                text = "All chapters",
+                style = MaterialTheme.typography.bodyMedium,
+                color = QuranTheme.ink.body,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = facts,
+                style = MaterialTheme.typography.labelSmall.lining(),
+                color = QuranTheme.ink.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ActionSlot {
+            ChapterVerbs(
+                labels = labels,
+                subject = "all chapters of $name",
+                confirming = confirming,
+                reconciling = reconciling,
+                actionEnabled = actionEnabled,
+                onAction = onAction,
+                onKeep = onKeep,
+                onDelete = onDelete,
+            )
+        }
+    }
+}
+
+/** A chapter-column verb group: the verbs, Keep / Delete, or a settling "…". */
+@Composable
+private fun ChapterVerbs(
+    labels: List<String>,
+    subject: String,
+    confirming: Boolean,
+    reconciling: Boolean,
+    actionEnabled: Boolean,
+    onAction: (String) -> Unit,
+    onKeep: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    if (confirming) {
+        ConfirmActions(
+            confirmLabel = "Delete",
+            onKeep = onKeep,
+            onConfirm = onDelete,
+        )
+    } else if (reconciling) {
+        ActionWord(
+            label = "…",
+            fetch = false,
+            enabled = false,
+            onClick = {},
+        )
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            labels.forEachIndexed { i, label ->
+                ActionWord(
+                    label = label,
+                    fetch = chapterActionIsFetch(label),
+                    enabled = actionEnabled,
+                    onClick = { onAction(label) },
+                    modifier = Modifier
+                        .padding(start = if (i == 0) 0.dp else 16.dp)
+                        .semantics { contentDescription = "$label $subject" },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChapterRow(
     row: ChapterDownload,
@@ -779,37 +830,16 @@ private fun ChapterRow(
             )
         }
         ActionSlot {
-            if (confirming) {
-                ConfirmActions(
-                    confirmLabel = "Delete",
-                    onKeep = onKeep,
-                    onConfirm = onDelete,
-                )
-            } else if (reconciling) {
-                ActionWord(
-                    label = "…",
-                    fetch = false,
-                    enabled = false,
-                    onClick = {},
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    chapterTrailingLabels(action, alsoDelete).forEachIndexed { i, label ->
-                        ActionWord(
-                            label = label,
-                            fetch = chapterActionIsFetch(label),
-                            enabled = actionEnabled,
-                            onClick = { onAction(label) },
-                            modifier = Modifier
-                                .padding(start = if (i == 0) 0.dp else 16.dp)
-                                .semantics {
-                                    contentDescription =
-                                        "$label ${row.surah.nameTransliteration}"
-                                },
-                        )
-                    }
-                }
-            }
+            ChapterVerbs(
+                labels = chapterTrailingLabels(action, alsoDelete),
+                subject = row.surah.nameTransliteration,
+                confirming = confirming,
+                reconciling = reconciling,
+                actionEnabled = actionEnabled,
+                onAction = onAction,
+                onKeep = onKeep,
+                onDelete = onDelete,
+            )
         }
     }
 }
