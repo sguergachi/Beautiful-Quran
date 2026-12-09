@@ -228,6 +228,10 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
    Hierarchy comes from spacing, size, and ink strength (text alpha). Anything
    that would traditionally float becomes a line in the page, its own sheet,
    or an ink bleed. Read `docs/DESIGN.md` before touching any UI.
+   One owner-approved exception to "no borders": the floats that sit over the
+   page (the search dials pane and the return pills — Back to …, Back to
+   start) share a 1 dp `outlineVariant` hairline edge so the page under them
+   reads as separate. Keep it; don't spread it to anything in the page.
    For the mushaf leaf specifically, the typography is not ours to invent:
    `docs/QURAN_TYPOGRAPHY.md` records what a Qur'an page is — every full line
    flush, the line filled by the letterform rather than the space, the word

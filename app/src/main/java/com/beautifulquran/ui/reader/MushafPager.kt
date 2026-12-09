@@ -648,8 +648,9 @@ internal fun MushafPager(
     // follow was switched off and the return-to-root pill armed away before a
     // single frame of playback, for every chapter that does not begin on page
     // one. The first settled page is therefore where following starts, not a
-    // turn away from it.
-    var followSeeded by remember { mutableStateOf(false) }
+    // turn away from it. A new pager state (the English book re-paginated)
+    // is a fresh arrival too, so the seed belongs to the state, not the leaf.
+    var followSeeded by remember(pagerState) { mutableStateOf(false) }
     LaunchedEffect(pagerState) {
         var wasScrolling = false
         snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
