@@ -2,9 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 import type { Reciter, Surah } from '../../data/models'
 import {
   actionIsFetch,
-  allChaptersFactLine,
   allChaptersLabels,
-  allChaptersProgressFraction,
   chapterActionLabel,
   chapterComplete,
   chapterFactLine,
@@ -119,7 +117,7 @@ export function RecitersScreen({
         case 'Delete':
           setPending({ kind: 'reciter', reciterId })
           break
-        case 'Download':
+        case 'Download all':
           recitationDownloads.downloadAll(reciter, downloadable.map((ch) => ch.surah))
           break
       }
@@ -151,22 +149,20 @@ export function RecitersScreen({
         </button>
         {isOpen ? (
           <div className="download-chapters">
-            <ListRow
-              name="All chapters"
-              facts={allChaptersFactLine(row)}
-              fill={allChaptersProgressFraction(row)}
-              verbs={
-                <Verbs
-                  labels={labels}
-                  subject={`all chapters of ${reciter.name}`}
-                  confirming={confirming}
-                  enabled={!deleting}
-                  onAction={run}
-                  onKeep={() => setPending(null)}
-                  onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
-                />
-              }
-            />
+            {/* The voice's verbs head its chapters, at the right edge above
+                theirs — never on the voice line, where they read as a second
+                choice of the voice. */}
+            <div className="download-all-line">
+              <Verbs
+                labels={labels}
+                subject={`chapters of ${reciter.name}`}
+                confirming={confirming}
+                enabled={!deleting}
+                onAction={run}
+                onKeep={() => setPending(null)}
+                onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
+              />
+            </div>
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}
@@ -301,7 +297,7 @@ function ChapterRow({
   )
 }
 
-/** One row of a voice's chapter list (the "All chapters" head, or a chapter). */
+/** One chapter row of a voice's open list. */
 function ListRow({
   name,
   facts,

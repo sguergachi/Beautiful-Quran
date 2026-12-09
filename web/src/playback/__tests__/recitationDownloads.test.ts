@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { audioUrl, type Reciter, type Surah } from '../../data/models'
 import {
-  allChaptersFactLine,
   allChaptersLabels,
-  allChaptersProgressFraction,
   buildReciterDownloads,
   chapterActionLabel,
   chapterAudioUrls,
@@ -78,12 +76,9 @@ describe('recitation download model (Android RecitationDownloads parity)', () =>
     const some = { reciter, chapters: [{ surah: ikhlas, cached: 4, bytes: 4 * MB }, { surah: fatihah, cached: 0, bytes: 0 }] }
     expect(reciterDownloadLabel(none)).toBe('Nothing downloaded')
     expect(reciterDownloadLabel(some)).toBe('1 of 2 · 4 MB')
-    expect(allChaptersFactLine(some)).toBe('2 chapters · 11 verses')
-    expect(allChaptersProgressFraction(some)).toBeCloseTo(4 / 11)
-    expect(allChaptersProgressFraction(none)).toBeNull()
     const base = { busy: false, paused: false, hasDownloadable: true, hasBytes: false }
-    expect(allChaptersLabels(base)).toEqual(['Download'])
-    expect(allChaptersLabels({ ...base, hasBytes: true })).toEqual(['Delete', 'Download'])
+    expect(allChaptersLabels(base)).toEqual(['Download all'])
+    expect(allChaptersLabels({ ...base, hasBytes: true })).toEqual(['Delete', 'Download all'])
     expect(allChaptersLabels({ ...base, busy: true, paused: true })).toEqual(['Pause'])
     expect(allChaptersLabels({ ...base, paused: true, hasBytes: true })).toEqual(['Delete', 'Resume'])
     expect(allChaptersLabels({ ...base, hasDownloadable: false, hasBytes: true })).toEqual(['Delete'])

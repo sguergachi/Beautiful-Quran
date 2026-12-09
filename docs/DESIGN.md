@@ -1173,20 +1173,18 @@ not the app's.
   the separate Download manager until #952): the storage line stands 16 dp
   under the leaf intro (`bodyMedium` with lining figures) — a fact about the
   page, not more of its sentence. Under each voice's facts is its download line
-  (`3 of 114 · 210 MB`). On this leaf **words stay in the names' column and the
-  right edge is the star's alone**: the download line's disclosure chevron
+  (`3 of 114 · 210 MB`). In a voice block **words stay in the names' column and
+  the right edge is the star's alone**: the download line's disclosure chevron
   follows its facts in `muted` ink (not the page rows' green — nineteen green
   marks would compete with the selected voice's nuqta). Never put the chevron
   under the star: stacked there it read as a second control of the same voice.
   The download line carries **no verb**: the whole line opens the voice's
-  chapters, and that is all it does. A "Download all" beside "Nothing
-  downloaded" read as a second choice of the voice and appeared only once the
-  chapters were open. The voice's verbs head its chapters instead, as one more
-  row in their grammar: **All chapters** (`114 chapters · 6,236 verses`), its
-  verbs (Download, Pause, Resume, Delete — the chapters' own words, never
-  "Download all") in the chapters' verb column, its hairline filling with the
-  kept share of every verse. The storage line's Delete all sits 16 dp after
-  its facts. Every fact line holds a 44 dp target without adding height, so
+  chapters, and that is all it does. Download all after the chevron read as a
+  second choice of the voice. The voice's verbs head its open chapters
+  instead, alone on their own line at the right edge, directly above the
+  chapters' verb column: **Download all**, or Pause / Resume while it
+  fetches, with Delete to its left once anything is kept. The storage line's
+  Delete all sits 16 dp after its facts. Every fact line holds a 44 dp target without adding height, so
   every voice block is the same height. Chapters hang from the names' column
   under their voice, one rung down (`bodyMedium` 15 / 22 `body`, not the
   17 / 26 Medium of a voice), so they never read as more voices; their verbs

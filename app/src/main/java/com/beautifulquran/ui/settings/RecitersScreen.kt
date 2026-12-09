@@ -4,6 +4,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.TextStyle
@@ -57,9 +58,7 @@ import com.beautifulquran.playback.RecitationCache
 import com.beautifulquran.playback.RecitationDownloads
 import com.beautifulquran.playback.RecitationUsage
 import com.beautifulquran.playback.ReciterDownloads
-import com.beautifulquran.playback.allChaptersFactLine
 import com.beautifulquran.playback.allChaptersLabels
-import com.beautifulquran.playback.allChaptersProgressFraction
 import com.beautifulquran.playback.chapterActionIsFetch
 import com.beautifulquran.playback.chapterActionLabel
 import com.beautifulquran.playback.chapterFactLine
@@ -351,14 +350,13 @@ internal fun RecitersPage(
                 }
                 if (expanded) {
                     item(key = "all-chapters-$reciterId") {
-                        // The voice's verbs live here, at the head of its
-                        // chapters and in their verb column — never on the
-                        // voice line, where they read as a second choice.
+                        // The voice's verbs head its chapters, in their verb
+                        // column — never on the voice line, where they read
+                        // as a second choice of the voice.
                         Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
                             Spacer(Modifier.height(8.dp))
-                            AllChaptersRow(
+                            AllChaptersLine(
                                 name = reciterRow.reciter.name,
-                                facts = allChaptersFactLine(reciterRow),
                                 labels = allChaptersLabels(
                                     busy = busy,
                                     paused = paused,
@@ -373,7 +371,7 @@ internal fun RecitersPage(
                                         "Pause" -> RecitationDownloads.pauseReciter(reciterId)
                                         "Resume" -> RecitationDownloads.resumeReciter(context, reciterId)
                                         "Delete" -> pending = Pending.DeleteReciter(reciterId)
-                                        "Download" -> RecitationDownloads.downloadAll(
+                                        "Download all" -> RecitationDownloads.downloadAll(
                                             context,
                                             reciterRow.reciter,
                                             downloadable.map { it.surah },
@@ -387,7 +385,6 @@ internal fun RecitersPage(
                                     }
                                 },
                             )
-                            ChapterHairline(progress = allChaptersProgressFraction(reciterRow))
                         }
                     }
                     itemsIndexed(
@@ -671,14 +668,12 @@ private fun ActionSlot(content: @Composable () -> Unit) {
 }
 
 /**
- * The head of a voice's chapters: the whole recitation as one more row, so
- * its verbs share the chapters' column and words (Download, not "Download
- * all"). Its hairline fills with the kept share of every verse.
+ * The head of a voice's open chapter list: its Download all (or Pause, Resume,
+ * Delete) alone on a line, at the right edge above the chapters' own verbs.
  */
 @Composable
-private fun AllChaptersRow(
+private fun AllChaptersLine(
     name: String,
-    facts: String,
     labels: List<String>,
     confirming: Boolean,
     reconciling: Boolean,
@@ -688,43 +683,22 @@ private fun AllChaptersRow(
     onDelete: () -> Unit,
 ) {
     Row(
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = RowPad),
+            .heightIn(min = 44.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-        ) {
-            Text(
-                text = "All chapters",
-                style = MaterialTheme.typography.bodyMedium,
-                color = QuranTheme.ink.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = facts,
-                style = MaterialTheme.typography.labelSmall.lining(),
-                color = QuranTheme.ink.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        ActionSlot {
-            ChapterVerbs(
-                labels = labels,
-                subject = "all chapters of $name",
-                confirming = confirming,
-                reconciling = reconciling,
-                actionEnabled = actionEnabled,
-                onAction = onAction,
-                onKeep = onKeep,
-                onDelete = onDelete,
-            )
-        }
+        ChapterVerbs(
+            labels = labels,
+            subject = "chapters of $name",
+            confirming = confirming,
+            reconciling = reconciling,
+            actionEnabled = actionEnabled,
+            onAction = onAction,
+            onKeep = onKeep,
+            onDelete = onDelete,
+        )
     }
 }
 

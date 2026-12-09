@@ -10,7 +10,6 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.surahOpensWithBasmalahPreface
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -346,13 +345,13 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
 }
 
 /**
- * Verbs of a voice's "All chapters" row, left to right, in the chapters' own
- * verb column. Live work first: Pause while any chapter fetches, Resume while
- * some are paused (only those: Resume never starts a chapter). Otherwise
- * Download fetches every chapter not yet whole, partials included, and Delete
- * lets the kept ones go, to Download's left as on a partial chapter. A
- * "Download all" on the voice's own line read as a second choice of the voice
- * and appeared only once its chapters were open.
+ * A voice's verbs, left to right, on the line that heads its open chapter
+ * list, in the chapters' verb column. Live work first: Pause while any chapter
+ * fetches, Resume while some are paused (only those: Resume never starts a
+ * chapter). Otherwise Download all fetches every chapter not yet whole,
+ * partials included, and Delete lets the kept ones go, to its left as on a
+ * partial chapter. On the voice's own line, after the chevron, Download all
+ * read as a second choice of the voice.
  */
 internal fun allChaptersLabels(
     busy: Boolean,
@@ -362,24 +361,9 @@ internal fun allChaptersLabels(
 ): List<String> = when {
     busy -> listOf("Pause")
     paused -> if (hasBytes) listOf("Delete", "Resume") else listOf("Resume")
-    hasDownloadable -> if (hasBytes) listOf("Delete", "Download") else listOf("Download")
+    hasDownloadable -> if (hasBytes) listOf("Delete", "Download all") else listOf("Download all")
     hasBytes -> listOf("Delete")
     else -> emptyList()
-}
-
-/** The "All chapters" row's facts: how much a voice's whole recitation is. */
-internal fun allChaptersFactLine(row: ReciterDownloads): String {
-    val chapters = row.chapters.size
-    val verses = row.chapters.sumOf { it.ayahCount }
-    val chapterWord = if (chapters == 1) "chapter" else "chapters"
-    return "$chapters $chapterWord · ${String.format(Locale.ROOT, "%,d", verses)} verses"
-}
-
-/** Kept share of a voice's verses, for its "All chapters" hairline. */
-internal fun allChaptersProgressFraction(row: ReciterDownloads): Float? {
-    val verses = row.chapters.sumOf { it.ayahCount }
-    if (verses <= 0 || row.cachedAyahs <= 0) return null
-    return (row.cachedAyahs.coerceAtMost(verses)).toFloat() / verses
 }
 
 internal fun verseCountLabel(count: Int): String =
@@ -452,7 +436,7 @@ internal fun chapterTrailingLabels(action: String, alsoDelete: Boolean): List<St
     if (alsoDelete) listOf("Delete", action) else listOf(action)
 
 internal fun chapterActionIsFetch(action: String): Boolean =
-    action == "Download" || action == "Pause" || action == "Resume"
+    action == "Download" || action == "Download all" || action == "Pause" || action == "Resume"
 
 private val EVERYAYAH_URI =
     Regex("""(?:everyayah\.com|verse-clips\.invalid)/data/([^/]+)/(\d{3})(\d{3})\.mp3""")

@@ -294,6 +294,14 @@
   margin-top: 8px;
 }
 
+.download-all-line {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
+
 .download-chapter-row {
   display: flex;
   align-items: center;

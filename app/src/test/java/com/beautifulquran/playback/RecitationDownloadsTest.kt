@@ -341,22 +341,6 @@ class RecitationDownloadsTest {
     }
 
     @Test
-    fun allChaptersRowNamesTheWholeRecitation() {
-        val row = ReciterDownloads(
-            alafasy,
-            listOf(ChapterDownload(fatiha, 7, bytes = 1_000), ChapterDownload(ikhlas, 0)),
-        )
-        assertEquals("2 chapters · 11 verses", allChaptersFactLine(row))
-        assertEquals(7f / 11f, allChaptersProgressFraction(row)!!, 0.0001f)
-        assertNull(allChaptersProgressFraction(ReciterDownloads(alafasy, listOf(ChapterDownload(ikhlas, 0)))))
-        val quran = ReciterDownloads(
-            alafasy,
-            List(114) { ChapterDownload(fatiha.copy(id = it + 1, ayahCount = if (it == 0) 6236 - 113 else 1), 0) },
-        )
-        assertEquals("114 chapters · 6,236 verses", allChaptersFactLine(quran))
-    }
-
-    @Test
     fun mergeDownloadQueueAppendsNewChaptersWithoutDuplicates() {
         val first = DownloadRequest(alafasy, fatiha)
         val second = DownloadRequest(alafasy, ikhlas)
@@ -504,11 +488,11 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = false, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            listOf("Download"),
+            listOf("Download all"),
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = false),
         )
         assertEquals(
-            listOf("Delete", "Download"),
+            listOf("Delete", "Download all"),
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
@@ -520,6 +504,7 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = false, paused = false, hasDownloadable = false, hasBytes = false),
         )
         assertTrue(chapterActionIsFetch("Download"))
+        assertTrue(chapterActionIsFetch("Download all"))
         assertTrue(chapterActionIsFetch("Pause"))
         assertTrue(chapterActionIsFetch("Resume"))
         assertFalse(chapterActionIsFetch("Delete"))
