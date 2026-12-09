@@ -341,6 +341,37 @@ class RecitationDownloadsTest {
     }
 
     @Test
+    fun chaptersHeaderSaysWhatIsKeptAndWhatIsLeft() {
+        val none = ReciterDownloads(alafasy, listOf(ChapterDownload(fatiha, 0), ChapterDownload(ikhlas, 0)))
+        assertEquals("Nothing downloaded", chaptersHeadline(none))
+        assertEquals("2 chapters · 11 verses", chaptersDetail(none, busy = false, paused = false, liveLabel = ""))
+        assertNull(chaptersProgressFraction(none))
+
+        val some = ReciterDownloads(
+            alafasy,
+            listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 1, bytes = 1)),
+        )
+        assertEquals("1 of 2 · 3 MB", chaptersHeadline(some))
+        assertEquals("1 chapter left · 3 verses", chaptersDetail(some, busy = false, paused = false, liveLabel = ""))
+        assertEquals("Paused · 1 chapter left", chaptersDetail(some, busy = false, paused = true, liveLabel = "x"))
+        assertEquals("Al-Ikhlas · 25%", chaptersDetail(some, busy = true, paused = false, liveLabel = "Al-Ikhlas · 25%"))
+        assertEquals(8f / 11f, chaptersProgressFraction(some)!!, 0.0001f)
+
+        val all = ReciterDownloads(
+            alafasy,
+            listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 4, bytes = 1024L * 1024)),
+        )
+        assertEquals("All 2 · 4 MB", chaptersHeadline(all))
+        assertEquals("Plays offline", chaptersDetail(all, busy = false, paused = false, liveLabel = ""))
+
+        val quran = ReciterDownloads(
+            alafasy,
+            List(114) { ChapterDownload(fatiha.copy(id = it + 1, ayahCount = if (it == 0) 6236 - 113 else 1), 0) },
+        )
+        assertEquals("114 chapters · 6,236 verses", chaptersDetail(quran, busy = false, paused = false, liveLabel = ""))
+    }
+
+    @Test
     fun mergeDownloadQueueAppendsNewChaptersWithoutDuplicates() {
         val first = DownloadRequest(alafasy, fatiha)
         val second = DownloadRequest(alafasy, ikhlas)

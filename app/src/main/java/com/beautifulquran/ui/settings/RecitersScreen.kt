@@ -59,6 +59,9 @@ import com.beautifulquran.playback.RecitationDownloads
 import com.beautifulquran.playback.RecitationUsage
 import com.beautifulquran.playback.ReciterDownloads
 import com.beautifulquran.playback.allChaptersLabels
+import com.beautifulquran.playback.chaptersDetail
+import com.beautifulquran.playback.chaptersHeadline
+import com.beautifulquran.playback.chaptersProgressFraction
 import com.beautifulquran.playback.chapterActionIsFetch
 import com.beautifulquran.playback.chapterActionLabel
 import com.beautifulquran.playback.chapterFactLine
@@ -350,13 +353,23 @@ internal fun RecitersPage(
                 }
                 if (expanded) {
                     item(key = "all-chapters-$reciterId") {
-                        // The voice's verbs head its chapters, in their verb
-                        // column — never on the voice line, where they read
-                        // as a second choice of the voice.
+                        // The original Download manager's reciter header,
+                        // over the chapters: what is kept and what is left,
+                        // with the voice's verbs in the chapters' column —
+                        // never on the voice line, where they read as a
+                        // second choice of the voice.
                         Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
                             Spacer(Modifier.height(8.dp))
-                            AllChaptersLine(
+                            ChaptersHeader(
                                 name = reciterRow.reciter.name,
+                                headline = chaptersHeadline(reciterRow),
+                                detail = chaptersDetail(
+                                    row = reciterRow,
+                                    busy = busy,
+                                    paused = paused,
+                                    liveLabel = liveLabel,
+                                ),
+                                live = busy || paused,
                                 labels = allChaptersLabels(
                                     busy = busy,
                                     paused = paused,
@@ -385,6 +398,7 @@ internal fun RecitersPage(
                                     }
                                 },
                             )
+                            ChapterHairline(progress = chaptersProgressFraction(reciterRow))
                         }
                     }
                     itemsIndexed(
@@ -668,12 +682,16 @@ private fun ActionSlot(content: @Composable () -> Unit) {
 }
 
 /**
- * The head of a voice's open chapter list: its Download all (or Pause, Resume,
- * Delete) alone on a line, at the right edge above the chapters' own verbs.
+ * The header over a voice's open chapters, in a chapter row's grammar: what
+ * of the voice is kept and its size, then what is happening or left, with its
+ * verbs (Download all, Pause, Resume, Delete) in the chapters' verb column.
  */
 @Composable
-private fun AllChaptersLine(
+private fun ChaptersHeader(
     name: String,
+    headline: String,
+    detail: String,
+    live: Boolean,
     labels: List<String>,
     confirming: Boolean,
     reconciling: Boolean,
@@ -683,22 +701,47 @@ private fun AllChaptersLine(
     onDelete: () -> Unit,
 ) {
     Row(
-        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp),
+            .padding(vertical = RowPad),
     ) {
-        ChapterVerbs(
-            labels = labels,
-            subject = "chapters of $name",
-            confirming = confirming,
-            reconciling = reconciling,
-            actionEnabled = actionEnabled,
-            onAction = onAction,
-            onKeep = onKeep,
-            onDelete = onDelete,
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
+            Text(
+                text = headline,
+                style = MaterialTheme.typography.bodyMedium.lining(),
+                color = QuranTheme.ink.body,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall.lining(),
+                color = if (live) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = ProgressInkAlpha)
+                } else {
+                    QuranTheme.ink.muted
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ActionSlot {
+            ChapterVerbs(
+                labels = labels,
+                subject = "chapters of $name",
+                confirming = confirming,
+                reconciling = reconciling,
+                actionEnabled = actionEnabled,
+                onAction = onAction,
+                onKeep = onKeep,
+                onDelete = onDelete,
+            )
+        }
     }
 }
 

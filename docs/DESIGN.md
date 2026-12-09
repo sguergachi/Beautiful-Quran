@@ -1181,10 +1181,15 @@ not the app's.
   The download line carries **no verb**: the whole line opens the voice's
   chapters, and that is all it does. Download all after the chevron read as a
   second choice of the voice. The voice's verbs head its open chapters
-  instead, alone on their own line at the right edge, directly above the
-  chapters' verb column: **Download all**, or Pause / Resume while it
+  instead, on a header in a chapter row's grammar (the original Download
+  manager's reciter header): what is kept and its size (`12 of 114 · 340 MB`,
+  `bodyMedium`), then what is happening or left (`102 chapters left · 5,190
+  verses`, live progress while it fetches — counts, never a guessed size),
+  its hairline filling with the kept share of every verse, and its verbs in
+  the chapters' verb column: **Download all**, or Pause / Resume while it
   fetches, with Delete to its left once anything is kept. The storage line's
-  Delete all sits 16 dp after its facts. Every fact line holds a 44 dp target without adding height, so
+  Delete all sits 16 dp after its facts. Every fact line holds a 44 dp target
+  without adding height, so
   every voice block is the same height. Chapters hang from the names' column
   under their voice, one rung down (`bodyMedium` 15 / 22 `body`, not the
   17 / 26 Medium of a voice), so they never read as more voices; their verbs

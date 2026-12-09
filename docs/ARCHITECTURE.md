@@ -556,8 +556,10 @@ its select row (name, then style · bitrate · source) with its download line
 under it in the names' column: kept facts (or live progress) and a muted
 chevron, no verb. The whole line opens the chapters, never the name (a tap
 there selects the voice). The right edge is the star's alone. An open voice's
-chapters start with a line holding only its verbs at the right edge, above the
-chapters' (`allChaptersLabels`): Pause while any chapter fetches, else Resume
+chapters start with a header in a chapter row's shape (`chaptersHeadline`,
+`chaptersDetail`: kept count and size, then live progress or chapters and
+verses left; its hairline is the kept share of all verses) whose verbs sit in
+the chapters' column (`allChaptersLabels`): Pause while any chapter fetches, else Resume
 (paused chapters only), else Download all (every chapter not yet whole,
 partials included), with Delete to its left once anything is kept. The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
@@ -584,7 +586,7 @@ or stranded behind the queue. Disk scans use one serialized refresh path, so
 an older concurrent scan can never restore stale controls. Explicit chapter
 ownership keeps the shared basmalah while any downloaded chapter still needs it
 and removes it after the last owner is deleted.
-The voice's verbs live only on the line heading its open chapters. Its Resume continues
+The voice's verbs live only on the header over its open chapters. Its Resume continues
 paused chapters only and never starts an empty one; the Resume verb already
 communicates pause, so the progress line does not repeat “Paused.”
 Collapsing a reciter does not reopen it because a download is running.

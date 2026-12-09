@@ -460,7 +460,8 @@ seven. The Reciters leaf shows the same 13 performances from the shared database
 sorted by name, with style · bitrate · source subtitles and each voice's
 download line (facts and a chevron, no verb) and chapters beneath it (the
 former Download manager, merged in #952); an open voice's chapters start with
-the voice's Download all (or Pause / Resume / Delete) alone at the right edge. Choosing a voice switches its exact audio and timing corpus. Web shows
+a header (kept count and size, then what is left or live progress) carrying
+the voice's Download all (or Pause / Resume / Delete) in the chapters' column. Choosing a voice switches its exact audio and timing corpus. Web shows
 **no favourite stars**: on Android they fill the player's quick picker, which
 the web player does not have, so a star would do nothing. The stored favourite
 set still persists (choosing a voice still stars it) so a future picker can use it.

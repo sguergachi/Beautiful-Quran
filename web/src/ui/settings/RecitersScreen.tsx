@@ -3,6 +3,9 @@ import type { Reciter, Surah } from '../../data/models'
 import {
   actionIsFetch,
   allChaptersLabels,
+  chaptersDetail,
+  chaptersHeadline,
+  chaptersProgressFraction,
   chapterActionLabel,
   chapterComplete,
   chapterFactLine,
@@ -149,20 +152,26 @@ export function RecitersScreen({
         </button>
         {isOpen ? (
           <div className="download-chapters">
-            {/* The voice's verbs head its chapters, at the right edge above
-                theirs — never on the voice line, where they read as a second
-                choice of the voice. */}
-            <div className="download-all-line">
-              <Verbs
-                labels={labels}
-                subject={`chapters of ${reciter.name}`}
-                confirming={confirming}
-                enabled={!deleting}
-                onAction={run}
-                onKeep={() => setPending(null)}
-                onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
-              />
-            </div>
+            {/* The original Download manager's reciter header, over the
+                chapters: what is kept and what is left, with the voice's verbs
+                in the chapters' column — never on the voice line. */}
+            <ListRow
+              name={chaptersHeadline(row)}
+              facts={chaptersDetail(row, busy, hasPaused && !busy, live)}
+              live={busy || hasPaused}
+              fill={chaptersProgressFraction(row)}
+              verbs={
+                <Verbs
+                  labels={labels}
+                  subject={`chapters of ${reciter.name}`}
+                  confirming={confirming}
+                  enabled={!deleting}
+                  onAction={run}
+                  onKeep={() => setPending(null)}
+                  onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
+                />
+              }
+            />
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}
@@ -297,7 +306,7 @@ function ChapterRow({
   )
 }
 
-/** One chapter row of a voice's open list. */
+/** One row of a voice's open list: its header, or a chapter. */
 function ListRow({
   name,
   facts,

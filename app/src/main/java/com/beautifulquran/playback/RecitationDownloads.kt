@@ -10,6 +10,7 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.surahOpensWithBasmalahPreface
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -345,7 +346,7 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
 }
 
 /**
- * A voice's verbs, left to right, on the line that heads its open chapter
+ * A voice's verbs, left to right, on the header over its open chapter
  * list, in the chapters' verb column. Live work first: Pause while any chapter
  * fetches, Resume while some are paused (only those: Resume never starts a
  * chapter). Otherwise Download all fetches every chapter not yet whole,
@@ -365,6 +366,56 @@ internal fun allChaptersLabels(
     hasBytes -> listOf("Delete")
     else -> emptyList()
 }
+
+/**
+ * First line of the header over a voice's open chapters: what of it is kept
+ * and the space it takes. The original Download manager's reciter fact line,
+ * with "All 114" for a whole recitation.
+ */
+internal fun chaptersHeadline(row: ReciterDownloads): String {
+    val total = row.chapters.size
+    val done = row.chapters.count { it.complete }
+    val size = if (row.bytes > 0L) " · ${formatBytesAmount(row.bytes)}" else ""
+    return when {
+        row.bytes <= 0L && done == 0 -> "Nothing downloaded"
+        done == total -> "All $total$size"
+        else -> "$done of $total$size"
+    }
+}
+
+/**
+ * Second line of that header: what is happening, or what is left. Live work
+ * names itself (the reciter progress label); otherwise chapters and verses
+ * still to fetch — counts, never a guessed size.
+ */
+internal fun chaptersDetail(
+    row: ReciterDownloads,
+    busy: Boolean,
+    paused: Boolean,
+    liveLabel: String,
+): String {
+    val total = row.chapters.size
+    val left = row.chapters.count { !it.complete }
+    val versesLeft = row.chapters.sumOf { (it.ayahCount - it.cached).coerceAtLeast(0) }
+    val chaptersLeft = if (left == 1) "1 chapter left" else "$left chapters left"
+    return when {
+        busy && liveLabel.isNotEmpty() -> liveLabel
+        paused -> "Paused · $chaptersLeft"
+        left == 0 -> "Plays offline"
+        row.bytes <= 0L && left == total ->
+            "$total ${if (total == 1) "chapter" else "chapters"} · ${groupedCount(versesLeft)} verses"
+        else -> "$chaptersLeft · ${groupedCount(versesLeft)} ${if (versesLeft == 1) "verse" else "verses"}"
+    }
+}
+
+/** Kept share of a voice's verses, for the hairline under its header. */
+internal fun chaptersProgressFraction(row: ReciterDownloads): Float? {
+    val verses = row.chapters.sumOf { it.ayahCount }
+    if (verses <= 0 || row.cachedAyahs <= 0) return null
+    return row.cachedAyahs.coerceAtMost(verses).toFloat() / verses
+}
+
+private fun groupedCount(n: Int): String = String.format(Locale.ROOT, "%,d", n)
 
 internal fun verseCountLabel(count: Int): String =
     if (count == 1) "1 verse" else "$count verses"

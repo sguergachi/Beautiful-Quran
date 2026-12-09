@@ -163,6 +163,38 @@ export function allChaptersLabels(o: {
   return o.hasBytes ? ['Delete'] : []
 }
 
+/** Header over a voice's open chapters, line one (Android `chaptersHeadline`). */
+export function chaptersHeadline(row: ReciterDownloads): string {
+  const total = row.chapters.length
+  const done = row.chapters.filter(chapterComplete).length
+  const bytes = reciterBytes(row)
+  const size = bytes > 0 ? ` · ${formatBytesAmount(bytes)}` : ''
+  if (bytes <= 0 && done === 0) return 'Nothing downloaded'
+  return done === total ? `All ${total}${size}` : `${done} of ${total}${size}`
+}
+
+/** Line two: live work, or chapters and verses still to fetch (Android `chaptersDetail`). */
+export function chaptersDetail(row: ReciterDownloads, busy: boolean, paused: boolean, liveLabel: string): string {
+  const total = row.chapters.length
+  const left = row.chapters.filter((ch) => !chapterComplete(ch)).length
+  const versesLeft = row.chapters.reduce((sum, ch) => sum + Math.max(0, ch.surah.ayahCount - ch.cached), 0)
+  const chaptersLeft = left === 1 ? '1 chapter left' : `${left} chapters left`
+  const verses = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'verse' : 'verses'}`
+  if (busy && liveLabel) return liveLabel
+  if (paused) return `Paused · ${chaptersLeft}`
+  if (left === 0) return 'Plays offline'
+  if (reciterBytes(row) <= 0 && left === total) return `${total} ${total === 1 ? 'chapter' : 'chapters'} · ${verses(versesLeft)}`
+  return `${chaptersLeft} · ${verses(versesLeft)}`
+}
+
+/** Kept share of a voice's verses, for the hairline under its header. */
+export function chaptersProgressFraction(row: ReciterDownloads): number | null {
+  const verses = row.chapters.reduce((sum, ch) => sum + ch.surah.ayahCount, 0)
+  const cached = row.chapters.reduce((sum, ch) => sum + ch.cached, 0)
+  if (verses <= 0 || cached <= 0) return null
+  return Math.min(cached, verses) / verses
+}
+
 export function reciterDownloadLabel(row: ReciterDownloads): string {
   const bytes = reciterBytes(row)
   const done = row.chapters.filter(chapterComplete).length
