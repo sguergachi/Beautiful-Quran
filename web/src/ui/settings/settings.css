@@ -191,7 +191,8 @@
   margin-top: 28px;
 }
 
-/* Each voice is three lines — name, facts, download line — then its chapters. */
+/* Each voice is three lines (name, facts, download line), then its gauge,
+   then its chapters while open. */
 .reciters-list .paper-choice-item + .paper-choice-item {
   margin-top: 12px;
 }
@@ -205,44 +206,37 @@
   padding: 0 0 0.5rem calc(1.4375rem + 16px);
 }
 
-/* A voice's download line: what of it is kept, a rung above a fact in body
-   ink, and a green chevron; a tap on it (or on the name) opens the chapters.
-   Closed, the voice's one live verb (Download all, Pause, Resume) sits at
-   the right edge, over the chapters' verb column, centred on the lines
-   under the name. */
-.download-fact-row.download-voice-line {
-  font-size: 13px;
-  line-height: 17px;
-  color: var(--ink-rung-body);
+/* A voice's lines on the left; the right edge is its chevron's alone,
+   centred on them (Android ReciterChoiceRow's trailing slot). The gauge and
+   chapters run under both, from the names' column to the edge. */
+.paper-choice-item--open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
 }
 
-.download-voice-open {
+.paper-choice-item--open > .paper-choice-row,
+.paper-choice-item--open > .paper-choice-footer {
+  grid-column: 1;
+}
+
+.paper-choice-item--open > .paper-choice-chevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
   display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
+  /* A 44px target around the 20px mark, without widening the column. */
+  margin: -12px;
+  padding: 12px;
   border: 0;
   background: none;
-  font: inherit;
-  color: inherit;
-  text-align: start;
+  color: var(--accent);
   cursor: pointer;
 }
 
-.download-voice-open > svg {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-
-.download-fact-row.download-voice-line > .download-action {
-  margin-inline-start: auto;
-  padding-inline-start: 16px;
-  /* Centred on the facts and this line together, as Android's trailing
-     slot sits beside the lines under the name (half the 16px facts line). */
-  position: relative;
-  top: -8px;
+.paper-choice-item--open > .paper-choice-below {
+  grid-column: 1 / -1;
+  padding-inline-start: calc(1.4375rem + 16px);
 }
 
 /* On the Reciters page the name opens the chapters; the nuqta alone chooses,
@@ -268,13 +262,15 @@
   outline-offset: 3px;
 }
 
+/* One grammar for the page's storage, each voice and each chapter (Android
+   FactVerbsLine): the fact, then its verbs, each after a " · ", in the
+   fact's own size. */
 .download-fact-row {
   display: flex;
   align-items: center;
-  /* Always the verb's 44px, trimmed back to one line, so a row without a
-     verb sits exactly where a row with one does. */
+  /* Always the verb's 44px, trimmed back to one line, so a line without a
+     verb sits exactly where a line with one does. */
   min-height: 44px;
-  /* The verb keeps a 44px target but only its own line in the layout. */
   margin-block: -14px;
   font-size: 12px;
   line-height: 16px;
@@ -287,6 +283,22 @@
   line-height: 22px;
 }
 
+/* A voice's line: a rung above a fact, in body ink. */
+.download-fact-row.download-voice-line {
+  margin-block: -13.5px;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ink-rung-body);
+}
+
+.download-fact-row[data-ask] > .download-fact {
+  color: var(--ink-rung-muted);
+}
+
+.download-fact-row[data-live] > .download-fact {
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
 .download-fact {
   min-width: 0;
   overflow: hidden;
@@ -295,25 +307,31 @@
   font-variant-numeric: lining-nums;
 }
 
-.download-fact-row > .download-action,
-.download-fact-row > .download-confirm {
-  margin-inline-start: 16px;
+/* A voice's fact opens its chapters, as its name does. */
+.download-fact-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.download-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
+.download-sep {
+  flex-shrink: 0;
+  margin-inline: 0.3em;
+  color: var(--ink-rung-muted);
 }
 
+/* A verb in its line's size: green fetches, ink lets go. */
 .download-action {
+  flex-shrink: 0;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12px;
-  line-height: 16px;
   color: var(--ink-rung-body);
   cursor: pointer;
   white-space: nowrap;
@@ -337,22 +355,11 @@
   margin-top: 18px;
 }
 
-.download-chapters {
-  margin-top: 8px;
-}
-
-.download-chapter-row {
-  display: flex;
-  align-items: center;
-  padding: 8px 0;
-}
-
 .download-chapter-copy {
   display: flex;
   flex-direction: column;
-  flex: 1;
   min-width: 0;
-  padding-inline-end: 12px;
+  padding: 8px 0;
 }
 
 /* A rung under the voices' names: chapters belong to the voice above them. */
@@ -366,39 +373,23 @@
   white-space: nowrap;
 }
 
-.download-chapter-facts {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ink-rung-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: lining-nums;
-}
-
-.download-chapter-facts[data-live] {
-  color: color-mix(in srgb, var(--ink) 72%, transparent);
-}
-
-/* Reserved verb column so Keep / Delete never shove the name. */
-.download-action-slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  min-width: 128px;
-  min-height: 44px;
-  padding-inline-start: 12px;
-}
-
-/* A 0.5px gold hairline under each chapter; downloaded ink fills it. */
-.download-hairline {
+/* A voice's or chapter's gauge: a 0.5px gold track, filled 2px deep in ink
+   to the share that is kept. */
+.download-gauge {
   position: relative;
-  height: 0.5px;
-  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  height: 2px;
 }
 
-.download-hairline > i {
+.download-gauge::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0.75px;
+  height: 0.5px;
+  background: color-mix(in srgb, var(--gold) 28%, transparent);
+}
+
+.download-gauge > i {
   position: absolute;
   inset: 0;
   transform-origin: left center;

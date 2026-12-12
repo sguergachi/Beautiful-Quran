@@ -553,33 +553,34 @@ starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
 its select row (name, then style · bitrate · source) with its download line
-under it in the names' column: kept facts (or live progress) and a green
-chevron. A tap on the voice (name, facts or that line) opens its chapters;
-only the nuqta selects it (`ReciterChoiceRow`'s `onOpen`; the player's picker
-leaves it unset and selects on any tap). Closed, the line carries
-`closedVoiceAction` — the header's verbs without Delete — at the right edge
-(`ReciterChoiceRow`'s `trailing`, centred on the lines under the name); the
-star is a mark right after the name. An open voice's
-chapters start with a header in a chapter row's shape (`chaptersHeadline`,
-`chaptersDetail`: kept count and size, then live progress or chapters and
-verses left; its hairline is the kept share of all verses) whose verbs sit in
-the chapters' column (`allChaptersLabels`): Pause while any chapter fetches, else Resume
-(paused chapters only), else Download all (every chapter not yet whole,
-partials included), with Delete to its left once anything is kept. The bitrate comes
+under it in the names' column, then its gauge (`chaptersProgressFraction`,
+the kept share of all verses). The line is a fact then its verbs
+(`FactVerbsLine`, the grammar of the storage line and each chapter too):
+`voiceLineFact` (live progress, else kept count and size, else nothing when
+the line is only Download all), then `allChaptersLabels` in order — Pause
+while any chapter fetches, else Resume (paused chapters only), else Download
+all (every chapter not yet whole, partials included), then Delete once
+anything is kept — each worded by `voiceVerbText` ("Download all 114
+chapters", "Download the rest"). Delete asks in place (`deletePrompt`). The
+line is the same open or closed; an open voice adds only its chapters. A tap
+on the voice opens them; only the nuqta selects it (`ReciterChoiceRow`'s
+`onOpen`; the player's picker leaves it unset and selects on any tap). The
+right edge is `ReciterChoiceRow`'s `trailing` column — the disclosure
+chevron, centred on the voice — and every line keeps clear of it; the star
+is a mark right after the name. The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
 source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
 URL. Open catalog is flush with the names' column,
-gold hairlines below chapters. While a chapter downloads, its hairline becomes
+a gauge (gold hairline track) below each chapter. While a chapter downloads, its hairline becomes
 a dark page-ink progress fill based only on ayahs already complete in permanent
 storage; the whole completed/total verses and percentage line uses that exact
 same dark ink as one active progress state. Completed chapters keep the full
 divider and their downloaded facts in that dark ink, so completion remains active;
 pausing freezes the same partial divider at its last fully stored ayah and shows
 only the matching completed/total verse fraction in dark ink.
-A chapter row is bodyMedium name, labelSmall verses · size · status, with
-trailing verbs in a reserved 128 dp slot (Download, Pause, Resume,
-Delete). A paused chapter shows Delete then Resume in that slot, Resume
-on the right edge. Fetch verbs are green;
+A chapter row is bodyMedium name, then labelSmall verses · size · status
+ending in its verbs (`chapterLineLabels`: Download, Pause, Resume, Delete).
+A paused chapter shows Resume then Delete. Fetch verbs are green;
 delete is quiet ink. Pause keeps ayahs
 already fetched. Chapter Pause parks only that chapter and the worker continues
 with the next waiting chapter. Reciter Pause parks only that reciter’s active
@@ -590,7 +591,7 @@ or stranded behind the queue. Disk scans use one serialized refresh path, so
 an older concurrent scan can never restore stale controls. Explicit chapter
 ownership keeps the shared basmalah while any downloaded chapter still needs it
 and removes it after the last owner is deleted.
-Open, the voice's verbs live only on the header over its chapters. Its Resume continues
+The voice's Resume continues
 paused chapters only and never starts an empty one; the Resume verb already
 communicates pause, so the progress line does not repeat “Paused.”
 Collapsing a reciter does not reopen it because a download is running.

@@ -11,6 +11,7 @@ import {
   NUQTA_INK_STOP_COUNT,
 } from './nuqta'
 import { paperSelectHaptic } from './paperHaptics'
+import { DisclosureChevron } from './DisclosureChevron'
 
 export type PaperChoiceOption<T extends string = string> = {
   value: T
@@ -23,8 +24,12 @@ export type PaperChoiceOption<T extends string = string> = {
    * (the Reciters page's download line). */
   footer?: ReactNode
   /** When set, the label opens something (the Reciters page's chapters) and
-   * only the nuqta chooses. */
+   * only the nuqta chooses; a disclosure chevron takes the right edge,
+   * centred on the label, description and footer. */
   open?: { expanded: boolean; label: string; onToggle: () => void }
+  /** Under the whole item, from the labels' column to the right edge, past
+   * the chevron (the Reciters page's gauge and open chapters). */
+  below?: ReactNode
 }
 
 type Props<T extends string> = {
@@ -105,6 +110,27 @@ export function PaperChoiceList<T extends string>({
             ) : null}
           </div>
         )
+        if (opt.open) {
+          const { expanded, onToggle } = opt.open
+          return (
+            <div key={opt.value} className="paper-choice-item paper-choice-item--open">
+              {row}
+              {opt.footer ? <div className="paper-choice-footer">{opt.footer}</div> : null}
+              {/* The label's button is what assistive tech hears; the chevron
+                  is a wider target for the same tap. */}
+              <button
+                type="button"
+                className="paper-choice-chevron"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={onToggle}
+              >
+                <DisclosureChevron expanded={expanded} />
+              </button>
+              {opt.below ? <div className="paper-choice-below">{opt.below}</div> : null}
+            </div>
+          )
+        }
         return opt.footer ? (
           <div key={opt.value} className="paper-choice-item">
             {row}

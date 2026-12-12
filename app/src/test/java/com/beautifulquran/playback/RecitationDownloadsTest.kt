@@ -62,9 +62,9 @@ class RecitationDownloadsTest {
         )
         assertEquals("Resume", chapterActionLabel(partial, downloading = false, waiting = false, paused = true))
         assertTrue(chapterOffersDelete(partial, downloading = false, waiting = false, paused = true))
-        assertEquals(listOf("Delete", "Resume"), chapterTrailingLabels("Resume", alsoDelete = true))
-        assertEquals(listOf("Pause"), chapterTrailingLabels("Pause", alsoDelete = false))
-        assertEquals(listOf("Download"), chapterTrailingLabels("Download", alsoDelete = false))
+        assertEquals(listOf("Resume", "Delete"), chapterLineLabels("Resume", alsoDelete = true))
+        assertEquals(listOf("Pause"), chapterLineLabels("Pause", alsoDelete = false))
+        assertEquals(listOf("Download"), chapterLineLabels("Download", alsoDelete = false))
         assertTrue(chapterOffersDelete(partial, downloading = false, waiting = false, paused = false))
         assertFalse(chapterOffersDelete(empty, downloading = false, waiting = false, paused = false))
         assertFalse(chapterOffersDelete(done, downloading = false, waiting = false, paused = false))
@@ -341,34 +341,28 @@ class RecitationDownloadsTest {
     }
 
     @Test
-    fun chaptersHeaderSaysWhatIsKeptAndWhatIsLeft() {
+    fun voiceLineSaysWhatIsKeptThenWhatToDo() {
         val none = ReciterDownloads(alafasy, listOf(ChapterDownload(fatiha, 0), ChapterDownload(ikhlas, 0)))
-        assertEquals("Nothing downloaded", chaptersHeadline(none))
-        assertEquals("2 chapters · 11 verses", chaptersDetail(none, busy = false, paused = false, liveLabel = ""))
+        val noneLabels = listOf("Download all")
+        assertNull(voiceLineFact(none, liveLabel = "", labels = noneLabels))
+        assertEquals("Download all 2 chapters", voiceVerbText("Download all", nothingKept = true, total = 2))
+        assertEquals("Download all 1 chapter", voiceVerbText("Download all", nothingKept = true, total = 1))
+        assertEquals("Al-Ikhlas · 25%", voiceLineFact(none, liveLabel = "Al-Ikhlas · 25%", labels = listOf("Pause")))
+        assertEquals("Nothing downloaded", voiceLineFact(none, liveLabel = "", labels = emptyList()))
         assertNull(chaptersProgressFraction(none))
 
         val some = ReciterDownloads(
             alafasy,
             listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 1, bytes = 1)),
         )
-        assertEquals("1 of 2 · 3 MB", chaptersHeadline(some))
-        assertEquals("1 chapter left · 3 verses", chaptersDetail(some, busy = false, paused = false, liveLabel = ""))
-        assertEquals("Paused · 1 chapter left", chaptersDetail(some, busy = false, paused = true, liveLabel = "x"))
-        assertEquals("Al-Ikhlas · 25%", chaptersDetail(some, busy = true, paused = false, liveLabel = "Al-Ikhlas · 25%"))
+        assertEquals("1 of 2 · 3 MB", voiceLineFact(some, liveLabel = "", labels = listOf("Download all", "Delete")))
+        assertEquals("Download the rest", voiceVerbText("Download all", nothingKept = false, total = 2))
+        assertEquals("Pause", voiceVerbText("Pause", nothingKept = false, total = 2))
+        assertEquals("Delete", voiceVerbText("Delete", nothingKept = false, total = 2))
         assertEquals(8f / 11f, chaptersProgressFraction(some)!!, 0.0001f)
 
-        val all = ReciterDownloads(
-            alafasy,
-            listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 4, bytes = 1024L * 1024)),
-        )
-        assertEquals("All 2 · 4 MB", chaptersHeadline(all))
-        assertEquals("Plays offline", chaptersDetail(all, busy = false, paused = false, liveLabel = ""))
-
-        val quran = ReciterDownloads(
-            alafasy,
-            List(114) { ChapterDownload(fatiha.copy(id = it + 1, ayahCount = if (it == 0) 6236 - 113 else 1), 0) },
-        )
-        assertEquals("114 chapters · 6,236 verses", chaptersDetail(quran, busy = false, paused = false, liveLabel = ""))
+        assertEquals("Delete 3 MB?", deletePrompt(3L * 1024 * 1024))
+        assertEquals("Delete?", deletePrompt(0L))
     }
 
     @Test
@@ -515,7 +509,7 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = true, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            listOf("Delete", "Resume"),
+            listOf("Resume", "Delete"),
             allChaptersLabels(busy = false, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
@@ -523,7 +517,7 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = false),
         )
         assertEquals(
-            listOf("Delete", "Download all"),
+            listOf("Download all", "Delete"),
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
@@ -536,11 +530,6 @@ class RecitationDownloadsTest {
         )
         assertTrue(chapterActionIsFetch("Download"))
         assertTrue(chapterActionIsFetch("Download all"))
-        assertEquals("Download all", closedVoiceAction(listOf("Delete", "Download all")))
-        assertEquals("Resume", closedVoiceAction(listOf("Delete", "Resume")))
-        assertEquals("Pause", closedVoiceAction(listOf("Pause")))
-        assertEquals(null, closedVoiceAction(listOf("Delete")))
-        assertEquals(null, closedVoiceAction(emptyList()))
         assertTrue(chapterActionIsFetch("Pause"))
         assertTrue(chapterActionIsFetch("Resume"))
         assertFalse(chapterActionIsFetch("Delete"))

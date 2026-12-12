@@ -458,12 +458,13 @@ a Reciters row naming the chosen voice, then Playback and Customize. Favorites p
 from the selected voice and migrate existing installs to Android's original
 seven. The Reciters leaf shows the same 13 performances from the shared database,
 sorted by name, with style · bitrate · source subtitles and each voice's
-download line (facts in body ink, a green chevron, and while closed Download
-all / Pause / Resume at the right edge) and chapters beneath it (the former
-Download manager, merged in #952). A tap on the name opens the chapters; only
-the nuqta chooses the voice. An open voice's chapters start with
-a header (kept count and size, then what is left or live progress) carrying
-the voice's Download all (or Pause / Resume / Delete) in the chapters' column. Choosing a voice switches its exact audio and timing corpus. Web shows
+download line (what is kept, then its verbs: `7 of 114 · 85 MB · Download
+the rest · Delete`, or just `Download all 114 chapters`), a gauge under each
+voice and chapter, a green chevron alone at the right edge, and chapters
+beneath (the former Download manager, merged in #952). A tap on the name
+opens the chapters; only the nuqta chooses the voice. The line is the same
+open or closed; there is no header over the chapters, and each chapter's
+verbs end its own fact line. Choosing a voice switches its exact audio and timing corpus. Web shows
 **no favourite stars**: on Android they fill the player's quick picker, which
 the web player does not have, so a star would do nothing. The stored favourite
 set still persists (choosing a voice still stars it) so a future picker can use it.

@@ -1166,40 +1166,40 @@ not the app's.
   source (`Murattal · 128 kbps · everyayah.com`, #952) — 12 / 16 `muted`, so
   all rows share one height (the star's 48 dp target overhangs the text block).
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
-  (18 dp gold glyph), never at the right edge: the edge is the voice's verb.
-  Never inline after the name. A third line in the names' column is the voice's
+  (18 dp gold glyph), never at the right edge: the edge is the voice's
+  disclosure chevron. A third line in the names' column is the voice's
   download line (see below). The player's picker shows no facts and stays one
   line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
-  the separate Download manager until #952): the storage line stands 16 dp
-  under the leaf intro (`bodyMedium` with lining figures) — a fact about the
-  page, not more of its sentence. Under each voice's facts is its download line
-  (`3 of 114 · 210 MB`), set a rung above a fact (`labelMedium` 13 / 17,
-  `body` ink) with the page rows' green 20 dp chevron right after it: a muted
-  12 sp line with a muted chevron was too small and read as tucked away. **A
-  tap on the voice opens its chapters**; on this leaf only the nuqta chooses
-  the voice (its target runs over the 16 dp gap to the name). Nothing stacks
-  under a star: a chevron or Download all set under one read as a second
-  control of the same voice, so the star follows the name instead. Closed, a
-  voice carries its one live verb — **Download all**, or Pause / Resume while
-  it fetches — at the right edge, over the chapters' verb column, centred on
-  the lines under the name (the name keeps the full width), so a voice can be
-  fetched without opening it (never inline after the chevron, where it read
-  as a second choice of the voice). Delete never sits there. Open, the line has no verb: the voice's
-  verbs head its open chapters, on a header in a chapter row's grammar (the original Download
-  manager's reciter header): what is kept and its size (`12 of 114 · 340 MB`,
-  `bodyMedium`), then what is happening or left (`102 chapters left · 5,190
-  verses`, live progress while it fetches — counts, never a guessed size),
-  its hairline filling with the kept share of every verse, and its verbs in
-  the chapters' verb column: **Download all**, or Pause / Resume while it
-  fetches, with Delete to its left once anything is kept. The storage line's
-  Delete all sits 16 dp after its facts. Every fact line holds a 44 dp target
-  without adding height, so
-  every voice block is the same height. Chapters hang from the names' column
-  under their voice, one rung down (`bodyMedium` 15 / 22 `body`, not the
-  17 / 26 Medium of a voice), so they never read as more voices; their verbs
-  trail in the reserved slot at the right edge.
+  the separate Download manager until #952) use **one grammar three times** —
+  the page's storage, each voice, each chapter: a title, then **a sentence of
+  facts that ends in its verbs**, each after a ` · ` in the fact's own size,
+  then a **gauge**. Green fetches (Download, Pause, Resume, Keep); ink lets go
+  (Delete). The storage line (`17 MB stored · 0 MB cached · Delete all`,
+  `bodyMedium` with lining figures) stands 16 dp under the leaf intro. A
+  voice's line sits a rung above a fact (`labelMedium` 13 / 17, `body` ink):
+  `7 of 114 · 85 MB · Download the rest · Delete`, `Al-Baqarah · 38% ·
+  Pause`, or, with nothing kept, the verb alone: `Download all 114 chapters`.
+  Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
+  opens its chapters**; on this leaf only the nuqta chooses the voice (its
+  target runs over the 16 dp gap to the name). The right edge holds only the
+  green 20 dp chevron, the same on every voice, centred on its three lines;
+  every line keeps 12 dp clear of it. Rejected on the way: a muted 12 sp line
+  with a small chevron (tucked away); Download all under the star, after the
+  chevron, or alone at the right edge (each read as the row's headline
+  button, or a second choice of the voice); and a header over the open
+  chapters that repeated the voice's line, its own hairline and verbs. Open
+  or closed, the voice's line does not change: opening only reveals its
+  chapters. Under every voice and every chapter is its gauge, from the names'
+  column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
+  (72 %) to the share kept — of every verse for a voice, of the chapter's
+  verses for a chapter — so voices compare at a glance. Every fact line holds
+  a 44 dp target without adding height, so every voice block is the same
+  height. Chapters hang from the names' column under their voice, one rung
+  down (`bodyMedium` 15 / 22 `body`, not the 17 / 26 Medium of a voice), so
+  they never read as more voices; their verbs end their fact line
+  (`58/286 verses · Resume · Delete`), never a right-edge column.
 - **Product stage** (`Alpha`): the same letterspaced labelSmall whisper as a
   settings section label, sitting next to the product name on the home
   masthead and the settings colophon. Never a chip, pill, or badge with a

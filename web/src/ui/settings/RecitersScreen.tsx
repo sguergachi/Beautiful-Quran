@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { Reciter, Surah } from '../../data/models'
 import {
   actionIsFetch,
   allChaptersLabels,
-  closedVoiceAction,
-  chaptersDetail,
-  chaptersHeadline,
   chaptersProgressFraction,
   chapterActionLabel,
   chapterComplete,
@@ -14,21 +11,22 @@ import {
   chapterOffersDelete,
   chapterProgressFactLine,
   chapterProgressFraction,
-  chapterTrailingLabels,
+  chapterLineLabels,
+  deletePrompt,
   downloadPercent,
   formatUsage,
   isReciterBusy,
   isReciterPaused,
   recitationDownloads,
   reciterBytes,
-  reciterDownloadLabel,
   reciterProgressLabel,
+  voiceLineFact,
+  voiceVerbText,
   type ChapterDownload,
   type RecitationUsage,
   type ReciterDownloads,
 } from '../../playback/recitationDownloads'
 import { BackChevron } from '../kit/BackChevron'
-import { DisclosureChevron } from '../kit/DisclosureChevron'
 import { ReciterChoices, type ReciterChoicesProps } from './ReciterChoices'
 
 type Pending =
@@ -49,7 +47,7 @@ export function RecitersScreen({
   surahs,
   onBack,
   ...choices
-}: Omit<ReciterChoicesProps, 'footer' | 'open'> & { surahs: Surah[]; onBack: () => void }) {
+}: Omit<ReciterChoicesProps, 'footer' | 'below' | 'open'> & { surahs: Surah[]; onBack: () => void }) {
   const { reciters } = choices
   const progress = useSyncExternalStore(recitationDownloads.subscribe, recitationDownloads.getProgress)
   const [usage, setUsage] = useState<RecitationUsage | null>(null)
@@ -113,24 +111,21 @@ export function RecitersScreen({
     }
   }
 
-  const downloads = (reciter: Reciter) => {
+  const voice = (reciter: Reciter) => {
     const row = rows?.find((r) => r.reciter.id === reciter.id) ?? { reciter, chapters: [] }
     const reciterId = reciter.id
-    const isOpen = loaded && expanded.has(reciterId)
     const busy = isReciterBusy(progress, reciterId)
     const hasPaused = isReciterPaused(progress, reciterId)
     const downloadable = row.chapters.filter((ch) => {
       const key = chapterKey(reciterId, ch.surah.id)
       return !chapterComplete(ch) && progress.active !== key && !progress.queued.includes(key) && !progress.paused.has(key)
     })
-    const confirming = samePending(pending, { kind: 'reciter', reciterId })
-    const live = reciterProgressLabel(progress, reciterId, surahName)
-    const fact = !loaded ? '…' : live || reciterDownloadLabel(row)
+    const bytes = reciterBytes(row)
     const labels = allChaptersLabels({
       busy,
       paused: hasPaused && !busy,
       hasDownloadable: downloadable.length > 0,
-      hasBytes: reciterBytes(row) > 0,
+      hasBytes: bytes > 0,
     })
     const run = (label: string) => {
       switch (label) {
@@ -148,56 +143,63 @@ export function RecitersScreen({
           break
       }
     }
-    // Closed, the line carries the voice's one live verb at the right edge,
-    // over the chapters' verb column; open, the header has the verbs.
-    const action = isOpen || !loaded ? null : closedVoiceAction(labels)
-    // A voice's download line (Android ReciterDownloadLine): what of it is
-    // kept, in body ink, and a green chevron; a tap on it opens the chapters
-    // as a tap on the name does (that button is the one assistive tech hears).
+    return { row, bytes, labels, run }
+  }
+
+  // A voice's download line (Android ReciterChoiceRow footer): what of it is
+  // kept, then its verbs, the same whether its chapters are open or closed —
+  // the voice is its chapters' header. A tap on the fact opens the chapters
+  // as a tap on the name does (that button is the one assistive tech hears).
+  const footer = (reciter: Reciter) => {
+    const subject = `chapters of ${reciter.name}`
+    const onFact = () => toggle(reciter.id)
+    if (!loaded) return <FactVerbsLine className="download-voice-line" fact="…" verbs={[]} />
+    const { row, bytes, labels, run } = voice(reciter)
+    if (samePending(pending, { kind: 'reciter', reciterId: reciter.id })) {
+      return (
+        <FactVerbsLine
+          className="download-voice-line"
+          ask
+          fact={deletePrompt(bytes)}
+          onFact={onFact}
+          verbs={[
+            { text: 'Keep', fetch: true, ariaLabel: `Keep ${subject}`, onClick: () => setPending(null) },
+            {
+              text: 'Delete',
+              fetch: false,
+              ariaLabel: `Delete ${subject}`,
+              onClick: () => remove(() => recitationDownloads.clearReciter(reciter)),
+            },
+          ]}
+        />
+      )
+    }
+    return (
+      <FactVerbsLine
+        className="download-voice-line"
+        fact={voiceLineFact(row, reciterProgressLabel(progress, reciter.id, surahName), labels)}
+        onFact={onFact}
+        verbs={labels.map((label) => ({
+          text: voiceVerbText(label, bytes <= 0, row.chapters.length),
+          fetch: actionIsFetch(label),
+          enabled: !deleting,
+          ariaLabel: `${label} ${subject}`,
+          onClick: () => run(label),
+        }))}
+      />
+    )
+  }
+
+  // Under the voice, from its names' column to the edge: its gauge, as each
+  // chapter has its own, then its chapters while open.
+  const below = (reciter: Reciter) => {
+    const { row } = voice(reciter)
+    const reciterId = reciter.id
     return (
       <>
-        <div className="download-fact-row download-voice-line">
-          <button
-            type="button"
-            className="download-voice-open"
-            tabIndex={-1}
-            aria-hidden="true"
-            onClick={() => toggle(reciterId)}
-          >
-            <span className="download-fact">{fact}</span>
-            <DisclosureChevron expanded={isOpen} />
-          </button>
-          {action ? (
-            <ActionWord
-              label={action}
-              enabled={!deleting}
-              aria-label={`${action} chapters of ${reciter.name}`}
-              onClick={() => run(action)}
-            />
-          ) : null}
-        </div>
-        {isOpen ? (
+        <Gauge fill={loaded ? chaptersProgressFraction(row) : null} />
+        {loaded && expanded.has(reciterId) ? (
           <div className="download-chapters">
-            {/* The original Download manager's reciter header, over the
-                chapters: what is kept and what is left, with the voice's verbs
-                in the chapters' column — never on the voice line. */}
-            <ListRow
-              name={chaptersHeadline(row)}
-              facts={chaptersDetail(row, busy, hasPaused && !busy, live)}
-              live={busy || hasPaused}
-              fill={chaptersProgressFraction(row)}
-              verbs={
-                <Verbs
-                  labels={labels}
-                  subject={`chapters of ${reciter.name}`}
-                  confirming={confirming}
-                  enabled={!deleting}
-                  onAction={run}
-                  onKeep={() => setPending(null)}
-                  onDelete={() => remove(() => recitationDownloads.clearReciter(reciter))}
-                />
-              }
-            />
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}
@@ -226,22 +228,29 @@ export function RecitersScreen({
       <p className="settings-caption reciters-caption">
         Choose a voice, and keep its chapters for listening offline.
       </p>
+      {/* The page's storage, said as a voice's line is: the fact, then its verb. */}
       {!loaded ? (
-        <FactActionRow lead fact="Downloads" action="…" enabled={false} />
+        <FactVerbsLine className="download-fact-row--lead" fact="Downloads" verbs={[SETTLING]} />
       ) : samePending(pending, { kind: 'all' }) ? (
-        <ConfirmRow
-          lead
+        <FactVerbsLine
+          className="download-fact-row--lead"
           fact="Delete all downloads?"
-          onKeep={() => setPending(null)}
-          onDelete={() => remove(() => recitationDownloads.clearAll())}
+          verbs={[
+            { text: 'Keep', fetch: true, onClick: () => setPending(null) },
+            { text: 'Delete', fetch: false, onClick: () => remove(() => recitationDownloads.clearAll()) },
+          ]}
         />
       ) : (
-        <FactActionRow
-          lead
+        <FactVerbsLine
+          className="download-fact-row--lead"
           fact={formatUsage(usage!)}
-          action={deleting ? "…" : usage!.listenBytes + usage!.keepBytes > 0 ? 'Delete all' : null}
-          enabled={!deleting}
-          onAction={() => setPending({ kind: 'all' })}
+          verbs={
+            deleting
+              ? [SETTLING]
+              : usage!.listenBytes + usage!.keepBytes > 0
+                ? [{ text: 'Delete all', fetch: false, onClick: () => setPending({ kind: 'all' }) }]
+                : []
+          }
         />
       )}
       {progress.error ? <p className="settings-caption download-error">{progress.error}</p> : null}
@@ -250,7 +259,8 @@ export function RecitersScreen({
         <ReciterChoices
           {...choices}
           reciters={[...reciters].sort((a, b) => a.name.localeCompare(b.name))}
-          footer={downloads}
+          footer={footer}
+          below={below}
           open={open}
         />
       </section>
@@ -294,8 +304,9 @@ function ChapterRow({
       ? chapterProgressFactLine(downloading ? progress.ayah : pausedAyahs, row.surah.ayahCount, downloading ? percent : null)
       : chapterFactLine(row, waiting, paused)
   const action = chapterActionLabel(row, downloading, waiting, paused)
-  const labels = chapterTrailingLabels(action, chapterOffersDelete(row, downloading, waiting, paused))
+  const labels = chapterLineLabels(action, chapterOffersDelete(row, downloading, waiting, paused))
   const fill = chapterProgressFraction(downloading, paused, percent, complete)
+  const name = row.surah.nameTransliteration
   const run = (label: string) => {
     switch (label) {
       case 'Download':
@@ -313,142 +324,108 @@ function ChapterRow({
     }
   }
   return (
-    <ListRow
-      name={row.surah.nameTransliteration}
-      facts={facts}
-      live={downloading || paused || complete}
-      fill={fill}
-      verbs={
-        <Verbs
-          labels={labels}
-          subject={row.surah.nameTransliteration}
-          confirming={confirming}
-          enabled={enabled}
-          onAction={run}
-          onKeep={onKeep}
-          onDelete={onDelete}
-        />
-      }
-    />
-  )
-}
-
-/** One row of a voice's open list: its header, or a chapter. */
-function ListRow({
-  name,
-  facts,
-  live = false,
-  fill,
-  verbs,
-}: {
-  name: string
-  facts: string
-  live?: boolean
-  fill: number | null
-  verbs: ReactNode
-}) {
-  return (
     <div className="download-chapter">
-      <div className="download-chapter-row">
-        <div className="download-chapter-copy">
-          <span className="download-chapter-name">{name}</span>
-          <span className="download-chapter-facts" data-live={live || undefined}>
-            {facts}
-          </span>
-        </div>
-        <div className="download-action-slot">{verbs}</div>
+      {/* A rung under the voices' names: chapters belong to the voice above. */}
+      <div className="download-chapter-copy">
+        <span className="download-chapter-name">{name}</span>
+        {confirming ? (
+          <FactVerbsLine
+            className="download-chapter-line"
+            ask
+            fact={deletePrompt(row.bytes)}
+            verbs={[
+              { text: 'Keep', fetch: true, ariaLabel: `Keep ${name}`, onClick: onKeep },
+              { text: 'Delete', fetch: false, ariaLabel: `Delete ${name}`, onClick: onDelete },
+            ]}
+          />
+        ) : (
+          <FactVerbsLine
+            className="download-chapter-line"
+            live={downloading || paused || complete}
+            fact={facts}
+            verbs={labels.map((label) => ({
+              text: label,
+              fetch: actionIsFetch(label),
+              enabled,
+              ariaLabel: `${label} ${name}`,
+              onClick: () => run(label),
+            }))}
+          />
+        )}
       </div>
-      <div className="download-hairline" aria-hidden="true">
-        {fill != null && fill > 0 ? <i style={{ transform: `scaleX(${fill})` }} /> : null}
-      </div>
+      <Gauge fill={fill} />
     </div>
   )
 }
 
-/** A chapter-column verb group: the verbs, or Keep / Delete while confirming. */
-function Verbs({
-  labels,
-  subject,
-  confirming,
-  enabled,
-  onAction,
-  onKeep,
-  onDelete,
-}: {
-  labels: string[]
-  subject: string
-  confirming: boolean
-  enabled: boolean
-  onAction: (label: string) => void
-  onKeep: () => void
-  onDelete: () => void
-}) {
-  if (confirming) return <ConfirmActions onKeep={onKeep} onDelete={onDelete} />
+/** A gold hairline track, filled in ink to the share that is kept. */
+function Gauge({ fill }: { fill: number | null }) {
   return (
-    <>
-      {labels.map((label) => (
-        <ActionWord
-          key={label}
-          label={label}
-          enabled={enabled}
-          aria-label={`${label} ${subject}`}
-          onClick={() => onAction(label)}
-        />
+    <div className="download-gauge" aria-hidden="true">
+      {fill != null && fill > 0 ? <i style={{ transform: `scaleX(${fill})` }} /> : null}
+    </div>
+  )
+}
+
+type LineVerb = { text: string; fetch: boolean; enabled?: boolean; ariaLabel?: string; onClick: () => void }
+
+/** Stands in for a line's verbs while storage settles. */
+const SETTLING: LineVerb = { text: '…', fetch: false, enabled: false, onClick: () => undefined }
+
+/**
+ * One grammar for the page's storage, each voice and each chapter (Android
+ * `FactVerbsLine`): the fact, then its verbs, each after a " · ", in the
+ * fact's own size. With no fact, the verbs are the whole line.
+ */
+function FactVerbsLine({
+  fact,
+  verbs,
+  className,
+  live = false,
+  ask = false,
+  onFact,
+}: {
+  fact: string | null
+  verbs: LineVerb[]
+  className?: string
+  live?: boolean
+  ask?: boolean
+  onFact?: () => void
+}) {
+  return (
+    <div
+      className={`download-fact-row${className ? ` ${className}` : ''}`}
+      data-live={live || undefined}
+      data-ask={ask || undefined}
+    >
+      {fact == null ? null : onFact ? (
+        <button type="button" className="download-fact download-fact-open" tabIndex={-1} aria-hidden="true" onClick={onFact}>
+          {fact}
+        </button>
+      ) : (
+        <span className="download-fact">{fact}</span>
+      )}
+      {verbs.map((verb, i) => (
+        <Fragment key={verb.text}>
+          {fact != null || i > 0 ? (
+            <span className="download-sep" aria-hidden="true">
+              ·
+            </span>
+          ) : null}
+          <ActionWord
+            label={verb.text}
+            fetch={verb.fetch}
+            enabled={verb.enabled ?? true}
+            aria-label={verb.ariaLabel}
+            onClick={verb.onClick}
+          />
+        </Fragment>
       ))}
-    </>
-  )
-}
-
-function FactActionRow({
-  fact,
-  action = null,
-  enabled = true,
-  onAction,
-  lead = false,
-}: {
-  fact: string
-  action?: string | null
-  enabled?: boolean
-  onAction?: () => void
-  lead?: boolean
-}) {
-  return (
-    <div className={`download-fact-row${lead ? ' download-fact-row--lead' : ''}`}>
-      <span className="download-fact">{fact}</span>
-      {action ? <ActionWord label={action} enabled={enabled && action !== '…'} onClick={() => onAction?.()} /> : null}
     </div>
   )
 }
 
-function ConfirmRow({
-  fact,
-  onKeep,
-  onDelete,
-  lead = false,
-}: {
-  fact: string
-  onKeep: () => void
-  onDelete: () => void
-  lead?: boolean
-}) {
-  return (
-    <div className={`download-fact-row${lead ? ' download-fact-row--lead' : ''}`}>
-      <span className="download-fact">{fact}</span>
-      <ConfirmActions onKeep={onKeep} onDelete={onDelete} />
-    </div>
-  )
-}
-
-function ConfirmActions({ onKeep, onDelete }: { onKeep: () => void; onDelete: () => void }) {
-  return (
-    <span className="download-confirm">
-      <ActionWord label="Keep" fetch onClick={onKeep} />
-      <ActionWord label="Delete" fetch={false} onClick={onDelete} />
-    </span>
-  )
-}
-
-/** One size for every trailing verb — Download, Resume, Pause, Delete. */
+/** A verb in its line's size: green fetches, ink lets go. */
 function ActionWord({
   label,
   onClick,

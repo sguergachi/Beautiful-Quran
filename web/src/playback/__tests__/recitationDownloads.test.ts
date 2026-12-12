@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { audioUrl, type Reciter, type Surah } from '../../data/models'
 import {
   allChaptersLabels,
-  closedVoiceAction,
-  chaptersDetail,
-  chaptersHeadline,
+  deletePrompt,
+  voiceLineFact,
+  voiceVerbText,
   chaptersProgressFraction,
   buildReciterDownloads,
   chapterActionLabel,
+  chapterLineLabels,
   chapterAudioUrls,
   chapterFactLine,
   chapterOffersDelete,
@@ -73,6 +74,8 @@ describe('recitation download model (Android RecitationDownloads parity)', () =>
     expect(chapterFactLine(done, false, false)).toBe('4 verses · 4 MB')
     expect(chapterFactLine(empty, true, false)).toBe('4 verses · Waiting')
     expect(chapterProgressFactLine(1, 4, downloadPercent(1, 4))).toBe('1/4 verses · 25%')
+    expect(chapterLineLabels('Resume', true)).toEqual(['Resume', 'Delete'])
+    expect(chapterLineLabels('Download', false)).toEqual(['Download'])
   })
 
   it('labels reciter headers', () => {
@@ -80,28 +83,24 @@ describe('recitation download model (Android RecitationDownloads parity)', () =>
     const some = { reciter, chapters: [{ surah: ikhlas, cached: 4, bytes: 4 * MB }, { surah: fatihah, cached: 0, bytes: 0 }] }
     expect(reciterDownloadLabel(none)).toBe('Nothing downloaded')
     expect(reciterDownloadLabel(some)).toBe('1 of 2 · 4 MB')
-    expect(chaptersHeadline(none)).toBe('Nothing downloaded')
-    expect(chaptersDetail(none, false, false, '')).toBe('1 chapter · 4 verses')
+    expect(voiceLineFact(none, '', ['Download all'])).toBeNull()
+    expect(voiceLineFact(none, 'Al-Ikhlas · 25%', ['Pause'])).toBe('Al-Ikhlas · 25%')
+    expect(voiceLineFact(none, '', [])).toBe('Nothing downloaded')
+    expect(voiceVerbText('Download all', true, 114)).toBe('Download all 114 chapters')
+    expect(voiceVerbText('Download all', true, 1)).toBe('Download all 1 chapter')
+    expect(voiceVerbText('Download all', false, 114)).toBe('Download the rest')
+    expect(voiceVerbText('Pause', false, 114)).toBe('Pause')
+    expect(deletePrompt(4 * MB)).toBe('Delete 4 MB?')
+    expect(deletePrompt(0)).toBe('Delete?')
     expect(chaptersProgressFraction(none)).toBeNull()
-    expect(chaptersHeadline(some)).toBe('1 of 2 · 4 MB')
-    expect(chaptersDetail(some, false, false, '')).toBe('1 chapter left · 7 verses')
-    expect(chaptersDetail(some, false, true, 'x')).toBe('Paused · 1 chapter left')
-    expect(chaptersDetail(some, true, false, 'Al-Fatihah · 42%')).toBe('Al-Fatihah · 42%')
+    expect(voiceLineFact(some, '', ['Download all', 'Delete'])).toBe('1 of 2 · 4 MB')
     expect(chaptersProgressFraction(some)).toBeCloseTo(4 / 11)
-    const all = { reciter, chapters: [{ surah: ikhlas, cached: 4, bytes: 4 * MB }] }
-    expect(chaptersHeadline(all)).toBe('All 1 · 4 MB')
-    expect(chaptersDetail(all, false, false, '')).toBe('Plays offline')
     const base = { busy: false, paused: false, hasDownloadable: true, hasBytes: false }
     expect(allChaptersLabels(base)).toEqual(['Download all'])
-    expect(allChaptersLabels({ ...base, hasBytes: true })).toEqual(['Delete', 'Download all'])
+    expect(allChaptersLabels({ ...base, hasBytes: true })).toEqual(['Download all', 'Delete'])
     expect(allChaptersLabels({ ...base, busy: true, paused: true })).toEqual(['Pause'])
-    expect(allChaptersLabels({ ...base, paused: true, hasBytes: true })).toEqual(['Delete', 'Resume'])
+    expect(allChaptersLabels({ ...base, paused: true, hasBytes: true })).toEqual(['Resume', 'Delete'])
     expect(allChaptersLabels({ ...base, hasDownloadable: false, hasBytes: true })).toEqual(['Delete'])
     expect(allChaptersLabels({ ...base, hasDownloadable: false })).toEqual([])
-    expect(closedVoiceAction(['Delete', 'Download all'])).toBe('Download all')
-    expect(closedVoiceAction(['Delete', 'Resume'])).toBe('Resume')
-    expect(closedVoiceAction(['Pause'])).toBe('Pause')
-    expect(closedVoiceAction(['Delete'])).toBeNull()
-    expect(closedVoiceAction([])).toBeNull()
   })
 })

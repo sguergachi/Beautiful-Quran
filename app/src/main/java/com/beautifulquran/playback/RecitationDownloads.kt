@@ -10,7 +10,6 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.surahOpensWithBasmalahPreface
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -346,14 +345,12 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
 }
 
 /**
- * A voice's verbs, left to right, on the header over its open chapter
- * list, in the chapters' verb column. Live work first: Pause while any chapter
- * fetches, Resume while some are paused (only those: Resume never starts a
- * chapter). Otherwise Download all fetches every chapter not yet whole,
- * partials included, and Delete lets the kept ones go, to its left as on a
- * partial chapter. Set inline after the voice line's chevron, Download all
- * read as a second choice of the voice; the closed line carries it at the
- * right edge instead (see [closedVoiceAction]).
+ * A voice's verbs, in the order they end its download line ("7 of 114 ·
+ * Download the rest · Delete"), the same whether its chapters are open or
+ * closed. Live work first: Pause while any chapter fetches, Resume while some
+ * are paused (only those: Resume never starts a chapter). Otherwise Download
+ * all fetches every chapter not yet whole, partials included. Delete, which
+ * lets the kept ones go, always comes last.
  */
 internal fun allChaptersLabels(
     busy: Boolean,
@@ -362,70 +359,44 @@ internal fun allChaptersLabels(
     hasBytes: Boolean,
 ): List<String> = when {
     busy -> listOf("Pause")
-    paused -> if (hasBytes) listOf("Delete", "Resume") else listOf("Resume")
-    hasDownloadable -> if (hasBytes) listOf("Delete", "Download all") else listOf("Download all")
+    paused -> if (hasBytes) listOf("Resume", "Delete") else listOf("Resume")
+    hasDownloadable -> if (hasBytes) listOf("Download all", "Delete") else listOf("Download all")
     hasBytes -> listOf("Delete")
     else -> emptyList()
 }
 
 /**
- * The one verb a voice's line carries while its chapters are closed, at the
- * right edge over the chapters' verb column: Download all, Pause or Resume,
- * so a voice can be fetched without opening it. Delete waits in the open
- * header, next to what it would let go.
+ * How a voice verb reads on its line. Download all names what it fetches:
+ * every chapter while nothing is kept (the line is then the verb alone, see
+ * [voiceLineFact]), "the rest" once some are.
  */
-internal fun closedVoiceAction(labels: List<String>): String? =
-    labels.lastOrNull { it != "Delete" }
-
-/**
- * First line of the header over a voice's open chapters: what of it is kept
- * and the space it takes. The original Download manager's reciter fact line,
- * with "All 114" for a whole recitation.
- */
-internal fun chaptersHeadline(row: ReciterDownloads): String {
-    val total = row.chapters.size
-    val done = row.chapters.count { it.complete }
-    val size = if (row.bytes > 0L) " · ${formatBytesAmount(row.bytes)}" else ""
-    return when {
-        row.bytes <= 0L && done == 0 -> "Nothing downloaded"
-        done == total -> "All $total$size"
-        else -> "$done of $total$size"
-    }
+internal fun voiceVerbText(label: String, nothingKept: Boolean, total: Int): String = when {
+    label != "Download all" -> label
+    nothingKept -> "Download all $total ${if (total == 1) "chapter" else "chapters"}"
+    else -> "Download the rest"
 }
 
 /**
- * Second line of that header: what is happening, or what is left. Live work
- * names itself (the reciter progress label); otherwise chapters and verses
- * still to fetch — counts, never a guessed size.
+ * The fact a voice's line opens with: live work while it runs, else what is
+ * kept. Null while nothing is kept and Download all would follow, since
+ * "Download all 114 chapters" already says there is nothing yet.
  */
-internal fun chaptersDetail(
-    row: ReciterDownloads,
-    busy: Boolean,
-    paused: Boolean,
-    liveLabel: String,
-): String {
-    val total = row.chapters.size
-    val left = row.chapters.count { !it.complete }
-    val versesLeft = row.chapters.sumOf { (it.ayahCount - it.cached).coerceAtLeast(0) }
-    val chaptersLeft = if (left == 1) "1 chapter left" else "$left chapters left"
-    return when {
-        busy && liveLabel.isNotEmpty() -> liveLabel
-        paused -> "Paused · $chaptersLeft"
-        left == 0 -> "Plays offline"
-        row.bytes <= 0L && left == total ->
-            "$total ${if (total == 1) "chapter" else "chapters"} · ${groupedCount(versesLeft)} verses"
-        else -> "$chaptersLeft · ${groupedCount(versesLeft)} ${if (versesLeft == 1) "verse" else "verses"}"
-    }
+internal fun voiceLineFact(row: ReciterDownloads, liveLabel: String, labels: List<String>): String? = when {
+    liveLabel.isNotEmpty() -> liveLabel
+    row.bytes <= 0L && labels.firstOrNull() == "Download all" -> null
+    else -> reciterDownloadLabel(row)
 }
 
-/** Kept share of a voice's verses, for the hairline under its header. */
+/** The in-place question before a voice or chapter is let go. */
+internal fun deletePrompt(bytes: Long): String =
+    if (bytes > 0L) "Delete ${formatBytesAmount(bytes)}?" else "Delete?"
+
+/** Kept share of a voice's verses, for the gauge under its line. */
 internal fun chaptersProgressFraction(row: ReciterDownloads): Float? {
     val verses = row.chapters.sumOf { it.ayahCount }
     if (verses <= 0 || row.cachedAyahs <= 0) return null
     return row.cachedAyahs.coerceAtMost(verses).toFloat() / verses
 }
-
-private fun groupedCount(n: Int): String = String.format(Locale.ROOT, "%,d", n)
 
 internal fun verseCountLabel(count: Int): String =
     if (count == 1) "1 verse" else "$count verses"
@@ -480,7 +451,7 @@ internal fun chapterActionLabel(
     else -> "Download"
 }
 
-/** Paused or partial chapters also offer Delete to the left of Resume. */
+/** Paused or partial chapters also offer Delete, after Resume. */
 internal fun chapterOffersDelete(
     row: ChapterDownload,
     downloading: Boolean,
@@ -490,11 +461,11 @@ internal fun chapterOffersDelete(
     (paused || (!row.complete && !row.empty))
 
 /**
- * Trailing chapter verbs, left to right. Pause flips in place to Resume;
- * Delete sits to its left so Resume stays on the right edge.
+ * A chapter's verbs, ending its fact line: the live or forward verb, then
+ * Delete when a partial or paused chapter can also be let go.
  */
-internal fun chapterTrailingLabels(action: String, alsoDelete: Boolean): List<String> =
-    if (alsoDelete) listOf("Delete", action) else listOf(action)
+internal fun chapterLineLabels(action: String, alsoDelete: Boolean): List<String> =
+    if (alsoDelete) listOf(action, "Delete") else listOf(action)
 
 internal fun chapterActionIsFetch(action: String): Boolean =
     action == "Download" || action == "Download all" || action == "Pause" || action == "Resume"

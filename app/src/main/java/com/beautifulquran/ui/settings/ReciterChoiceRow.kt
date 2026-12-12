@@ -57,9 +57,9 @@ internal fun ReciterChoiceRow(
      * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
-    /** At the right edge, centred on the lines under the name (facts and
-     * footer), as a chapter row's verb sits beside its facts: the Reciters
-     * page's closed-voice verb. The name runs over it at full width. */
+    /** At the right edge, centred on the whole voice, in a column of its
+     * own that every line keeps clear of: the Reciters page's disclosure
+     * chevron, the same mark on every voice. */
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalView.current
@@ -190,14 +190,13 @@ internal fun ReciterChoiceRow(
         val trailingPlaceable = measurables.firstOrNull { it.layoutId == TrailingSlot }?.measure(loose)
         val textX = nuqta.width + gap
         val fullWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
-        // The trailing verb keeps 12 dp clear of the lines to its left; the
-        // name, above it, keeps the full width so no voice loses its surname.
+        // The trailing column is its own: every line keeps 12 dp clear of it.
         val trailingReserve = trailingPlaceable?.let { it.width + 12.dp.roundToPx() } ?: 0
         val textWidth = (fullWidth - trailingReserve).coerceAtLeast(0)
         // The star follows the name; the name gives up the glyph's room.
         val starReserve = if (star != null) (StarGapDp + StarGlyphDp).dp.roundToPx() else 0
         val name = measurables.first { it.layoutId == NameSlot }
-            .measure(Constraints(maxWidth = (fullWidth - starReserve).coerceAtLeast(0)))
+            .measure(Constraints(maxWidth = (textWidth - starReserve).coerceAtLeast(0)))
         val style = measurables.firstOrNull { it.layoutId == StyleSlot }
             ?.measure(Constraints(maxWidth = textWidth))
         // The row is its text block; the star's 48 dp target may overhang it
@@ -214,10 +213,9 @@ internal fun ReciterChoiceRow(
             name.place(textX, textY)
             style?.place(textX, textY + name.height)
             footer?.place(textX, height)
-            val under = textY + name.height
             trailingPlaceable?.place(
                 constraints.maxWidth - trailingPlaceable.width,
-                under + (total - under - trailingPlaceable.height) / 2,
+                (total - trailingPlaceable.height) / 2,
             )
             star?.place(textX + name.width, textY + (name.height - star.height) / 2)
         }

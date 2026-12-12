@@ -125,8 +125,9 @@ export function chapterOffersDelete(
   return !downloading && !waiting && (paused || (!chapterComplete(row) && !chapterEmpty(row)))
 }
 
-export function chapterTrailingLabels(action: string, alsoDelete: boolean): string[] {
-  return alsoDelete ? ['Delete', action] : [action]
+/** A chapter's verbs, ending its fact line (Android `chapterLineLabels`). */
+export function chapterLineLabels(action: string, alsoDelete: boolean): string[] {
+  return alsoDelete ? [action, 'Delete'] : [action]
 }
 
 export function actionIsFetch(action: string): boolean {
@@ -145,11 +146,10 @@ export function chapterProgressFraction(
 }
 
 /**
- * A voice's verbs, left to right, on the line heading its open chapter list,
- * in the chapters' verb column (Android `allChaptersLabels`). Live work first:
- * Pause while any chapter fetches, Resume while some are paused. Otherwise
- * Download all fetches every chapter not yet whole, and Delete sits to its
- * left once any is kept.
+ * A voice's verbs, in the order they end its download line, the same open or
+ * closed (Android `allChaptersLabels`). Live work first: Pause while any
+ * chapter fetches, Resume while some are paused. Otherwise Download all
+ * fetches every chapter not yet whole. Delete always comes last.
  */
 export function allChaptersLabels(o: {
   busy: boolean
@@ -158,46 +158,33 @@ export function allChaptersLabels(o: {
   hasBytes: boolean
 }): string[] {
   if (o.busy) return ['Pause']
-  if (o.paused) return o.hasBytes ? ['Delete', 'Resume'] : ['Resume']
-  if (o.hasDownloadable) return o.hasBytes ? ['Delete', 'Download all'] : ['Download all']
+  if (o.paused) return o.hasBytes ? ['Resume', 'Delete'] : ['Resume']
+  if (o.hasDownloadable) return o.hasBytes ? ['Download all', 'Delete'] : ['Download all']
   return o.hasBytes ? ['Delete'] : []
 }
 
+/** How a voice verb reads on its line (Android `voiceVerbText`). */
+export function voiceVerbText(label: string, nothingKept: boolean, total: number): string {
+  if (label !== 'Download all') return label
+  return nothingKept ? `Download all ${total} ${total === 1 ? 'chapter' : 'chapters'}` : 'Download the rest'
+}
+
 /**
- * The one verb a voice's line carries while its chapters are closed, at the
- * right edge (Android `closedVoiceAction`): Download all, Pause or Resume.
- * Delete waits in the open header, next to what it would let go.
+ * The fact a voice's line opens with (Android `voiceLineFact`): live work,
+ * else what is kept; null while nothing is and Download all follows.
  */
-export function closedVoiceAction(labels: string[]): string | null {
-  for (let i = labels.length - 1; i >= 0; i--) if (labels[i] !== 'Delete') return labels[i]
-  return null
+export function voiceLineFact(row: ReciterDownloads, liveLabel: string, labels: string[]): string | null {
+  if (liveLabel) return liveLabel
+  if (reciterBytes(row) <= 0 && labels[0] === 'Download all') return null
+  return reciterDownloadLabel(row)
 }
 
-/** Header over a voice's open chapters, line one (Android `chaptersHeadline`). */
-export function chaptersHeadline(row: ReciterDownloads): string {
-  const total = row.chapters.length
-  const done = row.chapters.filter(chapterComplete).length
-  const bytes = reciterBytes(row)
-  const size = bytes > 0 ? ` · ${formatBytesAmount(bytes)}` : ''
-  if (bytes <= 0 && done === 0) return 'Nothing downloaded'
-  return done === total ? `All ${total}${size}` : `${done} of ${total}${size}`
+/** The in-place question before a voice or chapter is let go. */
+export function deletePrompt(bytes: number): string {
+  return bytes > 0 ? `Delete ${formatBytesAmount(bytes)}?` : 'Delete?'
 }
 
-/** Line two: live work, or chapters and verses still to fetch (Android `chaptersDetail`). */
-export function chaptersDetail(row: ReciterDownloads, busy: boolean, paused: boolean, liveLabel: string): string {
-  const total = row.chapters.length
-  const left = row.chapters.filter((ch) => !chapterComplete(ch)).length
-  const versesLeft = row.chapters.reduce((sum, ch) => sum + Math.max(0, ch.surah.ayahCount - ch.cached), 0)
-  const chaptersLeft = left === 1 ? '1 chapter left' : `${left} chapters left`
-  const verses = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'verse' : 'verses'}`
-  if (busy && liveLabel) return liveLabel
-  if (paused) return `Paused · ${chaptersLeft}`
-  if (left === 0) return 'Plays offline'
-  if (reciterBytes(row) <= 0 && left === total) return `${total} ${total === 1 ? 'chapter' : 'chapters'} · ${verses(versesLeft)}`
-  return `${chaptersLeft} · ${verses(versesLeft)}`
-}
-
-/** Kept share of a voice's verses, for the hairline under its header. */
+/** Kept share of a voice's verses, for the gauge under its line. */
 export function chaptersProgressFraction(row: ReciterDownloads): number | null {
   const verses = row.chapters.reduce((sum, ch) => sum + ch.surah.ayahCount, 0)
   const cached = row.chapters.reduce((sum, ch) => sum + ch.cached, 0)
