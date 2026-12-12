@@ -336,7 +336,9 @@ internal fun directorySize(dir: File): Long {
 internal fun formatBytesAmount(bytes: Long): String = when {
     bytes <= 0L -> "0 MB"
     bytes < 1024L * 1024L -> "< 1 MB"
-    else -> "${bytes / (1024L * 1024L)} MB"
+    bytes < 1024L * 1024L * 1024L -> "${bytes / (1024L * 1024L)} MB"
+    // A gigabyte and up in tenths: 1.4 GB, not 1397 MB.
+    else -> "${bytes * 10 / (1024L * 1024L * 1024L) / 10}.${bytes * 10 / (1024L * 1024L * 1024L) % 10} GB"
 }
 
 internal fun formatDownloadedBytes(bytes: Long): String = when {

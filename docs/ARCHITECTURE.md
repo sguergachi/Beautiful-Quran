@@ -562,7 +562,8 @@ while any chapter fetches, else Resume (paused chapters only), else Download
 all (every chapter not yet whole, partials included), then Delete once
 anything is kept — each worded by `voiceVerbText` ("Download all 114
 chapters", "Download the rest"). Delete asks in place (`deletePrompt`). The
-line is the same open or closed; an open voice adds only its chapters. A tap
+line shows only while the voice is open (`footer` is null when closed): a
+closed voice is its name, its facts and its gauge, nothing to press. A tap
 on the voice opens them; only the nuqta selects it (`ReciterChoiceRow`'s
 `onOpen`; the player's picker leaves it unset and selects on any tap). The
 right edge is `ReciterChoiceRow`'s `trailing` column — the disclosure

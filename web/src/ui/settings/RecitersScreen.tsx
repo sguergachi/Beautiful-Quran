@@ -147,13 +147,14 @@ export function RecitersScreen({
   }
 
   // A voice's download line (Android ReciterChoiceRow footer): what of it is
-  // kept, then its verbs, the same whether its chapters are open or closed —
-  // the voice is its chapters' header. A tap on the fact opens the chapters
-  // as a tap on the name does (that button is the one assistive tech hears).
+  // kept, then its verbs. Closed, a voice is its name, its facts and its
+  // gauge; the line opens with its chapters, as their header. A tap on the
+  // fact closes them as a tap on the name does (that button is the one
+  // assistive tech hears).
   const footer = (reciter: Reciter) => {
+    if (!loaded || !expanded.has(reciter.id)) return null
     const subject = `chapters of ${reciter.name}`
     const onFact = () => toggle(reciter.id)
-    if (!loaded) return <FactVerbsLine className="download-voice-line" fact="…" verbs={[]} />
     const { row, bytes, labels, run } = voice(reciter)
     if (samePending(pending, { kind: 'reciter', reciterId: reciter.id })) {
       return (

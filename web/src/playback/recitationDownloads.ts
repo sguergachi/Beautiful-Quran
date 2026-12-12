@@ -59,7 +59,10 @@ const MB = 1024 * 1024
 export function formatBytesAmount(bytes: number): string {
   if (bytes <= 0) return '0 MB'
   if (bytes < MB) return '< 1 MB'
-  return `${Math.floor(bytes / MB)} MB`
+  if (bytes < 1024 * MB) return `${Math.floor(bytes / MB)} MB`
+  // A gigabyte and up in tenths: 1.4 GB, not 1397 MB.
+  const tenths = Math.floor((bytes * 10) / (1024 * MB))
+  return `${Math.floor(tenths / 10)}.${tenths % 10} GB`
 }
 
 /** Android `formatUsage`: everything held, then the evictable share of it. */

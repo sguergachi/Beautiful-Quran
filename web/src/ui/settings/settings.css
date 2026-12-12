@@ -222,7 +222,7 @@
 
 .paper-choice-item--open > .paper-choice-chevron {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
   align-self: center;
   display: inline-flex;
   /* A 44px target around the 20px mark, without widening the column. */
@@ -232,6 +232,10 @@
   background: none;
   color: var(--accent);
   cursor: pointer;
+}
+
+.paper-choice-item--open:has(> .paper-choice-footer) > .paper-choice-chevron {
+  grid-row: 1 / span 2;
 }
 
 .paper-choice-item--open > .paper-choice-below {

@@ -14,6 +14,7 @@ import {
   chapterOffersDelete,
   chapterProgressFactLine,
   downloadPercent,
+  formatBytesAmount,
   formatUsage,
   keepsSharedBasmalahAfterDeleting,
   parseEveryayahUrl,
@@ -26,6 +27,12 @@ const ikhlas: Surah = { id: 112, nameArabic: '', nameTransliteration: 'Al-Ikhlas
 const MB = 1024 * 1024
 
 describe('recitation download model (Android RecitationDownloads parity)', () => {
+  it('turns a gigabyte and up into tenths', () => {
+    expect(formatBytesAmount(1023 * MB)).toBe('1023 MB')
+    expect(formatBytesAmount(1024 * MB)).toBe('1.0 GB')
+    expect(formatBytesAmount(1397 * MB)).toBe('1.3 GB')
+  })
+
   it('formats usage as stored then cached', () => {
     expect(formatUsage({ listenBytes: 0, keepBytes: 0 })).toBe('0 MB stored · 0 MB cached')
     expect(formatUsage({ listenBytes: 3 * MB, keepBytes: 10 * MB })).toBe('13 MB stored · 3 MB cached')

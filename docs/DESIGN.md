@@ -1167,8 +1167,8 @@ not the app's.
   all rows share one height (the star's 48 dp target overhangs the text block).
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
   (18 dp gold glyph), never at the right edge: the edge is the voice's
-  disclosure chevron. A third line in the names' column is the voice's
-  download line (see below). The player's picker shows no facts and stays one
+  disclosure chevron. While open, a third line in the names' column is
+  the voice's download line (see below). The player's picker shows no facts and stays one
   line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
@@ -1184,14 +1184,16 @@ not the app's.
   Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
   opens its chapters**; on this leaf only the nuqta chooses the voice (its
   target runs over the 16 dp gap to the name). The right edge holds only the
-  green 20 dp chevron, the same on every voice, centred on its three lines;
+  green 20 dp chevron, the same on every voice, centred on its lines;
   every line keeps 12 dp clear of it. Rejected on the way: a muted 12 sp line
   with a small chevron (tucked away); Download all under the star, after the
   chevron, or alone at the right edge (each read as the row's headline
   button, or a second choice of the voice); and a header over the open
-  chapters that repeated the voice's line, its own hairline and verbs. Open
-  or closed, the voice's line does not change: opening only reveals its
-  chapters. Under every voice and every chapter is its gauge, from the names'
+  chapters that repeated the voice's line, its own hairline and verbs. Closed, a voice is
+  only its name, its facts and its gauge — the list is for choosing, and a
+  download line under every voice crowded it (#952, a dozen green "Download
+  all 114 chapters" in a row); the line opens with the chapters, as their
+  header, and a closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
   column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
   (72 %) to the share kept — of every verse for a voice, of the chapter's
   verses for a chapter — so voices compare at a glance. Every fact line holds

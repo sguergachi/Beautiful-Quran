@@ -331,18 +331,12 @@ internal fun RecitersPage(
                             favorite = reciterId in favoriteReciterIds,
                             onToggleFavorite = { onToggleFavorite(reciter) },
                             detail = reciterAudioLine(reciter),
-                            // What of the voice is kept, then its verbs, the same
-                            // line whether its chapters are open or closed: the
-                            // voice is its chapters' header.
-                            footer = {
+                            // Closed, a voice is its name, its facts and its gauge:
+                            // what of it is kept, then its verbs, is a line that
+                            // opens with its chapters, as their header.
+                            footer = if (!expanded) null else ({
                                 val subject = "chapters of ${reciter.name}"
                                 when {
-                                    !catalogLoaded -> FactVerbsLine(
-                                        fact = "…",
-                                        verbs = emptyList(),
-                                        style = lineStyle,
-                                        factColor = QuranTheme.ink.body,
-                                    )
                                     pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
                                         fact = deletePrompt(reciterRow.bytes),
                                         verbs = listOf(
@@ -380,7 +374,7 @@ internal fun RecitersPage(
                                         factColor = QuranTheme.ink.body,
                                     )
                                 }
-                            },
+                            }),
                             // The right edge is the chevron's alone, on every voice.
                             trailing = { DisclosureChevron(expanded = expanded) },
                             onOpen = toggle,
