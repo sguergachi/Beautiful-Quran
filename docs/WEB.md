@@ -458,8 +458,8 @@ a Reciters row naming the chosen voice, then Playback and Customize. Favorites p
 from the selected voice and migrate existing installs to Android's original
 seven. The Reciters leaf shows the same 13 performances from the shared database,
 sorted by name, with style · bitrate · source subtitles and each voice's
-download line (what is kept, then its verbs: `7 of 114 · 85 MB · Download
-the rest · Delete`, or just `Download all 114 chapters`), a gauge under each
+download line (what is kept, then one verb: `7 of 114 · 85 MB · Download
+all`, or just `Download all 114 chapters`), a gauge under each
 voice and chapter, a green chevron alone at the right edge, and chapters
 beneath (the former Download manager, merged in #952). A tap on the name
 opens the chapters; only the nuqta chooses the voice. The line shows

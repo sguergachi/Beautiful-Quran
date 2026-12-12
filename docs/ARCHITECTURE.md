@@ -557,11 +557,12 @@ under it in the names' column, then its gauge (`chaptersProgressFraction`,
 the kept share of all verses). The line is a fact then its verbs
 (`FactVerbsLine`, the grammar of the storage line and each chapter too):
 `voiceLineFact` (live progress, else kept count and size, else nothing when
-the line is only Download all), then `allChaptersLabels` in order — Pause
+the line is only Download all), then the one verb of `allChaptersLabels` — Pause
 while any chapter fetches, else Resume (paused chapters only), else Download
-all (every chapter not yet whole, partials included), then Delete once
-anything is kept — each worded by `voiceVerbText` ("Download all 114
-chapters", "Download the rest"). Delete asks in place (`deletePrompt`). The
+all (every chapter not yet whole, partials included), else Delete once
+nothing is left to fetch — worded by `voiceVerbText` ("Download all 114
+chapters" while nothing is kept). A partly kept voice has no Delete of its
+own: each chapter lets its own go, and the page's Delete all clears all. Delete asks in place (`deletePrompt`). The
 line shows only while the voice is open (`footer` is null when closed): a
 closed voice is its name, its facts and its gauge, nothing to press. A tap
 on the voice opens them; only the nuqta selects it (`ReciterChoiceRow`'s

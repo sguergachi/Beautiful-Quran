@@ -1179,8 +1179,13 @@ not the app's.
   (Delete). The storage line (`17 MB stored · 0 MB cached · Delete all`,
   `bodyMedium` with lining figures) stands 16 dp under the leaf intro. A
   voice's line sits a rung above a fact (`labelMedium` 13 / 17, `body` ink):
-  `7 of 114 · 85 MB · Download the rest · Delete`, `Al-Baqarah · 38% ·
-  Pause`, or, with nothing kept, the verb alone: `Download all 114 chapters`.
+  `7 of 114 · 85 MB · Download all`, `Al-Baqarah · 38% · Pause`, or, with
+  nothing kept, the verb alone: `Download all 114 chapters`. **One verb per
+  voice**, the next step forward; Delete takes its place only once every
+  chapter is kept (`114 of 114 · 3.1 GB · Delete`). Rejected: `Download the
+  rest · Delete` after the facts — two verbs crowded a line the chapters
+  under it already answer (each chapter has its own Delete; the page has
+  Delete all).
   Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
   opens its chapters**; on this leaf only the nuqta chooses the voice (its
   target runs over the 16 dp gap to the name). The right edge holds only the

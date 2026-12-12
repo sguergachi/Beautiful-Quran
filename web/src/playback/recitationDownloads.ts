@@ -149,10 +149,9 @@ export function chapterProgressFraction(
 }
 
 /**
- * A voice's verbs, in the order they end its download line, the same open or
- * closed (Android `allChaptersLabels`). Live work first: Pause while any
- * chapter fetches, Resume while some are paused. Otherwise Download all
- * fetches every chapter not yet whole. Delete always comes last.
+ * A voice's one verb, ending its download line (Android `allChaptersLabels`):
+ * the next step forward — Pause, Resume, else Download all — and Delete only
+ * once nothing is left to fetch.
  */
 export function allChaptersLabels(o: {
   busy: boolean
@@ -161,15 +160,15 @@ export function allChaptersLabels(o: {
   hasBytes: boolean
 }): string[] {
   if (o.busy) return ['Pause']
-  if (o.paused) return o.hasBytes ? ['Resume', 'Delete'] : ['Resume']
-  if (o.hasDownloadable) return o.hasBytes ? ['Download all', 'Delete'] : ['Download all']
+  if (o.paused) return ['Resume']
+  if (o.hasDownloadable) return ['Download all']
   return o.hasBytes ? ['Delete'] : []
 }
 
 /** How a voice verb reads on its line (Android `voiceVerbText`). */
 export function voiceVerbText(label: string, nothingKept: boolean, total: number): string {
-  if (label !== 'Download all') return label
-  return nothingKept ? `Download all ${total} ${total === 1 ? 'chapter' : 'chapters'}` : 'Download the rest'
+  if (label !== 'Download all' || !nothingKept) return label
+  return `Download all ${total} ${total === 1 ? 'chapter' : 'chapters'}`
 }
 
 /**

@@ -355,8 +355,8 @@ class RecitationDownloadsTest {
             alafasy,
             listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 1, bytes = 1)),
         )
-        assertEquals("1 of 2 · 3 MB", voiceLineFact(some, liveLabel = "", labels = listOf("Download all", "Delete")))
-        assertEquals("Download the rest", voiceVerbText("Download all", nothingKept = false, total = 2))
+        assertEquals("1 of 2 · 3 MB", voiceLineFact(some, liveLabel = "", labels = listOf("Download all")))
+        assertEquals("Download all", voiceVerbText("Download all", nothingKept = false, total = 2))
         assertEquals("Pause", voiceVerbText("Pause", nothingKept = false, total = 2))
         assertEquals("Delete", voiceVerbText("Delete", nothingKept = false, total = 2))
         assertEquals(8f / 11f, chaptersProgressFraction(some)!!, 0.0001f)
@@ -509,7 +509,7 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = true, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
-            listOf("Resume", "Delete"),
+            listOf("Resume"),
             allChaptersLabels(busy = false, paused = true, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(
@@ -517,7 +517,7 @@ class RecitationDownloadsTest {
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = false),
         )
         assertEquals(
-            listOf("Download all", "Delete"),
+            listOf("Download all"),
             allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = true),
         )
         assertEquals(

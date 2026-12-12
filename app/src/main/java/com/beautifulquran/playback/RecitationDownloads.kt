@@ -345,12 +345,13 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
 }
 
 /**
- * A voice's verbs, in the order they end its download line ("7 of 114 ·
- * Download the rest · Delete"), the same whether its chapters are open or
- * closed. Live work first: Pause while any chapter fetches, Resume while some
- * are paused (only those: Resume never starts a chapter). Otherwise Download
- * all fetches every chapter not yet whole, partials included. Delete, which
- * lets the kept ones go, always comes last.
+ * A voice's one verb, ending its download line ("7 of 114 · 85 MB · Download
+ * all"): the next step forward, never two. Pause while any chapter fetches,
+ * Resume while some are paused (only those: Resume never starts a chapter),
+ * else Download all, which fetches every chapter not yet whole, partials
+ * included. Only once nothing is left to fetch does Delete take the place;
+ * before that each chapter lets its own go, and the page's Delete all clears
+ * every voice.
  */
 internal fun allChaptersLabels(
     busy: Boolean,
@@ -359,22 +360,22 @@ internal fun allChaptersLabels(
     hasBytes: Boolean,
 ): List<String> = when {
     busy -> listOf("Pause")
-    paused -> if (hasBytes) listOf("Resume", "Delete") else listOf("Resume")
-    hasDownloadable -> if (hasBytes) listOf("Download all", "Delete") else listOf("Download all")
+    paused -> listOf("Resume")
+    hasDownloadable -> listOf("Download all")
     hasBytes -> listOf("Delete")
     else -> emptyList()
 }
 
 /**
- * How a voice verb reads on its line. Download all names what it fetches:
- * every chapter while nothing is kept (the line is then the verb alone, see
- * [voiceLineFact]), "the rest" once some are.
+ * How a voice verb reads on its line. While nothing is kept the line is the
+ * verb alone (see [voiceLineFact]), so Download all names what it fetches.
  */
-internal fun voiceVerbText(label: String, nothingKept: Boolean, total: Int): String = when {
-    label != "Download all" -> label
-    nothingKept -> "Download all $total ${if (total == 1) "chapter" else "chapters"}"
-    else -> "Download the rest"
-}
+internal fun voiceVerbText(label: String, nothingKept: Boolean, total: Int): String =
+    if (label == "Download all" && nothingKept) {
+        "Download all $total ${if (total == 1) "chapter" else "chapters"}"
+    } else {
+        label
+    }
 
 /**
  * The fact a voice's line opens with: live work while it runs, else what is
