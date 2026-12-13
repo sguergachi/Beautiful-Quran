@@ -227,7 +227,7 @@ export function RecitersScreen({
       </button>
       <h1>Reciters</h1>
       <p className="settings-caption reciters-caption">
-        Choose a voice, and keep its chapters for listening offline.
+        Choose who recites. Downloaded chapters play offline.
       </p>
       {/* The page's storage, said as a voice's line is: the fact, then its verb. */}
       {!loaded ? (
