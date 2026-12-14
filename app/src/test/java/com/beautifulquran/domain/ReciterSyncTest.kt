@@ -21,8 +21,8 @@ class ReciterSyncTest {
     }
 
     @Test
-    fun `Ghamdi, Maher, Ajmi, Fares Abbad and Hudhaify highlights run 100 ms ahead`() {
-        for (reciterId in 21..25) assertEquals(100L, ReciterSync.highlightAdvanceMs(reciterId))
+    fun `Ghamdi, Maher, Ajmi, Fares Abbad, Hudhaify and Noreen Siddique highlights run 100 ms ahead`() {
+        for (reciterId in 21..26) assertEquals(100L, ReciterSync.highlightAdvanceMs(reciterId))
     }
 
     @Test
@@ -52,7 +52,7 @@ class ReciterSyncTest {
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 26)) {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 27)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

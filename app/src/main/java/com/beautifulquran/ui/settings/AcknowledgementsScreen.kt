@@ -59,8 +59,9 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Timings aligned for this app",
-        body = "Tawfeek As-Sawaigh, Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad " +
-            "and Ali Al-Hudhaify: aligned from their recordings against the canonical text, with open " +
+        body = "Tawfeek As-Sawaigh, Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad, " +
+            "Ali Al-Hudhaify and Noreen Muhammad Siddique: aligned from their recordings against the " +
+            "canonical text, with open " +
             "speech models: MMS (Meta, CC-BY-NC 4.0) and XLSR-53 Arabic (Apache 2.0).",
     ),
     Acknowledgement(
@@ -71,7 +72,9 @@ internal val ACKNOWLEDGEMENTS = listOf(
     Acknowledgement(
         title = "Recitation audio",
         body = "Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, " +
-            "Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify from quranicaudio.com. " +
+            "Ahmed Al-Ajmi, Fares Abbad, Ali Al-Hudhaify and Noreen Muhammad Siddique (Naqaa Studio) " +
+            "from quranicaudio.com. Noreen Muhammad Siddique recites the riwaya of ad-Duri ʿan Abi ʿAmr; " +
+            "the text shown is Hafs. " +
             "Free; all rights to the recitations belong to the respective reciters.",
     ),
     Acknowledgement(

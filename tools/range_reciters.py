@@ -47,6 +47,11 @@ RANGE_RECITERS = (
                  QURANICAUDIO.format(path="fares"), "quranicaudio.com"),
     RangeReciter(25, "Ali_Al-Hudhaify_192kbps", "Ali Al-Hudhaify", "hudhaify",
                  QURANICAUDIO.format(path="huthayfi"), "quranicaudio.com"),
+    # Naqaa Studio's 2020 murattal. Every complete recording of his (here, mp3quran) is riwayat
+    # ad-Duri 'an Abi 'Amr; it is aligned to the app's Hafs text, which has the same words in the
+    # same order, some said with other vowels or letters.
+    RangeReciter(26, "Noreen_Siddiq_128kbps", "Noreen Muhammad Siddique", "noreen",
+                 QURANICAUDIO.format(path="noreen_siddiq"), "quranicaudio.com"),
 )
 
 BY_KEY = {r.key: r for r in RANGE_RECITERS}

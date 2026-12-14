@@ -294,6 +294,15 @@ each clip on its own to its own verse (aligned as one recording, words crossed i
 neighbouring clips: EveryAyah's 2:258 file also holds all of 2:259), and
 `load_clip_alignment_timings` takes every word back to its own clip's clock.
 
+**Noreen Muhammad Siddique** (id 26) streams and is timed exactly as Ghamdi is, from
+Naqaa Studio's 2020 murattal on QuranicAudio (128 kbps, 44.1 kHz stereo). Every complete
+recording of his is in the riwaya of ad-Duri ʿan Abi ʿAmr, not Hafs. The words and their
+order are the same, so the aligner places Hafs words on his reading. Where the riwayas say
+a word with other vowels or letters (imala, an eased hamza), the letter models still place
+it: his share of weak words (3,953 of 80,033) is in the Hafs reciters' range, and all
+6,236 slices verify sample-exact. Verse slices are cut at the Hafs verses the words fall
+in, whatever verse count he pauses by. The credits say which riwaya he recites.
+
 The **canonical word segmentation** is the space-split of the Uthmani text.
 The other two sources are mapped onto it by position:
 

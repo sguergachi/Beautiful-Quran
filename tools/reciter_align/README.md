@@ -45,7 +45,10 @@ recording let words cross into neighbouring clips, which the player never
 plays together (EveryAyah's Maher 2:258 file also holds all of 2:259).
 
 `--pattern` names the per-surah file (default `{surah:03d}.mp3`). Re-running
-`align` skips surahs already in `WORKDIR`; `--force` redoes them.
+`align` skips surahs already in `WORKDIR`; `--force` redoes them. On a GPU shared with
+other work, `--swap-models` keeps the three models in RAM and moves each onto the GPU only
+while it computes (and the primary one window at a time), so ~2.5 GB of free VRAM is
+enough. Same models and precision; fp16 kernel choice can move a boundary by a 20 ms frame.
 `python3 tools/test_reciter_align.py` runs the offline tests (synthetic
 audio, no models).
 

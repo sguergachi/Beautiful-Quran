@@ -119,7 +119,7 @@ QCF_V2_FIRST_CODEPOINT = 0xFC41
 # id, everyayah slug (audio dir + timing file key), display name, style
 YASSER_RECITER_ID = 9
 YASSER_SLUG = "Yasser_Ad-Dussary_128kbps"
-# Range-sourced reciters (tools/range_reciters.py: Tawfeek As-Sawaigh and four more) are
+# Range-sourced reciters (tools/range_reciters.py: Tawfeek As-Sawaigh and five more) are
 # not on EveryAyah in usable quality. The app streams each verse as a byte range of a public
 # whole-surah MP3 (tools/build_verse_index.py), and their word times come from our own
 # alignment of those recordings (tools/reciter_align).

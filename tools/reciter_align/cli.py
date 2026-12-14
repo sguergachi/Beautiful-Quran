@@ -28,9 +28,10 @@ def cmd_align(args):
     from .backends import BACKENDS
     from .pipeline import align_surah
 
-    primary = BACKENDS[args.model]()
-    check = BACKENDS[args.check]() if args.check else None
-    third = BACKENDS[args.third]() if args.third and check else None
+    swap = {"swap": args.swap_models}
+    primary = BACKENDS[args.model](**swap)
+    check = BACKENDS[args.check](**swap) if args.check else None
+    third = BACKENDS[args.third](**swap) if args.third and check else None
     for surah in parse_surahs(args.surahs):
         if artifact.surah_path(args.work, surah).exists() and not args.force:
             print(f"surah {surah}: done", flush=True)
@@ -123,6 +124,8 @@ def main(argv=None):
     a.add_argument("--force", action="store_true")
     a.add_argument("--clips", action="store_true",
                    help="--audio holds recordings made by `join`: align each verse clip alone")
+    a.add_argument("--swap-models", action="store_true",
+                   help="keep models in RAM, each on the GPU only while it runs (same models, less VRAM)")
     a.set_defaults(func=cmd_align)
     k = sub.choices["pack"]
     k.add_argument("--reciter", required=True, help="catalogue slug, e.g. Tawfeek_As-Sawaigh_128kbps")
