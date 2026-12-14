@@ -5865,6 +5865,12 @@ button.ayah-mark {
   margin-bottom: 36px;
 }
 
+/* The Reciters leaf's storage line stands where an opening sentence would,
+   2px under the title, in the narrow shell too. */
+.app-shell:not([data-spread='true']) .settings .reciters h1 {
+  margin-bottom: 2px;
+}
+
 .app-shell:not([data-spread='true']) .settings-section h2 {
   margin-bottom: 4px;
 }

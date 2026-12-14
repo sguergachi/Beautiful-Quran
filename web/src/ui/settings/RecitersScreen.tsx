@@ -226,9 +226,6 @@ export function RecitersScreen({
         <BackChevron />
       </button>
       <h1>Reciters</h1>
-      <p className="settings-caption reciters-caption">
-        Choose who recites. Downloaded chapters play offline.
-      </p>
       {/* The page's storage, said as a voice's line is: the fact, then its verb. */}
       {!loaded ? (
         <FactVerbsLine className="download-fact-row--lead" fact="Downloads" verbs={[SETTLING]} />

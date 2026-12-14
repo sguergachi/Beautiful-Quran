@@ -229,7 +229,8 @@ internal fun RecitersPage(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(2.dp))
-                    LeafIntro("Choose who recites. Starred reciters appear in the player, and downloaded chapters play offline.")
+                    // Only what the page does not already say: what a star does.
+                    LeafIntro("Starred reciters show in the player.")
                     // The storage line is a fact about the page, not more of its
                     // opening sentence: it stands a line's air below it.
                     Spacer(Modifier.height(16.dp))
