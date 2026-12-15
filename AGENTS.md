@@ -196,6 +196,10 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
   2h is treated as abandoned. It refuses to boot when host RAM is short — this
   box also runs gradle daemons and browsers, and a swapping emulator is what
   produced the old "2-3 fps" reports; if it complains, `scripts/emu.sh down` stops idle slots.
+  Avoid `adb kill-server`: every running emulator drops out of `adb devices` until it
+  re-registers, for every agent at once. A lease then waits for its slot rather than
+  booting a second emulator onto the same port (that made a 3 GB "ghost" with no adb
+  port that ran for two days); `status`/`doctor` flag such ghosts and `down` stops them.
   Notes: a lease reinstalls the app on a wiped slot, so never rely on leftover state;
   the 260MB APK needs the 3GB guest (2GB crashed surfaceflinger); a fresh
   install janks until AOT-compiled, which `run` does for you.
