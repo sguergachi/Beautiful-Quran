@@ -1,0 +1,20 @@
+{
+  "id": "audio-vetted-rewind-run-minshawi-5-2",
+  "label": "Minshawi 5:2 unspoken إِنَّ ٱللَّهَ run inside the held ٱللَّهَ before the real 49–50",
+  "refs": ["GitHub #976", "tools/timing_evidence/rewind-run-review.json"],
+  "pipeline": "timing_correction",
+  "correction_op": "discard_unspoken_rewind_onset",
+  "source_window": [[48, 73320, 73440], [49, 73440, 73748], [50, 73748, 74340], [49, 74360, 76530]],
+  "requires_audio_verdict": true,
+  "notes": "The authenticated source labels إِنَّ ٱللَّهَ (49, 50) for 308 and 592 ms inside the held ٱللَّهَ (48), then rewinds to the real 49–50. Both models prefer one copy; each pair's weaker copy is below 0.5 on both. Word 48 keeps the dropped interval; the real 49–52 and the genuine 13–14 repeat earlier in the ayah are unchanged. The Lab patch also moved words 47, 49, 50 and 51; those boundary edits are not adopted here. No manual listening is claimed.",
+  "input_segments": [
+    [46, 69080, 71230], [47, 71250, 73320], [48, 73320, 73440],
+    [49, 73440, 73748], [50, 73748, 74340], [49, 74360, 76530],
+    [50, 76530, 77690], [51, 77690, 78770], [52, 78770, 80185]
+  ],
+  "expected_segments": [
+    [46, 69080, 71230], [47, 71250, 73320], [48, 73320, 74340],
+    [49, 74360, 76530], [50, 76530, 77690], [51, 77690, 78770],
+    [52, 78770, 80185]
+  ]
+}

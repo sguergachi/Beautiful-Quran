@@ -2372,24 +2372,33 @@ def discard_unspoken_rewind_onset(segs, source_window, requires_audio_verdict=Fa
     Substantial pre-rewind labels may be spoken words. Only a reviewed source
     window can authorize removal; ordinary cleaning keeps its short-word floor.
     The previous word retains the interval and the later real occurrence stays.
+
+    The window is the previous word, one or more false labels, and the
+    returning word. Several labels can run ahead together: Minshawi 5:2 has
+    إِنَّ ٱللَّهَ labelled inside the held ٱللَّهَ before the reciter says them
+    (#976). Each must be the next new word and be recited after the rewind.
     """
     if not requires_audio_verdict:
         raise ValueError("discard_unspoken_rewind_onset requires an audio verdict")
-    if len(source_window) != 3:
-        raise ValueError("discard_unspoken_rewind_onset needs a three-segment source window")
-    matches = [i for i in range(1, len(segs) - 1) if segs[i - 1:i + 2] == source_window]
+    if len(source_window) < 3:
+        raise ValueError("discard_unspoken_rewind_onset needs a source window of at least three segments")
+    size = len(source_window)
+    matches = [i for i in range(1, len(segs) - size + 2) if segs[i - 1:i - 1 + size] == source_window]
     if len(matches) != 1:
         raise ValueError("discard_unspoken_rewind_onset source window changed or is ambiguous")
     i = matches[0]
-    position = segs[i][0]
-    if (position != segs[i - 1][0] + 1 or
-            position <= max(seg[0] for seg in segs[:i]) or
-            segs[i + 1][0] >= position or
-            not any(seg[0] == position for seg in segs[i + 2:])):
+    last = i + size - 3  # the final false label; segs[last + 1] is the rewind
+    for k in range(i, last + 1):
+        position = segs[k][0]
+        if (position != segs[k - 1][0] + 1 or
+                position <= max(seg[0] for seg in segs[:k]) or
+                not any(seg[0] == position for seg in segs[last + 1:])):
+            raise ValueError("discard_unspoken_rewind_onset needs a new word before a rewind, recited later")
+    if segs[last + 1][0] >= segs[last][0]:
         raise ValueError("discard_unspoken_rewind_onset needs a new word before a rewind, recited later")
     out = [list(seg) for seg in segs]
-    out[i - 1][2] = max(out[i - 1][2], out[i][2])
-    del out[i]
+    out[i - 1][2] = max(out[i - 1][2], *(out[k][2] for k in range(i, last + 1)))
+    del out[i:last + 1]
     return out
 
 
@@ -3533,6 +3542,7 @@ def authenticated_evidence_problem(change):
         if has_removed_occurrence:
             from word_split_evidence import ownership_problem
             from orphan_reassignment_evidence import orphan_reassignment_problem
+            from rewind_run_evidence import rewind_run_problem
 
             for model in models:
                 confidence = model.get("removedOccurrenceMaxLabelProbability")
@@ -3542,11 +3552,12 @@ def authenticated_evidence_problem(change):
                     continue
                 # A label ordinal can disappear while its confident phonetic
                 # frames remain in the candidate's held word/adjacent speech.
-                # Exact held-word merges and disconnected interior orphans
-                # have separate frame proofs; neither can discard confident
-                # speech that is absent from the adjacent retained owners.
+                # Exact held-word merges, disconnected interior orphans and
+                # runs dropped before a rewind have separate frame proofs; none
+                # can discard confident speech the candidate does not retain.
                 if (ownership_problem(before["segments"], after["segments"], model) is not None and
-                        orphan_reassignment_problem(before["segments"], after["segments"], model) is not None):
+                        orphan_reassignment_problem(before["segments"], after["segments"], model) is not None and
+                        rewind_run_problem(before["segments"], after["segments"], model) is not None):
                     return "a removed occurrence is heard or lacks baseline confidence on either model"
     elif (all(old[1] == new[1] for old, new in zip(before["segments"], after["segments"])) or
           any(not finite(model.get(field)) or model[field] < 0
@@ -3576,9 +3587,20 @@ def apply_authenticated_verdicts(timing_rows, onsets, baseline_path):
     baseline = read_timing_rows(baseline_path)
     slug_by_id = {rid: slug for rid, slug, _, _ in RECITERS}
     id_by_slug = {slug: rid for rid, slug in slug_by_id.items()}
+    # Independent voices added after the baseline have nothing here to compare with.
+    # They are never runtime-published (runtime_pack exports only the QF voices);
+    # the release database's own delta gate reviews them. Every voice the baseline
+    # holds, independent or QF, still needs a verdict for any change.
+    baseline_voices = {slug for slug, _, _ in baseline}
+    unbaselined, unbaselined_onsets = [], {}
     candidate = {}
     for rid, surah, ayah, value in timing_rows:
         row = json.loads(value) if isinstance(value, str) else value
+        if rid not in QDC_REPEAT_RECITERS and slug_by_id[rid] not in baseline_voices:
+            unbaselined.append((rid, surah, ayah, json.dumps(row, separators=(",", ":"))))
+            if onsets.get((rid, surah, ayah)):
+                unbaselined_onsets[(rid, surah, ayah)] = onsets[(rid, surah, ayah)]
+            continue
         key = (slug_by_id[rid], surah, ayah)
         if key in candidate:
             raise SystemExit(f"duplicate authenticated timing row: {key}")
@@ -3624,7 +3646,10 @@ def apply_authenticated_verdicts(timing_rows, onsets, baseline_path):
         if payload["audioOnsetMs"]:
             accepted_onsets[(rid, surah, ayah)] = payload["audioOnsetMs"]
     print(f"[authenticated verdicts] {len(changes) - held} accepted, {held} held at the exact baseline")
-    return sorted(rows), accepted_onsets
+    if unbaselined:
+        print(f"[authenticated verdicts] {len(unbaselined)} row(s) of independent voices "
+              "absent from the baseline left to the release delta gate")
+    return sorted(rows + unbaselined), {**accepted_onsets, **unbaselined_onsets}
 
 
 def main(argv=None):

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "reciter": "Minshawy_Murattal_128kbps",
+  "edits": [
+    {
+      "reciterId": 4,
+      "surahId": 2,
+      "ayah": 14,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[5, 4560, 6580], [6, 6580, 8510], [5, 8530, 12000]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    },
+    {
+      "reciterId": 4,
+      "surahId": 5,
+      "ayah": 2,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[48, 73320, 73440], [49, 73440, 73748], [50, 73748, 74340], [49, 74360, 76530]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    },
+    {
+      "reciterId": 4,
+      "surahId": 10,
+      "ayah": 22,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[17, 20420, 20840], [18, 20840, 21320], [16, 21340, 24690]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    },
+    {
+      "reciterId": 4,
+      "surahId": 12,
+      "ayah": 31,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[8, 11050, 12150], [9, 12150, 12990], [6, 13010, 15270]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    },
+    {
+      "reciterId": 4,
+      "surahId": 18,
+      "ayah": 49,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[9, 9800, 11500], [10, 11500, 12360], [8, 12380, 14560]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    },
+    {
+      "reciterId": 4,
+      "surahId": 73,
+      "ayah": 20,
+      "op": "discard_unspoken_rewind_onset",
+      "phase": "after_repairs",
+      "sourceWindow": [[74, 90970, 91120], [75, 91120, 91530], [76, 91530, 92040], [75, 92060, 93910]],
+      "requiresAudioVerdict": true,
+      "generator": "tools/audit_rewind_runs.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/rewind-run-review.json"]
+    }
+  ]
+}

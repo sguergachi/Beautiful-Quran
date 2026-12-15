@@ -22,7 +22,7 @@
   },
   "summary": {
     "accepted_timestamp": 5,
-    "accepted_topology": 70,
+    "accepted_topology": 76,
     "held_added": 1,
     "held_timestamp": 162,
     "held_topology": 155
@@ -36524,6 +36524,850 @@
                 }
               ]
             }
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:2:14": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "e13b543a841f10a6df2e9adf2ca473af54e7a5504779d1ca2500156ccc01089e",
+      "candidatePayloadHash": "18ce8c2c24609dd4e25ac2e3a9e491b5b88ba15fe60897397a557c50f4a85b80",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "07318766da93b8e9fe20dd1eec073cbfcff365fddd3e1d8d0e81b9d99c6473d0",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 26514,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.5068647276680425,
+            "candidateScore": -0.5036116690005896,
+            "removedOccurrenceMaxLabelProbability": 0.2344001705298595
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.0677071107108638,
+            "candidateScore": -0.05684838061062795,
+            "removedOccurrenceMaxLabelProbability": 0.3272066246485338
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:5:2": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "75872fe3a6bb2f7195f536a0760d4822c09a00be66ad8cdb5f694346dd44725b",
+      "candidatePayloadHash": "5b5356e92e6c4b26b359784a2483783f9e87118d7ff1d023835a4804454bf7eb",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "6f6fb5ef2965717dcbeb24e2bbf86d808d934b205987f1047cfdabbf77c4b567",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 81398,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "rewindRun": {
+              "transcriptPolicy": "canonical",
+              "groups": [
+                {
+                  "window": [
+                    [
+                      48,
+                      73320,
+                      73440
+                    ],
+                    [
+                      49,
+                      73440,
+                      73748
+                    ],
+                    [
+                      50,
+                      73748,
+                      74340
+                    ],
+                    [
+                      49,
+                      74360,
+                      76530
+                    ]
+                  ],
+                  "copies": [
+                    [
+                      {
+                        "occurrence": 51,
+                        "position": 49,
+                        "storedStartMs": 73440,
+                        "storedEndMs": 73748,
+                        "forcedStartMs": 75496,
+                        "forcedEndMs": 76436,
+                        "startResidualMs": 2056,
+                        "meanLabelProbability": 0.49977388112392873,
+                        "labelFrames": [
+                          [
+                            3774,
+                            12,
+                            6.4795940488693304e-06
+                          ],
+                          [
+                            3820,
+                            38,
+                            0.9995412826538086
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 53,
+                        "position": 49,
+                        "storedStartMs": 74360,
+                        "storedEndMs": 76530,
+                        "forcedStartMs": 77217,
+                        "forcedEndMs": 77497,
+                        "startResidualMs": 2857,
+                        "meanLabelProbability": 0.015501068730259249,
+                        "labelFrames": [
+                          [
+                            3860,
+                            12,
+                            0.03099983185529709
+                          ],
+                          [
+                            3873,
+                            38,
+                            2.3056052214087686e-06
+                          ]
+                        ]
+                      }
+                    ],
+                    [
+                      {
+                        "occurrence": 52,
+                        "position": 50,
+                        "storedStartMs": 73748,
+                        "storedEndMs": 74340,
+                        "forcedStartMs": 76617,
+                        "forcedEndMs": 77097,
+                        "startResidualMs": 2869,
+                        "meanLabelProbability": 0.6745523309416512,
+                        "labelFrames": [
+                          [
+                            3830,
+                            12,
+                            0.49918586015701294
+                          ],
+                          [
+                            3831,
+                            12,
+                            0.95090252161026
+                          ],
+                          [
+                            3835,
+                            36,
+                            0.9253818988800049
+                          ],
+                          [
+                            3851,
+                            36,
+                            0.9972891807556152
+                          ],
+                          [
+                            3853,
+                            39,
+                            2.1933053631073562e-06
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 54,
+                        "position": 50,
+                        "storedStartMs": 76530,
+                        "storedEndMs": 77690,
+                        "forcedStartMs": 77557,
+                        "forcedEndMs": 77697,
+                        "startResidualMs": 1027,
+                        "meanLabelProbability": 8.107309554361564e-06,
+                        "labelFrames": [
+                          [
+                            3877,
+                            12,
+                            7.659733455511741e-06
+                          ],
+                          [
+                            3880,
+                            36,
+                            9.079167284653522e-07
+                          ],
+                          [
+                            3882,
+                            36,
+                            2.289824806211982e-05
+                          ],
+                          [
+                            3883,
+                            39,
+                            9.633399713493418e-07
+                          ]
+                        ]
+                      }
+                    ]
+                  ],
+                  "weakerCopyMaxLabelProbability": 0.015501068730259249,
+                  "droppedIntervalMs": [
+                    73440,
+                    74340
+                  ],
+                  "candidateWords": [
+                    {
+                      "position": 48,
+                      "storedStartMs": 73320,
+                      "storedEndMs": 74340,
+                      "forcedStartMs": 73536
+                    },
+                    {
+                      "position": 49,
+                      "storedStartMs": 74360,
+                      "storedEndMs": 76530,
+                      "forcedStartMs": 75496
+                    },
+                    {
+                      "position": 50,
+                      "storedStartMs": 76530,
+                      "storedEndMs": 77690,
+                      "forcedStartMs": 76617
+                    },
+                    {
+                      "position": 51,
+                      "storedStartMs": 77690,
+                      "storedEndMs": 78770,
+                      "forcedStartMs": 77797
+                    }
+                  ]
+                }
+              ]
+            },
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.3982057494067185,
+            "candidateScore": -0.38109505560334234,
+            "removedOccurrenceMaxLabelProbability": 0.6745523309416512
+          },
+          {
+            "rewindRun": {
+              "transcriptPolicy": "canonical",
+              "groups": [
+                {
+                  "window": [
+                    [
+                      48,
+                      73320,
+                      73440
+                    ],
+                    [
+                      49,
+                      73440,
+                      73748
+                    ],
+                    [
+                      50,
+                      73748,
+                      74340
+                    ],
+                    [
+                      49,
+                      74360,
+                      76530
+                    ]
+                  ],
+                  "copies": [
+                    [
+                      {
+                        "occurrence": 51,
+                        "position": 49,
+                        "storedStartMs": 73440,
+                        "storedEndMs": 73748,
+                        "forcedStartMs": 75556,
+                        "forcedEndMs": 76396,
+                        "startResidualMs": 2116,
+                        "meanLabelProbability": 0.931721031665802,
+                        "labelFrames": [
+                          [
+                            3777,
+                            5,
+                            0.9472942352294922
+                          ],
+                          [
+                            3818,
+                            7,
+                            0.9161478281021118
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 53,
+                        "position": 49,
+                        "storedStartMs": 74360,
+                        "storedEndMs": 76530,
+                        "forcedStartMs": 77517,
+                        "forcedEndMs": 77557,
+                        "startResidualMs": 3157,
+                        "meanLabelProbability": 0.0001569211744936183,
+                        "labelFrames": [
+                          [
+                            3875,
+                            5,
+                            0.00015863566659390926
+                          ],
+                          [
+                            3876,
+                            7,
+                            0.00015520668239332736
+                          ]
+                        ]
+                      }
+                    ],
+                    [
+                      {
+                        "occurrence": 52,
+                        "position": 50,
+                        "storedStartMs": 73748,
+                        "storedEndMs": 74340,
+                        "forcedStartMs": 76557,
+                        "forcedEndMs": 77457,
+                        "startResidualMs": 2809,
+                        "meanLabelProbability": 0.8002987537119124,
+                        "labelFrames": [
+                          [
+                            3827,
+                            4,
+                            0.8499947786331177
+                          ],
+                          [
+                            3828,
+                            4,
+                            0.9875426292419434
+                          ],
+                          [
+                            3829,
+                            4,
+                            0.6570817828178406
+                          ],
+                          [
+                            3835,
+                            15,
+                            0.9809554219245911
+                          ],
+                          [
+                            3850,
+                            15,
+                            0.9776179194450378
+                          ],
+                          [
+                            3868,
+                            18,
+                            0.567276120185852
+                          ],
+                          [
+                            3869,
+                            18,
+                            0.4684319794178009
+                          ],
+                          [
+                            3870,
+                            18,
+                            0.7686755061149597
+                          ],
+                          [
+                            3871,
+                            18,
+                            0.9451126456260681
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 54,
+                        "position": 50,
+                        "storedStartMs": 76530,
+                        "storedEndMs": 77690,
+                        "forcedStartMs": 77617,
+                        "forcedEndMs": 77757,
+                        "startResidualMs": 1087,
+                        "meanLabelProbability": 0.2359606971563153,
+                        "labelFrames": [
+                          [
+                            3880,
+                            4,
+                            0.9419016242027283
+                          ],
+                          [
+                            3883,
+                            15,
+                            0.0006022945744916797
+                          ],
+                          [
+                            3885,
+                            15,
+                            0.0013110459549352527
+                          ],
+                          [
+                            3886,
+                            18,
+                            2.782389310596045e-05
+                          ]
+                        ]
+                      }
+                    ]
+                  ],
+                  "weakerCopyMaxLabelProbability": 0.2359606971563153,
+                  "droppedIntervalMs": [
+                    73440,
+                    74340
+                  ],
+                  "candidateWords": [
+                    {
+                      "position": 48,
+                      "storedStartMs": 73320,
+                      "storedEndMs": 74340,
+                      "forcedStartMs": 73436
+                    },
+                    {
+                      "position": 49,
+                      "storedStartMs": 74360,
+                      "storedEndMs": 76530,
+                      "forcedStartMs": 75556
+                    },
+                    {
+                      "position": 50,
+                      "storedStartMs": 76530,
+                      "storedEndMs": 77690,
+                      "forcedStartMs": 76557
+                    },
+                    {
+                      "position": 51,
+                      "storedStartMs": 77690,
+                      "storedEndMs": 78770,
+                      "forcedStartMs": 77777
+                    }
+                  ]
+                }
+              ]
+            },
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.0556022698418108,
+            "candidateScore": -0.04598397146896696,
+            "removedOccurrenceMaxLabelProbability": 0.931721031665802
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:10:22": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "f92cb8cf7db6f9a43400c698436bebf04550f5e5b59523835fd8ed38769972b1",
+      "candidatePayloadHash": "541ee48fb79645c2c3461f127469a45cddd44e41ac0e3bdb483415b852d83f0a",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "94d640e5e24d694c633f569826b82af436800a6637c4f58a1e104bc37b33da3b",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 68728,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.38313366287107103,
+            "candidateScore": -0.35174326069557627,
+            "removedOccurrenceMaxLabelProbability": 0.33233681866833636
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.05211781511761951,
+            "candidateScore": -0.037125470890848965,
+            "removedOccurrenceMaxLabelProbability": 0.000306928522149974
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:12:31": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "edc21b2b178e2f20bee1b2da7d1e5e7b3c600b015d288a8e8d33b7cc9dc55357",
+      "candidatePayloadHash": "c1bd89d778f3a19ac4010a35a43e7b5e63fcf262286b0f7b84172640641bd8b0",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "8425501490b89b531ffa3438920d3e0eabfb5f6f2de80e68d1e253d4fb1b2d29",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 61048,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.5255242543951713,
+            "candidateScore": -0.5061488320286902,
+            "removedOccurrenceMaxLabelProbability": 0.23159012624405478
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.05392906518938657,
+            "candidateScore": -0.04157818035560698,
+            "removedOccurrenceMaxLabelProbability": 0.09200764237903059
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:18:49": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "df5a71da6d2780d4e70b3880eb9b295eacfd29221db21628015c023487155f96",
+      "candidatePayloadHash": "73bb3397a0383970e85696acce096a04c73f297e7cd7812b3fe82629591c1a58",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "04f731d2fa9d2ec1f10e44f3f3beab3240815de088fbc7e619e4cb466a38f1ca",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 38478,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.5938390611796347,
+            "candidateScore": -0.5655110677083334,
+            "removedOccurrenceMaxLabelProbability": 2.3569696594449852e-07
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.042257958628892034,
+            "candidateScore": -0.027357596379050473,
+            "removedOccurrenceMaxLabelProbability": 0.0001210547501007871
+          }
+        ]
+      }
+    },
+    "Minshawy_Murattal_128kbps:73:20": {
+      "verdict": "accept",
+      "kinds": [
+        "topology"
+      ],
+      "baselinePayloadHash": "49fac15266a2549a4e8bc1dc60e8ebec8742e6550de20fb047ba8a7116ee1281",
+      "candidatePayloadHash": "1514a1eed45a3d4a087e9e3c52f0e6ddb3d2c570ac16f37fb88f557736faf89d",
+      "reason": "Both models prefer dropping labels qdc ran ahead of the reciter before a rewind.",
+      "evidence": {
+        "kind": "dual_model_topology",
+        "audioSha256": "76190b77bfdb9002b3999ac7fac5dee4c1d5de34055d01a2e178de0230157d51",
+        "artifact": "tools/timing_evidence/rewind-run-review.json",
+        "summary": "Both sequences were forced against identical neural emissions per model; the preceding word keeps the dropped interval and every other boundary stays.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "ffmpeg_decoded_bounds_and_preceding_owner_extension",
+          "decodedDurationMs": 97646,
+          "durationToleranceMs": 50,
+          "boundsWithinTolerance": true,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": [],
+          "scope": "Only the dropped labels disappear; the preceding word's end is extended over them and no other start or end moves."
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "modelRevision": "af46c2d8531b8dcbb5e23b952f739b372c2e5d2d",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.4720419477801106,
+            "candidateScore": -0.45571893163022326,
+            "removedOccurrenceMaxLabelProbability": 0.058470536654567695
+          },
+          {
+            "rewindRun": {
+              "transcriptPolicy": "canonical",
+              "groups": [
+                {
+                  "window": [
+                    [
+                      74,
+                      90970,
+                      91120
+                    ],
+                    [
+                      75,
+                      91120,
+                      91530
+                    ],
+                    [
+                      76,
+                      91530,
+                      92040
+                    ],
+                    [
+                      75,
+                      92060,
+                      93910
+                    ]
+                  ],
+                  "copies": [
+                    [
+                      {
+                        "occurrence": 75,
+                        "position": 75,
+                        "storedStartMs": 91120,
+                        "storedEndMs": 91530,
+                        "forcedStartMs": 92905,
+                        "forcedEndMs": 93786,
+                        "startResidualMs": 1785,
+                        "meanLabelProbability": 0.8215678334236145,
+                        "labelFrames": [
+                          [
+                            4645,
+                            5,
+                            0.7379587888717651
+                          ],
+                          [
+                            4688,
+                            7,
+                            0.9051768779754639
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 77,
+                        "position": 75,
+                        "storedStartMs": 92060,
+                        "storedEndMs": 93910,
+                        "forcedStartMs": 94786,
+                        "forcedEndMs": 94826,
+                        "startResidualMs": 2726,
+                        "meanLabelProbability": 0.00011921751502086408,
+                        "labelFrames": [
+                          [
+                            4739,
+                            5,
+                            0.00012138151214458048
+                          ],
+                          [
+                            4740,
+                            7,
+                            0.00011705351789714769
+                          ]
+                        ]
+                      }
+                    ],
+                    [
+                      {
+                        "occurrence": 76,
+                        "position": 76,
+                        "storedStartMs": 91530,
+                        "storedEndMs": 92040,
+                        "forcedStartMs": 93966,
+                        "forcedEndMs": 94786,
+                        "startResidualMs": 2436,
+                        "meanLabelProbability": 0.9455901483694712,
+                        "labelFrames": [
+                          [
+                            4698,
+                            4,
+                            0.9814587235450745
+                          ],
+                          [
+                            4699,
+                            4,
+                            0.9133919477462769
+                          ],
+                          [
+                            4703,
+                            15,
+                            0.9819706678390503
+                          ],
+                          [
+                            4704,
+                            15,
+                            0.850681722164154
+                          ],
+                          [
+                            4716,
+                            15,
+                            0.9729387760162354
+                          ],
+                          [
+                            4738,
+                            18,
+                            0.9730990529060364
+                          ]
+                        ]
+                      },
+                      {
+                        "occurrence": 78,
+                        "position": 76,
+                        "storedStartMs": 93910,
+                        "storedEndMs": 94990,
+                        "forcedStartMs": 94866,
+                        "forcedEndMs": 95046,
+                        "startResidualMs": 956,
+                        "meanLabelProbability": 0.017296985071880044,
+                        "labelFrames": [
+                          [
+                            4743,
+                            4,
+                            0.06707511097192764
+                          ],
+                          [
+                            4748,
+                            15,
+                            0.0013150593731552362
+                          ],
+                          [
+                            4750,
+                            15,
+                            0.000582551525440067
+                          ],
+                          [
+                            4751,
+                            18,
+                            0.00021521841699723154
+                          ]
+                        ]
+                      }
+                    ]
+                  ],
+                  "weakerCopyMaxLabelProbability": 0.017296985071880044,
+                  "droppedIntervalMs": [
+                    91120,
+                    92040
+                  ],
+                  "candidateWords": [
+                    {
+                      "position": 74,
+                      "storedStartMs": 90970,
+                      "storedEndMs": 92040,
+                      "forcedStartMs": 91165
+                    },
+                    {
+                      "position": 75,
+                      "storedStartMs": 92060,
+                      "storedEndMs": 93910,
+                      "forcedStartMs": 92905
+                    },
+                    {
+                      "position": 76,
+                      "storedStartMs": 93910,
+                      "storedEndMs": 94990,
+                      "forcedStartMs": 93966
+                    },
+                    {
+                      "position": 77,
+                      "storedStartMs": 94990,
+                      "storedEndMs": 96050,
+                      "forcedStartMs": 95046
+                    }
+                  ]
+                }
+              ]
+            },
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "modelRevision": "49402e9577b1158620820667c218cd494cc44486",
+            "metric": "viterbiLogProbabilityPerFrame",
+            "transcriptPolicy": "canonical",
+            "baselineScore": -0.07524355802805587,
+            "candidateScore": -0.06639251021369956,
+            "removedOccurrenceMaxLabelProbability": 0.9455901483694712
           }
         ]
       }

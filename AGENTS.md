@@ -334,6 +334,7 @@ close a `Timings patch — …` GitHub issue, **do this checklist in order**:
    |---|---|---|
 | Forward spike, stray, split sliver, non-contiguous / **gap phantom** (`…11,8,9,13…` missing 12 or `…1,3,3…` missing 2) | `clean_qdc_artifacts` in `tools/build_db.py` | `tools/timing_patch_cases/<id>.json` + `python3 tools/test_build_db.py` |
 | Sub-word next-word label on the instant of a rewind (`…6,[7 60 ms],6,7…`) | rewind onset in `clean_qdc_artifacts` | `rewind-onset-*` case |
+| Substantial label(s) before a rewind that the reciter never says (`…48,49,50,49,50…`: qdc ran ahead inside a held word) | `tools/audit_rewind_runs.py` dual-model scan → generated `discard_unspoken_rewind_onset` windows + QF weaker-copy verdicts | `audio-vetted-rewind-run-*` case + `tools/test_rewind_runs.py` |
 | Topology cannot distinguish a false loop from a real repeat | narrow typed operation in `tools/timing_corrections/` | `pipeline: "timing_correction"` case |
 | Word said twice, qdc hands the second utterance to the next word (next word starts a whole utterance early) | regenerate with `tools/find_flattened_resays.py` (dual-model repeat test → generated `restore_flattened_resay`) | `pipeline: "timing_correction"` case + `tools/test_find_flattened_resays.py` |
    | Repair flattens a multi-word re-say that cleaned qdc still has | `apply_timing_repairs` span-protect (`erases_span_repeat`) | `pipeline: "erases_span_repeat"` case |
