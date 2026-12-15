@@ -5,6 +5,7 @@ import com.beautifulquran.DevProfiling
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.BookmarkedAyah
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.audioSourceHost
 import com.beautifulquran.data.model.RootOccurrence
 import com.beautifulquran.data.model.RootLemmaSummary
 import com.beautifulquran.data.model.RootSummary
@@ -226,13 +227,15 @@ class QuranRepository(
         recitersCache ?: queryList(
             """
             SELECT id, slug, name, style, has_timings,
-                   EXISTS (SELECT 1 FROM audio_clips WHERE reciter_id = reciters.id)
+                   (SELECT source_url FROM audio_clips WHERE reciter_id = reciters.id LIMIT 1)
             FROM reciters ORDER BY id
             """.trimIndent(),
         ) { c ->
+            val clipSource = if (c.isNull(5)) null else c.getString(5)
             Reciter(
                 c.getInt(0), c.getString(1), c.getString(2), c.getString(3),
-                c.getInt(4) == 1, rangeSourced = c.getInt(5) == 1,
+                c.getInt(4) == 1, rangeSourced = clipSource != null,
+                sourceHost = clipSource?.let(::audioSourceHost) ?: "everyayah.com",
             )
         }.also { recitersCache = it }
     }

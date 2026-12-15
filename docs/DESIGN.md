@@ -901,8 +901,9 @@ line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
 The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
-as main Settings' nuqta rows and its "Show all N reciters" link (which turns to
-the Reciters leaf). While open, the name reads **Close** and the arrow turns to
+as nuqta rows and a "Show all N reciters" link (which turns to the Reciters
+leaf). This is the only place favourites are listed; Settings itself has a
+single Reciters row. While open, the name reads **Close** and the arrow turns to
 point down. Name and Close cross through a feathered window, drawn
 entirely in the draw phase on one 340 ms clock shared with the arrow's turn:
 the button keeps the wider label's width, so nothing re-measures or re-centres
@@ -1151,33 +1152,68 @@ not the app's.
   all-serif scale (tried and declined in #773). Everything that is read —
   scripture, translation, names, facts, captions — stays serif. Do not "fix"
   the sans slots back to the serif.
-  Settings rows and the Download manager share one scale: **17 / 26**
+  Settings rows and the Reciters leaf share one scale: **17 / 26**
   bodyLarge in **Medium** for names (#897 — regular read too light as a list title), **12 / 16** labelSmall for facts and every verb
   (Download, Resume, Pause, Delete, Keep). Reciter verbs sit 16 dp
   after the facts. Chapter verbs trail in a reserved slot; Pause flips
   in place to Resume (right edge), Delete to its left. Fetch verbs are green;
   settle and delete are quiet ink. Never size a destructive verb up
   to the name.
-  Section labels (Settings, Customize, Download manager) are tracked caps in
+  Section labels (Settings, Customize) are tracked caps in
   `labelMedium` (13 / 17 — one step above the 12 / 16 facts they head),
   SemiBold, on the `secondary` ink rung, so they scan at a glance (#897); they
   stay below row names and never reach scripture weight. Every label sits 10 dp
   above its first row (`Section`: 32 dp above, 10 dp below). Facts under a row
-  name — Reciters, Customize, Download manager, Acknowledgements — are one rung
+  name — Reciters, Customize, Acknowledgements — are one rung
   (`muted`), and the footer version is a fact too (`labelSmall`). A leaf's
   opening sentence under its title (`LeafIntro`) is read, so it takes
   `bodyMedium` 15 / 22 in `muted`, never a 12 sp caption, and sits 2 dp under
   the title (the title's 34 sp leading already carries the air). On the Reciters
-  leaf every voice names its style (Murattal, Mujawwad, Muallim) on a second
-  line, 12 / 16 `muted`, so all rows share one height (58 dp; the star's 48 dp
-  target overhangs the text block). Never inline after the name. Settings'
-  favourites show no style and stay one line (42 dp).
+  leaf every voice names its facts on a second line — style, audio quality,
+  source (`Murattal · 128 kbps · everyayah.com`, #952) — 12 / 16 `muted`, so
+  all rows share one height (the star's 48 dp target overhangs the text block).
+  On the Reciters leaf the favourite star is a mark set 6 dp after the name
+  (18 dp gold glyph), never at the right edge: the edge is the voice's
+  disclosure chevron. While open, a third line in the names' column is
+  the voice's download line (see below). The player's picker shows no facts and stays one
+  line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
-  citations (`bodyMedium` 15 / 22 `muted`). Download manager: reciter names are
-  row names too; its storage line sits under the title like a leaf intro
-  (`bodyMedium` with lining figures); every fact line holds its verb's 44 dp
-  target without adding height, so name and fact sit tight and every reciter
-  block is the same height, verb or not.
+  citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
+  the separate Download manager until #952) use **one grammar three times** —
+  the page's storage, each voice, each chapter: a title, then **a sentence of
+  facts that ends in its verbs**, each after a ` · ` in the fact's own size,
+  then a **gauge**. Green fetches (Download, Pause, Resume, Keep); ink lets go
+  (Delete). The storage line (`17 MB stored · 0 MB cached · Delete all`,
+  `bodyMedium` with lining figures) stands 16 dp under the leaf intro. A
+  voice's line sits a rung above a fact (`labelMedium` 13 / 17, `body` ink):
+  `7 of 114 · 85 MB · Download all`, `Al-Baqarah · 38% · Pause`, or, with
+  nothing kept, the verb alone: `Download all 114 chapters`. **One verb per
+  voice**, the next step forward; Delete takes its place only once every
+  chapter is kept (`114 of 114 · 3.1 GB · Delete`). Rejected: `Download the
+  rest · Delete` after the facts — two verbs crowded a line the chapters
+  under it already answer (each chapter has its own Delete; the page has
+  Delete all).
+  Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
+  opens its chapters**; on this leaf only the nuqta chooses the voice (its
+  target runs over the 16 dp gap to the name). The right edge holds only the
+  green 20 dp chevron, the same on every voice, centred on its lines;
+  every line keeps 12 dp clear of it. Rejected on the way: a muted 12 sp line
+  with a small chevron (tucked away); Download all under the star, after the
+  chevron, or alone at the right edge (each read as the row's headline
+  button, or a second choice of the voice); and a header over the open
+  chapters that repeated the voice's line, its own hairline and verbs. Closed, a voice is
+  only its name, its facts and its gauge — the list is for choosing, and a
+  download line under every voice crowded it (#952, a dozen green "Download
+  all 114 chapters" in a row); the line opens with the chapters, as their
+  header, and a closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
+  column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
+  (72 %) to the share kept — of every verse for a voice, of the chapter's
+  verses for a chapter — so voices compare at a glance. Every fact line holds
+  a 44 dp target without adding height, so every voice block is the same
+  height. Chapters hang from the names' column under their voice, one rung
+  down (`bodyMedium` 15 / 22 `body`, not the 17 / 26 Medium of a voice), so
+  they never read as more voices; their verbs end their fact line
+  (`58/286 verses · Resume · Delete`), never a right-edge column.
 - **Product stage** (`Alpha`): the same letterspaced labelSmall whisper as a
   settings section label, sitting next to the product name on the home
   masthead and the settings colophon. Never a chip, pill, or badge with a
@@ -2071,21 +2107,23 @@ Chapters ribbon is navigation only and never retracts when tapped.
 
 ## Reading modes
 
-Settings, **Reciters**, **Customize**, and **Download manager** are consecutive
+Settings, **Reciters**, and **Customize** are consecutive
 leaves in the physical paper stack. Their rows turn to the requested detail leaf, and
 the back chevron or a rightward swipe returns to main Settings while leaving
-that detail underneath for a forward swipe to reopen. Main Settings
-shows only favorite voices, unselected ones on the `secondary` ink rung (live
-choices, never a disabled-looking fade), then a "Show all N reciters" link in
-Home search's "Show N more" voice (sans labelLarge) in quiet `muted` ink —
-green text would compete with the selected voice's nuqta — started in the
-names' column and followed directly by the page rows' chevron (not at the right
-edge, where it floated away from the words), that opens the Reciters leaf. The Reciters leaf always
-keeps the complete catalog accessible and uses a qalam nuqta for the selected
-voice plus quiet gold stars for favorites. The original seven voices begin as
-favorites when this preference does not exist, preserving the old main leaf;
-an explicitly empty favorite set stays empty. Main Settings does not repeat
-section labels above Customize and Download manager. Text size,
+that detail underneath for a forward swipe to reopen. Main Settings lists no
+voices: its first row is **Reciters**, noting the chosen voice, ahead of
+Playback, Customize and Acknowledgements (#952). The rows sit at the **foot**
+of the sheet, under the thumb, with the colophon after them; the title keeps
+the top and the air between gives way first (never under 36 dp), so a longer
+page (Developer) simply scrolls. The Reciters leaf keeps the
+complete catalog, uses a qalam nuqta for the selected voice (unselected ones on
+the `secondary` ink rung — live choices, never a disabled-looking fade) plus
+quiet gold stars for favorites, and is also where recitation is downloaded and
+deleted: voices and their downloads are one list, so there is no separate
+Download manager. Favorites are the voices the player's picker offers. The
+original seven voices begin as favorites when this preference does not exist;
+an explicitly empty favorite set stays empty. Main Settings uses no section
+labels. Text size,
 transliteration, and ayah translation live in Customize with theme, view,
 layout, numeral scripts, verse annotations, the ayah-selector side, and
 word-by-word English under Arabic.

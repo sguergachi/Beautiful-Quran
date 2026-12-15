@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,9 +44,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,9 +76,6 @@ import com.beautifulquran.data.RuntimeMushafCache
 import com.beautifulquran.data.RuntimeTimingCache
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
-import com.beautifulquran.playback.RecitationCache
-import com.beautifulquran.playback.RecitationUsage
-import com.beautifulquran.playback.formatUsage
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.AlphaTag
 import com.beautifulquran.ui.theme.BrushCheckParams
@@ -113,7 +109,7 @@ private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f
 
-internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, DOWNLOADS, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
+internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
 
 /** Session-only brush lab state shared by Settings and its Customize leaf. */
 internal class SettingsInkPreviewState(initialStyle: BrushCircleStyle) {
@@ -160,25 +156,15 @@ internal fun SettingsScreen(
     onOpenReciters: () -> Unit = {},
     onOpenPlayback: () -> Unit = {},
     onOpenCustomize: () -> Unit = {},
-    onOpenDownloads: () -> Unit = {},
     onOpenAcknowledgements: () -> Unit = {},
     onOpenStyleKit: () -> Unit = {},
     onOpenTimingsLab: () -> Unit = {},
     onOpenTarjiLab: () -> Unit = {},
     onLogExport: () -> Unit = {},
     onShareLogExport: () -> Unit = {},
-    downloadsRefreshKey: Int = 0,
 ) {
     val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
     val reciters by viewModel.reciters.collectAsStateWithLifecycle()
-    val favoriteReciters = reciters.filter { it.id in settings.favoriteReciterIds }
-    val context = LocalContext.current
-    var usage by remember { mutableStateOf<RecitationUsage?>(null) }
-    LaunchedEffect(downloadsRefreshKey) {
-        usage = withContext(Dispatchers.IO) {
-            RecitationCache.usage(context)
-        }
-    }
 
     var developerTapCount by remember { mutableStateOf(0) }
     val checkParams = inkPreview.checkParams
@@ -235,20 +221,27 @@ internal fun SettingsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxHeight()
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(WindowInsets.systemBars),
+        ) {
+        val viewportHeight = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .verticalFadingEdges(
                     color = MaterialTheme.colorScheme.background,
                     top = 20.dp,
                     bottom = 40.dp,
                 )
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 28.dp)
+                // At least a screen tall, so the rows can sit at its foot.
+                .heightIn(min = viewportHeight),
         ) {
             // Match the top dissolve so the chevron/title sit clear at rest.
             Spacer(Modifier.height(20.dp))
@@ -260,26 +253,20 @@ internal fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            Spacer(Modifier.height(36.dp))
+            // The rows sit at the foot of the sheet, under the thumb; the title
+            // keeps the top. The air between gives way first (never under the
+            // old 36 dp), so a long page (Developer) simply scrolls.
+            Spacer(Modifier.weight(1f).heightIn(min = 36.dp))
 
-            SectionLabel("Reciter")
-            Spacer(Modifier.height(10.dp))
-            favoriteReciters.forEach { reciter ->
-                ReciterChoiceRow(
-                    reciter = reciter,
-                    selected = reciter.id == settings.reciterId,
-                    onSelect = { viewModel.selectReciter(reciter) },
-                )
-            }
-            if (favoriteReciters.isEmpty()) {
-                Caption("No favorites yet — keep them from the full list.")
-            }
-            ShowAllRecitersLink(total = reciters.size, onClick = onOpenReciters)
+            // Voices — choosing, starring, downloading — live on their own
+            // leaf (#952); Settings names the chosen one and turns to it.
+            NavigateRow(
+                label = "Reciters",
+                note = reciters.firstOrNull { it.id == settings.reciterId }?.name ?: "…",
+                onClick = { onOpenReciters() },
+            )
 
-            // The reciter section stands apart from the page rows by the same
-            // visible air as the colophon below Acknowledgements (76 dp ink to
-            // ink on screen), so the sheet has one large break, used twice.
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(20.dp))
             NavigateRow(
                 label = "Playback",
                 note = playbackSummary(
@@ -296,12 +283,6 @@ internal fun SettingsScreen(
                 onClick = { onOpenCustomize() },
             )
 
-            Spacer(Modifier.height(20.dp))
-            NavigateRow(
-                label = "Download manager",
-                note = usage?.let(::formatUsage) ?: "…",
-                onClick = { onOpenDownloads() },
-            )
 
             Spacer(Modifier.height(20.dp))
             NavigateRow(
@@ -343,6 +324,7 @@ internal fun SettingsScreen(
             )
 
             Spacer(Modifier.height(48.dp))
+        }
         }
     }
     }

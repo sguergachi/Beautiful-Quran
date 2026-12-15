@@ -128,7 +128,6 @@ import com.beautifulquran.ui.rootviewer.RootViewerViewModel
 import com.beautifulquran.ui.rootviewer.WordHoldChooser
 import com.beautifulquran.ui.settings.AcknowledgementsPage
 import com.beautifulquran.ui.settings.CustomizeScreen
-import com.beautifulquran.ui.settings.DownloadManagerPage
 import com.beautifulquran.ui.settings.StyleKitScreen
 import com.beautifulquran.ui.settings.PlaybackPage
 import com.beautifulquran.ui.settings.RecitersPage
@@ -641,7 +640,6 @@ private fun PaperStackApp(
             restore = SettingsDetail::valueOf,
         ),
     ) { mutableStateOf<SettingsDetail?>(null) }
-    var downloadsRefreshKey by remember { mutableIntStateOf(0) }
     /**
      * Remount key for the reader. Bumped on home/bookmarks/concordance/voice
      * opens so scroll state resets; **not** bumped on next-chapter advance so
@@ -723,6 +721,11 @@ private fun PaperStackApp(
     }
     val scope = rememberCoroutineScope()
     val settingsLayer = if (selectedSurahId == 0) AYAH_LAYER else SETTINGS_LAYER
+    // A settings leaf stays composed under Settings once opened; work that
+    // only it shows (the Reciters page's storage scan) runs while it shows.
+    val settingsDetailShowing by remember(settingsLayer) {
+        derivedStateOf { stackPosition.value > settingsLayer + 0.01f }
+    }
     // The stack's top sheet, read live: a detail page (Customize, Downloads)
     // raises the ceiling the moment it is asked for — a captured value would
     // still hold the old bound when settleTo runs, clamping the turn to
@@ -816,12 +819,6 @@ private fun PaperStackApp(
         val boundedLayer = layer.coerceIn(minimumLayer, maxStackLayer())
         DevProfiling.mark("stackSettleStart ${stackPosition.value} to $boundedLayer")
         val distance = abs(boundedLayer - stackPosition.value)
-        if (settingsDetail == SettingsDetail.DOWNLOADS &&
-            boundedLayer == settingsLayer &&
-            stackPosition.value > settingsLayer + 0.01f
-        ) {
-            downloadsRefreshKey++
-        }
         settledLayer = boundedLayer
         try {
             stackPosition.animateTo(
@@ -1256,7 +1253,6 @@ private fun PaperStackApp(
                 SettingsScreen(
                     viewModel = settingsViewModel,
                     inkPreview = settingsInkPreview,
-                    downloadsRefreshKey = downloadsRefreshKey,
                     onBack = {
                         animateTo(if (selectedSurahId == 0) COVER_LAYER else AYAH_LAYER)
                     },
@@ -1270,10 +1266,6 @@ private fun PaperStackApp(
                     },
                     onOpenCustomize = {
                         settingsDetail = SettingsDetail.CUSTOMIZE
-                        animateTo(settingsLayer + 1)
-                    },
-                    onOpenDownloads = {
-                        settingsDetail = SettingsDetail.DOWNLOADS
                         animateTo(settingsLayer + 1)
                     },
                     onOpenAcknowledgements = {
@@ -1310,6 +1302,7 @@ private fun PaperStackApp(
                         )
                         SettingsDetail.RECITERS -> RecitersSheet(
                             viewModel = settingsViewModel,
+                            showing = settingsDetailShowing,
                             onBack = { animateTo(settingsLayer) },
                         )
                         SettingsDetail.CUSTOMIZE -> CustomizeSheet(
@@ -1318,10 +1311,6 @@ private fun PaperStackApp(
                             // Back keeps the page where it is: the leaf you turned
                             // back from stays under your thumb, so swiping forward
                             // from Settings re-opens exactly that sheet.
-                            onBack = { animateTo(settingsLayer) },
-                        )
-                        SettingsDetail.DOWNLOADS -> DownloadsSheet(
-                            viewModel = settingsViewModel,
                             onBack = { animateTo(settingsLayer) },
                         )
                         SettingsDetail.ACKNOWLEDGEMENTS -> AcknowledgementsSheet(
@@ -1625,7 +1614,7 @@ private fun PaperStackApp(
 
         SideEffect {
             pinnedPlayback.onSelectReciter = settingsViewModel::selectReciter
-            // The same Reciters leaf main Settings' "Show all" turns to.
+            // The same Reciters leaf main Settings' Reciters row turns to.
             pinnedPlayback.onViewAllReciters = {
                 settingsDetail = SettingsDetail.RECITERS
                 animateTo(settingsLayer + 1)
@@ -1818,16 +1807,20 @@ private fun PlaybackSheet(
 @Composable
 private fun RecitersSheet(
     viewModel: com.beautifulquran.ui.settings.SettingsViewModel,
+    showing: Boolean,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
     val reciters by viewModel.reciters.collectAsStateWithLifecycle()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
     RecitersPage(
         reciters = reciters,
+        surahs = surahs,
         selectedReciterId = settings.reciterId,
         favoriteReciterIds = settings.favoriteReciterIds,
         onSelect = viewModel::selectReciter,
         onToggleFavorite = viewModel::toggleFavorite,
+        showing = showing,
         onBack = onBack,
     )
 }
@@ -1851,20 +1844,6 @@ private fun CustomizeSheet(
             onUpdate = { transform -> viewModel.settings.update(transform) },
         )
     }
-}
-
-@Composable
-private fun DownloadsSheet(
-    viewModel: com.beautifulquran.ui.settings.SettingsViewModel,
-    onBack: () -> Unit,
-) {
-    val reciters by viewModel.reciters.collectAsStateWithLifecycle()
-    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
-    DownloadManagerPage(
-        reciters = reciters,
-        surahs = surahs,
-        onBack = onBack,
-    )
 }
 
 @Composable

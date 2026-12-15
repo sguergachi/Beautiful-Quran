@@ -58,6 +58,13 @@ class RecitationCacheTest {
     }
 
     @Test
+    fun formatBytesAmountTurnsToTenthsOfAGigabyte() {
+        assertEquals("1023 MB", formatBytesAmount(1023L * 1024 * 1024))
+        assertEquals("1.0 GB", formatBytesAmount(1024L * 1024 * 1024))
+        assertEquals("1.3 GB", formatBytesAmount(1397L * 1024 * 1024))
+    }
+
+    @Test
     fun cachedBytesPreferKeepSoListenCopyIsNotDoubleCounted() {
         assertEquals(4L, cachedBytesForKey(listenBytes = 4L, keepBytes = 0L))
         assertEquals(4L, cachedBytesForKey(listenBytes = 4L, keepBytes = 4L))

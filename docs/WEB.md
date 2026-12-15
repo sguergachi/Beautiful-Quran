@@ -454,12 +454,21 @@ sets the same sizes on the same widths. Masthead 34/40, chapter rows
 48 px icon targets around 24 px glyphs, transport 48 / 56 / 48 with a 34 px
 play glyph, chapter opening as `سُورَةُ name` (32 px) · transliteration ·
 meaning · `Chapter N · Place · N ayahs`. Settings keeps Android's order:
-the favorite reciters, a "Show all N reciters" link, then Customize. Favorites persist separately
+a Reciters row naming the chosen voice, then Playback and Customize. Favorites persist separately
 from the selected voice and migrate existing installs to Android's original
 seven. The Reciters leaf shows the same 13 performances from the shared database,
-sorted by name, with Mujawwad / Muallim subtitles and independent star targets.
-Choosing a voice switches its exact audio and timing corpus; starring only
-changes which voices appear on Settings. Empty favorites have an inline prompt.
+sorted by name, with style · bitrate · source subtitles and each voice's
+download line (what is kept, then one verb: `7 of 114 · 85 MB · Download
+all`, or just `Download all 114 chapters`), a gauge under each
+voice and chapter, a green chevron alone at the right edge, and chapters
+beneath (the former Download manager, merged in #952). A tap on the name
+opens the chapters; only the nuqta chooses the voice. The line shows
+only while the voice is open (closed, a voice is its name, its facts and its
+gauge); there is no header over the chapters, and each chapter's
+verbs end its own fact line. Choosing a voice switches its exact audio and timing corpus. Web shows
+**no favourite stars**: on Android they fill the player's quick picker, which
+the web player does not have, so a star would do nothing. The stored favourite
+set still persists (choosing a voice still stars it) so a future picker can use it.
 Text size and the bilingual scrolling toggles live in Customize.
 The preview applies the same font scale and text toggles; Mushaf shows printed
 paper with its folio and no Scroll rail, gloss or size scaling. Preview paper
@@ -836,8 +845,8 @@ Below that size nothing changes. Rationale in
    drag uses tick-spaced wheel scrub so the visible label is the commit target);
    return-to-ayah roundel (gilt corolla, qalam arrow painted toward the
    active verse); bookmark ribbon.
-3. **Settings** — Android paper-settings parity: favorite reciters as nuqta choices,
-   a separate starred voice catalog;
+3. **Settings** — Android paper-settings parity: a Reciters row to the voice
+   catalog with its downloads (#952);
    Customize sub-page (view, verse and page numbers, theme, ayah-selector
    side, word-by-word gloss, pinned faded-leaf preview with a full-bleed paper
    dissolve under the leaf and the collapsed ayah rail on the chosen edge);

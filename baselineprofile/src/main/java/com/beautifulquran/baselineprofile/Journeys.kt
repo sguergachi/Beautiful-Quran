@@ -63,7 +63,9 @@ private const val SettleIntervalMs = 300L
 private fun sectionLabel(name: String): BySelector =
     By.text(Pattern.compile(Pattern.quote(name), Pattern.CASE_INSENSITIVE))
 
-private val SettingsGate = sectionLabel("Reciter")
+// Settings' own title: every leaf it opens (Reciters, Customize, …) is titled
+// by the row that opened it, so the row names cannot tell Settings apart.
+private val SettingsGate = By.text("Settings")
 private val CustomizeGate = sectionLabel("Layout")
 
 internal fun requireOfflineRecitationFixture() {
@@ -71,7 +73,7 @@ internal fun requireOfflineRecitationFixture() {
     check(value.equals("true", ignoreCase = true) || value == "1") {
         "Recitation needs a pre-cached Alafasy fixture and network off. " +
             "Prepare Al-Fatihah and 2:282 by playing them once while online " +
-            "(do not Download all), then pass " +
+            "(do not download them), then pass " +
             "-Pandroid.testInstrumentationRunnerArguments.$OfflineFixtureArg=true. " +
             "See docs/PROFILING.md."
     }
@@ -131,13 +133,13 @@ internal fun UiDevice.openSettings() {
 }
 
 /**
- * Settings → Mishary Rashid Alafasy, Customize → [layout] + Arabic, back via the
- * Reciter section (Customize's own title is also "Customize", so Reciter is the
- * Settings gate). Each choice is confirmed by its selected state, not assumed.
+ * Settings → Reciters → Mishary Rashid Alafasy, Customize → [layout] + Arabic,
+ * back to Settings between them. Each choice is confirmed by its selected
+ * state, not assumed.
  */
 internal fun UiDevice.chooseReaderSettings(layout: String) {
     openSettings()
-    chooseAndConfirm(waitForChoice(AlafasyName), AlafasyName)
+    chooseReciter(AlafasyName)
     waitForSettled(By.text("Customize"), "Customize row").click()
     waitForSettled(CustomizeGate, "Customize")
     chooseAndConfirm(waitForChoice(layout), "Layout $layout")
@@ -149,6 +151,30 @@ internal fun UiDevice.chooseReaderSettings(layout: String) {
     }
     pressBack()
     waitForChapters()
+}
+
+/**
+ * Chooses [name] on the Reciters leaf (#952: Settings lists no voices). On the
+ * leaf a tap on the name opens its chapters; only the nuqta, "Choose <name>",
+ * chooses. The list is lazy and runs past the fold, so scroll until the nuqta
+ * is composed.
+ */
+private fun UiDevice.chooseReciter(name: String) {
+    waitForSettled(By.text("Reciters"), "Reciters row").click()
+    val nuqta = By.desc("Choose $name")
+    val page = waitFor(By.scrollable(true).hasDescendant(By.descStartsWith("Choose ")), "Reciters list")
+    repeat(12) {
+        val found = findObject(nuqta)
+        if (found != null && found.visibleBounds.height() > 0) {
+            found.waitForStable(SettleTimeoutMs, SettleIntervalMs, requireStableScreenshot = false)
+            chooseAndConfirm(found, name)
+            pressBack()
+            waitForSettings()
+            return
+        }
+        page.scroll(Direction.DOWN, 0.5f)
+    }
+    error("Reciter $name not found on the Reciters leaf")
 }
 
 /**

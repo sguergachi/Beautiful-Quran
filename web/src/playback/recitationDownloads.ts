@@ -8,7 +8,7 @@
  *    by playback, and read first by the prefetcher.
  *
  * The pure helpers at the top mirror Android's labels and verbs one to one so
- * the Download manager reads the same on both. The store below them owns one
+ * the Reciters page reads the same on both. The store below them owns one
  * sequential download queue (one chapter at a time, a few ayahs in parallel)
  * with per-chapter pause / resume.
  */
@@ -59,7 +59,10 @@ const MB = 1024 * 1024
 export function formatBytesAmount(bytes: number): string {
   if (bytes <= 0) return '0 MB'
   if (bytes < MB) return '< 1 MB'
-  return `${Math.floor(bytes / MB)} MB`
+  if (bytes < 1024 * MB) return `${Math.floor(bytes / MB)} MB`
+  // A gigabyte and up in tenths: 1.4 GB, not 1397 MB.
+  const tenths = Math.floor((bytes * 10) / (1024 * MB))
+  return `${Math.floor(tenths / 10)}.${tenths % 10} GB`
 }
 
 /** Android `formatUsage`: everything held, then the evictable share of it. */
@@ -125,8 +128,9 @@ export function chapterOffersDelete(
   return !downloading && !waiting && (paused || (!chapterComplete(row) && !chapterEmpty(row)))
 }
 
-export function chapterTrailingLabels(action: string, alsoDelete: boolean): string[] {
-  return alsoDelete ? ['Delete', action] : [action]
+/** A chapter's verbs, ending its fact line (Android `chapterLineLabels`). */
+export function chapterLineLabels(action: string, alsoDelete: boolean): string[] {
+  return alsoDelete ? [action, 'Delete'] : [action]
 }
 
 export function actionIsFetch(action: string): boolean {
@@ -144,22 +148,50 @@ export function chapterProgressFraction(
   return null
 }
 
-export function reciterHeaderAction(o: {
-  expanded: boolean
+/**
+ * A voice's one verb, ending its download line (Android `allChaptersLabels`):
+ * the next step forward — Pause, Resume, else Download all — and Delete only
+ * once nothing is left to fetch.
+ */
+export function allChaptersLabels(o: {
   busy: boolean
   paused: boolean
   hasDownloadable: boolean
   hasBytes: boolean
-  confirming: boolean
-  hasResumable: boolean
-}): string | null {
-  if (o.confirming) return null
-  if (o.busy && !o.expanded) return 'Pause'
-  if (o.paused && !o.expanded) return 'Resume'
-  if (!o.expanded && o.hasResumable) return 'Resume'
-  if (!o.expanded && o.hasBytes) return 'Delete'
-  if (o.expanded && o.hasDownloadable) return 'Download all'
-  return null
+}): string[] {
+  if (o.busy) return ['Pause']
+  if (o.paused) return ['Resume']
+  if (o.hasDownloadable) return ['Download all']
+  return o.hasBytes ? ['Delete'] : []
+}
+
+/** How a voice verb reads on its line (Android `voiceVerbText`). */
+export function voiceVerbText(label: string, nothingKept: boolean, total: number): string {
+  if (label !== 'Download all' || !nothingKept) return label
+  return `Download all ${total} ${total === 1 ? 'chapter' : 'chapters'}`
+}
+
+/**
+ * The fact a voice's line opens with (Android `voiceLineFact`): live work,
+ * else what is kept; null while nothing is and Download all follows.
+ */
+export function voiceLineFact(row: ReciterDownloads, liveLabel: string, labels: string[]): string | null {
+  if (liveLabel) return liveLabel
+  if (reciterBytes(row) <= 0 && labels[0] === 'Download all') return null
+  return reciterDownloadLabel(row)
+}
+
+/** The in-place question before a voice or chapter is let go. */
+export function deletePrompt(bytes: number): string {
+  return bytes > 0 ? `Delete ${formatBytesAmount(bytes)}?` : 'Delete?'
+}
+
+/** Kept share of a voice's verses, for the gauge under its line. */
+export function chaptersProgressFraction(row: ReciterDownloads): number | null {
+  const verses = row.chapters.reduce((sum, ch) => sum + ch.surah.ayahCount, 0)
+  const cached = row.chapters.reduce((sum, ch) => sum + ch.cached, 0)
+  if (verses <= 0 || cached <= 0) return null
+  return Math.min(cached, verses) / verses
 }
 
 export function reciterDownloadLabel(row: ReciterDownloads): string {
