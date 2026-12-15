@@ -3910,8 +3910,8 @@ button.ayah-mark {
 }
 
 /* Every voice on the full list carries its facts on a second line, so all
-   rows share one height; Settings' favourites show none (Android
-   ReciterChoiceRow detail). */
+   rows share one height (Android ReciterChoiceRow detail); the player's
+   picker shows none. */
 .reciter-choices .paper-choice-label {
   min-width: 0;
   overflow: hidden;

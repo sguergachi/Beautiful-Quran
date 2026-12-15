@@ -8,7 +8,7 @@
  *    by playback, and read first by the prefetcher.
  *
  * The pure helpers at the top mirror Android's labels and verbs one to one so
- * the Download manager reads the same on both. The store below them owns one
+ * the Reciters page reads the same on both. The store below them owns one
  * sequential download queue (one chapter at a time, a few ayahs in parallel)
  * with per-chapter pause / resume.
  */

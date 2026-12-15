@@ -20,7 +20,7 @@ export const AUDIO_CACHE = 'beautiful-quran-audio-v1'
 
 /**
  * Downloads (Android RecitationCache "keep"): chapters the reader chose to keep
- * from the Download manager. Never evicted by playback; read before
+ * from the Reciters page. Never evicted by playback; read before
  * [AUDIO_CACHE]. The service worker keeps every `beautiful-quran-audio-*` cache.
  */
 export const AUDIO_KEEP_CACHE = 'beautiful-quran-audio-keep-v1'

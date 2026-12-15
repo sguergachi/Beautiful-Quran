@@ -48,7 +48,8 @@ internal fun ReciterChoiceRow(
     favorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
     /** The full list sets every voice's facts on a second line (style, audio
-     * quality, source) so all rows share one height; favourites stay one line. */
+     * quality, source) so all rows share one height; the player's picker
+     * stays one line. */
     detail: String? = null,
     /** Set under the facts in the names' column, running to the right edge:
      * the Reciters page's download line for this voice. */
@@ -186,7 +187,7 @@ internal fun ReciterChoiceRow(
         // An own-target nuqta carries the gap to the name in its padding.
         val gap = if (onOpen == null) 16.dp.roundToPx() else 0
         val nuqta = measurables.first { it.layoutId == NuqtaSlot }.measure(loose)
-        val star = measurables.firstOrNull { it.layoutId == StarSlot }?.measure(loose)
+        val starMeasurable = measurables.firstOrNull { it.layoutId == StarSlot }
         val trailingPlaceable = measurables.firstOrNull { it.layoutId == TrailingSlot }?.measure(loose)
         val textX = nuqta.width + gap
         val fullWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
@@ -194,9 +195,18 @@ internal fun ReciterChoiceRow(
         val trailingReserve = trailingPlaceable?.let { it.width + 12.dp.roundToPx() } ?: 0
         val textWidth = (fullWidth - trailingReserve).coerceAtLeast(0)
         // The star follows the name; the name gives up the glyph's room.
-        val starReserve = if (star != null) (StarGapDp + StarGlyphDp).dp.roundToPx() else 0
+        val starReserve = if (starMeasurable != null) (StarGapDp + StarGlyphDp).dp.roundToPx() else 0
         val name = measurables.first { it.layoutId == NameSlot }
             .measure(Constraints(maxWidth = (textWidth - starReserve).coerceAtLeast(0)))
+        // Its 48 dp target runs on past the glyph, but never into the
+        // trailing column: a long name's star must not take the chevron's taps.
+        val star = starMeasurable?.measure(
+            if (trailingPlaceable == null) {
+                loose
+            } else {
+                loose.copy(maxWidth = (textWidth - name.width).coerceAtLeast(starReserve))
+            },
+        )
         val style = measurables.firstOrNull { it.layoutId == StyleSlot }
             ?.measure(Constraints(maxWidth = textWidth))
         // The row is its text block; the star's 48 dp target may overhang it

@@ -133,6 +133,9 @@ internal fun RecitersPage(
     onSelect: (Reciter) -> Unit,
     onToggleFavorite: (Reciter) -> Unit,
     onBack: () -> Unit,
+    // False while the page sits composed under Settings, unseen: its storage
+    // scan then stops, so a visit does not poll for the rest of the session.
+    showing: Boolean = true,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -180,8 +183,9 @@ internal fun RecitersPage(
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(reciters, surahs, lifecycle) {
-        catalogLoaded = false
+    LaunchedEffect(reciters, surahs) { catalogLoaded = false }
+    LaunchedEffect(reciters, surahs, lifecycle, showing) {
+        if (!showing) return@LaunchedEffect
         while (isActive) {
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) refresh()
             delay(2_000)

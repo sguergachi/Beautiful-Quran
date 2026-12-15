@@ -16,7 +16,8 @@
 }
 
 /*
- * Settings leaves added for Android parity (Download manager, Component kit)
+ * Settings leaves added for Android parity (Reciters, which holds the former
+ * Download manager since #952; Component kit)
  * and the Settings-row corrections. Every rule is scoped under the Settings
  * sheet: this file is emitted before styles.css (App imports it first), so
  * the extra specificity is what lets it win over the shared base rules.

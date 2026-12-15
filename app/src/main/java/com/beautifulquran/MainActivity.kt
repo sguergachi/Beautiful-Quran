@@ -714,6 +714,11 @@ private fun PaperStackApp(
     }
     val scope = rememberCoroutineScope()
     val settingsLayer = if (selectedSurahId == 0) AYAH_LAYER else SETTINGS_LAYER
+    // A settings leaf stays composed under Settings once opened; work that
+    // only it shows (the Reciters page's storage scan) runs while it shows.
+    val settingsDetailShowing by remember(settingsLayer) {
+        derivedStateOf { stackPosition.value > settingsLayer + 0.01f }
+    }
     // The stack's top sheet, read live: a detail page (Customize, Downloads)
     // raises the ceiling the moment it is asked for — a captured value would
     // still hold the old bound when settleTo runs, clamping the turn to
@@ -1290,6 +1295,7 @@ private fun PaperStackApp(
                         )
                         SettingsDetail.RECITERS -> RecitersSheet(
                             viewModel = settingsViewModel,
+                            showing = settingsDetailShowing,
                             onBack = { animateTo(settingsLayer) },
                         )
                         SettingsDetail.CUSTOMIZE -> CustomizeSheet(
@@ -1591,7 +1597,7 @@ private fun PaperStackApp(
 
         SideEffect {
             pinnedPlayback.onSelectReciter = settingsViewModel::selectReciter
-            // The same Reciters leaf main Settings' "Show all" turns to.
+            // The same Reciters leaf main Settings' Reciters row turns to.
             pinnedPlayback.onViewAllReciters = {
                 settingsDetail = SettingsDetail.RECITERS
                 animateTo(settingsLayer + 1)
@@ -1784,6 +1790,7 @@ private fun PlaybackSheet(
 @Composable
 private fun RecitersSheet(
     viewModel: com.beautifulquran.ui.settings.SettingsViewModel,
+    showing: Boolean,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
@@ -1796,6 +1803,7 @@ private fun RecitersSheet(
         favoriteReciterIds = settings.favoriteReciterIds,
         onSelect = viewModel::selectReciter,
         onToggleFavorite = viewModel::toggleFavorite,
+        showing = showing,
         onBack = onBack,
     )
 }
