@@ -250,7 +250,11 @@ python3 tools/sync_qf_timings.py \
 
 Unknown assembled source hashes fail closed. Review and pin their complete
 canonical delta with two independent acoustic models before publication;
-rejected/ambiguous candidates retain exact reviewed baseline rows. No raw timing
+rejected/ambiguous candidates retain exact reviewed baseline rows. Independent
+voices added after the reviewed baseline (the own-aligned reciters, 20 onward)
+are not compared with it: they are never runtime-published, and the release
+database's delta gate reviews them. Until December 2026 they made this command
+fail on the first such row; every voice the baseline holds is still reviewed. No raw timing
 snapshot, canonical pack, opaque checkpoint, maintenance key, or QF credential
 belongs in Git or release artifacts. The
 [transition report](QF_TIMING_PARITY.md) and source-profile ledger contain only

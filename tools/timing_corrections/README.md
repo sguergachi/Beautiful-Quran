@@ -32,6 +32,18 @@ Supported operations:
   the 700 ms word 15. The cleaner's 200 ms floor stays unchanged because a
   substantial pre-rewind label can also be a genuinely spoken word.
 
+  The window may hold a *run* of such labels: the previous word, the
+  consecutive new words qdc ran ahead with, then the returning word. Every
+  dropped word must be recited again from the rewind on. Minshawi 5:2 (#976)
+  is `48,49,50,49,50`: إِنَّ ٱللَّهَ is labelled inside the held ٱللَّهَ before
+  the reciter says it. `tools/audit_rewind_runs.py` generates these entries
+  (marked `"generator"`, `phase: "after_repairs"`) from a dual-model scan of
+  every rewind; regenerating replaces only its own entries. Because the two
+  transcripts differ by one copy of the run, label ordinals cannot say which
+  copy was heard; `tools/rewind_run_evidence.py` instead requires each dropped
+  label's weaker copy to stay below 0.4 on both models (calibrated on genuine
+  repeats), and no kept word may be voiced inside the dropped interval.
+
 - `one_utterance`: collapse one verified `A,B,A,B` aligner loop to a single
   utterance while preserving the first `A` and final `B` boundaries.
 - `discard_false_same_position_lead`: remove one audio-proven false duplicate

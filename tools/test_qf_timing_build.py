@@ -133,6 +133,27 @@ class AuthenticatedTimingBuildTest(unittest.TestCase):
         with patch.object(build, "QF_VERDICTS_FILE", self.ledger(before, after)):
             self.assertEqual(build.apply_authenticated_verdicts([(1, 1, 1, new)], {}, before), ([], {}))
 
+    def test_only_independent_voices_absent_from_the_baseline_skip_its_review(self):
+        # Voices aligned after the reviewed baseline (Tawfeek, id 20) are never
+        # runtime-published; the release delta gate reviews them instead.
+        row = [[1, 0, 1000]]
+        before = self.database("before.db", row)
+        with contextlib.closing(sqlite3.connect(before)) as db:
+            db.execute("INSERT INTO reciters VALUES (9, 'Yasser_Ad-Dussary_128kbps')")
+            db.execute("INSERT INTO timings VALUES (9, 1, 1, ?, 0)", (json.dumps(row),))
+            db.commit()
+        ledger = self.ledger(before, self.database("after.db", [[1, 20, 1000]]))
+        ledger.write_text(json.dumps(json.loads(ledger.read_text()) | {"verdicts": {}}))
+        with patch.object(build, "QF_VERDICTS_FILE", ledger), contextlib.redirect_stdout(io.StringIO()):
+            rows, onsets = build.apply_authenticated_verdicts(
+                [(1, 1, 1, row), (9, 1, 1, row), (20, 1, 1, [[1, 5, 900]])], {(20, 1, 1): 5}, before)
+            self.assertEqual([(r[0], json.loads(r[3])) for r in rows],
+                             [(1, row), (9, row), (20, [[1, 5, 900]])])
+            self.assertEqual(onsets, {(20, 1, 1): 5})
+            for changed in ((9, 1, 1, [[1, 20, 1000]]), (2, 1, 1, row)):
+                with self.subTest(changed=changed[0]), self.assertRaises(SystemExit):
+                    build.apply_authenticated_verdicts([(1, 1, 1, row), changed], {}, before)
+
     def test_unknown_or_stale_delta_fails_closed(self):
         old, new = [[1, 0, 1000]], [[1, 20, 1000]]
         before = self.database("before.db", old)

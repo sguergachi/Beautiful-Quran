@@ -5,6 +5,18 @@ verdict has reviewed them yet. The fail-closed delta gate withholds each of
 them; this file keeps that from being silent. Remove an entry when its rows ship
 with a verdict, are held with their model scores, or its cause is reverted.
 
+## Unspoken rewind runs beyond Minshawi (#976, 2026-12-15)
+
+`tools/audit_rewind_runs.py` scored every Minshawi Murattal rewind (438 rows)
+on both models: six accepted, 328 rewinds retained, 156 uncertain at baseline.
+The other QF voices are inventoried but not scored: Alafasy 628 rows, Husary
+322, Abdul Basit 383, Sudais 530, Hani 448. The independent voices with repeat
+topology (Yasser 1,057; own-aligned 20–25: 3,473) are also unscored, and a
+finding there needs its own pipeline fix, not a QF verdict. Score each voice
+with `score --reciter-id N` (about 40 s per row per CPU shard), then
+`review --write` over all score files together. See
+[the review](../../docs/quality-reviews/TIMING_MINSHAWI_REWIND_RUNS_2026-12-15.md).
+
 ## False-lead follow-up to Alafasy 28:9 (2026-10-28)
 
 The complete current 81,059-row corpus has 955 adjacent same-position pairs.
