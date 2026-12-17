@@ -2940,6 +2940,475 @@
           }
         ]
       }
+    },
+    {
+      "reciter": "Noreen_Siddiq_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "corpusPayloadSha256": "65a0f3824187cf3491dc0ec3f118d002c1b4db2b5b8d3b3be09e70fc8ef4e0ac",
+      "evidence": {
+        "kind": "pinned_corpus_bootstrap",
+        "summary": "Complete own-alignment corpus (tools/reciter_align: MMS-300m CTC, route search for openings, repeats and whole verses said again, XLSR-53 audit, MMS-1b arbiter) rebased onto the exact verse byte ranges streamed from the public QuranicAudio surah recordings (Naqaa Studio, riwayat ad-Duri 'an Abi 'Amr, aligned to the Hafs text); every insertion supported by two models.",
+        "artifact": "tools/timing_sources/noreen-alignment.json.gz",
+        "sources": [
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/001.mp3",
+            "sha256": "43f26a41195f8043f4ed2468cbb3f4a06f75c23829ed87398574121ba3235619"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/002.mp3",
+            "sha256": "40c5ae5dc12f0d48573d5473b372ac996439d187245fb5f7eb62880182b7f4b3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/003.mp3",
+            "sha256": "b423cb2634d01f8e3a8bec89fc236e1cd3c4d29ec9f9dd0da53a9dd9c9c9efbb"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/004.mp3",
+            "sha256": "9e6ce01574e58f92ddda42df5403c3f9eff47470d24a26481076a53bb270df96"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/005.mp3",
+            "sha256": "699209560bec422a705bc7641fe9296d355da667f37ca4afbe5b378c76c260a7"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/006.mp3",
+            "sha256": "f2c63e6b2bde68937d911054ae11da8e49970440043e11a4bdf96baf70da39d6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/007.mp3",
+            "sha256": "069ab4641cb3242ef98b5b16aab62842dad6d5e6b77112da74ded38a758886ae"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/008.mp3",
+            "sha256": "db3b6fa3e537893ed2fd2225ebcb43cf115b4d7796232250381c98b8b44e5ea5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/009.mp3",
+            "sha256": "cb752dd56da46a1159ee3e34b1b555fe8cdc8048dd98388f6069cbc0d76bf6ea"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/010.mp3",
+            "sha256": "b351dc813fdb6f32c0951e725d12a16017a5b3a2d7971bf46a18980a1af7ad28"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/011.mp3",
+            "sha256": "683b304656d3c070d55c4e78c77ae6c548d179b098f0fd5f95e5f64c41efa918"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/012.mp3",
+            "sha256": "d1c6ef3ce8260f5710b2aaf6cd5e78c0c807167d7a83982b7ecf147b384e7eb6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/013.mp3",
+            "sha256": "4730de34d8c70d28cedfc215c136c72d325abc7c9aca9c7ab05f2203129483f4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/014.mp3",
+            "sha256": "28719d74e3fef2303078b5e73d96799d3e6242b4b7848528aea8db72770adfe0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/015.mp3",
+            "sha256": "69f11f014c1542dc218b64c0d4af56fbfafd0d215a1f21455ca91de926a9866a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/016.mp3",
+            "sha256": "5026e8b62d74041e1c39991964be8f79b25a85d30c40ba17719d5e0c5e6d09e3"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/017.mp3",
+            "sha256": "0e14a58d3b0c7f4bb177f544abef3e657946a4b2f3a97f50eb638a4d8caac0a0"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/018.mp3",
+            "sha256": "a68d879631ed1947dc945005cafe40625746906918248dcdaed6a49ae702a829"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/019.mp3",
+            "sha256": "e32081c786bc3d9c60b4dacaa57d41da23a0f327d85fe2952b5fa2455237b1ea"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/020.mp3",
+            "sha256": "0f0f994da7118928d5dbf3b5d31b0977bd3d097650ee960eb157663b5724d3e2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/021.mp3",
+            "sha256": "d8b06e6b6a01056ef927b72c8c34efe4308d46964973273e9be2c31a072316df"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/022.mp3",
+            "sha256": "f05bac3ea9b0b3a480f72dcc0443f0cce8cd4d7e7b1ff590994d7094efe26656"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/023.mp3",
+            "sha256": "218f23b54f1c6926a4bfa800f878fc29322476a58fec09db27a46fed2b1b9e25"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/024.mp3",
+            "sha256": "a09c846d7b4a8ce741c66203bd467b2a209d720adccd3ebe3485607b2c9e6956"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/025.mp3",
+            "sha256": "aac9b852433922e87a90c7c1b19f0443c70193854d50d4feb2c3c99044348aee"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/026.mp3",
+            "sha256": "c23f5802efa74096017e0164200c65ac749189c29f2d519c2f05d141b662108a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/027.mp3",
+            "sha256": "4ecd474f5abbbc00a51942ae19e4539f97e6d39c77d9f5c1855e1277b147c657"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/028.mp3",
+            "sha256": "4ad06aa21ace29a9a51666b9552cfa03a86ffe3cc3065aaa7989fbb0da502bc2"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/029.mp3",
+            "sha256": "6daddf1974e39ae5ac6d4e11bfa9a4afd4009c405d462870385e4c712f5fbc8f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/030.mp3",
+            "sha256": "aa4faa1bb8b3071d0c67a65dde65b98ea757c9ebd6a5e98ed5d3191037789f91"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/031.mp3",
+            "sha256": "d9514b0c9b1c41250797d39b4fcd9ad7748626f8aef014599b6dac5960084b9d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/032.mp3",
+            "sha256": "84e01bc875a0162212818dd52403a88de238c42dfb846750d16a19b05bd07e56"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/033.mp3",
+            "sha256": "b51238a85c44246094372af74bd6dcfdff6b88809003208ce58398ed0a75b3c8"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/034.mp3",
+            "sha256": "265131d5f1cf8f664c82fdcac7c11cd3172466272142f963eb71b6b0ee75cd9e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/035.mp3",
+            "sha256": "065b49435acc1959eda4ecac86baccb3c2cba9a9c464601d522c5b4a5bd32625"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/036.mp3",
+            "sha256": "44d019f8e50a4c86d9b224f2bf8fd0a31a6b2129a6e5f948d0d57c451e4ece5a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/037.mp3",
+            "sha256": "751aa295a077b4028c83d55f56858c3da4a28060f09a3e6d17f5779099c6c746"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/038.mp3",
+            "sha256": "d6cb84d4232d1c6394fc35e397de75ba7c872d94528c4567fbfd93178c1e0d58"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/039.mp3",
+            "sha256": "8f7d7afcf422ac8239e278375b07522d0e16482953a671c940b9fcb1e497b60e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/040.mp3",
+            "sha256": "17770db49b85a102b00c224270233898d4b87fb5bf7c97d823f6a5e6c066e91a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/041.mp3",
+            "sha256": "d539e902a0cd4d1501ef6d618bbe1b37f9184cd812ccd376cdb9e5d18d716b32"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/042.mp3",
+            "sha256": "03ac7aec51550287a8c7661823740a817c084ee07818c12fe73be66e52255f04"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/043.mp3",
+            "sha256": "26c314ababf6a1e1214b3aefdf11d7c3b73a3dff2640efafb4852baae2d5f614"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/044.mp3",
+            "sha256": "329e36a3a03edc0cc53c13483fda0d704ecd290c67d927213d364239a1dca32a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/045.mp3",
+            "sha256": "0c4552080b639b33d06fdf2b340bf78462af2195ee0a2abe442e4749615f9efa"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/046.mp3",
+            "sha256": "73ad248f7d6a80938ca0b2e5bf06ec4a4705455b24f5f5b510b3f85d59584f38"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/047.mp3",
+            "sha256": "49ae995fd1b66764e08ae74fbe32e25fc6929ff43cd0e76953849526a0c114ef"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/048.mp3",
+            "sha256": "46b84af771c51a3e0b5fbd6a53435b8be52cf0f7596218f6b233fd5916c89cc1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/049.mp3",
+            "sha256": "0a118f0708467b3bff2eb592284c3f2b8e237490abd1639fcfa0cebc0044ecf6"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/050.mp3",
+            "sha256": "02db72761c9c3bc05e2497a76f693a9d4d1c78d63515547cde90ab614cbcb531"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/051.mp3",
+            "sha256": "498cfd6ecf7abcb7d67d7c1fad3c6e086d23bcdc8bcbacffe1d803fb643e4a5e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/052.mp3",
+            "sha256": "cd578f4d56d8674fdfb029093b1f7306ddcc59acbb6914ecd6900944616b3d15"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/053.mp3",
+            "sha256": "04cbbc6452af528c73a35035bbd305bbc3f347a8ee7022021529bf4cc642a3db"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/054.mp3",
+            "sha256": "04ed46ac8224bae1ea433e125b013c089a26fd9a7bc211eff5e81dd60358af33"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/055.mp3",
+            "sha256": "ac084c5816f269697ec02fc111c87d19d31b467c8b31a613e64f0c9b90550366"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/056.mp3",
+            "sha256": "4147901851764420f2d8acf66e957bc4a18a68ae9b3d802529dcf7a545362824"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/057.mp3",
+            "sha256": "7e2f29691de7dd4186929df80e3f6986eaa9a3172fddf309111d4ad2b57acc67"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/058.mp3",
+            "sha256": "b9ff9f9f1132d154776a86e374f2622fd2e3fd744d275e69a1a4003297c9a970"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/059.mp3",
+            "sha256": "6c5503c0afab60eefd17a38c7fe1c2d0590ffdc4f29389f703174b48bd679a7c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/060.mp3",
+            "sha256": "e46c532b8453f230433797330d238d83edb306263f04f8e7753e218519be0aab"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/061.mp3",
+            "sha256": "4f37f5d77d50ed01e1d1b80ced8f671708ba327ff26343b6fbadd9c168af4a70"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/062.mp3",
+            "sha256": "099fee92f3aa21fd145e76a9d714210123f302f10f995ee4ff24cbc3f1a140a5"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/063.mp3",
+            "sha256": "946caf47d5bec540f8e8f2fc1d7c47c63a12918ba194e685306097826b60db55"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/064.mp3",
+            "sha256": "191a377f99aa8ca67760f6ae7ccbd1e0b2e4d54590dba99d55e48f8e8929994d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/065.mp3",
+            "sha256": "22e0748c10603536763591eaa5d6ac53e690a0c2d21b01225ffde0a077a6759a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/066.mp3",
+            "sha256": "80b5f16caad8d3dd52490ae15e20821f1abafcbd950e9bb7b14e5f68738be84e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/067.mp3",
+            "sha256": "c50dc7b491869abbd81a8b077efb4d6cddd95dbef5263d62c64640d12e0a65f1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/068.mp3",
+            "sha256": "74a534d24f837a189ed5d79ae6bd7a3b88662aea32a18c4cef2af6abb1e02f96"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/069.mp3",
+            "sha256": "b13c40d1d8d5ad6f80710c5953cc5d743bef58faa73d1351f2b5aeb987aec92b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/070.mp3",
+            "sha256": "0478fe953fa02e0f91f53152ff0001c6164a7e00d8e3499932de06dfc2b9f883"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/071.mp3",
+            "sha256": "630a8b3e748c2891ee1a10235b312c93852c9b8824a7d1fb6e5e99339d7d9f9a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/072.mp3",
+            "sha256": "77dc2418494250d232ab3f55a3d468f9524054fe6872508c4ca937005581c8d4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/073.mp3",
+            "sha256": "a9d7752b99f573caca46296d796cd757e3c8f916ecc7902e2853fdd7ba3d7426"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/074.mp3",
+            "sha256": "f8d6b7d31e2e908b2d0a6a7a6b7dad341ff3c3063f16b36d08ff27170cefcc13"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/075.mp3",
+            "sha256": "3b9ef0b945d6ee8e9a70cd15e201aa1c47c8d219541d80396c41098ce8244b5f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/076.mp3",
+            "sha256": "7870fcdb885e04939cddb5ab2b787ee486e48d5c9e1582c26604722c50ba8f73"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/077.mp3",
+            "sha256": "07eff886adece90ad162c5774b1b572ae85a18b397e3792b9af40fb7980d97dc"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/078.mp3",
+            "sha256": "363c962513aebecfc839c57c49887ef5429c9edc7042cd76e4c5c8407b73e10b"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/079.mp3",
+            "sha256": "1e1e73afac34535da868d474291cddb96024374c52d5799d4d4d6ff8cf7ae403"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/080.mp3",
+            "sha256": "a79b4029099ea38037e5b4fe81a51fd4be02feed0b8b0943dbecc9d53b6ffaad"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/081.mp3",
+            "sha256": "808897500bdf5dc8b3a444b9bdf891e42c4d2bf58c33efee7893c1645505c4bf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/082.mp3",
+            "sha256": "c12de85a8ed47ba823872ea2b15d64a6ea467087409957af4d88990f2a4f8eba"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/083.mp3",
+            "sha256": "3057600d9350f258111b9ec013fda99611eef387aea0e673c3dcc8eb6a0be191"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/084.mp3",
+            "sha256": "31de19d997feb4b2bfa5b575851942428841abc9e1fe0d698365108e6aea84a9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/085.mp3",
+            "sha256": "835afe953fa6f295f2bb7a51cf447a916732beb4b2dc570f4f1cf9a3abbab83c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/086.mp3",
+            "sha256": "5f54888b6c4fcadf893ac5153960084dd2cb902fa4a70f7380b41d04bcd53684"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/087.mp3",
+            "sha256": "1785d49b5412f99aec1239eb6f5babfd31c8e5658f7c561d908cac06e5081d0e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/088.mp3",
+            "sha256": "5dc949111598cc9280576683941dde12cdb5bce17d54e68585f8c7f57eb9f034"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/089.mp3",
+            "sha256": "c2c84a09e0ce10fb4aa8b7f582550ea0dd65352660f2671215cb45cddff77a6d"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/090.mp3",
+            "sha256": "bd9761e6cf6bec0615fe02fb4fa7db749914c7a15c40966a1db68cebc4d47d64"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/091.mp3",
+            "sha256": "c136216a1f67a397c39d577e4fa8910574ce8933c5797627d7fc8a23ffa0ee13"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/092.mp3",
+            "sha256": "adb9380b6a23385d97204acb305bf6d0752e51175a538733affb546052abc914"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/093.mp3",
+            "sha256": "a847c492f390b954ae68f2bf219bb8a2b3d88b4f09b5d9aeb81b21ef4d8f051a"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/094.mp3",
+            "sha256": "3379cdd21d47a3df029038c5f752e51d9b2125dab4b6f6b24d7f3ecc14d581b4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/095.mp3",
+            "sha256": "fc635cf0f0b5d8c8a9883a35214ce92827ce6640ae539b313c1b7120a43c2e20"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/096.mp3",
+            "sha256": "67651390e625758f29de6067ac826227eb13636ed631a0e1f19022fa50020169"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/097.mp3",
+            "sha256": "b926e8b66c80289e43fbff5589d71d8fa96cd3130c4a693cdd06f9534c7a2ead"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/098.mp3",
+            "sha256": "56096c931ceb165e2dc455048898486aad31638aebe7e5e2ff66056575eec0ad"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/099.mp3",
+            "sha256": "82adaae505264ceefe8557f8d37066370e87caea66b6dae13b9920fc575f236f"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/100.mp3",
+            "sha256": "3a818bdecfd8f62a11709f026cd95ae46ec25ae223359be74cdb47433063afe9"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/101.mp3",
+            "sha256": "9ebb4aae06c166f2abb1926ecfd085dd6de32da6d4c3a44a615ec1d9f2f2e48e"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/102.mp3",
+            "sha256": "192b48e66fd4f505e64f3b5ccb58b1030d2c5b34c85ac109519497c4c0151317"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/103.mp3",
+            "sha256": "aaf45e81165f5cd17ab93c3364f0f136f4d57841c3ddcf81199d6c7be7f73477"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/104.mp3",
+            "sha256": "80c93b4614cc866b4193893670f38793d1790d818a6cb9d3c204377f91856bec"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/105.mp3",
+            "sha256": "b57fc4528746f314a298ab0b862e676ab697803338b95753268eb642ccadaaf4"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/106.mp3",
+            "sha256": "c109690c4e7f8c561fcee7de24ecdc57cb51ec3d6be6ebf521e3ac997ebee358"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/107.mp3",
+            "sha256": "75aa6b48ba3e57c768e2eb1d21fe7bec78dc6a417a7ec54333b315d3ddf7caaf"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/108.mp3",
+            "sha256": "7a0dc3e0838b2e1ab28a4ba3086c2c28ef20cb3661572cd232a2f5531027f673"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/109.mp3",
+            "sha256": "425e6390da07ff15a93422ef056896e2f7da430c37f9b8df1c5624cdd30405e1"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/110.mp3",
+            "sha256": "0564207f510fbc981d5d8afeaacf04bdacf604247ade49b559a613a53cb3d033"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/111.mp3",
+            "sha256": "88d0751977cf89d9d559d3ae11f1b60ee7a7fb8d6bd346762773250924bf941c"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/112.mp3",
+            "sha256": "2740f561deb5239bc83f22afe5e3f6b35748d6b3733b7d97c4da3857b85b2893"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/113.mp3",
+            "sha256": "f697e70206d2e0dc7679147cd5d2adcbc3ae854634633f821cbb5d26c232d720"
+          },
+          {
+            "url": "https://download.quranicaudio.com/quran/noreen_siddiq/114.mp3",
+            "sha256": "61633157ee52684e28ffb275d677dbc1710851db1f15317b1008bc4961da4a73"
+          }
+        ]
+      }
     }
   ]
 }

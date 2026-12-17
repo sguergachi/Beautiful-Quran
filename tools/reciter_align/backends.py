@@ -8,6 +8,7 @@ log-prob 0) that stands for audio the text does not explain. Heavy imports
 from __future__ import annotations
 
 import subprocess
+from contextlib import contextmanager
 from functools import lru_cache
 
 import numpy as np
@@ -33,9 +34,25 @@ class Backend:
     blank: int
     star: int
     word_delimiter: int | None = None
+    # Weights wait in RAM and visit the GPU only while computing emissions, so the three
+    # models never need to fit in VRAM together (a GPU shared with other work). Same models
+    # and precision; Ghamdi 51 re-aligned this way moved one word boundary by one 20 ms frame.
+    swap: bool = False
 
     def emissions(self, audio: np.ndarray) -> np.ndarray:
         raise NotImplementedError
+
+    @contextmanager
+    def _resident(self):
+        if not self.swap:
+            yield
+            return
+        self.model.to(self.device)
+        try:
+            yield
+        finally:
+            self.model.to("cpu")
+            self._torch.cuda.empty_cache()
 
     def tokens(self, word: str) -> list[int]:
         raise NotImplementedError
@@ -50,14 +67,15 @@ class MmsAligner(Backend):
 
     name = "MahmoudAshraf/mms-300m-1130-forced-aligner"
 
-    def __init__(self, device: str | None = None):
+    def __init__(self, device: str | None = None, swap: bool = False):
         import torch
         from ctc_forced_aligner import load_alignment_model
 
         self._torch = torch
         self.device = device or _device(torch)
+        self.swap = swap and self.device == "cuda"
         dtype = torch.float16 if self.device == "cuda" else torch.float32
-        self.model, self.tokenizer = load_alignment_model(self.device, dtype=dtype)
+        self.model, self.tokenizer = load_alignment_model("cpu" if self.swap else self.device, dtype=dtype)
         vocab = {k.lower(): v for k, v in self.tokenizer.get_vocab().items()}
         self.vocab = vocab
         self.blank = vocab["<blank>"]
@@ -69,8 +87,10 @@ class MmsAligner(Backend):
         from ctc_forced_aligner import generate_emissions
 
         wave = self._torch.from_numpy(audio).to(self.model.dtype).to(self.device)
-        emissions, _ = generate_emissions(self.model, wave, batch_size=4)
-        return emissions.float().cpu().numpy()
+        with self._resident():
+            # one window at a time when swapping: four 30 s windows need ~1.5 GB of activations
+            emissions, _ = generate_emissions(self.model, wave, batch_size=1 if self.swap else 4)
+            return emissions.float().cpu().numpy()
 
     def _tokens_uncached(self, text: str) -> tuple[int, ...]:
         from ctc_forced_aligner.text_utils import get_uroman_tokens
@@ -88,19 +108,22 @@ class _ChunkedHF(Backend):
     name: str
     target_lang: str | None = None
 
-    def __init__(self, device: str | None = None, window_s: float = 20.0, context_s: float = 2.0):
+    def __init__(self, device: str | None = None, window_s: float = 20.0, context_s: float = 2.0,
+                 swap: bool = False):
         import torch
         from transformers import AutoModelForCTC, AutoProcessor
 
         self._torch = torch
         self.device = device or _device(torch)
+        self.swap = swap and self.device == "cuda"
         kwargs = {"target_lang": self.target_lang} if self.target_lang else {}
         self.processor = AutoProcessor.from_pretrained(self.name, **kwargs)
         if self.target_lang:
             self.processor.tokenizer.set_target_lang(self.target_lang)
-        self.model = AutoModelForCTC.from_pretrained(self.name, **kwargs).to(self.device).eval()
+        model = AutoModelForCTC.from_pretrained(self.name, **kwargs).eval()
         if self.device == "cuda":
-            self.model = self.model.half()
+            model = model.half()  # cast before the move: the GPU never holds the fp32 copy
+        self.model = model if self.swap else model.to(self.device)
         vocab = self.processor.tokenizer.get_vocab()
         self.vocab = vocab
         self.blank = vocab.get("<pad>", 0)
@@ -115,7 +138,7 @@ class _ChunkedHF(Backend):
         window = int(self.window_s * SAMPLE_RATE) // ratio * ratio
         context = int(self.context_s * SAMPLE_RATE) // ratio * ratio
         out = []
-        with torch.inference_mode():
+        with torch.inference_mode(), self._resident():
             for start in range(0, len(audio), window):
                 lo, hi = max(0, start - context), min(len(audio), start + window + context)
                 chunk = audio[lo:hi]

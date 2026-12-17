@@ -5,9 +5,9 @@ export const YASSER_AL_DOSARI_ID = 9
 export const YASSER_ADVANCE_MS = 200
 export const TAWFEEK_AS_SAWAIGH_ID = 20
 export const TAWFEEK_ADVANCE_MS = 100
-/** Ghamdi, Maher, Ajmi, Fares Abbad and Hudhaify: our own alignment, run as Tawfeek's. */
+/** Ghamdi, Maher, Ajmi, Fares Abbad, Hudhaify and Noreen Siddique: our own alignment, run as Tawfeek's. */
 export const OWN_ALIGNMENT_FIRST_ID = 21
-export const OWN_ALIGNMENT_LAST_ID = 25
+export const OWN_ALIGNMENT_LAST_ID = 26
 export const OWN_ALIGNMENT_ADVANCE_MS = 100
 
 /** Extra word-highlight lead; timing rows and non-word playback stay untouched. */

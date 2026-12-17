@@ -39,3 +39,8 @@ the same way from QuranicAudio's whole-surah recordings (`<key>-verse-index.json
 from EveryAyah's 128 kbps clips; `muaiqly-alignment.json.gz` is our alignment of those
 exact clips, each aligned alone to its own verse (`reciter_align join`, then `align
 --clips`; each clip pinned by its size and each surah by a hash over its clips' hashes).
+
+Noreen Muhammad Siddique (`noreen-*`) is a range reciter like Ghamdi, from QuranicAudio's
+Naqaa Studio recording, in the riwaya of ad-Duri ʿan Abi ʿAmr, aligned to the Hafs text.
+It was aligned with `align --swap-models` on a GPU shared with other work: same models and
+precision, each moved onto the GPU only while it runs.
