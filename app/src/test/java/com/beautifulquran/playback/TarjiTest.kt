@@ -49,6 +49,24 @@ class TarjiTest {
     }
 
     @Test
+    fun `supplied Minshawi tuning is the exported one and quiets its capture`() {
+        // Every knob was moved stricter than stock in the lab: ٱلۡقَلَـٰٓئِدَ's
+        // held madd wavers enough for the stock detector to glint, and the
+        // supplied tuning is what keeps it plain.
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/minshawi_5_2_w14_tuned.json")!!
+            .bufferedReader().use { it.readText() })
+        assertEquals(4, tuned.reciterId)
+        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.MINSHAWI_TUNING)
+        val capture = TarjiLabCodec.toCapture(tuned)
+        val stock = com.beautifulquran.tarjilab.analyzeTarjiCapture(capture,
+            com.beautifulquran.tarjilab.TarjiLabKnobs(), TarjiDetectorMode.Recording, reciterId = 4)
+        assertTrue("stock settings glint on it", stock.reverberating.count { it } >= 30)
+        val quieted = com.beautifulquran.tarjilab.analyzeTarjiCapture(capture,
+            com.beautifulquran.tarjilab.MINSHAWI_TUNING, TarjiDetectorMode.Recording, reciterId = 4)
+        assertEquals("the supplied tuning keeps it plain", 0, quieted.reverberating.count { it })
+    }
+
+    @Test
     fun `supplied Hani tuning reaches a bright crest through the live word gate`() {
         // The tuning shipped for Hani is the one exported with 2:14 w16; it
         // must still carry the 1:7 capture it replaced the tuning of.
