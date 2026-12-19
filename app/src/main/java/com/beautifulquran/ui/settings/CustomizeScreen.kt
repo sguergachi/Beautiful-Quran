@@ -1019,8 +1019,7 @@ private fun PreviewArabicLine(
             text = run,
             fontFamily = arabicType.fontFamily,
             fontSize = arabicSize,
-            // The Scroll's Arabic-only leading (ResponsiveHafsAyah).
-            lineHeight = 1.7.em,
+            lineHeight = 1.9.em,
             textAlign = TextAlign.Right,
             modifier = modifier.fillMaxWidth(),
         )

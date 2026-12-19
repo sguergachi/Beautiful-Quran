@@ -1045,10 +1045,7 @@ not the app's.
 ## Type
 
 - **Arabic**: KFGQPC HAFS Uthmanic Script — the King Fahd Complex reference
-  typeface — at 30 sp base. Arabic-only verses set 1.7 em leading: the
-  smallest pitch at which no line's marks touch the next line's, measured
-  over every verse wrapped at phone measures (1.65 em touches). Glossed word
-  tiles keep 1.9 em.
+  typeface — at 30 sp base with 1.9 em leading (Uthmani diacritics need air).
   Two unmodified cuts (the KFGQPC licence forbids altering them): the
   Quran's encoded words are set in **v2.2** (`QuranTextFontFamily`, web
   `--font-quran`), because in this text U+0652 is the round zero of a silent

@@ -521,7 +521,7 @@
   margin: 0;
   font-family: var(--font-quran);
   font-size: calc(24px * var(--preview-scale, 1));
-  line-height: 1.7;
+  line-height: 1.9;
   text-align: right;
   color: var(--ink);
 }

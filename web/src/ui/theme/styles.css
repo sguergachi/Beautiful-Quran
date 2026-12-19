@@ -2726,10 +2726,9 @@ button.ayah-mark {
      Arabic-only verses (Android: 16 + 24 + 16). */
   margin: 0;
   font-family: var(--font-quran);
-  /* Android ResponsiveHafsAyah: the 30sp word size, multiplier 1.0, and its
-     1.7 em leading — the smallest at which no line's marks touch the next. */
+  /* Android ResponsiveHafsAyah: the 30sp word size, multiplier 1.0. */
   font-size: calc(30px * var(--font-scale, 1));
-  line-height: 1.7;
+  line-height: 1.9;
   direction: rtl;
   text-align: right;
 }
@@ -4061,7 +4060,7 @@ button.ayah-mark {
   margin: 0;
   font-family: var(--font-quran);
   font-size: calc(1.875rem * var(--preview-scale, 1));
-  line-height: 1.7;
+  line-height: 1.9;
   color: var(--ink);
   text-align: start;
 }

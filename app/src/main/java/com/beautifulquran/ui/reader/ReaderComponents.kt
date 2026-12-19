@@ -2613,11 +2613,7 @@ private fun ResponsiveHafsAyah(
             fontFamily = arabicType.fontFamily,
             // The mark below sizes itself from [fontSize], not this.
             fontSize = fontSize * arabicType.sizeScale,
-            // As tight as Hafs allows: wrapping every verse at phone width,
-            // 1.7 em is the smallest pitch at which no line's marks touch
-            // the next line's (16,786 line pairs; 1.65 em touches 3). Hafs's
-            // own box is 1.76 em, so going lower relies on that measurement.
-            lineHeight = 1.7.em,
+            lineHeight = 1.95.em,
             // Arabic verse copy owns the sheet's far-right rule; its position
             // must not visually depend on the LTR translation below it.
             textAlign = TextAlign.Right,
