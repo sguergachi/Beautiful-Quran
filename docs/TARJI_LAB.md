@@ -121,6 +121,14 @@ later lab edits persist normally and other reciters' profiles are untouched.
   0.046 minimum depth, 0.15 periodicity, 1% quietest voice, 36% drama, 0.3
   pitch drift, 50 ms attack, 100 ms release.
 
+- **Mohamed Siddiq El-Minshawi** (id 4), from `tarji_4_5_2_w14.json`
+  (ٱلۡقَلَـٰٓئِدَ in 5:2): 200% brightness, 2.7–8.3 Hz, 1,200 ms minimum hold,
+  0.173 minimum depth, 0.15 periodicity, 13% quietest voice, 65% drama, 0.3
+  pitch drift, 50 ms attack, 100 ms release. Every threshold is stricter than
+  stock: the stock Recording detector glints on this held madd for 54 hops,
+  and this tuning keeps it plain, so Minshawi glints only on what clears the
+  higher bar.
+
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
 the shipped knobs equal to it and checks that its capture still pulses.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
