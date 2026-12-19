@@ -1046,6 +1046,15 @@ not the app's.
 
 - **Arabic**: KFGQPC HAFS Uthmanic Script — the King Fahd Complex reference
   typeface — at 30 sp base with 1.9 em leading (Uthmani diacritics need air).
+  Two unmodified cuts (the KFGQPC licence forbids altering them): the
+  Quran's encoded words are set in **v2.2** (`QuranTextFontFamily`, web
+  `--font-quran`), because in this text U+0652 is the round zero of a silent
+  letter and U+06E1 the sukun, and v1.001 draws both as the sukun head.
+  Verse marks, chapter names, ornaments and ordinary Arabic (the isti'adha,
+  roots, lemmas, the lexicon — where U+0652 *is* the sukun) stay in
+  **v1.001** (`HafsFontFamily`, `--font-arabic`), which also carries the
+  `﴿ ﴾` cups and precomposed آ that v2.2 lacks. A mark inside a run of words
+  takes v1.001 in its own span.
 - **English text face**: **Junicode 2.226** by Peter S. Baker (SIL OFL 1.1),
   set as Garamond — a Renaissance roman in Garamond's line, and not a Google
   font. Timeless was tried before it and removed. Bundled as a subset variable
