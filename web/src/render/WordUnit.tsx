@@ -412,10 +412,17 @@ export function WordUnit({
           ) : null}
         </span>
       ) : null}
+      {/* Still loading (glosses arrive with QF content sync): a ghost line holds the row. */}
+      {!englishMode && showGloss && !word.translation ? (
+        <span className="word-gloss word-ghost" aria-hidden="true"><span /></span>
+      ) : null}
       {showTransliteration && word.transliteration ? (
         <span ref={translitRef} className="word-translit">
           {word.transliteration}
         </span>
+      ) : null}
+      {showTransliteration && !word.transliteration ? (
+        <span className="word-translit word-ghost" aria-hidden="true"><span /></span>
       ) : null}
     </span>
   )

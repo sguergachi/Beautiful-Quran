@@ -2296,6 +2296,51 @@ button.ayah-mark {
   line-height: 1.25;
 }
 
+/*
+ * A gloss or transliteration still loading (Android WordUnit glossGhosts): a
+ * short rounded rule in the wash rung where the line will stand, holding its
+ * height, with a soft band of hairline light passing right to left.
+ */
+.word-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  height: 1.25em;
+}
+
+.word-ghost > span {
+  position: relative;
+  overflow: hidden;
+  width: 62%;
+  min-width: 6px;
+  height: 0.375em;
+  border-radius: 0.1875em;
+  background: var(--ink-rung-wash);
+}
+
+.word-ghost > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ink-rung-hairline) 45%, transparent),
+    transparent
+  );
+  animation: word-ghost-sweep 2.2s linear infinite;
+}
+
+@keyframes word-ghost-sweep {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-ghost > span::after { animation: none; opacity: 0; }
+}
+
 .word-translit {
   font-size: calc(0.72rem * var(--font-scale, 1));
   color: var(--ink-muted);
