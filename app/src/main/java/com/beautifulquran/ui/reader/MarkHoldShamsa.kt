@@ -131,8 +131,9 @@ internal data class MarkFrame(val cx: Float, val cy: Float, val rx: Float, val r
 /**
  * Hafs' ayah cups, measured on device in both the English and Arabic lines:
  * the pair stands 0.71 of its width tall, centred 0.105 widths above the
- * baseline it shares with the verse. The line box is no guide — Hafs sets
- * 1.95 em of leading, and its centre sits well above the ornament.
+ * baseline it shares with the verse. The line box is no guide — the verse
+ * sets 1.7 em of leading over Hafs's tall ascent, and its centre sits well
+ * above the ornament.
  */
 internal const val CUP_HEIGHT_PER_WIDTH = 0.71f
 internal const val CUP_CENTRE_ABOVE_BASELINE_PER_WIDTH = 0.105f

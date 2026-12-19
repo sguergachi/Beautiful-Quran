@@ -1045,7 +1045,10 @@ not the app's.
 ## Type
 
 - **Arabic**: KFGQPC HAFS Uthmanic Script — the King Fahd Complex reference
-  typeface — at 30 sp base with 1.9 em leading (Uthmani diacritics need air).
+  typeface — at 30 sp base. Arabic-only verses set 1.7 em leading: the
+  smallest pitch at which no line's marks touch the next line's, measured
+  over every verse wrapped at phone measures (1.65 em touches). Glossed word
+  tiles keep 1.9 em.
 - **English text face**: **Junicode 2.226** by Peter S. Baker (SIL OFL 1.1),
   set as Garamond — a Renaissance roman in Garamond's line, and not a Google
   font. Timeless was tried before it and removed. Bundled as a subset variable
