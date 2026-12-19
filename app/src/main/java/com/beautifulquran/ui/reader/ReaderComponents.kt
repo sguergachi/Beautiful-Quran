@@ -1,7 +1,12 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.fitOneLine
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.expandVertically
@@ -1775,9 +1780,16 @@ private fun WordUnit(
     recessedForSearch: Boolean = false,
     searchBackgroundAlpha: () -> Float = { 1f },
     paperNode: PaperInkNode = rememberPaperInkNode(),
+    /** The verse's ghost shimmer clock while any of its glosses are still loading. */
+    glossGhostPhase: State<Float>? = null,
 ) {
     val repeatInk = LocalQuranAccents.current.repeatInk
     val searching = searchHitWash != null || recessedForSearch
+    val glossGhost = glossGhostPhase != null && showGloss && word.translation.isBlank()
+    val transliterationGhost = glossGhostPhase != null && showTransliteration && word.transliteration.isBlank()
+    // Each waiting line's top and height in the tile, written at placement.
+    val ghostRows = remember { FloatArray(4) }
+    val ghostInk = QuranTheme.ink
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -1790,6 +1802,23 @@ private fun WordUnit(
                 onLongClick = onLongClick,
             )
             .padding(horizontal = WORD_TILE_PAD_H, vertical = WORD_TILE_PAD_V)
+            .then(
+                if (glossGhostPhase != null && (glossGhost || transliterationGhost)) {
+                    Modifier.glossGhosts(
+                        rows = ghostRows,
+                        gloss = glossGhost,
+                        transliteration = transliterationGhost,
+                        phase = glossGhostPhase,
+                        wash = ghostInk.wash,
+                        light = ghostInk.hairline,
+                        alpha = {
+                            motion.secondaryAlpha() * if (recessedForSearch) searchBackgroundAlpha() else 1f
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
             // A word resting at faded ink (unread, or recessed with its
             // verse) draws through two offscreen fades, the Arabic and the
             // gloss, that would otherwise be re-rendered every frame while
@@ -1817,7 +1846,12 @@ private fun WordUnit(
             paperNode = paperNode,
         )
         if (showGloss) {
-            Box {
+            Box(
+                Modifier.onPlaced {
+                    ghostRows[0] = it.positionInParent().y
+                    ghostRows[1] = it.size.height.toFloat()
+                },
+            ) {
                 var glossLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Text(
                     text = word.translation,
@@ -1859,13 +1893,98 @@ private fun WordUnit(
                 lineHeight = 14.sp * fontScale,
                 color = QuranTheme.ink.quiet,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.glyphLayerAlpha {
-                    motion.secondaryAlpha() *
-                        if (recessedForSearch) searchBackgroundAlpha() else 1f
-                },
+                modifier = Modifier
+                    .onPlaced {
+                        ghostRows[2] = it.positionInParent().y
+                        ghostRows[3] = it.size.height.toFloat()
+                    }
+                    .glyphLayerAlpha {
+                        motion.secondaryAlpha() *
+                            if (recessedForSearch) searchBackgroundAlpha() else 1f
+                    },
             )
         }
     }
+}
+
+/** One pass of light along a waiting gloss line. */
+private const val GLOSS_GHOST_SWEEP_MS = 2_200
+
+/** The ghost line's length, as a share of the word above it. */
+private const val GLOSS_GHOST_LENGTH = 0.62f
+
+/** The ghost line's thickness, as a share of the gloss line it stands for (about its x-height). */
+private const val GLOSS_GHOST_THICKNESS = 0.3f
+
+/** How much of [QuranInk.hairline] the passing light carries: a shimmer, not a flash. */
+private const val GLOSS_GHOST_LIGHT = 0.45f
+
+/**
+ * The clock for a verse's gloss ghosts: one per verse, so every waiting line
+ * in it is lit by the same pass, and none at all once its glosses are in.
+ */
+@Composable
+private fun rememberGlossGhostPhase(): State<Float> =
+    rememberInfiniteTransition(label = "glossGhost").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(GLOSS_GHOST_SWEEP_MS, easing = LinearEasing),
+            RepeatMode.Restart,
+        ),
+        label = "glossGhostPhase",
+    )
+
+/**
+ * A gloss or transliteration still loading (they arrive with Quran
+ * Foundation's content sync, after the bundled Arabic): a short rounded rule
+ * in [QuranInk.wash] where the line will stand, with a soft band of
+ * [QuranInk.hairline] light passing through it right to left, the way the verse
+ * reads. Drawn only — the empty line already holds its height, so nothing
+ * moves when the words arrive. It fades with the verse, as the gloss would.
+ */
+private fun Modifier.glossGhosts(
+    rows: FloatArray,
+    gloss: Boolean,
+    transliteration: Boolean,
+    phase: State<Float>,
+    wash: Color,
+    light: Color,
+    alpha: () -> Float,
+): Modifier = drawBehind {
+    val a = alpha()
+    if (a <= 0f) return@drawBehind
+    val length = maxOf(size.width * GLOSS_GHOST_LENGTH, 6.dp.toPx())
+    val left = (size.width - length) / 2f
+    // The band enters past the right end and leaves past the left.
+    val band = length * 0.5f
+    val centre = left + length + band - phase.value * (length + 2f * band)
+    fun line(top: Float, height: Float) {
+        if (height <= 0f) return
+        val thickness = height * GLOSS_GHOST_THICKNESS
+        val y = top + (height - thickness) / 2f
+        val radius = CornerRadius(thickness / 2f)
+        val topLeft = Offset(left, y)
+        val lineSize = androidx.compose.ui.geometry.Size(length, thickness)
+        drawRoundRect(wash, topLeft, lineSize, radius, alpha = a)
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colorStops = oneSpace(
+                    0f to Color.Transparent,
+                    0.5f to light.copy(alpha = light.alpha * GLOSS_GHOST_LIGHT),
+                    1f to Color.Transparent,
+                ),
+                startX = centre - band,
+                endX = centre + band,
+            ),
+            topLeft = topLeft,
+            size = lineSize,
+            cornerRadius = radius,
+            alpha = a,
+        )
+    }
+    if (gloss) line(rows[0], rows[1])
+    if (transliteration) line(rows[2], rows[3])
 }
 
 /**
@@ -3528,6 +3647,10 @@ fun AyahBlock(
                     }
                 }
                 WarmPaperInkAhead(motions, paperNodes)
+                val glossesPending = ayah.words.any {
+                    it.translation.isBlank() || (showTransliteration && it.transliteration.isBlank())
+                }
+                val glossGhostPhase = if (glossesPending) rememberGlossGhostPhase() else null
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     FlowRow(
                         modifier = Modifier
@@ -3557,6 +3680,7 @@ fun AyahBlock(
                                 recessedForSearch = searchTargetAyah && !flashing,
                                 searchBackgroundAlpha = { searchBackgroundAlpha.value },
                                 paperNode = paperNode,
+                                glossGhostPhase = glossGhostPhase,
                             )
                         }
                         for (index in 0 until ayah.words.lastIndex) wordTile(index)

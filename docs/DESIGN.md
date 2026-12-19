@@ -1624,6 +1624,15 @@ ribbon: the cover is the only other physical *object* in the app, and its
 one rotation is the page-turn gesture the stack already speaks, at board
 weight.
 
+Past the cover, a word's gloss or transliteration can still be on its way
+(they arrive with Quran Foundation's content sync, after the bundled Arabic).
+Its line is held by a **ghost**: a short rounded rule, 62 % of the word's
+width and about the gloss's x-height thick, in the `wash` rung, with a soft
+band of `hairline` light (45 %) passing right to left every 2.2 s, the way
+the verse reads. It fades with the verse as the gloss would, holds the
+line's height so nothing moves when the words arrive, and stands still under
+reduced motion. No skeleton blocks, no grey cards: one quiet rule per line.
+
 ## Motion
 
 - Everything ≤ 400 ms except the deliberate slow moves: chrome recede
