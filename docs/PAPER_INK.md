@@ -315,7 +315,9 @@ Copy values. Saved profiles using the previous stock pooling of 0.25 adopt
 0.28 once; custom pooling values remain. The Softness control and its saved
 setting have been removed; live readers use the fixed focused reflection.
 Playback timing is unchanged. Paper's repeat ink is the study's terracotta
-`#C25F3B`; the shader dries it toward warm paper.
+`#C25F3B`; the shader dries it a tenth of the way toward warm paper
+(`#C56A49`, 3.4:1 on the paper). The study's 0.3 dried it to `#CA8164`, 2.8:1,
+which read too pale for a held repeat.
 
 ## Tests
 

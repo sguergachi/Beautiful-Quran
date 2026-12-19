@@ -451,7 +451,7 @@ private val LightAccents = QuranAccents(
     embossDark = Color(0x24000000),
     embossLight = Color(0x59FFFFFF),
     // Terracotta, tuned in the Paper ink study: wet it is this; the paper ink
-    // dries it paler (docs/PAPER_INK.md). Web follows in its port.
+    // dries it only slightly paler (docs/PAPER_INK.md). Web follows in its port.
     repeatInk = Color(0xFFC25F3B),
     // Deep ruby: saturated enough to sit as ink on warm paper without glowing.
     bookmarkRibbon = Color(0xFFB3122F),
