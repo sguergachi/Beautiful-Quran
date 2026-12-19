@@ -50,7 +50,7 @@
 .root-collapsed-word {
   overflow: hidden;
   color: var(--ink);
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: 20px;
   line-height: 1.5;
   white-space: nowrap;

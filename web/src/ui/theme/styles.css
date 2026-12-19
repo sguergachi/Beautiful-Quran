@@ -41,6 +41,8 @@
   --font-display: 'Junicode', 'EB Garamond', 'Times New Roman', serif;
   --font-body: 'Junicode', 'EB Garamond', 'Times New Roman', serif;
   --font-arabic: 'Hafs Uthmanic', 'Noto Naskh Arabic', serif;
+  /* The Quran's encoded words; marks, names and ordinary Arabic keep --font-arabic. */
+  --font-quran: 'Hafs Quran', 'Hafs Uthmanic', 'Noto Naskh Arabic', serif;
   /* The reader's hand: chancery italic, a different hand from --font-body's
      roman rather than that same voice leaning. Verse notes only. */
   --font-scribe: 'Junicode', 'EB Garamond', 'Times New Roman', serif;
@@ -2283,7 +2285,7 @@ button.ayah-mark {
 }
 
 .word-arabic {
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: var(--word-arabic-size);
   line-height: var(--word-arabic-line);
   position: relative;
@@ -2723,7 +2725,7 @@ button.ayah-mark {
   /* A <p>: without this its default 1em margins doubled the paper between
      Arabic-only verses (Android: 16 + 24 + 16). */
   margin: 0;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   /* Android ResponsiveHafsAyah: the 30sp word size, multiplier 1.0, and its
      1.7 em leading — the smallest at which no line's marks touch the next. */
   font-size: calc(30px * var(--font-scale, 1));
@@ -2940,7 +2942,7 @@ button.ayah-mark {
   align-items: center;
   justify-content: flex-start;
   gap: 0;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   line-height: 1;
   overflow: hidden;
   white-space: nowrap;
@@ -2968,6 +2970,11 @@ button.ayah-mark {
   color: inherit;
   cursor: pointer;
   line-height: 1;
+}
+
+/* Inside a line of --font-quran words the mark keeps v1.001's cups and digits. */
+.mushaf-line .mushaf-mark {
+  font-family: var(--font-arabic);
 }
 
 .mushaf-mark {
@@ -3704,7 +3711,7 @@ button.ayah-mark {
   width: 100%;
   overflow: hidden;
   color: color-mix(in srgb, var(--ink) 92%, transparent);
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: 1.5rem;
   line-height: 2.25rem;
   text-align: right;
@@ -4052,7 +4059,7 @@ button.ayah-mark {
 
 .reading-preview__arabic {
   margin: 0;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: calc(1.875rem * var(--preview-scale, 1));
   line-height: 1.7;
   color: var(--ink);
@@ -5044,7 +5051,7 @@ button.ayah-mark {
 
 .root-word-arabic {
   color: var(--ink);
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: 3.5rem;
   line-height: 1.38;
   unicode-bidi: isolate;
@@ -5534,7 +5541,7 @@ button.ayah-mark {
 
 .root-occurrence-word [lang='ar'] {
   color: var(--ink);
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: 1.5rem;
   line-height: 1.5;
   unicode-bidi: isolate;

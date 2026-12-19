@@ -5,6 +5,18 @@
   font-display: swap;
 }
 /*
+ * KFGQPC Hafs v2.2 — the Quran's own words (--font-quran). In the text's
+ * orthography U+0652 is the round zero of a silent letter and U+06E1 the
+ * sukun; v1.001 above draws both as the sukun. v2.2 lacks the ornate
+ * brackets and precomposed alef madda, which fall back to v1.001 through
+ * the stack. Both files ship unmodified (the KFGQPC licence forbids changes).
+ */
+@font-face {
+  font-family: 'Hafs Quran';
+  src: url('./fonts/uthmanic_hafs_v22.ttf') format('truetype');
+  font-display: swap;
+}
+/*
  * Junicode 2 (Peter S. Baker, SIL OFL 1.1), set as Garamond — the English
  * face, the same cut Android ships (tools/build_junicode_fonts.py). Its
  * x-height is 0.418 em to EB Garamond's 0.405, so size-adjust sets it at

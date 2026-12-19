@@ -77,6 +77,7 @@ import com.beautifulquran.data.model.Surah
 import com.beautifulquran.ui.reader.VerseBookmarkRibbon
 import com.beautifulquran.ui.reader.VERSE_ANNOTATION_INK_ALPHA
 import com.beautifulquran.ui.reader.verseAnnotationStyle
+import com.beautifulquran.ui.theme.QuranTextFontFamily
 import com.beautifulquran.ui.theme.suppliedWordsText
 import com.beautifulquran.ui.theme.ArabicTitleStyle
 import com.beautifulquran.ui.theme.PaperSearchField
@@ -440,7 +441,7 @@ private fun BookmarkAyahRow(
         ) {
             Text(
                 text = bookmark.text,
-                style = ArabicTitleStyle.copy(fontSize = 24.sp, lineHeight = 36.sp),
+                style = ArabicTitleStyle.copy(fontFamily = QuranTextFontFamily, fontSize = 24.sp, lineHeight = 36.sp),
                 color = QuranTheme.ink.strong,
                 textAlign = TextAlign.End,
                 maxLines = 2,

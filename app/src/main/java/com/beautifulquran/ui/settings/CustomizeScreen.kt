@@ -113,7 +113,6 @@ import com.beautifulquran.ui.theme.leafLeadingEm
 import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
-import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.InkExpandEasing
@@ -1018,8 +1017,8 @@ private fun PreviewArabicLine(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Text(
             text = run,
-            fontFamily = HafsFontFamily,
-            fontSize = PreviewArabicSize,
+            fontFamily = arabicType.fontFamily,
+            fontSize = arabicSize,
             // The Scroll's Arabic-only leading (ResponsiveHafsAyah).
             lineHeight = 1.7.em,
             textAlign = TextAlign.Right,

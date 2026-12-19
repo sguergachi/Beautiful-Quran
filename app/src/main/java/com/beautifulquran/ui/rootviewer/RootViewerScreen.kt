@@ -81,6 +81,7 @@ import androidx.compose.ui.text.withStyle
 import com.beautifulquran.data.model.RootLemmaSummary
 import com.beautifulquran.data.model.RootOccurrence
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.ui.theme.QuranTextFontFamily
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.lining
 import com.beautifulquran.ui.theme.SmallTitleFontFamily
@@ -968,7 +969,7 @@ private fun OccurrenceRow(occurrence: RootOccurrence, isCurrent: Boolean, onClic
         ) {
             Text(
                 text = occurrence.arabic,
-                fontFamily = HafsFontFamily,
+                fontFamily = QuranTextFontFamily,
                 fontSize = 24.sp,
                 lineHeight = 36.sp,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -1490,7 +1491,7 @@ private fun WordHeader(word: Word, isPlaying: Boolean, onPlay: () -> Unit) {
         Spacer(Modifier.width(32.dp))
         Text(
             text = word.arabic,
-            fontFamily = HafsFontFamily,
+            fontFamily = QuranTextFontFamily,
             fontSize = 48.sp,
             lineHeight = 68.sp,
             color = MaterialTheme.colorScheme.onSurface,
@@ -1542,7 +1543,7 @@ private fun CollapsedWordTitle(
             Spacer(Modifier.width(26.dp))
             Text(
                 text = word.arabic,
-                fontFamily = HafsFontFamily,
+                fontFamily = QuranTextFontFamily,
                 fontSize = 20.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

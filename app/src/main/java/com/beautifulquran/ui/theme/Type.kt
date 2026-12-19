@@ -22,8 +22,26 @@ import com.beautifulquran.R
 import com.beautifulquran.domain.ENGLISH_LEAF_CAPACITY_CHARS
 import com.beautifulquran.domain.ENGLISH_LEAF_LEADING_EM
 
-/** KFGQPC HAFS Uthmanic Script — the reference typeface for the Quran text. */
+/**
+ * KFGQPC HAFS Uthmanic Script v1.001 — verse marks, chapter names, ornaments
+ * and every Arabic that is not the Quran's own encoded words. It carries the
+ * ornate brackets `﴿ ﴾` and precomposed آ that [QuranTextFontFamily] lacks,
+ * and it draws U+0652 as the plain sukun, which is what ordinary Arabic (the
+ * isti'adha, roots, lemmas, the lexicon) means by it.
+ */
 val HafsFontFamily = FontFamily(Font(R.font.hafs_uthmanic))
+
+/**
+ * KFGQPC HAFS Uthmanic Script v2.2 — the Quran's words, as encoded in
+ * `quran.db`. In that orthography U+0652 is the Madinah print's round zero
+ * (the letter is not pronounced, as on the waw of أُو۟لَـٰٓئِكَ) and U+06E1 is
+ * the sukun. v1.001 draws both as the sukun head, telling the reader to voice
+ * a silent letter in 3,970 words; v2.2 draws them apart. Both files are used
+ * unmodified — the KFGQPC licence forbids altering them — so a verse mark set
+ * inside a run of words takes [HafsFontFamily] in its own span
+ * (`appendAyahNumberMark`).
+ */
+val QuranTextFontFamily = FontFamily(Font(R.font.uthmanic_hafs_v22))
 
 /**
  * The Scroll's Arabic: a face and the multiple that sets it at Hafs's hand.
@@ -39,7 +57,7 @@ private val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_reg
 /** Scheherazade New (SIL Global, SIL OFL 1.1); alef 0.700 em. */
 private val ScheherazadeScrollType = ScrollArabicType(ScheherazadeFontFamily, 0.633f / 0.700f)
 
-val HafsScrollType = ScrollArabicType(HafsFontFamily, 1f)
+val HafsScrollType = ScrollArabicType(QuranTextFontFamily, 1f)
 
 fun scrollArabicType(face: com.beautifulquran.data.ScrollArabicFace): ScrollArabicType = when (face) {
     com.beautifulquran.data.ScrollArabicFace.HAFS -> HafsScrollType
@@ -570,7 +588,7 @@ val QuranTypography: Typography
 
 /** Base style for a single Arabic word in the follow-along view. */
 val ArabicWordStyle = TextStyle(
-    fontFamily = HafsFontFamily,
+    fontFamily = QuranTextFontFamily,
     fontSize = 30.sp,
     lineHeight = 1.9.em,
     textMotion = TextMotion.Static,

@@ -519,7 +519,7 @@
 
 .sheet[data-name='settings'] .reading-preview__arabic {
   margin: 0;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: calc(24px * var(--preview-scale, 1));
   line-height: 1.7;
   text-align: right;
@@ -664,7 +664,7 @@
 
 .reading-preview__qlines {
   --leaf-fit: 1;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: calc(20px * var(--leaf-fit));
   line-height: 1.85;
   color: var(--ink);
@@ -678,12 +678,13 @@
 }
 
 .reading-preview__qmark {
+  font-family: var(--font-arabic);
   color: var(--gold);
 }
 
 .reading-preview__qblock {
   margin: 0;
-  font-family: var(--font-arabic);
+  font-family: var(--font-quran);
   font-size: 20px;
   line-height: 1.85;
   text-align: justify;

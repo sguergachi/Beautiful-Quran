@@ -32,13 +32,14 @@ function cssColor(name: string, fallback: string): string {
  * Android draws this as stitched strips; the browser can hold one canvas.
  */
 export async function renderShareCard(verses: readonly ShareVerse[]): Promise<Blob> {
+  await document.fonts.load("28px 'Hafs Quran'")
   await document.fonts.load("28px 'Hafs Uthmanic'")
   await document.fonts.load("16px 'Junicode'")
   await document.fonts.load("16px 'EB Garamond'")
   const measure = document.createElement('canvas').getContext('2d')
   if (!measure) throw new Error('No canvas')
   const maxWidth = WIDTH - PAD_X * 2
-  measure.font = "28px 'Hafs Uthmanic', serif"
+  measure.font = "28px 'Hafs Quran', 'Hafs Uthmanic', serif"
   const arabicLines = verses.map((verse) => wrap(measure, verse.arabic, maxWidth))
   measure.font = "16px 'Junicode', 'EB Garamond', serif"
   const englishLines = verses.map((verse) =>
@@ -74,7 +75,7 @@ export async function renderShareCard(verses: readonly ShareVerse[]): Promise<Bl
   let y = PAD_TOP
   verses.forEach((_, index) => {
     ctx.fillStyle = ink
-    ctx.font = "28px 'Hafs Uthmanic', serif"
+    ctx.font = "28px 'Hafs Quran', 'Hafs Uthmanic', serif"
     for (const line of arabicLines[index]!) {
       y += 46
       ctx.fillText(line, WIDTH / 2, y - 12)
