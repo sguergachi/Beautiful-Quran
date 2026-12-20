@@ -15,8 +15,10 @@ extern "C" {
 #define QS_GRANULE 576
 
 /* Loudness of each granule of an MP3, in dB of its Huffman-coded spectrum
- * up to band_hz, first channel only (mid in M/S frames). Nothing is
- * synthesised: no stereo processing, no IMDCT, no filterbank.
+ * up to band_hz, of the mid channel (L+R)/sqrt 2: channel 0 of an M/S
+ * frame, both channels' lines summed in an L/R frame. Nothing is
+ * synthesised: no IMDCT, no filterbank. A frame that cannot be read holds
+ * the level before it.
  *
  * Writes at most max_out values to out_db and returns how many it wrote
  * (-1 if out of memory). *rate gets the sample rate (0 if no frame was

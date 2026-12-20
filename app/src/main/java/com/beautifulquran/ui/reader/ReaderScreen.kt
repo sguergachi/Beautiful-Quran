@@ -1083,8 +1083,7 @@ fun ReaderScreen(
     // the voice (EnglishPauses).
     if (settings.readingMode == ReadingMode.ENGLISH_ONLY || InkEngine.readsPauses) {
         LaunchedEffect(playerState.nowPlaying?.surahId, listeningAyah, settings.reciterId) {
-            val reciterId = playerState.nowPlaying?.reciterId
-            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url, reciterId) }
+            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url) }
         }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()

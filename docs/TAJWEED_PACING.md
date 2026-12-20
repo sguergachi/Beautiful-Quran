@@ -352,7 +352,7 @@ counts **audible time only**: progress is audible milliseconds so far over the
 word's audible milliseconds. The ink stands still in a pause, starts when the
 word's sound starts and finishes when the voice stops; the tajweed curve maps
 that audible clock as before. The pauses are the verse's own, read from its
-decoded audio by the same detector English reading uses (`EnglishPauses`:
+MP3 by the native engine (`native/quiet`, no decode) and the same rules English reading uses (`EnglishPauses`:
 median-filtered loudness ≥ 180 ms at 20 dB under the verse's 95th percentile,
 plus shallow stops at waqf marks) and pinned once the verse's voice begins, so
 a late detection reshapes only words still to come, never the running one.
@@ -371,7 +371,7 @@ word nothing of its own is the word itself, not an echo. A paced word stops
 the gate at its spoken end, since its letter curve already rests through the
 timed gap. A verse whose audio is not analysed yet also keeps the
 timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
-Android only: the web reader has no decoded-audio pause detection.
+Android only: the web reader has no audio pause detection.
 
 ### Join by voice — a written join is drawn only if it is heard
 

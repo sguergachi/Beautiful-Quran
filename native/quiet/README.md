@@ -1,8 +1,10 @@
 # quiet — silence detection without decoding
 
-Reads an MP3's loudness from its Huffman-coded spectrum: no stereo
-processing, no IMDCT, no synthesis filterbank, first channel only (mid in
-M/S frames), spectrum capped at the speech band (4 kHz). One dB value per
+Reads an MP3's loudness from its Huffman-coded spectrum: no IMDCT, no
+synthesis filterbank, spectrum capped at the speech band (4 kHz), of the
+mid channel (L+R)/√2 — what a listener hears of both speakers. M/S frames
+code it as channel 0; L/R frames (all of Hani's, 79% of Sudais's) decode
+both channels' band and sum the lines. One dB value per
 granule (13 ms at 44.1 kHz), timed as a gapless player hears it: the LAME
 tag's encoder delay or an iTunSMPB comment (the app's verse clips) + 529
 trimmed; a level is heard 0.8 granule into its granule.
@@ -27,19 +29,32 @@ Desktop build:
 
     cmake -S native/quiet -B build/quiet -G Ninja && cmake --build build/quiet
 
-In the app, Ink Lab → Sync → "Native silence" switches to a full MediaCodec
-decode for comparison, shows the engine's CPU per audio minute, and
-"Measure battery" compares both engines' current draw on the phone.
+It is the app's only pause detector (`EnglishPauses`). Ink Lab → Sync shows
+its CPU per audio minute, and "Measure battery" compares its current draw
+on the phone with a full MediaCodec decode of the same verse.
 
-Findings (2026-12-20, 7 reciters, ~/qasr/audio):
-- Loudness tracks decoded PCM at r = 0.93–0.999 (side info alone: 0.15–0.95).
-- Pauses vs a full decode: recall 0.96–1.00 for Minshawi, Husary,
-  Alafasy, Abdul Basit, Shuraym; Sudais 0.76–0.83, Hani 0.53–0.62 (their
-  pauses sit within ~2 dB of the −20 dB cut; ours reads ~2 dB higher in
-  pauses because the codec still codes room noise). Edges ~10 ms apart.
-  The app keeps the full decode for those two (`EnglishPauses.readsNatively`).
-- CPU: 6–9 ms per audio-minute on x86 (≈8,500× realtime), 4.5–8× less
-  than a full minimp3 decode.
+Findings (2026-12-20, 7 reciters × 60 verses, ~/qasr/audio; same pause
+rules throughout: −20 dB under the 95th percentile, ≥180 ms):
+
+| Pauses vs | native | app's old full decode (ch0, block-mean) |
+|---|---|---|
+| ffmpeg mono mix, 8 kHz (what is heard), F1 | **0.942** | 0.810 |
+| Hani's measured quiet (assets/silence/7.txt, 570 spans), recall | **0.951** | 0.886 |
+
+Per reciter vs the mono mix (recall/precision): Minshawi .99/.98, Husary
+.98/.99, Alafasy .99/.90, Hani .91/.87, Abdul Basit .98/.98, Shuraym
+.91/.93, Sudais .87/.92. Edges ~10 ms. Where native and a decode disagree
+the decoded level sits at −18 to −22 dB: borderline pauses, not misses.
+
+What did not help: a low cut (80–250 Hz), narrower bands (1.5–2.5 kHz),
+±1 dB on the threshold, a two-level (core/extend) rule and power smoothing
+over 2–3 granules each trade recall for precision without gaining F1.
+Reading only channel 0 was the one real loss: in L/R frames that is the
+left speaker alone (Hani F1 0.78 → 0.89 when fixed).
+
+CPU (x86, `prototype/bench.c`): 5.9 ms per audio-minute for M/S reciters
+(10,000× realtime, 8× less than a full minimp3 decode); 10.7–11.8 for the
+L/R ones, which decode two channels' band (5,000× realtime, 4–5× less).
 
 To regenerate the patched header after updating minimp3:
 

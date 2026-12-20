@@ -1146,20 +1146,15 @@ private fun TuningSlider(
 }
 
 /**
- * Which engine finds the reciter's pauses, what it has cost so far, and a
- * battery measurement of both ([QuietMeter]).
+ * What finding the reciter's pauses has cost so far, and a battery
+ * measurement of the native engine against a full decode ([QuietMeter]).
  */
 @Composable
 private fun SilenceEngineLab() {
     val context = LocalContext.current
-    TuningToggle("Native silence", EnglishPauses.nativeEngine) { EnglishPauses.nativeEngine = it }
     val tally = QuietMeter.tally.value
     LabCaption(
-        if (!EnglishPauses.nativeEngine) {
-            "Off: pauses come from a full MediaCodec decode of each verse."
-        } else if (!com.beautifulquran.playback.QuietLevels.available) {
-            "The native engine did not load on this phone; pauses come from a full decode."
-        } else if (tally.verses == 0) {
+        if (tally.verses == 0) {
             "Pauses are read from the MP3 without decoding it. Play a verse to see the cost."
         } else {
             "%d verses, %.1f min of audio, %.1f ms of CPU: %.1f ms per audio minute.".format(
