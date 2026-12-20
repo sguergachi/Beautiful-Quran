@@ -193,7 +193,7 @@ internal object EnglishPauses {
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (!QuietLevels.available) null else TarjiVersePulse.verseBytes(context, url)
         } ?: return null
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        return kotlinx.coroutines.withContext(QuietLevels.dispatcher) {
             QuietMeter.timed(native = true) {
                 val levels = QuietLevels.read(bytes) ?: return@timed null to 0.0
                 analyze(levels) to levels.audioMs
