@@ -171,6 +171,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -362,6 +363,13 @@ fun ReaderScreen(
     // null once it has gone (timed out, scrolled, turned, dismissed, taken).
     var backToStartSurah by remember { mutableStateOf<Int?>(null) }
     var backToStartConsidered by remember { mutableStateOf(false) }
+    // "Scroll back": where the list stood when the bar's chapter name took the
+    // reader to the top, or null once the offer has gone (timed out, scrolled,
+    // jumped, taken).
+    var scrollBack by remember { mutableStateOf<ScrollBackPlace?>(null) }
+    // The glide to the top / back down / to the start under way, so a finger
+    // put down on the page can stop it where it is.
+    val listGlide = remember { arrayOfNulls<Job>(1) }
     var placeUnfurlToken by remember(surahId) { mutableIntStateOf(0) }
     val mushafUi by viewModel.mushaf.collectAsStateWithLifecycle()
     val mushafMode = settings.readingLayout == ReadingLayout.MUSHAF
@@ -1314,10 +1322,30 @@ fun ReaderScreen(
         delay(ChapterPlace.BACK_TO_START_MS)
         backToStartSurah = null
     }
+    LaunchedEffect(scrollBack) {
+        if (scrollBack == null) return@LaunchedEffect
+        delay(ChapterPlace.SCROLL_BACK_MS)
+        scrollBack = null
+    }
     // Recitation takes the page: the voice decides where the reader is now.
     LaunchedEffect(recitingActive) {
-        if (recitingActive) backToStartSurah = null
+        if (recitingActive) {
+            backToStartSurah = null
+            scrollBack = null
+        }
     }
+    fun glideList(index: Int, offset: Int = 0) {
+        listGlide[0]?.cancel()
+        listGlide[0] = scope.launch { listState.glideToItem(index, offset) }
+    }
+    fun scrollBackDown() {
+        val place = scrollBack?.takeIf { it.surahId == renderedSurahId } ?: return
+        scrollBack = null
+        glideList(place.index, place.offset)
+    }
+    // The saved place is item positions in this chapter at this type size;
+    // another chapter or a pinch makes it meaningless, so the offer goes.
+    LaunchedEffect(renderedSurahId, settings.fontScale) { scrollBack = null }
     fun goBackToStart() {
         backToStartSurah = null
         if (mushafMode) {
@@ -1330,7 +1358,7 @@ fun ReaderScreen(
         } else {
             // The same way back as the bar's chapter name: the very top, so the
             // chapter's title and basmalah open the page again.
-            scope.launch { listState.animateScrollToItem(0) }
+            glideList(0)
         }
     }
 
@@ -2095,7 +2123,17 @@ fun ReaderScreen(
                                     .quietClickable(
                                         enabled = !mushafMode && topTitleAlpha > 0.5f && scrolledPastHeader,
                                         role = Role.Button,
-                                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                                        onClick = {
+                                            backToStartSurah = null
+                                            // A second tap mid-glide keeps the place
+                                            // the first one left, not a point on the way.
+                                            scrollBack = scrollBack ?: ChapterPlace.scrollBackPlace(
+                                                surahId = renderedSurahId,
+                                                index = listState.firstVisibleItemIndex,
+                                                offset = listState.firstVisibleItemScrollOffset,
+                                            )
+                                            glideList(0)
+                                        },
                                     )
                                     .graphicsLayer {
                                         val t = if (followsHeader) {
@@ -2987,6 +3025,20 @@ fun ReaderScreen(
                 slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
                     editingAnnotationAyah != 0 || gathering,
             )
+            val scrollBackSlotTaken = mushafMode || showReturnToAyah || rootReturnVisible ||
+                ayahSelectorExpanded || editingAnnotationAyah != 0 || gathering || showBackToStart
+            val showScrollBack = ChapterPlace.backToStartVisible(
+                offerSurahId = scrollBack?.surahId,
+                renderedSurahId = renderedSurahId,
+                recitingActive = recitingActive,
+                slotTaken = scrollBackSlotTaken,
+            )
+            // Unlike Back to start it does not wait out what took the foot:
+            // the reader has gone somewhere else (the wheel, a concordance
+            // jump, the Mushaf), and coming back to the offer would undo it.
+            LaunchedEffect(scrollBackSlotTaken) {
+                if (scrollBackSlotTaken) scrollBack = null
+            }
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -3460,6 +3512,8 @@ fun ReaderScreen(
                             val touchSlop = viewConfiguration.touchSlop
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                // A finger on the page stops a glide where it is.
+                                listGlide[0]?.cancel()
                                 // Capture dock state for this gesture only. A fling that
                                 // later reaches either edge must stop there, not pull.
                                 gestureBeganAtChapterTop = !listState.canScrollBackward
@@ -3480,6 +3534,7 @@ fun ReaderScreen(
                                                 if (distance > touchSlop) {
                                                     dragStarted = true
                                                     backToStartSurah = null
+                                                    scrollBack = null
                                                     if (rootReturnVisible) {
                                                         onRootReturnUserMovedLatest.value()
                                                     }
@@ -3982,6 +4037,7 @@ fun ReaderScreen(
                     interactive = !recitingActive,
                     onJumpToAyah = { ayah ->
                         backToStartSurah = null
+                        scrollBack = null
                         dispatch(
                             ReaderInteractionEvent.JumpRequested(
                                 ayah = ayah,
@@ -4046,6 +4102,9 @@ fun ReaderScreen(
                             onClick = ::goBackToStart,
                             onDismiss = { backToStartSurah = null },
                         )
+                    }
+                    FloatingPaperControl(visible = showScrollBack) {
+                        ScrollBackPill(onClick = ::scrollBackDown)
                     }
                 }
             }

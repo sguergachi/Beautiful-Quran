@@ -4665,8 +4665,29 @@ fun BackToStartPill(
     )
 }
 
-/** Which way a [ReturnPill]'s chevron points: back (left) or up the page. */
-enum class ReturnPillHeading { Back, Up }
+/**
+ * "Scroll back" after the bar's chapter name took the reader to the top: the
+ * same [ReturnPill], its chevron pointing down to where the reader was. Goes
+ * on its own after [ChapterPlace.SCROLL_BACK_MS] or the first hand scroll.
+ * See docs/DESIGN.md ("Chapter place").
+ */
+@Composable
+fun ScrollBackPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ReturnPill(
+        label = "Scroll back",
+        detail = null,
+        heading = ReturnPillHeading.Down,
+        contentDescription = "Scroll back to where you were",
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** Which way a [ReturnPill]'s chevron points: back (left), up or down the page. */
+enum class ReturnPillHeading { Back, Up, Down }
 
 /**
  * The reader's floating "take me back" control, in the same language as the
@@ -4730,6 +4751,11 @@ fun ReturnPill(
                         moveTo(w * 0.22f, h * 0.62f)
                         lineTo(w * 0.50f, h * 0.38f)
                         lineTo(w * 0.78f, h * 0.62f)
+                    }
+                    ReturnPillHeading.Down -> {
+                        moveTo(w * 0.22f, h * 0.38f)
+                        lineTo(w * 0.50f, h * 0.62f)
+                        lineTo(w * 0.78f, h * 0.38f)
                     }
                 }
             }
