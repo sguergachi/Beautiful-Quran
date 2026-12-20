@@ -33,8 +33,8 @@ internal object QuietMeter {
     /** The native engine's work on the verses played so far. */
     val tally = mutableStateOf(Tally())
 
-    /** The last verse's MP3, for [measure] to work on. */
-    @Volatile var sample: ByteArray? = null
+    /** The last verse worked out, for [measure] to fetch and work on: a name, not its audio. */
+    @Volatile var sampleUrl: String? = null
 
     /** [measure]'s progress, then its findings, one line each. */
     val report = mutableStateOf<List<String>>(emptyList())
@@ -45,7 +45,8 @@ internal object QuietMeter {
         val start = android.os.Debug.threadCpuTimeNanos()
         val (value, audioMs) = block()
         val cpuMs = (android.os.Debug.threadCpuTimeNanos() - start) / 1e6
-        if (native && audioMs > 0) {
+        // Verses are worked out on several threads at once: add under a lock.
+        if (native && audioMs > 0) synchronized(tally) {
             val t = tally.value
             tally.value = Tally(t.verses + 1, t.cpuMs + cpuMs, t.audioMs + audioMs)
         }
@@ -61,7 +62,7 @@ internal object QuietMeter {
     private const val SAMPLE_MS = 100L
 
     /**
-     * Measures both engines on [sample]: the phone at rest, the native engine
+     * Measures both engines on [sampleUrl]'s audio: the phone at rest, the native engine
      * back to back, at rest again, then a full decode back to back. Keep the
      * phone unplugged, still and on this screen for the minute it takes.
      */
@@ -71,8 +72,8 @@ internal object QuietMeter {
             return
         }
         val app = context.applicationContext
-        val bytes = sample
-        if (bytes == null) {
+        val url = sampleUrl
+        if (url == null) {
             report.value = listOf("Play a verse first: the measurement runs on its audio.")
             return
         }
@@ -89,6 +90,13 @@ internal object QuietMeter {
         job = scope.launch {
             try {
                 report.value = listOf("Measuring for about a minute. Keep the phone still on this screen.")
+                val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    runCatching { TarjiVersePulse.verseBytes(app, url) }.getOrNull()
+                }
+                if (bytes == null) {
+                    report.value = listOf("Could not read the last verse's audio.")
+                    return@launch
+                }
                 val voltage = (app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     ?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0).takeIf { it > 0 }?.div(1000.0) ?: 3.85
                 val fullJoules = fullJoules(battery, voltage)

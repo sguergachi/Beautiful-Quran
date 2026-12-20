@@ -81,10 +81,16 @@ int qs_levels(const uint8_t *mp3, int bytes, float *out_db, int max_out, int *ra
         if (HDR_IS_CRC(hdr)) get_bits(bs_frame, 16);
         memset(scratch.ist_pos, 0, sizeof(scratch.ist_pos));
         memcpy(dec.header, hdr, HDR_SIZE);
-        int main_data_begin = L3_read_side_info(bs_frame, scratch.gr_info, hdr);
-        if (main_data_begin < 0 || bs_frame->pos > bs_frame->limit) { memset(&dec, 0, sizeof(dec)); continue; }
-        int ok = L3_restore_reservoir(&dec, bs_frame, &scratch, main_data_begin);
         int grs = HDR_TEST_MPEG1(hdr) ? 2 : 1;
+        int main_data_begin = L3_read_side_info(bs_frame, scratch.gr_info, hdr);
+        if (main_data_begin < 0 || bs_frame->pos > bs_frame->limit) {
+            /* A frame that will not parse still takes its time: keep every
+             * later level at its own moment, and start the reservoir afresh. */
+            for (int igr = 0; igr < grs && n < max_out; igr++) out_db[n++] = -120.0f;
+            memset(&dec, 0, sizeof(dec));
+            continue;
+        }
+        int ok = L3_restore_reservoir(&dec, bs_frame, &scratch, main_data_begin);
         for (int igr = 0; igr < grs && n < max_out; igr++) {
             L3_gr_info_t *gr = scratch.gr_info + igr * nch;
             double e = 0;

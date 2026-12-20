@@ -1,6 +1,8 @@
 import ctypes, numpy as np, subprocess, sys, random, os, glob, time
 from evalpause import detect, pcm, pcm_db
-lib=ctypes.CDLL(os.path.abspath('libquiet.so'))
+# Desktop build: cmake -S native/quiet -B build/quiet && cmake --build build/quiet
+LIB=os.environ.get('QUIET_LIB', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../build/quiet/libquiet.so'))
+lib=ctypes.CDLL(LIB)
 def levels(path, band=4000):
     d=open(path,'rb').read(); out=(ctypes.c_float*400000)(); rate=ctypes.c_int(); trim=ctypes.c_int()
     n=lib.qs_levels(d,len(d),out,400000,ctypes.byref(rate),band,ctypes.byref(trim))
