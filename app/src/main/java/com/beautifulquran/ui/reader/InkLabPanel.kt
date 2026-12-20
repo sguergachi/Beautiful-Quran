@@ -202,7 +202,7 @@ fun InkLabPanel(
                         TuningToggle("Rewind wash", t.rewindPulse) {
                             InkEngine.tuning = t.copy(rewindPulse = it)
                         }
-                        LabCaption("In the silence before the reciter goes back several words, once the voice stops and the last word's wash is done, one soft edge washes backwards from its far end over the read words, taking them back to unread and reaching the word the voice returns to just after it does. The orange wash then lays a fresh coat over them that fades into read ink.")
+                        LabCaption("In the silence before the reciter goes back several words, once the voice stops and the last word's wash is done, one soft edge washes backwards from its far end over the read words, taking them back to unread and reaching the word the voice returns to as it does. The orange wash then lays a fresh coat over them that fades into read ink.")
                         TuningSlider("Rewind edge", t.rewindFeather, 0.1f..2f) {
                             InkEngine.tuning = t.copy(rewindFeather = it)
                         }

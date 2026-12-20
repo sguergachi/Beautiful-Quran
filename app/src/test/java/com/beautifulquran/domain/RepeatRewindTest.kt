@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** One soft edge washes back through the silence before a repeat, to the word the voice returns to. */
-// Word 3 is re-said 7600–8600, so by default the edge lands on it at 7600 + 300.
+// Word 3 is re-said 7600–8600; landing 300 ms late, the edge reaches it at 7900.
 class RepeatRewindTest {
     private fun seg(position: Int, start: Long, end: Long) = Segment(position, start, end)
 
@@ -19,12 +19,14 @@ class RepeatRewindTest {
         seg(7, 11600, 12600), seg(8, 12600, 13600),
     )
 
+    private val landing = RepeatRewind.Settings(landAfterMs = 300L)
+
     private fun shade(plans: List<RepeatRewind.Plan>, occurrence: Int?, ms: Long, position: Int) =
         RepeatRewind.shade(plans, occurrence, ms, position)
 
     @Test
     fun `a far jump back plans one rewind from the furthest word to the target`() {
-        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L)).single()
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = landing).single()
         assertEquals(7, plan.from)
         assertEquals(3, plan.to)
         assertEquals(6, plan.preIndex)
@@ -41,10 +43,9 @@ class RepeatRewindTest {
     fun `the landing waits at most half the target's voiced span`() {
         // Target said 7600–8000 only: it lands by 7800, leaving it time to ink back.
         val short = repeat.toMutableList().also { it[7] = seg(3, 7600, 8000) }
-        assertEquals(7800L, RepeatRewind.plan(short, quiet = listOf(6400L..7600L)).single().landMs)
-        // No landing time: the edge reaches the target exactly as the voice returns.
-        val exact = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L),
-            settings = RepeatRewind.Settings(landAfterMs = 0L)).single()
+        assertEquals(7800L, RepeatRewind.plan(short, quiet = listOf(6400L..7600L), settings = landing).single().landMs)
+        // By default no landing time: the edge reaches the target exactly as the voice returns.
+        val exact = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L)).single()
         assertEquals(7600L, exact.landMs)
     }
 
@@ -68,8 +69,8 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `one edge crosses the words newest first and reaches the target just after the voice returns`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+    fun `landing late, one edge crosses the words newest first and reaches the target after the voice returns`() {
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = landing)
         // Before the silence nothing is touched.
         for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 6, 6400, p), 0f)
         // Partway: the newest word is fully under, the target not yet reached, and
@@ -94,7 +95,7 @@ class RepeatRewindTest {
 
     @Test
     fun `the edge moves smoothly - eased out of rest and into the target, never backwards`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = landing)
         val plan = plans.single()
         var last = -1f
         var biggestStep = 0f
@@ -186,7 +187,7 @@ class RepeatRewindTest {
 
     @Test
     fun `a long silence is filled all the way to the voice's return`() {
-        val plan = RepeatRewind.plan(repeat, quiet = listOf(6100L..7600L)).single()
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(6100L..7600L), settings = landing).single()
         assertEquals(6100L, plan.startMs)
         assertEquals(7600L, plan.jumpMs)
         assertEquals(7900L, plan.landMs)
@@ -194,7 +195,7 @@ class RepeatRewindTest {
 
     @Test
     fun `once the repeat is under way the rewound words wait unread for their fresh coat`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = landing)
         // Landed: the target is unread; the orange coat (drawn from its own
         // progress) lays the new ink, so the old coat never comes back here.
         assertEquals(0f, shade(plans, 7, 7899, 3), 0.01f)

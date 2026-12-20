@@ -134,10 +134,10 @@ object InkEngine {
         val rewindMinWords: Int = 2,
         /**
          * The rewind's edge reaches the target this long after the voice
-         * returns (at most half the target's voiced span): the silence alone
-         * left too short a run to follow.
+         * returns (at most half the target's voiced span). 0: as it returns;
+         * landing later puts the edge under the orange's fresh coat.
          */
-        val rewindLandMs: Int = 300,
+        val rewindLandMs: Int = 0,
         /** Share of the rewind spent gathering speed from rest. */
         val rewindEaseIn: Float = 0.35f,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back

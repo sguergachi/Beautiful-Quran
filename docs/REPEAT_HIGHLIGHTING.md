@@ -627,7 +627,7 @@ and in it a reader cannot tell where the voice will come back in. The rewind
 wash fills that silence: one soft edge washes **backwards** over the words
 already read, the forward wash run in reverse, undoing their coat (taking
 them back to their unread look) newest first and reaching the first letter of
-the word the voice returns to just after the voice does. The orange repeat
+the word the voice returns to as the voice does. The orange repeat
 wash is then the fresh coat: it washes over the unread words as they are
 re-said, exactly as a first wash would but orange, and fades into ordinary
 read ink.
@@ -665,16 +665,16 @@ too fast and abrupt, so it became this single continuous edge.)
   in and the two fought there. When a word holds a rewind, its forward wash now
   ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
   becomes active), and the rewind starts at that moment from its far end.
-- **It always waits for the silence, and lands just after it.** The run
+- **It always waits for the silence, and lands as the voice returns.** The run
   starts when the voice stops, never over a word still being said. A long
   silence plays it slowly; a short breath plays it quicker. (Earlier cuts
   borrowed the held word's tail to keep at least 170, 280, then 420 ms a word;
   on device the owner preferred waiting for the silence to the extra time.)
-  Landing exactly as the repeat started still read as too fast, so the edge now
-  reaches the target's first letter `rewindLandMs` (300 ms) after the voice
-  returns, at most half the target's voiced span: it finishes crossing the
-  target as the orange wash begins on it (drawn on top), and the target then
-  inks back over what is left of its voiced span.
+  `rewindLandMs` (default 0) can land the edge later, at most half the
+  target's voiced span, finishing its crossing under the orange's fresh coat.
+  It shipped briefly at 300 ms to give a slow rewind more time; once the
+  orange became the fresh coat over unread ink, the edge vanishing under it
+  read wrong, so it lands with the voice again.
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
   gathers speed slowly over its first `rewindEaseIn` (35%), holds one steady
@@ -707,7 +707,7 @@ too fast and abrupt, so it became this single continuous edge.)
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (2), Rewind lands after ms (300), Rewind ease
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (2), Rewind lands after ms (0), Rewind ease
   in (0.35).
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows

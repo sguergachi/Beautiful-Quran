@@ -28,9 +28,8 @@ import com.beautifulquran.data.model.Segment
  * target. It always waits for the silence: it starts when the voice stops,
  * never on a word still being said, so a short breath plays it quicker and a
  * verse whose silence is not known yet has none. It lands a little after the
- * voice returns ([Settings.landAfterMs]): the silence alone was too short a
- * run to read, so the edge finishes its last word as the orange coat begins
- * on it.
+ * voice returns if [Settings.landAfterMs] asks, finishing its last word as
+ * the orange coat begins on it; by default it lands as the voice returns.
  *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
  * and the audible pauses read from its audio; [shade] reads one word at one
@@ -44,9 +43,9 @@ object RepeatRewind {
         /**
          * How long after the voice returns the edge reaches the target's first
          * letter, at most half the target's voiced span, so the target always
-         * has time to ink back as it is said.
+         * has time to take its fresh coat as it is said. 0: as the voice returns.
          */
-        val landAfterMs: Long = 300L,
+        val landAfterMs: Long = 0L,
         /** Share of the run spent gathering speed out of rest: a long, slow ease in. */
         val easeIn: Float = 0.35f,
     )
