@@ -339,6 +339,35 @@ Two refinements built into the curve, not the callers:
   point). The soft toe and shoulder come from the feather profile, which
   already has zero slope at both ends.
 
+### Silence gate — silence is not part of a word
+
+Word timings are contiguous, so a breath or waqf pause sits *inside* the word
+on one side of it: Minshawi's 5:2 times إِنَّ from 74.36 s, but ٱللَّهَۖ's
+echo dies away by ~74.45 s and he breathes until 75.48 s. Spread over the
+timed span, the ink crept through the silence and then hurried the voiced
+letters, and every pacing curve above was laid over time no letter is said in.
+
+The word's clock (`HighlightWashWindow.progressAt`, `VoiceGate`) therefore
+counts **audible time only**: progress is audible milliseconds so far over the
+word's audible milliseconds. The ink stands still in a pause, starts when the
+word's sound starts and finishes when the voice stops; the tajweed curve maps
+that audible clock as before. The pauses are the verse's own, read from its
+decoded audio by the same detector English reading uses (`EnglishPauses`:
+median-filtered loudness ≥ 180 ms at 20 dB under the verse's 95th percentile,
+plus shallow stops at waqf marks) and pinned once the verse's voice begins, so
+a late detection reshapes only words still to come, never the running one.
+Short closures (a shadda's held stop, qalqala) stay under 180 ms and keep
+moving; a held تّ long enough to read as a pause stands still, which is what
+the voice does.
+
+Two guards: a scrap of sound under 250 ms at the very start of the word that
+runs straight into a pause is the **previous word's echo** (the timing
+boundary fell on it) and counts as silence; and if the pauses would leave
+under 80 ms or 15 % of the word audible, the detection is not trusted and the
+timed clock is used. A verse whose audio is not analysed yet also keeps the
+timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
+Android only: the web reader has no decoded-audio pause detection.
+
 ## Integration — what changed where (Android, implemented)
 
 - **`InkEngine`** — `sweepMs` unchanged.
