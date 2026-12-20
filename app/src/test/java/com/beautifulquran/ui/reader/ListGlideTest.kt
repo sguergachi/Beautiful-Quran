@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,22 @@ class ListGlideTest {
         assertEquals(0.5f, ListGlide.stepShare(0.5f, 0.75f), 1e-6f)
         assertEquals(1f, ListGlide.stepShare(0.9f, 1f), 0f)
         assertEquals(1f, ListGlide.stepShare(1f, 1f), 0f)
+    }
+
+    @Test
+    fun `long trips glide eight screens and leap the rest`() {
+        assertEquals(3_000f, ListGlide.tripPx(-3_000f, 1_000f), 0f)
+        assertEquals(8_000f, ListGlide.tripPx(-160_000f, 1_000f), 0f)
+    }
+
+    @Test
+    fun `the leap lands short of the target by what the curve has left`() {
+        // Mean 400 px: 2 000 px left is five verses short, on the near side.
+        assertEquals(5, ListGlide.leapLanding(screen, firstIndex = 40, index = 0, leftPx = 2_000f))
+        assertEquals(195, ListGlide.leapLanding(screen, firstIndex = 40, index = 200, leftPx = 2_000f))
+        // Already within that reach: no leap, which would go backwards.
+        assertNull(ListGlide.leapLanding(screen, firstIndex = 40, index = 43, leftPx = 2_000f))
+        assertNull(ListGlide.leapLanding(screen, firstIndex = 40, index = 38, leftPx = 2_000f))
     }
 
     @Test

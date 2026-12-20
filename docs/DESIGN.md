@@ -1779,10 +1779,16 @@ pointing down, no ×. Tapping it glides back to the exact place the tap left
 hand scroll, on a rail jump, or when recitation starts, and yields the foot
 to everything Back to start yields to (and to Back to start itself). Scroll
 layout only: the Mushaf's bar name is not a way to the top.
-Both ways, and Back to start, are one continuous glide over every verse in
-between (`ListGlide.kt`): never `animateScrollToItem`'s jump to near the
-target and short slide. 380–900 ms, longer by the log of the screens crossed;
-a hand on the page stops it.
+Both ways, and Back to start, are one continuous glide (`ListGlide.kt`):
+never `animateScrollToItem`'s jump to near the target and short slide. Up to
+eight screens are scrolled every pixel of the way; a longer trip glides the
+first four, leaps the middle at full speed (where nothing can be read, and
+where scrolling through would compose every verse crossed in a few frames)
+and glides the last four into place. 380–730 ms, longer by the log of the
+screens glided. A finger put down on the page stops it where it is. The
+offer also goes when the chapter or the type size changes, or when anything
+else takes the page's foot (the reader has gone elsewhere); a second tap on
+the name mid-glide keeps the first place.
 
 Implementation: `ui/reader/ChapterPlace.kt` (resolution and visibility, unit
 tested), `SettingsRepository.chapterPlace` / `updateChapterPlace` (one
