@@ -1,3 +1,6 @@
+/* CPU of the partial decode vs a full minimp3 decode.
+ * cc -O2 -o bench bench.c fulldec.c ../src/quiet.c -I../include -I../third_party/minimp3 -lm
+ * ./bench "$HOME/qasr/audio/Minshawy_Murattal_128kbps_002*.mp3" 100 */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

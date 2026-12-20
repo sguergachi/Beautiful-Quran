@@ -19,7 +19,9 @@ One engine for the app and the offline timing tools:
   `seconds<TAB>dB` per granule. The desktop build also makes `libquiet.so`
   for Python ctypes.
 - `prototype/` — the evaluation against ffmpeg-decoded PCM with the app's
-  `EnglishPauses` rules, and a CPU benchmark.
+  `EnglishPauses` rules (`evalq.py`, needs ffmpeg, numpy and the desktop
+  build; `QUIET_LIB` overrides where it looks), and a CPU benchmark
+  (`bench.c`, build line at its top).
 
 Desktop build:
 
@@ -35,6 +37,7 @@ Findings (2026-12-20, 7 reciters, ~/qasr/audio):
   Alafasy, Abdul Basit, Shuraym; Sudais 0.76–0.83, Hani 0.53–0.62 (their
   pauses sit within ~2 dB of the −20 dB cut; ours reads ~2 dB higher in
   pauses because the codec still codes room noise). Edges ~10 ms apart.
+  The app keeps the full decode for those two (`EnglishPauses.readsNatively`).
 - CPU: 6–9 ms per audio-minute on x86 (≈8,500× realtime), 4.5–8× less
   than a full minimp3 decode.
 

@@ -647,16 +647,6 @@ object InkEngine {
         return kotlin.math.round(tuning.glossFadeMinMs - leadWallMs).toInt().coerceAtLeast(0)
     }
 
-    /**
-     * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
-     * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
-     * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving
-     * edge — holds back for a third of the word and then surges (peak 1.7,
-     * squeezed later still by a lead's restart). Faded as one block, that surge
-     * read as the English snapping dark. Higher powers hold the opening back
-     * longer and steepen the rest. The renderer spends this in perceived ink,
-     * not opacity (`glossFadeAlpha`).
-     */
     /** The time 0..1 at which [glossFade] reaches [v] (it is monotone). */
     fun glossFadeInverse(v: Float): Float {
         val target = v.coerceIn(0f, 1f)
@@ -671,6 +661,16 @@ object InkEngine {
         return (lo + hi) / 2f
     }
 
+    /**
+     * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
+     * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
+     * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving
+     * edge — holds back for a third of the word and then surges (peak 1.7,
+     * squeezed later still by a lead's restart). Faded as one block, that surge
+     * read as the English snapping dark. Higher powers hold the opening back
+     * longer and steepen the rest. The renderer spends this in perceived ink,
+     * not opacity (`glossFadeAlpha`).
+     */
     fun glossFade(u: Float): Float {
         val p = tuning.glossEaseIn
         val t = u.coerceIn(0f, 1f).let { if (p == 1f) it else Math.pow(it.toDouble(), p.toDouble()).toFloat() }
