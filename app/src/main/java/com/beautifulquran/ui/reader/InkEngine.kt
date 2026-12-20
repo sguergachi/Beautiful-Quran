@@ -134,6 +134,14 @@ object InkEngine {
         val rewindFeather: Float = 0.6f,
         /** A jump back of at least this many words gets a rewind. */
         val rewindMinWords: Int = 2,
+        /**
+         * The rewind's edge reaches the target this long after the voice
+         * returns (at most half the target's voiced span): the silence alone
+         * left too short a run to follow.
+         */
+        val rewindLandMs: Int = 300,
+        /** Share of the rewind spent gathering speed from rest. */
+        val rewindEaseIn: Float = 0.35f,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         val glintFadeMs: Int = 1_000,

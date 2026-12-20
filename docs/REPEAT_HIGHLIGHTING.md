@@ -626,7 +626,8 @@ Before a reciter goes back several words to repeat them there is a silence,
 and in it a reader cannot tell where the voice will come back in. The rewind
 wash fills that silence: one soft edge washes **backwards** over the words
 already read, the forward wash run in reverse, fading them newest first and
-reaching the first letter of the word the voice returns to as the voice does.
+reaching the first letter of the word the voice returns to just after the
+voice does.
 When the repeat starts, the orange wash goes over the faded words again and
 each one inks back to full across its own voiced span as it is re-said.
 
@@ -637,8 +638,8 @@ too fast and abrupt, so it became this single continuous edge.)
   every jump back of at least `Tuning.rewindMinWords` words *from the furthest
   word reached* (a jump from inside an earlier repeat would fade words behind
   still-lit ones, a gap invariant #10 forbids). `shade` is how much of one word,
-  from its start, still shows full ink at one frame, or `FOLLOW_REPEAT` while it
-  is re-said.
+  from its start, still shows full ink at one frame (`UNTOUCHED` when the
+  rewind leaves it alone).
 - **The silence is the audio's.** Word timings are contiguous: of 4,056
   bundled jumps back of two or more words, the median gap between the held
   word's end and the repeat's start is 0 ms (90th percentile 370 ms), so the
@@ -654,17 +655,23 @@ too fast and abrupt, so it became this single continuous edge.)
   in and the two fought there. When a word holds a rewind, its forward wash now
   ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
   becomes active), and the rewind starts at that moment from its far end.
-- **It always waits for the silence.** The run starts when the voice stops,
-  never over a word still being said, and the edge reaches the target's first
-  letter exactly when the repeat starts. A long silence plays it slowly; a short
-  breath plays it quicker. (Earlier cuts borrowed the held word's tail to keep
-  at least 170, 280, then 420 ms a word; on device the owner preferred waiting
-  for the silence to the extra time.)
+- **It always waits for the silence, and lands just after it.** The run
+  starts when the voice stops, never over a word still being said. A long
+  silence plays it slowly; a short breath plays it quicker. (Earlier cuts
+  borrowed the held word's tail to keep at least 170, 280, then 420 ms a word;
+  on device the owner preferred waiting for the silence to the extra time.)
+  Landing exactly as the repeat started still read as too fast, so the edge now
+  reaches the target's first letter `rewindLandMs` (300 ms) after the voice
+  returns, at most half the target's voiced span: it finishes crossing the
+  target as the orange wash begins on it (drawn on top), and the target then
+  inks back over what is left of its voiced span.
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
-  rises from rest over its first 15%, holds one steady speed (1.18× the run's
-  average), and settles into the target over its last 15%; easings that peaked
-  higher (1.9×, 1.6×, 1.35×) all read as fast on device. And
+  gathers speed slowly over its first `rewindEaseIn` (35%), holds one steady
+  speed (1.33× the run's average), and settles into the target over its last
+  15%. Speed changes along a smoothstep, so the edge creeps off its first
+  letters with no kick. (A full smootherstep peaked at 1.9× and read as fast; a
+  linear-ramp trapezoid with 15% ends, 1.18×, read as abrupt to start.) And
   its paper deepens in over the first 20% of the run (`strength`), so the edge
   never appears at full depth.
 - **One clock, no flicker.** The edge, the depth ramp and each word inking
@@ -689,9 +696,11 @@ too fast and abrupt, so it became this single continuous edge.)
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.55), Rewind edge
-  (0.6), Rewind from words back (2).
+  (0.6), Rewind from words back (2), Rewind lands after ms (300), Rewind ease
+  in (0.35).
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
-  jumps it has and how many found a silence to rewind in, with their windows. Web has no port yet.
+  jumps it has and how many found a silence to rewind in, with their windows
+  (`from->to start-jump+landing`). Web has no port yet.
 
 ## Traps we hit (read before touching this)
 

@@ -50,7 +50,7 @@ internal class RewindPlanCache {
             val jumps = RepeatRewind.farJumps(segments, settings)
             if (jumps > 0) log(
                 "${verse.surahId}:${verse.number} far jumps=$jumps rewinds=${plans.size} pauses=${quiet.size} " +
-                    plans.joinToString { "${it.from}->${it.to} ${it.startMs}-${it.jumpMs}" },
+                    plans.joinToString { "${it.from}->${it.to} ${it.startMs}-${it.jumpMs}+${it.landMs - it.jumpMs}" },
             )
         }
         return plans
@@ -84,7 +84,11 @@ internal class RepeatRewindInk(
         return segments to cache.get(
             segments,
             verseQuietFor(v.surahId, v.number, item.reciter),
-            RepeatRewind.Settings(minDistance = t.rewindMinWords.coerceAtLeast(1)),
+            RepeatRewind.Settings(
+                minDistance = t.rewindMinWords.coerceAtLeast(1),
+                landAfterMs = t.rewindLandMs.coerceAtLeast(0).toLong(),
+                easeIn = t.rewindEaseIn,
+            ),
             v,
         )
     }

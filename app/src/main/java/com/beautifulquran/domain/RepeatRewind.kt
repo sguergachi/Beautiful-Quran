@@ -15,12 +15,15 @@ import com.beautifulquran.data.model.Segment
  * as it is re-said.
  *
  * The edge is one continuous motion across the words: each word takes a share
- * of the silence in proportion to its length (its [weight]), so the edge moves
- * at one visual speed, and the whole run eases out of rest and into the target,
- * its paper deepening in over the run's opening so it never appears at once.
- * It always waits for the silence: it starts when the voice stops, never on
- * a word still being said, so a short breath plays it quicker and a verse
- * whose silence is not known yet has none.
+ * of the run in proportion to its length (its [weight]), so the edge moves
+ * at one visual speed, and the whole run gathers slowly out of rest and
+ * settles into the target, its paper deepening in over the run's opening so
+ * it never appears at once. It always waits for the silence: it starts when
+ * the voice stops, never on a word still being said, so a short breath plays
+ * it quicker and a verse whose silence is not known yet has none. It lands a
+ * little after the voice returns ([Settings.landAfterMs]): the silence alone
+ * was too short a run to read, so the edge finishes its last word as the
+ * orange wash begins re-inking it.
  *
  * Everything (the edge, and each word inking back as it is re-said) runs on
  * the one frame clock. Following the orange wash's own progress instead read
@@ -37,6 +40,14 @@ object RepeatRewind {
     data class Settings(
         /** Only a jump back at least this many words gets a rewind. */
         val minDistance: Int = 2,
+        /**
+         * How long after the voice returns the edge reaches the target's first
+         * letter, at most half the target's voiced span, so the target always
+         * has time to ink back as it is said.
+         */
+        val landAfterMs: Long = 300L,
+        /** Share of the run spent gathering speed out of rest: a long, slow ease in. */
+        val easeIn: Float = 0.35f,
     )
 
     /** One backtrack's rewind, on the verse's timing clock. */
@@ -53,8 +64,12 @@ object RepeatRewind {
         val endIndex: Int,
         /** When the edge leaves the end of [from]. */
         val startMs: Long,
-        /** When the voice returns at [to]: the edge reaches its first letter. */
+        /** When the voice returns at [to]. */
         val jumpMs: Long,
+        /** When the edge reaches [to]'s first letter: [jumpMs] or a little after. */
+        val landMs: Long,
+        /** [Settings.easeIn] for this run. */
+        val easeIn: Float,
         /**
          * Where along the whole run (0..1) the edge finishes each word, in the
          * order it crosses them: [from], [from] − 1, …, [to]. The last is 1.
@@ -63,7 +78,8 @@ object RepeatRewind {
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
-            other.startMs == startMs && other.jumpMs == jumpMs && other.bounds.contentEquals(bounds)
+            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs &&
+            other.easeIn == easeIn && other.bounds.contentEquals(bounds)
 
         override fun hashCode(): Int = (from * 31 + to) * 31 + startMs.hashCode()
     }
@@ -82,13 +98,15 @@ object RepeatRewind {
     private const val RAMP_SHARE = 0.2f
 
     /**
-     * Share of the run at each end spent easing out of rest and into the
-     * target; between, the edge holds one steady speed, only 1/(1 − [EASE_ENDS])
-     * = 1.18× the run's average. Easings peaking higher read as fast on device:
-     * a full smootherstep crosses the middle words at 1.9×, earlier cuts at 1.6×
-     * and 1.35×. The depth ramp ([strength]) still softens the start.
+     * Share of the run spent settling into the target. With [Settings.easeIn]
+     * the edge holds one steady speed between, 1/(1 − (in + out)/2) of the
+     * run's average: 1.33× at the default 0.35 in. Easings peaking higher read
+     * as fast on device: a full smootherstep crosses the middle words at 1.9×.
      */
-    private const val EASE_ENDS = 0.15f
+    private const val EASE_OUT = 0.15f
+
+    /** The edge lands no later than this share of the target's voiced span. */
+    private const val LAND_SHARE = 0.5f
 
     /**
      * An audible breath between the voice stopping and the jump splits the
@@ -127,6 +145,9 @@ object RepeatRewind {
                 endIndex = j
                 if (p == here.position) break
             }
+            val nextHoldEnd = segments.getOrNull(i + 2)?.startMs ?: next.endMs
+            val targetVoiced = (minOf(next.endMs, nextHoldEnd) - next.startMs).coerceAtLeast(0L)
+            val land = jumpMs + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             plans += Plan(
                 from = here.position,
                 to = next.position,
@@ -135,6 +156,8 @@ object RepeatRewind {
                 endIndex = endIndex,
                 startMs = start,
                 jumpMs = jumpMs,
+                landMs = land,
+                easeIn = settings.easeIn.coerceIn(0f, 1f - EASE_OUT),
                 bounds = bounds(here.position, next.position, weight),
             )
         }
@@ -194,7 +217,7 @@ object RepeatRewind {
      * voice is at occurrence [occurrence] and the ink clock reads [inkMs]: the
      * rest lies under the rewind's paper. [UNTOUCHED] when the rewind leaves
      * it alone. While re-said, a word inks back across its own voiced span,
-     * eased, beneath the orange wash.
+     * eased, beneath the orange wash; the target from when the edge lands.
      */
     fun shade(
         plans: List<Plan>,
@@ -205,8 +228,8 @@ object RepeatRewind {
     ): Float {
         val plan = planAt(plans, occurrence) ?: return UNTOUCHED
         if (position < plan.to || position > plan.from) return UNTOUCHED
-        if (occurrence == plan.preIndex) {
-            val g = ease(runTime(plan, inkMs))
+        if (inRun(plan, occurrence, inkMs)) {
+            val g = ease(runTime(plan, inkMs), plan.easeIn)
             val k = plan.from - position
             val lo = if (k == 0) 0f else plan.bounds[k - 1]
             val hi = plan.bounds[k]
@@ -220,7 +243,9 @@ object RepeatRewind {
             if (seg.position < position) continue
             val holdEnd = segments.getOrNull(j + 1)?.startMs ?: seg.endMs
             val voicedEnd = seg.endMs.coerceIn(seg.startMs + 1L, maxOf(holdEnd, seg.startMs + 1L))
-            val u = ((inkMs - seg.startMs).toFloat() / (voicedEnd - seg.startMs)).coerceIn(0f, 1f)
+            // The target inks back from where the edge landed on it.
+            val from = seg.startMs.coerceAtLeast(plan.landMs).coerceAtMost(voicedEnd - 1L)
+            val u = ((inkMs - from).toFloat() / (voicedEnd - from)).coerceIn(0f, 1f)
             return smootherstep(u)
         }
         return 0f
@@ -232,12 +257,16 @@ object RepeatRewind {
      */
     fun strength(plans: List<Plan>, occurrence: Int?, inkMs: Long): Float {
         val plan = planAt(plans, occurrence) ?: return 0f
-        if (occurrence != plan.preIndex) return 1f
+        if (!inRun(plan, occurrence, inkMs)) return 1f
         return smootherstep(runTime(plan, inkMs) / RAMP_SHARE)
     }
 
+    /** The edge is still travelling: the silence, then the target's opening until it lands. */
+    private fun inRun(plan: Plan, occurrence: Int?, inkMs: Long): Boolean =
+        occurrence == plan.preIndex || (occurrence == plan.jumpIndex && inkMs < plan.landMs)
+
     private fun runTime(plan: Plan, inkMs: Long): Float =
-        ((inkMs - plan.startMs).toFloat() / (plan.jumpMs - plan.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        ((inkMs - plan.startMs).toFloat() / (plan.landMs - plan.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
 
     private fun smootherstep(x: Float): Float {
         val t = x.coerceIn(0f, 1f)
@@ -245,16 +274,21 @@ object RepeatRewind {
     }
 
     /**
-     * The run's progress at linear time [t]: speed rises from rest over the
-     * first [EASE_ENDS], holds steady, and settles to rest over the last.
+     * The run's progress at linear time [t]: speed gathers from rest over the
+     * first [easeIn] of the run, holds steady, and settles to rest over the
+     * last [EASE_OUT]. Speed changes along a smoothstep, so it starts and stops
+     * changing gently too: the edge creeps off its first letters.
      */
-    internal fun ease(t: Float): Float {
+    internal fun ease(t: Float, easeIn: Float = Settings().easeIn): Float {
         val x = t.coerceIn(0f, 1f)
-        val a = EASE_ENDS
-        val v = 1f / (1f - a)
+        val a = easeIn.coerceIn(0f, 1f - EASE_OUT)
+        val b = EASE_OUT
+        val v = 1f / (1f - (a + b) / 2f)
+        // Distance covered over a smoothstep speed ramp of length 1: u³ − u⁴/2.
+        fun ramp(u: Float) = u * u * u - u * u * u * u / 2f
         return when {
-            x < a -> v * x * x / (2f * a)
-            x > 1f - a -> 1f - v * (1f - x) * (1f - x) / (2f * a)
+            x < a -> v * a * ramp(x / a)
+            x > 1f - b -> 1f - v * b * ramp((1f - x) / b)
             else -> v * (a / 2f + (x - a))
         }
     }

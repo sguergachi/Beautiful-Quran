@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** One soft edge washes back through the silence before a repeat, to the word the voice returns to. */
+// Word 3 is re-said 7600–8600, so by default the edge lands on it at 7600 + 300.
 class RepeatRewindTest {
     private fun seg(position: Int, start: Long, end: Long) = Segment(position, start, end)
 
@@ -32,6 +33,19 @@ class RepeatRewindTest {
         assertEquals(11, plan.endIndex)
         assertEquals(6400L, plan.startMs)
         assertEquals(7600L, plan.jumpMs)
+        // It lands a little after the voice returns.
+        assertEquals(7900L, plan.landMs)
+    }
+
+    @Test
+    fun `the landing waits at most half the target's voiced span`() {
+        // Target said 7600–8000 only: it lands by 7800, leaving it time to ink back.
+        val short = repeat.toMutableList().also { it[7] = seg(3, 7600, 8000) }
+        assertEquals(7800L, RepeatRewind.plan(short, quiet = listOf(6400L..7600L)).single().landMs)
+        // No landing time: the edge reaches the target exactly as the voice returns.
+        val exact = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L),
+            settings = RepeatRewind.Settings(landAfterMs = 0L)).single()
+        assertEquals(7600L, exact.landMs)
     }
 
     @Test
@@ -54,7 +68,7 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `one edge crosses the words newest first and reaches the target as the voice returns`() {
+    fun `one edge crosses the words newest first and reaches the target just after the voice returns`() {
         val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
         // Before the silence nothing is touched.
         for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 6, 6400, p), 0f)
@@ -66,8 +80,13 @@ class RepeatRewindTest {
         assertEquals(1, mid.count { it > 0f && it < 1f })
         // The shades never step back: words nearer the target are always inkier.
         assertEquals(mid.sortedDescending(), mid)
-        // At the jump the edge has just crossed the target's first letter.
-        for (p in 3..7) assertEquals(0f, shade(plans, 6, 7599, p), 0.01f)
+        // As the voice returns the edge is still crossing the target; the
+        // occurrence turning over does not move it.
+        assertEquals(shade(plans, 6, 7600, 3), shade(plans, 7, 7600, 3), 0f)
+        assertTrue(shade(plans, 7, 7600, 3) > 0f)
+        for (p in 4..7) assertEquals(0f, shade(plans, 7, 7600, p), 0f)
+        // It lands on the target's first letter.
+        for (p in 3..7) assertEquals(0f, shade(plans, 7, 7899, p), 0.01f)
         // Words outside the rewind are never touched.
         assertEquals(UNTOUCHED, shade(plans, 6, 7400, 2), 0f)
         assertEquals(UNTOUCHED, shade(plans, 6, 7400, 8), 0f)
@@ -79,9 +98,11 @@ class RepeatRewindTest {
         val plan = plans.single()
         var last = -1f
         var biggestStep = 0f
-        for (ms in 6400L..7600L step 8) {
-            // Total ink covered across all the words, in word units.
-            val covered = (3..7).sumOf { (1f - shade(plans, 6, ms, it)).toDouble() }.toFloat()
+        for (ms in 6400L..7900L step 8) {
+            // Total ink covered across all the words, in word units, across the
+            // voice's return.
+            val occurrence = if (ms < 7600L) 6 else 7
+            val covered = (3..7).sumOf { (1f - shade(plans, occurrence, ms, it)).toDouble() }.toFloat()
             assertTrue(covered >= last)
             if (last >= 0f) biggestStep = maxOf(biggestStep, covered - last)
             last = covered
@@ -126,14 +147,20 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `the edge holds one steady speed between short eased ends`() {
-        // Steady middle: equal time, equal distance, at 1/(1 - 0.15) of the average speed.
-        val v = 1f / 0.85f
+    fun `the edge gathers speed slowly, holds it, then settles`() {
+        // Steady middle: equal time, equal distance, at 1/(1 - (0.35 + 0.15)/2) of the average speed.
+        val v = 1f / 0.75f
         assertEquals(v * 0.1f, RepeatRewind.ease(0.5f) - RepeatRewind.ease(0.4f), 1e-5f)
         assertEquals(v * 0.1f, RepeatRewind.ease(0.8f) - RepeatRewind.ease(0.7f), 1e-5f)
-        // Continuous at the ends of the ramps.
-        assertEquals(RepeatRewind.ease(0.15f - 1e-4f), RepeatRewind.ease(0.15f + 1e-4f), 1e-3f)
+        // Continuous where the ramps meet the steady middle.
+        assertEquals(RepeatRewind.ease(0.35f - 1e-4f), RepeatRewind.ease(0.35f + 1e-4f), 1e-3f)
         assertEquals(RepeatRewind.ease(0.85f - 1e-4f), RepeatRewind.ease(0.85f + 1e-4f), 1e-3f)
+        // A slow ease in: a tenth of the way through, the edge has barely left.
+        assertTrue(RepeatRewind.ease(0.1f) < 0.02f)
+        // Speed itself starts changing gently: no kick on the first frames.
+        assertTrue(RepeatRewind.ease(0.02f) < 1e-4f)
+        // A longer ease in starts slower still.
+        assertTrue(RepeatRewind.ease(0.2f, easeIn = 0.6f) < RepeatRewind.ease(0.2f, easeIn = 0.35f))
     }
 
     @Test
@@ -155,6 +182,7 @@ class RepeatRewindTest {
         val plan = RepeatRewind.plan(repeat, quiet = listOf(6100L..7600L)).single()
         assertEquals(6100L, plan.startMs)
         assertEquals(7600L, plan.jumpMs)
+        assertEquals(7900L, plan.landMs)
     }
 
     @Test
@@ -171,12 +199,12 @@ class RepeatRewindTest {
     @Test
     fun `each faded word inks back as it is re-said, on the frame clock, with no step`() {
         val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
-        // The jump continues from where the run landed: the target fully under.
-        assertEquals(0f, shade(plans, 6, 7599, 3), 0.01f)
-        assertEquals(0f, shade(plans, 7, 7600, 3), 0f)
-        // Saying the target: it inks back across its voiced span, eased; the rest wait faded.
-        assertEquals(0.5f, shade(plans, 7, 8100, 3), 1e-4f)
-        assertEquals(0f, shade(plans, 7, 8100, 5), 0f)
+        // The target inks back from where the edge landed on it: no step.
+        assertEquals(0f, shade(plans, 7, 7899, 3), 0.01f)
+        assertEquals(0f, shade(plans, 7, 7900, 3), 0f)
+        // Then across the rest of its voiced span, eased; the rest wait faded.
+        assertEquals(0.5f, shade(plans, 7, 8250, 3), 1e-4f)
+        assertEquals(0f, shade(plans, 7, 8250, 5), 0f)
         // Done by the time the next word starts: the hand-over to UNTOUCHED is seamless.
         assertEquals(1f, shade(plans, 7, 8599, 3), 1e-3f)
         assertEquals(UNTOUCHED, shade(plans, 8, 8600, 3), 0f)
@@ -188,7 +216,7 @@ class RepeatRewindTest {
         assertEquals(UNTOUCHED, shade(plans, 12, 12700, 7), 0f)
         // Never moves backwards while a word is re-said.
         var last = -1f
-        for (ms in 7600L..8600L step 10) {
+        for (ms in 7900L..8600L step 10) {
             val v = shade(plans, 7, ms, 3)
             assertTrue(v >= last)
             last = v

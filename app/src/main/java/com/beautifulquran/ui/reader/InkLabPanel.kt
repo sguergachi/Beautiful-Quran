@@ -202,7 +202,7 @@ fun InkLabPanel(
                         TuningToggle("Rewind wash", t.rewindPulse) {
                             InkEngine.tuning = t.copy(rewindPulse = it)
                         }
-                        LabCaption("In the silence before the reciter goes back several words, once the voice stops and the last word's wash is done, one soft edge washes backwards from its far end over the read words, reaching the word the voice returns to as it does. The orange wash then re-inks them.")
+                        LabCaption("In the silence before the reciter goes back several words, once the voice stops and the last word's wash is done, one soft edge washes backwards from its far end over the read words, reaching the word the voice returns to just after it does. The orange wash then re-inks them.")
                         TuningSlider("Rewind depth", t.rewindDepth, 0.1f..0.8f) {
                             InkEngine.tuning = t.copy(rewindDepth = it)
                         }
@@ -211,6 +211,12 @@ fun InkLabPanel(
                         }
                         TuningSlider("Rewind from words back", t.rewindMinWords.toFloat(), 1f..8f, integer = true) {
                             InkEngine.tuning = t.copy(rewindMinWords = it.roundToInt())
+                        }
+                        TuningSlider("Rewind lands after ms", t.rewindLandMs.toFloat(), 0f..800f, integer = true) {
+                            InkEngine.tuning = t.copy(rewindLandMs = it.roundToInt())
+                        }
+                        TuningSlider("Rewind ease in", t.rewindEaseIn, 0.05f..0.7f) {
+                            InkEngine.tuning = t.copy(rewindEaseIn = it)
                         }
                     }
 
@@ -734,6 +740,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    rewindDepth = ${f(t.rewindDepth)},")
         appendLine("    rewindFeather = ${f(t.rewindFeather)},")
         appendLine("    rewindMinWords = ${t.rewindMinWords},")
+        appendLine("    rewindLandMs = ${t.rewindLandMs},")
+        appendLine("    rewindEaseIn = ${f(t.rewindEaseIn)},")
         appendLine("    glintFadeMs = ${t.glintFadeMs},")
         appendLine("    glintTintAlpha = ${f(t.glintTintAlpha)},")
         appendLine("    glintGlowAlpha = ${f(t.glintGlowAlpha)},")
