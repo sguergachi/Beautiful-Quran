@@ -86,23 +86,44 @@ int qs_levels(const uint8_t *mp3, int bytes, float *out_db, int max_out, int *ra
         if (main_data_begin < 0 || bs_frame->pos > bs_frame->limit) {
             /* A frame that will not parse still takes its time: keep every
              * later level at its own moment, and start the reservoir afresh. */
-            for (int igr = 0; igr < grs && n < max_out; igr++) out_db[n++] = -120.0f;
+            for (int igr = 0; igr < grs && n < max_out; igr++, n++) out_db[n] = n ? out_db[n - 1] : -120.0f;
             memset(&dec, 0, sizeof(dec));
             continue;
         }
         int ok = L3_restore_reservoir(&dec, bs_frame, &scratch, main_data_begin);
         for (int igr = 0; igr < grs && n < max_out; igr++) {
             L3_gr_info_t *gr = scratch.gr_info + igr * nch;
-            double e = 0;
-            if (ok) {
-                memset(scratch.grbuf[0], 0, sizeof(float) * 576);
-                int limit = scratch.bs.pos + gr[0].part_23_length;
-                L3_decode_scalefactors(dec.header, scratch.ist_pos[0], &scratch.bs, gr, scratch.scf, 0);
-                L3_huffman(scratch.grbuf[0], &scratch.bs, gr, scratch.scf, limit);
-                for (int ch = 1; ch < nch; ch++) scratch.bs.pos += gr[ch].part_23_length;
-                for (int k = 0; k < bins; k++) e += (double)scratch.grbuf[0][k] * scratch.grbuf[0][k];
+            if (!ok) {
+                /* Unreadable without the frames before it: hold the last level
+                 * rather than invent a silence. */
+                out_db[n] = n ? out_db[n - 1] : -120.0f;
+                n++;
+                continue;
             }
-            out_db[n++] = ok ? (float)(10.0 * log10(e / bins + 1e-12)) : -120.0f;
+            /* The level is the mid channel's, (L+R)/sqrt 2: what a listener
+             * hears of both speakers. M/S frames code it as channel 0; L/R
+             * frames (all of Hani ar-Rifai's, most of As-Sudais's) need the
+             * second channel's band too. */
+            int lr = nch == 2 && !HDR_IS_MS_STEREO(hdr);
+            double e = 0;
+            for (int ch = 0; ch < nch; ch++) {
+                if (ch == 1 && !lr) { scratch.bs.pos += gr[ch].part_23_length; continue; }
+                memset(scratch.grbuf[ch], 0, sizeof(float) * 576);
+                int limit = scratch.bs.pos + gr[ch].part_23_length;
+                L3_decode_scalefactors(dec.header, scratch.ist_pos[ch], &scratch.bs, gr + ch, scratch.scf, ch);
+                L3_huffman(scratch.grbuf[ch], &scratch.bs, gr + ch, scratch.scf, limit);
+            }
+            const float *a = scratch.grbuf[0], *b = scratch.grbuf[1];
+            if (!lr) {
+                for (int k = 0; k < bins; k++) e += (double)a[k] * a[k];
+            } else if (gr[0].block_type == gr[1].block_type && gr[0].mixed_block_flag == gr[1].mixed_block_flag) {
+                for (int k = 0; k < bins; k++) { double m = a[k] + b[k]; e += 0.5 * m * m; }
+            } else {
+                /* Window shapes differ, so lines do not pair up: the channels'
+                 * mean power, which only uncorrelated sound tells apart. */
+                for (int k = 0; k < bins; k++) e += 0.5 * ((double)a[k] * a[k] + (double)b[k] * b[k]);
+            }
+            out_db[n++] = (float)(10.0 * log10(e / bins + 1e-12));
         }
         L3_save_reservoir(&dec, &scratch);
     }

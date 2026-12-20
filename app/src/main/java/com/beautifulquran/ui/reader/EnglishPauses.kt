@@ -21,9 +21,11 @@ import kotlin.math.sqrt
  * of 27 pauses on a 25-verse sample, starting a little earlier than the table
  * (the voice's decaying tail) — which is where the English should land.
  *
- * The loudness comes from [QuietLevels], which reads it from the MP3's coded
- * spectrum without decoding; a full MediaCodec decode ([nativeEngine] off, or
- * audio the engine cannot read) gives the same rules PCM to work on.
+ * The loudness comes from [QuietLevels] alone, which reads it from the MP3's
+ * coded spectrum without decoding: the mid channel under 4 kHz, what a
+ * listener hears of both speakers. Against Hani's measured quiet it finds
+ * 95% of 570 spans, where a full decode of the first channel found 89%
+ * (native/quiet/README.md). Audio it cannot read has no pauses.
  */
 internal object EnglishPauses {
     const val QUIET_DB = -20f
@@ -149,37 +151,6 @@ internal object EnglishPauses {
     }
     private val pending = HashSet<String>()
 
-    /**
-     * Ink Lab: read loudness with the native engine (on) or a full MediaCodec
-     * decode (off), to compare their pauses and their cost ([QuietMeter]).
-     */
-    var nativeEngine: Boolean
-        get() = nativeState.value
-        set(value) {
-            if (value == nativeState.value) return
-            nativeState.value = value
-            synchronized(ready) {
-                engineGeneration++
-                ready.clear()
-            }
-        }
-    private val nativeState = mutableStateOf(true)
-
-    /** Bumped by every engine switch: a detection begun before it is done again. Under `ready`'s lock. */
-    private var engineGeneration = 0
-
-    /**
-     * Reciters who keep the full decode. Their pauses sit within ~2 dB of
-     * [QUIET_DB], and the native engine reads a pause ~2 dB louder (the codec
-     * still codes the room's noise): on 2026-12-20 it found only 53–62% of Hani
-     * ar-Rifai's pauses and 76–83% of As-Sudais's, against 96–100% for the
-     * other five measured (native/quiet/README.md).
-     */
-    private val DECODED_RECITERS = setOf(5, 7)
-
-    /** Whether [reciterId]'s pauses are read by the native engine. */
-    fun readsNatively(reciterId: Int?): Boolean = nativeEngine && reciterId !in DECODED_RECITERS
-
     /** A verse's analysed loudness, if worked out yet. Any thread. */
     fun ready(url: String): Loudness? = synchronized(ready) { ready[url] }
 
@@ -187,39 +158,25 @@ internal object EnglishPauses {
      * Detection runs here, not in the caller's scope: the reader restarts its
      * request effect on every verse change, and cancelling a detection mid-way
      * left its url pending, so the relaunch skipped it and that verse played
-     * with no pauses. Main thread, for the decoder's cache.
+     * with no pauses. Main thread.
      */
     private val scope by lazy {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
     }
 
-    /**
-     * Main thread: work out [url]'s pauses in the background, once; returns at
-     * once. [reciterId] picks the engine ([readsNatively]).
-     */
-    fun request(context: Context, url: String, reciterId: Int? = null) {
+    /** Main thread: work out [url]'s pauses in the background, once; returns at once. */
+    fun request(context: Context, url: String) {
         synchronized(ready) { if (ready.containsKey(url) || !pending.add(url)) return }
         val app = context.applicationContext
-        scope.launch { detect(app, url, reciterId) }
+        scope.launch { detect(app, url) }
     }
 
-    private suspend fun detect(context: Context, url: String, reciterId: Int?) {
+    private suspend fun detect(context: Context, url: String) {
         try {
-            // An engine switch mid-way would cache the other engine's answer:
-            // work the verse out again with the engine now chosen.
             QuietMeter.sampleUrl = url
-            repeat(3) {
-                val generation = synchronized(ready) { engineGeneration }
-                val native = readsNatively(reciterId)
-                val found = (if (native) readOrNull(context, url) else null) ?: decoded(context, url)
-                val stored = synchronized(ready) {
-                    (generation == engineGeneration).also { if (it) ready[url] = found }
-                }
-                if (!stored) return@repeat
-                log("${url.substringAfterLast('/')}${if (native) "" else " (decoded)"}: " +
-                    found.pauses.joinToString { "${it.startMs}-${it.endMs}" })
-                return
-            }
+            val found = read(context, url) ?: error("no MP3 audio the engine can read")
+            synchronized(ready) { ready[url] = found }
+            log("${url.substringAfterLast('/')}: ${found.pauses.joinToString { "${it.startMs}-${it.endMs}" }}")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failed: Throwable) {
@@ -241,24 +198,6 @@ internal object EnglishPauses {
                 val levels = QuietLevels.read(bytes) ?: return@timed null to 0.0
                 analyze(levels) to levels.audioMs
             }
-        }
-    }
-
-    /** [read], or null if the engine fails in any way: the full decode then stands in. */
-    private suspend fun readOrNull(context: Context, url: String): Loudness? = try {
-        read(context, url)
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-    } catch (failed: Throwable) {
-        log("${url.substringAfterLast('/')}: native ${failed.javaClass.simpleName} ${failed.message}")
-        null
-    }
-
-    /** [url]'s loudness from a full decode, shared with the tarjīʿ detector's cache. */
-    private suspend fun decoded(context: Context, url: String): Loudness {
-        val audio = TarjiVersePulse.decodedAudio(context, url)
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            analyze(audio.pcm, audio.hopSamples, audio.hopMs)
         }
     }
 

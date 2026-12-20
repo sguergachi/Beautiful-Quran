@@ -7,8 +7,8 @@ package com.beautifulquran.playback
  * the timing tools agree.
  *
  * Reading a verse costs a few milliseconds of one little core per minute of
- * recitation: Huffman-decoding the spectrum up to [BAND_HZ] of the first
- * channel and nothing more (no stereo, no IMDCT, no synthesis). A full
+ * recitation: Huffman-decoding the mid channel's spectrum up to [BAND_HZ]
+ * and nothing more (no IMDCT, no synthesis). A full
  * MediaCodec decode does all of that for every sample, in another process.
  */
 internal object QuietLevels {
