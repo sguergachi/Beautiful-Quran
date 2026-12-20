@@ -1,7 +1,9 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.runtime.mutableStateOf
+import com.beautifulquran.domain.HighlightWashWindow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,26 +17,24 @@ import org.junit.Test
 class GlossTailTest {
 
     @Test
-    fun `a short word's gloss keeps fading to the minimum length`() {
-        // Fares Abbad 4:140 ٱللَّهِ, 720 ms, nothing led it in.
-        assertEquals(280, InkEngine.glossTailMs(720, 0f))
-        assertEquals(860, InkEngine.glossTailMs(140, 0f))
-        assertEquals(0, InkEngine.glossTailMs(1000, 0f))
-        assertEquals(0, InkEngine.glossTailMs(2400, 0f))
+    fun `the word's own part of the fade takes at least the minimum`() {
+        // Fares Abbad 4:140 ٱللَّهِ, 720 ms, nothing led it in: 1 s of gloss.
+        assertEquals(1000, InkEngine.glossMinWordMs(720, 0f))
+        assertEquals(1000, InkEngine.glossMinWordMs(2400, 0f))
     }
 
     @Test
-    fun `the lead it borrowed counts toward the fade`() {
+    fun `the lead it borrowed counts toward the minimum`() {
         // Minshawi 5:11 ٱللَّهِ: 1160 ms of its own after a 332 ms lead (share 0.2225).
-        assertEquals(0, InkEngine.glossTailMs(1160, 0.2225f))
-        // 600 ms after a third-share lead is 900 ms of fade: 100 ms to go.
-        assertEquals(100, InkEngine.glossTailMs(600, 1f / 3f))
+        assertEquals(668, InkEngine.glossMinWordMs(1160, 0.2225f))
+        // 600 ms after a third-share lead (300 ms): 700 ms to go.
+        assertEquals(700, InkEngine.glossMinWordMs(600, 1f / 3f))
     }
 
     @Test
-    fun `no timing, or a zero length, gets no tail`() {
-        assertEquals(0, InkEngine.glossTailMs(null, 0f))
-        assertEquals(0, InkEngine.glossTailMs(0, 0f))
+    fun `no timing, or a zero length, gets no minimum`() {
+        assertEquals(0, InkEngine.glossMinWordMs(null, 0f))
+        assertEquals(0, InkEngine.glossMinWordMs(0, 0f))
     }
 
     @Test
@@ -69,18 +69,37 @@ class GlossTailTest {
         assertEquals(wasl.displayProgress(), wasl.glossProgress(), 0f)
     }
 
+    private fun window(durationMs: Long, glossMinMs: Long, quiet: List<LongRange> = emptyList()) =
+        HighlightWashWindow(5, 11, 1L, startMs = 0L, durationMs = durationMs, quiet = quiet, glossMinMs = glossMinMs)
+
     @Test
-    fun `the arabic wash still finishes at its original end`() {
-        // 720 ms word, 100 ms tail: the stretched window is 820 ms.
-        val windowMs = 820L
-        assertEquals(1f, arabicWashProgress(720f / 820f, windowMs, 100L), 1e-6f)
-        assertEquals(0.5f, arabicWashProgress(360f / 820f, windowMs, 100L), 1e-6f)
-        // The gloss keeps going to the end of the stretched window.
-        assertEquals(1f, arabicWashProgress(1f, windowMs, 100L), 0f)
+    fun `a short word's gloss settles on after its arabic`() {
+        val w = window(720L, glossMinMs = 1000L)
+        assertEquals(1f, w.progressAt(720L), 0f)
+        assertEquals(0.72f, w.glossProgressAt(720L), 1e-6f)
+        assertFalse(w.settledAt(720L))
+        assertEquals(1f, w.glossProgressAt(1000L), 0f)
+        assertTrue(w.settledAt(1000L))
     }
 
     @Test
-    fun `no tail leaves the wash untouched`() {
-        assertEquals(0.37f, arabicWashProgress(0.37f, 720L, 0L), 0f)
+    fun `a long word's gloss ends with its voice`() {
+        val w = window(2000L, glossMinMs = 1000L)
+        assertEquals(0.5f, w.glossProgressAt(1000L), 1e-6f)
+        assertTrue(w.settledAt(2000L))
+    }
+
+    @Test
+    fun `a pause holds the gloss and a breath after the word still lets it finish`() {
+        // Voice 0..300 and 500..700, quiet 300..500 and from 700 to the 1000 ms end.
+        val w = window(1000L, glossMinMs = 1000L, quiet = listOf(300L..500L, 700L..1000L))
+        assertEquals(w.glossProgressAt(300L), w.glossProgressAt(450L), 0f)
+        // Voice stopped at 700 after 500 ms audible: the Arabic is done, the gloss runs on in plain time.
+        assertEquals(1f, w.progressAt(700L), 0f)
+        assertEquals(0.5f, w.glossProgressAt(700L), 1e-6f)
+        assertEquals(0.8f, w.glossProgressAt(1000L), 1e-6f)
+        assertFalse(w.settledAt(1000L))
+        assertEquals(1f, w.glossProgressAt(1200L), 0f)
+        assertTrue(w.settledAt(1200L))
     }
 }

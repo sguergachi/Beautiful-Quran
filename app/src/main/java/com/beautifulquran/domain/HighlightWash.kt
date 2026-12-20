@@ -15,6 +15,12 @@ data class HighlightWashWindow(
      * plain timing clock.
      */
     val quiet: List<LongRange> = emptyList(),
+    /**
+     * Shortest media time the gloss under the word takes to fade in
+     * ([glossProgressAt]); 0 fades it with the voice. Past the Arabic's end the
+     * window stays alive until the gloss has finished too ([settledAt]).
+     */
+    val glossMinMs: Long = 0L,
 ) {
     private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet) }
 
@@ -29,6 +35,27 @@ data class HighlightWashWindow(
         gate?.let { return it.progress(inkMs) }
         return ((inkMs - startMs).toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
     }
+
+    /**
+     * The gloss's linear clock at [inkMs]: the voiced milliseconds so far — a
+     * pause holds it like the Arabic — and, once the voice has stopped, plain
+     * time, over the voiced length or [glossMinMs], whichever is longer. So a
+     * short word's gloss settles on after its Arabic instead of finishing in a
+     * blink, and a pause after the word still lets it finish.
+     */
+    fun glossProgressAt(inkMs: Long): Float {
+        val g = gate
+        val voiced = g?.audibleMs ?: durationMs.coerceAtLeast(0L)
+        val voiceEnd = g?.voiceEndMs ?: (startMs + durationMs)
+        val span = maxOf(voiced, glossMinMs)
+        if (span <= 0L) return if (inkMs >= startMs) 1f else 0f
+        val elapsed = if (inkMs < voiceEnd) (progressAt(inkMs) * voiced).toDouble()
+            else (voiced + (inkMs - voiceEnd)).toDouble()
+        return (elapsed / span).toFloat().coerceIn(0f, 1f)
+    }
+
+    /** Both the Arabic and its gloss have finished: the residual may be released. */
+    fun settledAt(inkMs: Long): Boolean = progressAt(inkMs) >= 1f && glossProgressAt(inkMs) >= 1f
 }
 
 /**
@@ -51,8 +78,12 @@ internal class VoiceGate private constructor(
     private val endMs: Long,
     /** Disjoint, sorted silent spans clipped to the word. */
     private val silent: LongArray,
-    private val audibleMs: Long,
+    val audibleMs: Long,
 ) {
+    /** Where the voice last stops inside the word: a trailing pause's start, else the word's end. */
+    val voiceEndMs: Long =
+        if (silent.isNotEmpty() && silent[silent.size - 1] >= endMs) silent[silent.size - 2] else endMs
+
     /** Audible milliseconds from the word's start to [t]. */
     private fun audibleUntil(t: Long): Long {
         val until = t.coerceIn(startMs, endMs)
@@ -149,4 +180,15 @@ object HighlightWash {
         if (state.provisional) return 0f
         return if (frame != null && window.matches(frame)) window.progress(frame) else 1f
     }
+
+    /** [progress] for the gloss under the word ([HighlightWashWindow.glossProgressAt]). */
+    fun glossProgress(state: HighlightWashState, frame: HighlightFrame?): Float {
+        val window = state.window ?: return if (state.active) 0f else 1f
+        if (state.provisional) return 0f
+        return if (frame != null && window.matches(frame)) window.glossProgressAt(frame.inkMs) else 1f
+    }
+
+    /** The residual has nothing left to draw: Arabic and gloss both done. */
+    fun settled(state: HighlightWashState, frame: HighlightFrame?): Boolean =
+        progress(state, frame) >= 1f && glossProgress(state, frame) >= 1f
 }

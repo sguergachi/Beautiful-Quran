@@ -1504,8 +1504,8 @@ internal fun rememberInkMotions(
                 englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
             },
             glossStart = if (isActive && englishClock == null) waslPrefixes[index]?.glossShare ?: 0f else 0f,
-            glossTailMs = if (isActive && englishClock == null) {
-                (InkEngine.glossTailMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
+            glossMinMs = if (isActive && englishClock == null) {
+                (InkEngine.glossMinWordMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
             } else 0L,
         )
         motions += InkMotion(

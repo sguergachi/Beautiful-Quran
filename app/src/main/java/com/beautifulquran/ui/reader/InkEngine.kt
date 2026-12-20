@@ -103,7 +103,7 @@ object InkEngine {
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
         val minSweepMs: Int = 260,
         val maxSweepMs: Int = 8_000,
-        /** Shortest wall time the gloss under a word takes to fade in ([glossTailMs]). */
+        /** Shortest wall time the gloss under a word takes to fade in ([glossMinWordMs]). */
         val glossFadeMinMs: Int = 1_000,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
@@ -627,14 +627,16 @@ object InkEngine {
      * The gloss (English and transliteration under a word) fades on its own
      * clock: [glossFade] across the word's voiced time, a short-word lead
      * included, and never in less than [Tuning.glossFadeMinMs] of wall time.
-     * This is the extra wall time past the Arabic wash, or 0: [sweepWallMs] is
-     * the active word's wash, [leadShare] the share of the whole fade a lead
-     * ran before it ([ShortWordLead.share]).
+     * This is the wall time the word's own part of that fade must at least
+     * take, or 0 with no timing: [sweepWallMs] is the active word's wash,
+     * [leadShare] the share of the whole fade a lead ran before it
+     * ([ShortWordLead.share]).
      */
-    fun glossTailMs(sweepWallMs: Int?, leadShare: Float): Int {
+    fun glossMinWordMs(sweepWallMs: Int?, leadShare: Float): Int {
         if (sweepWallMs == null || sweepWallMs <= 0) return 0
-        val voiced = sweepWallMs / (1f - leadShare.coerceIn(0f, 0.9f))
-        return kotlin.math.round(tuning.glossFadeMinMs - voiced).toInt().coerceAtLeast(0)
+        val share = leadShare.coerceIn(0f, 0.9f)
+        val leadWallMs = sweepWallMs * share / (1f - share)
+        return kotlin.math.round(tuning.glossFadeMinMs - leadWallMs).toInt().coerceAtLeast(0)
     }
 
     /**

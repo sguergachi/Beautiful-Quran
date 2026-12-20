@@ -679,10 +679,12 @@ window, gated like the wash but with no tajweed letter map:
   bloom (`glossShare` 0) still lifts the gloss to the bloom's edge.
 - **A minimum length.** The fade takes at least `Tuning.glossFadeMinMs` (1 s,
   Ink Lab → Sweep → *Gloss fade min ms*) of wall time, lead included
-  (`InkEngine.glossTailMs`). `rememberMediaLetterSweep` stretches the window by
-  the shortfall and rescales the Arabic's progress to finish at its original
-  end (`arabicWashProgress`); the gloss rides the whole stretched window and
-  keeps settling for a moment after the Arabic. Longer words get no stretch.
+  (`InkEngine.glossMinWordMs` → `HighlightWashWindow.glossMinMs`). The Arabic
+  keeps its own window; the gloss clock (`glossProgressAt`) counts voiced time
+  (a pause the silence gate finds holds it, like the Arabic) and, once the voice
+  stops, plain time, over the voiced length or the minimum. So a short word's
+  gloss keeps settling for a moment after its Arabic, even into a breath. The
+  residual is released only when both are done (`HighlightWash.settled`).
 
 English Scroll's verse clock bypasses all of this: there the clock is the
 English.
