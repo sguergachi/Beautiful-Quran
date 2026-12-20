@@ -105,6 +105,8 @@ object InkEngine {
         val maxSweepMs: Int = 8_000,
         /** Shortest wall time the gloss under a word takes to fade in ([glossMinWordMs]). */
         val glossFadeMinMs: Int = 1_000,
+        /** Power on the gloss fade's time before its smoothstep ([glossFade]): 1 even, higher holds the opening back. */
+        val glossEaseIn: Float = 1f,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
          * runs at least this many of its own letters' worth of the reciter's
@@ -640,14 +642,18 @@ object InkEngine {
     }
 
     /**
-     * The gloss fade's shape, 0..1 → 0..1: smoothstep. It starts gently and
-     * settles gently with a peak slope of 1.5, where [sweepEasing] — right for a
-     * moving edge — holds back for a third of the word and then surges (peak
-     * 1.7, squeezed later still by a lead's restart). Faded as one block, that
-     * surge read as the English snapping dark.
+     * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
+     * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
+     * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving
+     * edge — holds back for a third of the word and then surges (peak 1.7,
+     * squeezed later still by a lead's restart). Faded as one block, that surge
+     * read as the English snapping dark. Higher powers hold the opening back
+     * longer and steepen the rest. The renderer spends this in perceived ink,
+     * not opacity (`glossFadeAlpha`).
      */
     fun glossFade(u: Float): Float {
-        val t = u.coerceIn(0f, 1f)
+        val p = tuning.glossEaseIn
+        val t = u.coerceIn(0f, 1f).let { if (p == 1f) it else Math.pow(it.toDouble(), p.toDouble()).toFloat() }
         return t * t * (3f - 2f * t)
     }
 

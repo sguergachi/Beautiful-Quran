@@ -279,10 +279,20 @@ internal fun AnnotatedString.Builder.appendAyahNumberMark(
 internal fun secondaryInkProgress(sweepProgress: Float, bloomProgress: Float): Float =
     maxOf(sweepProgress, bloomProgress).coerceIn(0f, 1f)
 
-private fun wordFadeAlpha(progress: Float): Float {
-    val resting = InkEngine.State.Upcoming.inkAlpha()
-    return resting + (InkEngine.State.Active.inkAlpha() - resting) * progress.coerceIn(0f, 1f)
+/**
+ * The gloss's opacity at [progress], spent evenly in *perceived* ink: the eye
+ * reads a fade by ratio, so 27% → 35% looks as big a step as 77% → 100%.
+ * A straight blend put most of the visible change in the first moments, while
+ * the line was still faint; interpolating the logarithm keeps the opening soft.
+ */
+internal fun glossFadeAlpha(progress: Float, resting: Float, full: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    if (resting <= 0f || full <= 0f) return resting + (full - resting) * p
+    return resting * Math.pow((full / resting).toDouble(), p.toDouble()).toFloat()
 }
+
+private fun wordFadeAlpha(progress: Float): Float =
+    glossFadeAlpha(progress, InkEngine.State.Upcoming.inkAlpha(), InkEngine.State.Active.inkAlpha())
 
 internal data class RenderedLineText(
     val text: AnnotatedString,

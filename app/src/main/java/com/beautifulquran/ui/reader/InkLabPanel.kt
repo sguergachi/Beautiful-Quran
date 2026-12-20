@@ -172,6 +172,10 @@ fun InkLabPanel(
                         TuningSlider("Gloss fade min ms", t.glossFadeMinMs.toFloat(), 0f..2000f, integer = true) {
                             InkEngine.tuning = t.copy(glossFadeMinMs = it.roundToInt())
                         }
+                        // 1 = even; higher holds the gloss's opening back longer.
+                        TuningSlider("Gloss ease-in", t.glossEaseIn, 1f..3f) {
+                            InkEngine.tuning = t.copy(glossEaseIn = it)
+                        }
                         // Short words bloom at the reciter's letter pace (0 = off).
                         TuningSlider("Tempo floor letters", t.tempoSweepLetters, 0f..6f) {
                             InkEngine.tuning = t.copy(tempoSweepLetters = it)
@@ -722,6 +726,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    minSweepMs = ${t.minSweepMs},")
         appendLine("    maxSweepMs = ${t.maxSweepMs},")
         appendLine("    glossFadeMinMs = ${t.glossFadeMinMs},")
+        appendLine("    glossEaseIn = ${f(t.glossEaseIn)},")
         appendLine("    tempoSweepLetters = ${f(t.tempoSweepLetters)},")
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")

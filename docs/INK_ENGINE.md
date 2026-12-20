@@ -672,6 +672,12 @@ last 0.75 s, with a stall where its short-word lead handed over. The gloss now
 runs `InkEngine.glossFade` (smoothstep, peak slope 1.5) on the word's own media
 window, gated like the wash but with no tajweed letter map:
 
+- **Even in perceived ink.** The eye reads a fade by ratio: 27% → 35% looks
+  as big a step as 77% → 100%. A straight opacity blend therefore put most of
+  the visible change in the first moments, while the line was still faint, so
+  `glossFadeAlpha` interpolates the logarithm of the opacity instead. Ink Lab →
+  Sweep → *Gloss ease-in* (`Tuning.glossEaseIn`, a power on time before the
+  smoothstep; 1 ships) holds the opening back further for auditioning.
 - **One fade across a lead.** A word led in over its predecessor's tail
   (`ShortWordLead`) starts its gloss then: `WaslPrefix.glossShare` is the lead's
   `share` of the whole fade, the upcoming word's gloss runs the fade up to that

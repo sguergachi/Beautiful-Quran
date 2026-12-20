@@ -102,4 +102,29 @@ class GlossTailTest {
         assertEquals(1f, w.glossProgressAt(1200L), 0f)
         assertTrue(w.settledAt(1200L))
     }
+
+    @Test
+    fun `the gloss spends its fade in perceived ink`() {
+        val rest = 0.2661f
+        assertEquals(rest, glossFadeAlpha(0f, rest, 1f), 1e-6f)
+        assertEquals(1f, glossFadeAlpha(1f, rest, 1f), 1e-6f)
+        // Equal steps of progress are equal ratios of ink.
+        val a = glossFadeAlpha(0.25f, rest, 1f) / glossFadeAlpha(0f, rest, 1f)
+        val b = glossFadeAlpha(1f, rest, 1f) / glossFadeAlpha(0.75f, rest, 1f)
+        assertEquals(a, b, 1e-5f)
+        // Softer than a straight blend at the opening.
+        assertTrue(glossFadeAlpha(0.2f, rest, 1f) < rest + (1f - rest) * 0.2f)
+    }
+
+    @Test
+    fun `a higher ease-in power holds the opening back`() {
+        val shipped = InkEngine.tuning
+        try {
+            InkEngine.tuning = shipped.copy(glossEaseIn = 2f)
+            assertTrue(InkEngine.glossFade(0.3f) < 0.05f)
+            assertEquals(1f, InkEngine.glossFade(1f), 0f)
+        } finally {
+            InkEngine.tuning = shipped
+        }
+    }
 }
