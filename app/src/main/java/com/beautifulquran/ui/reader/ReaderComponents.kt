@@ -1943,7 +1943,7 @@ private fun WordUnit(
                     modifier = Modifier.glyphLayerAlpha {
                         motion.secondaryAlpha() *
                             if (recessedForSearch) searchBackgroundAlpha() else 1f
-                    }.rewindEdge(motion),
+                    },
                     onTextLayout = { glossLayout = it },
                 )
                 if (searchHitWash != null) {
@@ -1978,24 +1978,11 @@ private fun WordUnit(
                     .glyphLayerAlpha {
                         motion.secondaryAlpha() *
                             if (recessedForSearch) searchBackgroundAlpha() else 1f
-                    }
-                    .rewindEdge(motion),
+                    },
             )
         }
     }
 }
-
-/**
- * The rewind's edge on a word's gloss line: unread from the edge on, moving
- * with the Arabic above it (back as the rewind undoes the word, forward as
- * its fresh orange coat is laid), so the tile washes as one.
- */
-private fun Modifier.rewindEdge(motion: InkMotion): Modifier = letterFadeIn(
-    progress = { motion.rewindInk },
-    rtl = true,
-    restingAlpha = InkEngine.State.Upcoming.inkAlpha(),
-    feather = InkEngine.tuning.rewindFeather,
-)
 
 /** One pass of light along a waiting gloss line. */
 private const val GLOSS_GHOST_SWEEP_MS = 2_200

@@ -709,9 +709,9 @@ too fast and abrupt, so it became this single continuous edge.)
   whose revealed share shrinks from the word's end, resting at the unread
   look behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
   after the shader); in the Arabic + gloss tiles, a paper gradient with a soft
-  edge, and the gloss and transliteration lines take the same moving edge
-  (`letterFadeIn` on `rewindInk`, in the Arabic's direction so the tile
-  washes as one; glosses otherwise never letter-reveal). English-only
+  edge. The gloss and transliteration lines are left alone: the
+  word-by-word translation stays readable through the rewind (an earlier cut
+  faded it, whole and then with a moving edge). English-only
   prose is skipped: it is in meaning order, where a rewind by Arabic position
   would jump about. The shade reads the shared media clock
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
