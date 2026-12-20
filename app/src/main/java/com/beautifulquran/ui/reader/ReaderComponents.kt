@@ -813,6 +813,8 @@ internal class ActiveWordEntry(
     var outgoingLeadShare: Float = 0f,
     /** [ActiveWord.playbackActivation]: the media generation, which a seek bumps. */
     var generation: Long = 0L,
+    /** Whether the reciter stopped before the next word, as this word drew it (WaslByVoice). */
+    var outgoingStopped: Boolean = false,
 )
 
 /**

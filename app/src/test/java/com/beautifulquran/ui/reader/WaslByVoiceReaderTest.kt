@@ -50,4 +50,25 @@ class WaslByVoiceReaderTest {
         assertNull(InkEngine.heardPrev("هُدٗى", 5_000, listOf(AudibleSilence(4_400, 5_050))))
         assertEquals("هُدٗى", InkEngine.heardPrev("هُدٗى", 5_000, listOf(AudibleSilence(4_990, 5_180))))
     }
+
+    @Test
+    fun `a word started afresh paces without the wasl entry hold`() {
+        val words = listOf(Word(1, "مَن", "", ""), Word(2, "يَقُولُ", "", ""))
+        val word = ActiveWord(ayah = 8, wordPosition = 2, durationMs = 1200, spokenMs = 1200)
+        val joined = activeWordPacing(words, word)
+        val stopped = activeWordPacing(words, word, stoppedBefore = true)
+        fun trace(curve: com.beautifulquran.domain.TajweedPacing.Curve?) =
+            (0..10).map { curve?.atLetters(it / 10f) }
+        assertEquals(trace(activeWordPacing(listOf(words[1]), word)), trace(stopped))
+        assertTrue(trace(joined) != trace(stopped))
+    }
+
+    @Test
+    fun `no short word leads in across a stop`() {
+        val words = listOf(Word(1, "عَادٖ", "", ""), Word(2, "وَ", "", ""))
+        val word = ActiveWord(ayah = 74, wordPosition = 1, durationMs = 900, spokenMs = 900,
+            nextWordPosition = 2, nextDurationMs = 200)
+        assertNull(outgoingShortWordLead(words, 0, word, sweepMs = 900, activePaced = false,
+            connected = true, playbackSpeed = 1f, enabled = true))
+    }
 }
