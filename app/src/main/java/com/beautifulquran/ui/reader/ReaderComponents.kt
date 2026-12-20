@@ -1790,9 +1790,12 @@ private fun HighlightLayeredText(
             }
         }
         // The rewind wash: unread paper from its soft edge to the word's end, under the orange below.
+        // A rewound word under its fresh coat on Paper is drawn unread by the ink
+        // itself; this paper over it again left it at unread², fainter than unread.
         Canvas(Modifier.matchParentSize()) {
             val ink = motion.rewindInk
-            if (ink < 1f) drawRect(rewindWashBrush(ink, motion.rewindFeather, paper, size.width, rtl))
+            val inkDrawsIt = paperInk != null && motion.paperInkLive && motion.rewoundUnderCoat > 0f
+            if (ink < 1f && !inkDrawsIt) drawRect(rewindWashBrush(ink, motion.rewindFeather, paper, size.width, rtl))
         }
         if (searchHitActive) {
             InkOverlayText(
