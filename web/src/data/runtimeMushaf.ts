@@ -729,3 +729,37 @@ const QF_CONTENT_BASE_URL = import.meta.env.VITE_QF_CONTENT_BASE_URL ||
   'https://beautiful-quran.sguergachi.workers.dev'
 
 export const runtimeMushafCache = new RuntimeMushafCache(QF_CONTENT_BASE_URL)
+
+/*
+ * Whether a content sync is running right now — the only time a missing
+ * gloss is "still loading". Offline, failed, withdrawn or simply empty
+ * glosses are not, and must not shimmer forever. One shared diagnostics
+ * subscription fans out to every word only when the answer changes.
+ */
+const contentSyncingListeners = new Set<() => void>()
+let contentSyncing = false
+let stopContentSyncingWatch: (() => void) | null = null
+
+export function isContentSyncing(): boolean {
+  return stopContentSyncingWatch ? contentSyncing : runtimeMushafCache.status().phase === 'refreshing'
+}
+
+export function subscribeContentSyncing(listener: () => void): () => void {
+  contentSyncingListeners.add(listener)
+  if (!stopContentSyncingWatch) {
+    contentSyncing = runtimeMushafCache.status().phase === 'refreshing'
+    stopContentSyncingWatch = runtimeMushafCache.subscribeDiagnostics(() => {
+      const next = runtimeMushafCache.status().phase === 'refreshing'
+      if (next === contentSyncing) return
+      contentSyncing = next
+      for (const notify of contentSyncingListeners) notify()
+    })
+  }
+  return () => {
+    contentSyncingListeners.delete(listener)
+    if (contentSyncingListeners.size === 0 && stopContentSyncingWatch) {
+      stopContentSyncingWatch()
+      stopContentSyncingWatch = null
+    }
+  }
+}

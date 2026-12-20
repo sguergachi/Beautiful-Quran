@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import android.provider.Settings
 import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.fitOneLine
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 
 import androidx.compose.ui.focus.FocusRequester
@@ -114,6 +116,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -1920,12 +1923,26 @@ private const val GLOSS_GHOST_THICKNESS = 0.3f
 private const val GLOSS_GHOST_LIGHT = 0.45f
 
 /**
+ * Whether Quran Foundation content sync is running now: the only time a
+ * missing gloss is still loading. Offline, failed, withdrawn or simply empty
+ * glosses leave a blank line instead of a ghost that shimmers forever.
+ */
+internal val LocalContentSyncing = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+
+/**
  * The clock for a verse's gloss ghosts: one per verse, so every waiting line
  * in it is lit by the same pass, and none at all once its glosses are in.
+ * With system animations off the band rests outside the rule (phase 0), so
+ * the ghost stands still.
  */
 @Composable
-private fun rememberGlossGhostPhase(): State<Float> =
-    rememberInfiniteTransition(label = "glossGhost").animateFloat(
+private fun rememberGlossGhostPhase(): State<Float> {
+    val context = LocalContext.current
+    val animationsOff = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) <= 0f
+    }
+    if (animationsOff) return remember { mutableFloatStateOf(0f) }
+    return rememberInfiniteTransition(label = "glossGhost").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -1934,6 +1951,7 @@ private fun rememberGlossGhostPhase(): State<Float> =
         ),
         label = "glossGhostPhase",
     )
+}
 
 /**
  * A gloss or transliteration still loading (they arrive with Quran
@@ -3647,7 +3665,7 @@ fun AyahBlock(
                     }
                 }
                 WarmPaperInkAhead(motions, paperNodes)
-                val glossesPending = ayah.words.any {
+                val glossesPending = LocalContentSyncing.current.value && ayah.words.any {
                     it.translation.isBlank() || (showTransliteration && it.transliteration.isBlank())
                 }
                 val glossGhostPhase = if (glossesPending) rememberGlossGhostPhase() else null

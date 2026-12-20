@@ -1631,7 +1631,12 @@ width and about the gloss's x-height thick, in the `wash` rung, with a soft
 band of `hairline` light (45 %) passing right to left every 2.2 s, the way
 the verse reads. It fades with the verse as the gloss would, holds the
 line's height so nothing moves when the words arrive, and stands still under
-reduced motion. No skeleton blocks, no grey cards: one quiet rule per line.
+reduced motion (Android: animator duration scale 0; web:
+`prefers-reduced-motion`). The ghost shows only while a content sync is
+actually running. Offline, after a failed sync, or for a word Quran
+Foundation sends no gloss for, the line stays blank at its height: nothing
+is loading, so nothing may pretend to. No skeleton blocks, no grey cards:
+one quiet rule per line.
 
 ## Motion
 

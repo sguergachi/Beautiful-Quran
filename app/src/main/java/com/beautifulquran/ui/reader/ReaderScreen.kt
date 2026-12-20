@@ -173,8 +173,11 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -367,6 +370,13 @@ fun ReaderScreen(
     // rather than the word's own. See MushafCatalog.readingPageOf.
     val mushafWholeVerses = mushafMode && settings.readingMode == ReadingMode.ENGLISH_ONLY
     val quranApp = LocalContext.current.applicationContext as QuranApp
+    // A missing gloss is "still loading" only while QF content sync runs;
+    // offline, failed or empty glosses must not shimmer forever.
+    val contentSyncing = remember(quranApp) {
+        quranApp.runtimeMushaf?.let { cache ->
+            cache.diagnostics.map { cache.status().phase == RuntimeCachePhase.REFRESHING }.distinctUntilChanged()
+        } ?: flowOf(false)
+    }.collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(mushafMode) {
         if (mushafMode) {
             viewModel.ensureMushaf(settings.englishLeafText)
@@ -3390,7 +3400,10 @@ fun ReaderScreen(
                     )
                     }
                     }
-                } else CompositionLocalProvider(LocalMarkHoldHost provides markHoldHost) { LazyColumn(
+                } else CompositionLocalProvider(
+                    LocalMarkHoldHost provides markHoldHost,
+                    LocalContentSyncing provides contentSyncing,
+                ) { LazyColumn(
                     state = listState,
                     userScrollEnabled = !chapterAdvancing,
                     contentPadding = PaddingValues(
