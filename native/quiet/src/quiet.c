@@ -1,21 +1,52 @@
-/* Partial MP3 decode for loudness: Huffman-decoded spectrum up to a band,
- * first channel only (mid in M/S frames), no stereo processing, no IMDCT,
- * no synthesis filterbank. One dB value per granule. */
+/* Partial MP3 decode for loudness (see include/quiet.h). Built on minimp3
+ * (CC0) with minimp3_quiet.patch, which stops Huffman decoding at the band
+ * asked for: the spectrum above it is skipped by its bit length, unread. */
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_ONLY_MP3
 #include "minimp3_quiet.h"
+#include "quiet.h"
 #include <math.h>
+#include <stdlib.h>
 
-/* Returns granules written; *rate gets the sample rate. */
-/* *trim gets the samples a gapless player drops from the start (LAME
- * encoder delay + the decoder's 529), 0 without a LAME tag. */
+/* An ID3v2 tag's size, header included; 0 if [mp3] does not open with one. */
+static int id3_size(const uint8_t *mp3, int bytes) {
+    if (bytes < 10 || memcmp(mp3, "ID3", 3)) return 0;
+    int size = ((mp3[6] & 0x7F) << 21) | ((mp3[7] & 0x7F) << 14) | ((mp3[8] & 0x7F) << 7) | (mp3[9] & 0x7F);
+    size += 10 + ((mp3[5] & 0x10) ? 10 : 0);
+    return size <= bytes ? size : bytes;
+}
+
+/* The encoder delay an iTunSMPB comment declares (" 00000000 DDDDDDDD PPPPPPPP ..."),
+ * as the app's verse clips and iTunes write it; -1 if absent. */
+static int itunsmpb_delay(const uint8_t *tag, int size) {
+    for (int k = 0; k + 8 <= size; k++) {
+        if (memcmp(tag + k, "iTunSMPB", 8)) continue;
+        int field = 0, digits = 0, value = 0;
+        for (int i = k + 8; i < size && i < k + 80; i++) {
+            int c = tag[i], hex = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (hex >= 0) { value = value * 16 + hex; digits++; continue; }
+            if (digits) { if (++field == 2) return value; digits = 0; value = 0; }
+        }
+        return field == 1 && digits ? value : -1;
+    }
+    return -1;
+}
+
 int qs_levels(const uint8_t *mp3, int bytes, float *out_db, int max_out, int *rate, int band_hz, int *trim) {
     int first = 1;
     *trim = 0;
-    mp3dec_t dec; memset(&dec, 0, sizeof(dec));
-    static mp3dec_scratch_t scratch;
-    int n = 0, pos = 0, free_format = 0, frame_size = 0;
     *rate = 0;
+    mp3dec_t dec; memset(&dec, 0, sizeof(dec));
+    /* Per call, not static: calls may run on several threads at once. */
+    mp3dec_scratch_t *heap = malloc(sizeof(mp3dec_scratch_t));
+    if (!heap) return -1;
+#define scratch (*heap)
+    int n = 0, pos = id3_size(mp3, bytes), free_format = 0, frame_size = 0;
+    /* A gapless player trims what iTunSMPB declares, plus its own decoder delay;
+     * a LAME tag, read below, says the same for files LAME wrote. */
+    int smpb = pos ? itunsmpb_delay(mp3, pos) : -1;
+    if (smpb >= 0) *trim = smpb + 529;
     while (pos < bytes && n < max_out) {
         int i = mp3d_find_frame(mp3 + pos, bytes - pos, &free_format, &frame_size);
         if (!frame_size || pos + i + frame_size > bytes) break;
@@ -69,5 +100,7 @@ int qs_levels(const uint8_t *mp3, int bytes, float *out_db, int max_out, int *ra
         }
         L3_save_reservoir(&dec, &scratch);
     }
+#undef scratch
+    free(heap);
     return n;
 }

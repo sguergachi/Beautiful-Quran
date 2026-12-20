@@ -555,6 +555,7 @@ fun InkLabPanel(
                     // Karaoke clock — word lead, BT lag, ayah prepare
                     // (docs/OUTPUT_LATENCY.md).
                     InkLabTab.Highlight -> {
+                        SilenceEngineLab()
                         TuningSlider(
                             "Highlight lead ms",
                             InkEngine.highlightLeadMs.toFloat(),
@@ -1122,4 +1123,31 @@ private fun TuningSlider(
             modifier = Modifier.width(44.dp),
         )
     }
+}
+
+/**
+ * Which engine finds the reciter's pauses, what it has cost so far, and a
+ * battery measurement of both ([QuietMeter]).
+ */
+@Composable
+private fun SilenceEngineLab() {
+    val context = LocalContext.current
+    TuningToggle("Native silence", EnglishPauses.nativeEngine) { EnglishPauses.nativeEngine = it }
+    val tally = QuietMeter.tally.value
+    LabCaption(
+        if (!EnglishPauses.nativeEngine) {
+            "Off: pauses come from a full MediaCodec decode of each verse."
+        } else if (!com.beautifulquran.playback.QuietLevels.available) {
+            "The native engine did not load on this phone; pauses come from a full decode."
+        } else if (tally.verses == 0) {
+            "Pauses are read from the MP3 without decoding it. Play a verse to see the cost."
+        } else {
+            "%d verses, %.1f min of audio, %.1f ms of CPU: %.1f ms per audio minute.".format(
+                tally.verses, tally.audioMs / 60_000, tally.cpuMs, tally.cpuMsPerAudioMinute,
+            )
+        },
+    )
+    val running = QuietMeter.running.value
+    ActionToggle("Measure battery", running) { QuietMeter.measure(context) }
+    QuietMeter.report.value.forEach { LabCaption(it) }
 }
