@@ -792,6 +792,15 @@ internal data class WaslPrefix(
     fun glossProgress(): Float =
         if (glossShare > 0f) InkEngine.glossFade(windowProgress.value.coerceIn(0f, 1f) * glossShare)
         else displayProgress()
+
+    /**
+     * Where the word's own gloss fade picks up once it is active: the lead's
+     * share, or, after a wasl bloom, the point on [InkEngine.glossFade] that
+     * the bloom's edge already reached — so the gloss keeps moving through the
+     * handoff instead of standing at the edge until its own fade catches up.
+     */
+    fun glossEntry(): Float =
+        if (glossShare > 0f) glossShare else InkEngine.glossFadeInverse(displayProgress())
 }
 
 internal class ActiveWordEntry(
@@ -1236,6 +1245,13 @@ internal class InkMotion(
      * wash after handoff keeps riding the same progress. */
     fun secondaryAlpha(): Float {
         if (repeat) return lyricInk.value
+        // An upcoming word has no wash of its own (its sweep reads settled), so
+        // during a lead or wasl bloom over the previous word's tail only the
+        // carry-in moves its gloss.
+        val prefix = waslPrefix
+        if (ink.state == InkEngine.State.Upcoming && prefix != null && prefix.windowProgress.value > 0f) {
+            return wordFadeAlpha(prefix.glossProgress())
+        }
         val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.glossProgress() ?: 0f)
         if (isActive || progress < 1f) return wordFadeAlpha(progress)
         return lyricInk.value
@@ -1502,7 +1518,9 @@ internal fun rememberInkMotions(
             active = isActive && activeWord?.isRepeat != true,
             retain = InkEngine.retainWordSweep(words[index].position, ink.state, activeWord),
             activation = wordActivation,
-            window = mediaWashWindow(verse, activeWord, activeSweepMs, playbackSpeed),
+            // Only the active word opens a window (transition ignores it otherwise):
+            // building one reads the verse's pause pin, which no other word needs.
+            window = if (isActive) mediaWashWindow(verse, activeWord, activeSweepMs, playbackSpeed, paced = entryPacing != null) else null,
             provisional = activeWord?.fromTap == true,
             pacing = entryPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,
@@ -1513,8 +1531,10 @@ internal fun rememberInkMotions(
             verseClock = remember(englishClock, index) {
                 englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
             },
-            glossStart = if (isActive && englishClock == null) waslPrefixes[index]?.glossShare ?: 0f else 0f,
-            glossMinMs = if (isActive && englishClock == null) {
+            glossStart = if (isActive && englishClock == null) waslPrefixes[index]?.glossEntry() ?: 0f else 0f,
+            // Not the verse's last word: the next verse's first frame ends its window,
+            // and a gloss still settling past the voice would snap to full there.
+            glossMinMs = if (isActive && englishClock == null && index != words.lastIndex) {
                 (InkEngine.glossMinWordMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
             } else 0L,
         )
@@ -1536,7 +1556,7 @@ internal fun rememberInkMotions(
                 repeat = ink.repeat,
                 active = isActive,
                 activation = wordActivation,
-                window = mediaWashWindow(verse, activeWord, activeRepeatDwellMs, playbackSpeed),
+                window = if (isActive) mediaWashWindow(verse, activeWord, activeRepeatDwellMs, playbackSpeed, paced = entryPacing != null) else null,
                 provisional = activeWord?.fromTap == true,
                 pacing = entryPacing,
                 base = sweep.progress,

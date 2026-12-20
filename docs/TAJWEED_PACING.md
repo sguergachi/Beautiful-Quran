@@ -364,7 +364,12 @@ Two guards: a scrap of sound under 250 ms at the very start of the word that
 runs straight into a pause is the **previous word's echo** (the timing
 boundary fell on it) and counts as silence; and if the pauses would leave
 under 80 ms or 15 % of the word audible, the detection is not trusted and the
-timed clock is used. A verse whose audio is not analysed yet also keeps the
+timed clock is used. Both guards judge only the word's own timed voice
+(`HighlightWashWindow.voicedEndMs`): a short word's wash stretched past its
+timing reaches into the next word's voice, and a "scrap" that would leave the
+word nothing of its own is the word itself, not an echo. A paced word stops
+the gate at its spoken end, since its letter curve already rests through the
+timed gap. A verse whose audio is not analysed yet also keeps the
 timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
 Android only: the web reader has no decoded-audio pause detection.
 

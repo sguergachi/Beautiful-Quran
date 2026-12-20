@@ -692,6 +692,15 @@ window, gated like the wash but with no tajweed letter map:
   gloss keeps settling for a moment after its Arabic, even into a breath. The
   residual is released only when both are done (`HighlightWash.settled`).
 
+- **Through every handoff.** An upcoming word has no wash of its own, so
+  during a lead or wasl bloom its gloss follows the carry-in
+  (`WaslPrefix.glossProgress`); once active it picks up where that left it
+  (`WaslPrefix.glossEntry`: the lead's share, or the point on the fade a wasl
+  bloom's edge reached).
+- **Not past the verse.** The verse's last word gets no minimum: the next
+  verse's first frame ends its window, and a gloss still settling there would
+  snap to full.
+
 English Scroll's verse clock bypasses all of this: there the clock is the
 English.
 

@@ -127,4 +127,21 @@ class GlossTailTest {
             InkEngine.tuning = shipped
         }
     }
+
+    @Test
+    fun `after a wasl bloom the gloss carries on from the bloom's edge`() {
+        val wasl = WaslPrefix(mutableStateOf(1f), endProgress = 0.3f, feather = 1.8f)
+        val entry = wasl.glossEntry()
+        assertEquals(0.3f, InkEngine.glossFade(entry), 1e-4f)
+        // A lead's entry is its share.
+        val lead = WaslPrefix(mutableStateOf(1f), 0.05f, 1.8f, 0.05f, glossShare = 0.22f)
+        assertEquals(0.22f, lead.glossEntry(), 0f)
+    }
+
+    @Test
+    fun `the inverse fade round-trips`() {
+        for (v in listOf(0f, 0.05f, 0.3f, 0.5f, 0.9f, 1f)) {
+            assertEquals(v, InkEngine.glossFade(InkEngine.glossFadeInverse(v)), 1e-4f)
+        }
+    }
 }

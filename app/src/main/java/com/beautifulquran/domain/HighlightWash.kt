@@ -21,8 +21,15 @@ data class HighlightWashWindow(
      * window stays alive until the gloss has finished too ([settledAt]).
      */
     val glossMinMs: Long = 0L,
+    /**
+     * End of the word's own timed voice on the media clock, or null for the
+     * window's end. Pauses past it are not this word's to gate: the visual
+     * stretch past its timing is the next word's voice, and a paced word's
+     * letter curve already rests through its timed gap.
+     */
+    val voicedEndMs: Long? = null,
 ) {
-    private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet) }
+    private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet, voicedEndMs) }
 
     fun matches(frame: HighlightFrame): Boolean = frame.item.surah == surah && frame.item.ayah == ayah &&
         frame.inkGeneration == inkGeneration && (reciterId == null || frame.item.reciter == reciterId)
@@ -106,31 +113,46 @@ internal class VoiceGate private constructor(
         const val MIN_AUDIBLE_MS = 80L
         const val MIN_AUDIBLE_SHARE = 0.15f
 
-        fun of(startMs: Long, durationMs: Long, quiet: List<LongRange>): VoiceGate? {
+        /**
+         * Pauses are clipped to the word's own voice, [voicedEndMs] (null: the
+         * window's end); the window past it runs on plain time. The trust
+         * checks and the echo rule judge that voiced span: a scrap that would
+         * leave the word no voice of its own is the word, not an echo.
+         */
+        fun of(startMs: Long, durationMs: Long, quiet: List<LongRange>, voicedEndMs: Long? = null): VoiceGate? {
             if (quiet.isEmpty() || durationMs <= 0L) return null
             val endMs = startMs + durationMs
+            val voicedEnd = (voicedEndMs ?: endMs).coerceIn(startMs, endMs)
+            val voicedSpan = voicedEnd - startMs
+            if (voicedSpan <= 0L) return null
             val spans = ArrayList<LongArray>()
             for (range in quiet.sortedBy { it.first }) {
                 val a = maxOf(range.first, startMs)
-                val b = minOf(range.last, endMs)
+                val b = minOf(range.last, voicedEnd)
                 if (b <= a) continue
                 val last = spans.lastOrNull()
                 if (last != null && a <= last[1]) last[1] = maxOf(last[1], b) else spans += longArrayOf(a, b)
             }
             if (spans.isEmpty()) return null
+            fun quietMs() = spans.sumOf { it[1] - it[0] }
             val first = spans.first()
-            if (first[0] > startMs && first[0] - startMs < CARRIED_TAIL_MS) first[0] = startMs
+            if (first[0] > startMs && first[0] - startMs < CARRIED_TAIL_MS) {
+                val voiceStart = first[0]
+                first[0] = startMs
+                if (!trusted(voicedSpan - quietMs(), voicedSpan)) first[0] = voiceStart
+            }
+            val quiet = quietMs()
+            if (!trusted(voicedSpan - quiet, voicedSpan)) return null
             val silent = LongArray(spans.size * 2)
-            var quietMs = 0L
             spans.forEachIndexed { i, span ->
                 silent[2 * i] = span[0]
                 silent[2 * i + 1] = span[1]
-                quietMs += span[1] - span[0]
             }
-            val audible = durationMs - quietMs
-            if (audible < MIN_AUDIBLE_MS || audible < durationMs * MIN_AUDIBLE_SHARE) return null
-            return VoiceGate(startMs, endMs, silent, audible)
+            return VoiceGate(startMs, endMs, silent, durationMs - quiet)
         }
+
+        private fun trusted(audibleMs: Long, spanMs: Long): Boolean =
+            audibleMs >= MIN_AUDIBLE_MS && audibleMs >= spanMs * MIN_AUDIBLE_SHARE
     }
 }
 

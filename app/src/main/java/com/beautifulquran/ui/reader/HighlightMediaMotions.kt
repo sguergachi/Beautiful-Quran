@@ -56,11 +56,23 @@ private fun rememberMediaEntry(
     return rememberUpdatedState(entry)
 }
 
-internal fun mediaWashWindow(verse: Ayah?, word: ActiveWord?, wallDurationMs: Int?, speed: Float): HighlightWashWindow? =
+/**
+ * [paced]: the word runs a tajweed letter curve, which already rests through
+ * the timed gap after [ActiveWord.spokenMs]; the silence gate stops at the
+ * spoken end so that gap is not taken out twice.
+ */
+internal fun mediaWashWindow(
+    verse: Ayah?,
+    word: ActiveWord?,
+    wallDurationMs: Int?,
+    speed: Float,
+    paced: Boolean = false,
+): HighlightWashWindow? =
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(
         verse.surahId, verse.number, word.playbackActivation, word.startMs,
         (wallDurationMs.toDouble() * speed).toLong().coerceAtLeast(1L), word.reciterId,
         quiet = verseQuiet(verse, word),
+        voicedEndMs = word.startMs + if (paced) word.spokenMs else word.durationMs,
     )
 
 /**

@@ -74,4 +74,34 @@ class VoiceGateTest {
         val wash = HighlightWash.transition(HighlightWashState(), true, false, 0, plain)
         assertSame(wash, HighlightWash.transition(wash, true, false, 0, window(0, 1000, 400L..800L)))
     }
+
+    private fun voiced(start: Long, duration: Long, voicedEnd: Long, vararg quiet: LongRange) =
+        HighlightWashWindow(5, 2, 0, start, duration, 4, quiet.toList(), voicedEndMs = voicedEnd)
+
+    @Test
+    fun `a short word's own voice is not taken for the last word's echo`() {
+        // Timed 0–500: voice 0–200, breath 200–500. The tempo floor stretches the
+        // wash to 700 ms, past the timing into the next word's voice.
+        val w = voiced(0, 700, 500, 200L..500L)
+        // It inks while it is sounding, not after the next word has begun.
+        assertEquals(0.5f, w.progressAt(200), 1e-6f)
+        assertEquals(0.5f, w.progressAt(450), 1e-6f)
+        assertEquals(1f, w.progressAt(700), 0f)
+    }
+
+    @Test
+    fun `a paced word's timed gap is left to its letter curve`() {
+        // Hold 1000 ms, spoken 600: the curve already rests through 600–1000,
+        // so the gate must not take that gap out a second time.
+        val w = voiced(0, 1000, 600, 600L..1000L)
+        assertEquals(0.6f, w.progressAt(600), 1e-6f)
+        assertEquals(0.8f, w.progressAt(800), 1e-6f)
+    }
+
+    @Test
+    fun `the echo rule still holds when the word's voice follows`() {
+        val w = voiced(0, 1000, 1000, 0L..0L, 150L..400L)
+        assertEquals(0f, w.progressAt(400), 0f)
+        assertEquals(0.5f, w.progressAt(700), 1e-6f)
+    }
 }

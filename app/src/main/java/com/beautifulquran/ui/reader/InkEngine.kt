@@ -651,6 +651,20 @@ object InkEngine {
      * longer and steepen the rest. The renderer spends this in perceived ink,
      * not opacity (`glossFadeAlpha`).
      */
+    /** The time 0..1 at which [glossFade] reaches [v] (it is monotone). */
+    fun glossFadeInverse(v: Float): Float {
+        val target = v.coerceIn(0f, 1f)
+        if (target <= 0f) return 0f
+        if (target >= 1f) return 1f
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (glossFade(mid) < target) lo = mid else hi = mid
+        }
+        return (lo + hi) / 2f
+    }
+
     fun glossFade(u: Float): Float {
         val p = tuning.glossEaseIn
         val t = u.coerceIn(0f, 1f).let { if (p == 1f) it else Math.pow(it.toDouble(), p.toDouble()).toFloat() }
