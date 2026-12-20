@@ -127,7 +127,7 @@ object InkEngine {
         /** Paper cover behind the rewind's edge, held until the repeat re-says the word. */
         val rewindDepth: Float = 0.45f,
         /** The rewind takes at least this long per word, borrowing the held word's tail for a short breath. */
-        val rewindMinWordMs: Int = 170,
+        val rewindMinWordMs: Int = 280,
         /** A jump back of at least this many words gets a rewind. */
         val rewindMinWords: Int = 2,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back

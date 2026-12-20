@@ -15,13 +15,13 @@ import com.beautifulquran.domain.RepeatRewind
  * Equal frames compare equal, so outside a rewind the draw is never
  * invalidated by it.
  */
-internal class RewindCovers(private val to: Int, private val shades: FloatArray) {
+internal class RewindCovers(private val to: Int, private val shades: FloatArray, val strength: Float) {
     fun at(position: Int): Float = shades.getOrElse(position - to) { RepeatRewind.UNTOUCHED }
 
     override fun equals(other: Any?): Boolean =
-        other is RewindCovers && other.to == to && other.shades.contentEquals(shades)
+        other is RewindCovers && other.to == to && other.strength == strength && other.shades.contentEquals(shades)
 
-    override fun hashCode(): Int = 31 * to + shades.contentHashCode()
+    override fun hashCode(): Int = (31 * to + shades.contentHashCode()) * 31 + strength.hashCode()
 }
 
 /** Plans for one verse's timings and pauses, rebuilt only when either changes. */
@@ -87,7 +87,9 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): State<RewindCove
             val shades = FloatArray(plan.from - plan.to + 1) { i ->
                 RepeatRewind.shade(plans, segments, occurrence, frame.inkMs, plan.to + i)
             }
-            if (shades.all { it == RepeatRewind.UNTOUCHED }) null else RewindCovers(plan.to, shades)
+            val strength = RepeatRewind.strength(plans, occurrence, frame.inkMs)
+            if (strength <= 0f || shades.all { it == RepeatRewind.UNTOUCHED }) null
+            else RewindCovers(plan.to, shades, strength)
         }
     }
 }

@@ -12,17 +12,24 @@ import com.beautifulquran.data.model.Segment
  * reverse — fading them from the newest back to the word the voice returns to,
  * and reaching that word's first letter as the voice does. The orange repeat
  * wash then goes over the faded words again, each one inking back to full
- * behind its edge as it is re-said.
+ * as it is re-said.
  *
  * The edge is one continuous motion across the words: each word takes a share
  * of the silence in proportion to its length (its [weight]), so the edge moves
- * at one visual speed, and the whole run eases out of rest and into the target.
+ * at one visual speed, and the whole run eases out of rest and into the target,
+ * its paper deepening in over the run's opening so it never appears at once.
  * A short breath is borrowed out to a floor of [Settings.minWordMs] per word
  * from the held word's tail, so the edge never races.
  *
+ * Everything (the edge, and each word inking back as it is re-said) runs on
+ * the one frame clock. Following the orange wash's own progress instead read
+ * a value composition had not caught up with for a frame or two as each word
+ * became the repeat word, and the faded words flickered under it.
+ *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
  * and the audible pauses read from its audio; [shade] reads one word at one
- * frame as how much of it, from its start, still shows full ink.
+ * frame as how much of it, from its start, still shows full ink, and
+ * [strength] how deep the paper lies behind the edge.
  */
 object RepeatRewind {
 
@@ -30,7 +37,7 @@ object RepeatRewind {
         /** Only a jump back at least this many words gets a rewind. */
         val minDistance: Int = 2,
         /** The rewind takes at least this long per word, borrowing the held word's tail if the silence is shorter. */
-        val minWordMs: Long = 170L,
+        val minWordMs: Long = 280L,
     )
 
     /** One backtrack's rewind, on the verse's timing clock. */
@@ -62,9 +69,6 @@ object RepeatRewind {
         override fun hashCode(): Int = (from * 31 + to) * 31 + startMs.hashCode()
     }
 
-    /** [shade]: the word is being re-said; its ink returns behind the orange wash's own edge. */
-    const val FOLLOW_REPEAT = -1f
-
     /** [shade]: the rewind does not touch the word. */
     const val UNTOUCHED = 1f
 
@@ -75,10 +79,13 @@ object RepeatRewind {
     private const val TIMING_GAP_MS = 120L
 
     /** No silence known: take this much of the held word's tail. */
-    private const val FALLBACK_MS = 600L
+    private const val FALLBACK_MS = 900L
 
     /** Never borrow more than this share of the held word. */
-    private const val MAX_BORROW = 0.6
+    private const val MAX_BORROW = 0.75
+
+    /** The paper deepens in over this share of the run, so the edge never appears at full strength. */
+    private const val RAMP_SHARE = 0.35f
 
     /** How much of the run's ease is a smootherstep (the rest is linear): out of rest, into the target. */
     private const val EASE = 0.7f
@@ -156,10 +163,9 @@ object RepeatRewind {
     /**
      * How much of word [position], from its start, shows full ink when the
      * voice is at occurrence [occurrence] and the ink clock reads [inkMs]: the
-     * rest lies under the rewind's paper. [UNTOUCHED] when the rewind leaves it
-     * alone; [FOLLOW_REPEAT] while it is being re-said, when its ink returns
-     * with the orange wash's own edge ([followFallback] is the same on a plain
-     * linear clock, for callers without that wash).
+     * rest lies under the rewind's paper. [UNTOUCHED] when the rewind leaves
+     * it alone. While re-said, a word inks back across its own voiced span,
+     * eased, beneath the orange wash.
      */
     fun shade(
         plans: List<Plan>,
@@ -167,13 +173,11 @@ object RepeatRewind {
         occurrence: Int?,
         inkMs: Long,
         position: Int,
-        followFallback: Boolean = false,
     ): Float {
         val plan = planAt(plans, occurrence) ?: return UNTOUCHED
         if (position < plan.to || position > plan.from) return UNTOUCHED
         if (occurrence == plan.preIndex) {
-            val span = (plan.jumpMs - plan.startMs).coerceAtLeast(1L)
-            val g = ease((inkMs - plan.startMs).toFloat() / span)
+            val g = ease(runTime(plan, inkMs))
             val k = plan.from - position
             val lo = if (k == 0) 0f else plan.bounds[k - 1]
             val hi = plan.bounds[k]
@@ -185,19 +189,35 @@ object RepeatRewind {
         for (j in plan.jumpIndex..occurrence!!) {
             val seg = segments[j]
             if (seg.position < position) continue
-            if (j < occurrence) return UNTOUCHED
-            // A word the chain skips has no orange edge of its own to follow.
-            if (!followFallback && seg.position == position) return FOLLOW_REPEAT
             val holdEnd = segments.getOrNull(j + 1)?.startMs ?: seg.endMs
-            return ((inkMs - seg.startMs).toFloat() / (holdEnd - seg.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+            val voicedEnd = seg.endMs.coerceIn(seg.startMs + 1L, maxOf(holdEnd, seg.startMs + 1L))
+            val u = ((inkMs - seg.startMs).toFloat() / (voicedEnd - seg.startMs)).coerceIn(0f, 1f)
+            return smootherstep(u)
         }
         return 0f
+    }
+
+    /**
+     * How deep the rewind's paper lies this frame, as a share of its full
+     * depth: it deepens in over the run's opening, then holds through the repeat.
+     */
+    fun strength(plans: List<Plan>, occurrence: Int?, inkMs: Long): Float {
+        val plan = planAt(plans, occurrence) ?: return 0f
+        if (occurrence != plan.preIndex) return 1f
+        return smootherstep(runTime(plan, inkMs) / RAMP_SHARE)
+    }
+
+    private fun runTime(plan: Plan, inkMs: Long): Float =
+        ((inkMs - plan.startMs).toFloat() / (plan.jumpMs - plan.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+
+    private fun smootherstep(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return t * t * t * (t * (t * 6f - 15f) + 10f)
     }
 
     /** The run's progress at linear time [t]: eased out of rest and into the target, mostly steady between. */
     internal fun ease(t: Float): Float {
         val x = t.coerceIn(0f, 1f)
-        val smooth = x * x * x * (x * (x * 6f - 15f) + 10f)
-        return x + EASE * (smooth - x)
+        return x + EASE * (smootherstep(x) - x)
     }
 }

@@ -1,7 +1,6 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.RepeatRewind.FOLLOW_REPEAT
 import com.beautifulquran.domain.RepeatRewind.UNTOUCHED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -107,9 +106,11 @@ class RepeatRewindTest {
 
     @Test
     fun `a short breath borrows from the held word so the edge never races`() {
-        val plan = RepeatRewind.plan(repeat, quiet = listOf(7400L..7600L)).single()
-        // Five words at no less than 170 ms each.
-        assertEquals(7600L - 5 * 170L, plan.startMs)
+        // Held word 7 runs 6000–7600: five words want 1400 ms, but at most 75% (1200) is borrowed.
+        assertEquals(6400L, RepeatRewind.plan(repeat, quiet = listOf(7400L..7600L)).single().startMs)
+        // A longer held word gives the full 280 ms a word.
+        val long = repeat.toMutableList().also { it[5] = seg(6, 5000, 5500); it[6] = seg(7, 5500, 7600) }
+        assertEquals(7600L - 5 * 280L, RepeatRewind.plan(long, quiet = listOf(7400L..7600L)).single().startMs)
     }
 
     @Test
@@ -120,19 +121,41 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `the repeat inks each faded word back behind its orange edge`() {
+    fun `the paper deepens in at the start of the run, then holds through the repeat`() {
         val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
-        // Saying the target: it follows the orange wash; the rest wait fully faded.
-        assertEquals(FOLLOW_REPEAT, shade(plans, 7, 8100, 3), 0f)
+        assertEquals(0f, RepeatRewind.strength(plans, 6, 6400), 0f)
+        val early = RepeatRewind.strength(plans, 6, 6500)
+        assertTrue(early > 0f && early < 0.5f)
+        assertEquals(1f, RepeatRewind.strength(plans, 6, 6900), 0f)
+        assertEquals(1f, RepeatRewind.strength(plans, 9, 10000), 0f)
+        assertEquals(0f, RepeatRewind.strength(plans, 3, 3500), 0f)
+    }
+
+    @Test
+    fun `each faded word inks back as it is re-said, on the frame clock, with no step`() {
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        // The jump continues from where the run landed: the target fully under.
+        assertEquals(0f, shade(plans, 6, 7599, 3), 0.01f)
+        assertEquals(0f, shade(plans, 7, 7600, 3), 0f)
+        // Saying the target: it inks back across its voiced span, eased; the rest wait faded.
+        assertEquals(0.5f, shade(plans, 7, 8100, 3), 1e-4f)
         assertEquals(0f, shade(plans, 7, 8100, 5), 0f)
-        assertEquals(0.5f, RepeatRewind.shade(plans, repeat, 7, 8100, 3, followFallback = true), 1e-4f)
+        // Done by the time the next word starts: the hand-over to UNTOUCHED is seamless.
+        assertEquals(1f, shade(plans, 7, 8599, 3), 1e-3f)
+        assertEquals(UNTOUCHED, shade(plans, 8, 8600, 3), 0f)
         // Further in, the words already re-said are back to full ink.
-        assertEquals(UNTOUCHED, shade(plans, 9, 10000, 3), 0f)
         assertEquals(UNTOUCHED, shade(plans, 9, 10000, 4), 0f)
-        assertEquals(FOLLOW_REPEAT, shade(plans, 9, 10000, 5), 0f)
+        assertEquals(0.058f, shade(plans, 9, 9800, 5), 0.001f)
         assertEquals(0f, shade(plans, 9, 10000, 7), 0f)
         // Once the chain re-says the furthest word and moves on, nothing is covered.
         assertEquals(UNTOUCHED, shade(plans, 12, 12700, 7), 0f)
+        // Never moves backwards while a word is re-said.
+        var last = -1f
+        for (ms in 7600L..8600L step 10) {
+            val v = shade(plans, 7, ms, 3)
+            assertTrue(v >= last)
+            last = v
+        }
     }
 
     @Test

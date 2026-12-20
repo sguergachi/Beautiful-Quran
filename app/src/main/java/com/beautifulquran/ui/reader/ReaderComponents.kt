@@ -1076,6 +1076,8 @@ internal class InkMotion(
     val coverRelease: State<Float>? = null,
     /** Draw-phase rewind wash before a far repeat ([rememberRepeatRewind], [RepeatRewind.shade]). */
     private val rewindShade: () -> Float = { RepeatRewind.UNTOUCHED },
+    /** Draw-phase depth share of that wash ([RepeatRewind.strength]). */
+    private val rewindStrength: () -> Float = { 0f },
 ) {
     val isActive: Boolean get() = ink.state == InkEngine.State.Active
 
@@ -1214,16 +1216,11 @@ internal class InkMotion(
      * wash after handoff keeps riding the same progress. */
     fun secondaryAlpha(): Float = secondaryInkAlpha() * (1f - rewindDepth * (1f - rewindInk))
 
-    /**
-     * How much of this word, from its start, shows full ink under the rewind
-     * wash (1 when it is untouched). Being re-said, it inks back behind the
-     * orange wash's own edge.
-     */
-    val rewindInk: Float
-        get() = rewindShade().let { if (it == RepeatRewind.FOLLOW_REPEAT) repeatProgress else it }
+    /** How much of this word, from its start, shows full ink under the rewind wash (1 when untouched). */
+    val rewindInk: Float get() = rewindShade()
 
-    /** Paper cover behind the rewind's edge. */
-    val rewindDepth: Float get() = InkEngine.tuning.rewindDepth
+    /** Paper cover behind the rewind's edge, deepening in as the rewind opens. */
+    val rewindDepth: Float get() = InkEngine.tuning.rewindDepth * rewindStrength()
 
     private fun secondaryInkAlpha(): Float {
         if (repeat) return lyricInk.value
@@ -1567,6 +1564,7 @@ internal fun rememberInkMotions(
             rewindShade = words[index].position.let { position ->
                 { rewind.value?.at(position) ?: RepeatRewind.UNTOUCHED }
             },
+            rewindStrength = { rewind.value?.strength ?: 0f },
         )
         predecessor = sweep.progress
     }
@@ -2119,7 +2117,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
     // a paper cover from its edge to the word's end. Under the orange.
     fun rewindReveal(motion: InkMotion, range: IntRange): ShapedWordBloom.InkReveal? {
         val ink = motion.rewindInk
-        if (ink >= 1f) return null
+        if (ink >= 1f || motion.rewindDepth <= 0f) return null
         return ShapedWordBloom.InkReveal(
             range = range,
             progress = ink,
