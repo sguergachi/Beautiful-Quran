@@ -1772,13 +1772,17 @@ return-to-ayah roundel, the concordance Back-to line, the open verse wheel, a
 note being written, or gathering. Opening at verse 1, or at a stale verse past
 the chapter's end, offers nothing.
 
-Tapping the bar's chapter name takes the scroll page to the very top and
+Tapping the bar's chapter name glides the scroll page to the very top and
 offers **Scroll back**: the same return pill at the page's foot, its chevron
 pointing down, no ×. Tapping it glides back to the exact place the tap left
 (the same item and offset). It goes on its own after **10 s**, on the first
 hand scroll, on a rail jump, or when recitation starts, and yields the foot
 to everything Back to start yields to (and to Back to start itself). Scroll
 layout only: the Mushaf's bar name is not a way to the top.
+Both ways, and Back to start, are one continuous glide over every verse in
+between (`ListGlide.kt`): never `animateScrollToItem`'s jump to near the
+target and short slide. 380–900 ms, longer by the log of the screens crossed;
+a hand on the page stops it.
 
 Implementation: `ui/reader/ChapterPlace.kt` (resolution and visibility, unit
 tested), `SettingsRepository.chapterPlace` / `updateChapterPlace` (one

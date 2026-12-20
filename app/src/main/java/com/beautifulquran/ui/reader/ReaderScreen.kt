@@ -1333,7 +1333,7 @@ fun ReaderScreen(
     fun scrollBackDown() {
         val place = scrollBack ?: return
         scrollBack = null
-        scope.launch { listState.animateScrollToItem(place.index, place.offset) }
+        scope.launch { listState.glideToItem(place.index, place.offset) }
     }
     fun goBackToStart() {
         backToStartSurah = null
@@ -1347,7 +1347,7 @@ fun ReaderScreen(
         } else {
             // The same way back as the bar's chapter name: the very top, so the
             // chapter's title and basmalah open the page again.
-            scope.launch { listState.animateScrollToItem(0) }
+            scope.launch { listState.glideToItem(0) }
         }
     }
 
@@ -2119,7 +2119,7 @@ fun ReaderScreen(
                                                 index = listState.firstVisibleItemIndex,
                                                 offset = listState.firstVisibleItemScrollOffset,
                                             )
-                                            scope.launch { listState.animateScrollToItem(0) }
+                                            scope.launch { listState.glideToItem(0) }
                                         },
                                     )
                                     .graphicsLayer {
