@@ -625,11 +625,12 @@ read ink together while 12 fades in white as a new word.
 Before a reciter goes back several words to repeat them there is a silence,
 and in it a reader cannot tell where the voice will come back in. The rewind
 wash fills that silence: one soft edge washes **backwards** over the words
-already read, the forward wash run in reverse, fading them newest first and
-reaching the first letter of the word the voice returns to just after the
-voice does.
-When the repeat starts, the orange wash goes over the faded words again and
-each one inks back to full across its own voiced span as it is re-said.
+already read, the forward wash run in reverse, undoing their coat (taking
+them back to their unread look) newest first and reaching the first letter of
+the word the voice returns to just after the voice does. The orange repeat
+wash is then the fresh coat: it washes over the unread words as they are
+re-said, exactly as a first wash would but orange, and fades into ordinary
+read ink.
 
 (The first cut faded each word whole on a stepped beat; on device it read as
 too fast and abrupt, so it became this single continuous edge.)
@@ -680,32 +681,33 @@ too fast and abrupt, so it became this single continuous edge.)
   speed (1.33× the run's average), and settles into the target over its last
   15%. Speed changes along a smoothstep, so the edge creeps off its first
   letters with no kick. (A full smootherstep peaked at 1.9× and read as fast; a
-  linear-ramp trapezoid with 15% ends, 1.18×, read as abrupt to start.) And
-  its paper deepens in over the first 20% of the run (`strength`), so the edge
-  never appears at full depth.
-- **One clock, no flicker.** The edge, the depth ramp and each word inking
-  back as it is re-said all read the frame clock (`HighlightFrame.occurrence`,
-  `inkMs`). The first cut inked a re-said word back behind the orange wash's own
-  progress; composition reaches a new repeat word a frame or two after the clock
-  does, so that progress was stale as each word became active and the faded
-  words flickered under the wash. A re-said word now inks back across its voiced
-  span (smootherstep), finishing before the next word starts, so the hand-off
-  to untouched ink is seamless.
+  linear-ramp trapezoid with 15% ends, 1.18×, read as abrupt to start.)
+- **The fresh coat.** Once the repeat is under way a rewound word is unread
+  (`shade` 0) until its orange coat comes; the renderer reveals it under that
+  coat (`InkMotion.rewindInk` = the greater of the old coat left and the orange
+  wash's `repeatProgress`, with the orange's own edge once it leads), so the
+  orange feathers into unread paper, as a first wash does, and when it fades
+  the word is plain read ink. History: an earlier cut inked each re-said word
+  back on its own clock (first the orange's progress a frame late, which
+  flickered; then the voiced span, which ran ahead of the orange so its
+  feather lay over full black ink). Reading the orange's progress in the same
+  draw as the orange itself cannot drift. A depth ramp and a partial depth
+  (`rewindDepth`) were removed with it: behind the edge the word is simply
+  unread.
 - **Drawing.** A paper cover like every other dim, never glyph alpha on the
   Arabic: an `InkReveal` (the forward wash's soft-edged cover) with its own
   sharper edge, `rewindFeather` (0.6 of the word; at the forward wash's 1.8
   every word dimmed nearly evenly and the backward motion could not be seen),
-  whose revealed share shrinks from the word's end, resting at `rewindDepth`
-  behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
+  whose revealed share shrinks from the word's end, resting at the unread
+  look behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
   after the shader); in the Arabic + gloss tiles, a paper gradient with a soft
-  edge a third of the word wide, where the gloss fades with it. English-only
+  edge, where the gloss fades with it. English-only
   prose is skipped: it is in meaning order, where a rewind by Arabic position
   would jump about. The shade reads the shared media clock
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.55), Rewind edge
-  (0.6), Rewind from words back (2), Rewind lands after ms (300), Rewind ease
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (2), Rewind lands after ms (300), Rewind ease
   in (0.35).
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows

@@ -12,17 +12,17 @@ import com.beautifulquran.domain.RepeatRewind
 
 /**
  * One frame of a verse's rewind wash ([RepeatRewind]): for each word from
- * [to] on, how much of it from its start shows full ink ([RepeatRewind.shade]).
- * Equal frames compare equal, so outside a rewind the draw is never
- * invalidated by it.
+ * [to] on, how much of it from its start still shows its old coat
+ * ([RepeatRewind.shade]). Equal frames compare equal, so outside a rewind the
+ * draw is never invalidated by it.
  */
-internal class RewindCovers(private val to: Int, private val shades: FloatArray, val strength: Float) {
+internal class RewindCovers(private val to: Int, private val shades: FloatArray) {
     fun at(position: Int): Float = shades.getOrElse(position - to) { RepeatRewind.UNTOUCHED }
 
     override fun equals(other: Any?): Boolean =
-        other is RewindCovers && other.to == to && other.strength == strength && other.shades.contentEquals(shades)
+        other is RewindCovers && other.to == to && other.shades.contentEquals(shades)
 
-    override fun hashCode(): Int = (31 * to + shades.contentHashCode()) * 31 + strength.hashCode()
+    override fun hashCode(): Int = 31 * to + shades.contentHashCode()
 }
 
 /** Plans for one verse's timings and pauses, rebuilt only when either changes. */
@@ -126,17 +126,15 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): RepeatRewindInk 
             ink.covers = derivedStateOf {
                 val v = verseState.value
                 if (!liveState.value || v == null) return@derivedStateOf null
-                val (segments, plans) = ink.plans(v) ?: return@derivedStateOf null
+                val (_, plans) = ink.plans(v) ?: return@derivedStateOf null
                 if (plans.isEmpty()) return@derivedStateOf null
                 val frame = timeline.frame() ?: return@derivedStateOf null
                 val occurrence = frame.occurrence ?: return@derivedStateOf null
                 val plan = RepeatRewind.planAt(plans, occurrence) ?: return@derivedStateOf null
                 val shades = FloatArray(plan.from - plan.to + 1) { i ->
-                    RepeatRewind.shade(plans, segments, occurrence, frame.inkMs, plan.to + i)
+                    RepeatRewind.shade(plans, occurrence, frame.inkMs, plan.to + i)
                 }
-                val strength = RepeatRewind.strength(plans, occurrence, frame.inkMs)
-                if (strength <= 0f || shades.all { it == RepeatRewind.UNTOUCHED }) null
-                else RewindCovers(plan.to, shades, strength)
+                if (shades.all { it == RepeatRewind.UNTOUCHED }) null else RewindCovers(plan.to, shades)
             }
         }
     }

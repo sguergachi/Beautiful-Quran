@@ -14,26 +14,27 @@ import com.beautifulquran.data.model.Segment
  * wash then goes over the faded words again, each one inking back to full
  * as it is re-said.
  *
- * The edge is one continuous motion across the words: each word takes a share
- * of the run in proportion to its length (its [weight]), so the edge moves
- * at one visual speed, and the whole run gathers slowly out of rest and
- * settles into the target, its paper deepening in over the run's opening so
- * it never appears at once. It always waits for the silence: it starts when
- * the voice stops, never on a word still being said, so a short breath plays
- * it quicker and a verse whose silence is not known yet has none. It lands a
- * little after the voice returns ([Settings.landAfterMs]): the silence alone
- * was too short a run to read, so the edge finishes its last word as the
- * orange wash begins re-inking it.
+ * The rewind undoes the coat: behind its edge a word is back to its unread
+ * look. The repeat then lays a fresh coat, the orange wash, over the unread
+ * word as it is re-said, and that coat fades into ordinary read ink. So once
+ * the repeat is under way a rewound word is simply unread ([shade] 0) until
+ * its orange coat arrives; the renderer reveals it under that coat's own
+ * edge (the coat and the reveal read one value in one draw, so they cannot
+ * drift apart a frame the way two clocks did).
  *
- * Everything (the edge, and each word inking back as it is re-said) runs on
- * the one frame clock. Following the orange wash's own progress instead read
- * a value composition had not caught up with for a frame or two as each word
- * became the repeat word, and the faded words flickered under it.
+ * The edge is one continuous motion across the words: each word takes a share
+ * of the run in proportion to its length (its [weight]), so the edge moves at
+ * one visual speed, gathering slowly out of rest and settling into the
+ * target. It always waits for the silence: it starts when the voice stops,
+ * never on a word still being said, so a short breath plays it quicker and a
+ * verse whose silence is not known yet has none. It lands a little after the
+ * voice returns ([Settings.landAfterMs]): the silence alone was too short a
+ * run to read, so the edge finishes its last word as the orange coat begins
+ * on it.
  *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
  * and the audible pauses read from its audio; [shade] reads one word at one
- * frame as how much of it, from its start, still shows full ink, and
- * [strength] how deep the paper lies behind the edge.
+ * frame as how much of it, from its start, still shows its old coat.
  */
 object RepeatRewind {
 
@@ -93,9 +94,6 @@ object RepeatRewind {
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
 
-
-    /** The paper deepens in over this share of the run, so the edge never appears at full strength. */
-    private const val RAMP_SHARE = 0.2f
 
     /**
      * Share of the run spent settling into the target. With [Settings.easeIn]
@@ -230,15 +228,13 @@ object RepeatRewind {
         occurrence?.let { k -> plans.firstOrNull { k in it.preIndex..it.endIndex } }
 
     /**
-     * How much of word [position], from its start, shows full ink when the
-     * voice is at occurrence [occurrence] and the ink clock reads [inkMs]: the
-     * rest lies under the rewind's paper. [UNTOUCHED] when the rewind leaves
-     * it alone. While re-said, a word inks back across its own voiced span,
-     * eased, beneath the orange wash; the target from when the edge lands.
+     * How much of word [position], from its start, still shows its old coat
+     * when the voice is at occurrence [occurrence] and the ink clock reads
+     * [inkMs]: the rest is back to unread. [UNTOUCHED] when the rewind leaves
+     * it alone; 0 once the repeat is under way, until its orange coat comes.
      */
     fun shade(
         plans: List<Plan>,
-        segments: List<Segment>,
         occurrence: Int?,
         inkMs: Long,
         position: Int,
@@ -253,29 +249,8 @@ object RepeatRewind {
             val covered = if (hi <= lo) (if (g >= hi) 1f else 0f) else ((g - lo) / (hi - lo)).coerceIn(0f, 1f)
             return 1f - covered
         }
-        // The repeat is under way: the first occurrence at or past this word
-        // inks it back as it is said; words still ahead of the voice wait faded.
-        for (j in plan.jumpIndex..occurrence!!) {
-            val seg = segments[j]
-            if (seg.position < position) continue
-            val holdEnd = segments.getOrNull(j + 1)?.startMs ?: seg.endMs
-            val voicedEnd = seg.endMs.coerceIn(seg.startMs + 1L, maxOf(holdEnd, seg.startMs + 1L))
-            // The target inks back from where the edge landed on it.
-            val from = seg.startMs.coerceAtLeast(plan.landMs).coerceAtMost(voicedEnd - 1L)
-            val u = ((inkMs - from).toFloat() / (voicedEnd - from)).coerceIn(0f, 1f)
-            return smootherstep(u)
-        }
+        // The repeat is under way: the old coat is gone; the orange lays the new one.
         return 0f
-    }
-
-    /**
-     * How deep the rewind's paper lies this frame, as a share of its full
-     * depth: it deepens in over the run's opening, then holds through the repeat.
-     */
-    fun strength(plans: List<Plan>, occurrence: Int?, inkMs: Long): Float {
-        val plan = planAt(plans, occurrence) ?: return 0f
-        if (!inRun(plan, occurrence, inkMs)) return 1f
-        return smootherstep(runTime(plan, inkMs) / RAMP_SHARE)
     }
 
     /** The edge is still travelling: the silence, then the target's opening until it lands. */
@@ -284,11 +259,6 @@ object RepeatRewind {
 
     private fun runTime(plan: Plan, inkMs: Long): Float =
         ((inkMs - plan.startMs).toFloat() / (plan.landMs - plan.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-
-    private fun smootherstep(x: Float): Float {
-        val t = x.coerceIn(0f, 1f)
-        return t * t * t * (t * (t * 6f - 15f) + 10f)
-    }
 
     /**
      * The run's progress at linear time [t]: speed gathers from rest over the

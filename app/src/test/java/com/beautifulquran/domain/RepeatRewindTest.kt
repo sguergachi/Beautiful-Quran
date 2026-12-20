@@ -20,7 +20,7 @@ class RepeatRewindTest {
     )
 
     private fun shade(plans: List<RepeatRewind.Plan>, occurrence: Int?, ms: Long, position: Int) =
-        RepeatRewind.shade(plans, repeat, occurrence, ms, position)
+        RepeatRewind.shade(plans, occurrence, ms, position)
 
     @Test
     fun `a far jump back plans one rewind from the furthest word to the target`() {
@@ -132,8 +132,7 @@ class RepeatRewindTest {
         val short = RepeatRewind.plan(repeat, quiet = listOf(7400L..7600L)).single()
         assertEquals(7400L, short.startMs)
         // Nothing moves while the held word is still being said.
-        for (p in 3..7) assertEquals(UNTOUCHED, RepeatRewind.shade(listOf(short), repeat, 6, 7399, p), 0f)
-        assertEquals(0f, RepeatRewind.strength(listOf(short), 6, 7399), 0f)
+        for (p in 3..7) assertEquals(UNTOUCHED, RepeatRewind.shade(listOf(short), 6, 7399, p), 0f)
     }
 
     @Test
@@ -194,41 +193,17 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `the paper deepens in at the start of the run, then holds through the repeat`() {
+    fun `once the repeat is under way the rewound words wait unread for their fresh coat`() {
         val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
-        assertEquals(0f, RepeatRewind.strength(plans, 6, 6400), 0f)
-        val early = RepeatRewind.strength(plans, 6, 6500)
-        assertTrue(early > 0f && early < 0.5f)
-        assertEquals(1f, RepeatRewind.strength(plans, 6, 6900), 0f)
-        assertEquals(1f, RepeatRewind.strength(plans, 9, 10000), 0f)
-        assertEquals(0f, RepeatRewind.strength(plans, 3, 3500), 0f)
-    }
-
-    @Test
-    fun `each faded word inks back as it is re-said, on the frame clock, with no step`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
-        // The target inks back from where the edge landed on it: no step.
+        // Landed: the target is unread; the orange coat (drawn from its own
+        // progress) lays the new ink, so the old coat never comes back here.
         assertEquals(0f, shade(plans, 7, 7899, 3), 0.01f)
-        assertEquals(0f, shade(plans, 7, 7900, 3), 0f)
-        // Then across the rest of its voiced span, eased; the rest wait faded.
-        assertEquals(0.5f, shade(plans, 7, 8250, 3), 1e-4f)
-        assertEquals(0f, shade(plans, 7, 8250, 5), 0f)
-        // Done by the time the next word starts: the hand-over to UNTOUCHED is seamless.
-        assertEquals(1f, shade(plans, 7, 8599, 3), 1e-3f)
-        assertEquals(UNTOUCHED, shade(plans, 8, 8600, 3), 0f)
-        // Further in, the words already re-said are back to full ink.
-        assertEquals(UNTOUCHED, shade(plans, 9, 10000, 4), 0f)
-        assertEquals(0.058f, shade(plans, 9, 9800, 5), 0.001f)
-        assertEquals(0f, shade(plans, 9, 10000, 7), 0f)
+        for (p in 3..7) assertEquals(0f, shade(plans, 7, 7900, p), 0f)
+        for (p in 3..7) assertEquals(0f, shade(plans, 9, 10000, p), 0f)
+        // Words outside the run are left alone.
+        assertEquals(UNTOUCHED, shade(plans, 9, 10000, 8), 0f)
         // Once the chain re-says the furthest word and moves on, nothing is covered.
         assertEquals(UNTOUCHED, shade(plans, 12, 12700, 7), 0f)
-        // Never moves backwards while a word is re-said.
-        var last = -1f
-        for (ms in 7900L..8600L step 10) {
-            val v = shade(plans, 7, ms, 3)
-            assertTrue(v >= last)
-            last = v
-        }
     }
 
     @Test

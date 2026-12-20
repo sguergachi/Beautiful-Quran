@@ -124,8 +124,6 @@ object InkEngine {
          * ([com.beautifulquran.domain.RepeatRewind]).
          */
         val rewindPulse: Boolean = true,
-        /** Paper cover behind the rewind's edge, held until the repeat re-says the word. */
-        val rewindDepth: Float = 0.55f,
         /**
          * Width of the rewind's edge relative to the word. Sharper than
          * [washFeather] (1.8, a whole-word breath): at that width every word
