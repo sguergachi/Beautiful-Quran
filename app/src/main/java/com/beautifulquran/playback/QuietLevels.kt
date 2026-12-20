@@ -1,5 +1,7 @@
 package com.beautifulquran.playback
 
+import kotlinx.coroutines.asCoroutineDispatcher
+
 /**
  * An MP3's loudness read straight from its coded spectrum, by the C engine
  * in `native/quiet` — no decoder, no PCM. The same engine runs offline
@@ -44,6 +46,29 @@ internal object QuietLevels {
         val hopMs = GRANULE * 1000.0 / rate
         return Levels(out.copyOf(n), hopMs, CENTRE * hopMs - meta[1] * 1000.0 / rate)
     }
+
+    /**
+     * The one thread all of the engine's work runs on: background priority,
+     * pinned to the phone's efficiency cores. A verse is a few milliseconds of
+     * work, and a little core spends far less energy on it than a big one at
+     * full clock: on a Pixel 10, unpinned, Measure battery read +1.2 A for it.
+     */
+    val dispatcher: kotlinx.coroutines.CoroutineDispatcher by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+            Thread({
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                if (available) pinnedCores = runCatching { pinToEfficiencyCores() }.getOrDefault(0L)
+                work.run()
+            }, "quiet")
+        }.asCoroutineDispatcher()
+    }
+
+    /** The CPUs [dispatcher]'s thread is pinned to, as a bit mask; 0 if not pinned. */
+    @Volatile var pinnedCores: Long = 0L
+        private set
+
+    @JvmStatic
+    private external fun pinToEfficiencyCores(): Long
 
     /** Fills [out] with granule levels and [meta] with {sample rate, gapless trim}; the count, or -1. */
     @JvmStatic

@@ -62,9 +62,10 @@ internal object QuietMeter {
     private const val SAMPLE_MS = 100L
 
     /**
-     * Measures both engines on [sampleUrl]'s audio: the phone at rest, the native engine
-     * back to back, at rest again, then a full decode back to back. Keep the
-     * phone unplugged, still and on this screen for the minute it takes.
+     * Measures both engines on [sampleUrl]'s audio: the phone at rest, the
+     * native engine back to back on its own pinned thread, then on any core,
+     * at rest again, then a full decode back to back. Keep the
+     * phone unplugged, still and on this screen for the 90 s it takes.
      */
     fun measure(context: Context) {
         if (running.value) {
@@ -89,7 +90,7 @@ internal object QuietMeter {
         running.value = true
         job = scope.launch {
             try {
-                report.value = listOf("Measuring for about a minute. Keep the phone still on this screen.")
+                report.value = listOf("Measuring for about a minute and a half. Keep the phone still on this screen.")
                 val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
                     runCatching { TarjiVersePulse.verseBytes(app, url) }.getOrNull()
                 }
@@ -102,11 +103,14 @@ internal object QuietMeter {
                 val fullJoules = fullJoules(battery, voltage)
                 val rest1 = phase(battery, IDLE_MS, "At rest") { 0.0 }
                 val levels = QuietLevels.read(bytes)
-                val native = if (levels == null) null else phase(battery, BUSY_MS, "Native engine") {
+                val nativeWork = {
                     val read = QuietLevels.read(bytes)
                     if (read != null) EnglishPauses.analyze(read)
                     read?.audioMs ?: 0.0
                 }
+                // As playback runs it (the engine's pinned thread), then on any core for comparison.
+                val native = if (levels == null) null else phase(battery, BUSY_MS, "Native engine", QuietLevels.dispatcher, nativeWork)
+                val anyCore = if (levels == null) null else phase(battery, BUSY_MS, "Native, any core", work = nativeWork)
                 val rest2 = phase(battery, IDLE_MS, "At rest") { 0.0 }
                 val decode = phase(battery, BUSY_MS, "Full decode") {
                     val pcm = TarjiVersePulse.decodeBytes(bytes)
@@ -116,15 +120,16 @@ internal object QuietMeter {
                 val restMa = (rest1.ma + rest2.ma) / 2
                 report.value = buildList {
                     add("At rest %.0f mA at %.2f V; battery %.0f kJ.".format(restMa, voltage, fullJoules / 1000))
-                    native?.let { add(line("Native", it, restMa, voltage, fullJoules)) }
+                    native?.let { add(line("Native (${cores(QuietLevels.pinnedCores)})", it, restMa, voltage, fullJoules)) }
                         ?: add("Native engine: not available for this audio.")
+                    anyCore?.let { add(line("Native on any core", it, restMa, voltage, fullJoules)) }
                     add(line("Full decode", decode, restMa, voltage, fullJoules))
                     if (native != null && native.audioMs > 0 && decode.audioMs > 0) {
                         val a = joulesPerAudioMinute(native, restMa, voltage)
                         val b = joulesPerAudioMinute(decode, restMa, voltage)
                         if (a > 0 && b > 0) add("Native uses %.0f× less energy per minute of audio.".format(b / a))
                     }
-                    add("Busy loops run the cores faster than playback does, so real use costs no more than this.")
+                    add("Back-to-back work keeps a core at full clock; playback's few-millisecond bursts cost no more than this.")
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 report.value = listOf("Measurement stopped.")
@@ -137,12 +142,18 @@ internal object QuietMeter {
     /** A phase's mean discharge current (mA), its length, and the audio its work covered. */
     private class Phase(val ma: Double, val wallMs: Long, val audioMs: Double)
 
-    private suspend fun phase(battery: BatteryManager, ms: Long, name: String, work: () -> Double): Phase =
+    private suspend fun phase(
+        battery: BatteryManager,
+        ms: Long,
+        name: String,
+        on: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+        work: () -> Double,
+    ): Phase =
         kotlinx.coroutines.coroutineScope {
             report.value = report.value.take(1) + "$name…"
             var audioMs = 0.0
             var workMs = 0L
-            val worker = async(Dispatchers.Default.limitedParallelism(1)) {
+            val worker = async(on) {
                 val start = System.nanoTime()
                 while (isActive && (System.nanoTime() - start) / 1_000_000 < ms) {
                     val done = work()
@@ -164,6 +175,15 @@ internal object QuietMeter {
             val mean = if (samples.isEmpty()) 0.0 else samples.average()
             Phase(kotlin.math.abs(mean) / 1000.0, workMs, audioMs)
         }
+
+    /** "efficiency cores 0–1" from a CPU bit mask, or "not pinned". */
+    private fun cores(mask: Long): String {
+        if (mask == 0L) return "not pinned"
+        val cpus = (0 until 64).filter { mask and (1L shl it) != 0L }
+        return "efficiency cores " + if (cpus.size > 1 && cpus.last() - cpus.first() == cpus.size - 1) {
+            "${cpus.first()}–${cpus.last()}"
+        } else cpus.joinToString(",")
+    }
 
     private fun joulesPerAudioMinute(p: Phase, restMa: Double, volts: Double): Double {
         if (p.audioMs <= 0) return 0.0
