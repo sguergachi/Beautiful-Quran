@@ -373,6 +373,32 @@ timed gap. A verse whose audio is not analysed yet also keeps the
 timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
 Android only: the web reader has no decoded-audio pause detection.
 
+### Join by voice — a written join is drawn only if it is heard
+
+The text is written for wasl, so every nūn sākinah or tanwīn before an
+idghām / iqlāb / ikhfāʾ letter reads as a join. But a reciter may stop there,
+and then nothing merges: the next word starts afresh. The same pinned pauses
+decide it (`WaslByVoice`): a silence within 120 ms of the next word's timed
+start is a **stop**, and the join is not drawn. That means no cross-word
+bloom, no wasl entry hold on the opening letter, and no wasl entry in the
+English tempo.
+
+At a waqf sign any detected pause there counts. Elsewhere it must last
+350 ms or more. Measured on 400 verses each of Alafasy, Husary, Minshawi,
+Shuraym and Hani (`native/quiet` levels, the app's pause rules):
+
+- **Marked junctions:** reciters stop 65–100% of the time. Their silences
+  run from 180 ms (Shuraym) to over 3 s (Husary).
+- **Unmarked junctions:** reciters join 97–99% of the time. The quiet spots
+  there split cleanly:
+  - 180–300 ms of nasal ikhfāʾ or a voiceless opening (`فَ`, the closure
+    of `طَ`). These are the join itself.
+  - 390 ms and up of real breath. These are stops.
+
+Until the verse's audio is analysed, the written join stands. Ink Lab →
+Tajweed → **Join by voice** (default on) compares. Joins across verse
+boundaries are still never drawn.
+
 ## Integration — what changed where (Android, implemented)
 
 - **`InkEngine`** — `sweepMs` unchanged.

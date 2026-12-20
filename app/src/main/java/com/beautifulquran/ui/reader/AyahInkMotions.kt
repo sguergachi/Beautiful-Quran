@@ -58,7 +58,7 @@ internal class AyahWordWash(
  * InkEngine.wordState). The verse-closing word is flagged so its waqf can be
  * sustained.
  */
-internal fun activeWordPacing(words: List<Word>, activeWord: ActiveWord?): TajweedPacing.Curve? =
+internal fun activeWordPacing(words: List<Word>, activeWord: ActiveWord?, verse: Ayah? = null): TajweedPacing.Curve? =
     activeWord?.let { aw ->
         val idx = words.indexOfFirst { it.position == aw.wordPosition }
         words.getOrNull(idx)?.let { word ->
@@ -66,7 +66,10 @@ internal fun activeWordPacing(words: List<Word>, activeWord: ActiveWord?): Tajwe
                 arabic = word.arabic,
                 activeWord = aw,
                 isAyahFinal = word.position == words.lastOrNull()?.position,
-                prevArabic = words.getOrNull(idx - 1)?.arabic,
+                // No wasl entry hold on a word the reciter started afresh.
+                prevArabic = words.getOrNull(idx - 1)?.arabic?.takeUnless {
+                    verse != null && InkEngine.stoppedBefore(verse, it, aw.startMs, aw.reciterId)
+                },
             )
         }
     }
@@ -86,6 +89,8 @@ internal fun outgoingShortWordLead(
     connected: Boolean,
     playbackSpeed: Float,
     enabled: Boolean,
+    /** The reciter stopped before the next word ([InkEngine.stoppedBefore]): no wasl entry for it. */
+    nextStopped: Boolean = false,
 ): InkEngine.ShortWordLead? =
     words.getOrNull(activeIndex + 1)?.takeIf {
         enabled && activeIndex >= 0 && activeWord?.fromTap != true &&
@@ -100,7 +105,7 @@ internal fun outgoingShortWordLead(
             nextPaced = InkEngine.paces(
                 next.arabic,
                 isAyahFinal = next.position == words.lastOrNull()?.position,
-                prevArabic = words[activeIndex].arabic,
+                prevArabic = words[activeIndex].arabic.takeUnless { nextStopped },
             ),
             connected = connected,
         )
@@ -217,7 +222,7 @@ internal fun rememberAyahWordWash(
     val repeatDwellMs = InkEngine.repeatDwellMs(activeWord, playbackSpeed)
     val activation = activeWord?.activation ?: 0L
     val activeWordStartMs = activeWord?.startMs ?: Long.MIN_VALUE
-    val pacing = activeWordPacing(ayah.words, activeWord)
+    val pacing = activeWordPacing(ayah.words, activeWord, ayah)
     // Each word's ink behaviour, derived once for the whole ayah. All the
     // policy (upcoming/active/recited/high-water, repeat chain) lives in
     // InkEngine; the render branches only draw what it decided.
@@ -230,7 +235,14 @@ internal fun rememberAyahWordWash(
         )
     }
     val activeIndex = inks.indexOfFirst { it.state == InkEngine.State.Active }
-    val incomingConnection = if (activeIndex > 0) {
+    // A join the text writes is drawn only if the reciter made it: a silence
+    // across the junction is a stop (WaslByVoice).
+    val incomingStopped = activeIndex > 0 && activeWord != null &&
+        InkEngine.stoppedBefore(ayah, ayah.words[activeIndex - 1].arabic, activeWord.startMs, activeWord.reciterId)
+    val outgoingStopped = activeIndex in 0 until ayah.words.lastIndex && activeWord != null &&
+        InkEngine.stoppedBefore(ayah, ayah.words[activeIndex].arabic,
+            activeWord.startMs + activeWord.durationMs, activeWord.reciterId)
+    val incomingConnection = if (activeIndex > 0 && !incomingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex - 1].arabic,
             arabic = ayah.words[activeIndex].arabic,
@@ -238,7 +250,7 @@ internal fun rememberAyahWordWash(
     } else {
         null
     }
-    val outgoingConnection = if (activeIndex in 0 until ayah.words.lastIndex) {
+    val outgoingConnection = if (activeIndex in 0 until ayah.words.lastIndex && !outgoingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex].arabic,
             arabic = ayah.words[activeIndex + 1].arabic,
@@ -257,7 +269,7 @@ internal fun rememberAyahWordWash(
     )
     // A short next word borrows its bloom time from this word's tail rather
     // than trailing past its own end (InkEngine.shortWordLead).
-    val outgoingLead = remember(activeIndex, activation, activeWord?.startMs, activeWord?.reciterId, activeWord?.fromTap, playbackSpeed) {
+    val outgoingLead = remember(activeIndex, activation, activeWord?.startMs, activeWord?.reciterId, activeWord?.fromTap, playbackSpeed, outgoingStopped) {
         outgoingShortWordLead(
             words = ayah.words,
             activeIndex = activeIndex,
@@ -267,6 +279,7 @@ internal fun rememberAyahWordWash(
             connected = outgoingConnection != null,
             playbackSpeed = playbackSpeed,
             enabled = shortWordLeads,
+            nextStopped = outgoingStopped,
         )
     }
     val leadWindow = rememberShortWordLead(

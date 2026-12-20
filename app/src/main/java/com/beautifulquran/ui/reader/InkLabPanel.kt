@@ -255,6 +255,10 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(silenceGate = it)
                         }
                         LabCaption("Counts only the time the reciter is sounding: the ink stands still through a pause and a word starts when its sound does. Off spreads each word over its whole timed span, silence included.")
+                        TuningToggle("Join by voice", t.waslByVoice) {
+                            InkEngine.tuning = t.copy(waslByVoice = it)
+                        }
+                        LabCaption("A nūn or tanwīn join blooms into the next word only if the reciter joined. If they stopped there, heard as a silence, each word inks on its own. Off follows the written text.")
                         TuningSlider(
                             "Wasl prefix ms",
                             t.waslPrefixMs.toFloat(),
@@ -763,6 +767,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    holdWaqf = ${t.holdWaqf},")
         appendLine("    holdConnect = ${t.holdConnect},")
         appendLine("    silenceGate = ${t.silenceGate},")
+        appendLine("    waslByVoice = ${t.waslByVoice},")
         appendLine("    waslPrefixMs = ${t.waslPrefixMs},")
         appendLine("    waslHandoff = ${f(t.waslHandoff)},")
         appendLine("    cruiseCap = ${f(t.cruiseCap)},")

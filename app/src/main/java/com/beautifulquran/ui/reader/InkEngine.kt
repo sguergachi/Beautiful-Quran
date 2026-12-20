@@ -212,6 +212,12 @@ object InkEngine {
          */
         val silenceGate: Boolean = true,
         /**
+         * A written nūn/tanwīn join blooms only if the reciter joined: a
+         * silence across the junction (read from the verse's audio) means
+         * they stopped there. See [com.beautifulquran.domain.WaslByVoice].
+         */
+        val waslByVoice: Boolean = true,
+        /**
          * Wasl next-letter bloom speed ceiling (ms). Short donors (مَن، مِن)
          * stretch their carry-in window toward this wall-clock so the next
          * opening fades instead of racing; if the donor is still too short,
@@ -896,6 +902,34 @@ object InkEngine {
             arabic = arabic,
             hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
         )?.hasStrongHold == true
+
+    /** Whether the Arabic needs the verse's pauses: the silence gate, or joins judged by voice. */
+    val readsPauses: Boolean
+        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice)
+
+    /**
+     * Whether the reciter stopped before the word of [verse] timed from
+     * [boundaryMs], after [prevArabic] (EnglishPauses' pinned pauses,
+     * [com.beautifulquran.domain.WaslByVoice]). False while unknown.
+     */
+    fun stoppedBefore(verse: com.beautifulquran.data.model.Ayah, prevArabic: String, boundaryMs: Long, reciterId: Int?): Boolean {
+        if (!tuning.waslByVoice) return false
+        val pinned = EnglishPauses.pinned.value ?: return false
+        if (pinned.surahId != verse.surahId || pinned.ayah != verse.number ||
+            (reciterId != null && pinned.reciterId != reciterId)) return false
+        return com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pinned.ahead, EnglishPauses.marksStop(prevArabic))
+    }
+
+    /**
+     * [prevArabic], or null if [pauses] show the reciter stopping before the
+     * word timed from [boundaryMs]: a word started afresh has no wasl entry.
+     */
+    internal fun heardPrev(prevArabic: String?, boundaryMs: Long?,
+                           pauses: List<com.beautifulquran.domain.AudibleSilence>): String? =
+        prevArabic?.takeUnless {
+            tuning.waslByVoice && boundaryMs != null &&
+                com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pauses, EnglishPauses.marksStop(it))
+        }
 
     /** Cross-word prefix bloom for a nūn/tanwīn connection, when enabled. */
     fun connection(prevArabic: String, arabic: String): TajweedPacing.Connection? {

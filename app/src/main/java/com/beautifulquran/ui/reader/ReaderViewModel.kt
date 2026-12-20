@@ -676,7 +676,7 @@ class ReaderViewModel(
         voiceStartMs: Long,
         segments: List<Segment>,
     ) {
-        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.tuning.silenceGate) return
+        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.readsPauses) return
         val item = playback.item
         val url = audioUrlFor(item.reciter, item.surah, item.ayah) ?: return
         EnglishPauses.pin(item.reciter, item.surah, item.ayah, playback.inkGeneration, url, positionMs, voiceStartMs,
