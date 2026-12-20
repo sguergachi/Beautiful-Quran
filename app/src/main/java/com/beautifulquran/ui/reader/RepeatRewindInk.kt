@@ -74,10 +74,7 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): State<RewindCove
             val plans = cache.get(
                 segments,
                 verseQuietFor(v.surahId, v.number, item.reciter),
-                RepeatRewind.Settings(
-                    minDistance = t.rewindMinWords.coerceAtLeast(1),
-                    minWordMs = t.rewindMinWordMs.toLong().coerceAtLeast(0L),
-                ),
+                RepeatRewind.Settings(minDistance = t.rewindMinWords.coerceAtLeast(1)),
                 v,
             )
             if (plans.isEmpty()) return@derivedStateOf null

@@ -202,12 +202,9 @@ fun InkLabPanel(
                         TuningToggle("Rewind wash", t.rewindPulse) {
                             InkEngine.tuning = t.copy(rewindPulse = it)
                         }
-                        LabCaption("In the silence before the reciter goes back several words, one soft edge washes backwards over the read words, reaching the word the voice returns to as it does. The orange wash then re-inks them.")
+                        LabCaption("In the silence before the reciter goes back several words, once the voice stops, one soft edge washes backwards over the read words, reaching the word the voice returns to as it does. The orange wash then re-inks them.")
                         TuningSlider("Rewind depth", t.rewindDepth, 0.1f..0.8f) {
                             InkEngine.tuning = t.copy(rewindDepth = it)
-                        }
-                        TuningSlider("Rewind least ms/word", t.rewindMinWordMs.toFloat(), 0f..800f, integer = true) {
-                            InkEngine.tuning = t.copy(rewindMinWordMs = it.roundToInt())
                         }
                         TuningSlider("Rewind from words back", t.rewindMinWords.toFloat(), 1f..8f, integer = true) {
                             InkEngine.tuning = t.copy(rewindMinWords = it.roundToInt())
@@ -732,7 +729,6 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    repeatInkAlpha = ${f(t.repeatInkAlpha)},")
         appendLine("    rewindPulse = ${t.rewindPulse},")
         appendLine("    rewindDepth = ${f(t.rewindDepth)},")
-        appendLine("    rewindMinWordMs = ${t.rewindMinWordMs},")
         appendLine("    rewindMinWords = ${t.rewindMinWords},")
         appendLine("    glintFadeMs = ${t.glintFadeMs},")
         appendLine("    glintTintAlpha = ${f(t.glintTintAlpha)},")

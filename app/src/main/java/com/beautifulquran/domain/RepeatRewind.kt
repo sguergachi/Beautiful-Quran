@@ -18,8 +18,9 @@ import com.beautifulquran.data.model.Segment
  * of the silence in proportion to its length (its [weight]), so the edge moves
  * at one visual speed, and the whole run eases out of rest and into the target,
  * its paper deepening in over the run's opening so it never appears at once.
- * A short breath is borrowed out to a floor of [Settings.minWordMs] per word
- * from the held word's tail, so the edge never races.
+ * It always waits for the silence: it starts when the voice stops, never on
+ * a word still being said, so a short breath plays it quicker and a verse
+ * whose silence is not known yet has none.
  *
  * Everything (the edge, and each word inking back as it is re-said) runs on
  * the one frame clock. Following the orange wash's own progress instead read
@@ -36,8 +37,6 @@ object RepeatRewind {
     data class Settings(
         /** Only a jump back at least this many words gets a rewind. */
         val minDistance: Int = 2,
-        /** The rewind takes at least this long per word, borrowing the held word's tail if the silence is shorter. */
-        val minWordMs: Long = 420L,
     )
 
     /** One backtrack's rewind, on the verse's timing clock. */
@@ -78,11 +77,6 @@ object RepeatRewind {
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
 
-    /** No silence known: take this much of the held word's tail. */
-    private const val FALLBACK_MS = 900L
-
-    /** Never borrow more than this share of the held word. */
-    private const val MAX_BORROW = 0.9
 
     /** The paper deepens in over this share of the run, so the edge never appears at full strength. */
     private const val RAMP_SHARE = 0.35f
@@ -116,10 +110,8 @@ object RepeatRewind {
             if (here.position - next.position < settings.minDistance) continue
             val jumpMs = next.startMs
             if (jumpMs <= here.startMs) continue
-            val words = here.position - next.position + 1
-            val held = jumpMs - here.startMs
-            val floor = minOf(words * settings.minWordMs, (held * MAX_BORROW).toLong())
-            val start = minOf(silenceStart(here, jumpMs, quiet), jumpMs - floor).coerceAtLeast(here.startMs)
+            // Wait for the silence: no rewind over a word still being said.
+            val start = silenceStart(here, jumpMs, quiet) ?: continue
             var endIndex = i + 1
             for (j in i + 1..segments.lastIndex) {
                 val p = segments[j].position
@@ -151,14 +143,18 @@ object RepeatRewind {
         }
     }
 
-    /** Where the silence before a jump at [jumpMs] begins, inside [here]'s hold. */
-    private fun silenceStart(here: Segment, jumpMs: Long, quiet: List<LongRange>): Long {
+    /**
+     * Where the silence before a jump at [jumpMs] begins, inside [here]'s hold:
+     * an audible pause ending near the jump, else a gap in the timings; null
+     * when neither is known (timings are contiguous, the audio not yet read).
+     */
+    private fun silenceStart(here: Segment, jumpMs: Long, quiet: List<LongRange>): Long? {
         val pause = quiet
             .filter { it.first < jumpMs && it.last > here.startMs && it.last >= jumpMs - PAUSE_REACH_MS }
             .maxByOrNull { it.last }
         if (pause != null) return maxOf(pause.first, here.startMs)
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs
-        return jumpMs - FALLBACK_MS
+        return null
     }
 
     /** The plan whose rewind or repeat owns occurrence [occurrence], if any. */
