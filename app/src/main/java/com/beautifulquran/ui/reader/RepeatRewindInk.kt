@@ -146,5 +146,12 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): RepeatRewindInk 
 private fun verseQuietFor(surahId: Int, ayah: Int, reciterId: Int): List<LongRange> {
     val pinned = EnglishPauses.pinned.value ?: return emptyList()
     if (pinned.surahId != surahId || pinned.ayah != ayah || pinned.reciterId != reciterId) return emptyList()
-    return pinned.ahead.map { it.startMs..it.endMs }
+    // Deep pauses and the shallow quiet found at the jumps, overlapping ones joined.
+    val merged = ArrayList<LongRange>()
+    for (q in (pinned.ahead + pinned.rewindQuiet).sortedBy { it.startMs }) {
+        val last = merged.lastOrNull()
+        if (last != null && q.startMs <= last.last) merged[merged.lastIndex] = last.first..maxOf(last.last, q.endMs)
+        else merged += q.startMs..q.endMs
+    }
+    return merged
 }

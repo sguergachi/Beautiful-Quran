@@ -681,8 +681,17 @@ class ReaderViewModel(
         val url = audioUrlFor(item.reciter, item.surah, item.ayah) ?: return
         EnglishPauses.pin(item.reciter, item.surah, item.ayah, playback.inkGeneration, url, positionMs, voiceStartMs,
             nextWordMs = segments.firstOrNull { it.startMs > positionMs }?.startMs,
-            stopBoundaries = stopBoundaries(item.surah, item.ayah, segments))
+            stopBoundaries = stopBoundaries(item.surah, item.ayah, segments),
+            jumpsBack = if (InkEngine.tuning.rewindPulse) jumpsBack(segments) else emptyList())
     }
+
+    /** [RepeatRewind.jumpsBack], once per timing table: the poll asks every frame. */
+    private fun jumpsBack(segments: List<Segment>): List<Pair<Long, Long>> {
+        jumpsBackCache?.let { (key, value) -> if (key === segments) return value }
+        return com.beautifulquran.domain.RepeatRewind.jumpsBack(segments).also { jumpsBackCache = segments to it }
+    }
+
+    private var jumpsBackCache: Pair<List<Segment>, List<Pair<Long, Long>>>? = null
 
     /**
      * Where the words after a marked stop (EnglishPauses.marksStop) are timed to

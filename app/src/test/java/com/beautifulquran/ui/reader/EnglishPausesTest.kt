@@ -89,6 +89,31 @@ class EnglishPausesTest {
     }
 
     @Test
+    fun `a shallow breath before a jump back is found for the rewind only`() {
+        // A −15 dB, 300 ms breath just before a jump at 9000 (word held from 7500),
+        // and the same breath at 4000, nowhere near a jump.
+        val db = FloatArray(600) { h ->
+            val ms = h * 20
+            if (ms in 8700 until 9000 || ms in 4000 until 4300) -15f else -3f
+        }
+        val loudness = EnglishPauses.Loudness(20.0, db)
+        assertTrue(loudness.pauses.isEmpty())
+        assertEquals(listOf(AudibleSilence(8700, 9000)), loudness.quietBeforeJump(7500, 9000))
+        // Never before the held word starts: from 8900 only 100 ms is left, too short.
+        assertTrue(loudness.quietBeforeJump(8900, 9000).isEmpty())
+        // Pinned for the rewind, while English keeps the deep rule.
+        val url = "test://rewind-${System.nanoTime()}"
+        val field = EnglishPauses::class.java.getDeclaredField("ready").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val ready = field.get(EnglishPauses) as MutableMap<String, EnglishPauses.Loudness>
+        synchronized(ready) { ready[url] = loudness }
+        EnglishPauses.pin(1, 2, 9, 1L, url, positionMs = 0, voiceStartMs = 100, jumpsBack = listOf(7500L to 9000L))
+        val pinned = EnglishPauses.pinned.value!!
+        assertTrue(pinned.ahead.isEmpty())
+        assertEquals(listOf(AudibleSilence(8700, 9000)), pinned.rewindQuiet)
+    }
+
+    @Test
     fun `a shallow quiet counts only next to a marked stop`() {
         // A −15 dB, 400 ms quiet around 53135 ms, and the same at an unmarked 25000 ms.
         val db = FloatArray(3000) { h ->

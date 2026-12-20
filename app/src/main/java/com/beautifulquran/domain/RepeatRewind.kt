@@ -196,6 +196,23 @@ object RepeatRewind {
         return null
     }
 
+    /**
+     * Every jump back from the furthest word reached, however short, as its
+     * held word's start and the jump's: where the audio is searched for the
+     * silence before it.
+     */
+    fun jumpsBack(segments: List<Segment>): List<Pair<Long, Long>> {
+        val out = ArrayList<Pair<Long, Long>>()
+        var runningMax = -1
+        for (i in 0 until segments.lastIndex) {
+            runningMax = maxOf(runningMax, segments[i].position)
+            if (segments[i].position == runningMax && segments[i + 1].position < runningMax) {
+                out += segments[i].startMs to segments[i + 1].startMs
+            }
+        }
+        return out
+    }
+
     /** How many jumps in [segments] qualify for a rewind, silence known or not (for diagnostics). */
     fun farJumps(segments: List<Segment>, settings: Settings = Settings()): Int {
         var count = 0

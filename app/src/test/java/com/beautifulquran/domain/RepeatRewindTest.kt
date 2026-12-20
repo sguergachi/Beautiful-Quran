@@ -170,6 +170,14 @@ class RepeatRewindTest {
     }
 
     @Test
+    fun `every jump back from the furthest word is searched for its silence`() {
+        assertEquals(listOf(6000L to 7600L), RepeatRewind.jumpsBack(repeat))
+        // A one-word jump counts too; a jump from inside a repeat does not.
+        val nested = listOf(seg(1, 0, 100), seg(2, 100, 200), seg(1, 200, 300), seg(3, 300, 400), seg(2, 400, 500))
+        assertEquals(listOf(100L to 200L, 300L to 400L), RepeatRewind.jumpsBack(nested))
+    }
+
+    @Test
     fun `no silence known, no rewind`() {
         // Contiguous timings and no pauses read from the audio yet: nothing to wait for.
         assertTrue(RepeatRewind.plan(repeat).isEmpty())

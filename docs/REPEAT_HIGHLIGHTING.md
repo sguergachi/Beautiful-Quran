@@ -648,7 +648,16 @@ too fast and abrupt, so it became this single continuous edge.)
   that ends within 350 ms of the jump, bridged back over an audible breath (an
   earlier pause within 350 ms of it is the same silence: taking only the quiet
   after the in-breath gave the rewind a sliver of the silence); otherwise at a
-  timing gap of 120 ms or more. With neither (contiguous timings, the verse's audio not read yet,
+  timing gap of 120 ms or more. The deep rule (−20 dB for 180 ms) missed most
+  of some reciters' breaths before a repeat, which are short or shallow: over
+  246 sampled jumps back across 8 bundled reciters it found 60% (Maher
+  Al-Muaiqly 6/35, Ahmed Al-Ajmi 6/30, Tawfeek 12/28). So at each jump back,
+  and only for the rewind, a quiet of −12 dB for 120 ms from 1.5 s before the
+  jump (never before the held word) to 300 ms after also counts
+  (`EnglishPauses.Loudness.quietBeforeJump`, pinned as `rewindQuiet`; English
+  holds keep the deep rule): 91% found (Maher 31/35, Ajmi 22/30, Tawfeek
+  25/28), with longer runs, since the shallow quiet starts as the voice trails
+  off. With neither (contiguous timings, the verse's audio not read yet,
   often the first verse played) there is no rewind.
 - **The held word's wash finishes first.** Word timings run the held word's
   forward wash up to the jump, so the rewind began over a word still washing
