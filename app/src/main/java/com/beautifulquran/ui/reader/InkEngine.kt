@@ -131,7 +131,7 @@ object InkEngine {
          */
         val rewindFeather: Float = 0.6f,
         /** A jump back of at least this many words gets a rewind. */
-        val rewindMinWords: Int = 2,
+        val rewindMinWords: Int = 1,
         /**
          * The rewind's edge reaches the target this long after the voice
          * returns (at most half the target's voiced span). 0: as it returns;

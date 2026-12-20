@@ -622,7 +622,7 @@ read ink together while 12 fades in white as a new word.
 
 ## The rewind wash (experiment, Android)
 
-Before a reciter goes back several words to repeat them there is a silence,
+Before a reciter goes back to repeat words there is a silence,
 and in it a reader cannot tell where the voice will come back in. The rewind
 wash fills that silence: one soft edge washes **backwards** over the words
 already read, the forward wash run in reverse, undoing their coat (taking
@@ -717,7 +717,7 @@ too fast and abrupt, so it became this single continuous edge.)
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (2), Rewind lands after ms (0), Rewind ease
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind ease
   in (0.35).
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows

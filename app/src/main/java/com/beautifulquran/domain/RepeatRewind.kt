@@ -39,7 +39,7 @@ object RepeatRewind {
 
     data class Settings(
         /** Only a jump back at least this many words gets a rewind. */
-        val minDistance: Int = 2,
+        val minDistance: Int = 1,
         /**
          * How long after the voice returns the edge reaches the target's first
          * letter, at most half the target's voiced span, so the target always

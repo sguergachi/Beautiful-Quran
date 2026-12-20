@@ -50,9 +50,12 @@ class RepeatRewindTest {
     }
 
     @Test
-    fun `a jump of one word is not a rewind`() {
+    fun `by default a jump back of one word rewinds too`() {
         val near = listOf(seg(1, 0, 1000), seg(2, 1000, 2000), seg(1, 2000, 3000), seg(2, 3000, 4000))
-        assertTrue(RepeatRewind.plan(near).isEmpty())
+        val quiet = listOf(1600L..2000L)
+        assertEquals(listOf(2 to 1), RepeatRewind.plan(near, quiet).map { it.from to it.to })
+        // Asking for two words back leaves it alone.
+        assertTrue(RepeatRewind.plan(near, quiet, RepeatRewind.Settings(minDistance = 2)).isEmpty())
     }
 
     @Test
