@@ -362,6 +362,10 @@ fun ReaderScreen(
     // null once it has gone (timed out, scrolled, turned, dismissed, taken).
     var backToStartSurah by remember { mutableStateOf<Int?>(null) }
     var backToStartConsidered by remember { mutableStateOf(false) }
+    // "Scroll back": where the list stood when the bar's chapter name took the
+    // reader to the top, or null once the offer has gone (timed out, scrolled,
+    // jumped, taken).
+    var scrollBack by remember { mutableStateOf<ScrollBackPlace?>(null) }
     var placeUnfurlToken by remember(surahId) { mutableIntStateOf(0) }
     val mushafUi by viewModel.mushaf.collectAsStateWithLifecycle()
     val mushafMode = settings.readingLayout == ReadingLayout.MUSHAF
@@ -1314,9 +1318,22 @@ fun ReaderScreen(
         delay(ChapterPlace.BACK_TO_START_MS)
         backToStartSurah = null
     }
+    LaunchedEffect(scrollBack) {
+        if (scrollBack == null) return@LaunchedEffect
+        delay(ChapterPlace.SCROLL_BACK_MS)
+        scrollBack = null
+    }
     // Recitation takes the page: the voice decides where the reader is now.
     LaunchedEffect(recitingActive) {
-        if (recitingActive) backToStartSurah = null
+        if (recitingActive) {
+            backToStartSurah = null
+            scrollBack = null
+        }
+    }
+    fun scrollBackDown() {
+        val place = scrollBack ?: return
+        scrollBack = null
+        scope.launch { listState.animateScrollToItem(place.index, place.offset) }
     }
     fun goBackToStart() {
         backToStartSurah = null
@@ -2095,7 +2112,15 @@ fun ReaderScreen(
                                     .quietClickable(
                                         enabled = !mushafMode && topTitleAlpha > 0.5f && scrolledPastHeader,
                                         role = Role.Button,
-                                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                                        onClick = {
+                                            backToStartSurah = null
+                                            scrollBack = ChapterPlace.scrollBackPlace(
+                                                surahId = renderedSurahId,
+                                                index = listState.firstVisibleItemIndex,
+                                                offset = listState.firstVisibleItemScrollOffset,
+                                            )
+                                            scope.launch { listState.animateScrollToItem(0) }
+                                        },
                                     )
                                     .graphicsLayer {
                                         val t = if (followsHeader) {
@@ -2987,6 +3012,13 @@ fun ReaderScreen(
                 slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
                     editingAnnotationAyah != 0 || gathering,
             )
+            val showScrollBack = !mushafMode && ChapterPlace.backToStartVisible(
+                offerSurahId = scrollBack?.surahId,
+                renderedSurahId = renderedSurahId,
+                recitingActive = recitingActive,
+                slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
+                    editingAnnotationAyah != 0 || gathering || showBackToStart,
+            )
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -3480,6 +3512,7 @@ fun ReaderScreen(
                                                 if (distance > touchSlop) {
                                                     dragStarted = true
                                                     backToStartSurah = null
+                                                    scrollBack = null
                                                     if (rootReturnVisible) {
                                                         onRootReturnUserMovedLatest.value()
                                                     }
@@ -3982,6 +4015,7 @@ fun ReaderScreen(
                     interactive = !recitingActive,
                     onJumpToAyah = { ayah ->
                         backToStartSurah = null
+                        scrollBack = null
                         dispatch(
                             ReaderInteractionEvent.JumpRequested(
                                 ayah = ayah,
@@ -4046,6 +4080,9 @@ fun ReaderScreen(
                             onClick = ::goBackToStart,
                             onDismiss = { backToStartSurah = null },
                         )
+                    }
+                    FloatingPaperControl(visible = showScrollBack) {
+                        ScrollBackPill(onClick = ::scrollBackDown)
                     }
                 }
             }
