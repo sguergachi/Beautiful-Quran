@@ -168,6 +168,14 @@ fun InkLabPanel(
                         TuningSlider("Max sweep ms", t.maxSweepMs.toFloat(), 1000f..12000f, integer = true) {
                             InkEngine.tuning = t.copy(maxSweepMs = it.roundToInt())
                         }
+                        // The English under a short word keeps fading past its Arabic.
+                        TuningSlider("Gloss fade min ms", t.glossFadeMinMs.toFloat(), 0f..2000f, integer = true) {
+                            InkEngine.tuning = t.copy(glossFadeMinMs = it.roundToInt())
+                        }
+                        // 1 = even; higher holds the gloss's opening back longer.
+                        TuningSlider("Gloss ease-in", t.glossEaseIn, 1f..3f) {
+                            InkEngine.tuning = t.copy(glossEaseIn = it)
+                        }
                         // Short words bloom at the reciter's letter pace (0 = off).
                         TuningSlider("Tempo floor letters", t.tempoSweepLetters, 0f..6f) {
                             InkEngine.tuning = t.copy(tempoSweepLetters = it)
@@ -243,6 +251,10 @@ fun InkLabPanel(
                         TuningToggle("Hold: wasl connect", t.holdConnect) {
                             InkEngine.tuning = t.copy(holdConnect = it)
                         }
+                        TuningToggle("Silence gate", t.silenceGate) {
+                            InkEngine.tuning = t.copy(silenceGate = it)
+                        }
+                        LabCaption("Counts only the time the reciter is sounding: the ink stands still through a pause and a word starts when its sound does. Off spreads each word over its whole timed span, silence included.")
                         TuningSlider(
                             "Wasl prefix ms",
                             t.waslPrefixMs.toFloat(),
@@ -714,6 +726,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    recessMs = ${t.recessMs},")
         appendLine("    minSweepMs = ${t.minSweepMs},")
         appendLine("    maxSweepMs = ${t.maxSweepMs},")
+        appendLine("    glossFadeMinMs = ${t.glossFadeMinMs},")
+        appendLine("    glossEaseIn = ${f(t.glossEaseIn)},")
         appendLine("    tempoSweepLetters = ${f(t.tempoSweepLetters)},")
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")
@@ -748,6 +762,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    holdGhunnah = ${t.holdGhunnah},")
         appendLine("    holdWaqf = ${t.holdWaqf},")
         appendLine("    holdConnect = ${t.holdConnect},")
+        appendLine("    silenceGate = ${t.silenceGate},")
         appendLine("    waslPrefixMs = ${t.waslPrefixMs},")
         appendLine("    waslHandoff = ${f(t.waslHandoff)},")
         appendLine("    cruiseCap = ${f(t.cruiseCap)},")

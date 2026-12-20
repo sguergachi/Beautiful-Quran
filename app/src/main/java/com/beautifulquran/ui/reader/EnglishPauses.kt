@@ -24,6 +24,10 @@ import kotlin.math.sqrt
  * The loudness comes from [QuietLevels], which reads it from the MP3's coded
  * spectrum without decoding; a full MediaCodec decode ([nativeEngine] off, or
  * audio the engine cannot read) gives the same rules PCM to work on.
+ *
+ * The Arabic ink reads the same pinned pauses: its silence gate
+ * ([com.beautifulquran.domain.VoiceGate]) stands still in them, so a word
+ * starts washing when its sound starts (docs/TAJWEED_PACING.md).
  */
 internal object EnglishPauses {
     const val QUIET_DB = -20f
