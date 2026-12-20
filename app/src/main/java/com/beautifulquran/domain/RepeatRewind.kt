@@ -82,12 +82,20 @@ object RepeatRewind {
     private const val RAMP_SHARE = 0.2f
 
     /**
-     * How much of the run's ease is a smootherstep (the rest is linear): out of
-     * rest, into the target. Kept low: a full smootherstep crosses the middle
-     * words at 1.9× the run's average speed, and 0.7 (1.6×) still read as fast
-     * on device; 0.4 peaks at 1.35×, the depth ramp ([strength]) softening the start.
+     * Share of the run at each end spent easing out of rest and into the
+     * target; between, the edge holds one steady speed, only 1/(1 − [EASE_ENDS])
+     * = 1.18× the run's average. Easings peaking higher read as fast on device:
+     * a full smootherstep crosses the middle words at 1.9×, earlier cuts at 1.6×
+     * and 1.35×. The depth ramp ([strength]) still softens the start.
      */
-    private const val EASE = 0.4f
+    private const val EASE_ENDS = 0.15f
+
+    /**
+     * An audible breath between the voice stopping and the jump splits the
+     * silence in two; quiet this close before the pause nearest the jump is the
+     * same silence, and the rewind starts where the voice stopped.
+     */
+    private const val BREATH_BRIDGE_MS = 350L
 
     /** Rewinds for one verse's ordered [segments], given its audible [quiet] ranges. */
     fun plan(
@@ -152,7 +160,15 @@ object RepeatRewind {
         val pause = quiet
             .filter { it.first < jumpMs && it.last > here.startMs && it.last >= jumpMs - PAUSE_REACH_MS }
             .maxByOrNull { it.last }
-        if (pause != null) return maxOf(pause.first, here.startMs)
+        if (pause != null) {
+            var start = pause.first
+            while (true) {
+                val before = quiet.filter { it.last < start && start - it.last <= BREATH_BRIDGE_MS && it.first > here.startMs }
+                    .maxByOrNull { it.last } ?: break
+                start = before.first
+            }
+            return maxOf(start, here.startMs)
+        }
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs
         return null
     }
@@ -228,9 +244,18 @@ object RepeatRewind {
         return t * t * t * (t * (t * 6f - 15f) + 10f)
     }
 
-    /** The run's progress at linear time [t]: eased out of rest and into the target, mostly steady between. */
+    /**
+     * The run's progress at linear time [t]: speed rises from rest over the
+     * first [EASE_ENDS], holds steady, and settles to rest over the last.
+     */
     internal fun ease(t: Float): Float {
         val x = t.coerceIn(0f, 1f)
-        return x + EASE * (smootherstep(x) - x)
+        val a = EASE_ENDS
+        val v = 1f / (1f - a)
+        return when {
+            x < a -> v * x * x / (2f * a)
+            x > 1f - a -> 1f - v * (1f - x) * (1f - x) / (2f * a)
+            else -> v * (a / 2f + (x - a))
+        }
     }
 }

@@ -116,6 +116,27 @@ class RepeatRewindTest {
     }
 
     @Test
+    fun `a breath between the voice stopping and the jump does not cut the silence short`() {
+        // The voice stops at 6600; an audible in-breath 7000–7250; quiet again until the jump.
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(6600L..7000L, 7250L..7600L)).single()
+        assertEquals(6600L, plan.startMs)
+        // Quiet further back than a breath is the word's own business.
+        val apart = RepeatRewind.plan(repeat, quiet = listOf(6100L..6300L, 7250L..7600L)).single()
+        assertEquals(7250L, apart.startMs)
+    }
+
+    @Test
+    fun `the edge holds one steady speed between short eased ends`() {
+        // Steady middle: equal time, equal distance, at 1/(1 - 0.15) of the average speed.
+        val v = 1f / 0.85f
+        assertEquals(v * 0.1f, RepeatRewind.ease(0.5f) - RepeatRewind.ease(0.4f), 1e-5f)
+        assertEquals(v * 0.1f, RepeatRewind.ease(0.8f) - RepeatRewind.ease(0.7f), 1e-5f)
+        // Continuous at the ends of the ramps.
+        assertEquals(RepeatRewind.ease(0.15f - 1e-4f), RepeatRewind.ease(0.15f + 1e-4f), 1e-3f)
+        assertEquals(RepeatRewind.ease(0.85f - 1e-4f), RepeatRewind.ease(0.85f + 1e-4f), 1e-3f)
+    }
+
+    @Test
     fun `a gap in the timings is a silence even before the audio is read`() {
         val gapped = repeat.toMutableList().also { it[6] = seg(7, 6000, 7000) }
         assertEquals(7000L, RepeatRewind.plan(gapped).single().startMs)

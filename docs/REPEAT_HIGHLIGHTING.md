@@ -644,8 +644,10 @@ too fast and abrupt, so it became this single continuous edge.)
   word's end and the repeat's start is 0 ms (90th percentile 370 ms), so the
   pause sits inside the held word. The run starts at the audible pause
   (`EnglishPauses`, now detected in every reading mode while the wash is on)
-  that ends within 350 ms of the jump; otherwise at a timing gap of 120 ms or
-  more. With neither (contiguous timings, the verse's audio not read yet,
+  that ends within 350 ms of the jump, bridged back over an audible breath (an
+  earlier pause within 350 ms of it is the same silence: taking only the quiet
+  after the in-breath gave the rewind a sliver of the silence); otherwise at a
+  timing gap of 120 ms or more. With neither (contiguous timings, the verse's audio not read yet,
   often the first verse played) there is no rewind.
 - **The held word's wash finishes first.** Word timings run the held word's
   forward wash up to the jump, so the rewind began over a word still washing
@@ -660,9 +662,9 @@ too fast and abrupt, so it became this single continuous edge.)
   for the silence to the extra time.)
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
-  eases out of rest and into the target (40% smootherstep, 60% linear, so the
-  middle words are crossed at no more than 1.35× the average speed; 0.7 still
-  read as fast on device), and
+  rises from rest over its first 15%, holds one steady speed (1.18× the run's
+  average), and settles into the target over its last 15%; easings that peaked
+  higher (1.9×, 1.6×, 1.35×) all read as fast on device. And
   its paper deepens in over the first 20% of the run (`strength`), so the edge
   never appears at full depth.
 - **One clock, no flicker.** The edge, the depth ramp and each word inking
