@@ -628,7 +628,7 @@ wash fills that silence: one soft edge washes **backwards** over the words
 already read, the forward wash run in reverse, fading them newest first and
 reaching the first letter of the word the voice returns to as the voice does.
 When the repeat starts, the orange wash goes over the faded words again and
-each one inks back to full behind the orange's own edge as it is re-said.
+each one inks back to full across its own voiced span as it is re-said.
 
 (The first cut faded each word whole on a stepped beat; on device it read as
 too fast and abrupt, so it became this single continuous edge.)
@@ -645,14 +645,24 @@ too fast and abrupt, so it became this single continuous edge.)
   pause sits inside the held word. The run starts at the audible pause
   (`EnglishPauses`, now detected in every reading mode while the wash is on)
   that ends within 350 ms of the jump; otherwise at a timing gap of 120 ms or
-  more; otherwise 600 ms before the jump.
+  more; otherwise 900 ms before the jump.
 - **Timed to the voice's return.** The edge reaches the target's first letter
   exactly when the repeat starts, however long the silence. A short breath is
-  stretched to at least `rewindMinWordMs` (170) per word, borrowed from the held
-  word's tail (never more than 60% of it), so the edge never races.
+  stretched to at least `rewindMinWordMs` (280) per word, borrowed from the held
+  word's tail (never more than 75% of it), so the edge never races.
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
-  eases out of rest and into the target (70% smootherstep, 30% linear).
+  eases out of rest and into the target (70% smootherstep, 30% linear), and
+  its paper deepens in over the first 35% of the run (`strength`), so the edge
+  never appears at full depth.
+- **One clock, no flicker.** The edge, the depth ramp and each word inking
+  back as it is re-said all read the frame clock (`HighlightFrame.occurrence`,
+  `inkMs`). The first cut inked a re-said word back behind the orange wash's own
+  progress; composition reaches a new repeat word a frame or two after the clock
+  does, so that progress was stale as each word became active and the faded
+  words flickered under the wash. A re-said word now inks back across its voiced
+  span (smootherstep), finishing before the next word starts, so the hand-off
+  to untouched ink is seamless.
 - **Drawing.** A paper cover like every other dim, never glyph alpha on the
   Arabic: an `InkReveal` (the forward wash's soft-edged cover, `washFeather`)
   whose revealed share shrinks from the word's end, resting at `rewindDepth`
@@ -665,7 +675,7 @@ too fast and abrupt, so it became this single continuous edge.)
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.45), Rewind least
-  ms/word (170), Rewind from words back (2). Web has no port yet.
+  ms/word (280), Rewind from words back (2). Web has no port yet.
 
 ## Traps we hit (read before touching this)
 
