@@ -185,7 +185,7 @@ internal object EnglishPauses {
     private suspend fun detect(context: Context, url: String) {
         try {
             val native = nativeEngine && QuietLevels.available
-            val found = (if (native) read(context, url) else null) ?: decoded(context, url)
+            val found = (if (native) readOrNull(context, url) else null) ?: decoded(context, url)
             synchronized(ready) { ready[url] = found }
             log("${url.substringAfterLast('/')}${if (native) "" else " (decoded)"}: " +
                 found.pauses.joinToString { "${it.startMs}-${it.endMs}" })
@@ -211,6 +211,16 @@ internal object EnglishPauses {
                 analyze(levels) to levels.audioMs
             }
         }
+    }
+
+    /** [read], or null if the engine fails in any way: the full decode then stands in. */
+    private suspend fun readOrNull(context: Context, url: String): Loudness? = try {
+        read(context, url)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failed: Throwable) {
+        log("${url.substringAfterLast('/')}: native ${failed.javaClass.simpleName} ${failed.message}")
+        null
     }
 
     /** [url]'s loudness from a full decode, shared with the tarjīʿ detector's cache. */
