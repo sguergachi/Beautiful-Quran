@@ -1233,6 +1233,13 @@ internal class InkMotion(
     val rewindFeather: Float
         get() = if (newCoat > rewindShade()) repeatFeather ?: washFeather else InkEngine.tuning.rewindFeather
 
+    /**
+     * How much of the old coat beneath this repeat's orange the rewind has
+     * undone (1: unread under the fresh coat). The paper ink draws it itself.
+     */
+    val rewoundUnderCoat: Float
+        get() = if (repeat) 1f - rewindShade() else 0f
+
     /** The orange coat this repeat is laying on the word (0 before it arrives). */
     private val newCoat: Float
         get() = if (repeat && repeatAlpha > 0f) repeatProgress else 0f
@@ -2200,7 +2207,9 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                             ) }
                         }),
                     // Unread ink is the shader's own; a verse recess still dims recited ink.
-                    after = listOfNotNull(cover.takeIf { motion.ink.state != InkEngine.State.Upcoming }, rewind),
+                    // A rewound word under its fresh coat is drawn unread by the ink itself.
+                    after = listOfNotNull(cover.takeIf { motion.ink.state != InkEngine.State.Upcoming },
+                        rewind.takeIf { motion.rewoundUnderCoat <= 0f }),
                 ),
             )
         } else if (firstLive >= 0 && index > firstLive && index <= firstLive + PAPER_INK_WARM_AHEAD) {

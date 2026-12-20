@@ -691,7 +691,15 @@ too fast and abrupt, so it became this single continuous edge.)
   back on its own clock (first the orange's progress a frame late, which
   flickered; then the voiced span, which ran ahead of the orange so its
   feather lay over full black ink). Reading the orange's progress in the same
-  draw as the orange itself cannot drift. A depth ramp and a partial depth
+  draw as the orange itself cannot drift. On Paper ink the shader itself keeps
+  the old coat as a dry underprint beneath every repeat (orange tints read
+  ink; ahead of its front, and as it fades, the word is black), so for a
+  rewound word `InkMotion.rewoundUnderCoat` sets the shader's `underUnread`:
+  the underprint and the waiting ink ahead of the front are unread, and the
+  rewind's own cover is not drawn over it. When the rewind lets go (the chain
+  has re-said every word at full orange) the underprint is read ink again,
+  which is what the orange fades into. `PaperInkShaderTest` (androidTest)
+  compiles the shader with its uniforms. A depth ramp and a partial depth
   (`rewindDepth`) were removed with it: behind the edge the word is simply
   unread.
 - **Drawing.** A paper cover like every other dim, never glyph alpha on the

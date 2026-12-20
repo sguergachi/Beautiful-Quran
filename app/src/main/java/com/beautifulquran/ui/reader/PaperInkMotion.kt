@@ -109,6 +109,7 @@ internal fun InkMotion.paperInkFrame(style: PaperInkStyle): PaperInk.Frame {
         retained = deposit.retained,
         underProgress = deposit.underProgress,
         underWet = deposit.underWet,
+        underUnread = rewoundUnderCoat,
         dryInk = style.dryInk,
         wetInk = style.wetInk,
         repeatColor = style.repeatInk,

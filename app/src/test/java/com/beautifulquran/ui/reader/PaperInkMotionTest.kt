@@ -124,6 +124,36 @@ class PaperInkMotionTest {
         assertEquals(1f, later.wet, 0f)
     }
 
+    @Test fun aRewoundWordTakesItsFreshCoatOverUnreadInk() {
+        val shade = mutableStateOf(0f)
+        val repeat = mutableStateOf(.4f)
+        fun word(repeating: Boolean) = InkMotion(
+            ink = InkEngine.Word(if (repeating) InkEngine.State.Active else InkEngine.State.Recited, repeating),
+            lyricInk = mutableStateOf(1f),
+            sweep = LetterSweep(mutableStateOf(1f), mutableStateOf(null), mutableStateOf(null)),
+            repeatWash = RepeatWash(repeat, mutableStateOf(if (repeating) 1f else 0f), mutableStateOf(null)),
+            glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
+            glintReplacedByRepeat = false, waslPrefix = null,
+            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            rewindShade = { shade.value },
+        )
+        val style = PaperInkStyle(Color.Black, Color.Red)
+        // Being re-said after a rewind: no old coat under the orange.
+        val said = word(repeating = true)
+        assertEquals(1f, said.paperInkFrame(style).underUnread, 0f)
+        // Read ink shows only where the fresh coat has reached.
+        assertEquals(.4f, said.rewindInk, 0f)
+        // Still ahead of the voice: unread, and not the shader's to draw.
+        val ahead = word(repeating = false)
+        assertEquals(0f, ahead.rewindInk, 0f)
+        assertEquals(0f, ahead.paperInkFrame(style).underUnread, 0f)
+        // Once the rewind lets go, the coat beneath is plain read ink again,
+        // which is what the orange fades into.
+        shade.value = 1f
+        assertEquals(0f, said.paperInkFrame(style).underUnread, 0f)
+        assertEquals(1f, said.rewindInk, 0f)
+    }
+
     @Test fun closingLetterUsesItsPacedPositionOnFirstAndRepeatPasses() {
         val word = ActiveWord(31, 15, durationMs = 4000)
         val pacing = requireNotNull(InkEngine.pacing("ٱلۡمُسۡرِفِينَ", word, isAyahFinal = true))
