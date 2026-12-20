@@ -73,7 +73,21 @@ internal fun mediaWashWindow(verse: Ayah?, word: ActiveWord?, wallDurationMs: In
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(
         verse.surahId, verse.number, word.playbackActivation, word.startMs,
         (wallDurationMs.toDouble() * speed).toLong().coerceAtLeast(1L), word.reciterId,
+        quiet = verseQuiet(verse, word),
     )
+
+/**
+ * The playing verse's audible pauses ([EnglishPauses], pinned for this
+ * performance) when the silence gate is on. A verse not yet analysed keeps
+ * the plain clock.
+ */
+private fun verseQuiet(verse: Ayah, word: ActiveWord): List<LongRange> {
+    if (!InkEngine.tuning.silenceGate) return emptyList()
+    val pinned = EnglishPauses.pinned.value ?: return emptyList()
+    if (pinned.surahId != verse.surahId || pinned.ayah != verse.number ||
+        (word.reciterId != null && pinned.reciterId != word.reciterId)) return emptyList()
+    return pinned.ahead.map { it.startMs..it.endMs }
+}
 
 /** Serial prose gates on the preceding edge, without queuing or restarting a media window. */
 @Composable

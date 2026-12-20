@@ -204,6 +204,12 @@ object InkEngine {
          *  opening letter. See [TajweedPacing.Hold.connect]. */
         val holdConnect: Boolean = true,
         /**
+         * Silence is not part of a word: the Arabic ink stands still through
+         * the reciter's audible pauses (read from the verse's audio) and a
+         * word starts washing when its sound starts. See [com.beautifulquran.domain.VoiceGate].
+         */
+        val silenceGate: Boolean = true,
+        /**
          * Wasl next-letter bloom speed ceiling (ms). Short donors (مَن، مِن)
          * stretch their carry-in window toward this wall-clock so the next
          * opening fades instead of racing; if the donor is still too short,

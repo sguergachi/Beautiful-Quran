@@ -8,13 +8,98 @@ data class HighlightWashWindow(
     val startMs: Long,
     val durationMs: Long,
     val reciterId: Int? = null,
+    /**
+     * The reciter's audible pauses on the same media clock (read from the
+     * verse's audio, [com.beautifulquran.ui.reader.EnglishPauses]). Silence is
+     * not part of a word: inside these the ink does not move. Empty keeps the
+     * plain timing clock.
+     */
+    val quiet: List<LongRange> = emptyList(),
 ) {
+    private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet) }
+
     fun matches(frame: HighlightFrame): Boolean = frame.item.surah == surah && frame.item.ayah == ayah &&
         frame.inkGeneration == inkGeneration && (reciterId == null || frame.item.reciter == reciterId)
 
-    fun progress(frame: HighlightFrame): Float {
-        if (durationMs <= 0L) return if (frame.inkMs >= startMs) 1f else 0f
-        return ((frame.inkMs - startMs).toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+    fun progress(frame: HighlightFrame): Float = progressAt(frame.inkMs)
+
+    /** Progress at ink time [inkMs]: audible milliseconds only, when the voice's pauses are known. */
+    fun progressAt(inkMs: Long): Float {
+        if (durationMs <= 0L) return if (inkMs >= startMs) 1f else 0f
+        gate?.let { return it.progress(inkMs) }
+        return ((inkMs - startMs).toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * A word's clock that counts only the time the reciter is sounding.
+ *
+ * Word timings are contiguous, so a breath or a waqf pause sits inside the
+ * word on one side of it. Spread over the timed span, the ink would creep
+ * through the silence and then hurry the voiced letters. Here progress is
+ * audible time so far over the word's audible time: it stands still in a
+ * pause, starts when sound starts and finishes when the voice stops.
+ *
+ * A scrap of sound under [CARRIED_TAIL_MS] at the very start of the word,
+ * running straight into a pause, is the previous word's decaying echo (the
+ * timing boundary fell on it), not this word's voice: it counts as silence.
+ * When the pauses would leave less than [MIN_AUDIBLE_MS] or [MIN_AUDIBLE_SHARE]
+ * of the word audible, the detection is not trusted and the plain clock is used.
+ */
+internal class VoiceGate private constructor(
+    private val startMs: Long,
+    private val endMs: Long,
+    /** Disjoint, sorted silent spans clipped to the word. */
+    private val silent: LongArray,
+    private val audibleMs: Long,
+) {
+    /** Audible milliseconds from the word's start to [t]. */
+    private fun audibleUntil(t: Long): Long {
+        val until = t.coerceIn(startMs, endMs)
+        var quiet = 0L
+        var i = 0
+        while (i < silent.size) {
+            val a = silent[i]
+            val b = silent[i + 1]
+            if (a >= until) break
+            quiet += minOf(b, until) - a
+            i += 2
+        }
+        return (until - startMs) - quiet
+    }
+
+    fun progress(t: Long): Float = (audibleUntil(t).toDouble() / audibleMs).toFloat().coerceIn(0f, 1f)
+
+    companion object {
+        const val CARRIED_TAIL_MS = 250L
+        const val MIN_AUDIBLE_MS = 80L
+        const val MIN_AUDIBLE_SHARE = 0.15f
+
+        fun of(startMs: Long, durationMs: Long, quiet: List<LongRange>): VoiceGate? {
+            if (quiet.isEmpty() || durationMs <= 0L) return null
+            val endMs = startMs + durationMs
+            val spans = ArrayList<LongArray>()
+            for (range in quiet.sortedBy { it.first }) {
+                val a = maxOf(range.first, startMs)
+                val b = minOf(range.last, endMs)
+                if (b <= a) continue
+                val last = spans.lastOrNull()
+                if (last != null && a <= last[1]) last[1] = maxOf(last[1], b) else spans += longArrayOf(a, b)
+            }
+            if (spans.isEmpty()) return null
+            val first = spans.first()
+            if (first[0] > startMs && first[0] - startMs < CARRIED_TAIL_MS) first[0] = startMs
+            val silent = LongArray(spans.size * 2)
+            var quietMs = 0L
+            spans.forEachIndexed { i, span ->
+                silent[2 * i] = span[0]
+                silent[2 * i + 1] = span[1]
+                quietMs += span[1] - span[0]
+            }
+            val audible = durationMs - quietMs
+            if (audible < MIN_AUDIBLE_MS || audible < durationMs * MIN_AUDIBLE_SHARE) return null
+            return VoiceGate(startMs, endMs, silent, audible)
+        }
     }
 }
 

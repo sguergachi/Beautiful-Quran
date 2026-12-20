@@ -19,6 +19,10 @@ import kotlin.math.sqrt
  * Against Hani ar-Rifai's measured quiet (assets/silence/7.txt) it finds 26
  * of 27 pauses on a 25-verse sample, starting a little earlier than the table
  * (the voice's decaying tail) — which is where the English should land.
+ *
+ * The Arabic ink reads the same pinned pauses: its silence gate
+ * ([com.beautifulquran.domain.VoiceGate]) stands still in them, so a word
+ * starts washing when its sound starts (docs/TAJWEED_PACING.md).
  */
 internal object EnglishPauses {
     const val QUIET_DB = -20f

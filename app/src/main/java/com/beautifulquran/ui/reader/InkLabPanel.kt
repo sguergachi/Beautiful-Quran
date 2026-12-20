@@ -247,6 +247,10 @@ fun InkLabPanel(
                         TuningToggle("Hold: wasl connect", t.holdConnect) {
                             InkEngine.tuning = t.copy(holdConnect = it)
                         }
+                        TuningToggle("Silence gate", t.silenceGate) {
+                            InkEngine.tuning = t.copy(silenceGate = it)
+                        }
+                        LabCaption("Counts only the time the reciter is sounding: the ink stands still through a pause and a word starts when its sound does. Off spreads each word over its whole timed span, silence included.")
                         TuningSlider(
                             "Wasl prefix ms",
                             t.waslPrefixMs.toFloat(),
@@ -752,6 +756,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    holdGhunnah = ${t.holdGhunnah},")
         appendLine("    holdWaqf = ${t.holdWaqf},")
         appendLine("    holdConnect = ${t.holdConnect},")
+        appendLine("    silenceGate = ${t.silenceGate},")
         appendLine("    waslPrefixMs = ${t.waslPrefixMs},")
         appendLine("    waslHandoff = ${f(t.waslHandoff)},")
         appendLine("    cruiseCap = ${f(t.cruiseCap)},")
