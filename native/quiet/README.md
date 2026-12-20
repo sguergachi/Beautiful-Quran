@@ -33,13 +33,23 @@ It is the app's only pause detector (`EnglishPauses`). Ink Lab → Sync shows
 its CPU per audio minute, and "Measure battery" compares its current draw
 on the phone with a full MediaCodec decode of the same verse.
 
+The one silence the app must know before a verse's audio arrives, where a ۞
+verse's voice starts (the player fixes its entry when the queue is built), is
+read by the same engine offline: `tools/build_silence.py` writes each Murattal
+reciter's `app/src/main/assets/silence/<id>.txt` from the bytes the player
+gets, under the same rules (`EnglishPausesParityTest` keeps the two copies of
+them equal). Against the hand-measured Hani table it replaced
+(`prototype/hani-measured-quiet.txt`), it finds 114 of 115 verse openings,
+the voice returning a median 5 ms before the table's; Hani 4:148, the click
+the table was made for, 4281 ms against 4283.
+
 Findings (2026-12-20, 7 reciters × 60 verses, ~/qasr/audio; same pause
 rules throughout: −20 dB under the 95th percentile, ≥180 ms):
 
 | Pauses vs | native | app's old full decode (ch0, block-mean) |
 |---|---|---|
 | ffmpeg mono mix, 8 kHz (what is heard), F1 | **0.942** | 0.810 |
-| Hani's measured quiet (assets/silence/7.txt, 570 spans), recall | **0.951** | 0.886 |
+| Hani's measured quiet (prototype/hani-measured-quiet.txt, 570 spans), recall | **0.951** | 0.886 |
 
 Per reciter vs the mono mix (recall/precision): Minshawi .99/.98, Husary
 .98/.99, Alafasy .99/.90, Hani .91/.87, Abdul Basit .98/.98, Shuraym

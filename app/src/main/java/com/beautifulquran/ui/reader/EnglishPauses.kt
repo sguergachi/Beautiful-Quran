@@ -17,15 +17,18 @@ import kotlin.math.sqrt
  * The Arabic shows the stop because tajweed pacing holds it; the English needs
  * to know where it is. A pause here is a stretch at least [MIN_MS] long whose
  * median-filtered loudness sits [QUIET_DB] under the verse's 95th percentile.
- * Against Hani ar-Rifai's measured quiet (assets/silence/7.txt) it finds 26
- * of 27 pauses on a 25-verse sample, starting a little earlier than the table
- * (the voice's decaying tail) — which is where the English should land.
+ * Against Hani ar-Rifai's measured quiet
+ * (native/quiet/prototype/hani-measured-quiet.txt) it finds 26 of 27 pauses
+ * on a 25-verse sample, starting a little earlier than the table (the voice's
+ * decaying tail) — which is where the English should land.
  *
  * The loudness comes from [QuietLevels] alone, which reads it from the MP3's
  * coded spectrum without decoding: the mid channel under 4 kHz, what a
  * listener hears of both speakers. Against Hani's measured quiet it finds
  * 95% of 570 spans, where a full decode of the first channel found 89%
- * (native/quiet/README.md). Audio it cannot read has no pauses.
+ * (native/quiet/README.md). Audio it cannot read has no pauses. The ۞
+ * verses' openings, needed before their audio arrives, are read by the same
+ * engine under these same rules ahead of time (tools/build_silence.py).
  *
  * The Arabic ink reads the same pinned pauses: its silence gate
  * ([com.beautifulquran.domain.VoiceGate]) stands still in them, so a word

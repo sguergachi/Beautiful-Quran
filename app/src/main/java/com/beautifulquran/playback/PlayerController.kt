@@ -162,7 +162,11 @@ class PlayerController(private val context: Context) {
     private val openingPositionMs: Long
         get() = if (skipSilenceGaps) C.TIME_UNSET else 0L
 
-    /** Measured quiet the word clock still treats as a sounding word, per reciter. */
+    /**
+     * Each Murattal reciter's quiet in its ۞ verses, per reciter: read ahead of
+     * time by the native silence engine (tools/build_silence.py), because the
+     * player fixes a verse's entry when the queue is built.
+     */
     private val silenceByReciter = HashMap<Int, Map<Int, List<AudibleSilence>>>()
 
     /**
