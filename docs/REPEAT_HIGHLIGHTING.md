@@ -620,45 +620,52 @@ pass 1–11 is normal white karaoke. On the jump back to 7 the chain opens
 reaches word 12 (past `highWater = 11`) the chain closes and 7–11 dissolve back to
 read ink together while 12 fades in white as a new word.
 
-## The rewind pulse (experiment, Android)
+## The rewind wash (experiment, Android)
 
 Before a reciter goes back several words to repeat them there is a silence,
 and in it a reader cannot tell where the voice will come back in. The rewind
-pulse fills that silence: the words already read fade one at a time, newest
-first, on a steady beat, ending on the word the voice returns to, so the eye
-travels back across the line. When the repeat starts, the orange wash goes
-over the faded words again and each lifts back to full ink as it is re-said.
+wash fills that silence: one soft edge washes **backwards** over the words
+already read, the forward wash run in reverse, fading them newest first and
+reaching the first letter of the word the voice returns to as the voice does.
+When the repeat starts, the orange wash goes over the faded words again and
+each one inks back to full behind the orange's own edge as it is re-said.
+
+(The first cut faded each word whole on a stepped beat; on device it read as
+too fast and abrupt, so it became this single continuous edge.)
 
 - **Pure policy:** `domain/RepeatRewind.kt` (`RepeatRewindTest`). `plan` finds
   every jump back of at least `Tuning.rewindMinWords` words *from the furthest
   word reached* (a jump from inside an earlier repeat would fade words behind
-  still-lit ones, a gap invariant #10 forbids). `cover` is the paper cover on
-  one word at one frame.
+  still-lit ones, a gap invariant #10 forbids). `shade` is how much of one word,
+  from its start, still shows full ink at one frame, or `FOLLOW_REPEAT` while it
+  is re-said.
 - **The silence is the audio's.** Word timings are contiguous: of 4,056
   bundled jumps back of two or more words, the median gap between the held
   word's end and the repeat's start is 0 ms (90th percentile 370 ms), so the
-  pause sits inside the held word. The window starts at the audible pause
-  ([EnglishPauses], now detected in every reading mode while the pulse is on)
+  pause sits inside the held word. The run starts at the audible pause
+  (`EnglishPauses`, now detected in every reading mode while the wash is on)
   that ends within 350 ms of the jump; otherwise at a timing gap of 120 ms or
-  more; otherwise in the last 450 ms (at most 35%) of the held word.
-- **Tempo fits the silence.** All the words, target included, fade within it,
-  landing 90 ms before the voice returns. Each fade spans 1.6 beats so the
-  wave is continuous while each word's beat stays visible. A short breath
-  plays them faster; a long pause never slower than `rewindMaxStepMs` per word
-  (280), landing early and resting on the target.
-- **Each word pulses.** Its cover sinks to `depth × (1 + dip)` on its beat and
-  settles to `rewindDepth` (smootherstep both ways), never past 0.9.
-- **Drawing.** A paper cover like every other dim — never glyph alpha on the
-  Arabic: folded into `buildShapedBlooms`' word covers (Arabic-only Scroll,
-  Mushaf) and a paper rect under the orange overlay in the Arabic + gloss tiles,
-  where the gloss fades with it. English-only prose is skipped: it is in meaning
-  order, where a rewind by Arabic position would jump about. The cover reads the
-  shared media clock (`LocalHighlightTimeline`) only for the playing verse and
-  only while a plan exists, and its frame value compares equal outside a rewind,
-  so idle verses never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind pulse (on), Rewind depth (0.45), Rewind beat dip
-  (0.4), Rewind slowest ms/word (280), Rewind from words back (2). Web has no
-  port yet.
+  more; otherwise 600 ms before the jump.
+- **Timed to the voice's return.** The edge reaches the target's first letter
+  exactly when the repeat starts, however long the silence. A short breath is
+  stretched to at least `rewindMinWordMs` (170) per word, borrowed from the held
+  word's tail (never more than 60% of it), so the edge never races.
+- **One speed, one motion.** Each word takes a share of the run in proportion
+  to its letters, so the edge crosses the line at one visual speed. The run
+  eases out of rest and into the target (70% smootherstep, 30% linear).
+- **Drawing.** A paper cover like every other dim, never glyph alpha on the
+  Arabic: an `InkReveal` (the forward wash's soft-edged cover, `washFeather`)
+  whose revealed share shrinks from the word's end, resting at `rewindDepth`
+  behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
+  after the shader); in the Arabic + gloss tiles, a paper gradient with a soft
+  edge a third of the word wide, where the gloss fades with it. English-only
+  prose is skipped: it is in meaning order, where a rewind by Arabic position
+  would jump about. The shade reads the shared media clock
+  (`LocalHighlightTimeline`) only for the playing verse and only while a plan
+  exists, and its frame value compares equal outside a rewind, so idle verses
+  never redraw for it. Pausing playback freezes it.
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.45), Rewind least
+  ms/word (170), Rewind from words back (2). Web has no port yet.
 
 ## Traps we hit (read before touching this)
 

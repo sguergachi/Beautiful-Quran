@@ -3,44 +3,41 @@ package com.beautifulquran.domain
 import com.beautifulquran.data.model.Segment
 
 /**
- * The rewind pulse: leading the eye back to the word a reciter will repeat.
+ * The rewind wash: leading the eye back to the word a reciter will repeat.
  *
  * When the voice reaches its furthest word and then goes back several words
  * to say them again, there is a silence between the two, and in it the reader
- * cannot tell where the voice will come back in. In that silence the words
- * already read fade one at a time, newest first, at a steady tempo, ending on
- * the word the voice returns to: the eye travels back across the line with
- * them. The orange repeat wash then goes over the faded words again, each one
- * lifting back to full ink as it is re-said.
+ * cannot tell where the voice will come back in. Through that silence one soft
+ * edge washes backwards over the words already read — the forward wash run in
+ * reverse — fading them from the newest back to the word the voice returns to,
+ * and reaching that word's first letter as the voice does. The orange repeat
+ * wash then goes over the faded words again, each one inking back to full
+ * behind its edge as it is re-said.
  *
- * The tempo is the silence's: the same number of words fade faster in a short
- * breath and slower in a long one, never slower than [Settings.maxStepMs] per
- * word, so a long pause lands early and rests on the target.
+ * The edge is one continuous motion across the words: each word takes a share
+ * of the silence in proportion to its length (its [weight]), so the edge moves
+ * at one visual speed, and the whole run eases out of rest and into the target.
+ * A short breath is borrowed out to a floor of [Settings.minWordMs] per word
+ * from the held word's tail, so the edge never races.
  *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
- * and the audible pauses read from its audio ([AudibleSilence] ranges); [cover]
- * reads one word's fade at one frame. A cover is the share of paper laid over
- * the glyphs (0 is full ink), the same quantity the reader's paper covers use,
- * so the Arabic is never dimmed through glyph alpha.
+ * and the audible pauses read from its audio; [shade] reads one word at one
+ * frame as how much of it, from its start, still shows full ink.
  */
 object RepeatRewind {
 
     data class Settings(
         /** Only a jump back at least this many words gets a rewind. */
         val minDistance: Int = 2,
-        /** Slowest tempo: one word per this many media ms. */
-        val maxStepMs: Long = 280L,
-        /** Each word's fade spans this many steps, so neighbours overlap into one smooth wave. */
-        val fadeSteps: Float = 1.6f,
-        /** The last fade completes this long before the voice returns, so the target is still when it does. */
-        val landMs: Long = 90L,
+        /** The rewind takes at least this long per word, borrowing the held word's tail if the silence is shorter. */
+        val minWordMs: Long = 170L,
     )
 
     /** One backtrack's rewind, on the verse's timing clock. */
     data class Plan(
-        /** The furthest word reached: the first to fade. */
+        /** The furthest word reached: the first the edge crosses. */
         val from: Int,
-        /** The word the voice returns to: the last to fade. */
+        /** The word the voice returns to: the last. */
         val to: Int,
         /** Occurrence index of [from] whose hold contains the silence. */
         val preIndex: Int,
@@ -48,15 +45,28 @@ object RepeatRewind {
         val jumpIndex: Int,
         /** Last occurrence before the chain re-says [from] (inclusive) or leaves. */
         val endIndex: Int,
-        /** When [from] starts fading. */
+        /** When the edge leaves the end of [from]. */
         val startMs: Long,
-        /** Time between one word starting to fade and the next. */
-        val stepMs: Long,
-        /** Each word's fade. */
-        val fadeMs: Long,
-        /** When the voice returns at [to]. */
+        /** When the voice returns at [to]: the edge reaches its first letter. */
         val jumpMs: Long,
-    )
+        /**
+         * Where along the whole run (0..1) the edge finishes each word, in the
+         * order it crosses them: [from], [from] − 1, …, [to]. The last is 1.
+         */
+        val bounds: FloatArray,
+    ) {
+        override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
+            other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
+            other.startMs == startMs && other.jumpMs == jumpMs && other.bounds.contentEquals(bounds)
+
+        override fun hashCode(): Int = (from * 31 + to) * 31 + startMs.hashCode()
+    }
+
+    /** [shade]: the word is being re-said; its ink returns behind the orange wash's own edge. */
+    const val FOLLOW_REPEAT = -1f
+
+    /** [shade]: the rewind does not touch the word. */
+    const val UNTOUCHED = 1f
 
     /** A detected pause counts as the silence before a jump when it ends this close to it. */
     private const val PAUSE_REACH_MS = 350L
@@ -64,21 +74,22 @@ object RepeatRewind {
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
 
-    /** No silence known: take at most this much of the held word's tail. */
-    private const val FALLBACK_MS = 450L
-    private const val FALLBACK_SHARE = 0.35
+    /** No silence known: take this much of the held word's tail. */
+    private const val FALLBACK_MS = 600L
 
-    /** A rewind is never squeezed into less than this. */
-    private const val MIN_WINDOW_MS = 160L
+    /** Never borrow more than this share of the held word. */
+    private const val MAX_BORROW = 0.6
 
-    /** Where in a word's fade it is deepest before settling: the pulse's beat. */
-    private const val PEAK_AT = 0.45f
+    /** How much of the run's ease is a smootherstep (the rest is linear): out of rest, into the target. */
+    private const val EASE = 0.7f
 
     /** Rewinds for one verse's ordered [segments], given its audible [quiet] ranges. */
     fun plan(
         segments: List<Segment>,
         quiet: List<LongRange> = emptyList(),
         settings: Settings = Settings(),
+        /** A word's length (its letters), so the edge crosses long words for longer. */
+        weight: (position: Int) -> Float = { 1f },
     ): List<Plan> {
         if (segments.size < 2) return emptyList()
         val plans = ArrayList<Plan>()
@@ -93,13 +104,10 @@ object RepeatRewind {
             if (here.position - next.position < settings.minDistance) continue
             val jumpMs = next.startMs
             if (jumpMs <= here.startMs) continue
-            val silenceStart = silenceStart(here, jumpMs, quiet)
-            val end = (jumpMs - settings.landMs).coerceAtLeast(here.startMs)
-            val start = minOf(silenceStart, end - MIN_WINDOW_MS).coerceAtLeast(here.startMs)
-            val window = (end - start).coerceAtLeast(1L)
             val words = here.position - next.position + 1
-            val stepMs = (window / (words - 1 + settings.fadeSteps))
-                .toLong().coerceIn(1L, settings.maxStepMs)
+            val held = jumpMs - here.startMs
+            val floor = minOf(words * settings.minWordMs, (held * MAX_BORROW).toLong())
+            val start = minOf(silenceStart(here, jumpMs, quiet), jumpMs - floor).coerceAtLeast(here.startMs)
             var endIndex = i + 1
             for (j in i + 1..segments.lastIndex) {
                 val p = segments[j].position
@@ -114,12 +122,21 @@ object RepeatRewind {
                 jumpIndex = i + 1,
                 endIndex = endIndex,
                 startMs = start,
-                stepMs = stepMs,
-                fadeMs = (stepMs * settings.fadeSteps).toLong().coerceAtLeast(1L),
                 jumpMs = jumpMs,
+                bounds = bounds(here.position, next.position, weight),
             )
         }
         return plans
+    }
+
+    private fun bounds(from: Int, to: Int, weight: (Int) -> Float): FloatArray {
+        val w = FloatArray(from - to + 1) { k -> weight(from - k).coerceAtLeast(0.5f) }
+        val total = w.sum()
+        var run = 0f
+        return FloatArray(w.size) { k ->
+            run += w[k]
+            if (k == w.lastIndex) 1f else run / total
+        }
     }
 
     /** Where the silence before a jump at [jumpMs] begins, inside [here]'s hold. */
@@ -129,66 +146,58 @@ object RepeatRewind {
             .maxByOrNull { it.last }
         if (pause != null) return maxOf(pause.first, here.startMs)
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs
-        val tail = minOf(FALLBACK_MS, ((jumpMs - here.startMs) * FALLBACK_SHARE).toLong())
-        return jumpMs - tail
+        return jumpMs - FALLBACK_MS
     }
 
+    /** The plan whose rewind or repeat owns occurrence [occurrence], if any. */
+    fun planAt(plans: List<Plan>, occurrence: Int?): Plan? =
+        occurrence?.let { k -> plans.firstOrNull { k in it.preIndex..it.endIndex } }
+
     /**
-     * The paper cover on word [position] when the voice is at occurrence
-     * [occurrence] and the ink clock reads [inkMs]. [depth] is the cover a
-     * rewound word rests at; [pulse] is how much deeper it dips on its beat.
+     * How much of word [position], from its start, shows full ink when the
+     * voice is at occurrence [occurrence] and the ink clock reads [inkMs]: the
+     * rest lies under the rewind's paper. [UNTOUCHED] when the rewind leaves it
+     * alone; [FOLLOW_REPEAT] while it is being re-said, when its ink returns
+     * with the orange wash's own edge ([followFallback] is the same on a plain
+     * linear clock, for callers without that wash).
      */
-    fun cover(
+    fun shade(
         plans: List<Plan>,
         segments: List<Segment>,
         occurrence: Int?,
         inkMs: Long,
         position: Int,
-        depth: Float,
-        pulse: Float,
+        followFallback: Boolean = false,
     ): Float {
-        if (occurrence == null) return 0f
-        val plan = plans.firstOrNull { occurrence in it.preIndex..it.endIndex } ?: return 0f
-        if (position < plan.to || position > plan.from) return 0f
+        val plan = planAt(plans, occurrence) ?: return UNTOUCHED
+        if (position < plan.to || position > plan.from) return UNTOUCHED
         if (occurrence == plan.preIndex) {
-            val beat = plan.startMs + (plan.from - position) * plan.stepMs
-            val u = (inkMs - beat).toFloat() / plan.fadeMs
-            return (depth * envelope(u, pulse)).coerceIn(0f, MAX_COVER)
+            val span = (plan.jumpMs - plan.startMs).coerceAtLeast(1L)
+            val g = ease((inkMs - plan.startMs).toFloat() / span)
+            val k = plan.from - position
+            val lo = if (k == 0) 0f else plan.bounds[k - 1]
+            val hi = plan.bounds[k]
+            val covered = if (hi <= lo) (if (g >= hi) 1f else 0f) else ((g - lo) / (hi - lo)).coerceIn(0f, 1f)
+            return 1f - covered
         }
-        // The repeat is under way: each word lifts back to full ink as the
-        // first occurrence at or past it is said, under the orange wash.
-        for (j in plan.jumpIndex..occurrence) {
+        // The repeat is under way: the first occurrence at or past this word
+        // inks it back as it is said; words still ahead of the voice wait faded.
+        for (j in plan.jumpIndex..occurrence!!) {
             val seg = segments[j]
             if (seg.position < position) continue
+            if (j < occurrence) return UNTOUCHED
+            // A word the chain skips has no orange edge of its own to follow.
+            if (!followFallback && seg.position == position) return FOLLOW_REPEAT
             val holdEnd = segments.getOrNull(j + 1)?.startMs ?: seg.endMs
-            val span = (holdEnd - seg.startMs).coerceAtLeast(1L)
-            val lift = smootherstep(((inkMs - seg.startMs).toFloat() / span).coerceIn(0f, 1f))
-            return (depth * (1f - lift)).coerceIn(0f, MAX_COVER)
+            return ((inkMs - seg.startMs).toFloat() / (holdEnd - seg.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
         }
-        return depth.coerceIn(0f, MAX_COVER)
+        return 0f
     }
 
-    /** Never deeper than this: a rewound word must still read as read. */
-    const val MAX_COVER = 0.9f
-
-    /**
-     * One word's fade over its own time [u] (0..1): it sinks to `1 + pulse`
-     * on its beat and settles back to 1, the depth it rests at. Smooth at
-     * both ends, so the wave of fades has no edges.
-     */
-    internal fun envelope(u: Float, pulse: Float): Float {
-        if (u <= 0f) return 0f
-        if (u >= 1f) return 1f
-        val peak = 1f + pulse.coerceAtLeast(0f)
-        return if (u <= PEAK_AT) {
-            peak * smootherstep(u / PEAK_AT)
-        } else {
-            peak + (1f - peak) * smootherstep((u - PEAK_AT) / (1f - PEAK_AT))
-        }
-    }
-
-    private fun smootherstep(x: Float): Float {
-        val t = x.coerceIn(0f, 1f)
-        return t * t * t * (t * (t * 6f - 15f) + 10f)
+    /** The run's progress at linear time [t]: eased out of rest and into the target, mostly steady between. */
+    internal fun ease(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        val smooth = x * x * x * (x * (x * 6f - 15f) + 10f)
+        return x + EASE * (smooth - x)
     }
 }

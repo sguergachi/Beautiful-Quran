@@ -155,6 +155,7 @@ import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.EnglishTypography
 import com.beautifulquran.domain.TajweedPacing
+import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.paperink.PaperInk
@@ -1073,8 +1074,8 @@ internal class InkMotion(
     val unlit: Boolean = false,
     /** Without the paper ink: a read word's cover easing back to the floor once it is unread ([rememberInkCoverRelease]). */
     val coverRelease: State<Float>? = null,
-    /** Draw-phase paper cover of the rewind pulse before a far repeat ([rememberRepeatRewind]); 0 outside one. */
-    val rewindCover: () -> Float = { 0f },
+    /** Draw-phase rewind wash before a far repeat ([rememberRepeatRewind], [RepeatRewind.shade]). */
+    private val rewindShade: () -> Float = { RepeatRewind.UNTOUCHED },
 ) {
     val isActive: Boolean get() = ink.state == InkEngine.State.Active
 
@@ -1211,7 +1212,18 @@ internal class InkMotion(
     /** Draw-phase alpha for secondary lines (gloss, transliteration): they
      * fade with the word's sweep but never letter-reveal. Residual short-hold
      * wash after handoff keeps riding the same progress. */
-    fun secondaryAlpha(): Float = secondaryInkAlpha() * (1f - rewindCover())
+    fun secondaryAlpha(): Float = secondaryInkAlpha() * (1f - rewindDepth * (1f - rewindInk))
+
+    /**
+     * How much of this word, from its start, shows full ink under the rewind
+     * wash (1 when it is untouched). Being re-said, it inks back behind the
+     * orange wash's own edge.
+     */
+    val rewindInk: Float
+        get() = rewindShade().let { if (it == RepeatRewind.FOLLOW_REPEAT) repeatProgress else it }
+
+    /** Paper cover behind the rewind's edge. */
+    val rewindDepth: Float get() = InkEngine.tuning.rewindDepth
 
     private fun secondaryInkAlpha(): Float {
         if (repeat) return lyricInk.value
@@ -1552,7 +1564,9 @@ internal fun rememberInkMotions(
                 enabled = !(glintInk == null && InkEngine.tuning.paperInk && PaperInk.supported),
                 state = ink.state,
             ),
-            rewindCover = words[index].position.let { position -> { rewind.value?.at(position) ?: 0f } },
+            rewindShade = words[index].position.let { position ->
+                { rewind.value?.at(position) ?: RepeatRewind.UNTOUCHED }
+            },
         )
         predecessor = sweep.progress
     }
@@ -1628,6 +1642,27 @@ private fun BoxScope.InkOverlayText(
         )
     }
 }
+
+/**
+ * The rewind wash over one word tile: clear from the word's start to [ink]
+ * (its share still showing full ink), then a soft edge a third of the word
+ * wide into paper at [depth] to its end. The edge travels the word's whole
+ * width plus its own, so 1 is clear and 0 is fully under.
+ */
+internal fun rewindWashBrush(ink: Float, depth: Float, paper: Color, width: Float, rtl: Boolean): Brush {
+    val feather = (width * REWIND_TILE_FEATHER).coerceAtLeast(1f)
+    val reach = ink.coerceIn(0f, 1f) * (width + feather) - feather / 2f
+    val clear = paper.copy(alpha = 0f)
+    val under = paper.copy(alpha = depth)
+    return if (rtl) {
+        val edge = width - reach
+        Brush.horizontalGradient(oneSpace(listOf(under, clear)), startX = edge - feather / 2f, endX = edge + feather / 2f)
+    } else {
+        Brush.horizontalGradient(oneSpace(listOf(clear, under)), startX = reach - feather / 2f, endX = reach + feather / 2f)
+    }
+}
+
+private const val REWIND_TILE_FEATHER = 0.35f
 
 /** The two-layer karaoke text every word unit renders: the base ink, plus an
  * orange overlay that sweeps in while the word belongs to a repeat chain and
@@ -1730,10 +1765,10 @@ private fun HighlightLayeredText(
                 )
             }
         }
-        // The rewind pulse: paper over the read ink, under the orange wash below.
+        // The rewind wash: paper from its soft edge to the word's end, under the orange below.
         Canvas(Modifier.matchParentSize()) {
-            val cover = motion.rewindCover()
-            if (cover > 0f) drawRect(color = paper, alpha = cover)
+            val ink = motion.rewindInk
+            if (ink < 1f) drawRect(rewindWashBrush(ink, motion.rewindDepth, paper, size.width, rtl))
         }
         if (searchHitActive) {
             InkOverlayText(
@@ -2080,6 +2115,19 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
     /** Per word, the dim cover it would have had; moved into its paper ink bloom. */
     paperCovers: Array<ShapedWordBloom.UpcomingDim?> = emptyArray(),
 ) {
+    // The rewind wash before a far repeat: the forward reveal run backwards,
+    // a paper cover from its edge to the word's end. Under the orange.
+    fun rewindReveal(motion: InkMotion, range: IntRange): ShapedWordBloom.InkReveal? {
+        val ink = motion.rewindInk
+        if (ink >= 1f) return null
+        return ShapedWordBloom.InkReveal(
+            range = range,
+            progress = ink,
+            paper = palette.paperColor,
+            restingAlpha = 1f - motion.rewindDepth,
+            feather = InkEngine.tuning.washFeather,
+        )
+    }
     // Warm the words just ahead of the voice; a long verse's whole field set
     // would not fit the cache (about 1 MB a word at 2x).
     val firstLive = if (paperInk == null) -1 else motions.indexOfFirst { it.paperInkLive }
@@ -2121,11 +2169,12 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                 null
             }
             val cover = paperCovers.getOrNull(index)
+            val rewind = rewindReveal(motion, range)
             add(
                 ShapedWordBloom.PaperInk(
                     range = range,
                     frame = frame,
-                    fallback = listOfNotNull(cover, reveal, repeatTint,
+                    fallback = listOfNotNull(cover, reveal, rewind, repeatTint,
                         motion.waslPrefix?.let { wasl ->
                             waslInk?.let { ink -> ShapedWordBloom.ColorReveal(
                                 range = range, progress = wasl.displayProgress(),
@@ -2133,7 +2182,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                             ) }
                         }),
                     // Unread ink is the shader's own; a verse recess still dims recited ink.
-                    after = listOfNotNull(cover.takeIf { motion.ink.state != InkEngine.State.Upcoming }),
+                    after = listOfNotNull(cover.takeIf { motion.ink.state != InkEngine.State.Upcoming }, rewind),
                 ),
             )
         } else if (firstLive >= 0 && index > firstLive && index <= firstLive + PAPER_INK_WARM_AHEAD) {
@@ -2143,6 +2192,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
             return@forEachIndexed
         }
         if (reveal != null) add(reveal)
+        rewindReveal(motion, range)?.let(::add)
         val wasl = motion.waslPrefix
         val waslProgress = wasl?.displayProgress() ?: 0f
         if (waslInk != null && wasl != null && waslProgress > 0f) {
@@ -2318,8 +2368,6 @@ internal fun buildShapedBlooms(
             } else {
                 0f
             },
-            // The rewind pulse dims read ink; the orange repeat wash draws over it.
-            motion.rewindCover(),
         )
         if (coverAlpha <= 0f) return@forEachIndexed
         val range = rendered.wordRanges.getOrNull(index) ?: return@forEachIndexed

@@ -119,17 +119,15 @@ object InkEngine {
         val repeatInkAlpha: Float = 1f,
         /**
          * Experiment: in the silence before a reciter goes back several words
-         * to repeat them, the read words fade one at a time, newest first, on
-         * a steady beat that fits the silence, leading the eye back to the
-         * word the voice will return to ([com.beautifulquran.domain.RepeatRewind]).
+         * to repeat them, one soft edge washes backwards over the read words,
+         * newest first, reaching the word the voice returns to as it does
+         * ([com.beautifulquran.domain.RepeatRewind]).
          */
         val rewindPulse: Boolean = true,
-        /** Paper cover a rewound word rests at until the repeat re-says it. */
+        /** Paper cover behind the rewind's edge, held until the repeat re-says the word. */
         val rewindDepth: Float = 0.45f,
-        /** How much deeper each word dips on its beat before settling to [rewindDepth]. */
-        val rewindPulseDip: Float = 0.4f,
-        /** Slowest rewind tempo: media ms between one word's fade and the next. */
-        val rewindMaxStepMs: Int = 280,
+        /** The rewind takes at least this long per word, borrowing the held word's tail for a short breath. */
+        val rewindMinWordMs: Int = 170,
         /** A jump back of at least this many words gets a rewind. */
         val rewindMinWords: Int = 2,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back

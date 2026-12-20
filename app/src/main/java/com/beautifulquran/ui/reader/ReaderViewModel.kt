@@ -667,7 +667,7 @@ class ReaderViewModel(
 
     /**
      * The reciter's real pauses ([EnglishPauses]), fixed once a verse's voice
-     * begins: English reading holds through them, and the rewind pulse before
+     * begins: English reading holds through them, and the rewind wash before
      * a far repeat ([com.beautifulquran.domain.RepeatRewind]) plays in them.
      */
     private fun pinEnglishPauses(
