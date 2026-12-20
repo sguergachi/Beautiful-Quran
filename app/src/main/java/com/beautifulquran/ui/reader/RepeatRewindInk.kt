@@ -5,6 +5,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshots.Snapshot
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.RepeatRewind
@@ -25,7 +26,7 @@ internal class RewindCovers(private val to: Int, private val shades: FloatArray,
 }
 
 /** Plans for one verse's timings and pauses, rebuilt only when either changes. */
-private class RewindPlanCache {
+internal class RewindPlanCache {
     private var segments: List<Segment>? = null
     private var quiet: List<LongRange>? = null
     private var settings: RepeatRewind.Settings? = null
@@ -46,47 +47,93 @@ private class RewindPlanCache {
             this.quiet = quiet
             this.settings = settings
             this.verse = verse
+            val jumps = RepeatRewind.farJumps(segments, settings)
+            if (jumps > 0) log(
+                "${verse.surahId}:${verse.number} far jumps=$jumps rewinds=${plans.size} pauses=${quiet.size} " +
+                    plans.joinToString { "${it.from}->${it.to} ${it.startMs}-${it.jumpMs}" },
+            )
         }
         return plans
     }
 }
 
+/** Logcat breadcrumbs (`adb logcat -s RepeatRewind`): which far jumps found a silence to rewind in. */
+private fun log(message: String) {
+    runCatching { android.util.Log.d("RepeatRewind", message) }
+}
+
 /**
- * The rewind wash for [verse], read in draw. [live] is whether the voice is
- * in this verse and it is drawn in Arabic word order; anything else never
- * reads the frame clock, so only the playing verse pays for it.
+ * The rewind wash for one verse. [covers] is read in draw; [heldWashMs] is
+ * read in composition, when a word becomes active.
+ */
+internal class RepeatRewindInk(
+    private val timeline: HighlightTimeline,
+    private val cache: RewindPlanCache,
+) {
+    lateinit var covers: State<RewindCovers?>
+        internal set
+
+    /** This verse's plans as things stand, with the segments they index. */
+    fun plans(v: Ayah): Pair<List<Segment>, List<RepeatRewind.Plan>>? {
+        val t = InkEngine.tuning
+        if (!t.rewindPulse) return null
+        val state = timeline.sample.value ?: return null
+        val item = state.sample.item
+        if (item.surah != v.surahId || item.ayah != v.number) return null
+        val segments = state.timing.timings.segments
+        return segments to cache.get(
+            segments,
+            verseQuietFor(v.surahId, v.number, item.reciter),
+            RepeatRewind.Settings(minDistance = t.rewindMinWords.coerceAtLeast(1)),
+            v,
+        )
+    }
+
+    /**
+     * Media ms the forward wash of [word] gets when the voice is about to
+     * rewind from it: it finishes as the voice stops, where the rewind begins
+     * at the word's far end. Null when [word] holds no rewind. Read once as the
+     * word becomes active; it never subscribes composition to the clock.
+     */
+    fun heldWashMs(v: Ayah?, word: ActiveWord?): Long? {
+        if (v == null || word == null || word.isRepeat) return null
+        return Snapshot.withoutReadObservation {
+            val (segments, plans) = plans(v) ?: return@withoutReadObservation null
+            plans.firstOrNull {
+                val held = segments[it.preIndex]
+                held.position == word.wordPosition && held.startMs == word.startMs
+            }?.let { it.startMs - word.startMs }?.takeIf { it > 0L }
+        }
+    }
+}
+
+/**
+ * The rewind wash for [verse]. [live] is whether the voice is in this verse
+ * and it is drawn in Arabic word order; anything else never reads the frame
+ * clock, so only the playing verse pays for it.
  */
 @Composable
-internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): State<RewindCovers?> {
+internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): RepeatRewindInk {
     val timeline = LocalHighlightTimeline.current
     val liveState = rememberUpdatedState(live)
     val verseState = rememberUpdatedState(verse)
-    val cache = remember { RewindPlanCache() }
-    return remember {
-        derivedStateOf {
-            val t = InkEngine.tuning
-            val v = verseState.value
-            if (!liveState.value || !t.rewindPulse || v == null) return@derivedStateOf null
-            val state = timeline.sample.value ?: return@derivedStateOf null
-            val item = state.sample.item
-            if (item.surah != v.surahId || item.ayah != v.number) return@derivedStateOf null
-            val segments = state.timing.timings.segments
-            val plans = cache.get(
-                segments,
-                verseQuietFor(v.surahId, v.number, item.reciter),
-                RepeatRewind.Settings(minDistance = t.rewindMinWords.coerceAtLeast(1)),
-                v,
-            )
-            if (plans.isEmpty()) return@derivedStateOf null
-            val frame = timeline.frame() ?: return@derivedStateOf null
-            val occurrence = frame.occurrence ?: return@derivedStateOf null
-            val plan = RepeatRewind.planAt(plans, occurrence) ?: return@derivedStateOf null
-            val shades = FloatArray(plan.from - plan.to + 1) { i ->
-                RepeatRewind.shade(plans, segments, occurrence, frame.inkMs, plan.to + i)
+    return remember(timeline) {
+        RepeatRewindInk(timeline, RewindPlanCache()).also { ink ->
+            ink.covers = derivedStateOf {
+                val v = verseState.value
+                if (!liveState.value || v == null) return@derivedStateOf null
+                val (segments, plans) = ink.plans(v) ?: return@derivedStateOf null
+                if (plans.isEmpty()) return@derivedStateOf null
+                val frame = timeline.frame() ?: return@derivedStateOf null
+                val occurrence = frame.occurrence ?: return@derivedStateOf null
+                val plan = RepeatRewind.planAt(plans, occurrence) ?: return@derivedStateOf null
+                val shades = FloatArray(plan.from - plan.to + 1) { i ->
+                    RepeatRewind.shade(plans, segments, occurrence, frame.inkMs, plan.to + i)
+                }
+                val strength = RepeatRewind.strength(plans, occurrence, frame.inkMs)
+                if (strength <= 0f || shades.all { it == RepeatRewind.UNTOUCHED }) null
+                else RewindCovers(plan.to, shades, strength)
             }
-            val strength = RepeatRewind.strength(plans, occurrence, frame.inkMs)
-            if (strength <= 0f || shades.all { it == RepeatRewind.UNTOUCHED }) null
-            else RewindCovers(plan.to, shades, strength)
         }
     }
 }

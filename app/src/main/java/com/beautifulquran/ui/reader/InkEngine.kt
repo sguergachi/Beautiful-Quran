@@ -125,7 +125,13 @@ object InkEngine {
          */
         val rewindPulse: Boolean = true,
         /** Paper cover behind the rewind's edge, held until the repeat re-says the word. */
-        val rewindDepth: Float = 0.45f,
+        val rewindDepth: Float = 0.55f,
+        /**
+         * Width of the rewind's edge relative to the word. Sharper than
+         * [washFeather] (1.8, a whole-word breath): at that width every word
+         * dimmed nearly evenly and the backward motion could not be seen.
+         */
+        val rewindFeather: Float = 0.6f,
         /** A jump back of at least this many words gets a rewind. */
         val rewindMinWords: Int = 2,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back

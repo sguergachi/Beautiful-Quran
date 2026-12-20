@@ -1465,6 +1465,12 @@ internal fun rememberInkMotions(
         verse = verse,
         live = !sequentialSweeps && activeWord != null && inks.any { it.state == InkEngine.State.Active },
     )
+    // A word the voice is about to rewind from finishes its wash as the voice
+    // stops, so the rewind starts from its far end with nothing still washing in.
+    val sweepMs = if (sequentialSweeps) activeSweepMs else rewind.heldWashMs(verse, activeWord)?.let { held ->
+        val wall = (held / playbackSpeed).toInt().coerceAtLeast(InkEngine.minSweepFloorMs())
+        activeSweepMs?.let { minOf(it, wall) } ?: wall
+    } ?: activeSweepMs
     val motions = ArrayList<InkMotion>(inks.size)
     var predecessor: State<Float>? = null
     inks.forEachIndexed { index, ink ->
@@ -1495,7 +1501,7 @@ internal fun rememberInkMotions(
             active = isActive && activeWord?.isRepeat != true,
             retain = InkEngine.retainWordSweep(words[index].position, ink.state, activeWord),
             activation = wordActivation,
-            window = mediaWashWindow(verse, activeWord, activeSweepMs, playbackSpeed),
+            window = mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed),
             provisional = activeWord?.fromTap == true,
             pacing = entryPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,
@@ -1512,11 +1518,11 @@ internal fun rememberInkMotions(
         )
         motions += InkMotion(
             ink = ink,
-            voicedStretch = if (isActive && activeSweepMs != null && activeVoicedSweepMs != null &&
+            voicedStretch = if (isActive && sweepMs != null && activeVoicedSweepMs != null &&
                 activeVoicedSweepMs > 0) {
                 // > 1 for a short word's trailing stretch, < 1 for a word lending
             // its tail to a short next word (InkEngine.shortWordLead).
-            (activeSweepMs.toFloat() / activeVoicedSweepMs).coerceAtLeast(0.05f)
+            (sweepMs.toFloat() / activeVoicedSweepMs).coerceAtLeast(0.05f)
             } else 1f,
             lyricInk = if (animateLyricInk) {
                 animatedInkAlpha(ink.state, tappedPrefix, leavingVerse)
@@ -1562,9 +1568,9 @@ internal fun rememberInkMotions(
                 state = ink.state,
             ),
             rewindShade = words[index].position.let { position ->
-                { rewind.value?.at(position) ?: RepeatRewind.UNTOUCHED }
+                { rewind.covers.value?.at(position) ?: RepeatRewind.UNTOUCHED }
             },
-            rewindStrength = { rewind.value?.strength ?: 0f },
+            rewindStrength = { rewind.covers.value?.strength ?: 0f },
         )
         predecessor = sweep.progress
     }
@@ -1643,12 +1649,12 @@ private fun BoxScope.InkOverlayText(
 
 /**
  * The rewind wash over one word tile: clear from the word's start to [ink]
- * (its share still showing full ink), then a soft edge a third of the word
- * wide into paper at [depth] to its end. The edge travels the word's whole
+ * (its share still showing full ink), then a soft edge
+ * ([InkEngine.Tuning.rewindFeather]) into paper at [depth] to its end. The edge travels the word's whole
  * width plus its own, so 1 is clear and 0 is fully under.
  */
 internal fun rewindWashBrush(ink: Float, depth: Float, paper: Color, width: Float, rtl: Boolean): Brush {
-    val feather = (width * REWIND_TILE_FEATHER).coerceAtLeast(1f)
+    val feather = (width * InkEngine.tuning.rewindFeather).coerceAtLeast(1f)
     val reach = ink.coerceIn(0f, 1f) * (width + feather) - feather / 2f
     val clear = paper.copy(alpha = 0f)
     val under = paper.copy(alpha = depth)
@@ -1659,8 +1665,6 @@ internal fun rewindWashBrush(ink: Float, depth: Float, paper: Color, width: Floa
         Brush.horizontalGradient(oneSpace(listOf(clear, under)), startX = reach - feather / 2f, endX = reach + feather / 2f)
     }
 }
-
-private const val REWIND_TILE_FEATHER = 0.35f
 
 /** The two-layer karaoke text every word unit renders: the base ink, plus an
  * orange overlay that sweeps in while the word belongs to a repeat chain and
@@ -2123,7 +2127,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
             progress = ink,
             paper = palette.paperColor,
             restingAlpha = 1f - motion.rewindDepth,
-            feather = InkEngine.tuning.washFeather,
+            feather = InkEngine.tuning.rewindFeather,
         )
     }
     // Warm the words just ahead of the voice; a long verse's whole field set

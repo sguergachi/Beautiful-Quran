@@ -79,7 +79,7 @@ object RepeatRewind {
 
 
     /** The paper deepens in over this share of the run, so the edge never appears at full strength. */
-    private const val RAMP_SHARE = 0.35f
+    private const val RAMP_SHARE = 0.2f
 
     /**
      * How much of the run's ease is a smootherstep (the rest is linear): out of
@@ -155,6 +155,18 @@ object RepeatRewind {
         if (pause != null) return maxOf(pause.first, here.startMs)
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs
         return null
+    }
+
+    /** How many jumps in [segments] qualify for a rewind, silence known or not (for diagnostics). */
+    fun farJumps(segments: List<Segment>, settings: Settings = Settings()): Int {
+        var count = 0
+        var runningMax = -1
+        for (i in 0 until segments.lastIndex) {
+            runningMax = maxOf(runningMax, segments[i].position)
+            if (segments[i].position == runningMax &&
+                segments[i].position - segments[i + 1].position >= settings.minDistance) count++
+        }
+        return count
     }
 
     /** The plan whose rewind or repeat owns occurrence [occurrence], if any. */

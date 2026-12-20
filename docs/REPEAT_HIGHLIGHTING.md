@@ -647,6 +647,11 @@ too fast and abrupt, so it became this single continuous edge.)
   that ends within 350 ms of the jump; otherwise at a timing gap of 120 ms or
   more. With neither (contiguous timings, the verse's audio not read yet,
   often the first verse played) there is no rewind.
+- **The held word's wash finishes first.** Word timings run the held word's
+  forward wash up to the jump, so the rewind began over a word still washing
+  in and the two fought there. When a word holds a rewind, its forward wash now
+  ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
+  becomes active), and the rewind starts at that moment from its far end.
 - **It always waits for the silence.** The run starts when the voice stops,
   never over a word still being said, and the edge reaches the target's first
   letter exactly when the repeat starts. A long silence plays it slowly; a short
@@ -658,7 +663,7 @@ too fast and abrupt, so it became this single continuous edge.)
   eases out of rest and into the target (40% smootherstep, 60% linear, so the
   middle words are crossed at no more than 1.35× the average speed; 0.7 still
   read as fast on device), and
-  its paper deepens in over the first 35% of the run (`strength`), so the edge
+  its paper deepens in over the first 20% of the run (`strength`), so the edge
   never appears at full depth.
 - **One clock, no flicker.** The edge, the depth ramp and each word inking
   back as it is re-said all read the frame clock (`HighlightFrame.occurrence`,
@@ -669,7 +674,9 @@ too fast and abrupt, so it became this single continuous edge.)
   span (smootherstep), finishing before the next word starts, so the hand-off
   to untouched ink is seamless.
 - **Drawing.** A paper cover like every other dim, never glyph alpha on the
-  Arabic: an `InkReveal` (the forward wash's soft-edged cover, `washFeather`)
+  Arabic: an `InkReveal` (the forward wash's soft-edged cover) with its own
+  sharper edge, `rewindFeather` (0.6 of the word; at the forward wash's 1.8
+  every word dimmed nearly evenly and the backward motion could not be seen),
   whose revealed share shrinks from the word's end, resting at `rewindDepth`
   behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
   after the shader); in the Arabic + gloss tiles, a paper gradient with a soft
@@ -679,8 +686,10 @@ too fast and abrupt, so it became this single continuous edge.)
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.45), Rewind from
-  words back (2). Web has no port yet.
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.55), Rewind edge
+  (0.6), Rewind from words back (2).
+- **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
+  jumps it has and how many found a silence to rewind in, with their windows. Web has no port yet.
 
 ## Traps we hit (read before touching this)
 

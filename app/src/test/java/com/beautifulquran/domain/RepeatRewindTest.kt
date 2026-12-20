@@ -125,6 +125,8 @@ class RepeatRewindTest {
     fun `no silence known, no rewind`() {
         // Contiguous timings and no pauses read from the audio yet: nothing to wait for.
         assertTrue(RepeatRewind.plan(repeat).isEmpty())
+        // The diagnostics still count the jump it could not rewind.
+        assertEquals(1, RepeatRewind.farJumps(repeat))
     }
 
     @Test
