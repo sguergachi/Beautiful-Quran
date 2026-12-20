@@ -648,11 +648,14 @@ too fast and abrupt, so it became this single continuous edge.)
   more; otherwise 900 ms before the jump.
 - **Timed to the voice's return.** The edge reaches the target's first letter
   exactly when the repeat starts, however long the silence. A short breath is
-  stretched to at least `rewindMinWordMs` (280) per word, borrowed from the held
-  word's tail (never more than 75% of it), so the edge never races.
+  stretched to at least `rewindMinWordMs` (420) per word, borrowed from the held
+  word's tail (never more than 90% of it; across the 4,056 bundled
+  jumps the held word runs 1.0–3.1 s, median 1.66 s, for a median 4 words), so the edge never races.
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
-  eases out of rest and into the target (70% smootherstep, 30% linear), and
+  eases out of rest and into the target (40% smootherstep, 60% linear, so the
+  middle words are crossed at no more than 1.35× the average speed; 0.7 still
+  read as fast on device), and
   its paper deepens in over the first 35% of the run (`strength`), so the edge
   never appears at full depth.
 - **One clock, no flicker.** The edge, the depth ramp and each word inking
@@ -675,7 +678,7 @@ too fast and abrupt, so it became this single continuous edge.)
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind depth (0.45), Rewind least
-  ms/word (280), Rewind from words back (2). Web has no port yet.
+  ms/word (420), Rewind from words back (2). Web has no port yet.
 
 ## Traps we hit (read before touching this)
 

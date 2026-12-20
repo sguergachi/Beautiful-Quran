@@ -18,12 +18,15 @@ class RepeatRewindTest {
         seg(7, 11600, 12600), seg(8, 12600, 13600),
     )
 
+    /** A floor the 1.2 s fixture pause clears, so these tests read the pause, not the default floor. */
+    private val geometry = RepeatRewind.Settings(minWordMs = 200L)
+
     private fun shade(plans: List<RepeatRewind.Plan>, occurrence: Int?, ms: Long, position: Int) =
         RepeatRewind.shade(plans, repeat, occurrence, ms, position)
 
     @Test
     fun `a far jump back plans one rewind from the furthest word to the target`() {
-        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L)).single()
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry).single()
         assertEquals(7, plan.from)
         assertEquals(3, plan.to)
         assertEquals(6, plan.preIndex)
@@ -53,7 +56,7 @@ class RepeatRewindTest {
 
     @Test
     fun `one edge crosses the words newest first and reaches the target as the voice returns`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry)
         // Before the silence nothing is touched.
         for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 6, 6400, p), 0f)
         // Partway: the newest word is fully under, the target not yet reached, and
@@ -73,7 +76,7 @@ class RepeatRewindTest {
 
     @Test
     fun `the edge moves smoothly - eased out of rest and into the target, never backwards`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry)
         val plan = plans.single()
         var last = -1f
         var biggestStep = 0f
@@ -95,7 +98,7 @@ class RepeatRewindTest {
 
     @Test
     fun `long words take longer, so the edge keeps one speed`() {
-        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L),
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry,
             weight = { if (it == 5) 9f else 3f }).single()
         // Words cross in order 7, 6, 5, 4, 3: word 5 takes 9/21 of the run.
         assertEquals(3f / 21f, plan.bounds[0], 1e-5f)
@@ -106,11 +109,11 @@ class RepeatRewindTest {
 
     @Test
     fun `a short breath borrows from the held word so the edge never races`() {
-        // Held word 7 runs 6000–7600: five words want 1400 ms, but at most 75% (1200) is borrowed.
-        assertEquals(6400L, RepeatRewind.plan(repeat, quiet = listOf(7400L..7600L)).single().startMs)
-        // A longer held word gives the full 280 ms a word.
-        val long = repeat.toMutableList().also { it[5] = seg(6, 5000, 5500); it[6] = seg(7, 5500, 7600) }
-        assertEquals(7600L - 5 * 280L, RepeatRewind.plan(long, quiet = listOf(7400L..7600L)).single().startMs)
+        // Held word 7 runs 6000–7600: five words want 2100 ms, but at most 90% (1440) is borrowed.
+        assertEquals(6160L, RepeatRewind.plan(repeat, quiet = listOf(7400L..7600L)).single().startMs)
+        // A longer held word gives the full 420 ms a word.
+        val long = repeat.toMutableList().also { it[5] = seg(6, 5000, 5100); it[6] = seg(7, 5100, 7600) }
+        assertEquals(7600L - 5 * 420L, RepeatRewind.plan(long, quiet = listOf(7400L..7600L)).single().startMs)
     }
 
     @Test
@@ -122,7 +125,7 @@ class RepeatRewindTest {
 
     @Test
     fun `the paper deepens in at the start of the run, then holds through the repeat`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry)
         assertEquals(0f, RepeatRewind.strength(plans, 6, 6400), 0f)
         val early = RepeatRewind.strength(plans, 6, 6500)
         assertTrue(early > 0f && early < 0.5f)
@@ -133,7 +136,7 @@ class RepeatRewindTest {
 
     @Test
     fun `each faded word inks back as it is re-said, on the frame clock, with no step`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry)
         // The jump continues from where the run landed: the target fully under.
         assertEquals(0f, shade(plans, 6, 7599, 3), 0.01f)
         assertEquals(0f, shade(plans, 7, 7600, 3), 0f)
@@ -160,7 +163,7 @@ class RepeatRewindTest {
 
     @Test
     fun `nothing is touched outside a rewind or with no occurrence`() {
-        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L))
+        val plans = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L), settings = geometry)
         assertEquals(UNTOUCHED, shade(plans, 3, 3500, 3), 0f)
         assertEquals(UNTOUCHED, shade(plans, null, 7000, 7), 0f)
     }

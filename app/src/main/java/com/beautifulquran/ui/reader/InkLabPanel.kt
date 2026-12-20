@@ -206,7 +206,7 @@ fun InkLabPanel(
                         TuningSlider("Rewind depth", t.rewindDepth, 0.1f..0.8f) {
                             InkEngine.tuning = t.copy(rewindDepth = it)
                         }
-                        TuningSlider("Rewind least ms/word", t.rewindMinWordMs.toFloat(), 0f..500f, integer = true) {
+                        TuningSlider("Rewind least ms/word", t.rewindMinWordMs.toFloat(), 0f..800f, integer = true) {
                             InkEngine.tuning = t.copy(rewindMinWordMs = it.roundToInt())
                         }
                         TuningSlider("Rewind from words back", t.rewindMinWords.toFloat(), 1f..8f, integer = true) {

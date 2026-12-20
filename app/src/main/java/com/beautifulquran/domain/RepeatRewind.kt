@@ -37,7 +37,7 @@ object RepeatRewind {
         /** Only a jump back at least this many words gets a rewind. */
         val minDistance: Int = 2,
         /** The rewind takes at least this long per word, borrowing the held word's tail if the silence is shorter. */
-        val minWordMs: Long = 280L,
+        val minWordMs: Long = 420L,
     )
 
     /** One backtrack's rewind, on the verse's timing clock. */
@@ -82,13 +82,18 @@ object RepeatRewind {
     private const val FALLBACK_MS = 900L
 
     /** Never borrow more than this share of the held word. */
-    private const val MAX_BORROW = 0.75
+    private const val MAX_BORROW = 0.9
 
     /** The paper deepens in over this share of the run, so the edge never appears at full strength. */
     private const val RAMP_SHARE = 0.35f
 
-    /** How much of the run's ease is a smootherstep (the rest is linear): out of rest, into the target. */
-    private const val EASE = 0.7f
+    /**
+     * How much of the run's ease is a smootherstep (the rest is linear): out of
+     * rest, into the target. Kept low: a full smootherstep crosses the middle
+     * words at 1.9× the run's average speed, and 0.7 (1.6×) still read as fast
+     * on device; 0.4 peaks at 1.35×, the depth ramp ([strength]) softening the start.
+     */
+    private const val EASE = 0.4f
 
     /** Rewinds for one verse's ordered [segments], given its audible [quiet] ranges. */
     fun plan(
