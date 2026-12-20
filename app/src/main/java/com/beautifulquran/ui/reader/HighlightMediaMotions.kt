@@ -18,6 +18,8 @@ private data class MediaEntry(
     val letterRevealStart: Float = 0f,
     /** Media milliseconds the window was stretched past the Arabic wash for the gloss's longer fade. */
     val glossTailMs: Long = 0L,
+    /** Where the gloss fade already stands when this window opens: a short-word lead's share. */
+    val glossStart: Float = 0f,
 ) {
     /** The sweep clock before any letter map: linear under a pacing curve, otherwise eased. */
     fun clock(linear: Float): Float = if (pacing != null) linear else InkEngine.sweepEasing.transform(linear)
@@ -47,6 +49,7 @@ private fun rememberMediaEntry(
     repeatOccurrence: Boolean = false,
     letterRevealStart: Float = 0f,
     glossTailMs: Long = 0L,
+    glossStart: Float = 0f,
 ): State<MediaEntry> {
     val timeline = LocalHighlightTimeline.current
     val history = remember { MediaHistory() }
@@ -59,7 +62,8 @@ private fun rememberMediaEntry(
     }
     val entry = if (next.window != prior.wash.window || next.provisional != prior.wash.provisional) {
         MediaEntry(next, pacing, pacing?.let { InkEngine.pacedFeather() },
-            revealStart.coerceIn(0f, 1f), letterRevealStart.coerceIn(0f, 1f), glossTailMs)
+            revealStart.coerceIn(0f, 1f), letterRevealStart.coerceIn(0f, 1f), glossTailMs,
+            glossStart.coerceIn(0f, 1f))
     } else prior.copy(wash = next)
     SideEffect { history.entry = entry }
     return rememberUpdatedState(entry)
@@ -92,11 +96,14 @@ internal fun rememberMediaLetterSweep(
      * rides the whole stretched window.
      */
     glossTailMs: Long = 0L,
+    /** The share of the gloss fade a short-word lead already ran ([WaslPrefix.glossShare]). */
+    glossStart: Float = 0f,
 ): LetterSweep {
     val timeline = LocalHighlightTimeline.current
     val stretched = window?.let { if (glossTailMs > 0L) it.copy(durationMs = it.durationMs + glossTailMs) else it }
     val entry = rememberMediaEntry(active, retain, activation, stretched, provisional, pacing, revealStart,
-        letterRevealStart = letterRevealStart, glossTailMs = if (stretched === window) 0L else glossTailMs)
+        letterRevealStart = letterRevealStart, glossTailMs = if (stretched === window) 0L else glossTailMs,
+        glossStart = glossStart)
     val prior = rememberUpdatedState(predecessor)
     val clock = rememberUpdatedState(verseClock)
     val raw = remember {
@@ -124,18 +131,20 @@ internal fun rememberMediaLetterSweep(
             continuedSweepProgress(e.pacing?.at(raw.value) ?: raw.value, e.revealStart)
         }
     }
-    // The gloss rides the whole stretched window, so it fades [glossTailMs] past the Arabic.
+    // The gloss has its own clock: a gentle fade over the word's voiced time
+    // (the stretched window, after any lead's share), never the Arabic's steep
+    // wash curve or its tajweed letter map — a whole line changing ink reads a
+    // surge where a moving edge reads a wash.
     val gloss = remember {
         derivedStateOf {
             val e = entry.value
             val w = e.wash.window
-            // Held like the Arabic while a sequential predecessor's residual is still running.
-            if (e.glossTailMs <= 0L || w == null || e.wash.provisional ||
+            // Held like the Arabic while a sequential predecessor's residual is still running;
+            // English Scroll's verse clock already is the gloss's own clock.
+            if (w == null || e.wash.provisional || clock.value != null ||
                 prior.value?.value?.let { !canStartSequentialSweep(it) } == true) progress.value else {
-                val frame = timeline.frame()
-                val linear = HighlightWash.progress(e.wash, frame)
-                val raw = e.clock(linear)
-                continuedSweepProgress(e.pacing?.at(raw) ?: raw, e.revealStart)
+                val linear = HighlightWash.progress(e.wash, timeline.frame())
+                InkEngine.glossFade(e.glossStart + (1f - e.glossStart) * linear)
             }
         }
     }

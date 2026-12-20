@@ -662,18 +662,33 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
-### Short words' gloss fades 100 ms longer
+### The gloss fades on its own clock
 
-A word no longer than ٱللَّهِ in 4:140 (720 ms of voice, Fares Abbad:
-`InkEngine.GLOSS_SHORT_WORD_MS`) keeps its gloss fading `GLOSS_TAIL_MS` (100 ms)
-past the end of its Arabic wash. `rememberMediaLetterSweep` stretches the wash
-window by that much and rescales the Arabic's own progress to finish at the
-original end (`arabicWashProgress`); `LetterSweep.glossProgress` rides the whole
-stretched window. Longer words are untouched, and English Scroll's verse clock
-bypasses it.
+The gloss and transliteration under a word do not ride the Arabic wash's
+curve. `sweepEasing` is right for a moving edge, but faded as one block its
+held-back opening and steep middle read as the English snapping dark: Minshawi
+5:11 ٱللَّهِ sat near resting ink for 0.6 s, then went from 36% to full in its
+last 0.75 s, with a stall where its short-word lead handed over. The gloss now
+runs `InkEngine.glossFade` (smoothstep, peak slope 1.5) on the word's own media
+window, gated like the wash but with no tajweed letter map:
+
+- **One fade across a lead.** A word led in over its predecessor's tail
+  (`ShortWordLead`) starts its gloss then: `WaslPrefix.glossShare` is the lead's
+  `share` of the whole fade, the upcoming word's gloss runs the fade up to that
+  share, and the active word continues from it (`MediaEntry.glossStart`). A wasl
+  bloom (`glossShare` 0) still lifts the gloss to the bloom's edge.
+- **A minimum length.** The fade takes at least `Tuning.glossFadeMinMs` (1 s,
+  Ink Lab → Sweep → *Gloss fade min ms*) of wall time, lead included
+  (`InkEngine.glossTailMs`). `rememberMediaLetterSweep` stretches the window by
+  the shortfall and rescales the Arabic's progress to finish at its original
+  end (`arabicWashProgress`); the gloss rides the whole stretched window and
+  keeps settling for a moment after the Arabic. Longer words get no stretch.
+
+English Scroll's verse clock bypasses all of this: there the clock is the
+English.
 
 > **Android only.** The smoother ink clock, the gentler ease-in, the longer
-> sweep floor and feather, and the short-word gloss tail are not on web yet
+> sweep floor and feather, and the gloss's own fade are not on web yet
 > (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
 > asks for parity: port or decide before release.
 
@@ -691,15 +706,6 @@ in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
 control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
 repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
 this one.
-
-### The gloss fades over the Arabic's whole fade
-
-The gloss and transliteration under a word ride the word's wash, but a short
-word's Arabic starts blooming earlier: over the previous word's tail (wasl bloom
-or short-word lead), after which its own wash resumes from the edge the bloom
-reached. The lines beneath now take the larger of the wash and that bloom
-(`secondaryInkProgress`), so they start fading with the Arabic's first letters,
-with no jump at handoff, and finish when it does.
 
 ### Clock corrections are slewed, not snapped
 

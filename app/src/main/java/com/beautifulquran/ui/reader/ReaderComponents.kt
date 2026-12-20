@@ -645,8 +645,9 @@ internal class LetterSweep(
      * reveal start (wasl / short-word lead). The glimmer rides this so it
      * blooms in with the word's clock rather than snapping over carried ink. */
     val ownProgress: State<Float> = progress,
-    /** What the gloss under the word rides: [progress], except that a short word's
-     * lasts [InkEngine.GLOSS_TAIL_MS] longer than its Arabic wash. */
+    /** What the gloss under the word rides: its own gentle [InkEngine.glossFade]
+     * over the voiced time (lead included), lasting at least
+     * [InkEngine.Tuning.glossFadeMinMs] — never the Arabic's steep wash curve. */
     val glossProgress: State<Float> = progress,
 )
 
@@ -766,9 +767,21 @@ internal data class WaslPrefix(
     val feather: Float,
     /** Liquid ink has its own feather: carry only the opening letter's slot. */
     val letterEndProgress: Float = 0f,
+    /**
+     * A short-word lead's share of the word's whole gloss fade
+     * ([InkEngine.ShortWordLead.share]), or 0 for a wasl bloom. The gloss
+     * under a led word runs one [InkEngine.glossFade] across lead and word,
+     * so it neither waits for the Arabic's surge nor restarts at handoff.
+     */
+    val glossShare: Float = 0f,
 ) {
     fun displayProgress(): Float = waslWashProgress(windowProgress.value, endProgress)
     fun letterProgress(): Float = waslWashProgress(windowProgress.value, letterEndProgress)
+
+    /** The gloss during the lead: its own fade up to [glossShare] of it; a wasl bloom's display edge otherwise. */
+    fun glossProgress(): Float =
+        if (glossShare > 0f) InkEngine.glossFade(windowProgress.value.coerceIn(0f, 1f) * glossShare)
+        else displayProgress()
 }
 
 internal class ActiveWordEntry(
@@ -777,6 +790,8 @@ internal class ActiveWordEntry(
     var outgoingHandoff: Float = 0f,
     /** [InkEngine.ShortWordLead.reach] the next word was led to, or 0. */
     var outgoingLeadReach: Float = 0f,
+    /** [InkEngine.ShortWordLead.share] of that lead, or 0: where the next word's gloss fade stands at handoff. */
+    var outgoingLeadShare: Float = 0f,
     /** [ActiveWord.playbackActivation]: the media generation, which a seek bumps. */
     var generation: Long = 0L,
 )
@@ -1211,7 +1226,7 @@ internal class InkMotion(
      * wash after handoff keeps riding the same progress. */
     fun secondaryAlpha(): Float {
         if (repeat) return lyricInk.value
-        val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.displayProgress() ?: 0f)
+        val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.glossProgress() ?: 0f)
         if (isActive || progress < 1f) return wordFadeAlpha(progress)
         return lyricInk.value
     }
@@ -1488,8 +1503,9 @@ internal fun rememberInkMotions(
             verseClock = remember(englishClock, index) {
                 englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
             },
+            glossStart = if (isActive && englishClock == null) waslPrefixes[index]?.glossShare ?: 0f else 0f,
             glossTailMs = if (isActive && englishClock == null) {
-                (InkEngine.glossTailMs(activeWord?.durationMs) * playbackSpeed).toLong()
+                (InkEngine.glossTailMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
             } else 0L,
         )
         motions += InkMotion(

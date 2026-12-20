@@ -103,6 +103,8 @@ object InkEngine {
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
         val minSweepMs: Int = 260,
         val maxSweepMs: Int = 8_000,
+        /** Shortest wall time the gloss under a word takes to fade in ([glossTailMs]). */
+        val glossFadeMinMs: Int = 1_000,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
          * runs at least this many of its own letters' worth of the reciter's
@@ -616,18 +618,30 @@ object InkEngine {
     }
 
     /**
-     * A short word's gloss (the English under it) keeps fading this long after
-     * its Arabic wash has finished, so it does not fill in and stop in a blink.
-     * "Short" is anything no longer than [GLOSS_SHORT_WORD_MS].
+     * The gloss (English and transliteration under a word) fades on its own
+     * clock: [glossFade] across the word's voiced time, a short-word lead
+     * included, and never in less than [Tuning.glossFadeMinMs] of wall time.
+     * This is the extra wall time past the Arabic wash, or 0: [sweepWallMs] is
+     * the active word's wash, [leadShare] the share of the whole fade a lead
+     * ran before it ([ShortWordLead.share]).
      */
-    const val GLOSS_TAIL_MS = 100
+    fun glossTailMs(sweepWallMs: Int?, leadShare: Float): Int {
+        if (sweepWallMs == null || sweepWallMs <= 0) return 0
+        val voiced = sweepWallMs / (1f - leadShare.coerceIn(0f, 0.9f))
+        return kotlin.math.round(tuning.glossFadeMinMs - voiced).toInt().coerceAtLeast(0)
+    }
 
-    /** The voiced length of ٱللَّهِ in 4:140 (Fares Abbad, 720 ms): the longest word that counts as short. */
-    const val GLOSS_SHORT_WORD_MS = 720L
-
-    /** Extra wall milliseconds of gloss fade for a word of [wordDurationMs] media milliseconds, or 0. */
-    fun glossTailMs(wordDurationMs: Long?): Int =
-        if (wordDurationMs != null && wordDurationMs in 1L..GLOSS_SHORT_WORD_MS) GLOSS_TAIL_MS else 0
+    /**
+     * The gloss fade's shape, 0..1 → 0..1: smoothstep. It starts gently and
+     * settles gently with a peak slope of 1.5, where [sweepEasing] — right for a
+     * moving edge — holds back for a third of the word and then surges (peak
+     * 1.7, squeezed later still by a lead's restart). Faded as one block, that
+     * surge read as the English snapping dark.
+     */
+    fun glossFade(u: Float): Float {
+        val t = u.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
 
     /** The active word gives up at most this share of its own sweep. */
     const val MAX_LEAD_SHARE = 0.35f

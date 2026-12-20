@@ -168,6 +168,10 @@ fun InkLabPanel(
                         TuningSlider("Max sweep ms", t.maxSweepMs.toFloat(), 1000f..12000f, integer = true) {
                             InkEngine.tuning = t.copy(maxSweepMs = it.roundToInt())
                         }
+                        // The English under a short word keeps fading past its Arabic.
+                        TuningSlider("Gloss fade min ms", t.glossFadeMinMs.toFloat(), 0f..2000f, integer = true) {
+                            InkEngine.tuning = t.copy(glossFadeMinMs = it.roundToInt())
+                        }
                         // Short words bloom at the reciter's letter pace (0 = off).
                         TuningSlider("Tempo floor letters", t.tempoSweepLetters, 0f..6f) {
                             InkEngine.tuning = t.copy(tempoSweepLetters = it)
@@ -713,6 +717,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    recessMs = ${t.recessMs},")
         appendLine("    minSweepMs = ${t.minSweepMs},")
         appendLine("    maxSweepMs = ${t.maxSweepMs},")
+        appendLine("    glossFadeMinMs = ${t.glossFadeMinMs},")
         appendLine("    tempoSweepLetters = ${f(t.tempoSweepLetters)},")
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")

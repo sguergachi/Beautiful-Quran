@@ -151,6 +151,8 @@ internal fun ayahWaslPrefixes(
     fullWindow: State<Float>,
     outgoingWindow: State<Float>,
     leadWindow: State<Float>,
+    /** [InkEngine.ShortWordLead.share] of the lead that brought the active word in, or 0. */
+    incomingLeadShare: Float = 0f,
 ): List<WaslPrefix?> = (0 until wordCount).map { index ->
     when {
         // Preserve the outgoing bloom's reached edge only across a natural
@@ -178,6 +180,7 @@ internal fun ayahWaslPrefixes(
                 endProgress = incomingLeadReach,
                 feather = mainFeather,
                 letterEndProgress = incomingLeadReach,
+                glossShare = incomingLeadShare,
             )
         index == activeIndex + 1 && outgoingLead != null ->
             WaslPrefix(
@@ -185,6 +188,7 @@ internal fun ayahWaslPrefixes(
                 endProgress = outgoingLead.reach,
                 feather = InkEngine.tuning.washFeather,
                 letterEndProgress = outgoingLead.reach,
+                glossShare = outgoingLead.share,
             )
         else -> null
     }
@@ -283,12 +287,16 @@ internal fun rememberAyahWordWash(
     val incomingLeadReach = remember(activeIndex, activation) {
         if (carriedIncoming && incomingConnection == null) previousActive.outgoingLeadReach else 0f
     }
+    val incomingLeadShare = remember(activeIndex, activation) {
+        if (carriedIncoming && incomingConnection == null) previousActive.outgoingLeadShare else 0f
+    }
     SideEffect {
         previousActive.index = activeIndex
         previousActive.activation = activation
         previousActive.generation = activeWord?.playbackActivation ?: 0L
         previousActive.outgoingHandoff = outgoingProgress.atHandoff
         previousActive.outgoingLeadReach = outgoingLead?.reach ?: 0f
+        previousActive.outgoingLeadShare = outgoingLead?.share ?: 0f
     }
     val waslMainFeather = if (pacing != null) {
         InkEngine.pacedFeather()
@@ -317,6 +325,7 @@ internal fun rememberAyahWordWash(
         fullWindow = fullWaslWindow,
         outgoingWindow = outgoingProgress.value,
         leadWindow = leadWindow,
+        incomingLeadShare = incomingLeadShare,
     )
     return AyahWordWash(
         sweepMs = sweepMs,
