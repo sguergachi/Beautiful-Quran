@@ -2304,21 +2304,29 @@ button.ayah-mark {
  * height, with a soft band of hairline light passing right to left.
  */
 .word-ghost {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  /* A no-break space sets the line box, so the ghost is exactly as tall as
+     the gloss or transliteration it stands for (they keep different line
+     heights); the rule is drawn over it. */
+  position: relative;
   align-self: stretch;
-  height: 1.25em;
 }
 
 .word-ghost > span {
-  position: relative;
+  position: absolute;
+  left: 19%;
+  top: 50%;
   overflow: hidden;
   width: 62%;
   min-width: 6px;
   height: 0.375em;
   border-radius: 0.1875em;
   background: var(--ink-rung-wash);
+  transform: translateY(-50%);
+}
+
+/* No sync running: the line keeps its height and stays blank. */
+.word-ghost[data-idle] > span {
+  display: none;
 }
 
 .word-ghost > span::after {

@@ -108,9 +108,14 @@ current app.
 
 What actually ships:
 
-- Scroll / Arabic-only ayahs: `KFGQPC HAFS Uthmanic Script`
-  (`res/font/hafs_uthmanic.ttf`) via `ResponsiveHafsAyah` — one
-  `AnnotatedString` per ayah, one contiguous colour span per word.
+- Scroll / Arabic-only ayahs: the Quran's words in **KFGQPC Uthmanic Hafs
+  v2.2** (`res/font/uthmanic_hafs_v22.ttf`, `QuranTextFontFamily`) via
+  `ResponsiveHafsAyah` — one `AnnotatedString` per ayah, one contiguous
+  colour span per word. Verse marks (﴿ ﴾ and the numerals between them)
+  stay in their own span in v1.001 (`hafs_uthmanic.ttf`, `HafsFontFamily`),
+  which v2.2 lacks. Never set the words back to v1.001: it draws U+0652
+  (the round silent-letter zero, 3,970 words) as a sukun, a wrong reading.
+  See DESIGN.md › Type.
 - Mushaf layout (`MushafHafsLine`): **QCF V2 page fonts** (Uthman Taha
   handwritten word glyphs + circled marks) on Madinah `qcf_page` /
   `qcf_line` breaks. Glyphs are concatenated with no U+0020 and no

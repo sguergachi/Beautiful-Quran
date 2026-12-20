@@ -4,11 +4,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type MouseEvent,
   type MutableRefObject,
 } from 'react'
 import type { Word } from '../data/models'
+import { isContentSyncing, subscribeContentSyncing } from '../data/runtimeMushaf'
 import {
   InkState,
   getTuning,
@@ -142,6 +144,7 @@ export function WordUnit({
   const baseClass = englishMode ? 'word-gloss' : 'word-arabic'
   const upcomingCover = 1 - tuning.upcomingAlpha
   const interaction = useWordInteraction(onPlay, onHold)
+  const contentSyncing = useSyncExternalStore(subscribeContentSyncing, isContentSyncing, isContentSyncing)
 
   if (ink.repeat && !repeatMounted) setRepeatMounted(true)
   if (
@@ -412,9 +415,19 @@ export function WordUnit({
           ) : null}
         </span>
       ) : null}
-      {/* Still loading (glosses arrive with QF content sync): a ghost line holds the row. */}
+      {/* No gloss yet: the line holds its height; while QF content sync runs, a
+          ghost rule shimmers in it. Shares glossRef/translitRef so it fades with
+          the verse exactly as the line it stands for. */}
       {!englishMode && showGloss && !word.translation ? (
-        <span className="word-gloss word-ghost" aria-hidden="true"><span /></span>
+        <span
+          ref={glossRef}
+          className="word-gloss word-ghost"
+          data-idle={contentSyncing ? undefined : 'true'}
+          aria-hidden="true"
+        >
+          <span />
+          {'\u00a0'}
+        </span>
       ) : null}
       {showTransliteration && word.transliteration ? (
         <span ref={translitRef} className="word-translit">
@@ -422,7 +435,15 @@ export function WordUnit({
         </span>
       ) : null}
       {showTransliteration && !word.transliteration ? (
-        <span className="word-translit word-ghost" aria-hidden="true"><span /></span>
+        <span
+          ref={translitRef}
+          className="word-translit word-ghost"
+          data-idle={contentSyncing ? undefined : 'true'}
+          aria-hidden="true"
+        >
+          <span />
+          {'\u00a0'}
+        </span>
       ) : null}
     </span>
   )
