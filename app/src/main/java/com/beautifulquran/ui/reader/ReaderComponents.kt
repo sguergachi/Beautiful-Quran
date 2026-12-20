@@ -1073,6 +1073,8 @@ internal class InkMotion(
     val unlit: Boolean = false,
     /** Without the paper ink: a read word's cover easing back to the floor once it is unread ([rememberInkCoverRelease]). */
     val coverRelease: State<Float>? = null,
+    /** Draw-phase paper cover of the rewind pulse before a far repeat ([rememberRepeatRewind]); 0 outside one. */
+    val rewindCover: () -> Float = { 0f },
 ) {
     val isActive: Boolean get() = ink.state == InkEngine.State.Active
 
@@ -1209,7 +1211,9 @@ internal class InkMotion(
     /** Draw-phase alpha for secondary lines (gloss, transliteration): they
      * fade with the word's sweep but never letter-reveal. Residual short-hold
      * wash after handoff keeps riding the same progress. */
-    fun secondaryAlpha(): Float {
+    fun secondaryAlpha(): Float = secondaryInkAlpha() * (1f - rewindCover())
+
+    private fun secondaryInkAlpha(): Float {
         if (repeat) return lyricInk.value
         val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.displayProgress() ?: 0f)
         if (isActive || progress < 1f) return wordFadeAlpha(progress)
@@ -1447,6 +1451,11 @@ internal fun rememberInkMotions(
     }
     val glintInk = LocalQuranAccents.current.glintInk
     val traceInk = LocalQuranAccents.current.greenInk
+    // English prose is in meaning order, where a rewind by Arabic position would jump about.
+    val rewind = rememberRepeatRewind(
+        verse = verse,
+        live = !sequentialSweeps && activeWord != null && inks.any { it.state == InkEngine.State.Active },
+    )
     val motions = ArrayList<InkMotion>(inks.size)
     var predecessor: State<Float>? = null
     inks.forEachIndexed { index, ink ->
@@ -1543,6 +1552,7 @@ internal fun rememberInkMotions(
                 enabled = !(glintInk == null && InkEngine.tuning.paperInk && PaperInk.supported),
                 state = ink.state,
             ),
+            rewindCover = words[index].position.let { position -> { rewind.value?.at(position) ?: 0f } },
         )
         predecessor = sweep.progress
     }
@@ -1719,6 +1729,11 @@ private fun HighlightLayeredText(
                     alpha = 1f - searchBackgroundAlpha(),
                 )
             }
+        }
+        // The rewind pulse: paper over the read ink, under the orange wash below.
+        Canvas(Modifier.matchParentSize()) {
+            val cover = motion.rewindCover()
+            if (cover > 0f) drawRect(color = paper, alpha = cover)
         }
         if (searchHitActive) {
             InkOverlayText(
@@ -2303,6 +2318,8 @@ internal fun buildShapedBlooms(
             } else {
                 0f
             },
+            // The rewind pulse dims read ink; the orange repeat wash draws over it.
+            motion.rewindCover(),
         )
         if (coverAlpha <= 0f) return@forEachIndexed
         val range = rendered.wordRanges.getOrNull(index) ?: return@forEachIndexed

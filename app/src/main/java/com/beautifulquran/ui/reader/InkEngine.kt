@@ -117,6 +117,21 @@ object InkEngine {
          *  Multiplies [com.beautifulquran.ui.theme.QuranAccents.repeatInk]
          *  so the hue stays theme-owned while visibility is live-tunable. */
         val repeatInkAlpha: Float = 1f,
+        /**
+         * Experiment: in the silence before a reciter goes back several words
+         * to repeat them, the read words fade one at a time, newest first, on
+         * a steady beat that fits the silence, leading the eye back to the
+         * word the voice will return to ([com.beautifulquran.domain.RepeatRewind]).
+         */
+        val rewindPulse: Boolean = true,
+        /** Paper cover a rewound word rests at until the repeat re-says it. */
+        val rewindDepth: Float = 0.45f,
+        /** How much deeper each word dips on its beat before settling to [rewindDepth]. */
+        val rewindPulseDip: Float = 0.4f,
+        /** Slowest rewind tempo: media ms between one word's fade and the next. */
+        val rewindMaxStepMs: Int = 280,
+        /** A jump back of at least this many words gets a rewind. */
+        val rewindMinWords: Int = 2,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         val glintFadeMs: Int = 1_000,
