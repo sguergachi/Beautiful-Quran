@@ -1,4 +1,6 @@
-# Saad Al-Ghamdi. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Saad Al-Ghamdi. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: 7d7657f26135dd61
 2 26 10890 11726
 2 26 20307 20934
 2 26 30051 30743

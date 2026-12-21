@@ -921,7 +921,7 @@ reasons. The 24:1 repeat and 24:2 terminal-tail/carried-cut guards remain.
 
 Measured quiet comes from the native silence engine: the pauses `EnglishPauses`
 pins from the verse's own MP3, plus each Murattal reciter's ۞-verse table
-(assets/silence, built by tools/build_silence.py with the same engine and rules),
+(Hani's: every verse; assets/silence, built by tools/build_silence.py with the same engine and rules),
 attached by actual audio ayah and reciter to `EnglishWashClock`.
 This is limited pause evidence, not a claim that timing segments detect every
 acoustic stop. See the [steady-reading report](quality-reviews/ENGLISH_READING_FLOW_2026-10-25.md).

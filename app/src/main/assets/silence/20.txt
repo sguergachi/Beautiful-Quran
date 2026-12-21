@@ -1,4 +1,6 @@
-# Tawfeek As-Sawaigh. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Tawfeek As-Sawaigh. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: 63a474152b06d4fc
 2 26 6867 7128
 2 26 11008 11243
 2 26 19602 19876

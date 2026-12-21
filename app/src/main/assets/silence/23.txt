@@ -1,4 +1,6 @@
-# Ahmed Al-Ajmi. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Ahmed Al-Ajmi. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: 8c460d1a152cbefb
 2 158 0 219
 2 177 28875 29084
 2 233 0 193

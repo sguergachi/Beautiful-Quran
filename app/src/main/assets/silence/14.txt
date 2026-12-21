@@ -1,4 +1,5 @@
-# Abu Bakr Al-Shatri. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Abu Bakr Al-Shatri. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 0 872
 2 26 11726 12183
 2 26 20085 20490

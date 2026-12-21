@@ -1,4 +1,5 @@
-# Mishary Rashid Alafasy. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Mishary Rashid Alafasy. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 0 181
 2 26 11975 12380
 2 26 18388 18597

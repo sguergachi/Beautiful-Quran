@@ -1,4 +1,5 @@
-# AbdulBaset AbdulSamad. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# AbdulBaset AbdulSamad. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 0 571
 2 26 12457 14103
 2 26 20868 21077

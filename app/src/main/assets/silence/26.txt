@@ -1,4 +1,6 @@
-# Noreen Muhammad Siddique. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Noreen Muhammad Siddique. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: 12c2609bde9a90ae
 2 26 0 219
 2 26 11700 12666
 2 26 19171 19471

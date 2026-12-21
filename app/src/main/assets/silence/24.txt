@@ -1,4 +1,6 @@
-# Fares Abbad. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Fares Abbad. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: d362aa57c3a974eb
 2 26 19523 19785
 2 92 5953 6136
 2 106 0 219

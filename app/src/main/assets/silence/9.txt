@@ -1,4 +1,5 @@
-# Yasser Al-Dosari. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Yasser Al-Dosari. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 18910 19184
 2 60 22972 23390
 2 75 15905 16363

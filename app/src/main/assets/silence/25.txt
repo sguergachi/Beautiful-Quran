@@ -1,4 +1,6 @@
-# Ali Al-Hudhaify. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Ali Al-Hudhaify. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
+# clips: 4eefe34cb32b68fa
 2 26 14887 16101
 2 26 31344 32637
 2 26 44327 45489

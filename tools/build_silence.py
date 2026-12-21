@@ -19,14 +19,22 @@ One rule is the table's own: a verse whose first quiet starts within
 [OPENING_CLICK_MS] of the file's start opens on that quiet. What comes before
 it is a click or a breath, not a word; Hani 39:32 opens on 160 ms of it.
 
-Downloads are kept in ~/.cache/beautiful-quran/silence-audio.
+Hani's table holds every verse ([EVERY_VERSE]); the English reading reads it too.
+
+A range-sourced reciter's surah files must still be the size the verse index
+was cut from, as the app requires, and each table's `# clips:` line stamps the
+clip rows it was read from; tools/test_build_silence.py fails when quran.db's
+rows move on without the table. Downloads are kept in
+~/.cache/beautiful-quran/silence-audio, keyed by byte range and source size.
 
     cmake -S native/quiet -B build/quiet -DCMAKE_BUILD_TYPE=Release && cmake --build build/quiet
     tools/build_silence.py [--reciter ID ...] [--audio DIR_OF_<slug>_SSSAAA.mp3]
+    tools/build_silence.py --parity-fixture --audio DIR   # after changing the rules
 """
 
 import argparse
 import ctypes
+import hashlib
 import sqlite3
 import sys
 import threading
@@ -59,6 +67,14 @@ BRIDGE_MS = 80
 PLATFORM_MP3_DECODER_DELAY = 529
 
 OPENING_CLICK_MS = 250
+
+# Hani's table holds every verse, as the hand-measured one it replaced did: the
+# English reading (EnglishWashClock) holds his quiet from the verse's first
+# poll, before the live detection lands. The others' hold their ۞ verses.
+EVERY_VERSE = {7}
+
+PARITY_FIXTURE = ROOT / "app" / "src" / "test" / "resources" / "silence-parity.txt"
+PARITY_VERSES = ("Hani_Rifai_192kbps_004148", "Husary_64kbps_002026", "Saood_ash-Shuraym_128kbps_039032")
 
 
 class Engine:
@@ -126,11 +142,30 @@ def gapless_id3_tag(delay, padding):
 
 
 def fetch(url, byte_range=None):
+    """GET [url] (a byte range of it, inclusive); (body, total size of the file or None)."""
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     if byte_range:
         request.add_header("Range", "bytes=%d-%d" % byte_range)
     with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+        total = response.headers.get("Content-Range", "").rpartition("/")[2]
+        return response.read(), int(total) if total.isdigit() else None
+
+
+_sizes = {}
+_sizes_lock = threading.Lock()
+
+
+def check_source(url, expected):
+    """The app refuses a surah file whose size moved (VerseClipStream.open): so does this."""
+    with _sizes_lock:
+        size = _sizes.get(url)
+    if size is None:
+        _, size = fetch(url, (0, 0))
+        with _sizes_lock:
+            _sizes[url] = size
+    if size != expected:
+        raise ValueError("%s is %s bytes, the verse index was cut from %d: re-index it first"
+                         % (url, size, expected))
 
 
 def cached(name, load):
@@ -145,26 +180,73 @@ def cached(name, load):
     return data
 
 
+CLIP_COLUMNS = "source_url, source_bytes, start_byte, end_byte, lead_bytes, trim_samples"
+
+
 def verse_bytes(con, reciter_id, slug, surah, ayah, audio_dir):
     """The verse's MP3 as the player gets it (TarjiVersePulse.verseBytes)."""
     clip = con.execute(
-        "select source_url, start_byte, end_byte, lead_bytes, trim_samples from audio_clips "
-        "where reciter_id = ? and surah_id = ? and ayah_number = ?", (reciter_id, surah, ayah)).fetchone()
+        "select %s from audio_clips where reciter_id = ? and surah_id = ? and ayah_number = ?" % CLIP_COLUMNS,
+        (reciter_id, surah, ayah)).fetchone()
     name = "%s_%03d%03d.mp3" % (slug, surah, ayah)
     if clip is None:
         local = audio_dir / name if audio_dir else None
         if local and local.exists():
             return local.read_bytes()
-        return cached(name, lambda: fetch("https://everyayah.com/data/%s/%03d%03d.mp3" % (slug, surah, ayah)))
-    url, start, end, lead, trim = clip
-    body = cached(name, lambda: fetch(url, (start, end - 1)))
+        return cached(name, lambda: fetch("https://everyayah.com/data/%s/%03d%03d.mp3" % (slug, surah, ayah))[0])
+    url, source_bytes, start, end, lead, trim = clip
+    check_source(url, source_bytes)
+    # Keyed by the range and the file it was cut from: a re-cut index reads afresh.
+    key = "%s_%03d%03d_%d-%d_of_%d.mp3" % (slug, surah, ayah, start, end, source_bytes)
+
+    def load():
+        body, total = fetch(url, (start, end - 1))
+        if total != source_bytes:
+            raise ValueError("%s: %s bytes, expected %d" % (url, total, source_bytes))
+        return body
+
+    body = cached(key, load)
     if len(body) != end - start:
-        raise ValueError("%s: %d bytes, expected %d" % (name, len(body), end - start))
+        raise ValueError("%s: %d bytes, expected %d" % (key, len(body), end - start))
     delay = max(0, trim - PLATFORM_MP3_DECODER_DELAY)
     return gapless_id3_tag(delay, PLATFORM_MP3_DECODER_DELAY) + bytes(silence_lead(bytearray(body), lead))
 
 
-def build(engine, reciter_id, slug, name, verses, audio_dir, jobs):
+def every_verse(con):
+    return [tuple(v) for v in con.execute("select surah_id, ayah_number from ayahs order by 1, 2")]
+
+
+def hizb_verses(con):
+    return [tuple(v) for v in con.execute(
+        "select surah_id, ayah_number from ayahs where instr(text_uthmani, ?) > 0 order by 1, 2", (HIZB_MARKER,))]
+
+
+def clips_stamp(con, reciter_id, verses):
+    """What a range-sourced reciter's table was read from: its clips' rows, hashed. None on everyayah."""
+    wanted = set(verses)
+    rows = [r for r in con.execute(
+        "select surah_id, ayah_number, %s from audio_clips where reciter_id = ? order by 1, 2" % CLIP_COLUMNS,
+        (reciter_id,)) if (r[0], r[1]) in wanted]
+    if not rows:
+        return None
+    return hashlib.sha256(repr(rows).encode()).hexdigest()[:16]
+
+
+def read_header(path):
+    """A table's `# key: value` lines."""
+    fields = {}
+    for line in path.read_text().splitlines():
+        if not line.startswith("#"):
+            break
+        key, sep, value = line[1:].partition(":")
+        if sep and " " not in key.strip():
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def build(con, engine, reciter_id, slug, name, audio_dir, jobs):
+    verses = every_verse(con) if reciter_id in EVERY_VERSE else hizb_verses(con)
+
     def one(verse):
         surah, ayah = verse
         levels = engine.levels(verse_bytes(con_for_thread(), reciter_id, slug, surah, ayah, audio_dir))
@@ -174,13 +256,16 @@ def build(engine, reciter_id, slug, name, verses, audio_dir, jobs):
 
     with ThreadPoolExecutor(jobs) as pool:
         found = dict(pool.map(one, verses))
-    lines = ["# %s. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). "
-             "surah ayah startMs endMs" % name]
+    lines = ["# %s. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs" % name,
+             "# verses: %s" % ("all" if reciter_id in EVERY_VERSE else "hizb")]
+    stamp = clips_stamp(con, reciter_id, verses)
+    if stamp:
+        lines.append("# clips: %s" % stamp)
     for surah, ayah in verses:
         lines += ["%d %d %d %d" % (surah, ayah, a, b) for a, b in found[(surah, ayah)]]
     path = ASSETS / ("%d.txt" % reciter_id)
     path.write_text("\n".join(lines) + "\n")
-    return path, sum(len(v) for v in found.values())
+    return path, len(verses), sum(len(v) for v in found.values())
 
 
 _local = threading.local()
@@ -193,6 +278,17 @@ def con_for_thread():
     return _local.con
 
 
+def write_parity_fixture(engine, audio_dir):
+    """app/src/test/resources/silence-parity.txt, for EnglishPausesParityTest."""
+    out = ["# tools/build_silence.py pauses() on native/quiet levels; EnglishPausesParityTest. "
+           "Per verse: name, hopMs originMs, dB levels, expected pauses."]
+    for name in PARITY_VERSES:
+        db, hop, origin = engine.levels((audio_dir / (name + ".mp3")).read_bytes())
+        out += [name, repr(hop) + " " + repr(origin), " ".join("%.9g" % x for x in db),
+                " ".join("%d-%d" % span for span in pauses(db, hop, origin))]
+    PARITY_FIXTURE.write_text("\n".join(out) + "\n")
+
+
 def main():
     global DB_PATH
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -201,19 +297,24 @@ def main():
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--lib", type=Path, default=DEFAULT_LIB)
     parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("--parity-fixture", action="store_true",
+                        help="only rewrite %s from --audio" % PARITY_FIXTURE.relative_to(ROOT))
     args = parser.parse_args()
     DB_PATH = args.db
-    con = sqlite3.connect(args.db)
     engine = Engine(args.lib)
+    if args.parity_fixture:
+        if not args.audio:
+            parser.error("--parity-fixture reads its verses from --audio")
+        write_parity_fixture(engine, args.audio)
+        return
+    con = sqlite3.connect(args.db)
     # VerseOpening.silenceSkipAllowed: only Murattal skips the quiet.
     reciters = con.execute("select id, slug, name from reciters where style = 'Murattal' order by id").fetchall()
     if args.reciter:
         reciters = [r for r in reciters if r[0] in args.reciter]
-    verses = [tuple(v) for v in con.execute(
-        "select surah_id, ayah_number from ayahs where instr(text_uthmani, ?) > 0 order by 1, 2", (HIZB_MARKER,))]
     for reciter_id, slug, name in reciters:
-        path, spans = build(engine, reciter_id, slug, name, verses, args.audio, args.jobs)
-        print("%s: %d verses, %d spans -> %s" % (name, len(verses), spans, path.relative_to(ROOT)), flush=True)
+        path, verses, spans = build(con, engine, reciter_id, slug, name, args.audio, args.jobs)
+        print("%s: %d verses, %d spans -> %s" % (name, verses, spans, path.relative_to(ROOT)), flush=True)
 
 
 if __name__ == "__main__":

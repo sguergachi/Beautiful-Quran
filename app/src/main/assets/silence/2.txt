@@ -1,4 +1,5 @@
-# Mahmoud Khalil Al-Husary. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Mahmoud Khalil Al-Husary. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 0 702
 2 26 4698 5064
 2 26 17812 20111
