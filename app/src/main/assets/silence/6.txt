@@ -1,4 +1,5 @@
-# Saud Ash-Shuraym. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Saud Ash-Shuraym. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 92 0 297
 2 92 11425 11870
 2 106 0 206

@@ -1,4 +1,5 @@
-# Mohamed Siddiq El-Minshawi. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Mohamed Siddiq El-Minshawi. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 0 1368
 2 26 14534 16193
 2 26 24134 24343

@@ -1,4 +1,5 @@
-# Abdurrahman As-Sudais. Quiet in each ۞ verse, read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# Abdurrahman As-Sudais. Quiet read by native/quiet (tools/build_silence.py). surah ayah startMs endMs
+# verses: hizb
 2 26 16441 16624
 2 60 0 532
 2 60 21313 21587

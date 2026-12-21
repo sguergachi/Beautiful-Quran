@@ -36,9 +36,10 @@ on the phone with a full MediaCodec decode of the same verse.
 The one silence the app must know before a verse's audio arrives, where a ۞
 verse's voice starts (the player fixes its entry when the queue is built), is
 read by the same engine offline: `tools/build_silence.py` writes each Murattal
-reciter's `app/src/main/assets/silence/<id>.txt` from the bytes the player
-gets, under the same rules (`EnglishPausesParityTest` keeps the two copies of
-them equal). Against the hand-measured Hani table it replaced
+reciter's `app/src/main/assets/silence/<id>.txt` (Hani's for every verse, as
+the table it replaced) from the bytes the player gets, under the same rules
+(`EnglishPausesParityTest` and `tools/test_build_silence.py` hold both copies
+of them to one fixture). Against the hand-measured Hani table it replaced
 (`prototype/hani-measured-quiet.txt`), it finds 114 of 115 verse openings,
 the voice returning a median 5 ms before the table's; Hani 4:148, the click
 the table was made for, 4281 ms against 4283.
