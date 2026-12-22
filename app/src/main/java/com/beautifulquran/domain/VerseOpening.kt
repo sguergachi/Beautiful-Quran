@@ -47,7 +47,7 @@ internal fun hizbOpeningStartMs(
  */
 internal data class AudibleSilence(val startMs: Long, val endMs: Long)
 
-/** `surah * 1000 + ayah` for the measured-silence table. Ayahs stop at 286. */
+/** `surah * 1000 + ayah` for the silence tables (assets/silence). Ayahs stop at 286. */
 internal fun silenceKey(surah: Int, ayah: Int): Int = surah * 1_000 + ayah
 
 /**

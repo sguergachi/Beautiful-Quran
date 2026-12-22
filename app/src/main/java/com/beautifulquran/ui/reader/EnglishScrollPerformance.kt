@@ -103,7 +103,7 @@ private fun rememberEnglishScrollClock(ayah: Ayah): EnglishScrollClock? {
     return remember(ayah, timings, glosses, pauses, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs,
         tuning.englishTajweedTempo, tuning.tajweedPacing,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
-        tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep) {
+        tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep, tuning.waslByVoice) {
         val segments = timings?.segments ?: return@remember null
         val words = ayah.words
         val translations = words.map { it.translation }
@@ -119,7 +119,9 @@ private fun rememberEnglishScrollClock(ayah: Ayah): EnglishScrollClock? {
             easeMs = tuning.englishEaseMs,
             // Tempo 0 (Ink Lab) is a steady pace inside each word; the clock stays.
             tempo = { index ->
-                InkEngine.englishSegmentTempo(arabic[index], index == words.lastIndex, arabic.getOrNull(index - 1))
+                InkEngine.englishSegmentTempo(arabic[index], index == words.lastIndex,
+                    InkEngine.heardPrev(arabic.getOrNull(index - 1),
+                        segments.firstOrNull { it.position == words[index].position }?.startMs, pauses))
             },
         )
     }

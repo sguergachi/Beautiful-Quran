@@ -91,7 +91,7 @@ def quiet_near(db: np.ndarray, boundary_ms: int, threshold: float) -> int:
 
 
 def hani(args: argparse.Namespace, cache: Path) -> None:
-    table = ROOT / "app/src/main/assets/silence/7.txt"
+    table = ROOT / "native/quiet/prototype/hani-measured-quiet.txt"
     truth: dict[tuple[int, int], list[tuple[int, int]]] = {}
     for line in table.read_text().splitlines():
         if line.startswith("#") or not line.strip():
@@ -141,7 +141,7 @@ def verse(args: argparse.Namespace, cache: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    h = sub.add_parser("hani", help="detector recall against assets/silence/7.txt")
+    h = sub.add_parser("hani", help="detector recall against native/quiet/prototype/hani-measured-quiet.txt")
     h.add_argument("--verses", type=int, default=25)
     h.add_argument("--seed", type=int, default=1)
     v = sub.add_parser("verse", help="one verse's pauses and marked-stop quiet")

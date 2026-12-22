@@ -339,6 +339,66 @@ Two refinements built into the curve, not the callers:
   point). The soft toe and shoulder come from the feather profile, which
   already has zero slope at both ends.
 
+### Silence gate — silence is not part of a word
+
+Word timings are contiguous, so a breath or waqf pause sits *inside* the word
+on one side of it: Minshawi's 5:2 times إِنَّ from 74.36 s, but ٱللَّهَۖ's
+echo dies away by ~74.45 s and he breathes until 75.48 s. Spread over the
+timed span, the ink crept through the silence and then hurried the voiced
+letters, and every pacing curve above was laid over time no letter is said in.
+
+The word's clock (`HighlightWashWindow.progressAt`, `VoiceGate`) therefore
+counts **audible time only**: progress is audible milliseconds so far over the
+word's audible milliseconds. The ink stands still in a pause, starts when the
+word's sound starts and finishes when the voice stops; the tajweed curve maps
+that audible clock as before. The pauses are the verse's own, read from its
+MP3 by the native engine (`native/quiet`, no decode) and the same rules English reading uses (`EnglishPauses`:
+median-filtered loudness ≥ 180 ms at 20 dB under the verse's 95th percentile,
+plus shallow stops at waqf marks) and pinned once the verse's voice begins, so
+a late detection reshapes only words still to come, never the running one.
+Short closures (a shadda's held stop, qalqala) stay under 180 ms and keep
+moving; a held تّ long enough to read as a pause stands still, which is what
+the voice does.
+
+Two guards: a scrap of sound under 250 ms at the very start of the word that
+runs straight into a pause is the **previous word's echo** (the timing
+boundary fell on it) and counts as silence; and if the pauses would leave
+under 80 ms or 15 % of the word audible, the detection is not trusted and the
+timed clock is used. Both guards judge only the word's own timed voice
+(`HighlightWashWindow.voicedEndMs`): a short word's wash stretched past its
+timing reaches into the next word's voice, and a "scrap" that would leave the
+word nothing of its own is the word itself, not an echo. A paced word stops
+the gate at its spoken end, since its letter curve already rests through the
+timed gap. A verse whose audio is not analysed yet also keeps the
+timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
+Android only: the web reader has no audio pause detection.
+
+### Join by voice — a written join is drawn only if it is heard
+
+The text is written for wasl, so every nūn sākinah or tanwīn before an
+idghām / iqlāb / ikhfāʾ letter reads as a join. But a reciter may stop there,
+and then nothing merges: the next word starts afresh. The same pinned pauses
+decide it (`WaslByVoice`): a silence within 120 ms of the next word's timed
+start is a **stop**, and the join is not drawn. That means no cross-word
+bloom, no wasl entry hold on the opening letter, and no wasl entry in the
+English tempo.
+
+At a waqf sign any detected pause there counts. Elsewhere it must last
+350 ms or more. Measured on 400 verses each of Alafasy, Husary, Minshawi,
+Shuraym and Hani (`native/quiet` levels, the app's pause rules):
+
+- **Marked junctions:** reciters stop 65–100% of the time. Their silences
+  run from 180 ms (Shuraym) to over 3 s (Husary).
+- **Unmarked junctions:** reciters join 97–99% of the time. The quiet spots
+  there split cleanly:
+  - 180–300 ms of nasal ikhfāʾ or a voiceless opening (`فَ`, the closure
+    of `طَ`). These are the join itself.
+  - 390 ms and up of real breath. These are stops.
+
+Until the verse's audio is analysed, the written join stands. Ink Lab →
+Tajweed → **Join by voice** (default on) compares. Joins across verse
+boundaries are still never drawn.
+
 ## Integration — what changed where (Android, implemented)
 
 - **`InkEngine`** — `sweepMs` unchanged.

@@ -1772,10 +1772,29 @@ return-to-ayah roundel, the concordance Back-to line, the open verse wheel, a
 note being written, or gathering. Opening at verse 1, or at a stale verse past
 the chapter's end, offers nothing.
 
+Tapping the bar's chapter name glides the scroll page to the very top and
+offers **Scroll back**: the same return pill at the page's foot, its chevron
+pointing down, no ×. Tapping it glides back to the exact place the tap left
+(the same item and offset). It goes on its own after **10 s**, on the first
+hand scroll, on a rail jump, or when recitation starts, and yields the foot
+to everything Back to start yields to (and to Back to start itself). Scroll
+layout only: the Mushaf's bar name is not a way to the top.
+Both ways, and Back to start, are one continuous glide (`ListGlide.kt`):
+never `animateScrollToItem`'s jump to near the target and short slide. Up to
+eight screens are scrolled every pixel of the way; a longer trip glides the
+first four, leaps the middle at full speed (where nothing can be read, and
+where scrolling through would compose every verse crossed in a few frames)
+and glides the last four into place. 380–730 ms, longer by the log of the
+screens glided. A finger put down on the page stops it where it is. The
+offer also goes when the chapter or the type size changes, or when anything
+else takes the page's foot (the reader has gone elsewhere); a second tap on
+the name mid-glide keeps the first place.
+
 Implementation: `ui/reader/ChapterPlace.kt` (resolution and visibility, unit
 tested), `SettingsRepository.chapterPlace` / `updateChapterPlace` (one
 `chapterPlace_<id>` key per chapter; `updateListeningPosition` writes it too),
-`MainActivity` `onOpenSurah`, and `BackToStartPill` in `ReaderComponents.kt`.
+`MainActivity` `onOpenSurah`, and `BackToStartPill` / `ScrollBackPill` in
+`ReaderComponents.kt`.
 
 ## Bookmark ribbon
 

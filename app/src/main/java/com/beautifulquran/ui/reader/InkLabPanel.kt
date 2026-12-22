@@ -168,6 +168,14 @@ fun InkLabPanel(
                         TuningSlider("Max sweep ms", t.maxSweepMs.toFloat(), 1000f..12000f, integer = true) {
                             InkEngine.tuning = t.copy(maxSweepMs = it.roundToInt())
                         }
+                        // The English under a short word keeps fading past its Arabic.
+                        TuningSlider("Gloss fade min ms", t.glossFadeMinMs.toFloat(), 0f..2000f, integer = true) {
+                            InkEngine.tuning = t.copy(glossFadeMinMs = it.roundToInt())
+                        }
+                        // 1 = even; higher holds the gloss's opening back longer.
+                        TuningSlider("Gloss ease-in", t.glossEaseIn, 1f..3f) {
+                            InkEngine.tuning = t.copy(glossEaseIn = it)
+                        }
                         // Short words bloom at the reciter's letter pace (0 = off).
                         TuningSlider("Tempo floor letters", t.tempoSweepLetters, 0f..6f) {
                             InkEngine.tuning = t.copy(tempoSweepLetters = it)
@@ -259,6 +267,14 @@ fun InkLabPanel(
                         TuningToggle("Hold: wasl connect", t.holdConnect) {
                             InkEngine.tuning = t.copy(holdConnect = it)
                         }
+                        TuningToggle("Silence gate", t.silenceGate) {
+                            InkEngine.tuning = t.copy(silenceGate = it)
+                        }
+                        LabCaption("Counts only the time the reciter is sounding: the ink stands still through a pause and a word starts when its sound does. Off spreads each word over its whole timed span, silence included.")
+                        TuningToggle("Join by voice", t.waslByVoice) {
+                            InkEngine.tuning = t.copy(waslByVoice = it)
+                        }
+                        LabCaption("A nūn or tanwīn join blooms into the next word only if the reciter joined. If they stopped there, heard as a silence, each word inks on its own. Off follows the written text.")
                         TuningSlider(
                             "Wasl prefix ms",
                             t.waslPrefixMs.toFloat(),
@@ -571,6 +587,7 @@ fun InkLabPanel(
                     // Karaoke clock — word lead, BT lag, ayah prepare
                     // (docs/OUTPUT_LATENCY.md).
                     InkLabTab.Highlight -> {
+                        SilenceEngineLab()
                         TuningSlider(
                             "Highlight lead ms",
                             InkEngine.highlightLeadMs.toFloat(),
@@ -729,6 +746,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    recessMs = ${t.recessMs},")
         appendLine("    minSweepMs = ${t.minSweepMs},")
         appendLine("    maxSweepMs = ${t.maxSweepMs},")
+        appendLine("    glossFadeMinMs = ${t.glossFadeMinMs},")
+        appendLine("    glossEaseIn = ${f(t.glossEaseIn)},")
         appendLine("    tempoSweepLetters = ${f(t.tempoSweepLetters)},")
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")
@@ -768,6 +787,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    holdGhunnah = ${t.holdGhunnah},")
         appendLine("    holdWaqf = ${t.holdWaqf},")
         appendLine("    holdConnect = ${t.holdConnect},")
+        appendLine("    silenceGate = ${t.silenceGate},")
+        appendLine("    waslByVoice = ${t.waslByVoice},")
         appendLine("    waslPrefixMs = ${t.waslPrefixMs},")
         appendLine("    waslHandoff = ${f(t.waslHandoff)},")
         appendLine("    cruiseCap = ${f(t.cruiseCap)},")
@@ -1143,4 +1164,26 @@ private fun TuningSlider(
             modifier = Modifier.width(44.dp),
         )
     }
+}
+
+/**
+ * What finding the reciter's pauses has cost so far, and a battery
+ * measurement of the native engine against a full decode ([QuietMeter]).
+ */
+@Composable
+private fun SilenceEngineLab() {
+    val context = LocalContext.current
+    val tally = QuietMeter.tally.value
+    LabCaption(
+        if (tally.verses == 0) {
+            "Pauses are read from the MP3 without decoding it. Play a verse to see the cost."
+        } else {
+            "%d verses, %.1f min of audio, %.1f ms of CPU: %.1f ms per audio minute.".format(
+                tally.verses, tally.audioMs / 60_000, tally.cpuMs, tally.cpuMsPerAudioMinute,
+            )
+        },
+    )
+    val running = QuietMeter.running.value
+    ActionToggle("Measure battery", running) { QuietMeter.measure(context) }
+    QuietMeter.report.value.forEach { LabCaption(it) }
 }

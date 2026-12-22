@@ -76,6 +76,13 @@ class ChapterPlaceTest {
     }
 
     @Test
+    fun `scroll back remembers the exact place and offers nothing from the top`() {
+        assertEquals(ScrollBackPlace(18, 42, 310), ChapterPlace.scrollBackPlace(18, 42, 310))
+        assertEquals(ScrollBackPlace(18, 0, 120), ChapterPlace.scrollBackPlace(18, 0, 120))
+        assertNull("already at the top", ChapterPlace.scrollBackPlace(18, 0, 0))
+    }
+
+    @Test
     fun `nothing is remembered before the page settles or outside the book`() {
         assertTrue(ChapterPlace.shouldRemember(18, 40, settled = true))
         assertFalse(ChapterPlace.shouldRemember(18, 40, settled = false))

@@ -667,8 +667,10 @@ class ReaderViewModel(
 
     /**
      * The reciter's real pauses ([EnglishPauses]), fixed once a verse's voice
-     * begins: English reading holds through them, and the rewind wash before
-     * a far repeat ([com.beautifulquran.domain.RepeatRewind]) plays in them.
+     * begins: English reading holds through them, the Arabic ink's silence
+     * gate ([com.beautifulquran.domain.VoiceGate]) stands still in them, and
+     * the rewind wash before a repeat ([com.beautifulquran.domain.RepeatRewind])
+     * plays in them.
      */
     private fun pinEnglishPauses(
         playback: HighlightPlaybackSample,
@@ -676,7 +678,7 @@ class ReaderViewModel(
         voiceStartMs: Long,
         segments: List<Segment>,
     ) {
-        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.tuning.rewindPulse) return
+        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.readsPauses) return
         val item = playback.item
         val url = audioUrlFor(item.reciter, item.surah, item.ayah) ?: return
         EnglishPauses.pin(item.reciter, item.surah, item.ayah, playback.inkGeneration, url, positionMs, voiceStartMs,

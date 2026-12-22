@@ -280,10 +280,20 @@ internal fun AnnotatedString.Builder.appendAyahNumberMark(
 internal fun secondaryInkProgress(sweepProgress: Float, bloomProgress: Float): Float =
     maxOf(sweepProgress, bloomProgress).coerceIn(0f, 1f)
 
-private fun wordFadeAlpha(progress: Float): Float {
-    val resting = InkEngine.State.Upcoming.inkAlpha()
-    return resting + (InkEngine.State.Active.inkAlpha() - resting) * progress.coerceIn(0f, 1f)
+/**
+ * The gloss's opacity at [progress], spent evenly in *perceived* ink: the eye
+ * reads a fade by ratio, so 27% → 35% looks as big a step as 77% → 100%.
+ * A straight blend put most of the visible change in the first moments, while
+ * the line was still faint; interpolating the logarithm keeps the opening soft.
+ */
+internal fun glossFadeAlpha(progress: Float, resting: Float, full: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    if (resting <= 0f || full <= 0f) return resting + (full - resting) * p
+    return resting * Math.pow((full / resting).toDouble(), p.toDouble()).toFloat()
 }
+
+private fun wordFadeAlpha(progress: Float): Float =
+    glossFadeAlpha(progress, InkEngine.State.Upcoming.inkAlpha(), InkEngine.State.Active.inkAlpha())
 
 internal data class RenderedLineText(
     val text: AnnotatedString,
@@ -646,8 +656,9 @@ internal class LetterSweep(
      * reveal start (wasl / short-word lead). The glimmer rides this so it
      * blooms in with the word's clock rather than snapping over carried ink. */
     val ownProgress: State<Float> = progress,
-    /** What the gloss under the word rides: [progress], except that a short word's
-     * lasts [InkEngine.GLOSS_TAIL_MS] longer than its Arabic wash. */
+    /** What the gloss under the word rides: its own gentle [InkEngine.glossFade]
+     * over the voiced time (lead included), lasting at least
+     * [InkEngine.Tuning.glossFadeMinMs] — never the Arabic's steep wash curve. */
     val glossProgress: State<Float> = progress,
 )
 
@@ -767,9 +778,30 @@ internal data class WaslPrefix(
     val feather: Float,
     /** Liquid ink has its own feather: carry only the opening letter's slot. */
     val letterEndProgress: Float = 0f,
+    /**
+     * A short-word lead's share of the word's whole gloss fade
+     * ([InkEngine.ShortWordLead.share]), or 0 for a wasl bloom. The gloss
+     * under a led word runs one [InkEngine.glossFade] across lead and word,
+     * so it neither waits for the Arabic's surge nor restarts at handoff.
+     */
+    val glossShare: Float = 0f,
 ) {
     fun displayProgress(): Float = waslWashProgress(windowProgress.value, endProgress)
     fun letterProgress(): Float = waslWashProgress(windowProgress.value, letterEndProgress)
+
+    /** The gloss during the lead: its own fade up to [glossShare] of it; a wasl bloom's display edge otherwise. */
+    fun glossProgress(): Float =
+        if (glossShare > 0f) InkEngine.glossFade(windowProgress.value.coerceIn(0f, 1f) * glossShare)
+        else displayProgress()
+
+    /**
+     * Where the word's own gloss fade picks up once it is active: the lead's
+     * share, or, after a wasl bloom, the point on [InkEngine.glossFade] that
+     * the bloom's edge already reached — so the gloss keeps moving through the
+     * handoff instead of standing at the edge until its own fade catches up.
+     */
+    fun glossEntry(): Float =
+        if (glossShare > 0f) glossShare else InkEngine.glossFadeInverse(displayProgress())
 }
 
 internal class ActiveWordEntry(
@@ -778,8 +810,12 @@ internal class ActiveWordEntry(
     var outgoingHandoff: Float = 0f,
     /** [InkEngine.ShortWordLead.reach] the next word was led to, or 0. */
     var outgoingLeadReach: Float = 0f,
+    /** [InkEngine.ShortWordLead.share] of that lead, or 0: where the next word's gloss fade stands at handoff. */
+    var outgoingLeadShare: Float = 0f,
     /** [ActiveWord.playbackActivation]: the media generation, which a seek bumps. */
     var generation: Long = 0L,
+    /** Whether the reciter stopped before the next word, as this word drew it (WaslByVoice). */
+    var outgoingStopped: Boolean = false,
 )
 
 /**
@@ -1243,7 +1279,14 @@ internal class InkMotion(
 
     private fun secondaryInkAlpha(): Float {
         if (repeat) return lyricInk.value
-        val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.displayProgress() ?: 0f)
+        // An upcoming word has no wash of its own (its sweep reads settled), so
+        // during a lead or wasl bloom over the previous word's tail only the
+        // carry-in moves its gloss.
+        val prefix = waslPrefix
+        if (ink.state == InkEngine.State.Upcoming && prefix != null && prefix.windowProgress.value > 0f) {
+            return wordFadeAlpha(prefix.glossProgress())
+        }
+        val progress = secondaryInkProgress(sweep.glossProgress.value, waslPrefix?.glossProgress() ?: 0f)
         if (isActive || progress < 1f) return wordFadeAlpha(progress)
         return lyricInk.value
     }
@@ -1520,7 +1563,9 @@ internal fun rememberInkMotions(
             active = isActive && activeWord?.isRepeat != true,
             retain = InkEngine.retainWordSweep(words[index].position, ink.state, activeWord),
             activation = wordActivation,
-            window = mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed),
+            // Only the active word opens a window (transition ignores it otherwise):
+            // building one reads the verse's pause pin, which no other word needs.
+            window = if (isActive) mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed, paced = entryPacing != null) else null,
             provisional = activeWord?.fromTap == true,
             pacing = entryPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,
@@ -1531,8 +1576,11 @@ internal fun rememberInkMotions(
             verseClock = remember(englishClock, index) {
                 englishClock?.let { clock -> { inkMs: Long -> clock.progress(index, inkMs) } }
             },
-            glossTailMs = if (isActive && englishClock == null) {
-                (InkEngine.glossTailMs(activeWord?.durationMs) * playbackSpeed).toLong()
+            glossStart = if (isActive && englishClock == null) waslPrefixes[index]?.glossEntry() ?: 0f else 0f,
+            // Not the verse's last word: the next verse's first frame ends its window,
+            // and a gloss still settling past the voice would snap to full there.
+            glossMinMs = if (isActive && englishClock == null && index != words.lastIndex) {
+                (InkEngine.glossMinWordMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
             } else 0L,
         )
         motions += InkMotion(
@@ -1553,7 +1601,7 @@ internal fun rememberInkMotions(
                 repeat = ink.repeat,
                 active = isActive,
                 activation = wordActivation,
-                window = mediaWashWindow(verse, activeWord, activeRepeatDwellMs, playbackSpeed),
+                window = if (isActive) mediaWashWindow(verse, activeWord, activeRepeatDwellMs, playbackSpeed, paced = entryPacing != null) else null,
                 provisional = activeWord?.fromTap == true,
                 pacing = entryPacing,
                 base = sweep.progress,
@@ -4757,8 +4805,29 @@ fun BackToStartPill(
     )
 }
 
-/** Which way a [ReturnPill]'s chevron points: back (left) or up the page. */
-enum class ReturnPillHeading { Back, Up }
+/**
+ * "Scroll back" after the bar's chapter name took the reader to the top: the
+ * same [ReturnPill], its chevron pointing down to where the reader was. Goes
+ * on its own after [ChapterPlace.SCROLL_BACK_MS] or the first hand scroll.
+ * See docs/DESIGN.md ("Chapter place").
+ */
+@Composable
+fun ScrollBackPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ReturnPill(
+        label = "Scroll back",
+        detail = null,
+        heading = ReturnPillHeading.Down,
+        contentDescription = "Scroll back to where you were",
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** Which way a [ReturnPill]'s chevron points: back (left), up or down the page. */
+enum class ReturnPillHeading { Back, Up, Down }
 
 /**
  * The reader's floating "take me back" control, in the same language as the
@@ -4822,6 +4891,11 @@ fun ReturnPill(
                         moveTo(w * 0.22f, h * 0.62f)
                         lineTo(w * 0.50f, h * 0.38f)
                         lineTo(w * 0.78f, h * 0.62f)
+                    }
+                    ReturnPillHeading.Down -> {
+                        moveTo(w * 0.22f, h * 0.38f)
+                        lineTo(w * 0.50f, h * 0.62f)
+                        lineTo(w * 0.78f, h * 0.38f)
                     }
                 }
             }

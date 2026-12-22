@@ -14,9 +14,30 @@ internal data class ChapterOpen(
     val restored: Boolean,
 )
 
+/**
+ * Where the scroll list stood when the bar's chapter name took the reader to
+ * the top, so "Scroll back" can return there.
+ */
+internal data class ScrollBackPlace(
+    val surahId: Int,
+    val index: Int,
+    val offset: Int,
+)
+
 internal object ChapterPlace {
     /** How long the "Back to start" pill waits before it goes on its own. */
     const val BACK_TO_START_MS = 10_000L
+
+    /** How long the "Scroll back" pill waits before it goes on its own. */
+    const val SCROLL_BACK_MS = 10_000L
+
+    /**
+     * The place "Scroll back" returns to after a tap on the bar's chapter
+     * name, or null when the list was already at the top (nothing to go back
+     * down to).
+     */
+    fun scrollBackPlace(surahId: Int, index: Int, offset: Int): ScrollBackPlace? =
+        ScrollBackPlace(surahId, index, offset).takeIf { index > 0 || offset > 0 }
 
     /**
      * Resolves the opening verse for [surahId].

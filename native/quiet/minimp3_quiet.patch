@@ -1,0 +1,36 @@
+--- third_party/minimp3/minimp3.h	2026-12-20 09:35:52.744221887 -0500
++++ minimp3_quiet.h	2026-12-20 09:35:52.745350160 -0500
+@@ -763,6 +763,7 @@
+     return g_pow43[16 + ((x + sign) >> 6)]*(1.f + frac*((4.f/3) + frac*(2.f/9)))*mult;
+ }
+ 
++static _Thread_local int qs_pair_cap = 288; /* quiet: decode only this many spectral pairs */
+ static void L3_huffman(float *dst, bs_t *bs, const L3_gr_info_t *gr_info, const float *scf, int layer3gr_limit)
+ {
+     static const int16_t tabs[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+@@ -792,7 +793,8 @@
+ #define BSPOS         ((bs_next_ptr - bs->buf)*8 - 24 + bs_sh)
+ 
+     float one = 0.0f;
+-    int ireg = 0, big_val_cnt = gr_info->big_values;
++    float *qs_dst0 = dst;
++    int ireg = 0, big_val_cnt = MINIMP3_MIN((int)gr_info->big_values, qs_pair_cap);
+     const uint8_t *sfb = gr_info->sfbtab;
+     const uint8_t *bs_next_ptr = bs->buf + bs->pos/8;
+     const uint8_t *bs_end = bs->buf + bs->limit/8; /* limit is in bits; bytes past the end read as zero */
+@@ -882,8 +884,15 @@
+         }
+     }
+ 
++    if ((int)gr_info->big_values > qs_pair_cap)
++    {
++        bs->pos = layer3gr_limit;
++        return;
++    }
+     for (np = 1 - big_val_cnt;; dst += 4)
+     {
++        if (dst - qs_dst0 >= 2*qs_pair_cap)
++            break;
+         const uint8_t *codebook_count1 = (gr_info->count1_table) ? tab33 : tab32;
+         int leaf = codebook_count1[PEEK_BITS(4)];
+         if (!(leaf & 8))
