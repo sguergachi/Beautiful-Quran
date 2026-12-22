@@ -103,6 +103,10 @@ object InkEngine {
         /** Letter-sweep duration clamps around the reciter's actual dwell. */
         val minSweepMs: Int = 260,
         val maxSweepMs: Int = 8_000,
+        /** Shortest wall time the gloss under a word takes to fade in ([glossMinWordMs]). */
+        val glossFadeMinMs: Int = 1_000,
+        /** Power on the gloss fade's time before its smoothstep ([glossFade]): 1 even, higher holds the opening back. */
+        val glossEaseIn: Float = 1f,
         /**
          * Tempo floor for short Arabic words, in voiced letters: a word's wash
          * runs at least this many of its own letters' worth of the reciter's
@@ -201,6 +205,18 @@ object InkEngine {
         /** Cross-word idghām (nūn/tanwīn + يرملون): hold the next word's
          *  opening letter. See [TajweedPacing.Hold.connect]. */
         val holdConnect: Boolean = true,
+        /**
+         * Silence is not part of a word: the Arabic ink stands still through
+         * the reciter's audible pauses (read from the verse's audio) and a
+         * word starts washing when its sound starts. See [com.beautifulquran.domain.VoiceGate].
+         */
+        val silenceGate: Boolean = true,
+        /**
+         * A written nūn/tanwīn join blooms only if the reciter joined: a
+         * silence across the junction (read from the verse's audio) means
+         * they stopped there. See [com.beautifulquran.domain.WaslByVoice].
+         */
+        val waslByVoice: Boolean = true,
         /**
          * Wasl next-letter bloom speed ceiling (ms). Short donors (مَن، مِن)
          * stretch their carry-in window toward this wall-clock so the next
@@ -616,18 +632,50 @@ object InkEngine {
     }
 
     /**
-     * A short word's gloss (the English under it) keeps fading this long after
-     * its Arabic wash has finished, so it does not fill in and stop in a blink.
-     * "Short" is anything no longer than [GLOSS_SHORT_WORD_MS].
+     * The gloss (English and transliteration under a word) fades on its own
+     * clock: [glossFade] across the word's voiced time, a short-word lead
+     * included, and never in less than [Tuning.glossFadeMinMs] of wall time.
+     * This is the wall time the word's own part of that fade must at least
+     * take, or 0 with no timing: [sweepWallMs] is the active word's wash,
+     * [leadShare] the share of the whole fade a lead ran before it
+     * ([ShortWordLead.share]).
      */
-    const val GLOSS_TAIL_MS = 100
+    fun glossMinWordMs(sweepWallMs: Int?, leadShare: Float): Int {
+        if (sweepWallMs == null || sweepWallMs <= 0) return 0
+        val share = leadShare.coerceIn(0f, 0.9f)
+        val leadWallMs = sweepWallMs * share / (1f - share)
+        return kotlin.math.round(tuning.glossFadeMinMs - leadWallMs).toInt().coerceAtLeast(0)
+    }
 
-    /** The voiced length of ٱللَّهِ in 4:140 (Fares Abbad, 720 ms): the longest word that counts as short. */
-    const val GLOSS_SHORT_WORD_MS = 720L
+    /** The time 0..1 at which [glossFade] reaches [v] (it is monotone). */
+    fun glossFadeInverse(v: Float): Float {
+        val target = v.coerceIn(0f, 1f)
+        if (target <= 0f) return 0f
+        if (target >= 1f) return 1f
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (glossFade(mid) < target) lo = mid else hi = mid
+        }
+        return (lo + hi) / 2f
+    }
 
-    /** Extra wall milliseconds of gloss fade for a word of [wordDurationMs] media milliseconds, or 0. */
-    fun glossTailMs(wordDurationMs: Long?): Int =
-        if (wordDurationMs != null && wordDurationMs in 1L..GLOSS_SHORT_WORD_MS) GLOSS_TAIL_MS else 0
+    /**
+     * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
+     * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
+     * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving
+     * edge — holds back for a third of the word and then surges (peak 1.7,
+     * squeezed later still by a lead's restart). Faded as one block, that surge
+     * read as the English snapping dark. Higher powers hold the opening back
+     * longer and steepen the rest. The renderer spends this in perceived ink,
+     * not opacity (`glossFadeAlpha`).
+     */
+    fun glossFade(u: Float): Float {
+        val p = tuning.glossEaseIn
+        val t = u.coerceIn(0f, 1f).let { if (p == 1f) it else Math.pow(it.toDouble(), p.toDouble()).toFloat() }
+        return t * t * (3f - 2f * t)
+    }
 
     /** The active word gives up at most this share of its own sweep. */
     const val MAX_LEAD_SHARE = 0.35f
@@ -854,6 +902,34 @@ object InkEngine {
             arabic = arabic,
             hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
         )?.hasStrongHold == true
+
+    /** Whether the Arabic needs the verse's pauses: the silence gate, or joins judged by voice. */
+    val readsPauses: Boolean
+        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice)
+
+    /**
+     * Whether the reciter stopped before the word of [verse] timed from
+     * [boundaryMs], after [prevArabic] (EnglishPauses' pinned pauses,
+     * [com.beautifulquran.domain.WaslByVoice]). False while unknown.
+     */
+    fun stoppedBefore(verse: com.beautifulquran.data.model.Ayah, prevArabic: String, boundaryMs: Long, reciterId: Int?): Boolean {
+        if (!tuning.waslByVoice) return false
+        val pinned = EnglishPauses.pinned.value ?: return false
+        if (pinned.surahId != verse.surahId || pinned.ayah != verse.number ||
+            (reciterId != null && pinned.reciterId != reciterId)) return false
+        return com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pinned.ahead, EnglishPauses.marksStop(prevArabic))
+    }
+
+    /**
+     * [prevArabic], or null if [pauses] show the reciter stopping before the
+     * word timed from [boundaryMs]: a word started afresh has no wasl entry.
+     */
+    internal fun heardPrev(prevArabic: String?, boundaryMs: Long?,
+                           pauses: List<com.beautifulquran.domain.AudibleSilence>): String? =
+        prevArabic?.takeUnless {
+            tuning.waslByVoice && boundaryMs != null &&
+                com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pauses, EnglishPauses.marksStop(it))
+        }
 
     /** Cross-word prefix bloom for a nūn/tanwīn connection, when enabled. */
     fun connection(prevArabic: String, arabic: String): TajweedPacing.Connection? {

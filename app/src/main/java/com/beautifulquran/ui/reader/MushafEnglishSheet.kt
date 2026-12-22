@@ -635,7 +635,7 @@ internal fun rememberEnglishWashWindows(
     val tempoKey = listOf(tuning.englishTajweedTempo.takeIf { tuning.tajweedPacing }, tuning.englishSmoothMs,
         tuning.englishLeadMs, tuning.englishEaseMs, tuning.englishConductor, tuning.englishInertiaMs,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
-        tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep)
+        tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep, tuning.waslByVoice)
     val plans = remember(alignments, segments, verse, content, voiceStart, silence, reciter, tempoKey) {
         verse?.takeIf { it.first == content.surah.id }?.let { key ->
             val alignment = alignments.alignment(key.second)
@@ -646,7 +646,7 @@ internal fun rememberEnglishWashWindows(
                 val index = words.indexOfFirst { it.position == segment.position }
                 words.getOrNull(index)?.let { word ->
                     InkEngine.englishSegmentTempo(word.arabic, index == words.lastIndex,
-                        words.getOrNull(index - 1)?.arabic)
+                        InkEngine.heardPrev(words.getOrNull(index - 1)?.arabic, segment.startMs, silence))
                 }
             }
             val stopWords = words.filter { EnglishPauses.marksStop(it.arabic) }.map { it.position }.toSet()

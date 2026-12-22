@@ -130,6 +130,16 @@ android {
         }
     }
 
+    // The silence engine (native/quiet): C, shared with the offline timing
+    // tools. NDK r30 aligns ELF segments for 16 KB pages.
+    ndkVersion = "30.0.16248370"
+    externalNativeBuild {
+        cmake {
+            path = rootProject.file("native/quiet/CMakeLists.txt")
+            version = "4.4.5"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

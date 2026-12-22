@@ -115,5 +115,29 @@ class EnglishPausesTest {
         assertTrue(clock.progress(1, 53900)!! > 0.2f)
         assertEquals(1f, clock.progress(0, 53160)!!, 0.01f)
     }
-}
 
+    @Test
+    fun `granule levels land pauses on the player's clock`() {
+        // 44.1 kHz granules (13.06 ms) with a 400 ms quiet heard from 2000 ms;
+        // the engine's origin (centre 0.8 granule, less a 1105-sample LAME trim).
+        val hop = 576 * 1000.0 / 44_100
+        val origin = 0.8 * hop - 1105 * 1000.0 / 44_100
+        val db = FloatArray(400) { g ->
+            val heard = origin + g * hop
+            if (heard >= 2000 && heard < 2400) -60f else -10f
+        }
+        val loudness = EnglishPauses.analyze(com.beautifulquran.playback.QuietLevels.Levels(db, hop, origin))
+        assertEquals(1, loudness.pauses.size)
+        assertEquals(2000.0, loudness.pauses[0].startMs.toDouble(), hop)
+        assertEquals(2400.0, loudness.pauses[0].endMs.toDouble(), hop)
+        // A marked stop's window is found on the same clock.
+        val shallow = FloatArray(400) { g ->
+            val heard = origin + g * hop
+            if (heard >= 3000 && heard < 3300) -16f else -3f
+        }
+        val marked = EnglishPauses.analyze(com.beautifulquran.playback.QuietLevels.Levels(shallow, hop, origin))
+            .pausesWith(listOf(3290L))
+        assertEquals(1, marked.size)
+        assertEquals(3000.0, marked[0].startMs.toDouble(), hop)
+    }
+}

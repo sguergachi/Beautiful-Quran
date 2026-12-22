@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.playback.QuietLevels
 import kotlinx.coroutines.launch
 import kotlin.math.log10
 import kotlin.math.sqrt
@@ -16,9 +17,22 @@ import kotlin.math.sqrt
  * The Arabic shows the stop because tajweed pacing holds it; the English needs
  * to know where it is. A pause here is a stretch at least [MIN_MS] long whose
  * median-filtered loudness sits [QUIET_DB] under the verse's 95th percentile.
- * Against Hani ar-Rifai's measured quiet (assets/silence/7.txt) it finds 26
- * of 27 pauses on a 25-verse sample, starting a little earlier than the table
- * (the voice's decaying tail) — which is where the English should land.
+ * Against Hani ar-Rifai's measured quiet
+ * (native/quiet/prototype/hani-measured-quiet.txt) it finds 26 of 27 pauses
+ * on a 25-verse sample, starting a little earlier than the table (the voice's
+ * decaying tail) — which is where the English should land.
+ *
+ * The loudness comes from [QuietLevels] alone, which reads it from the MP3's
+ * coded spectrum without decoding: the mid channel under 4 kHz, what a
+ * listener hears of both speakers. Against Hani's measured quiet it finds
+ * 95% of 570 spans, where a full decode of the first channel found 89%
+ * (native/quiet/README.md). Audio it cannot read has no pauses. The ۞
+ * verses' openings, needed before their audio arrives, are read by the same
+ * engine under these same rules ahead of time (tools/build_silence.py).
+ *
+ * The Arabic ink reads the same pinned pauses: its silence gate
+ * ([com.beautifulquran.domain.VoiceGate]) stands still in them, so a word
+ * starts washing when its sound starts (docs/TAJWEED_PACING.md).
  */
 internal object EnglishPauses {
     const val QUIET_DB = -20f
@@ -53,8 +67,14 @@ internal object EnglishPauses {
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
 
-    /** A verse's loudness, median-filtered, in dB relative to its 95th percentile, per [hopMs] hop. */
-    class Loudness(val hopMs: Double, private val db: FloatArray) {
+    /**
+     * A verse's loudness, median-filtered, in dB relative to its 95th
+     * percentile, per [hopMs] hop; hop 0 is heard at [originMs].
+     */
+    class Loudness(val hopMs: Double, private val db: FloatArray, private val originMs: Double = 0.0) {
+        private fun at(hop: Int): Long = (originMs + hop * hopMs).toLong().coerceAtLeast(0L)
+        private fun hopAt(ms: Long): Int = ((ms - originMs) / hopMs).toInt()
+
         private fun runs(threshold: Float, from: Int, to: Int): List<LongArray> {
             val out = ArrayList<LongArray>()
             var h = from
@@ -62,8 +82,8 @@ internal object EnglishPauses {
                 if (db[h] < threshold) {
                     val start = h
                     while (h < to && db[h] < threshold) h++
-                    val a = (start * hopMs).toLong()
-                    val b = (h * hopMs).toLong()
+                    val a = at(start)
+                    val b = at(h)
                     val last = out.lastOrNull()
                     if (last != null && a - last[1] <= BRIDGE_MS) last[1] = b else out += longArrayOf(a, b)
                 } else h++
@@ -78,8 +98,8 @@ internal object EnglishPauses {
 
         /** The longest shallow quiet around a marked stop whose next word starts at [boundaryMs]. */
         fun pauseNear(boundaryMs: Long): AudibleSilence? {
-            val from = ((boundaryMs - MARKED_BEFORE_MS) / hopMs).toInt().coerceIn(0, db.size)
-            val to = ((boundaryMs + MARKED_AFTER_MS) / hopMs).toInt().coerceIn(from, db.size)
+            val from = hopAt(boundaryMs - MARKED_BEFORE_MS).coerceIn(0, db.size)
+            val to = hopAt(boundaryMs + MARKED_AFTER_MS).coerceIn(from, db.size)
             return runs(MARKED_DB, from, to).filter { it[1] - it[0] >= MARKED_MIN_MS }
                 .maxByOrNull { it[1] - it[0] }?.let { AudibleSilence(it[0], it[1]) }
         }
@@ -107,6 +127,17 @@ internal object EnglishPauses {
             for (i in h * hopSamples until (h + 1) * hopSamples) sum += pcm[i] * pcm[i]
             (10 * log10(sum / hopSamples + 1e-12)).toFloat()
         }
+        return smooth(db, hopMs, 0.0)
+    }
+
+    /** Granule levels read by [QuietLevels], under the same rules as [analyze]. Pure. */
+    fun analyze(levels: QuietLevels.Levels): Loudness =
+        if (levels.db.size < 4) Loudness(levels.hopMs, FloatArray(0), levels.originMs)
+        else smooth(levels.db, levels.hopMs, levels.originMs)
+
+    /** Median-filters [db] over [MEDIAN_MS] and puts it relative to its 95th percentile. */
+    private fun smooth(db: FloatArray, hopMs: Double, originMs: Double): Loudness {
+        val hops = db.size
         val half = maxOf(1, (MEDIAN_MS / hopMs / 2).toInt())
         val window = FloatArray(2 * half + 1)
         val reference = db.sortedArray()[((hops - 1) * 0.95).toInt()]
@@ -115,7 +146,7 @@ internal object EnglishPauses {
             window.sort()
             window[half] - reference
         }
-        return Loudness(hopMs, smooth)
+        return Loudness(hopMs, smooth, originMs)
     }
 
     /** Deep-quiet pauses in [pcm]. Pure. */
@@ -134,7 +165,7 @@ internal object EnglishPauses {
      * Detection runs here, not in the caller's scope: the reader restarts its
      * request effect on every verse change, and cancelling a detection mid-way
      * left its url pending, so the relaunch skipped it and that verse played
-     * with no pauses. Main thread, for the decoder's cache.
+     * with no pauses. Main thread.
      */
     private val scope by lazy {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
@@ -149,10 +180,8 @@ internal object EnglishPauses {
 
     private suspend fun detect(context: Context, url: String) {
         try {
-            val audio = TarjiVersePulse.decodedAudio(context, url)
-            val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                analyze(audio.pcm, audio.hopSamples, audio.hopMs)
-            }
+            QuietMeter.sampleUrl = url
+            val found = read(context, url) ?: error("no MP3 audio the engine can read")
             synchronized(ready) { ready[url] = found }
             log("${url.substringAfterLast('/')}: ${found.pauses.joinToString { "${it.startMs}-${it.endMs}" }}")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -162,6 +191,20 @@ internal object EnglishPauses {
             log("${url.substringAfterLast('/')}: ${failed.javaClass.simpleName} ${failed.message}")
         } finally {
             synchronized(ready) { pending.remove(url) }
+        }
+    }
+
+    /** [url]'s loudness by [QuietLevels]; null if the engine is absent or its bytes hold no MP3 audio. */
+    private suspend fun read(context: Context, url: String): Loudness? {
+        // Off the main thread: the first look loads the library.
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (!QuietLevels.available) null else TarjiVersePulse.verseBytes(context, url)
+        } ?: return null
+        return kotlinx.coroutines.withContext(QuietLevels.dispatcher) {
+            QuietMeter.timed(native = true) {
+                val levels = QuietLevels.read(bytes) ?: return@timed null to 0.0
+                analyze(levels) to levels.audioMs
+            }
         }
     }
 

@@ -662,18 +662,50 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   so the wash reveals the paper already there — the page, or a gather stain —
   instead of painting a cream rectangle of page colour over it.
 
-### Short words' gloss fades 100 ms longer
+### The gloss fades on its own clock
 
-A word no longer than ٱللَّهِ in 4:140 (720 ms of voice, Fares Abbad:
-`InkEngine.GLOSS_SHORT_WORD_MS`) keeps its gloss fading `GLOSS_TAIL_MS` (100 ms)
-past the end of its Arabic wash. `rememberMediaLetterSweep` stretches the wash
-window by that much and rescales the Arabic's own progress to finish at the
-original end (`arabicWashProgress`); `LetterSweep.glossProgress` rides the whole
-stretched window. Longer words are untouched, and English Scroll's verse clock
-bypasses it.
+The gloss and transliteration under a word do not ride the Arabic wash's
+curve. `sweepEasing` is right for a moving edge, but faded as one block its
+held-back opening and steep middle read as the English snapping dark: Minshawi
+5:11 ٱللَّهِ sat near resting ink for 0.6 s, then went from 36% to full in its
+last 0.75 s, with a stall where its short-word lead handed over. The gloss now
+runs `InkEngine.glossFade` (smoothstep, peak slope 1.5) on the word's own media
+window, gated like the wash but with no tajweed letter map:
+
+- **Even in perceived ink.** The eye reads a fade by ratio: 27% → 35% looks
+  as big a step as 77% → 100%. A straight opacity blend therefore put most of
+  the visible change in the first moments, while the line was still faint, so
+  `glossFadeAlpha` interpolates the logarithm of the opacity instead. Ink Lab →
+  Sweep → *Gloss ease-in* (`Tuning.glossEaseIn`, a power on time before the
+  smoothstep; 1 ships) holds the opening back further for auditioning.
+- **One fade across a lead.** A word led in over its predecessor's tail
+  (`ShortWordLead`) starts its gloss then: `WaslPrefix.glossShare` is the lead's
+  `share` of the whole fade, the upcoming word's gloss runs the fade up to that
+  share, and the active word continues from it (`MediaEntry.glossStart`). A wasl
+  bloom (`glossShare` 0) still lifts the gloss to the bloom's edge.
+- **A minimum length.** The fade takes at least `Tuning.glossFadeMinMs` (1 s,
+  Ink Lab → Sweep → *Gloss fade min ms*) of wall time, lead included
+  (`InkEngine.glossMinWordMs` → `HighlightWashWindow.glossMinMs`). The Arabic
+  keeps its own window; the gloss clock (`glossProgressAt`) counts voiced time
+  (a pause the silence gate finds holds it, like the Arabic) and, once the voice
+  stops, plain time, over the voiced length or the minimum. So a short word's
+  gloss keeps settling for a moment after its Arabic, even into a breath. The
+  residual is released only when both are done (`HighlightWash.settled`).
+
+- **Through every handoff.** An upcoming word has no wash of its own, so
+  during a lead or wasl bloom its gloss follows the carry-in
+  (`WaslPrefix.glossProgress`); once active it picks up where that left it
+  (`WaslPrefix.glossEntry`: the lead's share, or the point on the fade a wasl
+  bloom's edge reached).
+- **Not past the verse.** The verse's last word gets no minimum: the next
+  verse's first frame ends its window, and a gloss still settling there would
+  snap to full.
+
+English Scroll's verse clock bypasses all of this: there the clock is the
+English.
 
 > **Android only.** The smoother ink clock, the gentler ease-in, the longer
-> sweep floor and feather, and the short-word gloss tail are not on web yet
+> sweep floor and feather, and the gloss's own fade are not on web yet
 > (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
 > asks for parity: port or decide before release.
 
@@ -691,15 +723,6 @@ in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
 control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
 repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
 this one.
-
-### The gloss fades over the Arabic's whole fade
-
-The gloss and transliteration under a word ride the word's wash, but a short
-word's Arabic starts blooming earlier: over the previous word's tail (wasl bloom
-or short-word lead), after which its own wash resumes from the edge the bloom
-reached. The lines beneath now take the larger of the wash and that bloom
-(`secondaryInkProgress`), so they start fading with the Arabic's first letters,
-with no jump at handoff, and finish when it does.
 
 ### Clock corrections are slewed, not snapped
 
@@ -896,8 +919,10 @@ speech only; a repeated stretch is quiet to the first pass, which holds there
 Zero audible time or unusable source windows have explicit reading-flow fallback
 reasons. The 24:1 repeat and 24:2 terminal-tail/carried-cut guards remain.
 
-Measured quiet currently comes from the existing Hani asset, attached by actual
-audio ayah and reciter to `EnglishWashClock`; other voices use known timing gaps.
+Measured quiet comes from the native silence engine: the pauses `EnglishPauses`
+pins from the verse's own MP3, plus each Murattal reciter's ۞-verse table
+(Hani's: every verse; assets/silence, built by tools/build_silence.py with the same engine and rules),
+attached by actual audio ayah and reciter to `EnglishWashClock`.
 This is limited pause evidence, not a claim that timing segments detect every
 acoustic stop. See the [steady-reading report](quality-reviews/ENGLISH_READING_FLOW_2026-10-25.md).
 

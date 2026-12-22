@@ -665,14 +665,18 @@ class ReaderViewModel(
         return if (ayah == BASMALAH_PLAYLIST_AYAH) reciter.audioUrl(SURAH_FATIHA, 1) else reciter.audioUrl(surahId, ayah)
     }
 
-    /** English reading holds the reciter's real pauses ([EnglishPauses]); fixed once a verse's voice begins. */
+    /**
+     * The reciter's real pauses ([EnglishPauses]), fixed once a verse's voice
+     * begins: English reading holds through them, and the Arabic ink's
+     * silence gate ([com.beautifulquran.domain.VoiceGate]) stands still in them.
+     */
     private fun pinEnglishPauses(
         playback: HighlightPlaybackSample,
         positionMs: Long,
         voiceStartMs: Long,
         segments: List<Segment>,
     ) {
-        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY) return
+        if (settings.settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.readsPauses) return
         val item = playback.item
         val url = audioUrlFor(item.reciter, item.surah, item.ayah) ?: return
         EnglishPauses.pin(item.reciter, item.surah, item.ayah, playback.inkGeneration, url, positionMs, voiceStartMs,

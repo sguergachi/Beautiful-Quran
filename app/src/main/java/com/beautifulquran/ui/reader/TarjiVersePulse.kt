@@ -395,16 +395,6 @@ internal object TarjiVersePulse {
         }
     }
 
-    /** Main thread: [url]'s audio from the shared decode cache (English pause detection reads it too). */
-    internal suspend fun decodedAudio(context: Context, url: String): Decoded = try {
-        audio.getOrPut(url) { scope.async { decoders.withPermit { decode(context.applicationContext, url) } } }.await()
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-    } catch (failed: Throwable) {
-        audio.remove(url)
-        throw failed
-    }
-
     private fun failed(why: String): Outcome {
         lastFailure = why
         return Outcome.Failed
@@ -489,8 +479,15 @@ internal object TarjiVersePulse {
     private const val RESULTS_KEPT = 160
 
     /** The verse's audio through the playback cache, decoded and decimated as the tap does. */
+    private fun decode(context: Context, url: String): Decoded =
+        decodeBytes(verseBytes(context, url)) ?: error("no audio track in ${url.substringAfterLast('/')}")
+
+    /**
+     * The verse's MP3 as the player gets it: through the playback cache, a
+     * clip verse with its gapless tag. Blocking; off the main thread.
+     */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private fun decode(context: Context, url: String): Decoded {
+    internal fun verseBytes(context: Context, url: String): ByteArray {
         val bytes = java.io.ByteArrayOutputStream(512 * 1024)
         val data = RecitationCache.playbackDataSourceFactory(
             context,
@@ -510,7 +507,7 @@ internal object TarjiVersePulse {
         } finally {
             data.close()
         }
-        return decodeBytes(bytes.toByteArray()) ?: error("no audio track in ${url.substringAfterLast('/')}")
+        return bytes.toByteArray()
     }
 
     private class Bytes(private val bytes: ByteArray) : android.media.MediaDataSource() {
@@ -524,7 +521,8 @@ internal object TarjiVersePulse {
         override fun close() = Unit
     }
 
-    private fun decodeBytes(bytes: ByteArray): Decoded? {
+    /** A full MediaCodec decode of [bytes], decimated as the tap does. Blocking. */
+    internal fun decodeBytes(bytes: ByteArray): Decoded? {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
