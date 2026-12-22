@@ -114,6 +114,18 @@ class EnglishPausesTest {
     }
 
     @Test
+    fun `a quiet before a jump back is followed to where the voice returns`() {
+        // Quiet 8700–9800 around a jump timed at 9000; another starting at 9500 is not before it.
+        val db = FloatArray(800) { h ->
+            val ms = h * 20
+            if (ms in 8700 until 9800 || ms in 12500 until 12800) -15f else -3f
+        }
+        val loudness = EnglishPauses.Loudness(20.0, db)
+        assertEquals(listOf(AudibleSilence(8700, 9800)), loudness.quietBeforeJump(7500, 9000))
+        assertTrue(loudness.quietBeforeJump(10500, 12000).isEmpty())
+    }
+
+    @Test
     fun `a shallow quiet counts only next to a marked stop`() {
         // A −15 dB, 400 ms quiet around 53135 ms, and the same at an unmarked 25000 ms.
         val db = FloatArray(3000) { h ->

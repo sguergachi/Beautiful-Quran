@@ -645,16 +645,18 @@ too fast and abrupt, so it became this single continuous edge.)
   bundled jumps back of two or more words, the median gap between the held
   word's end and the repeat's start is 0 ms (90th percentile 370 ms), so the
   pause sits inside the held word. The run starts at the audible pause
-  (`EnglishPauses`, now detected in every reading mode while the wash is on)
-  that ends within 350 ms of the jump, bridged back over an audible breath (an
+  (`EnglishPauses`, read by the native silence engine, in every reading mode
+  while the wash is on: `InkEngine.readsPauses`) that ends within 350 ms of
+  the jump or starts within 300 ms after it, bridged back over an audible breath (an
   earlier pause within 350 ms of it is the same silence: taking only the quiet
   after the in-breath gave the rewind a sliver of the silence); otherwise at a
   timing gap of 120 ms or more. The deep rule (−20 dB for 180 ms) missed most
   of some reciters' breaths before a repeat, which are short or shallow: over
   246 sampled jumps back across 8 bundled reciters it found 60% (Maher
   Al-Muaiqly 6/35, Ahmed Al-Ajmi 6/30, Tawfeek 12/28). So at each jump back,
-  and only for the rewind, a quiet of −12 dB for 120 ms from 1.5 s before the
-  jump (never before the held word) to 300 ms after also counts
+  and only for the rewind, a quiet of −12 dB for 120 ms starting from 1.5 s
+  before the jump (never before the held word) to 300 ms after also counts,
+  followed up to 1.5 s past the jump to its end
   (`EnglishPauses.Loudness.quietBeforeJump`, pinned as `rewindQuiet`; English
   holds keep the deep rule): 91% found (Maher 31/35, Ajmi 22/30, Tawfeek
   25/28), with longer runs, since the shallow quiet starts as the voice trails
@@ -665,13 +667,18 @@ too fast and abrupt, so it became this single continuous edge.)
   in and the two fought there. When a word holds a rewind, its forward wash now
   ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
   becomes active), and the rewind starts at that moment from its far end.
-- **It always waits for the silence, and lands as the voice returns.** The run
-  starts when the voice stops, never over a word still being said. A long
+- **It fills the silence the audio hears, end to end.** The run starts when
+  the voice stops, never over a word still being said, and lands where the
+  same silence ends: where the audio hears the voice come back, not the timed
+  jump, which can fall early inside the silence (the target's own wash then
+  stands still there under the silence gate) or just after the voice has
+  resumed. The landing stays inside the target's timed span; with only a
+  timing gap to go on it lands on the timed jump. A long
   silence plays it slowly; a short breath plays it quicker. (Earlier cuts
   borrowed the held word's tail to keep at least 170, 280, then 420 ms a word;
   on device the owner preferred waiting for the silence to the extra time.)
-  `rewindLandMs` (default 0) can land the edge later, at most half the
-  target's voiced span, finishing its crossing under the orange's fresh coat.
+  `rewindLandMs` (default 0) can land the edge later than the voice's return,
+  at most half the target's voiced span after it, finishing its crossing under the orange's fresh coat.
   It shipped briefly at 300 ms to give a slow rewind more time; once the
   orange became the fresh coat over unread ink, the edge vanishing under it
   read wrong, so it lands with the voice again.
@@ -721,7 +728,7 @@ too fast and abrupt, so it became this single continuous edge.)
   in (0.35).
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows
-  (`from->to start-jump+landing`). Web has no port yet.
+  (`from->to start-land (timed jump)`). Web has no port yet.
 
 ## Traps we hit (read before touching this)
 

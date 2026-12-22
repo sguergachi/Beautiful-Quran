@@ -1,6 +1,7 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
+import kotlin.math.abs
 
 /**
  * The rewind wash: leading the eye back to the word a reciter will repeat.
@@ -25,11 +26,13 @@ import com.beautifulquran.data.model.Segment
  * The edge is one continuous motion across the words: each word takes a share
  * of the run in proportion to its length (its [weight]), so the edge moves at
  * one visual speed, gathering slowly out of rest and settling into the
- * target. It always waits for the silence: it starts when the voice stops,
- * never on a word still being said, so a short breath plays it quicker and a
- * verse whose silence is not known yet has none. It lands a little after the
- * voice returns if [Settings.landAfterMs] asks, finishing its last word as
- * the orange coat begins on it; by default it lands as the voice returns.
+ * target. It fills the silence exactly as the audio hears it: it starts when
+ * the voice stops, never on a word still being said, and reaches the target
+ * where the voice comes back, read from the audio too, not the timed jump
+ * (which can fall early inside the silence, or a little after the voice has
+ * resumed). So a short breath plays it quicker, and a verse whose silence is
+ * not known yet has none. With [Settings.landAfterMs] it lands a little after
+ * the voice returns, finishing its last word as the orange coat begins on it.
  *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
  * and the audible pauses read from its audio; [shade] reads one word at one
@@ -64,9 +67,12 @@ object RepeatRewind {
         val endIndex: Int,
         /** When the edge leaves the end of [from]. */
         val startMs: Long,
-        /** When the voice returns at [to]. */
+        /** When the timings say the voice returns at [to]. */
         val jumpMs: Long,
-        /** When the edge reaches [to]'s first letter: [jumpMs] or a little after. */
+        /**
+         * When the edge reaches [to]'s first letter: where the audio's silence
+         * ends (the voice really returns), else [jumpMs]; or a little after.
+         */
         val landMs: Long,
         /** [Settings.easeIn] for this run. */
         val easeIn: Float,
@@ -89,6 +95,12 @@ object RepeatRewind {
 
     /** A detected pause counts as the silence before a jump when it ends this close to it. */
     private const val PAUSE_REACH_MS = 350L
+
+    /**
+     * A detected pause starting this soon after the timed jump is still the
+     * silence before it: the timing boundary fell on the held word's tail.
+     */
+    private const val PAUSE_AFTER_MS = 300L
 
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
@@ -134,7 +146,8 @@ object RepeatRewind {
             val jumpMs = next.startMs
             if (jumpMs <= here.startMs) continue
             // Wait for the silence: no rewind over a word still being said.
-            val start = silenceStart(here, jumpMs, quiet) ?: continue
+            val silence = silence(here, next, jumpMs, quiet) ?: continue
+            val start = silence.first
             var endIndex = i + 1
             for (j in i + 1..segments.lastIndex) {
                 val p = segments[j].position
@@ -143,8 +156,10 @@ object RepeatRewind {
                 if (p == here.position) break
             }
             val nextHoldEnd = segments.getOrNull(i + 2)?.startMs ?: next.endMs
-            val targetVoiced = (minOf(next.endMs, nextHoldEnd) - next.startMs).coerceAtLeast(0L)
-            val land = jumpMs + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
+            // Up to the silence's end: where the voice really comes back.
+            val voiceBack = silence.last
+            val targetVoiced = (minOf(next.endMs, nextHoldEnd) - voiceBack).coerceAtLeast(0L)
+            val land = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             plans += Plan(
                 from = here.position,
                 to = next.position,
@@ -172,14 +187,17 @@ object RepeatRewind {
     }
 
     /**
-     * Where the silence before a jump at [jumpMs] begins, inside [here]'s hold:
-     * an audible pause ending near the jump, else a gap in the timings; null
-     * when neither is known (timings are contiguous, the audio not yet read).
+     * The silence before a jump at [jumpMs] from [here] to [next]: from where
+     * the voice stops, inside [here]'s hold, to where it comes back. An
+     * audible pause around the jump, else a gap in the timings; null when
+     * neither is known (timings are contiguous, the audio not yet read). The
+     * voice's return stays inside [next]'s timed span, so the run never
+     * outlasts the occurrence it lands on.
      */
-    private fun silenceStart(here: Segment, jumpMs: Long, quiet: List<LongRange>): Long? {
+    private fun silence(here: Segment, next: Segment, jumpMs: Long, quiet: List<LongRange>): LongRange? {
         val pause = quiet
-            .filter { it.first < jumpMs && it.last > here.startMs && it.last >= jumpMs - PAUSE_REACH_MS }
-            .maxByOrNull { it.last }
+            .filter { it.first < jumpMs + PAUSE_AFTER_MS && it.last > here.startMs && it.last >= jumpMs - PAUSE_REACH_MS }
+            .minByOrNull { if (jumpMs in it) 0L else minOf(abs(it.first - jumpMs), abs(it.last - jumpMs)) }
         if (pause != null) {
             var start = pause.first
             while (true) {
@@ -187,9 +205,11 @@ object RepeatRewind {
                     .maxByOrNull { it.last } ?: break
                 start = before.first
             }
-            return maxOf(start, here.startMs)
+            start = start.coerceIn(here.startMs, jumpMs + PAUSE_AFTER_MS)
+            val back = pause.last.coerceIn(start + 1, maxOf(start + 1, next.endMs - 1))
+            return start..back
         }
-        if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs
+        if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs..jumpMs
         return null
     }
 

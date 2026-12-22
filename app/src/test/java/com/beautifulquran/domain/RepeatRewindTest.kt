@@ -50,6 +50,33 @@ class RepeatRewindTest {
     }
 
     @Test
+    fun `the edge runs to where the audio hears the voice come back`() {
+        // The timings jump at 7600, but the silence the audio hears runs to 7900.
+        val late = RepeatRewind.plan(repeat, quiet = listOf(6400L..7900L)).single()
+        assertEquals(6400L, late.startMs)
+        assertEquals(7600L, late.jumpMs)
+        assertEquals(7900L, late.landMs)
+        // Mid-silence at the timed jump the edge is still on its way.
+        assertTrue(shade(listOf(late), 7, 7700L, 3) > 0f)
+        // The voice comes back at 7400, before the timed jump: it lands there.
+        assertEquals(7400L, RepeatRewind.plan(repeat, quiet = listOf(6400L..7400L)).single().landMs)
+        // Landing time is counted from the voice's return.
+        assertEquals(8200L, RepeatRewind.plan(repeat, quiet = listOf(6400L..7900L), settings = landing).single().landMs)
+        // A silence that outlasts the word the voice returns to is cut at its end.
+        assertEquals(8599L, RepeatRewind.plan(repeat, quiet = listOf(6400L..9000L)).single().landMs)
+    }
+
+    @Test
+    fun `a silence starting just after the timed jump is the one before it`() {
+        // The timed boundary fell on the held word's tail: the voice stops at 7700.
+        val plan = RepeatRewind.plan(repeat, quiet = listOf(7700L..8000L)).single()
+        assertEquals(7700L, plan.startMs)
+        assertEquals(8000L, plan.landMs)
+        // Too long after the jump: that quiet belongs to the repeat, not the rewind.
+        assertTrue(RepeatRewind.plan(repeat, quiet = listOf(8000L..8300L)).isEmpty())
+    }
+
+    @Test
     fun `by default a jump back of one word rewinds too`() {
         val near = listOf(seg(1, 0, 1000), seg(2, 1000, 2000), seg(1, 2000, 3000), seg(2, 3000, 4000))
         val quiet = listOf(1600L..2000L)

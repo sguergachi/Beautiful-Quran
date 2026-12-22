@@ -70,14 +70,18 @@ internal object EnglishPauses {
      * found it at only 6 of 35 of Maher Al-Muaiqly's and 6 of 30 of Ahmed
      * Al-Ajmi's (60% overall); a quiet of [REWIND_DB] for [REWIND_MIN_MS] just
      * before the jump finds 91%. Like [MARKED_DB] it is looked for only at
-     * such a boundary, from [REWIND_LOOK_BACK_MS] before it (never before the
-     * held word) to [REWIND_LOOK_AFTER_MS] after, and only the rewind wash
-     * reads it: English holds stay on the deep rule.
+     * such a boundary, starting from [REWIND_LOOK_BACK_MS] before it (never
+     * before the held word) to [REWIND_LOOK_AFTER_MS] after, and only the
+     * rewind wash reads it: English holds stay on the deep rule. A quiet is
+     * followed for up to [REWIND_RETURN_MS] past the jump to where the voice
+     * really comes back, which is where the rewind lands: the timed jump can
+     * fall early inside the silence.
      */
     const val REWIND_DB = -12f
     const val REWIND_MIN_MS = 120L
     const val REWIND_LOOK_BACK_MS = 1_500L
     const val REWIND_LOOK_AFTER_MS = 300L
+    const val REWIND_RETURN_MS = 1_500L
 
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
@@ -124,9 +128,11 @@ internal object EnglishPauses {
          * from [heldStartMs] (see [REWIND_DB]), for the rewind wash.
          */
         fun quietBeforeJump(heldStartMs: Long, jumpMs: Long): List<AudibleSilence> {
-            val from = (maxOf(heldStartMs, jumpMs - REWIND_LOOK_BACK_MS) / hopMs).toInt().coerceIn(0, db.size)
-            val to = ((jumpMs + REWIND_LOOK_AFTER_MS) / hopMs).toInt().coerceIn(from, db.size)
-            return runs(REWIND_DB, from, to).filter { it[1] - it[0] >= REWIND_MIN_MS }.map { AudibleSilence(it[0], it[1]) }
+            val from = hopAt(maxOf(heldStartMs, jumpMs - REWIND_LOOK_BACK_MS)).coerceIn(0, db.size)
+            val to = hopAt(jumpMs + REWIND_RETURN_MS).coerceIn(from, db.size)
+            return runs(REWIND_DB, from, to)
+                .filter { it[0] <= jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
+                .map { AudibleSilence(it[0], it[1]) }
         }
 
         /** Every pause for a verse whose marked stops lead into words timed at [stopBoundaries]. */
