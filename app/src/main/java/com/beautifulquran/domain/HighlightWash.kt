@@ -28,8 +28,17 @@ data class HighlightWashWindow(
      * letter curve already rests through its timed gap.
      */
     val voicedEndMs: Long? = null,
+    /**
+     * When set, the ink waits until here to begin (a rewind is still crossing
+     * the word), whatever the pauses say, and then has at least half the
+     * word's length for a soft wash.
+     */
+    val holdUntilMs: Long? = null,
 ) {
-    private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet, voicedEndMs) }
+    private val inkStartMs: Long = maxOf(startMs, holdUntilMs ?: startMs)
+    private val inkDurationMs: Long = if (inkStartMs == startMs) durationMs
+        else maxOf(startMs + durationMs - inkStartMs, durationMs / 2)
+    private val gate: VoiceGate? by lazy { VoiceGate.of(inkStartMs, inkDurationMs, quiet, voicedEndMs) }
 
     fun matches(frame: HighlightFrame): Boolean = frame.item.surah == surah && frame.item.ayah == ayah &&
         frame.inkGeneration == inkGeneration && (reciterId == null || frame.item.reciter == reciterId)
@@ -38,9 +47,9 @@ data class HighlightWashWindow(
 
     /** Progress at ink time [inkMs]: audible milliseconds only, when the voice's pauses are known. */
     fun progressAt(inkMs: Long): Float {
-        if (durationMs <= 0L) return if (inkMs >= startMs) 1f else 0f
+        if (inkDurationMs <= 0L) return if (inkMs >= inkStartMs) 1f else 0f
         gate?.let { return it.progress(inkMs) }
-        return ((inkMs - startMs).toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+        return ((inkMs - inkStartMs).toDouble() / inkDurationMs).toFloat().coerceIn(0f, 1f)
     }
 
     /**
@@ -52,8 +61,8 @@ data class HighlightWashWindow(
      */
     fun glossProgressAt(inkMs: Long): Float {
         val g = gate
-        val voiced = g?.audibleMs ?: durationMs.coerceAtLeast(0L)
-        val voiceEnd = g?.voiceEndMs ?: (startMs + durationMs)
+        val voiced = g?.audibleMs ?: inkDurationMs.coerceAtLeast(0L)
+        val voiceEnd = g?.voiceEndMs ?: (inkStartMs + inkDurationMs)
         val span = maxOf(voiced, glossMinMs)
         if (span <= 0L) return if (inkMs >= startMs) 1f else 0f
         val elapsed = if (inkMs < voiceEnd) (progressAt(inkMs) * voiced).toDouble()

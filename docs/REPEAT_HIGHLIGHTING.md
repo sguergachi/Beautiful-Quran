@@ -726,6 +726,24 @@ too fast and abrupt, so it became this single continuous edge.)
   never redraw for it. Pausing playback freezes it.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind ease
   in (0.35).
+- **Travelling or settled.** While the edge travels (`RepeatRewind.running`) it
+  lies over all a word shows, its orange and glimmer included
+  (`InkMotion.rewindOverInk`); only once it has landed does a word being re-said
+  switch to unread-under-its-coat. Passing the shader a partial `underUnread`
+  instead dimmed the target evenly, with no edge, whenever the silence outlasted
+  the timed jump. The target's orange waits for the landing
+  (`RepeatRewindInk.openingHold`): the silence gate reads only deep pauses, so
+  in a shallow breath the two edges crossed the word together.
+- **Repeats of repeats.** A phrase said three times ends one plan on the
+  occurrence that holds the next rewind; `planAt` hands it over as the next edge
+  sets off, and that word's orange finishes by then. The words turn over in
+  composition a poll behind the frame clock, so the edge counts as travelling
+  until they have, and the target keeps its old orange until the edge takes it
+  (`Plan.targetInOrange`). After a further jump back
+  inside one chain, words already re-said stay read ink (`Plan.recoated`).
+- **The Mushaf** washes the rewind on each word's own layer, outside its paper
+  ink, not with a paper rectangle: QCF tails and high marks leave their box, and
+  the ink draws in place of anything inside it.
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows
   (`from->to start-land (timed jump)`). Web has no port yet.

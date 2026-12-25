@@ -81,11 +81,20 @@ object RepeatRewind {
          * order it crosses them: [from], [from] − 1, …, [to]. The last is 1.
          */
         val bounds: FloatArray,
+        /**
+         * Per occurrence from [jumpIndex] to [endIndex]: the furthest word that
+         * already took its fresh coat before the voice jumped back again inside
+         * the chain (0: none). Those words are read ink once more.
+         */
+        val recoated: IntArray = IntArray(0),
+        /** [to] still wears orange from the repeat this jump interrupts or follows. */
+        val targetInOrange: Boolean = false,
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
             other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs &&
-            other.easeIn == easeIn && other.bounds.contentEquals(bounds)
+            other.easeIn == easeIn && other.bounds.contentEquals(bounds) &&
+            other.recoated.contentEquals(recoated) && other.targetInOrange == targetInOrange
 
         override fun hashCode(): Int = (from * 31 + to) * 31 + startMs.hashCode()
     }
@@ -124,6 +133,9 @@ object RepeatRewind {
      */
     private const val BREATH_BRIDGE_MS = 350L
 
+    /** The held word's own wash gets at least this long before the edge sets off over it. */
+    private const val HELD_WASH_MS = 200L
+
     /** Rewinds for one verse's ordered [segments], given its audible [quiet] ranges. */
     fun plan(
         segments: List<Segment>,
@@ -135,8 +147,12 @@ object RepeatRewind {
         if (segments.size < 2) return emptyList()
         val plans = ArrayList<Plan>()
         var runningMax = -1
+        // First word of the repeat [here] is in, or none (as HighlightEngine holds its orange).
+        var chainFrom = Int.MAX_VALUE
         for (i in 0 until segments.lastIndex) {
             val here = segments[i]
+            if (here.position > runningMax) chainFrom = Int.MAX_VALUE
+            else if (i > 0 && here.position <= segments[i - 1].position) chainFrom = minOf(chainFrom, here.position)
             runningMax = maxOf(runningMax, here.position)
             val next = segments[i + 1]
             // Only a jump back from the furthest word reached: a rewind from
@@ -171,9 +187,23 @@ object RepeatRewind {
                 landMs = land,
                 easeIn = settings.easeIn.coerceIn(0f, 1f - EASE_OUT),
                 bounds = bounds(here.position, next.position, weight),
+                recoated = recoated(segments, i + 1, endIndex),
+                targetInOrange = next.position >= chainFrom,
             )
         }
         return plans
+    }
+
+    /** See [Plan.recoated]. */
+    private fun recoated(segments: List<Segment>, jumpIndex: Int, endIndex: Int): IntArray {
+        var furthest = 0
+        var done = 0
+        return IntArray(endIndex - jumpIndex + 1) { k ->
+            val position = segments[jumpIndex + k].position
+            if (k > 0 && position <= segments[jumpIndex + k - 1].position) done = furthest
+            furthest = maxOf(furthest, position)
+            done
+        }
     }
 
     private fun bounds(from: Int, to: Int, weight: (Int) -> Float): FloatArray {
@@ -206,6 +236,9 @@ object RepeatRewind {
                 start = before.first
             }
             start = start.coerceIn(here.startMs, jumpMs + PAUSE_AFTER_MS)
+            // A held word cut short keeps time for a soft wash of its own first,
+            // though never more than half the silence.
+            start = maxOf(start, minOf(here.startMs + HELD_WASH_MS, (start + pause.last) / 2))
             val back = pause.last.coerceIn(start + 1, maxOf(start + 1, next.endMs - 1))
             return start..back
         }
@@ -242,15 +275,27 @@ object RepeatRewind {
         return count
     }
 
-    /** The plan whose rewind or repeat owns occurrence [occurrence], if any. */
-    fun planAt(plans: List<Plan>, occurrence: Int?): Plan? =
-        occurrence?.let { k -> plans.firstOrNull { k in it.preIndex..it.endIndex } }
+    /**
+     * The plan whose rewind or repeat owns occurrence [occurrence] at [inkMs],
+     * if any. A phrase said three times ends one plan on the very occurrence
+     * that holds the next rewind: the later plan takes it as its edge sets off.
+     */
+    fun planAt(plans: List<Plan>, occurrence: Int?, inkMs: Long): Plan? {
+        val k = occurrence ?: return null
+        return plans.lastOrNull { k in it.preIndex..it.endIndex && (k > it.preIndex || inkMs >= it.startMs) }
+            ?: plans.firstOrNull { k in it.preIndex..it.endIndex }
+    }
+
+    /** Whether the edge is still travelling: until it lands, it lies over everything the words show. */
+    fun running(plans: List<Plan>, occurrence: Int?, inkMs: Long): Boolean =
+        planAt(plans, occurrence, inkMs)?.let { inRun(it, occurrence, inkMs) } ?: false
 
     /**
      * How much of word [position], from its start, still shows its old coat
      * when the voice is at occurrence [occurrence] and the ink clock reads
      * [inkMs]: the rest is back to unread. [UNTOUCHED] when the rewind leaves
-     * it alone; 0 once the repeat is under way, until its orange coat comes.
+     * it alone, or the word took its fresh coat before a further jump back
+     * ([Plan.recoated]); 0 once the repeat is under way, until its orange coat comes.
      */
     fun shade(
         plans: List<Plan>,
@@ -258,7 +303,7 @@ object RepeatRewind {
         inkMs: Long,
         position: Int,
     ): Float {
-        val plan = planAt(plans, occurrence) ?: return UNTOUCHED
+        val plan = planAt(plans, occurrence, inkMs) ?: return UNTOUCHED
         if (position < plan.to || position > plan.from) return UNTOUCHED
         if (inRun(plan, occurrence, inkMs)) {
             val g = ease(runTime(plan, inkMs), plan.easeIn)
@@ -268,6 +313,7 @@ object RepeatRewind {
             val covered = if (hi <= lo) (if (g >= hi) 1f else 0f) else ((g - lo) / (hi - lo)).coerceIn(0f, 1f)
             return 1f - covered
         }
+        if (occurrence != null && position <= plan.recoated.getOrElse(occurrence - plan.jumpIndex) { 0 }) return UNTOUCHED
         // The repeat is under way: the old coat is gone; the orange lays the new one.
         return 0f
     }

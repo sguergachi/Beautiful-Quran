@@ -16,11 +16,19 @@ import com.beautifulquran.domain.RepeatRewind
  * ([RepeatRewind.shade]). Equal frames compare equal, so outside a rewind the
  * draw is never invalidated by it.
  */
-internal class RewindCovers(private val to: Int, private val shades: FloatArray) {
+internal class RewindCovers(
+    private val to: Int,
+    private val shades: FloatArray,
+    /** The edge is still travelling ([RepeatRewind.running]). */
+    val running: Boolean,
+    /** The word the voice returns to, while the edge travels and it still wears an earlier repeat's orange. */
+    val orangeTarget: Int = 0,
+) {
     fun at(position: Int): Float = shades.getOrElse(position - to) { RepeatRewind.UNTOUCHED }
 
     override fun equals(other: Any?): Boolean =
-        other is RewindCovers && other.to == to && other.shades.contentEquals(shades)
+        other is RewindCovers && other.to == to && other.running == running &&
+            other.orangeTarget == orangeTarget && other.shades.contentEquals(shades)
 
     override fun hashCode(): Int = 31 * to + shades.contentHashCode()
 }
@@ -94,19 +102,36 @@ internal class RepeatRewindInk(
     }
 
     /**
-     * Media ms the forward wash of [word] gets when the voice is about to
+     * Media ms the wash of [word] (its first coat, or its orange one) gets when the voice is about to
      * rewind from it: it finishes as the voice stops, where the rewind begins
      * at the word's far end. Null when [word] holds no rewind. Read once as the
      * word becomes active; it never subscribes composition to the clock.
      */
     fun heldWashMs(v: Ayah?, word: ActiveWord?): Long? {
-        if (v == null || word == null || word.isRepeat) return null
+        if (v == null || word == null) return null
         return Snapshot.withoutReadObservation {
             val (segments, plans) = plans(v) ?: return@withoutReadObservation null
             plans.firstOrNull {
                 val held = segments[it.preIndex]
                 held.position == word.wordPosition && held.startMs == word.startMs
             }?.let { it.startMs - word.startMs }?.takeIf { it > 0L }
+        }
+    }
+
+    /**
+     * When the voice jumps back to [word], the media ms the edge lands at, if
+     * that is after the word begins: its fresh coat waits for that, so the two edges never
+     * cross the word at once. The silence gate alone cannot hold it: it reads
+     * only deep pauses, and the rewind also fills shallow ones.
+     */
+    fun openingHold(v: Ayah?, word: ActiveWord?): Long? {
+        if (v == null || word == null || !word.isRepeat) return null
+        return Snapshot.withoutReadObservation {
+            val (segments, plans) = plans(v) ?: return@withoutReadObservation null
+            plans.firstOrNull {
+                val target = segments[it.jumpIndex]
+                target.position == word.wordPosition && target.startMs == word.startMs
+            }?.landMs?.takeIf { it > word.startMs }
         }
     }
 }
@@ -117,10 +142,11 @@ internal class RepeatRewindInk(
  * clock, so only the playing verse pays for it.
  */
 @Composable
-internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): RepeatRewindInk {
+internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean, activeWord: ActiveWord?): RepeatRewindInk {
     val timeline = LocalHighlightTimeline.current
     val liveState = rememberUpdatedState(live)
     val verseState = rememberUpdatedState(verse)
+    val composedStart = rememberUpdatedState(activeWord?.startMs)
     return remember(timeline) {
         RepeatRewindInk(timeline, RewindPlanCache()).also { ink ->
             ink.covers = derivedStateOf {
@@ -130,11 +156,19 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean): RepeatRewindInk 
                 if (plans.isEmpty()) return@derivedStateOf null
                 val frame = timeline.frame() ?: return@derivedStateOf null
                 val occurrence = frame.occurrence ?: return@derivedStateOf null
-                val plan = RepeatRewind.planAt(plans, occurrence) ?: return@derivedStateOf null
+                val plan = RepeatRewind.planAt(plans, occurrence, frame.inkMs) ?: return@derivedStateOf null
                 val shades = FloatArray(plan.from - plan.to + 1) { i ->
                     RepeatRewind.shade(plans, occurrence, frame.inkMs, plan.to + i)
                 }
-                if (shades.all { it == RepeatRewind.UNTOUCHED }) null else RewindCovers(plan.to, shades)
+                if (shades.all { it == RepeatRewind.UNTOUCHED }) null
+                else {
+                    // The words change occurrence in composition, a poll behind this
+                    // frame. Until they have, the orange they wear is the last
+                    // repeat's, not the fresh coat: the rewind still lies over it.
+                    val behind = composedStart.value?.let { it < plan.jumpMs } == true
+                    val running = behind || RepeatRewind.running(plans, occurrence, frame.inkMs)
+                    RewindCovers(plan.to, shades, running, if (running && plan.targetInOrange) plan.to else 0)
+                }
             }
         }
     }

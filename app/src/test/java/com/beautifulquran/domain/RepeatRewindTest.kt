@@ -218,7 +218,8 @@ class RepeatRewindTest {
     @Test
     fun `a long silence is filled all the way to the voice's return`() {
         val plan = RepeatRewind.plan(repeat, quiet = listOf(6100L..7600L), settings = landing).single()
-        assertEquals(6100L, plan.startMs)
+        // The voice stopped 100 ms into the held word: its own wash gets 200 first.
+        assertEquals(6200L, plan.startMs)
         assertEquals(7600L, plan.jumpMs)
         assertEquals(7900L, plan.landMs)
     }
@@ -235,6 +236,42 @@ class RepeatRewindTest {
         assertEquals(UNTOUCHED, shade(plans, 9, 10000, 8), 0f)
         // Once the chain re-says the furthest word and moves on, nothing is covered.
         assertEquals(UNTOUCHED, shade(plans, 12, 12700, 7), 0f)
+    }
+
+    @Test
+    fun `a phrase said three times rewinds before each repeat`() {
+        // 1..7, 3..7, 3..7, 8: the second 7 ends one repeat and holds the next rewind.
+        val thrice = (1..7).map { seg(it, (it - 1) * 1000L, it * 1000L) } +
+            (3..7).mapIndexed { i, p -> seg(p, 7000L + i * 1000, 8000L + i * 1000) } +
+            (3..7).mapIndexed { i, p -> seg(p, 12000L + i * 1000, 13000L + i * 1000) } + seg(8, 17000, 18000)
+        val plans = RepeatRewind.plan(thrice, quiet = listOf(6500L..7000L, 11500L..12000L))
+        assertEquals(listOf(6, 11), plans.map { it.preIndex })
+        // Word 3 still wears the first repeat's orange at the second jump.
+        assertEquals(listOf(false, true), plans.map { it.targetInOrange })
+        // The second 7 still being said: the first repeat's.
+        assertEquals(6, RepeatRewind.planAt(plans, 11, 11400L)?.preIndex)
+        assertTrue(!RepeatRewind.running(plans, 11, 11400L))
+        // In the second silence the edge sets off from full ink and undoes every word.
+        assertTrue(RepeatRewind.running(plans, 11, 11500L))
+        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 11, 11500, p), 0f)
+        assertEquals(0f, shade(plans, 11, 11990, 7), 0f)
+        // Landed: the words wait unread again, not still running.
+        assertEquals(0f, shade(plans, 12, 12000, 5), 0f)
+        assertTrue(!RepeatRewind.running(plans, 12, 12000L))
+    }
+
+    @Test
+    fun `words re-said before a further jump back keep their fresh coat`() {
+        // 1..7, back to 3 4 5, then back to 3 again and on to 7.
+        val chain = (1..7).map { seg(it, (it - 1) * 1000L, it * 1000L) } +
+            listOf(3, 4, 5, 3, 4, 5, 6, 7).mapIndexed { i, p -> seg(p, 7000L + i * 1000, 8000L + i * 1000) }
+        val plans = RepeatRewind.plan(chain, quiet = listOf(6500L..7000L))
+        // First time through, everything waits for its coat.
+        for (p in 3..7) assertEquals(0f, shade(plans, 9, 9500, p), 0f)
+        // After the second jump 3, 4 and 5 are read ink; 6 and 7 still wait.
+        for (p in 3..5) assertEquals(UNTOUCHED, shade(plans, 10, 10000, p), 0f)
+        for (p in 6..7) assertEquals(0f, shade(plans, 10, 10000, p), 0f)
+        assertEquals(0f, shade(plans, 13, 13500, 7), 0f)
     }
 
     @Test

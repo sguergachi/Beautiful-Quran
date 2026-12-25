@@ -117,4 +117,13 @@ class HighlightWashTest {
         assertEquals(1f, HighlightWash.progress(wash, frame(400).copy(item = item.copy(ayah = 2))), 0f)
         assertEquals(1f, HighlightWash.progress(wash, frame(400).copy(inkGeneration = 1)), 0f)
     }
+
+    @Test
+    fun `ink held for a rewind starts at the landing, however little of the word is left`() {
+        val window = HighlightWashWindow(1, 1, 0L, startMs = 1_000L, durationMs = 500L, holdUntilMs = 1_430L)
+        org.junit.Assert.assertEquals(0f, window.progressAt(1_430L), 0f)
+        // Half the word's length for the wash, not the 70 ms left of it.
+        org.junit.Assert.assertEquals(.5f, window.progressAt(1_555L), .001f)
+        org.junit.Assert.assertEquals(1f, window.progressAt(1_680L), 0f)
+    }
 }

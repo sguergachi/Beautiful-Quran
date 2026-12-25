@@ -74,11 +74,11 @@ private fun InkMotion.paperInkDeposit(): PaperInkDeposit {
     val repeating = !upcoming && (repeat || repeatAlpha > 0f)
     val current = PaperInkDeposit(
         progress = when {
-            repeating -> paperRepeatProgress
+            repeating -> if (rewindHoldsOrange) 1f else paperRepeatProgress
             upcoming -> waslPrefix?.let { maxOf(paperAhead, it.letterProgress()) } ?: paperAhead
             else -> paperSweepProgress
         },
-        wet = if (upcoming) paperPrefixWetness else paperWetness,
+        wet = if (upcoming) paperPrefixWetness else if (rewindHoldsOrange) 0f else paperWetness,
         repeatPass = if (repeating) 1f else 0f,
         repeatTint = if (repeating) repeatAlpha else 0f,
         retained = if (repeating) 1f else 0f,
@@ -108,7 +108,8 @@ internal fun InkMotion.paperInkFrame(style: PaperInkStyle): PaperInk.Frame {
         repeatTint = deposit.repeatTint,
         retained = deposit.retained,
         underProgress = deposit.underProgress,
-        underWet = deposit.underWet,
+        // A first coat still drying went with the rewind too.
+        underWet = if (rewoundUnderCoat > 0f) 0f else deposit.underWet,
         underUnread = rewoundUnderCoat,
         dryInk = style.dryInk,
         wetInk = style.wetInk,
