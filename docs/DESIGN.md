@@ -2193,7 +2193,9 @@ and the verse-number script — a printed page has no annotation margin, no
 rail, no English under the type, and its own circled QCF marks.
 
 - **Arabic & English** — Arabic flows right-to-left, the English gloss under
-  each word; optional transliteration; the flowing translation below.
+  each word; optional transliteration; the flowing translation below. With
+  word-by-word off the Arabic is set exactly as in the Arabic view: one flowing
+  line with ordinary word spaces, never spaced tiles with nothing under them.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.

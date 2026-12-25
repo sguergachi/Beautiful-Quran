@@ -2809,7 +2809,11 @@ button.ayah-mark {
   vertical-align: middle;
 }
 
-.hafs-ayah > .ayah-mark {
+.hafs-tail {
+  white-space: nowrap;
+}
+
+.hafs-ayah .ayah-mark {
   display: inline-block;
   vertical-align: middle;
   line-height: 1;

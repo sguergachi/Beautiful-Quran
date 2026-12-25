@@ -7,6 +7,7 @@ import { GatherOrdinal } from './GatherOrdinal'
 import { paperToggleHaptic } from '../ui/kit/paperHaptics'
 import './readerVerse.css'
 import type { ActiveWord, Ayah, Word } from '../data/models'
+import { showsWordTiles } from '../data/customizePolicy'
 import type { ReadingMode, VerseNumberScript } from '../data/settings'
 import {
   coalescedGlossOwnerIndex,
@@ -186,7 +187,7 @@ function AyahBlockInner({
   onAnnotationDelete,
 }: Props) {
   const englishOnly = readingMode === 'english_only'
-  const arabicOnly = readingMode === 'arabic_only'
+  const flowing = !englishOnly && !showsWordTiles(readingMode, showWordGloss)
   const ayahMark = formatAyahNumberMark(ayah.number, verseNumberScript === 'arabic')
   // Inactive-ayah recess is one `.ayah-recess-veil` (paint-phase) — no per-word
   // inline dim so play/pause does not thrash every verse.
@@ -340,7 +341,7 @@ function AyahBlockInner({
     </button>
   )
   // Word tiles only: prose (English, continuous Hafs) breaks inline already.
-  const markWithLastWord = !arabicOnly && !englishOnly && words.length > 0
+  const markWithLastWord = !flowing && !englishOnly && words.length > 0
 
   return (
     <WordMotionProvider>
@@ -405,12 +406,13 @@ function AyahBlockInner({
         />
       )}
 
-      {arabicOnly ? (
+      {flowing ? (
         <p className="hafs-ayah" lang="ar" dir="rtl" translate="no">
           {words.map((w, index) => {
             const ink = inks[index]!
             const isActive = ink.state === InkState.Active
-            return (
+            const last = index === words.length - 1
+            const shaped = (
               <HafsWord
                 key={w.position}
                 tabIndex={focused && index === 0 ? 0 : -1}
@@ -418,7 +420,7 @@ function AyahBlockInner({
                 ink={ink}
                 sweepMs={isActive ? activeSweepMs : null}
                   motion={{ key: `${ayah.surahId}:${ayah.number}:${w.position}`, timing: isActive ? activeWord : null,
-                    isAyahFinal: index === words.length - 1, previousArabic: words[index - 1]?.arabic,
+                    isAyahFinal: last, previousArabic: words[index - 1]?.arabic,
                     nextArabic: words[index + 1]?.arabic, nextIsAyahFinal: index + 1 === words.length - 1 }}
                 activation={isActive ? (activeWord?.activation ?? 0) : 0}
                 searchFlash={searchFocusActive && searchTargets.has(w.position)}
@@ -434,8 +436,10 @@ function AyahBlockInner({
                 }}
               />
             )
+            // ﴿N﴾ never opens a line without its verse's last word.
+            return last ? <span key={w.position} className="hafs-tail">{shaped}{markButton}</span> : shaped
           })}
-          {markButton}
+          {words.length === 0 ? markButton : null}
         </p>
       ) : (
         <div className="words" dir={englishOnly ? 'ltr' : 'rtl'} data-lyric={englishOnly ? 'english' : 'arabic'}>
