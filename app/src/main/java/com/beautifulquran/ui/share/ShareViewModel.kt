@@ -115,6 +115,16 @@ class ShareViewModel(
         }
     }
 
+    /**
+     * Enter with nothing gathered yet, from the reader's More panel: the bar
+     * says to tap verses. Playback pauses, as it does for [enterShare].
+     */
+    fun startGather() {
+        if (_ui.value.gathering) return
+        player.pause()
+        _ui.value = ShareUiState(gathering = true)
+    }
+
     fun onMarkTap(surahId: Int, ayah: Int) {
         if (surahId < 1 || ayah < 1) return
         apply(

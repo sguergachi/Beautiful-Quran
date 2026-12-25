@@ -33,6 +33,10 @@ its layout; it grows ordinals in the margin.
   until its shamsa fills and pops — not the empty rest of the line ([VERSE_ACTIONS.md](VERSE_ACTIONS.md)). The idle
   player bar does **not** host a Gather control
   ([#519](https://github.com/sguergachi/Beautiful-Quran-/pull/519)).
+- **Or enter with nothing chosen** from the Scroll reader's **More** panel
+  (*Share verses*, `ShareViewModel.startGather()`): the bar's own hint, TAP
+  VERSES TO SHARE, says what to do. The Mushaf has no gather mode, so its More
+  has no such row.
 - **Pick** after that by tapping anywhere on a verse (word, body, mark,
   or gather ordinal). Its ordinal sits in the gold soak's top corner, in
   the existing 38 dp bookmark gutter — Western digits (1 2 3), Garamond

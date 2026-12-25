@@ -269,8 +269,6 @@ fun ReaderScreen(
     viewModel: ReaderViewModel,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
-    /** The More panel's "All options": the full Customize leaf. */
-    onOpenCustomize: () -> Unit = {},
     /**
      * The chapter autoplay is handing on to, or 0. The reader answers with
      * [onChapterHandOffClaimed] when it runs the NEXT-footer transition itself,
@@ -316,6 +314,8 @@ fun ReaderScreen(
     preparingShareImage: Boolean = false,
     shareError: String? = null,
     onShareMarkTap: (surahId: Int, ayah: Int) -> Unit = { _, _ -> },
+    /** More's Share verses: gather, with nothing chosen yet. */
+    onStartGather: () -> Unit = {},
     onShareCancel: () -> Unit = {},
     onShareText: () -> Unit = {},
     onShareImage: () -> Unit = {},
@@ -2023,8 +2023,9 @@ fun ReaderScreen(
                 (if (mushafMode) mushafLeafSurahId.value else null) ?: uiState.content?.surah?.id
             },
             onUpdate = viewModel.settings::update,
+            // The Mushaf's leaf has no way to gather verses.
+            onShare = onStartGather.takeUnless { mushafMode || gathering },
             onOpenSettings = onOpenSettings,
-            onOpenCustomize = onOpenCustomize,
             modifier = panelModifier,
         )
     }

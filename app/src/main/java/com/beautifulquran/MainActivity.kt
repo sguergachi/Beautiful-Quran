@@ -1456,10 +1456,6 @@ private fun PaperStackApp(
                         viewModel = readerViewModel,
                         onBack = { animateTo(COVER_LAYER) },
                         onOpenSettings = { animateTo(SETTINGS_LAYER) },
-                        onOpenCustomize = {
-                            settingsDetail = SettingsDetail.CUSTOMIZE
-                            animateTo(settingsLayer + 1)
-                        },
                         chapterHandOffNext = chapterHandOffNext,
                         onChapterHandOffClaimed = { chapterHandOffNext = 0 },
                         // Also after a claim: a transition that fails part-way
@@ -1502,6 +1498,7 @@ private fun PaperStackApp(
                         preparingShareImage = shareUi.preparingImage,
                         shareError = shareUi.error,
                         onShareMarkTap = shareViewModel::onMarkTap,
+                        onStartGather = shareViewModel::startGather,
                         onShareCancel = shareViewModel::onChromeCancel,
                         onShareText = { shareViewModel.shareAsText() },
                         onShareImage = {

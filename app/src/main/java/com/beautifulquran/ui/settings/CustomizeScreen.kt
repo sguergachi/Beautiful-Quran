@@ -114,6 +114,9 @@ import com.beautifulquran.ui.theme.leafLeadingEm
 import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
+import com.beautifulquran.ui.theme.brushCircleParams
+import com.beautifulquran.data.BrushCircleStyle
+import androidx.compose.ui.unit.Dp
 import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.InkExpandEasing
@@ -318,134 +321,14 @@ internal fun CustomizeScreen(
             onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
         )
 
-        // Which English the leaf is set from. Only the English leaf has the
-        // question to answer: the scrolling reader has always set the gloss,
-        // and the Arabic leaf sets no English at all.
-        CustomizeReveal(
-            settings.readingLayout == ReadingLayout.MUSHAF &&
-                settings.readingMode == ReadingMode.ENGLISH_ONLY,
-        ) {
-            Section("English")
-            InkCircledChoiceRow(
-                entries = ENGLISH_LEAF_TEXTS,
-                selected = settings.englishLeafText,
-                params = brushParams,
-                paintToken = paintToken,
-                label = { text ->
-                    when (text) {
-                        EnglishLeafText.TRANSLATION -> "Translation"
-                        EnglishLeafText.GLOSS -> "Word by word"
-                    }
-                },
-                onSelect = { text -> onUpdate { it.copy(englishLeafText = text) } },
-            )
-        }
-
-        // The scroll layout's toggles share one vertical rhythm: a single
-        // 20dp stand-off before the group, then even 12dp between rows —
-        // the old layout gapped 20dp before some rows and nothing between
-        // Transliteration and Ayah translation.
-        CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
-            Spacer(Modifier.height(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CustomizeReveal(
-                    settings.readingLayout == ReadingLayout.SCROLL &&
-                        settings.readingMode == ReadingMode.ARABIC_ENGLISH,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ToggleRow(
-                        label = "Transliteration",
-                        checked = settings.showTransliteration,
-                        onChange = { value -> onUpdate { it.copy(showTransliteration = value) } },
-                        checkParams = checkParams,
-                        checkPaintToken = checkPaintToken,
-                    )
-                    ToggleRow(
-                        label = "Ayah translation",
-                        checked = settings.showTranslation,
-                        onChange = { value -> onUpdate { it.copy(showTranslation = value) } },
-                        checkParams = checkParams,
-                        checkPaintToken = checkPaintToken,
-                    )
-                }
-                CustomizeReveal(
-                    showsWordGlossChrome(settings.readingLayout, settings.readingMode),
-                ) {
-                    ToggleRow(
-                        label = "Word-by-word translation",
-                        checked = settings.showWordGloss,
-                        onChange = { v -> onUpdate { it.copy(showWordGloss = v) } },
-                        checkParams = checkParams,
-                        checkPaintToken = checkPaintToken,
-                    )
-                }
-                ToggleRow(
-                    label = "Verse annotations",
-                    checked = settings.annotationsEnabled,
-                    onChange = { v -> onUpdate { it.copy(annotationsEnabled = v) } },
-                    checkParams = checkParams,
-                    checkPaintToken = checkPaintToken,
-                )
-            }
-        }
-
-        CustomizeReveal(
-            showsVerseNumberChrome(settings.readingLayout, settings.readingMode),
-        ) {
-            Section("Verse numbers")
-            InkCircledChoiceRow(
-                entries = VerseNumberScript.entries,
-                selected = settings.verseNumberScript,
-                params = brushParams,
-                paintToken = paintToken,
-                label = { script ->
-                    when (script) {
-                        VerseNumberScript.ARABIC -> "Arabic"
-                        VerseNumberScript.ENGLISH -> "English"
-                    }
-                },
-                onSelect = { script -> onUpdate { it.copy(verseNumberScript = script) } },
-            )
-        }
-
-        Section("Page numbers")
-        InkCircledChoiceRow(
-            entries = PAGE_SCRIPTS,
-            selected = settings.pageNumberScript,
-            params = brushParams,
+        CustomizeDetails(
+            settings = settings,
+            onUpdate = onUpdate,
+            section = { Section(it) },
+            toggleLead = 20.dp,
+            toggleGap = 12.dp,
+            brushParams = brushParams,
             paintToken = paintToken,
-            label = { script ->
-                when (script) {
-                    PageNumberScript.BOTH -> "Both"
-                    PageNumberScript.ARABIC -> "Arabic"
-                    PageNumberScript.ENGLISH -> "English"
-                }
-            },
-            onSelect = { script -> onUpdate { it.copy(pageNumberScript = script) } },
-        )
-
-        CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
-            Section("Ayah selector")
-            InkCircledChoiceRow(
-                entries = AyahSelectorSide.entries,
-                selected = settings.ayahSelectorSide,
-                params = brushParams,
-                paintToken = paintToken,
-                label = { side ->
-                    when (side) {
-                        AyahSelectorSide.LEFT -> "Left side"
-                        AyahSelectorSide.RIGHT -> "Right side"
-                    }
-                },
-                onSelect = { side -> onUpdate { it.copy(ayahSelectorSide = side) } },
-            )
-        }
-
-        Section("Sound")
-        ToggleRow(
-            label = "Sound effects",
-            checked = settings.soundEffectsEnabled,
-            onChange = { value -> onUpdate { it.copy(soundEffectsEnabled = value) } },
             checkParams = checkParams,
             checkPaintToken = checkPaintToken,
         )
@@ -454,6 +337,157 @@ internal fun CustomizeScreen(
         }
         }
     }
+}
+
+/**
+ * Every Customize option after theme, layout, text size and view. The leaf and
+ * the reader's More panel both draw it, each with its own [section] headings
+ * and row spacing, so an option added here is in both.
+ */
+@Composable
+internal fun CustomizeDetails(
+    settings: Settings,
+    onUpdate: ((Settings) -> Settings) -> Unit,
+    section: @Composable (String) -> Unit,
+    /** Paper before the toggles, and between them. */
+    toggleLead: Dp,
+    toggleGap: Dp,
+    brushParams: BrushCircleParams = brushCircleParams(BrushCircleStyle.BASELINE),
+    paintToken: Int = 0,
+    checkParams: BrushCheckParams = shippedCheckParams(),
+    checkPaintToken: Int = 0,
+) {
+    // Which English the leaf is set from. Only the English leaf has the
+    // question to answer: the scrolling reader has always set the gloss,
+    // and the Arabic leaf sets no English at all.
+    CustomizeReveal(
+        settings.readingLayout == ReadingLayout.MUSHAF &&
+            settings.readingMode == ReadingMode.ENGLISH_ONLY,
+    ) {
+        section("English")
+        InkCircledChoiceRow(
+            entries = ENGLISH_LEAF_TEXTS,
+            selected = settings.englishLeafText,
+            params = brushParams,
+            paintToken = paintToken,
+            label = { text ->
+                when (text) {
+                    EnglishLeafText.TRANSLATION -> "Translation"
+                    EnglishLeafText.GLOSS -> "Word by word"
+                }
+            },
+            onSelect = { text -> onUpdate { it.copy(englishLeafText = text) } },
+        )
+    }
+
+    // The scroll layout's toggles share one vertical rhythm: a single
+    // stand-off before the group, then one even gap between rows —
+    // the old layout gapped 20dp before some rows and nothing between
+    // Transliteration and Ayah translation.
+    CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
+        Spacer(Modifier.height(toggleLead))
+        Column(verticalArrangement = Arrangement.spacedBy(toggleGap)) {
+            CustomizeReveal(
+                settings.readingLayout == ReadingLayout.SCROLL &&
+                    settings.readingMode == ReadingMode.ARABIC_ENGLISH,
+                verticalArrangement = Arrangement.spacedBy(toggleGap),
+            ) {
+                ToggleRow(
+                    label = "Transliteration",
+                    checked = settings.showTransliteration,
+                    onChange = { value -> onUpdate { it.copy(showTransliteration = value) } },
+                    checkParams = checkParams,
+                    checkPaintToken = checkPaintToken,
+                )
+                ToggleRow(
+                    label = "Ayah translation",
+                    checked = settings.showTranslation,
+                    onChange = { value -> onUpdate { it.copy(showTranslation = value) } },
+                    checkParams = checkParams,
+                    checkPaintToken = checkPaintToken,
+                )
+            }
+            CustomizeReveal(
+                showsWordGlossChrome(settings.readingLayout, settings.readingMode),
+            ) {
+                ToggleRow(
+                    label = "Word-by-word translation",
+                    checked = settings.showWordGloss,
+                    onChange = { v -> onUpdate { it.copy(showWordGloss = v) } },
+                    checkParams = checkParams,
+                    checkPaintToken = checkPaintToken,
+                )
+            }
+            ToggleRow(
+                label = "Verse annotations",
+                checked = settings.annotationsEnabled,
+                onChange = { v -> onUpdate { it.copy(annotationsEnabled = v) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
+        }
+    }
+
+    CustomizeReveal(
+        showsVerseNumberChrome(settings.readingLayout, settings.readingMode),
+    ) {
+        section("Verse numbers")
+        InkCircledChoiceRow(
+            entries = VerseNumberScript.entries,
+            selected = settings.verseNumberScript,
+            params = brushParams,
+            paintToken = paintToken,
+            label = { script ->
+                when (script) {
+                    VerseNumberScript.ARABIC -> "Arabic"
+                    VerseNumberScript.ENGLISH -> "English"
+                }
+            },
+            onSelect = { script -> onUpdate { it.copy(verseNumberScript = script) } },
+        )
+    }
+
+    section("Page numbers")
+    InkCircledChoiceRow(
+        entries = PAGE_SCRIPTS,
+        selected = settings.pageNumberScript,
+        params = brushParams,
+        paintToken = paintToken,
+        label = { script ->
+            when (script) {
+                PageNumberScript.BOTH -> "Both"
+                PageNumberScript.ARABIC -> "Arabic"
+                PageNumberScript.ENGLISH -> "English"
+            }
+        },
+        onSelect = { script -> onUpdate { it.copy(pageNumberScript = script) } },
+    )
+
+    CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
+        section("Ayah selector")
+        InkCircledChoiceRow(
+            entries = AyahSelectorSide.entries,
+            selected = settings.ayahSelectorSide,
+            params = brushParams,
+            paintToken = paintToken,
+            label = { side ->
+                when (side) {
+                    AyahSelectorSide.LEFT -> "Left side"
+                    AyahSelectorSide.RIGHT -> "Right side"
+                }
+            },
+            onSelect = { side -> onUpdate { it.copy(ayahSelectorSide = side) } },
+        )
+    }
+
+    section("Sound")
+    ToggleRow(
+        label = "Sound effects",
+        checked = settings.soundEffectsEnabled,
+        onChange = { value -> onUpdate { it.copy(soundEffectsEnabled = value) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
 }
 
 private val PreviewLeaf = RoundedCornerShape(3.dp)

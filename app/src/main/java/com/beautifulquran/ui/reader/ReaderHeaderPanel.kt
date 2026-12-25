@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,17 +61,16 @@ import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.togglePinned
 import com.beautifulquran.ui.settings.MUSHAF_VIEW_MODES
+import com.beautifulquran.ui.settings.CustomizeDetails
 import com.beautifulquran.ui.settings.PlaybackOptions
 import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.TextSizeControl
 import com.beautifulquran.ui.settings.ThemeColorPreview
-import com.beautifulquran.ui.settings.ToggleRow
 import com.beautifulquran.ui.settings.VIEW_MODES
 import com.beautifulquran.ui.settings.applyReadingLayout
 import com.beautifulquran.ui.settings.applyReadingMode
 import com.beautifulquran.ui.settings.label
 import com.beautifulquran.ui.settings.showsScrollChrome
-import com.beautifulquran.ui.settings.showsWordGlossChrome
 import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.LocalThemeMode
@@ -297,8 +297,9 @@ internal fun ReaderHeaderPanels(
     settings: Settings,
     chapter: () -> Int?,
     onUpdate: ((Settings) -> Settings) -> Unit,
+    /** Null where verses cannot be gathered. */
+    onShare: (() -> Unit)?,
     onOpenSettings: () -> Unit,
-    onOpenCustomize: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     fun leave(open: () -> Unit) {
@@ -332,6 +333,7 @@ internal fun ReaderHeaderPanels(
                     settings = settings,
                     chapter = chapter(),
                     onUpdate = onUpdate,
+                    onShare = onShare?.let { share -> { leave(share) } },
                     onAllSettings = { leave(onOpenSettings) },
                     onEnter = state::enter,
                 )
@@ -356,7 +358,6 @@ internal fun ReaderHeaderPanels(
                         // it goes home before the page changes under it.
                         state.closeThen { onUpdate { applyReadingLayout(it, layout) } }
                     },
-                    onAllOptions = { leave(onOpenCustomize) },
                 )
             }
         }
@@ -427,6 +428,7 @@ private fun MoreOptions(
     /** Null until it is known. */
     chapter: Int?,
     onUpdate: ((Settings) -> Settings) -> Unit,
+    onShare: (() -> Unit)?,
     onAllSettings: () -> Unit,
     onEnter: (HeaderPanel) -> Unit,
 ) {
@@ -441,6 +443,9 @@ private fun MoreOptions(
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             onUpdate { it.togglePinned(chapter) }
         }
+    }
+    if (onShare != null) PanelRow("Share verses", Icons.Outlined.Share, onClick = onShare)
+    if (chapter != null || onShare != null) {
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),
             thickness = 1.dp,
@@ -457,7 +462,6 @@ private fun CustomizeOptions(
     settings: Settings,
     onUpdate: ((Settings) -> Settings) -> Unit,
     onLayout: (ReadingLayout) -> Unit,
-    onAllOptions: () -> Unit,
 ) {
     val scroll = showsScrollChrome(settings.readingLayout)
     // Size, theme and view all stand in the half without scrolling. The slider
@@ -494,32 +498,15 @@ private fun CustomizeOptions(
         label = { if (it == ReadingLayout.SCROLL) "Scroll" else "Mushaf" },
         onSelect = { layout -> if (layout != settings.readingLayout) onLayout(layout) },
     )
-    if (scroll) {
-        Spacer(Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (settings.readingMode == ReadingMode.ARABIC_ENGLISH) {
-                ToggleRow(
-                    label = "Transliteration",
-                    checked = settings.showTransliteration,
-                    onChange = { v -> onUpdate { it.copy(showTransliteration = v) } },
-                )
-                ToggleRow(
-                    label = "Ayah translation",
-                    checked = settings.showTranslation,
-                    onChange = { v -> onUpdate { it.copy(showTranslation = v) } },
-                )
-            }
-            if (showsWordGlossChrome(settings.readingLayout, settings.readingMode)) {
-                ToggleRow(
-                    label = "Word-by-word translation",
-                    checked = settings.showWordGloss,
-                    onChange = { v -> onUpdate { it.copy(showWordGloss = v) } },
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-    PanelRow(label = "All options", onClick = onAllOptions)
+    CustomizeDetails(
+        settings = settings,
+        onUpdate = onUpdate,
+        section = { PanelSection(it, top = 14.dp) },
+        toggleLead = 16.dp,
+        toggleGap = 4.dp,
+    )
+    // Air under the last row, before the page shows through.
+    Spacer(Modifier.height(12.dp))
 }
 
 /** Customize's four themes on one line: each slip of paper over its name. */

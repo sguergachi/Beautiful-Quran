@@ -2106,7 +2106,8 @@ which open to that half, and never less than 120 dp in a short split-screen
 window. While the panel is down its button is **Close**.
 
 First what can be done here (**Pin / Unpin chapter**, the same pins as
-Chapters), then a hairline, then **Customize** and **Playback**, and last **All settings**, which opens the Settings leaf. Every
+Chapters) and, in Scroll, **Share verses**, which starts gather mode with
+nothing chosen yet ([SHARE.md](SHARE.md)); then a hairline, then **Customize** and **Playback**, and last **All settings**, which opens the Settings leaf. Every
 row is led by its icon, Customize's an "Aa" cut from Junicode
 (`tools/build_aa_glyph.py`), so the labels share one edge; a row is one
 line, with nothing written under it.
@@ -2131,8 +2132,9 @@ Back closes.
 
 **Customize** holds what is changed most while reading: text size, theme (four
 paper slips on one line, the chosen one in a gold line and soft halo standing
-off its edge), view, layout, the gloss and translation toggles, then **All
-options** to the Customize leaf. Choosing the other layout folds the panel
+off its edge), view and layout; then, below the half, every other option
+of the Customize leaf, drawn by the same code (`CustomizeDetails`) so the two
+never differ. Choosing the other layout folds the panel
 first, then changes the page, because the bar it came from is about to go.
 
 Mushaf has no header. The mark at the end of its transport is **More**, and the
