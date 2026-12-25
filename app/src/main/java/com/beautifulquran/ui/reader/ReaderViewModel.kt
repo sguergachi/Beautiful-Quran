@@ -1279,7 +1279,7 @@ class ReaderViewModel(
         if (np.ayah == BASMALAH_PLAYLIST_AYAH) {
             return transportTarget(BASMALAH_PLAYLIST_AYAH).also { player.seekToBasmalah() }
         }
-        if (np.positionMs > START_SEEK_GRACE_MS) {
+        if (np.sinceEntryMs > START_SEEK_GRACE_MS) {
             return transportTarget(np.ayah).also { player.seekToAyah(np.ayah) }
         }
 
@@ -1614,7 +1614,13 @@ class ReaderViewModel(
         private const val WORD_TAP_VOICE_WAIT_MAX_MS = 30_000L
         private const val TICK_MS = 33L
         private const val PAUSED_TICK_MS = 250L
-        private const val START_SEEK_GRACE_MS = 1_500L
+        /**
+         * Back restarts the verse once it has been heard this long, measured
+         * from where its voice began when known; sooner, Back goes to the
+         * previous verse. 1.5 s until 2026-12-25, when the user found Back
+         * still leaving the verse too readily.
+         */
+        private const val START_SEEK_GRACE_MS = 1_000L
         /** Suppress 33 ms player-position jitter without a seconds-long drift. */
     }
 }
