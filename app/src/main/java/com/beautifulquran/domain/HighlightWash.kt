@@ -34,6 +34,8 @@ data class HighlightWashWindow(
      * word's length for a soft wash.
      */
     val holdUntilMs: Long? = null,
+    /** The share of the wash already run when ink held by [holdUntilMs] begins: its slow, unseen start. */
+    val openShare: Float = 0f,
 ) {
     private val inkStartMs: Long = maxOf(startMs, holdUntilMs ?: startMs)
     private val inkDurationMs: Long = if (inkStartMs == startMs) durationMs
@@ -47,6 +49,11 @@ data class HighlightWashWindow(
 
     /** Progress at ink time [inkMs]: audible milliseconds only, when the voice's pauses are known. */
     fun progressAt(inkMs: Long): Float {
+        if (holdUntilMs == null || openShare <= 0f) return washAt(inkMs)
+        return if (inkMs < inkStartMs) 0f else openShare + (1f - openShare) * washAt(inkMs)
+    }
+
+    private fun washAt(inkMs: Long): Float {
         if (inkDurationMs <= 0L) return if (inkMs >= inkStartMs) 1f else 0f
         gate?.let { return it.progress(inkMs) }
         return ((inkMs - inkStartMs).toDouble() / inkDurationMs).toFloat().coerceIn(0f, 1f)

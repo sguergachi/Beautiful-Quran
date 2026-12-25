@@ -685,6 +685,29 @@ object InkEngine {
     }
 
     /**
+     * The share of a word's wash that runs before any ink can be seen: the
+     * edge's soft toe is still under [UNSEEN_TOE] of itself into the word, and
+     * [sweepEasing] is slowest there, so a third of the word's time goes by. The
+     * word before covers for it; a word after a rewind has none, and read as
+     * starting late, so it opens here.
+     */
+    fun unseenShare(paced: Boolean): Float {
+        val feather = if (paced) pacedFeather() else tuning.washFeather
+        val drawn = UNSEEN_TOE * feather / (1f + feather)
+        if (paced) return drawn
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (sweepEasing.transform(mid) < drawn) lo = mid else hi = mid
+        }
+        return lo
+    }
+
+    /** At this depth into its smootherstep edge, a letter shows under a tenth of its ink. */
+    private const val UNSEEN_TOE = 0.23f
+
+    /**
      * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
      * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
      * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving

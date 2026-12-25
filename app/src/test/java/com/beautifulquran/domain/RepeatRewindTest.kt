@@ -47,7 +47,6 @@ class RepeatRewindTest {
         // By default the edge is home 50 ms before the voice is heard.
         val exact = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L)).single()
         assertEquals(7550L, exact.landMs)
-        assertEquals(7600L, exact.coatMs)
     }
 
     @Test
@@ -304,9 +303,8 @@ class RepeatRewindTest {
             val plan = RepeatRewind.plan(segments, listOf(quiet), RepeatRewind.Settings(leadMs = lead)).single()
             // Heard time is ink time less the lead: the last word is done as the voice stops...
             assertEquals(quiet.first, plan.startMs - lead)
-            // ...the edge is home 50 ms before it is heard again, and the word keeps its own lead.
+            // ...the edge is home 50 ms before it is heard again.
             assertEquals(quiet.last - 50L, plan.landMs - lead)
-            assertEquals(quiet.last, plan.coatMs)
         }
         // A lead longer than half a short silence leaves half of it to run in.
         val short = RepeatRewind.plan(repeat, listOf(7400L..7600L), RepeatRewind.Settings(leadMs = 300L)).single()

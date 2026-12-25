@@ -120,8 +120,8 @@ internal class RepeatRewindInk(
     }
 
     /**
-     * When the voice jumps back to [word], the media ms its fresh coat begins
-     * ([RepeatRewind.Plan.coatMs]), if that is after the word is timed to. The
+     * When the voice has jumped back to [word], the media ms its fresh coat
+     * begins to show: as the edge gets home ([RepeatRewind.Plan.landMs]). The
      * silence gate alone cannot hold it: it reads only deep pauses, and the
      * rewind also fills shallow ones.
      */
@@ -132,7 +132,7 @@ internal class RepeatRewindInk(
             plans.firstOrNull {
                 val target = segments[it.jumpIndex]
                 target.position == word.wordPosition && target.startMs == word.startMs
-            }?.coatMs?.takeIf { it > word.startMs }
+            }?.let { maxOf(it.landMs, word.startMs) }
         }
     }
 }

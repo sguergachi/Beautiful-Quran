@@ -76,6 +76,7 @@ internal fun mediaWashWindow(
         quiet = verseQuiet(verse, word),
         voicedEndMs = word.startMs + if (paced) word.spokenMs else word.durationMs,
         holdUntilMs = holdUntilMs,
+        openShare = if (holdUntilMs != null) InkEngine.unseenShare(paced) else 0f,
     )
 
 /**

@@ -89,11 +89,9 @@ object RepeatRewind {
         val jumpMs: Long,
         /**
          * When the edge reaches [to]'s first letter: [Settings.landEarlyMs]
-         * before the voice is heard, which is [Settings.leadMs] after [coatMs] here.
+         * before the voice is heard. [to]'s fresh coat starts to show from here.
          */
         val landMs: Long,
-        /** When [to]'s fresh coat begins: as the voice returns, leading it like any word's. */
-        val coatMs: Long,
         /** [Settings.easeIn] for this run. */
         val easeIn: Float,
         /**
@@ -112,7 +110,7 @@ object RepeatRewind {
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
-            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.coatMs == coatMs &&
+            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs &&
             other.easeIn == easeIn && other.bounds.contentEquals(bounds) &&
             other.recoated.contentEquals(recoated) && other.targetInOrange == targetInOrange
 
@@ -190,12 +188,10 @@ object RepeatRewind {
             val half = (voiceBack - silence.first).coerceAtLeast(0L) / 2
             val lead = settings.leadMs.coerceAtLeast(0L)
             val start = silence.first + minOf(lead, half)
-            // The re-said word washes in as any other word does, lead and all. The
-            // breath runs on to where the voice is heard: over the lead that wash is
-            // still in its slow first letters, and spent on it, it was a quarter of
-            // a short silence.
-            val coat = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
-            val heard = coat + minOf(lead, targetVoiced / 4)
+            // The breath runs on to where the voice is heard: the lead spent, it lost a
+            // quarter of a short silence.
+            val heard = voiceBack + minOf(lead, targetVoiced / 4) +
+                minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             val land = heard - minOf(settings.landEarlyMs.coerceAtLeast(0L), (heard - start).coerceAtLeast(0L) / 6)
             plans += Plan(
                 from = here.position,
@@ -206,7 +202,6 @@ object RepeatRewind {
                 startMs = start,
                 jumpMs = jumpMs,
                 landMs = land,
-                coatMs = coat,
                 easeIn = settings.easeIn.coerceIn(0.05f, 0.95f),
                 bounds = bounds(here.position, next.position, weight),
                 recoated = recoated(segments, i + 1, endIndex),

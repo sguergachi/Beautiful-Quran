@@ -706,10 +706,13 @@ too fast and abrupt, so it became this single continuous edge.)
   slow" and 2:23, with 118 ms of tail, did not start soon enough. Now only a
   tail's last 150 ms counts as quiet (`EnglishPauses.REWIND_TAIL_MS`).
 - **The word out is the reciter's.** Only the inhale is ours to animate: the
-  re-said word is an ordinary repeat wash at its ordinary time (`Plan.coatMs`),
-  lead included. For one build it was pushed out faster by the breath; the owner
-  asked for it left alone. Over the lead (at most a quarter of the word) the
-  breath is still finishing, while the orange is in its slow first letters.
+  re-said word is an ordinary repeat wash and ends when it always would. (For
+  one build it was pushed out faster by the breath; the owner asked for it left
+  alone.) But an ordinary wash spends about a third of the word before any ink
+  can be seen, which the word before it covers for; after a rewind there is
+  none, and 2:23's orange showed 150 ms after the voice and read as delayed. So
+  it opens past that unseen part as the edge gets home (`Plan.landMs`,
+  `InkEngine.unseenShare`, `HighlightWashWindow.openShare`).
 - **Judge it on frames, not on the plan.** The first cut passed its tests and
   looked wrong when 2:17 and 2:23 were recorded: three words went in about
   200 ms of a 417 ms silence, then the line stood blank. The edge had eased to
