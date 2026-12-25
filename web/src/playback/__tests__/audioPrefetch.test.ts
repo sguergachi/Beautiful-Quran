@@ -27,6 +27,9 @@ function memoryCache() {
         const key = typeof request === 'string' ? request : request.url
         return store.delete(key)
       },
+      async keys() {
+        return [...store.keys()].map((url) => ({ url }))
+      },
     } as unknown as Cache,
   }
 }
@@ -58,7 +61,7 @@ describe('AudioPrefetcher', () => {
 
   it('pauseWarm defers warmSurah until resumeWarm', async () => {
     stubObjectUrls()
-    const { cache } = memoryCache()
+    const { cache, store } = memoryCache()
     const fetchMock = vi.fn(async () => okResponse('x'))
     const prefetcher = new AudioPrefetcher({
       fetch: fetchMock,
@@ -71,8 +74,9 @@ describe('AudioPrefetcher', () => {
     expect(fetchMock).not.toHaveBeenCalled()
 
     prefetcher.resumeWarm()
-    await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0))
-    expect(prefetcher.isWarm('https://example.com/a.mp3')).toBe(true)
+    await vi.waitFor(() => expect(store.size).toBe(2))
+    // On disk only: a whole chapter of blobs would push out the ones in use.
+    expect(prefetcher.memorySize).toBe(0)
     prefetcher.release()
   })
 
@@ -269,5 +273,93 @@ describe('AudioPrefetcher', () => {
     expect(prefetcher.isWarm('https://example.com/1.mp3')).toBe(true)
     expect(prefetcher.isWarm('https://example.com/2.mp3')).toBe(true)
     expect(prefetcher.memorySize).toBeGreaterThanOrEqual(2)
+  })
+
+  const url = (n: number | string) => `https://example.com/${n}.mp3`
+
+  it('picks the chapter warm up where a join paused it, fetching nothing twice', async () => {
+    stubObjectUrls()
+    const { cache, store } = memoryCache()
+    const fetched: string[] = []
+    let prefetcher!: AudioPrefetcher
+    prefetcher = new AudioPrefetcher({
+      fetch: async (u) => {
+        fetched.push(u)
+        if (fetched.length === 2) prefetcher.pauseWarm()
+        return okResponse()
+      },
+      openCache: async () => cache,
+      concurrency: 1,
+    })
+    const urls = [1, 2, 3, 4].map(url)
+    prefetcher.warmSurah(urls)
+    await vi.waitFor(() => expect(store.size).toBe(2))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(fetched).toEqual(urls.slice(0, 2))
+    prefetcher.resumeWarm()
+    await vi.waitFor(() => expect(store.size).toBe(4))
+    expect(fetched).toEqual(urls)
+  })
+
+  it('stops warming the chapter that was left', async () => {
+    const { cache } = memoryCache()
+    const fetchMock = vi.fn(async () => okResponse())
+    const prefetcher = new AudioPrefetcher({ fetch: fetchMock, openCache: async () => cache })
+    prefetcher.pauseWarm()
+    prefetcher.warmSurah([url(1)])
+    prefetcher.warmSurah([])
+    prefetcher.resumeWarm()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('evicts what earlier sessions left once the cache is full', async () => {
+    stubObjectUrls()
+    const { cache, store } = memoryCache()
+    store.set(url('old-1'), okResponse())
+    store.set(url('old-2'), okResponse())
+    const prefetcher = new AudioPrefetcher({
+      fetch: async () => okResponse(), openCache: async () => cache, cacheEntryCap: 2,
+    })
+    await prefetcher.ensure(url('new'))
+    await vi.waitFor(() => expect([...store.keys()]).toEqual([url('old-2'), url('new')]))
+  })
+
+  it('never keeps a web page as a verse, and drops one an earlier build kept', async () => {
+    stubObjectUrls()
+    const { cache, store } = memoryCache()
+    const page = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
+    let answer = page()
+    const prefetcher = new AudioPrefetcher({ fetch: async () => answer, openCache: async () => cache })
+    store.set(url(1), page())
+    expect(await prefetcher.ensure(url(1))).toBeNull()
+    expect(store.size).toBe(0)
+    answer = okResponse()
+    expect(await prefetcher.ensure(url(1))).toMatch(/^blob:/)
+  })
+
+  it('holds the verse a repeat wraps to', async () => {
+    stubObjectUrls()
+    const { cache } = memoryCache()
+    const prefetcher = new AudioPrefetcher({
+      fetch: async () => okResponse(), openCache: async () => cache, memoryCap: 1, readAheadCount: 1,
+    })
+    prefetcher.readAhead([1, 2, 3, 4].map(url), 2, 0)
+    await vi.waitFor(() => expect(prefetcher.isWarm(url(1))).toBe(true))
+    await prefetcher.ensure(url('other'))
+    expect(prefetcher.isWarm(url(1))).toBe(true)
+  })
+
+  it('forgets a clip so it is fetched again', async () => {
+    stubObjectUrls()
+    const { cache, store } = memoryCache()
+    const fetchMock = vi.fn(async () => okResponse())
+    const prefetcher = new AudioPrefetcher({ fetch: fetchMock, openCache: async () => cache })
+    await prefetcher.ensure(url(1))
+    await prefetcher.forget(url(1))
+    expect(store.size).toBe(0)
+    expect(objectUrls).toHaveLength(0)
+    await prefetcher.ensure(url(1))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

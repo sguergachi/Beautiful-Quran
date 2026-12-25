@@ -29,7 +29,9 @@ export function pageReadingPlace(
   verses: readonly { surahId: number; ayah: number }[],
   preferred: { surahId: number; ayah: number },
 ): { surahId: number; ayah: number } | null {
-  return verses.find((verse) => verse.surahId === preferred.surahId && verse.ayah === preferred.ayah) ?? verses[0] ?? null
+  return verses.find((verse) => verse.surahId === preferred.surahId && verse.ayah === preferred.ayah)
+    // The chapter being read when the leaf carries it, else the one turned into.
+    ?? verses.find((verse) => verse.surahId === preferred.surahId) ?? verses[0] ?? null
 }
 
 export const MUSHAF_LINES_PER_PAGE = 15

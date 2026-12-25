@@ -14,7 +14,7 @@
  */
 import { audioUrl, basmalahAudioUrl, type Reciter, type Surah } from '../data/models'
 import { surahOpensWithBasmalahPreface } from '../domain/Basmalah'
-import { AUDIO_CACHE, AUDIO_KEEP_CACHE } from './audioPrefetch'
+import { AUDIO_CACHE, AUDIO_KEEP_CACHE, isAudioResponse } from './audioPrefetch'
 
 // ── Pure model ────────────────────────────────────────────────────────────
 
@@ -375,7 +375,10 @@ class RecitationDownloadStore {
   private progress: DownloadProgress = EMPTY_PROGRESS
   private readonly listeners = new Set<() => void>()
   private readonly queue: DownloadRequest[] = []
-  private cancelActive = false
+  /** Stops the chapter being fetched, its requests included. */
+  private active: AbortController | null = null
+  /** Settles once the active chapter can write no more. */
+  private settled: Promise<unknown> = Promise.resolve()
   private running = false
   private kept: Map<string, number> | null = null
   private owned = readOwned()
@@ -448,7 +451,7 @@ class RecitationDownloadStore {
       paused.set(key, { ayah: 0, ayahCount: request!.surah.ayahCount })
     }
     if (this.progress.active === key) {
-      this.cancelActive = true
+      this.active?.abort()
       paused.set(key, { ayah: this.progress.ayah, ayahCount: this.progress.ayahCount })
     }
     this.publish({ paused })
@@ -467,6 +470,8 @@ class RecitationDownloadStore {
 
   async clearChapter(reciter: Reciter, surah: Surah) {
     this.forget(reciter.id, surah.id)
+    // A verse still arriving would be stored after its chapter was deleted.
+    await this.stopped()
     const keep = await this.openKeep()
     if (!keep) return
     const ownedBefore = new Set(this.owned)
@@ -491,6 +496,7 @@ class RecitationDownloadStore {
       const [, s] = key.split('-').map(Number)
       this.forget(reciter.id, s!)
     }
+    await this.stopped()
     for (const key of [...this.owned]) if (key.startsWith(`${reciter.id}-`)) this.owned.delete(key)
     writeOwned(this.owned)
     const keep = await this.openKeep()
@@ -510,7 +516,8 @@ class RecitationDownloadStore {
   /** Delete all: every download and everything playback warmed. */
   async clearAll() {
     this.queue.length = 0
-    if (this.progress.active) this.cancelActive = true
+    this.active?.abort()
+    await this.stopped()
     this.owned.clear()
     writeOwned(this.owned)
     if (typeof caches !== 'undefined') {
@@ -520,12 +527,17 @@ class RecitationDownloadStore {
     this.publish({ paused: new Map(), revision: this.progress.revision + 1 })
   }
 
+  /** Waits for a cancelled chapter to let go; one still wanted is left to run. */
+  private async stopped() {
+    if (this.active?.signal.aborted) await this.settled
+  }
+
   /** Drop [surahId] from the queue, the paused set and the active slot. */
   private forget(reciterId: number, surahId: number) {
     const key = chapterKey(reciterId, surahId)
     const at = this.queue.findIndex((r) => chapterKey(r.reciter.id, r.surah.id) === key)
     if (at >= 0) this.queue.splice(at, 1)
-    if (this.progress.active === key) this.cancelActive = true
+    if (this.progress.active === key) this.active?.abort()
     const paused = new Map(this.progress.paused)
     paused.delete(key)
     this.publish({ paused })
@@ -545,7 +557,8 @@ class RecitationDownloadStore {
     for (const request of requests) {
       const key = chapterKey(request.reciter.id, request.surah.id)
       paused.delete(key)
-      if (this.progress.active === key) continue
+      // A chapter paused a moment ago is still letting go: queue it again.
+      if (this.progress.active === key && !this.active?.signal.aborted) continue
       if (this.queue.some((r) => chapterKey(r.reciter.id, r.surah.id) === key)) continue
       this.queue.push(request)
     }
@@ -561,8 +574,11 @@ class RecitationDownloadStore {
     try {
       while (this.queue.length > 0) {
         const request = this.queue.shift()!
-        this.cancelActive = false
-        if (await this.fetchChapter(request)) continue
+        this.active = new AbortController()
+        this.publish({ active: chapterKey(request.reciter.id, request.surah.id), ayah: 0, ayahCount: request.surah.ayahCount })
+        const fetching = this.fetchChapter(request, this.active.signal)
+        this.settled = fetching
+        if (await fetching) continue
         // The network went: park everything behind it too, for one Resume.
         const paused = new Map(this.progress.paused)
         for (const waiting of this.queue.splice(0)) {
@@ -572,12 +588,13 @@ class RecitationDownloadStore {
       }
     } finally {
       this.running = false
+      this.active = null
       this.publish({ active: null, ayah: 0, ayahCount: 0 })
     }
   }
 
   /** False when the chapter could not be fetched (offline / refused). */
-  private async fetchChapter({ reciter, surah }: DownloadRequest): Promise<boolean> {
+  private async fetchChapter({ reciter, surah }: DownloadRequest, signal: AbortSignal): Promise<boolean> {
     const key = chapterKey(reciter.id, surah.id)
     const keep = await this.openKeep()
     if (!keep) {
@@ -588,6 +605,7 @@ class RecitationDownloadStore {
     const index = await this.keptIndex()
     const urls = chapterAudioUrls(reciter, surah)
     const ayahUrls = new Set(urls.filter((url) => parseEveryayahUrl(url)?.surah === surah.id))
+    if (signal.aborted) return true
     let held = [...ayahUrls].filter((url) => index.has(url)).length
     this.owned.add(key)
     writeOwned(this.owned)
@@ -597,17 +615,18 @@ class RecitationDownloadStore {
     let cursor = 0
     let failed = false
     const worker = async () => {
-      while (!this.cancelActive && !failed) {
+      while (!signal.aborted && !failed) {
         const url = pending[cursor++]
         if (!url) return
         try {
           let response = (await listen?.match(url)) ?? null
-          if (!response) {
-            const fetched = await fetch(url, { mode: 'cors', credentials: 'omit' })
-            if (!fetched.ok) throw new Error(`HTTP ${fetched.status}`)
+          if (!response || !isAudioResponse(response)) {
+            const fetched = await fetch(url, { mode: 'cors', credentials: 'omit', signal })
+            if (!isAudioResponse(fetched)) throw new Error(`HTTP ${fetched.status}, not audio`)
             response = fetched
           }
           const blob = await response.blob()
+          if (signal.aborted) return
           await keep.put(
             url,
             new Response(blob, {
@@ -628,14 +647,14 @@ class RecitationDownloadStore {
       }
     }
     await Promise.all(Array.from({ length: FETCH_CONCURRENCY }, worker))
-    if (failed && !this.cancelActive) {
+    if (failed && !signal.aborted) {
       // Offline or refused: park the chapter as paused so Resume picks it up.
       const paused = new Map(this.progress.paused)
       paused.set(key, { ayah: held, ayahCount: surah.ayahCount })
       this.publish({ paused, error: "Couldn't reach the recitation server. Resume when you're back online." })
     }
     this.touched()
-    return !failed || this.cancelActive
+    return !failed || signal.aborted
   }
 }
 

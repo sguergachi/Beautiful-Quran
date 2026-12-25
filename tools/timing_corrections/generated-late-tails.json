@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "generator": "tools/find_late_tails.py",
+  "edits": [
+    {
+      "reciterId": 3,
+      "reciterSlug": "Abdul_Basit_Murattal_64kbps",
+      "surahId": 34,
+      "ayah": 18,
+      "op": "retime_late_tail",
+      "phase": "after_repairs",
+      "sourceTail": [[17, 18130, 18818]],
+      "starts": [16970],
+      "requiresAudioVerdict": true,
+      "generator": "tools/find_late_tails.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/late-tail-review.json"]
+    },
+    {
+      "reciterId": 3,
+      "reciterSlug": "Abdul_Basit_Murattal_64kbps",
+      "surahId": 36,
+      "ayah": 60,
+      "op": "retime_late_tail",
+      "phase": "after_repairs",
+      "sourceTail": [[13, 13640, 14132]],
+      "starts": [12870],
+      "requiresAudioVerdict": true,
+      "generator": "tools/find_late_tails.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/late-tail-review.json"]
+    },
+    {
+      "reciterId": 7,
+      "reciterSlug": "Hani_Rifai_192kbps",
+      "surahId": 31,
+      "ayah": 27,
+      "op": "retime_late_tail",
+      "phase": "after_repairs",
+      "sourceTail": [[5, 3240, 4010], [6, 4010, 5160], [7, 5160, 6800], [8, 6800, 7720], [9, 7720, 8970], [10, 8970, 9580], [11, 9580, 10610], [12, 10610, 11560], [13, 11560, 12460], [14, 12460, 13460], [15, 13460, 14380], [16, 14380, 15480], [17, 15480, 17360], [18, 17360, 18800], [19, 18800, 19700], [20, 19700, 20770], [21, 20770, 21368]],
+      "starts": [2860, 3470, 4420, 5840, 6800, 7960, 8530, 9490, 10300, 11640, 12090, 13010, 14160, 16080, 17410, 18340, 19400],
+      "requiresAudioVerdict": true,
+      "generator": "tools/find_late_tails.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/late-tail-review.json"]
+    },
+    {
+      "reciterId": 7,
+      "reciterSlug": "Hani_Rifai_192kbps",
+      "surahId": 109,
+      "ayah": 6,
+      "op": "retime_late_tail",
+      "phase": "after_repairs",
+      "sourceTail": [[4, 3780, 4135]],
+      "starts": [2390],
+      "requiresAudioVerdict": true,
+      "generator": "tools/find_late_tails.py",
+      "evidence": ["Arabic XLSR", "MMS/uroman", "exact recording decoded bounds; no manual listening"],
+      "refs": ["tools/timing_evidence/late-tail-review.json"]
+    }
+  ]
+}

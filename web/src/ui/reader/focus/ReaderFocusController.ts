@@ -40,6 +40,16 @@ interface BlockGeom {
   el: HTMLElement
 }
 
+/** Exactly where the page stands: the verse under its top edge (0 while that is
+ * still the chapter's title) and how far past its top. Not a scrollTop, which
+ * verses mounted or measured above it later would falsify. */
+export interface PagePlace {
+  ayah: number
+  offset: number
+}
+
+export const PAGE_TOP: PagePlace = { ayah: 0, offset: 0 }
+
 export class ReaderFocusController {
   private scrollEl: HTMLElement | null = null
   private topGuardPx = 0
@@ -48,6 +58,8 @@ export class ReaderFocusController {
   private focusEpoch = 0
   /** True while a Motion home-scroll is writing scrollTop. */
   private animating = false
+  /** True while [glide] is the one moving the page. */
+  private gliding = false
   private activeControls: AnimationPlaybackControls | null = null
   /** Current target forced out of content-visibility estimation for real layout. */
   private measuredTarget: HTMLElement | null = null
@@ -105,15 +117,61 @@ export class ReaderFocusController {
     const animateScroll = options.animate !== false
     const preRoll = options.preRoll === true
     const epoch = ++this.focusEpoch
+    this.gliding = false
     this.focusChain = this.focusChain
       .catch(() => undefined)
       .then(() => this.focusLocked(ayahNumber, animateScroll, preRoll, epoch))
     return this.focusChain
   }
 
+  /** Where the page stands, or null at the top. */
+  pagePlace(): PagePlace | null {
+    const el = this.scrollEl
+    if (!el || el.scrollTop <= 0) return null
+    const top = el.getBoundingClientRect().top
+    const block = [...el.querySelectorAll<HTMLElement>('.ayah-block')].reverse()
+      .find((verse) => verse.getBoundingClientRect().top <= top)
+    return block
+      ? { ayah: this.blockFocusAyah(block), offset: top - block.getBoundingClientRect().top }
+      : { ayah: 0, offset: el.scrollTop }
+  }
+
+  /**
+   * Glide to exactly [place] once its verse is mounted, the distance left
+   * re-read every frame. A far trip starts from a doorstep, as [focus]'s far
+   * jumps do: its middle cannot be read, and may not be mounted.
+   */
+  async glide(place: PagePlace): Promise<void> {
+    this.cancel()
+    const epoch = this.focusEpoch
+    const verse = await this.waitForAyahEl(Math.max(1, place.ayah), epoch)
+    const el = this.scrollEl
+    if (!el || !verse || epoch !== this.focusEpoch) return
+    const left = () => place.ayah > 0
+      ? verse.getBoundingClientRect().top - el.getBoundingClientRect().top + place.offset
+      : place.offset - el.scrollTop
+    const doorstep = FocusEngine.GLIDE_DOORSTEP_VIEWPORTS * el.clientHeight
+    if (Math.abs(left()) > doorstep) el.scrollTop += left() - Math.sign(left()) * doorstep
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.scrollTop += left()
+      return
+    }
+    this.gliding = true
+    await this.animateRemaining(left, FocusEngine.glideDurationMs(Math.abs(left()) / el.clientHeight), epoch)
+    if (epoch === this.focusEpoch) this.gliding = false
+  }
+
+  /** A finger put down on the page stops a [glide] where it is. */
+  stopGlide() {
+    if (!this.gliding) return
+    this.cancel()
+    this.scrollEl?.dispatchEvent(new Event('scroll'))
+  }
+
   /** Cancel any in-flight programmatic scroll (user grabbed the page). */
   cancel() {
     this.focusEpoch++
+    this.gliding = false
     this.activeControls?.stop()
     this.activeControls = null
     this.animating = false

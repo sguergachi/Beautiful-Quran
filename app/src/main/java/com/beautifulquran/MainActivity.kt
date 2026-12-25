@@ -471,8 +471,6 @@ private const val REHEARSAL_AYAHS = 3
 private const val REHEARSAL_QUIET_MS = 1_500L
 private const val REHEARSAL_POLL_MS = 250L
 private const val STACK_PAGE_DURATION_MS = 460
-private const val STACK_PAGE_TURN_THRESHOLD = 0.15f
-private const val STACK_PAGE_FLING_THRESHOLD = 0.30f
 private const val STACK_PAGE_PULL_RESISTANCE_DP = 14
 private const val STACK_OFFSCREEN_OVERSCAN_DP = 36f
 private val StackMotionEasing = CubicBezierEasing(0.24f, 0.02f, 0.12f, 1f)
@@ -1192,6 +1190,13 @@ private fun PaperStackApp(
                 // Settings sits at layer 2 (Cover → Reader → Settings).
                 // Detail sheets (Customize, Downloads) sit one layer beyond.
                 maxLayer = { maxStackLayer() },
+                pull = { startLayer ->
+                    if (selectedSurahId != 0 && startLayer == AYAH_LAYER) {
+                        StackPull.Reader
+                    } else {
+                        StackPull.Light
+                    }
+                },
                 // The pointerInput coroutine is intentionally keyed only by
                 // navigation identity. Read a stable state holder here so the
                 // long-lived detector sees overlays that open after it starts.
@@ -2103,6 +2108,7 @@ private fun Modifier.paperStackDrag(
     position: () -> Float,
     minLayer: () -> Int,
     maxLayer: () -> Int,
+    pull: (startLayer: Int) -> StackPull,
     gesturesBlocked: () -> Boolean,
     onDragStart: () -> Unit,
     onDrag: (deltaPages: Float) -> Unit,
@@ -2129,7 +2135,6 @@ private fun Modifier.paperStackDrag(
         var horizontalDrag = false
         var axisDecided = false
         var startLayer = position().roundToInt()
-        var startPosition = position()
         var totalDx = 0f
         var totalDy = 0f
         var dragInterrupted = false
@@ -2162,8 +2167,7 @@ private fun Modifier.paperStackDrag(
                         axisDecided = true
                         if (abs(totalDx) > abs(totalDy) * 1.1f) {
                             horizontalDrag = true
-                            startPosition = position()
-                            startLayer = startPosition.roundToInt()
+                            startLayer = position().roundToInt()
                             onDragStart()
                         }
                     }
@@ -2173,15 +2177,15 @@ private fun Modifier.paperStackDrag(
                     val mostlyHorizontal = abs(totalDx) > abs(totalDy) * 1.35f
                     if (abs(totalDx) > pullResistance && mostlyHorizontal) {
                         horizontalDrag = true
-                        startPosition = position()
-                        startLayer = startPosition.roundToInt()
+                        startLayer = position().roundToInt()
                         onDragStart()
                     }
                 }
             }
 
             if (horizontalDrag) {
-                onDrag(-resistedSwipeDistance(totalDx, pullResistance) / width)
+                val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
+                onDrag(pull(startLayer).sheetTravel(pulledPages))
                 change.consume()
             }
 
@@ -2193,26 +2197,15 @@ private fun Modifier.paperStackDrag(
                 onSettle(startLayer)
                 return@awaitEachGesture
             }
-            val dragPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-            val draggedPosition = startPosition + dragPages
+            val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
+            val sheetPull = pull(startLayer)
             val velocityPages = -velocityTracker.calculateVelocity().x / width
-            val turnDirection = when {
-                dragPages > STACK_PAGE_TURN_THRESHOLD ||
-                    velocityPages > STACK_PAGE_FLING_THRESHOLD -> 1
-                dragPages < -STACK_PAGE_TURN_THRESHOLD ||
-                    velocityPages < -STACK_PAGE_FLING_THRESHOLD -> -1
-                else -> 0
-            }
+            val turnDirection = sheetPull.turnDirection(pulledPages, velocityPages)
             // Clamp the fling to one layer per gesture so a hard swipe settles on the
             // adjacent page rather than overshooting past it.
             val lower = (startLayer - 1).coerceAtLeast(minLayer())
             val upper = (startLayer + 1).coerceAtMost(maxLayer())
-            val target = if (turnDirection == 0) {
-                draggedPosition.roundToInt()
-            } else {
-                startLayer + turnDirection
-            }.coerceIn(lower, upper)
-            onSettle(target)
+            onSettle((startLayer + turnDirection).coerceIn(lower, upper))
         }
     }
 }

@@ -21,19 +21,6 @@ export function rowPlacement(
   return 'partial'
 }
 
-/** Android `HomeScreen` row tap: a typed `surah:ayah` wins, then the
- * last-heard ayah when this is the place row, else the chapter opening. */
-export function chapterOpenAyah(opts: {
-  surahId: number
-  ayahTarget: number | null
-  lastSurah: number
-  lastAyah: number
-}): number | null {
-  if (opts.ayahTarget != null) return opts.ayahTarget
-  if (opts.surahId === opts.lastSurah && opts.lastAyah > 0) return opts.lastAyah
-  return null
-}
-
 /** Android `shouldDismissSearchOnScroll`: a deliberate list scroll past this
  * far under the focused field puts the keyboard away (results stay). */
 export const DISMISS_SCROLL_THRESHOLD_PX = 24

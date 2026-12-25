@@ -371,7 +371,14 @@ word nothing of its own is the word itself, not an echo. A paced word stops
 the gate at its spoken end, since its letter curve already rests through the
 timed gap. A verse whose audio is not analysed yet also keeps the
 timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
-Android only: the web reader has no audio pause detection.
+
+**On web** a browser cannot run the native engine, so the loudness comes from
+the PCM the tarjīʿ worker has already decoded (`voicePauses.ts`, 13 ms hops,
+the same rules; `silence-parity.txt` holds both to the same answers). The gate
+is `WashClock`. Each word captures its pauses when it starts, so nothing needs
+pinning, and English words keep the timed clock. On 220 verses of five reciters
+it found 461 of the 472 pauses the native engine found, with median edges
+within 7 ms.
 
 ### Join by voice — a written join is drawn only if it is heard
 
@@ -398,6 +405,7 @@ Shuraym and Hani (`native/quiet` levels, the app's pause rules):
 Until the verse's audio is analysed, the written join stands. Ink Lab →
 Tajweed → **Join by voice** (default on) compares. Joins across verse
 boundaries are still never drawn.
+Web follows the same rule (`WaslByVoice.ts`), for Arabic ink only.
 
 ## Integration — what changed where (Android, implemented)
 

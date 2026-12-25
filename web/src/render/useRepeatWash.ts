@@ -11,6 +11,7 @@ import { tarjiSignal } from '../playback/tarjiSignal'
 import { highlightTimeline, mediaWashProgress } from '../playback/highlightTimeline'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import { applyMask, cachedWashMask, runRepeatFadeOut } from './inkWash'
+import { INK_RELEASE } from '../ui/motion/easing'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
 /** Android rememberRepeatWash: measured dwell, concurrent residuals, history
@@ -79,17 +80,26 @@ export function useRepeatWash(
     const duration = english
       ? englishRevealDurationMs(ordinaryDuration, motion?.timing?.spokenMs, tarjiSignal.speed)
       : ordinaryDuration
+    const timing = motion?.timing
+    const startMs = timing?.startMs ?? null
     const curve =
       !english && motion?.timing
         ? pacing(
             word.arabic,
             motion.timing,
             motion.isAyahFinal,
-            motion.previousArabic,
+            startMs != null && motion.previousArabic && highlightTimeline.stopped(motion.previousArabic, startMs)
+              ? undefined : motion.previousArabic,
           )
         : null
     const feather = curve ? t.pacedFeather : t.washFeather
-    const mediaWindow = motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, duration) : null
+    const mediaWindow = timing && startMs != null ? highlightTimeline.window(startMs, duration, {
+      quiet: english ? [] : highlightTimeline.quiet,
+      voicedEndMs: startMs + (curve ? timing.spokenMs ?? timing.durationMs : timing.durationMs),
+    }) : null
+    const ease = english
+      ? INK_RELEASE
+      : ([t.sweepEaseX1, t.sweepEaseY1, t.sweepEaseX2, t.sweepEaseY2] as const)
     const source = tarjiSignal.sourceKey
     let elapsed = 0,
       last = performance.now(),
@@ -116,13 +126,7 @@ export function useRepeatWash(
       const clock = mediaWindow ? mediaWashProgress(mediaWindow, highlightTimeline.frame(now)) : Math.min(1, elapsed / duration)
       const p = curve
         ? curve.at(clock)
-        : cubicBezierEase(
-            clock,
-            t.sweepEaseX1,
-            t.sweepEaseY1,
-            t.sweepEaseX2,
-            t.sweepEaseY2,
-          )
+        : cubicBezierEase(clock, ...ease)
       progress.current = p
       applyMask(el, cachedWashMask(p, 0, !english, feather))
       if (clock >= 1) {
