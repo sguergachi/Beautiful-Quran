@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -610,13 +609,11 @@ internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
     }
 }
 
-/** Opens a sub-page on this same sheet — label, quiet summary, chevron; an
- * [icon] leads it where its neighbours carry one. */
+/** Opens a sub-page on this same sheet — label, quiet summary, chevron. */
 @Composable
 internal fun NavigateRow(
     label: String,
     note: String? = null,
-    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -626,14 +623,6 @@ internal fun NavigateRow(
             .quietClickable(onClick = onClick)
             .padding(vertical = 8.dp),
     ) {
-        if (icon != null) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = QuranTheme.ink.quiet,
-                modifier = Modifier.padding(end = 16.dp).size(22.dp),
-            )
-        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,

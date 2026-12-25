@@ -242,9 +242,9 @@ internal fun StyleKitScreen(
                             Caption("Shared by Arabic and English Mushaf.")
                         }
                         StyleKitTab.TOOLS -> {
-                            NavigateRow("Component kit", "Nuqta, ink check and brush circle", onClick = onOpenComponents)
+                            NavigateRow("Component kit", "Nuqta, ink check and brush circle", onOpenComponents)
                             Spacer(Modifier.height(28.dp))
-                            NavigateRow("Ornaments Lab", "Explore and save ornament seeds", onClick = onOpenOrnaments)
+                            NavigateRow("Ornaments Lab", "Explore and save ornament seeds", onOpenOrnaments)
                             if (Build.VERSION.SDK_INT >= 33) {
                                 Spacer(Modifier.height(28.dp))
                                 NavigateRow("Paper ink study", "Compare two ways of filling the letters") {

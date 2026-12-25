@@ -2106,10 +2106,10 @@ which open to that half, and never less than 120 dp in a short split-screen
 window. While the panel is down its button is **Close**.
 
 First what can be done here (**Pin / Unpin chapter**, the same pins as
-Chapters), then a hairline, then **Customize** and **Playback** with their
-current values, and last **All settings**, which opens the Settings leaf. Every
+Chapters), then a hairline, then **Customize** and **Playback**, and last **All settings**, which opens the Settings leaf. Every
 row is led by its icon, Customize's an "Aa" cut from Junicode
-(`tools/build_aa_glyph.py`), so the labels share one edge. The reciter is not
+(`tools/build_aa_glyph.py`), so the labels share one edge; a row is one
+line, with nothing written under it. The reciter is not
 repeated: its name is already a button on this screen. Customize and Playback
 open inside the panel: the ink crosses sideways, deeper or back, while the paper
 eases to the new page's height: half the window, or for Playback as much more as

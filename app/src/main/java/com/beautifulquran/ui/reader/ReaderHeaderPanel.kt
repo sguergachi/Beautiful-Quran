@@ -57,7 +57,6 @@ import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.togglePinned
 import com.beautifulquran.ui.settings.MUSHAF_VIEW_MODES
-import com.beautifulquran.ui.settings.NavigateRow
 import com.beautifulquran.ui.settings.PlaybackOptions
 import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.TextSizeControl
@@ -66,11 +65,10 @@ import com.beautifulquran.ui.settings.ToggleRow
 import com.beautifulquran.ui.settings.VIEW_MODES
 import com.beautifulquran.ui.settings.applyReadingLayout
 import com.beautifulquran.ui.settings.applyReadingMode
-import com.beautifulquran.ui.settings.customizeSummary
 import com.beautifulquran.ui.settings.label
-import com.beautifulquran.ui.settings.playbackSummary
 import com.beautifulquran.ui.settings.showsScrollChrome
 import com.beautifulquran.ui.settings.showsWordGlossChrome
+import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.LocalThemeMode
 import com.beautifulquran.ui.theme.PaperPhysics
@@ -425,19 +423,9 @@ private fun MoreOptions(
             color = QuranTheme.ink.hairline,
         )
     }
-    NavigateRow(
-        label = "Customize",
-        note = customizeSummary(settings),
-        icon = AaGlyph,
-        onClick = { onEnter(HeaderPanel.CUSTOMIZE) },
-    )
-    NavigateRow(
-        label = "Playback",
-        note = playbackSummary(settings.autoplayNextChapter, settings.verseGapSeconds),
-        icon = Icons.Outlined.PlayCircle,
-        onClick = { onEnter(HeaderPanel.PLAYBACK) },
-    )
-    NavigateRow(label = "All settings", icon = Icons.Outlined.Settings, onClick = onAllSettings)
+    PanelRow("Customize", AaGlyph, opens = true) { onEnter(HeaderPanel.CUSTOMIZE) }
+    PanelRow("Playback", Icons.Outlined.PlayCircle, opens = true) { onEnter(HeaderPanel.PLAYBACK) }
+    PanelRow("All settings", Icons.Outlined.Settings, opens = true, onClick = onAllSettings)
 }
 
 @Composable
@@ -580,7 +568,9 @@ private fun PanelSection(text: String, top: Dp = 18.dp) {
 private fun PanelRow(
     label: String,
     icon: ImageVector? = null,
-    tint: Color = Color.Unspecified,
+    tint: Color = QuranTheme.ink.quiet,
+    /** Leads to another page, and says so with a chevron. */
+    opens: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -598,6 +588,8 @@ private fun PanelRow(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
+        if (opens) DisclosureChevron(expanded = false)
     }
 }
