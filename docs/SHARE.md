@@ -39,9 +39,9 @@ its layout; it grows ordinals in the margin.
   ink, tight brush circle. Saved ribbons and verse notes stay on the page,
   read-only; unsaved tips and the green place cloth are hidden. Tap
   again to drop it; the rest renumber.
-- **Order is tap order.** Tapping 2:255, then 112:1, then 2:1 gathers exactly
-  that sequence. No ranges, no sorting, no "from / to" pickers. Cap:
-  `SHARE_SELECTION_MAX` (20).
+- **Order is the Quran's.** Tapping 2:255, then 112:1, then 2:1 gathers
+  2:1, 2:255, 112:1, numbered and shared that way. No ranges, no "from / to"
+  pickers. Cap: `SHARE_SELECTION_MAX` (20).
 - **Selection outlives the page.** `List<AyahRef>` is held in
   `ShareViewModel` (activity scope), so turning to another chapter — or a
   mushaf leaf — keeps the list intact. Leaving the reader *sheet* (swipe

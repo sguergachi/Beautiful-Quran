@@ -14,7 +14,10 @@ export function sameAyah(a: AyahRef, b: AyahRef): boolean {
   return a.surahId === b.surahId && a.ayah === b.ayah
 }
 
-/** Toggle in tap order. A second tap drops the verse; the rest renumber. */
+/**
+ * A second tap drops the verse; the rest renumber. The selection stays in the
+ * Quran's order, whatever order it was tapped in.
+ */
 export function toggleGatheredAyah(
   selection: readonly AyahRef[],
   ref: AyahRef,
@@ -23,7 +26,7 @@ export function toggleGatheredAyah(
   const index = selection.findIndex((item) => sameAyah(item, ref))
   if (index >= 0) return selection.filter((_, i) => i !== index)
   if (selection.length >= max) return selection.slice()
-  return selection.concat(ref)
+  return selection.concat(ref).sort((a, b) => a.surahId - b.surahId || a.ayah - b.ayah)
 }
 
 /** 1-based ordinals keyed by `surah:ayah`. */

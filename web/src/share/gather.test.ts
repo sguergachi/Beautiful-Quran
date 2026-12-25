@@ -11,10 +11,10 @@ import {
 const ref = (surahId: number, ayah: number) => ({ surahId, ayah })
 
 describe('gather selection', () => {
-  it('adds in tap order and drops on a second tap', () => {
-    const once = toggleGatheredAyah([], ref(2, 255))
-    const twice = toggleGatheredAyah(once, ref(112, 1))
-    expect(twice).toEqual([ref(2, 255), ref(112, 1)])
+  it("keeps the Quran's order and drops on a second tap", () => {
+    const once = toggleGatheredAyah([], ref(112, 1))
+    const twice = toggleGatheredAyah(once, ref(2, 255))
+    expect(toggleGatheredAyah(twice, ref(2, 1))).toEqual([ref(2, 1), ref(2, 255), ref(112, 1)])
     expect(toggleGatheredAyah(twice, ref(2, 255))).toEqual([ref(112, 1)])
   })
 
