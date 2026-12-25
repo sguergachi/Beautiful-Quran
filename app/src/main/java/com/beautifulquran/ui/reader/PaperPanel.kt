@@ -80,6 +80,9 @@ private val PanelCloseFling = 1100.dp
 /** Paper drawn past the panel's hidden edge, behind its bar, to cover a pull let go at speed. */
 private val PanelUnderlap = 32.dp
 
+/** Text rules of a panel raised from below, where the transport's own marks stand. */
+private val PanelMargin = 28.dp
+
 /** Paper-coloured fade at the list's top and bottom edges. */
 private val PanelEdgeFade = 18.dp
 
@@ -164,6 +167,8 @@ internal fun <T> PaperPanel(
 ) {
     val header = from == PaperPanelFrom.HEADER
     val direction = if (header) -1f else 1f
+    // One rule from the bar down: under the header, the verse column's own.
+    val margin = if (header) ScrollGrid.MARGIN else PanelMargin
     val paper = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
     val view = LocalView.current
@@ -268,9 +273,10 @@ internal fun <T> PaperPanel(
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
                             .padding(
-                                start = 28.dp,
-                                end = 28.dp,
-                                top = if (header) 12.dp else 0.dp,
+                                start = margin,
+                                end = margin,
+                                // Clear of the page dissolving above it.
+                                top = if (header) 12.dp else 8.dp,
                                 bottom = 2.dp,
                             ),
                     ) {
@@ -295,7 +301,7 @@ internal fun <T> PaperPanel(
                             .verticalScroll(scroll, enabled = scroll.maxValue > 0)
                             // At rest the first and last rows' ink sits clear of the
                             // edge fades; only rows scrolling past them dissolve.
-                            .padding(horizontal = 28.dp, vertical = PanelEdgeFade - 8.dp),
+                            .padding(horizontal = margin, vertical = PanelEdgeFade - 8.dp),
                     ) {
                         content(current)
                     }

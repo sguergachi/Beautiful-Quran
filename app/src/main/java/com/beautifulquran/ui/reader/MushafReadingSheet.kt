@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -315,13 +316,16 @@ internal fun MushafReadingSheet(
                         image = Icons.AutoMirrored.Rounded.ArrowBack,
                         label = "Chapters",
                         tint = quiet,
-                        modifier = Modifier.align(Alignment.CenterStart),
+                        // The glyphs' own bearing: ink, not boxes, on the line's ends.
+                        modifier = Modifier.align(Alignment.CenterStart).offset(x = (-3.5).dp),
                     )
                     MoreCloseButton(
                         state = morePanel,
                         enabled = secondaryEnabled,
                         rest = quiet,
                         size = 20.dp,
+                        iconModifier = Modifier.offset(x = 7.dp),
+                        drawIn = 4.dp,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .size(MushafEdgeControl),

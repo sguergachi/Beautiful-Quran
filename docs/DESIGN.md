@@ -2109,7 +2109,17 @@ First what can be done here (**Pin / Unpin chapter**, the same pins as
 Chapters), then a hairline, then **Customize** and **Playback**, and last **All settings**, which opens the Settings leaf. Every
 row is led by its icon, Customize's an "Aa" cut from Junicode
 (`tools/build_aa_glyph.py`), so the labels share one edge; a row is one
-line, with nothing written under it. The reciter is not
+line, with nothing written under it.
+
+**One pair of edges.** The panel keeps the rules of the bar it comes from: in
+Scroll the verse column's 38 dp, so the back arrow, headings, icons, slips,
+hairline, chevrons, the cross and the verses all begin or end on the same two
+lines; in Mushaf the 28 dp ends of the transport's line. It is *ink* that
+stands there, never an icon's box, and only a choice's brushed circle
+overhangs. Every page's heading sits at one height, so it does not move as the
+pages turn.
+
+The reciter is not
 repeated: its name is already a button on this screen. Customize and Playback
 open inside the panel: the ink crosses sideways, deeper or back, while the paper
 eases to the new page's height: half the window, or for Playback as much more as

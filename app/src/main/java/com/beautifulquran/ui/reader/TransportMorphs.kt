@@ -527,15 +527,20 @@ internal fun SpeedGlyph(
     }
 }
 
+/** A lining figure's height in ems, near enough alike in every face set here. */
+private const val FIGURE_HEIGHT = 0.65f
+
 private fun DrawScope.drawFigure(glyph: SpeedInk, color: Color) {
     val there = glyph.there.value.coerceIn(0f, 1f)
     val high = glyph.layout.size.height.toFloat()
+    // Centred by the figure, not its line box, on the marks beside it.
+    val figure = glyph.layout.layoutInput.style.fontSize.toPx() * FIGURE_HEIGHT
     drawText(
         glyph.layout,
         color = color,
         topLeft = Offset(
             center.x + glyph.x.value,
-            center.y - high / 2f + glyph.side * (1f - there) * high * 0.55f,
+            center.y + figure / 2f - glyph.layout.firstBaseline + glyph.side * (1f - there) * high * 0.55f,
         ),
         // Clear before it reaches the figure taking its place.
         alpha = there * there,

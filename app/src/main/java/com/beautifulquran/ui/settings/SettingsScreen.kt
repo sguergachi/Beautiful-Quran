@@ -1132,7 +1132,7 @@ internal fun parseBrushParamsFromText(text: String, base: BrushCircleParams): Br
 /** Text size as ink, not a Material slider: an "A" at each size flanks a thin
  * paper track with a green dot; tap or drag the track to choose, or tap the
  * small/large "A" to nudge one stop. The letters show the effect the setting
- * has. */
+ * has. Both letters stand on the text rules. */
 @Composable
 internal fun TextSizeControl(scale: Float, onScale: (Float) -> Unit) {
     var widthPx by remember { mutableStateOf(1) }
@@ -1156,7 +1156,7 @@ internal fun TextSizeControl(scale: Float, onScale: (Float) -> Unit) {
             color = glyphInk,
             modifier = Modifier
                 .quietClickable(role = Role.Button) { onScale(nudgeFontScale(scale, -1)) }
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(end = 12.dp, top = 10.dp, bottom = 10.dp),
         )
         Box(
             modifier = Modifier
@@ -1191,7 +1191,7 @@ internal fun TextSizeControl(scale: Float, onScale: (Float) -> Unit) {
             color = glyphInk,
             modifier = Modifier
                 .quietClickable(role = Role.Button) { onScale(nudgeFontScale(scale, +1)) }
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
         )
     }
 }

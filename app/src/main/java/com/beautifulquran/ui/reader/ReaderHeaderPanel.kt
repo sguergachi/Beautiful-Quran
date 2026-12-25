@@ -39,16 +39,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.ReadingLayout
@@ -199,6 +202,9 @@ internal fun ReaderHeaderButtons(
             enabled = enabled,
             arrows = arrows,
             iconModifier = Modifier.offset(x = 3.dp),
+            // The dots stand on the text rule; the wider marks they draw out
+            // into end on it too, rather than reaching past it.
+            drawIn = 6.dp,
         )
     }
 }
@@ -239,6 +245,8 @@ internal fun MoreCloseButton(
     arrows: SearchArrows? = null,
     rest: Color = QuranTheme.ink.quiet,
     size: Dp = HeaderGlyphSize,
+    /** How far the mark moves inward as it widens from the dots. */
+    drawIn: Dp = 0.dp,
 ) {
     val open = state.isOpen
     val cross = markProgress(open)
@@ -259,7 +267,9 @@ internal fun MoreCloseButton(
             cross = { cross.value },
             down = { down.value },
             size = size,
-            modifier = iconModifier,
+            modifier = iconModifier.graphicsLayer {
+                translationX = -drawIn.toPx() * maxOf(cross.value, down.value)
+            },
         )
     }
 }
@@ -362,35 +372,49 @@ private fun PanelHeading(page: HeaderPanel, onBack: () -> Unit) {
         HeaderPanel.CUSTOMIZE -> "Customize"
         HeaderPanel.PLAYBACK -> "Playback"
     }
+    // One height for every page, so the name never moves up or down as the
+    // pages turn. The way back takes its finger room without taking paper.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = if (inside) 40.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = if (inside) {
+            Modifier
+                .touchBeyond(HeadingTouchRoom)
+                .semantics { contentDescription = "Back from $title" }
+                .quietClickable(role = Role.Button, onClick = onBack)
+                .padding(end = 16.dp, top = HeadingTouchRoom, bottom = HeadingTouchRoom)
+                .heightIn(min = HeadingHeight)
+                // The chevron's ink, not its box, stands on the text rule.
+                .offset(x = -ChevronBearing)
+        } else {
+            Modifier.heightIn(min = HeadingHeight)
+        },
     ) {
         if (inside) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .semantics { contentDescription = "Back from $title" }
-                    .quietClickable(role = Role.Button, onClick = onBack)
-                    .heightIn(min = 40.dp)
-                    .padding(end = 16.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    // The chevron's ink, not its box, stands on the text rule.
-                    modifier = Modifier.size(20.dp).offset(x = (-5).dp),
-                )
-                Box(Modifier.offset(x = (-5).dp)) { SectionLabel(title) }
-            }
-        } else {
-            SectionLabel(title)
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         }
+        SectionLabel(title)
     }
+}
+
+private val HeadingHeight = 20.dp
+
+/** Above and below the heading: 40 dp for the finger. */
+private val HeadingTouchRoom = 10.dp
+
+/** Paper between a 20 dp chevron's point or tail and the edge of its box. */
+private val ChevronBearing = 7.dp
+
+/** Reaches [room] above and below the paper it is given, for the finger only. */
+private fun Modifier.touchBeyond(room: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val reach = room.roundToPx()
+    layout(placeable.width, placeable.height - reach * 2) { placeable.place(0, -reach) }
 }
 
 /**
@@ -444,7 +468,7 @@ private fun CustomizeOptions(
             onScale = { value -> onUpdate { it.copy(fontScale = value) } },
         )
     }
-    PanelSection("Theme", top = 8.dp)
+    PanelSection("Theme", top = if (scroll) 8.dp else 0.dp)
     ThemeSlips(
         // What the screen wears, so the halo crosses in the same dissolve.
         selected = LocalThemeMode.current,
@@ -463,7 +487,7 @@ private fun CustomizeOptions(
         },
         onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
     )
-    PanelSection("Layout")
+    PanelSection("Layout", top = 10.dp)
     InkCircledChoiceRow(
         entries = ReadingLayout.entries,
         selected = settings.readingLayout,
@@ -493,8 +517,8 @@ private fun CustomizeOptions(
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
     }
-    Spacer(Modifier.height(8.dp))
     PanelRow(label = "All options", onClick = onAllOptions)
 }
 
@@ -503,7 +527,7 @@ private fun CustomizeOptions(
 private fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val view = LocalView.current
     val gold = QuranTheme.accents.gold
-    Row(Modifier.fillMaxWidth().selectableGroup()) {
+    Row(Modifier.fillMaxWidth().edgeToEdge(ThemeMode.entries.size, SlipWidth).selectableGroup()) {
         ThemeMode.entries.forEach { mode ->
             val chosen = mode == selected
             Column(
@@ -521,7 +545,7 @@ private fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(width = 64.dp + SlipHaloRoom * 2, height = 22.dp + SlipHaloRoom * 2)
+                        .size(width = SlipWidth + SlipHaloRoom * 2, height = 22.dp + SlipHaloRoom * 2)
                         .drawBehind { if (chosen) drawSlipHalo(gold) },
                 ) {
                     ThemeColorPreview(mode = mode)
@@ -536,6 +560,21 @@ private fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
         }
     }
 }
+
+/**
+ * Widens a row of [count] equal cells until the marks centred in the first and
+ * last, each [mark] wide, stand on the text rules.
+ */
+private fun Modifier.edgeToEdge(count: Int, mark: Dp) = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val step = (width - mark.roundToPx()) / (count - 1)
+    val beyond = ((step - mark.roundToPx()) / 2).coerceAtLeast(0)
+    val placeable = measurable.measure(Constraints.fixedWidth(width + beyond * 2))
+    layout(width, placeable.height) { placeable.place(-beyond, 0) }
+}
+
+/** [ThemeColorPreview]'s own width. */
+private val SlipWidth = 64.dp
 
 /** Air kept round every slip for the halo, so choosing never moves the row. */
 private val SlipHaloRoom = 5.dp
@@ -558,7 +597,7 @@ private fun DrawScope.drawSlipHalo(gold: Color) {
 }
 
 @Composable
-private fun PanelSection(text: String, top: Dp = 18.dp) {
+private fun PanelSection(text: String, top: Dp) {
     Spacer(Modifier.height(top))
     SectionLabel(text)
     Spacer(Modifier.height(6.dp))
@@ -575,14 +614,20 @@ private fun PanelRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            // Its ink, not its box, stands on the text rule.
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.offset(x = (-2).dp).size(22.dp),
+            )
         }
         Text(
             text = label,
@@ -590,6 +635,6 @@ private fun PanelRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        if (opens) DisclosureChevron(expanded = false)
+        if (opens) DisclosureChevron(expanded = false, modifier = Modifier.offset(x = ChevronBearing))
     }
 }
