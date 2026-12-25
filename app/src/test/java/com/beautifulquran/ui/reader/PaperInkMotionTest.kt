@@ -181,6 +181,28 @@ class PaperInkMotionTest {
         assertEquals(.6f, said.paperInkFrame(style).underWet, 0f)
     }
 
+    @Test fun aRewoundWordIsTakenBackOnceOnItsFirstInkFrameToo() {
+        val said = InkMotion(
+            ink = InkEngine.Word(InkEngine.State.Active, true),
+            lyricInk = mutableStateOf(1f),
+            sweep = LetterSweep(mutableStateOf(1f), mutableStateOf(null), mutableStateOf(null)),
+            repeatWash = RepeatWash(mutableStateOf(0f), mutableStateOf(1f), mutableStateOf(null)),
+            glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
+            glintReplacedByRepeat = false, waslPrefix = null,
+            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            rewindShade = { 0f },
+        )
+        val style = PaperInkStyle(Color.Black, Color.Red)
+        val node = PaperInkNode(placement = 1)
+        // The fade draws before the ink has: it takes the word back, so the ink must not.
+        assertEquals(0f, node.rewindFade(said), 0f)
+        assertEquals(0f, node.inkFrame(said, style).underUnread, 0f)
+        // From the next frame the ink has it, and the fade stands aside.
+        node.drawing = true
+        assertEquals(1f, node.rewindFade(said), 0f)
+        assertEquals(1f, node.inkFrame(said, style).underUnread, 0f)
+    }
+
     @Test fun closingLetterUsesItsPacedPositionOnFirstAndRepeatPasses() {
         val word = ActiveWord(31, 15, durationMs = 4000)
         val pacing = requireNotNull(InkEngine.pacing("ٱلۡمُسۡرِفِينَ", word, isAyahFinal = true))

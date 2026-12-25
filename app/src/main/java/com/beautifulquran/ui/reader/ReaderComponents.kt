@@ -1759,7 +1759,7 @@ private fun BoxScope.InkOverlayText(
  * it fainter than unread.
  */
 private fun Modifier.rewindWash(motion: InkMotion, node: PaperInkNode, rtl: Boolean): Modifier = letterFadeIn(
-    progress = { if (node.drawing && motion.rewoundUnderCoat > 0f) 1f else motion.rewindInk },
+    progress = { node.rewindFade(motion) },
     rtl = rtl,
     restingAlpha = InkEngine.State.Upcoming.inkAlpha(),
     liveFeather = { motion.rewindFeather },

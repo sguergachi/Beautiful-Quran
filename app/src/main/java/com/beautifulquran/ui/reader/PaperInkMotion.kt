@@ -145,8 +145,28 @@ internal class PaperInkNode(
 
     /** True during a frame the paper ink draws this word (read by its overlays). */
     var drawing: Boolean = false
-        private set
+        internal set
     private var latched = false
+
+    /** This frame the fade around the node has taken a rewound word back to unread ([rewindFade]). */
+    private var fadedAround = false
+
+    /**
+     * How much of the word the rewind's fade leaves inked, for a fade drawn
+     * around [paperInkBase]. Under a fresh coat the ink draws the rewound word
+     * unread itself, so the fade stands aside; but the fade draws first, and on
+     * the ink's first frame it cannot know the ink is coming. It covers that
+     * frame alone ([inkFrame]): both together left the word far too pale.
+     */
+    fun rewindFade(motion: InkMotion): Float {
+        val rewound = motion.rewoundUnderCoat > 0f
+        fadedAround = rewound && !drawing
+        return if (rewound && drawing) 1f else motion.rewindInk
+    }
+
+    /** The ink's frame, leaving a rewound word inked where the fade around it already took it back. */
+    internal fun inkFrame(motion: InkMotion, style: PaperInkStyle): PaperInk.Frame =
+        motion.paperInkFrame(style).let { if (fadedAround) it.copy(underUnread = 0f) else it }
 
     fun Modifier.paperInkBase(motion: InkMotion, style: PaperInkStyle?, rtl: Boolean): Modifier =
         paperInkBase({ motion }, style, rtl)
@@ -167,7 +187,7 @@ internal class PaperInkNode(
                 drawContent()
                 return@drawWithContent
             }
-            val frame = motion.paperInkFrame(style)
+            val frame = inkFrame(motion, style)
             val source = layout?.let { PaperInk.Source(it, 0f, 0f, rtl, letterCount, placement) }
             val word = if (latched || source == null) null else PaperInk.word(source)
             if (word == null || source == null) {
