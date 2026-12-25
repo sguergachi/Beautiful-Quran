@@ -220,7 +220,7 @@ fun InkLabPanel(
                         TuningSlider("Rewind lands after ms", t.rewindLandMs.toFloat(), 0f..800f, integer = true) {
                             InkEngine.tuning = t.copy(rewindLandMs = it.roundToInt())
                         }
-                        TuningSlider("Rewind ease in", t.rewindEaseIn, 0.05f..0.7f) {
+                        TuningSlider("Rewind breath peak", t.rewindEaseIn, 0.05f..0.7f) {
                             InkEngine.tuning = t.copy(rewindEaseIn = it)
                         }
                     }

@@ -668,9 +668,8 @@ too fast and abrupt, so it became this single continuous edge.)
   (`HighlightCalibration.wordLeadMs`: per reciter and per output), and the plan
   compared the audio's silence with it directly, so the edge set off that much
   before the voice was heard to stop. The plan now adds the lead back
-  (`Settings.leadMs`): the edge leaves as the voice stops and lands 100 ms
-  before it returns on any output and reciter (sooner only where the fresh coat
-  starts sooner, at a lead over 100). And −12 dB is crossed while a held word is
+  (`Settings.leadMs`): the run begins where the voice is heard to stop on
+  any output and reciter. And −12 dB is crossed while a held word is
   still trailing off: 14 ms before it is gone in 2:17, 118 ms in 2:23, 100 ms or
   more in 115 of his 705 rewinds. The quiet now begins once the level is within
   4 dB of its own middle level (`EnglishPauses.REWIND_SETTLE_DB`). The later start often falls after the timed jump, so until the
@@ -695,17 +694,22 @@ too fast and abrupt, so it became this single continuous edge.)
   It shipped briefly at 300 ms to give a slow rewind more time; once the
   orange became the fresh coat over unread ink, the edge vanishing under it
   read wrong, so it lands with the voice again.
-- **100 ms quicker than the silence** (`Settings.landEarlyMs`, the owner's call,
-  2026-12-25): it still starts as the voice stops, but reaches the target 100 ms
-  before the voice does (a run keeps at least half its silence). The target
-  waits there unread; its orange still starts with the voice (`voiceBackMs`).
-- **One speed, one motion.** Each word takes a share of the run in proportion
-  to its letters, so the edge crosses the line at one visual speed. The run
-  gathers speed slowly over its first `rewindEaseIn` (35%), holds one steady
-  speed (1.33× the run's average), and settles into the target over its last
-  15%. Speed changes along a smoothstep, so the edge creeps off its first
-  letters with no kick. (A full smootherstep peaked at 1.9× and read as fast; a
-  linear-ramp trapezoid with 15% ends, 1.18×, read as abrupt to start.)
+- **A breath in, a word out** (the owner's call, 2026-12-25). The rewind should
+  feel like the reciter inhaling before he speaks. The held word's ink finishes
+  as the voice stops (`Plan.stopMs`); the eye, which follows the ink, rests
+  there up to 100 ms, at most a fifth of the silence (`Settings.restMs`); then
+  the edge draws in over all that is left of the silence and turns where the
+  fresh coat begins, with no wait there. (It landed 100 ms early for an
+  afternoon: a breath held before speaking.) `ease` is the flow of a breath: a
+  quarter sine up to its strongest at `rewindEaseIn` (halfway), a quarter sine
+  down to the turn, never over 1.57× its average (a smootherstep's 1.9× read as
+  fast; the earlier steady middle read as mechanical). Each word takes a share
+  of the run in proportion to its letters.
+- **The breath pushes the word out.** `exhale` compares the breath's speed in
+  letters with the target word's own; the quicker the breath, the harder the
+  word's orange sets off (`HighlightWashWindow.push`, up to twice its pace),
+  settling back onto the voice across the word and never more than 100 ms
+  ahead of it. Only the first re-said word is pushed, and its gloss is not.
 - **The fresh coat.** Once the repeat is under way a rewound word is unread
   (`shade` 0) until its orange coat comes; the renderer reveals it under that
   coat (`InkMotion.rewindInk` = the greater of the old coat left and the orange
@@ -741,15 +745,15 @@ too fast and abrupt, so it became this single continuous edge.)
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
-- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind ease
-  in (0.35).
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind breath
+  peak (0.5).
 - **Travelling or settled.** While the edge travels (`RepeatRewind.running`) it
   lies over all a word shows, its orange and glimmer included
   (`InkMotion.rewindOverInk`); only once it has landed does a word being re-said
   switch to unread-under-its-coat. Passing the shader a partial `underUnread`
   instead dimmed the target evenly, with no edge, whenever the silence outlasted
   the timed jump. The target's orange waits for the landing
-  (`RepeatRewindInk.openingHold`): the silence gate reads only deep pauses, so
+  (`RepeatRewindInk.opening`): the silence gate reads only deep pauses, so
   in a shallow breath the two edges crossed the word together.
 - **Repeats of repeats.** A phrase said three times ends one plan on the
   occurrence that holds the next rewind; `planAt` hands it over as the next edge

@@ -142,8 +142,8 @@ object InkEngine {
          * landing later puts the edge under the orange's fresh coat.
          */
         val rewindLandMs: Int = 0,
-        /** Share of the rewind spent gathering speed from rest. */
-        val rewindEaseIn: Float = 0.35f,
+        /** Where in the rewind its breath draws hardest ([com.beautifulquran.domain.RepeatRewind.ease]). */
+        val rewindEaseIn: Float = 0.5f,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         val glintFadeMs: Int = 1_000,
