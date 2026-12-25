@@ -325,7 +325,6 @@ internal fun MushafReadingSheet(
                         rest = quiet,
                         size = 20.dp,
                         iconModifier = Modifier.offset(x = 7.dp),
-                        drawIn = 4.dp,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .size(MushafEdgeControl),

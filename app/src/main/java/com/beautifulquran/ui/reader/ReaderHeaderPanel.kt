@@ -40,14 +40,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,7 +56,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
@@ -189,6 +189,8 @@ internal fun ReaderHeaderButtons(
     arrows: SearchArrows?,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Not while gathering: the gather bar owns the page, and Back. */
+    offersMore: Boolean = true,
 ) {
     val up = markProgress(arrows != null)
     Row(modifier) {
@@ -207,12 +209,10 @@ internal fun ReaderHeaderButtons(
         }
         MoreCloseButton(
             state = state,
-            enabled = enabled,
+            enabled = enabled && offersMore,
             arrows = arrows,
+            rest = if (offersMore || arrows != null) QuranTheme.ink.quiet else Color.Transparent,
             iconModifier = Modifier.offset(x = 3.dp),
-            // The dots stand on the text rule; the wider marks they draw out
-            // into end on it too, rather than reaching past it.
-            drawIn = 6.dp,
         )
     }
 }
@@ -253,13 +253,10 @@ internal fun MoreCloseButton(
     arrows: SearchArrows? = null,
     rest: Color = QuranTheme.ink.quiet,
     size: Dp = HeaderGlyphSize,
-    /** How far the mark moves inward as it widens from the dots. */
-    drawIn: Dp = 0.dp,
 ) {
     val open = state.isOpen
     val cross = markProgress(open)
     val down = markProgress(arrows != null)
-    val inward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     QuietButton(
         onClick = arrows?.onNext ?: state::toggle,
         enabled = arrows?.enabled ?: enabled,
@@ -276,9 +273,9 @@ internal fun MoreCloseButton(
             cross = { cross.value },
             down = { down.value },
             size = size,
-            modifier = iconModifier.graphicsLayer {
-                translationX = inward * drawIn.toPx() * maxOf(cross.value, down.value)
-            },
+            // The dots stand on the text rule, and the wider marks turn on
+            // their centre: a mark never slides aside as it changes.
+            modifier = iconModifier,
         )
     }
 }
@@ -370,6 +367,41 @@ internal fun ReaderHeaderPanels(
                 )
             }
         }
+    }
+}
+
+/**
+ * Where the Scroll reader's panel hangs: clipped at the header's foot, so it
+ * slides out from behind it. Apart from the reader, because both bars' heights
+ * move as they come and go and only this should follow them.
+ */
+@Composable
+internal fun HeaderPanelSlot(
+    state: ReaderHeaderState,
+    footHeight: () -> Dp,
+    modifier: Modifier = Modifier,
+    panel: @Composable (ClosedRange<Dp>) -> Unit,
+) {
+    // The window, not the configuration: the header's height includes the
+    // status bar, so the half must too.
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val density = LocalDensity.current
+    fun height(share: Float): Dp = with(density) {
+        headerPanelHeightPx(
+            windowPx = windowHeight,
+            barPx = state.barHeightPx,
+            minPx = ReciterPickerMinHeight.roundToPx(),
+            footPx = footHeight().roundToPx(),
+            share = share,
+        ).toDp()
+    }
+    Box(
+        modifier
+            .padding(top = with(density) { state.barHeightPx.toDp() })
+            .fillMaxWidth()
+            .clipToBounds(),
+    ) {
+        panel(height(PANEL_HALF)..height(PANEL_TALL))
     }
 }
 

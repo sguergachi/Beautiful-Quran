@@ -2114,10 +2114,11 @@ line, with nothing written under it.
 
 **One pair of edges.** The panel keeps the rules of the bar it comes from: in
 Scroll the verse column's 38 dp, so the back arrow, headings, icons, slips,
-hairline, chevrons, the cross and the verses all begin or end on the same two
+hairline, chevrons, the More dots and the verses all begin or end on the same two
 lines; in Mushaf the 28 dp ends of the transport's line. It is *ink* that
 stands there, never an icon's box, and only a choice's brushed circle
-overhangs. Every page's heading sits at one height, so it does not move as the
+overhangs, with the cross and the down arrow: they turn on the dots' own centre,
+because a mark that slides aside as it changes looks misplaced. Every page's heading sits at one height, so it does not move as the
 pages turn.
 
 The reciter is not
@@ -2139,7 +2140,8 @@ first, then changes the page, because the bar it came from is about to go.
 
 Mushaf has no header. The mark at the end of its transport is **More**, and the
 same panel rises from the transport as its reciter list does. Only one of the
-two panels is up at a time. The buttons recede during recitation.
+two panels is up at a time. While verses are being gathered More is gone from
+the header: the gather bar owns the page, and Back. The buttons recede during recitation.
 
 **The marks** (`HeaderGlyphs.kt`) are drawn, not stock icons, on one grid with
 one pen. They turn into each other by moving their points, never by a

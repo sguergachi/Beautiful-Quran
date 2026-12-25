@@ -2023,6 +2023,8 @@ fun ReaderScreen(
     // and a layout changed from elsewhere takes away the bar it came from. The
     // repeat sheet covers it, and must have Back to itself.
     LaunchedEffect(recitingActive, search.active, gathering, mushafMode, showRepeatDialog) { header.close() }
+    // The Mushaf cannot gather, so the mode must not go on there unseen.
+    LaunchedEffect(mushafMode, gathering) { if (mushafMode && gathering) onShareCancel() }
     // Turned away from, the reader folds it, or its Back would answer on the
     // sheet turned to.
     val sheetSettled by rememberUpdatedState(readerSheetSettled)
@@ -2201,6 +2203,7 @@ fun ReaderScreen(
                     ReaderHeaderButtons(
                         state = header,
                         enabled = !recitingActive,
+                        offersMore = !gathering,
                         arrows = SearchArrows(
                             enabled = searchMatches.isNotEmpty(),
                             onPrevious = { step(-1) },
@@ -3130,7 +3133,9 @@ fun ReaderScreen(
                         // carries still resumes, so pause and play in place
                         // stay a pair.
                         onPlayPause = {
-                            if (playerState.offersPause) {
+                            // The button's own test: another chapter's
+                            // sound leaves it showing Play.
+                            if (isThisSurahPlaying && playerState.offersPause) {
                                 viewModel.player.togglePlayPause()
                             } else {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -4187,27 +4192,8 @@ fun ReaderScreen(
         )
 
         if (!mushafMode) {
-            // The window, not the configuration: the header's height includes
-            // the status bar, so the half must too.
-            val windowHeight = LocalWindowInfo.current.containerSize.height
-            fun panelHeight(share: Float): Dp = with(density) {
-                headerPanelHeightPx(
-                    windowPx = windowHeight,
-                    barPx = header.barHeightPx,
-                    minPx = ReciterPickerMinHeight.roundToPx(),
-                    footPx = playbackBarBodyHeight().roundToPx(),
-                    share = share,
-                ).toDp()
-            }
-            // Clipped at the header's foot: the panel slides out from behind it.
-            Box(
-                Modifier
-                    .padding(top = with(density) { header.barHeightPx.toDp() })
-                    .fillMaxWidth()
-                    .clipToBounds()
-                    .zIndex(1.75f),
-            ) {
-                readerPanels(panelHeight(PANEL_HALF)..panelHeight(PANEL_TALL), Modifier)
+            HeaderPanelSlot(header, playbackBarBodyHeight, Modifier.zIndex(1.75f)) { room ->
+                readerPanels(room, Modifier)
             }
         }
 
