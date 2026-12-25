@@ -280,6 +280,12 @@ describe('FocusEngine', () => {
     expect(remaining).toBeCloseTo(0, 2)
   })
 
+  it('longer glides take longer but never drag', () => {
+    expect(FocusEngine.glideDurationMs(0)).toBe(380)
+    expect(FocusEngine.glideDurationMs(8)).toBeGreaterThan(FocusEngine.glideDurationMs(0.5))
+    expect(FocusEngine.glideDurationMs(10_000)).toBe(900)
+  })
+
   it('home step is zero when progress does not advance', () => {
     expect(FocusEngine.homeScrollStep(500, 0.3, 0.3)).toBe(0)
     expect(FocusEngine.homeScrollStep(500, 0.2, 0.3)).toBe(0)

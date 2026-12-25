@@ -459,6 +459,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   without triggering glimmer on the skipped prefix. Only the landing word
   starts a new wash and glimmer. Its provisional clock uses the exact
   midpoint occurrence, including when that word was spoken earlier too.
+  Web needs no seed: its seek publishes the landing word, and so the whole
+  prefix, in the same tick. Only the stream-wait exception is shared.
   Confirmation gets two uninterrupted seconds after buffering clears; a
   download or another buffer burst cannot consume that grace and erase the
   prefix just as the voice arrives. An unconfirmed seek still expires after
@@ -704,10 +706,9 @@ window, gated like the wash but with no tajweed letter map:
 English Scroll's verse clock bypasses all of this: there the clock is the
 English.
 
-> **Android only.** The smoother ink clock, the gentler ease-in, the longer
-> sweep floor and feather, and the gloss's own fade are not on web yet
-> (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
-> asks for parity: port or decide before release.
+On web the same clock is `WashClock.glossProgressAt` and
+`InkEngine.glossFade`; it runs in both languages, since web has no English
+verse clock.
 
 ### The ease-in is gentle
 
@@ -723,6 +724,10 @@ in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
 control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
 repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
 this one.
+Web has the same curve, floor and feather (`InkEngine.ts` `sweepEase`,
+`INK_RELEASE` for fade-outs). Its English Scroll has no verse clock, so its
+words keep the old near-linear curve: easing each word in would stop the
+reading pace at every word.
 
 ### Clock corrections are slewed, not snapped
 
@@ -740,6 +745,9 @@ cap). A real seek never gets here: every Media3 position jump bumps `clockRevisi
 resume or a source jump and keeps the hard re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
 Settings → Developer → **Smooth ink clock** drives it for A/B listening.
 Pinned by `HighlightSyncTest` ("a one-poll audio clock glitch…").
+Web does the same in `HighlightSync.ts`. It samples the player every frame, not
+every 33 ms, so its projection keeps the fraction of a millisecond that Android
+drops; dropped at every frame it would trail the voice by several.
 
 ### The sweep lifecycle
 

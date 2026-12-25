@@ -646,8 +646,8 @@ English `WordUnit` mounts two temporary duplicates while a glimmer is active:
 
 - the crisp `.word-glint-overlay`, revealed by the same directional mask as
   the ink wash;
-- `.word-glint-halo`, containing the same text with transparent fill and two
-  small `text-shadow` radii that follow the glyph silhouette.
+- `.word-glint-halo`, containing the same text with transparent fill and
+  `text-shadow` blurs that follow the glyph silhouette.
 
 Arabic `WordUnit` and `HafsWord` mount only the transparent-fill halo. Chromium
 can rasterize a second Hafs fill differently at an overhanging terminal, making
@@ -657,16 +657,18 @@ with the wash; English also masks in its crisp overlay. `runGlintFadeOut`
 recedes the mounted layers over `glintFadeMs` and the component unmounts them
 when finished.
 
-The halo element deliberately has no `background`, `box-shadow`, or `filter`.
+The halo element deliberately has no `background` or `box-shadow`; its only
+`filter` is the pulse's `brightness`.
 The Arabic halo is an enlarged wrapper containing an unmasked glyph child.
 Equal negative inset and padding keep the child aligned with the base word
 while giving Hafs marks and left-terminal strokes room to paint beyond their
 layout advance. It remains beneath the existing paper cover and fades up as
 that proven ink wash reveals it. English keeps the glimmer mask because its ink
 reveal masks the glyph directly rather than using an Arabic paper cover. The
-shipped web halo uses two shadows: 36% at `0.055em` and 18% at `0.15em`; English
-also uses a 62% glint tint. These values are fixed on web; the live controls
-below tune the Android renderer only.
+halo is three `text-shadow` blurs (bloom 1.4 px, halo 5 px, veil 22.5 px) with
+the shipped alphas, lit by the measured tarjīʿ. No ancestor clips or masks an
+Arabic halo, so its light fades out under the neighbouring words by itself. The
+live controls below tune the Android renderer only.
 
 ### Web Hafs clipping: what to trust
 

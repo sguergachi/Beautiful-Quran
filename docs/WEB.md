@@ -254,11 +254,31 @@ Renderers consume these; they do not re-derive curves.
 
 - Same everyayah URLs / reciter slugs as Android `Reciter`.
 - Playlist model: one clip per ayah (+ basmalah preface where applicable).
-- **Speed / pitch:** at 1×, Gapless-5 (when preferred) joins verses seamlessly.
+- **Locked phones:** phones and tablets (`needsLockScreenAudio`) recite through
+  a media element at every speed; Web Audio does not outlive a locked screen.
+  iOS also closes the audio session once the element reaches its natural end or
+  falls quiet, and then refuses `play()` until the page is opened. So on iOS the
+  one element loops every clip and is moved on 50 ms before its end (a loop seen
+  in `seeking` counts as the end), asks to play in the same task it changes
+  clips, and loops a silent WAV (`holdSilence`) through the pause between
+  verses, a verse still downloading, and the turn to the next chapter. With the
+  screen locked it plays the copy already fetched, and asks for a verse that
+  will not download again for three minutes. Do not replace any of these with a
+  plain pause or `ended`: it works until the phone is locked.
+- **Speed / pitch:** on computers at 1×, Gapless-5 (when preferred) joins verses seamlessly.
   At 0.75× / 1.25× / 1.5× the player uses the media-element path with
   `preservesPitch` so the reciter's voice stays natural (Gapless-5 Web Audio
   rate-change always pitch-shifts). Pause mid-ayah resumes from the same
   position on both transports (no `gotoTrack` restart).
+  A swap loads the Gapless-5 chunk first, while the old transport plays on, and
+  reads speed, pause, place, chapter and reciter only after that wait: a copy
+  taken before it once put 1× audio under a 1.25× button. The parked transport's
+  late events are ignored, and one Gapless-5 instance is kept for the session
+  because the library never frees one.
+- **Starting inside a verse** is part of starting it (`playIndex`'s `startMs`),
+  never a seek after the voice is heard. Gapless-5 drops a position given while
+  a track loads, so `Gapless5Backend` holds the start, silent, until the track
+  sounds. A suspended AudioContext pauses.
 - **Word-level start:** `PlayerController.seekToWordAndPlay(ayah, positionMs)`
   seeks within the loaded clip (or rebuilds from that ayah) and plays —
   used by word taps. Mid-ayah starts never prepend the basmalah lead-in.
@@ -289,8 +309,17 @@ Renderers consume these; they do not re-derive curves.
   Failed/unsupported analysis falls back to the ordinary `ended` path.
   The play control shows a spinner while fetching / underrunning. `isPlaying`
   flips on play intent (before canplay) so chrome recess starts on the tap.
-  Whole-surah warm runs when the connection is not data-saver / slow-2g. Soft
-  caps: ~40 blob URLs in memory, ~200 Cache API entries.
+  Whole-surah warm runs when the connection is not data-saver / slow-2g. It
+  writes to the Cache API only, stops for a verse join and picks up where it
+  left off, and is dropped when another chapter opens. Soft caps: ~40 blob URLs
+  in memory, ~200 Cache API entries, counting what earlier sessions left.
+  A 200 that is a web page (captive portal) is never kept as a verse, and a
+  clip the browser cannot decode is dropped and fetched once more. A verse whose
+  file takes over 4 s to arrive streams instead.
+- **Repeat Back grace:** for 2 s after a repeat turns over, Back returns to the
+  verse it turned from (`repeatBackGrace.ts`, Android `RepeatBackGrace.kt`).
+- **Reciter change** while reciting carries on from the same verse in the new
+  voice and keeps a repeat range, as on Android.
 - Media Session metadata + play/pause/seek actions for lock-screen / OS
   controls where the browser allows.
 

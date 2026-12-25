@@ -18,8 +18,9 @@ describe('Customize reading preview', () => {
     const sample = render({ fontScale: 1.2, showTranslation: true, showTransliteration: true, showWordGloss: false })
     expect(sample).toContain('--preview-scale:1.2')
     const seen = body({ fontScale: 1.2, showTranslation: true, showTransliteration: true, showWordGloss: false })
-    expect(seen).toContain('reading-preview__translit')
-    expect(seen).toContain('Wa-innahu la-qasam law taʿlamūna ʿaẓīm')
+    // Transliteration is written under the word tiles, and goes with them.
+    expect(seen).not.toContain('reading-preview__translit')
+    expect(body({ showTransliteration: true, showWordGloss: true })).toContain('Wa-innahu la-qasam law taʿlamūna ʿaẓīm')
     expect(seen).toContain('reading-preview__english')
     expect(seen).not.toContain('reading-preview__gloss')
     expect(body({ showTranslation: false, showTransliteration: false })).not.toContain('reading-preview__english')

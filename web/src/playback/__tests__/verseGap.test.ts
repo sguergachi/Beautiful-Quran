@@ -68,8 +68,8 @@ describe('verse gap rules', () => {
 
   it('labels the choices and the Settings row', () => {
     expect([0, 1, 2, 3, 5].map(verseGapLabel)).toEqual(['None', '1 s', '2 s', '3 s', '5 s'])
-    expect(playbackSummary(0)).toBe('Verses follow one another')
-    expect(playbackSummary(2)).toBe('2 s between verses')
+    expect(playbackSummary(false, 0)).toBe("Stops at the chapter's end")
+    expect(playbackSummary(true, 2)).toBe('Plays on to the next chapter · 2 s between verses')
   })
 
   it('holds the gap on the media-element path, not Gapless-5', () => {
@@ -138,7 +138,9 @@ describe('PlayerController pause between verses', () => {
 
     expect(player.getState().nowPlaying?.ayah).toBe(1)
     expect(player.getState().isPlaying).toBe(true)
-    expect(audio.paused).toBe(true)
+    // A phone's only element keeps sounding, silently, so iOS keeps the session.
+    expect(audio.paused).toBe(false)
+    expect(audio.src).toMatch(/^data:audio\/wav/)
 
     await vi.advanceTimersByTimeAsync(1999)
     expect(player.getState().nowPlaying?.ayah).toBe(1)
@@ -185,13 +187,12 @@ describe('PlayerController pause between verses', () => {
   it('takes the gap before each pass of a repeated verse', async () => {
     const player = await playing(chapter(1, 3), 2000)
     player.setRepeatMode('ayah')
-    expect(audio.loop).toBe(false)
     await endClip()
     expect(player.getState().nowPlaying?.ayah).toBe(1)
     await vi.advanceTimersByTimeAsync(2000)
     expect(player.getState().nowPlaying?.ayah).toBe(1)
     expect(audio.paused).toBe(false)
-    expect(audio.play).toHaveBeenCalledTimes(2)
+    expect(audio.src).toContain('001001')
   })
 
   it('plays on from a seek within the finished verse', async () => {
