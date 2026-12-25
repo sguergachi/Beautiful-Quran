@@ -9,12 +9,9 @@ data class AyahRef(val surahId: Int, val ayah: Int)
 /** Soft cap so accidental long gathers cannot grow without bound. */
 const val SHARE_SELECTION_MAX = 20
 
-private val QuranOrder = compareBy<AyahRef>({ it.surahId }, { it.ayah })
-
 /**
- * Toggle [ref]: add it if absent (when under the cap), otherwise remove it.
- * The selection stays in the Quran's order, whatever order it was tapped in,
- * so the numbers on the page and the shared verses read the same way.
+ * Toggle [ref] in tap order: add at the end if absent (when under the cap),
+ * otherwise remove and renumber by remaining order.
  */
 fun toggleGatheredAyah(
     selection: List<AyahRef>,
@@ -24,8 +21,15 @@ fun toggleGatheredAyah(
     val index = selection.indexOf(ref)
     if (index >= 0) return selection.filterIndexed { i, _ -> i != index }
     if (selection.size >= max) return selection
-    return (selection + ref).sortedWith(QuranOrder)
+    return selection + ref
 }
+
+/**
+ * [selection] as it is shared: by chapter, then ayah. The selection itself
+ * stays in tap order, which is what the ordinals count.
+ */
+fun inQuranOrder(selection: List<AyahRef>): List<AyahRef> =
+    selection.sortedWith(compareBy<AyahRef> { it.surahId }.thenBy { it.ayah })
 
 /** 1-based ordinals keyed by verse, matching the gold margin marks. */
 fun gatherOrdinals(selection: List<AyahRef>): Map<AyahRef, Int> =

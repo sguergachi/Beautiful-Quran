@@ -14,10 +14,7 @@ export function sameAyah(a: AyahRef, b: AyahRef): boolean {
   return a.surahId === b.surahId && a.ayah === b.ayah
 }
 
-/**
- * A second tap drops the verse; the rest renumber. The selection stays in the
- * Quran's order, whatever order it was tapped in.
- */
+/** Toggle in tap order. A second tap drops the verse; the rest renumber. */
 export function toggleGatheredAyah(
   selection: readonly AyahRef[],
   ref: AyahRef,
@@ -26,7 +23,15 @@ export function toggleGatheredAyah(
   const index = selection.findIndex((item) => sameAyah(item, ref))
   if (index >= 0) return selection.filter((_, i) => i !== index)
   if (selection.length >= max) return selection.slice()
-  return selection.concat(ref).sort((a, b) => a.surahId - b.surahId || a.ayah - b.ayah)
+  return selection.concat(ref)
+}
+
+/**
+ * The selection as it is shared: by chapter, then ayah. The selection itself
+ * stays in tap order, which is what the ordinals count.
+ */
+export function inQuranOrder(selection: readonly AyahRef[]): AyahRef[] {
+  return selection.slice().sort((a, b) => a.surahId - b.surahId || a.ayah - b.ayah)
 }
 
 /** 1-based ordinals keyed by `surah:ayah`. */

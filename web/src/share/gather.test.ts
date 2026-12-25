@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   composeShareText,
+  gatherOrdinals,
+  inQuranOrder,
   onLeaveReaderSheet,
   onMarkTap,
   onVerseTap,
@@ -11,11 +13,18 @@ import {
 const ref = (surahId: number, ayah: number) => ({ surahId, ayah })
 
 describe('gather selection', () => {
-  it("keeps the Quran's order and drops on a second tap", () => {
-    const once = toggleGatheredAyah([], ref(112, 1))
-    const twice = toggleGatheredAyah(once, ref(2, 255))
-    expect(toggleGatheredAyah(twice, ref(2, 1))).toEqual([ref(2, 1), ref(2, 255), ref(112, 1)])
+  it('adds in tap order and drops on a second tap', () => {
+    const once = toggleGatheredAyah([], ref(2, 255))
+    const twice = toggleGatheredAyah(once, ref(112, 1))
+    expect(twice).toEqual([ref(2, 255), ref(112, 1)])
     expect(toggleGatheredAyah(twice, ref(2, 255))).toEqual([ref(112, 1)])
+  })
+
+  it('shares in Quran order while ordinals stay in tap order', () => {
+    const selection = [ref(2, 255), ref(112, 1), ref(2, 1)]
+    expect(inQuranOrder(selection)).toEqual([ref(2, 1), ref(2, 255), ref(112, 1)])
+    expect(gatherOrdinals(selection).get('2:255')).toBe(1)
+    expect(selection).toEqual([ref(2, 255), ref(112, 1), ref(2, 1)])
   })
 
   it('stops at twenty verses', () => {
