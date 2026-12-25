@@ -313,11 +313,14 @@ export class PlayerController {
     const code = this.active.error?.code
     if (item && !this.awaitingClip && (code === 3 || code === 4) && !this.refetched.has(item.url)) {
       this.refetched.add(item.url)
-      const startMs = this.state.positionMs
+      const { isPlaying, positionMs } = this.state
+      // The start that is failing must not report it, nor stop what follows;
+      // Play or a move meanwhile fetches the verse for itself.
+      const token = ++this.playToken
+      this.awaitingClip = true
+      this.startMs = positionMs
       void this.prefetcher.forget(item.url).then(() => {
-        if (this.playlist[this.index] === item && !this.gapless5Enabled) {
-          return this.playIndex(this.index, this.state.isPlaying, { fadeIn: false, startMs })
-        }
+        if (token === this.playToken) return this.playIndex(this.index, isPlaying, { fadeIn: false, startMs: this.startMs })
       })
       return
     }
@@ -1461,6 +1464,8 @@ export class PlayerController {
       return
     }
     this.joins.cancelFades()
+    // The reciter may have changed while nothing was sounding.
+    this.updateMediaSession()
     // Recede chrome / flip the transport on the tap, before canplay.
     this.patch({ isPlaying: true, error: null })
     if (this.gapless5Enabled) {
@@ -1764,6 +1769,12 @@ export class PlayerController {
       this.stopTick()
       if (this.transport.singleElement && this.playsOn && this.surahId < LAST_SURAH) this.holdSilence(NEXT_CHAPTER_WAIT_MS)
       else this.active.pause()
+      if (this.transport.singleElement) {
+        // Stopped short of its end, the element would not begin again by
+        // itself: Play loads the verse afresh, from its opening.
+        this.awaitingClip = true
+        this.startMs = 0
+      }
     }
     this.patch({ isPlaying: false, finishedSurahId: this.surahId })
   }

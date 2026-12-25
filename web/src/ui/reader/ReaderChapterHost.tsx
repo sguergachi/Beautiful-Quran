@@ -15,7 +15,11 @@ const FOOTER_WAIT_MS = 900
 
 const ease = (t: number) => t * t * (3 - 2 * t)
 
-/** Abort cancels the pending frame as well as every continuation after it. */
+/**
+ * Abort cancels the pending frame as well as every continuation after it. A
+ * page hidden meanwhile gets no more frames, so it goes straight to the end:
+ * the next chapter's voice waits on this.
+ */
 function frames(ms: number, signal: AbortSignal, paint: (progress: number) => void) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) {
@@ -23,22 +27,35 @@ function frames(ms: number, signal: AbortSignal, paint: (progress: number) => vo
       return
     }
     const start = performance.now()
-    let frame: number
-    const abort = () => {
+    let frame = 0
+    const release = () => {
       cancelAnimationFrame(frame)
+      signal.removeEventListener('abort', abort)
+      document.removeEventListener('visibilitychange', skipHidden)
+    }
+    const abort = () => {
+      release()
       reject(signal.reason)
+    }
+    const finish = () => {
+      release()
+      resolve()
+    }
+    const skipHidden = () => {
+      if (!document.hidden) return
+      paint(1)
+      finish()
     }
     const tick = (now: number) => {
       const progress = ms === 0 ? 1 : Math.min(1, (now - start) / ms)
       paint(ease(progress))
       if (progress < 1) frame = requestAnimationFrame(tick)
-      else {
-        signal.removeEventListener('abort', abort)
-        resolve()
-      }
+      else finish()
     }
-    signal.addEventListener('abort', abort, { once: true })
+    signal.addEventListener('abort', abort)
+    document.addEventListener('visibilitychange', skipHidden)
     frame = requestAnimationFrame(tick)
+    skipHidden()
   })
 }
 

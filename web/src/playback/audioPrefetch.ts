@@ -12,6 +12,9 @@
  * failures never block playback.
  */
 
+import { fetchUntilStalled } from './stallTimeout'
+import { isVerseClipUrl } from './verseClips'
+
 /**
  * Listening cache (Android RecitationCache "listen"): playback and read-ahead
  * write here, and it may be evicted.
@@ -40,9 +43,6 @@ const CACHE_ENTRY_CAP = 200
 
 /** Parallel fetches so mobile networks fill the read-ahead window faster. */
 const FETCH_CONCURRENCY = 3
-
-/** A request that hangs would otherwise hold its verse, and every later ask for it, forever. */
-const FETCH_TIMEOUT_MS = 60_000
 
 /** A captive portal or an error page answers 200 with a document. That is not a verse. */
 export function isAudioResponse(response: Response): boolean {
@@ -304,11 +304,12 @@ export class AudioPrefetcher {
   }
 
   private request(url: string): Promise<Response> {
-    return this.fetchImpl(url, {
-      mode: 'cors',
-      credentials: 'omit',
-      signal: AbortSignal.timeout?.(FETCH_TIMEOUT_MS),
-    })
+    const init: RequestInit = { mode: 'cors', credentials: 'omit' }
+    // A verse cut from a recording answers only once it is whole; its own
+    // request ([installVerseClipFetch]) is watched instead.
+    if (isVerseClipUrl(url)) return this.fetchImpl(url, init)
+    // One that hangs would hold its verse, and every later ask for it, forever.
+    return fetchUntilStalled(this.fetchImpl, url, init)
   }
 
   /** A downloaded chapter is read from the keep cache, never re-fetched. */

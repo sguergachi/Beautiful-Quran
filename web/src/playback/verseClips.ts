@@ -22,6 +22,7 @@
 
 import { VERSE_CLIP_HOST } from '../data/models'
 import { AUDIO_CACHE, AUDIO_KEEP_CACHE } from './audioPrefetch'
+import { fetchUntilStalled } from './stallTimeout'
 
 export { VERSE_CLIP_HOST }
 
@@ -185,7 +186,7 @@ export function installVerseClipFetch(lookup: VerseClipLookup, target: typeof gl
   target.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (!isVerseClipUrl(url)) return original(input, init)
-    return fetchVerseClip(url, lookup, (u, i) => original(u, i), init)
+    return fetchVerseClip(url, lookup, (u, i) => fetchUntilStalled(original, u, i), init)
   }) as typeof fetch
 }
 

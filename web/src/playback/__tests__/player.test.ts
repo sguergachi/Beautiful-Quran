@@ -571,12 +571,18 @@ describe('changing speed, chapter and place', () => {
     vi.stubGlobal('navigator', {})
     vi.stubGlobal('window', { requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout, clearTimeout })
   })
-  afterEach(() => vi.unstubAllGlobals())
+  // A player left reciting would run its timers into the next test.
+  let live: { stop(): void } | undefined
+  afterEach(() => {
+    live?.stop()
+    vi.unstubAllGlobals()
+  })
 
   async function setup(prefetcher = instantPrefetcher()) {
     const { PlayerController } = await import('../player')
     const audio = new FakeAudio()
     const player = new PlayerController(prefetcher, true, null, () => audio.asAudio())
+    live = player
     let loadModule!: () => void
     let ready = false
     const backend = {
@@ -696,9 +702,23 @@ describe('changing speed, chapter and place', () => {
     const goto = vi.fn()
     live.index = live.playlist.length - 1
     live.gapless5Enabled = true
-    live.gapless5 = { goto, getDurationMs: () => 1, isPlaying: () => true }
+    live.gapless5 = { clear() {}, goto, getDurationMs: () => 1, isPlaying: () => true }
     handlersOf().handlers.onFinishedAll()
     expect(goto).toHaveBeenCalledWith(1, true)
+  })
+
+  it('recites a clip fetched again after the first copy failed to start', async () => {
+    const { player, audio } = await setup()
+    audio.readyState = 0
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    void player.playLoadedFromAyah(2)
+    await vi.waitFor(() => expect(audio.src).toContain('001002'))
+    Object.assign(audio, { error: { code: 4 } })
+    audio.emit('error')
+    audio.readyState = 4
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(player.getState()).toMatchObject({ isPlaying: true, error: null, nowPlaying: { ayah: 2 } })
+    expect(audio.paused).toBe(false)
   })
 
   it('fetches a clip again, once, when the browser cannot decode it', async () => {
@@ -723,12 +743,18 @@ describe('a phone reciting with its screen locked', () => {
     vi.stubGlobal('document', { visibilityState: 'hidden' })
     vi.stubGlobal('window', { requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout, clearTimeout })
   })
-  afterEach(() => vi.unstubAllGlobals())
+  // A player left reciting would run its timers into the next test.
+  let live: { stop(): void } | undefined
+  afterEach(() => {
+    live?.stop()
+    vi.unstubAllGlobals()
+  })
 
   async function reciting(prefetcher = instantPrefetcher(), from = 1) {
     const { PlayerController } = await import('../player')
     const audio = new FakeAudio()
     const player = new PlayerController(prefetcher, true, null, () => audio.asAudio(), true)
+    live = player
     await player.setGapless5Enabled(true)
     player.loadSurah(content, reciter, from, { quiet: true, warm: false })
     await player.play()
@@ -814,5 +840,17 @@ describe('a phone reciting with its screen locked', () => {
     at(audio, 9.96)
     await vi.waitFor(() => expect(player.getState().isPlaying).toBe(false))
     expect(audio.paused).toBe(true)
+  })
+
+  it('recites the last verse again when Play follows a finished chapter', async () => {
+    const { player, audio } = await reciting(instantPrefetcher(), 3)
+    at(audio, 9.96)
+    await vi.waitFor(() => expect(player.getState().finishedSurahId).toBe(1))
+    expect(audio.paused).toBe(true)
+    const loads = audio.load.mock.calls.length
+    await player.play()
+    expect(audio.load.mock.calls.length).toBe(loads + 1)
+    expect(audio.paused).toBe(false)
+    expect(player.getState()).toMatchObject({ isPlaying: true, positionMs: 0, nowPlaying: { ayah: 3 } })
   })
 })
