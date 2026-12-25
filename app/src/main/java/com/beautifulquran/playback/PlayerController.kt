@@ -55,6 +55,8 @@ data class PlayerUiState(
     val isConnected: Boolean = false,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Asked to play, whether or not sound has arrived. */
+    val playRequested: Boolean = false,
     val nowPlaying: NowPlaying? = null,
     /** The chapter whose last ayah has just played out; null while anything is loaded to play. */
     val finishedSurahId: Int? = null,
@@ -66,7 +68,13 @@ data class PlayerUiState(
     val positionEvents: PlaybackPositionEvents = PlaybackPositionEvents(),
     /** Requested place, independent of MediaController's duplicate seek callbacks. */
     val positionIntentId: Long = 0L,
-)
+) {
+    /** Playing, but the sound is still on its way. */
+    val awaitingSound: Boolean get() = isBuffering && playRequested
+
+    /** What Play/Pause shows, and so what a tap on it does. */
+    val offersPause: Boolean get() = isPlaying || awaitingSound
+}
 
 /** Only a deliberate seek, automatic repeat, or playlist replacement starts
  * a new ink performance. Source corrections never do. */
@@ -336,6 +344,7 @@ class PlayerController(private val context: Context) {
         _state.value = _state.value.copy(
             isPlaying = playing,
             isBuffering = player.playbackState == Player.STATE_BUFFERING,
+            playRequested = player.playWhenReady,
             nowPlaying = if (ended && !forcePlaying) {
                 null
             } else {
@@ -535,7 +544,9 @@ class PlayerController(private val context: Context) {
     }
 
     fun togglePlayPause() = withController { c ->
-        if (c.isPlaying) c.pause() else c.play()
+        // A stall mid-verse still shows Pause ([PlayerUiState.offersPause]), so it must pause.
+        val awaitingSound = c.playbackState == Player.STATE_BUFFERING && c.playWhenReady
+        if (c.isPlaying || awaitingSound) c.pause() else c.play()
     }
 
     /** Clear play intent even while buffering, so one-shot clips cannot resume later. */

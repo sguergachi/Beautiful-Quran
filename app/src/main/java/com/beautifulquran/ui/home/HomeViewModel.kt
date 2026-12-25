@@ -11,6 +11,7 @@ import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.SettingsRepository
+import com.beautifulquran.data.togglePinned
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahWordSearchSection
 import com.beautifulquran.data.model.WordSearchHit
@@ -310,10 +311,7 @@ class HomeViewModel(
     }
 
     /** Pins a chapter at the foot of the band, or unpins it. */
-    fun togglePinned(surahId: Int) = settings.update {
-        val ids = it.pinnedSurahIds
-        it.copy(pinnedSurahIds = if (surahId in ids) ids - surahId else ids + surahId)
-    }
+    fun togglePinned(surahId: Int) = settings.update { it.togglePinned(surahId) }
 
     /** Keeps the band in the order a reader carried it to. */
     fun setPinnedOrder(ids: List<Int>) = settings.update {

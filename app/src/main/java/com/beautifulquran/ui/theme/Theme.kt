@@ -103,6 +103,13 @@ data class QuranInk(
 val LocalQuranInk = staticCompositionLocalOf { LightInk }
 
 /**
+ * The theme the screen is wearing. During a change this trails the setting
+ * until the dissolve covers the screen (`ThemeDissolve`), so a mark that shows
+ * the current theme reads this and crosses with everything else.
+ */
+val LocalThemeMode = staticCompositionLocalOf { ThemeMode.SYSTEM }
+
+/**
  * The app's own half of the theme, reached the way [MaterialTheme] is.
  *
  * `QuranTheme.ink.muted` inside any composable; hoist it into a local first if
@@ -652,9 +659,10 @@ fun BeautifulQuranTheme(
     scrollArabicFace: com.beautifulquran.data.ScrollArabicFace = com.beautifulquran.data.ScrollArabicFace.HAFS,
     /** True only on a window [applyWideGamutIfFree] confirmed in wide-colour mode. */
     wideGamut: Boolean = false,
+    /** What SYSTEM means here; the root passes the one its dissolve is showing. */
+    systemDark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val systemDark = isSystemInDarkTheme()
     val accents = quranAccents(themeMode, systemDark, wideGamut)
     val ink = when (themeMode) {
         ThemeMode.SYSTEM -> if (systemDark) NightInkLadder else LightInk
@@ -678,6 +686,7 @@ fun BeautifulQuranTheme(
     val darkPaper = night || themeMode == ThemeMode.ROYAL_GREEN
     val typePalette = quranTypePalette(typeface, darkPaper)
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalThemeMode provides themeMode,
         LocalQuranAccents provides accents,
         LocalWideGamut provides wideGamut,
         LocalQuranInk provides ink,

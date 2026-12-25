@@ -4240,7 +4240,9 @@ fun OrnateSurahTitle(
     val ornament = remember(chapterNumber, ayahCount) {
         generateChapterOrnament(chapterOrnamentSeed(chapterNumber, ayahCount))
     }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // As wide as its ink: the bar centres it on the screen, and moves it off
+    // that line only as far as a long name needs to clear the buttons.
+    BoxWithConstraints(modifier) {
         val arabicFontSize = if (maxWidth < 150.dp) 17.sp else 18.sp
         val transliterationSpacing = when {
             maxWidth >= 200.dp -> CAPS_TRACKING
@@ -4249,7 +4251,6 @@ fun OrnateSurahTitle(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(),
         ) {
             GeneratedChapterRosette(
                 spec = ornament.rosette,
@@ -4276,7 +4277,6 @@ fun OrnateSurahTitle(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(top = 2.dp)
                     // Hafs' line box leaves air under the descenders; hand it to
                     // the line beneath, so the caps line sits close to the name
@@ -4306,7 +4306,6 @@ fun OrnateSurahTitle(
                 autoSize = fitOneLine(capsStyle.fontSize),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(bottom = TOP_BAR_NAME_TRIM),
             )
         }
