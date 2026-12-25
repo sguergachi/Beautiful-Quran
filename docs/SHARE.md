@@ -37,7 +37,8 @@ its layout; it grows ordinals in the margin.
   or gather ordinal). Its ordinal sits in the gold soak's top corner, in
   the 38 dp margin facing the bookmark gutter — Western digits (1 2 3), Garamond
   ink, tight brush circle. Saved ribbons and verse notes stay on the page,
-  read-only; unsaved tips and the green place cloth are hidden. Tap
+  read-only; unsaved tips and the green place cloth are hidden. The ayah
+  wheel's tap strip narrows so it does not cover the ordinals. Tap
   again to drop it; the rest renumber.
 - **Numbers follow taps; the share follows the Quran.** Tapping 2:255, then
   112:1, then 2:1 numbers them 1, 2, 3 on the page, and shares them as 2:1,
@@ -53,7 +54,8 @@ its layout; it grows ordinals in the margin.
   text, image = PNG
   ([ShareRibbon](../app/src/main/java/com/beautifulquran/ui/share/ShareRibbon.kt)),
   which slides up into place as gather starts and back down as it closes
-  (`PaperPhysics`, as all reader chrome: docs/DESIGN.md, Motion).
+  (`PaperPhysics`, no bounce). The player returns once the bar has gone, so
+  the slide is not drawn over.
   A failed export writes a quiet line in the ribbon's middle; the send
   controls stay at the end.
 

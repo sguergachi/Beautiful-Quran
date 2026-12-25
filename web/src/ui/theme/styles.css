@@ -1742,6 +1742,17 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
   transform: translateY(-50%);
 }
 
+/* While gathering, the strip stops short of the ordinals in the margin. */
+.ayah-rail[data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  width: 14px;
+}
+.ayah-rail[data-side='left'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  right: auto;
+}
+.ayah-rail[data-side='right'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  left: auto;
+}
+
 .ayah-rail[data-receded='true'] .ayah-rail-hit {
   pointer-events: none;
   cursor: default;

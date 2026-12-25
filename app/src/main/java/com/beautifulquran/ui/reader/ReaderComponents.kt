@@ -3966,7 +3966,7 @@ fun AyahBlock(
 
 /**
  * Western gather ordinal in the gold soak's top corner, in the 38 dp
- * margin facing the bookmark gutter. A tight ink-brush circle holds the
+ * margin facing the bookmark ribbon. A tight ink-brush circle holds the
  * digit. The slot never enters the Hafs. Ink, not gold.
  */
 @Composable

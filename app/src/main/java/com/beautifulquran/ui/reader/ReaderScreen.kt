@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
@@ -324,6 +325,8 @@ fun ReaderScreen(
     onShareCancel: () -> Unit = {},
     onShareText: () -> Unit = {},
     onShareImage: () -> Unit = {},
+    /** True while the gather bar is on the page, its slide away included. */
+    onGatherBarChange: (Boolean) -> Unit = {},
     /**
      * Hosts the chapter bar alongside this sheet. Home covers it until a
      * playback session exists; then it stays above Home through the turn.
@@ -2325,6 +2328,14 @@ fun ReaderScreen(
             // still showing what it held.
             val shownShareCount = remember { intArrayOf(0) }
             if (gathering) shownShareCount[0] = shareCount
+            val gatherBar = remember { MutableTransitionState(gathering) }
+            gatherBar.targetState = gathering
+            val gatherBarOnPage = gatherBar.currentState || gatherBar.targetState
+            val reportGatherBar by rememberUpdatedState(onGatherBarChange)
+            DisposableEffect(gatherBarOnPage) {
+                reportGatherBar(gatherBarOnPage)
+                onDispose { reportGatherBar(false) }
+            }
             Box(contentAlignment = Alignment.BottomCenter) {
                 // Errors take the reciter name's place in the bar (see
                 // ReciterNameButton), so they never add a row above it.
@@ -2361,7 +2372,7 @@ fun ReaderScreen(
                 }
                 // Last, so it leaves over the returning player.
                 AnimatedVisibility(
-                    visible = gathering,
+                    visibleState = gatherBar,
                     enter = slideInVertically(
                         PaperPhysics.sheet(IntOffset.VisibilityThreshold),
                     ) { it },
@@ -4058,6 +4069,7 @@ fun ReaderScreen(
                     sajdaAyahs = railSajdaAyahs,
                     chromeAlpha = { topBarAlpha.value },
                     interactive = !recitingActive,
+                    collapsedHitWidth = if (gathering) AyahRailGatherHitWidth else 44.dp,
                     onJumpToAyah = { ayah ->
                         backToStartSurah = null
                         scrollBack = null

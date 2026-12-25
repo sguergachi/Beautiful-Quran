@@ -20,6 +20,9 @@ export function gatherBarMiddle(count: number, error: string | null, busy: boole
   return 'hint'
 }
 
+/** The bar's slide away, in readerChrome.css. */
+export const GATHER_BAR_EXIT_MS = 300
+
 const GATHER_HINT = 'Tap verses to share'
 
 export function ShareRibbon({
