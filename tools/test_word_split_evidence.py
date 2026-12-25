@@ -220,11 +220,14 @@ class WordSplitEvidenceTest(unittest.TestCase):
         runs = [d for d in json.loads((root / "timing_evidence/rewind-run-review.json").read_text())[
             "dispositions"] if d["disposition"] == "accept"]
         rows.extend((*d["key"], json.dumps(d["baselineWindow"])) for d in runs)
+        tails = [d for d in json.loads((root / "timing_evidence/late-tail-review.json").read_text())[
+            "dispositions"] if d["disposition"] == "accept"]
+        rows.extend((*d["key"], json.dumps(d["baselineWindow"])) for d in tails)
         with contextlib.redirect_stdout(io.StringIO()):
             corrected = build.apply_timing_corrections(rows, phase="after_repairs")
         actual = {tuple(row[:3]): json.loads(row[3]) for row in corrected}
         self.assertEqual(actual[1, 28, 9], lead["expected_segments"])
-        for d in runs:
+        for d in runs + tails:
             self.assertEqual(actual[tuple(d["key"])], d["candidateWindow"])
         ledger = json.loads((root / "timing_evidence/word-split-corpus-candidates.verdict.json").read_text())["verdicts"]
         from timing_delta import make_payload

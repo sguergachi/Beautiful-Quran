@@ -1,0 +1,651 @@
+{
+ "schema": 1,
+ "generator": "tools/find_late_tails.py",
+ "liveDbSha256": "4c1e470163b24842b8cdb886d2b1cc80dc93f052cd5ec503ade3e934e76b30c5",
+ "baselineDbSha256": "1d4fc496babe533ad28f5a8f46fd328e0b24588f25d85427949d18ddd530f673",
+ "predicate": "last occurrence starts >TRIGGER_LATE_MS after its forced start, no earlier than VOICE_END_TOLERANCE_MS before its forced end, label probability >= MIN_LABEL_PROBABILITY; tail extends while each start is >EXTEND_LATE_MS late",
+ "criteria": {
+  "triggerLateMs": 500,
+  "extendLateMs": 250,
+  "voiceEndToleranceMs": 250,
+  "minLabelProbability": 0.5,
+  "modelsAgreeMs": 250,
+  "roundMs": 10,
+  "bothModelsImproveMeanAbsStartResidual": true,
+  "candidateMaxMeanAbsStartResidualMs": 250
+ },
+ "coverage": {
+  "Alafasy_128kbps": 6235,
+  "Husary_64kbps": 6236,
+  "Abdul_Basit_Murattal_64kbps": 6236,
+  "Minshawy_Murattal_128kbps": 6236,
+  "Abdurrahmaan_As-Sudais_192kbps": 6232,
+  "Hani_Rifai_192kbps": 6236
+ },
+ "summary": {
+  "single_word_onset_unresolved": 5,
+  "repeat_row_unresolved": 4,
+  "onset_shifted_unresolved": 4,
+  "models_disagree": 4,
+  "row_off_beyond_tail": 2,
+  "outside_audio": 1,
+  "accept": 4
+ },
+ "byReciter": {
+  "Abdul_Basit_Murattal_64kbps": {
+   "row_off_beyond_tail": 2,
+   "repeat_row_unresolved": 1,
+   "outside_audio": 1,
+   "accept": 2,
+   "single_word_onset_unresolved": 1
+  },
+  "Abdurrahmaan_As-Sudais_192kbps": {
+   "models_disagree": 2
+  },
+  "Alafasy_128kbps": {
+   "single_word_onset_unresolved": 1,
+   "repeat_row_unresolved": 1
+  },
+  "Hani_Rifai_192kbps": {
+   "onset_shifted_unresolved": 1,
+   "repeat_row_unresolved": 2,
+   "models_disagree": 1,
+   "accept": 2
+  },
+  "Husary_64kbps": {
+   "onset_shifted_unresolved": 3,
+   "models_disagree": 1,
+   "single_word_onset_unresolved": 2
+  },
+  "Minshawy_Murattal_128kbps": {
+   "single_word_onset_unresolved": 1
+  }
+ },
+ "dispositions": [
+  {
+   "key": [
+    1,
+    42,
+    2
+   ],
+   "xlsrTail": 1,
+   "disposition": "single_word_onset_unresolved"
+  },
+  {
+   "key": [
+    1,
+    78,
+    40
+   ],
+   "xlsrTail": 20,
+   "mmsTail": 20,
+   "disposition": "repeat_row_unresolved"
+  },
+  {
+   "key": [
+    2,
+    13,
+    24
+   ],
+   "xlsrTail": 1,
+   "disposition": "onset_shifted_unresolved"
+  },
+  {
+   "key": [
+    2,
+    22,
+    70
+   ],
+   "xlsrTail": 1,
+   "disposition": "onset_shifted_unresolved"
+  },
+  {
+   "key": [
+    2,
+    23,
+    9
+   ],
+   "xlsrTail": 6,
+   "mmsTail": 6,
+   "disposition": "models_disagree"
+  },
+  {
+   "key": [
+    2,
+    29,
+    40
+   ],
+   "xlsrTail": 4,
+   "disposition": "onset_shifted_unresolved"
+  },
+  {
+   "key": [
+    2,
+    36,
+    1
+   ],
+   "xlsrTail": 1,
+   "disposition": "single_word_onset_unresolved"
+  },
+  {
+   "key": [
+    2,
+    42,
+    1
+   ],
+   "xlsrTail": 1,
+   "disposition": "single_word_onset_unresolved"
+  },
+  {
+   "key": [
+    3,
+    33,
+    23
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     512,
+     462
+    ],
+    "mms-uroman-ctc": [
+     507,
+     456
+    ]
+   },
+   "disposition": "row_off_beyond_tail"
+  },
+  {
+   "key": [
+    3,
+    33,
+    35
+   ],
+   "xlsrTail": 7,
+   "mmsTail": 7,
+   "disposition": "repeat_row_unresolved"
+  },
+  {
+   "key": [
+    3,
+    33,
+    56
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     175,
+     102
+    ],
+    "mms-uroman-ctc": [
+     197,
+     122
+    ]
+   },
+   "disposition": "outside_audio"
+  },
+  {
+   "key": [
+    3,
+    34,
+    18
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     121,
+     53
+    ],
+    "mms-uroman-ctc": [
+     121,
+     66
+    ]
+   },
+   "disposition": "accept",
+   "starts": [
+    16970
+   ],
+   "baselineWindow": [
+    [
+     16,
+     15830,
+     18130
+    ],
+    [
+     17,
+     18130,
+     18818
+    ]
+   ],
+   "candidateWindow": [
+    [
+     16,
+     15830,
+     16970
+    ],
+    [
+     17,
+     16970,
+     18818
+    ]
+   ]
+  },
+  {
+   "key": [
+    3,
+    36,
+    21
+   ],
+   "xlsrTail": 2,
+   "mmsTail": 2,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     1706,
+     1401
+    ],
+    "mms-uroman-ctc": [
+     1729,
+     1417
+    ]
+   },
+   "disposition": "row_off_beyond_tail"
+  },
+  {
+   "key": [
+    3,
+    36,
+    60
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     178,
+     122
+    ],
+    "mms-uroman-ctc": [
+     203,
+     144
+    ]
+   },
+   "disposition": "accept",
+   "starts": [
+    12870
+   ],
+   "baselineWindow": [
+    [
+     12,
+     11340,
+     13640
+    ],
+    [
+     13,
+     13640,
+     14132
+    ]
+   ],
+   "candidateWindow": [
+    [
+     12,
+     11340,
+     12870
+    ],
+    [
+     13,
+     12870,
+     14132
+    ]
+   ]
+  },
+  {
+   "key": [
+    3,
+    42,
+    2
+   ],
+   "xlsrTail": 1,
+   "disposition": "single_word_onset_unresolved"
+  },
+  {
+   "key": [
+    4,
+    42,
+    2
+   ],
+   "xlsrTail": 1,
+   "disposition": "single_word_onset_unresolved"
+  },
+  {
+   "key": [
+    5,
+    5,
+    83
+   ],
+   "xlsrTail": 7,
+   "mmsTail": 7,
+   "disposition": "models_disagree"
+  },
+  {
+   "key": [
+    5,
+    18,
+    44
+   ],
+   "xlsrTail": 3,
+   "mmsTail": 5,
+   "disposition": "models_disagree"
+  },
+  {
+   "key": [
+    7,
+    1,
+    1
+   ],
+   "xlsrTail": 3,
+   "disposition": "onset_shifted_unresolved"
+  },
+  {
+   "key": [
+    7,
+    9,
+    33
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "disposition": "repeat_row_unresolved"
+  },
+  {
+   "key": [
+    7,
+    13,
+    33
+   ],
+   "xlsrTail": 7,
+   "mmsTail": 4,
+   "disposition": "models_disagree"
+  },
+  {
+   "key": [
+    7,
+    31,
+    27
+   ],
+   "xlsrTail": 17,
+   "mmsTail": 18,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     900,
+     43
+    ],
+    "mms-uroman-ctc": [
+     898,
+     47
+    ]
+   },
+   "disposition": "accept",
+   "starts": [
+    2860,
+    3470,
+    4420,
+    5840,
+    6800,
+    7960,
+    8530,
+    9490,
+    10300,
+    11640,
+    12090,
+    13010,
+    14160,
+    16080,
+    17410,
+    18340,
+    19400
+   ],
+   "baselineWindow": [
+    [
+     4,
+     2330,
+     3240
+    ],
+    [
+     5,
+     3240,
+     4010
+    ],
+    [
+     6,
+     4010,
+     5160
+    ],
+    [
+     7,
+     5160,
+     6800
+    ],
+    [
+     8,
+     6800,
+     7720
+    ],
+    [
+     9,
+     7720,
+     8970
+    ],
+    [
+     10,
+     8970,
+     9580
+    ],
+    [
+     11,
+     9580,
+     10610
+    ],
+    [
+     12,
+     10610,
+     11560
+    ],
+    [
+     13,
+     11560,
+     12460
+    ],
+    [
+     14,
+     12460,
+     13460
+    ],
+    [
+     15,
+     13460,
+     14380
+    ],
+    [
+     16,
+     14380,
+     15480
+    ],
+    [
+     17,
+     15480,
+     17360
+    ],
+    [
+     18,
+     17360,
+     18800
+    ],
+    [
+     19,
+     18800,
+     19700
+    ],
+    [
+     20,
+     19700,
+     20770
+    ],
+    [
+     21,
+     20770,
+     21368
+    ]
+   ],
+   "candidateWindow": [
+    [
+     4,
+     2330,
+     2860
+    ],
+    [
+     5,
+     2860,
+     3470
+    ],
+    [
+     6,
+     3470,
+     4420
+    ],
+    [
+     7,
+     4420,
+     5840
+    ],
+    [
+     8,
+     5840,
+     6800
+    ],
+    [
+     9,
+     6800,
+     7960
+    ],
+    [
+     10,
+     7960,
+     8530
+    ],
+    [
+     11,
+     8530,
+     9490
+    ],
+    [
+     12,
+     9490,
+     10300
+    ],
+    [
+     13,
+     10300,
+     11640
+    ],
+    [
+     14,
+     11640,
+     12090
+    ],
+    [
+     15,
+     12090,
+     13010
+    ],
+    [
+     16,
+     13010,
+     14160
+    ],
+    [
+     17,
+     14160,
+     16080
+    ],
+    [
+     18,
+     16080,
+     17410
+    ],
+    [
+     19,
+     17410,
+     18340
+    ],
+    [
+     20,
+     18340,
+     19400
+    ],
+    [
+     21,
+     19400,
+     21368
+    ]
+   ]
+  },
+  {
+   "key": [
+    7,
+    74,
+    52
+   ],
+   "xlsrTail": 3,
+   "mmsTail": 3,
+   "disposition": "repeat_row_unresolved"
+  },
+  {
+   "key": [
+    7,
+    109,
+    6
+   ],
+   "xlsrTail": 1,
+   "mmsTail": 1,
+   "residualMs": {
+    "arabic-xlsr-ctc": [
+     455,
+     108
+    ],
+    "mms-uroman-ctc": [
+     440,
+     92
+    ]
+   },
+   "disposition": "accept",
+   "starts": [
+    2390
+   ],
+   "baselineWindow": [
+    [
+     3,
+     1430,
+     3780
+    ],
+    [
+     4,
+     3780,
+     4135
+    ]
+   ],
+   "candidateWindow": [
+    [
+     3,
+     1430,
+     2390
+    ],
+    [
+     4,
+     2390,
+     4135
+    ]
+   ]
+  }
+ ]
+}
