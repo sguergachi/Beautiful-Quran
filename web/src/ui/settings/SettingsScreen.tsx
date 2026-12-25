@@ -336,7 +336,8 @@ export function SettingsScreen({
               <p className="settings-caption">
                 Default on: Gapless-5 at 1× for seamless verse joins. Non-1× speeds always
                 use the media path so pitch stays natural. Turn off to compare dual-element
-                joins at 1×.
+                joins at 1×. Phones and tablets always use the media path, which keeps
+                reciting with the screen locked.
               </p>
             </div>
 

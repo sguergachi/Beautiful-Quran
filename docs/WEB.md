@@ -254,7 +254,18 @@ Renderers consume these; they do not re-derive curves.
 
 - Same everyayah URLs / reciter slugs as Android `Reciter`.
 - Playlist model: one clip per ayah (+ basmalah preface where applicable).
-- **Speed / pitch:** at 1×, Gapless-5 (when preferred) joins verses seamlessly.
+- **Locked phones:** phones and tablets (`needsLockScreenAudio`) recite through
+  a media element at every speed; Web Audio does not outlive a locked screen.
+  iOS also closes the audio session once the element reaches its natural end or
+  falls quiet, and then refuses `play()` until the page is opened. So on iOS the
+  one element loops every clip and is moved on 50 ms before its end (a loop seen
+  in `seeking` counts as the end), asks to play in the same task it changes
+  clips, and loops a silent WAV (`holdSilence`) through the pause between
+  verses, a verse still downloading, and the turn to the next chapter. With the
+  screen locked it plays the copy already fetched, and asks for a verse that
+  will not download again for three minutes. Do not replace any of these with a
+  plain pause or `ended`: it works until the phone is locked.
+- **Speed / pitch:** on computers at 1×, Gapless-5 (when preferred) joins verses seamlessly.
   At 0.75× / 1.25× / 1.5× the player uses the media-element path with
   `preservesPitch` so the reciter's voice stays natural (Gapless-5 Web Audio
   rate-change always pitch-shifts). Pause mid-ayah resumes from the same
@@ -267,7 +278,7 @@ Renderers consume these; they do not re-derive curves.
 - **Starting inside a verse** is part of starting it (`playIndex`'s `startMs`),
   never a seek after the voice is heard. Gapless-5 drops a position given while
   a track loads, so `Gapless5Backend` holds the start, silent, until the track
-  sounds. A suspended AudioContext (a call, iOS in the background) pauses.
+  sounds. A suspended AudioContext pauses.
 - **Word-level start:** `PlayerController.seekToWordAndPlay(ayah, positionMs)`
   seeks within the loaded clip (or rebuilds from that ayah) and plays —
   used by word taps. Mid-ayah starts never prepend the basmalah lead-in.

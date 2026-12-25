@@ -57,7 +57,8 @@ footer scrolls in, its transition runs, and the voice starts on arrival. With
 no answer in a second, or anywhere else, the chapter loads at once and the
 sheet on screen stays. The Mushaf opens the next chapter's page without
 turning to it. A page in the background gets no animation frames, so there the
-chapter loads on timers; iOS Safari may still suspend a silent page.
+chapter loads on timers, and on iOS a silent clip holds the audio session open
+until it speaks.
 
 ## Keeping the pins (hold to pin, grip to carry)
 
@@ -131,5 +132,5 @@ Media Session `playbackState` is declared `playing` for the lock screen.
   the gap.
 - No gap after the basmalah, or after the last verse unless a repeat or Play-on
   carries on.
-- iOS Safari may suspend a backgrounded page while its audio is paused, so a
-  gap held with the screen locked can wait until the page is opened again.
+- On iOS the gap is a looping silent clip, not a pause: a locked iPhone does not
+  let a paused page start again.

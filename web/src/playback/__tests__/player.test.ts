@@ -648,8 +648,9 @@ describe('changing speed, chapter and place', () => {
     vi.mocked(prefetcher.ensure).mockImplementationOnce(() => new Promise(() => {}))
     void player.seekToAyah(3)
     // The verse left behind falls silent while the new one downloads.
-    expect(audio.paused).toBe(true)
+    expect(audio.src).toMatch(/^data:audio\/wav/)
     player.pause()
+    expect(audio.paused).toBe(true)
     await player.play()
     expect(audio.src).toContain('001003')
   })
@@ -712,5 +713,106 @@ describe('changing speed, chapter and place', () => {
     expect(player.getState().error).toBeNull()
     audio.emit('error')
     expect(player.getState().error).not.toBeNull()
+  })
+})
+
+describe('a phone reciting with its screen locked', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    vi.stubGlobal('window', { requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout, clearTimeout })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function reciting(prefetcher = instantPrefetcher(), from = 1) {
+    const { PlayerController } = await import('../player')
+    const audio = new FakeAudio()
+    const player = new PlayerController(prefetcher, true, null, () => audio.asAudio(), true)
+    await player.setGapless5Enabled(true)
+    player.loadSurah(content, reciter, from, { quiet: true, warm: false })
+    await player.play()
+    return { player, audio }
+  }
+  const at = (audio: FakeAudio, seconds: number) => {
+    audio.currentTime = seconds
+    audio.emit('timeupdate')
+  }
+
+  it('uses the media element at 1x whatever the join preference', async () => {
+    const { player } = await reciting()
+    expect(player.getState()).toMatchObject({ speed: 1, isPlaying: true })
+    expect(player.isGapless5Enabled()).toBe(false)
+  })
+
+  it('moves on just before the clip would end, asking to play at once', async () => {
+    const { player, audio } = await reciting()
+    const calls = audio.play.mock.calls.length
+    at(audio, 9)
+    audio.readyState = 0
+    at(audio, 9.96)
+    await vi.waitFor(() => expect(audio.src).toContain('001002'))
+    // Before the new clip can play: iOS would refuse a later request.
+    expect(audio.play.mock.calls.length).toBe(calls + 1)
+    expect(audio.src).toMatch(/^blob:/)
+    audio.readyState = 4
+    audio.emit('canplay')
+    expect(player.getState()).toMatchObject({ isPlaying: true, nowPlaying: { ayah: 2 } })
+  })
+
+  it('takes a clip that looped before anyone looked as ended', async () => {
+    const { player, audio } = await reciting()
+    expect(audio.loop).toBe(true)
+    at(audio, 9)
+    audio.currentTime = 0.02
+    audio.emit('seeking')
+    await vi.waitFor(() => expect(player.getState().nowPlaying?.ayah).toBe(2))
+  })
+
+  it('repeats a verse in place rather than moving on at its end', async () => {
+    const { player, audio } = await reciting()
+    player.setRepeatMode('ayah')
+    at(audio, 9.97)
+    audio.currentTime = 0.02
+    audio.emit('seeking')
+    await Promise.resolve()
+    expect(player.getState().nowPlaying?.ayah).toBe(1)
+  })
+
+  it('sounds silence while a verse is still downloading, then recites it', async () => {
+    const prefetcher = instantPrefetcher()
+    const { player, audio } = await reciting(prefetcher)
+    let arrive!: (src: string) => void
+    vi.mocked(prefetcher.isWarm).mockReturnValue(false)
+    vi.mocked(prefetcher.ensure).mockImplementation((url) => new Promise((resolve) => {
+      if (url.includes('001002')) arrive = resolve
+    }))
+    at(audio, 9.96)
+    expect(audio.src).toMatch(/^data:audio/)
+    expect(audio.paused).toBe(false)
+    expect(player.getState()).toMatchObject({ isPlaying: true, isBuffering: true })
+    vi.mocked(prefetcher.isWarm).mockReturnValue(true)
+    arrive('blob:001002')
+    await vi.waitFor(() => expect(audio.src).toBe('blob:001002'))
+    expect(audio.paused).toBe(false)
+  })
+
+  it('holds the session open for the next chapter, and closes it when none follows', async () => {
+    const { player, audio } = await reciting(instantPrefetcher(), 3)
+    player.setPlaysOn(true)
+    at(audio, 9.96)
+    await vi.waitFor(() => expect(player.getState().finishedSurahId).toBe(1))
+    expect(audio.src).toMatch(/^data:audio/)
+    const next = { ...content, surah: { ...content.surah, id: 2 } }
+    player.loadSurah(next, reciter, 1, { quiet: true, warm: false })
+    await Promise.resolve()
+    expect(audio.paused).toBe(false)
+    await player.play()
+    expect(audio.src).toContain('/001001') // the basmalah lead-in clip
+    player.setPlaysOn(false)
+    await player.seekToAyah(3)
+    at(audio, 9.96)
+    await vi.waitFor(() => expect(player.getState().isPlaying).toBe(false))
+    expect(audio.paused).toBe(true)
   })
 })

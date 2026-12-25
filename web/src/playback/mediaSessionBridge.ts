@@ -23,15 +23,31 @@ export function browserMediaSession(): MediaSession | null {
 /** Owns lock-screen metadata and OS transport handlers for the web player. */
 export class MediaSessionBridge {
   constructor(
-    actions: MediaSessionActions,
+    private readonly actions: MediaSessionActions,
     private readonly session: SessionPort | null = browserMediaSession(),
     private readonly createMetadata: MetadataFactory = (track) => new MediaMetadata(track),
   ) {
+    this.arm()
+  }
+
+  /**
+   * Register the lock-screen buttons. iOS drops handlers given before the page
+   * is what is playing and shows 10-second skips, so each start repeats this.
+   */
+  arm(): void {
+    const { session, actions } = this
     if (!session) return
     session.setActionHandler('play', actions.play)
     session.setActionHandler('pause', actions.pause)
     session.setActionHandler('previoustrack', actions.previous)
     session.setActionHandler('nexttrack', actions.next)
+    for (const skip of ['seekbackward', 'seekforward'] as const) {
+      try {
+        session.setActionHandler(skip, null)
+      } catch {
+        // A browser without the action has no button to take away.
+      }
+    }
   }
 
   /**

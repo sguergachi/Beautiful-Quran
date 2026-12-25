@@ -6,8 +6,11 @@ import { tarjiSignal } from './tarjiSignal'
  * deliberately keeps one persistent element and changes its HTTPS source:
  * WebKit supports one media stream reliably, while dual-element/blob promotion
  * can wedge its playback pipeline. [AudioPrefetcher] still warms upcoming URLs.
+ * That element never ends and never rests while a recitation is under way
+ * ([holdSilence], [elementLoops]): a locked iPhone does not let it start again.
  *
- * Default join path is Gapless-5 (HTML5 + Web Audio hybrid) at 1×. Non-1×
+ * On computers the default join path is Gapless-5 (HTML5 + Web Audio hybrid) at
+ * 1×. Phones never use it: Web Audio does not outlive a locked screen. Non-1×
  * speeds use the dual-element path so [HTMLMediaElement.preservesPitch] keeps
  * natural voice (Gapless-5 Web Audio rate-change always shifts pitch).
  * [setGapless5Enabled] is the developer preference; effective transport also
@@ -24,9 +27,10 @@ import {
 } from '../data/models'
 import { BASMALAH_PLAYLIST_AYAH, surahOpensWithBasmalahPreface } from '../domain/Basmalah'
 import { AudioPrefetcher } from './audioPrefetch'
+import { MIN_END_TRIM_S } from './audioBounds'
 import { VERSE_FADE_IN_MS } from './audioFade'
 import { Gapless5Backend } from './gapless5Backend'
-import { isIOSMediaEnvironment } from './iosMedia'
+import { isIOSMediaEnvironment, needsLockScreenAudio } from './iosMedia'
 import { JoinCoordinator } from './joinCoordinator'
 import {
   HAVE_FUTURE_DATA,
@@ -41,6 +45,7 @@ import { isVerseClipUrl } from './verseClips'
 import { buildPlaylist, type PlaylistItem } from './playlistPlan'
 import { PLAYBACK_MESSAGES, describePlaybackError } from './playbackErrors'
 import { RepeatBackGrace } from './repeatBackGrace'
+import { silentClipUrl } from './silence'
 import { verseGapFollows } from './verseGap'
 
 export { wantsGapless5Transport } from './gaplessPolicy'
@@ -105,6 +110,17 @@ const CLIP_WAIT_MS = 4_000
 
 const LAST_SURAH = 114
 
+/** An element that must not reach its natural end is moved on this long before it. */
+const END_GUARD_S = 0.05
+
+/** How long the next chapter may take before the silence held for it stops. */
+const NEXT_CHAPTER_WAIT_MS = 15_000
+
+/** A verse that will not download with the screen locked is asked for again this often… */
+const LOCKED_RETRY_MS = 2_000
+/** …and for this long. */
+const LOCKED_RETRY_LIMIT_MS = 180_000
+
 interface PlayIndexOptions {
   quiet?: boolean
   fadeIn?: boolean
@@ -142,6 +158,9 @@ export class PlayerController {
    * to the first.
    */
   private awaitingClip = false
+  /** The element is looping silence, not a verse; always with [awaitingClip]. */
+  private silent = false
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null
   /** Where the clip being loaded begins; a seek made while it loads moves it. */
   private startMs = 0
   /** Clips already re-fetched once after the browser could not decode them. */
@@ -188,12 +207,18 @@ export class PlayerController {
     singleElementPlayback = isIOSMediaEnvironment(),
     mediaSession: MediaSession | null = browserMediaSession(),
     createAudio?: AudioElementFactory,
+    /** Every speed plays through a media element, never Web Audio. */
+    private readonly elementOnly = needsLockScreenAudio(),
   ) {
+    if (singleElementPlayback && typeof navigator !== 'undefined') {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (session) session.type = 'playback'
+    }
     this.prefetcher = prefetcher
     // Elements emit asynchronously: the `pause` of one just parked for
     // Gapless-5 arrives when it no longer speaks for playback.
     const live = (handle: () => void) => () => {
-      if (!this.gapless5Enabled) handle()
+      if (!this.gapless5Enabled && !this.silent) handle()
     }
     this.transport = new MediaElementTransport(
       singleElementPlayback,
@@ -201,6 +226,8 @@ export class PlayerController {
         timeUpdate: live(() => {
           this.onTime()
           this.maybePrepJoin()
+          // A hidden page gets no animation frames to find the verse's end in.
+          this.maybeAdvanceAtAudibleEnd()
         }),
         ended: () => void this.onEnded(),
         seeking: live(() => {
@@ -212,16 +239,22 @@ export class PlayerController {
           }
           // Native loop seeking is authoritative even if background throttling
           // missed the end of the clip. An arbitrary position poll cannot do this.
-          if (this.active.loop && !this.awaitingClip) this.onVerseLooped()
+          if (!this.active.loop || this.awaitingClip) return
+          if (this.nativeAyahLoop()) this.onVerseLooped()
+          // The clip ran out before the verse was moved on: this is its end.
+          else if (!this.gaplessAdvancing && this.positionMs < 1000 &&
+              this.state.positionMs > this.positionMs + 250) void this.advanceAfterClip()
         }),
         play: live(() => {
-          this.pauseSuppressRemaining = 0
+          // Suppressed pauses run on to `playing`: a clip can be asked to play
+          // while the swap that brought it is still settling.
           this.patch({ isPlaying: true, error: null })
         }),
         playing: live(() => {
           this.pauseSuppressRemaining = 0
           this.setBuffering(false)
           this.patch({ isPlaying: true, error: null })
+          this.mediaSession.arm()
         }),
         pause: live(() => this.onMediaPause()),
         waiting: live(() => this.setBuffering(true)),
@@ -358,6 +391,7 @@ export class PlayerController {
     if (this.gapless5Enabled && this.gapless5) {
       return this.gapless5.getPositionMs()
     }
+    if (this.silent) return this.state.positionMs
     return Math.round(this.active.currentTime * 1000)
   }
 
@@ -391,7 +425,7 @@ export class PlayerController {
 
   /** Gapless-5 loads remote HTTPS URLs itself; a range-sourced verse only exists as a fetched blob. */
   private wantsGapless5(): boolean {
-    return !this.reciter?.rangeSourced && wantsGapless5Transport(
+    return !this.elementOnly && !this.reciter?.rangeSourced && wantsGapless5Transport(
       this.gapless5Preferred,
       this.state.speed,
       this.verseGapMs,
@@ -500,7 +534,7 @@ export class PlayerController {
       onFailedTrack: (index) => {
         if (this.gapless5Enabled) void this.playIndex(index, this.state.isPlaying)
       },
-      // iOS in the background, a call, a pulled output: the voice has stopped,
+      // A call, a pulled output: the voice has stopped,
       // and the library's own clock would carry the ink on without it.
       onInterrupted: () => {
         if (this.gapless5Enabled && this.state.isPlaying) this.pause()
@@ -729,15 +763,20 @@ export class PlayerController {
    */
   private maybeAdvanceAtAudibleEnd() {
     if (this.gapless5Enabled || this.gaplessAdvancing || this.verseGap || this.awaitingClip || !this.state.isPlaying) return
-    const current = this.playlist[this.index]
-    if (!this.joins.crossedAudibleEnd(current)) return
+    // The element repeats the verse by itself.
+    if (this.nativeAyahLoop()) return
+    if (!this.crossedClipEnd()) return
     if (this.verseGapApplies()) {
       this.holdVerseGap()
       return
     }
 
     const next = this.peekNextIndex({ forStandby: false })
-    if (next == null) return
+    if (next == null) {
+      // Nothing follows, and this element would loop rather than end.
+      if (this.transport.singleElement) void this.advanceAfterClip()
+      return
+    }
     const nextItem = this.playlist[next]
     if (!nextItem) return
 
@@ -773,7 +812,7 @@ export class PlayerController {
             (Number.isFinite(this.active.duration) &&
               this.active.duration > 0 &&
               this.active.currentTime >= this.active.duration - 0.05)
-          if (ended || this.joins.crossedAudibleEnd(this.playlist[this.index])) {
+          if (ended || this.crossedClipEnd()) {
             void this.advanceAfterClip()
             return
           }
@@ -784,17 +823,29 @@ export class PlayerController {
     })()
   }
 
+  /** Where the clip is left for the next one, or null to let it end by itself. */
+  private clipEndS(): number | null {
+    const duration = this.active.duration
+    if (!Number.isFinite(duration) || duration <= 0) return null
+    const bounds = this.joins.boundsFor(this.playlist[this.index])
+    if (bounds && duration - bounds.endS >= MIN_END_TRIM_S) return bounds.endS
+    return this.transport.singleElement ? duration - END_GUARD_S : null
+  }
+
+  private crossedClipEnd(): boolean {
+    const endS = this.clipEndS()
+    return endS != null && this.active.currentTime >= endS
+  }
+
   /** Timer-backed boundary so a short trim window cannot fall between rAFs. */
   private scheduleGaplessBoundary() {
     if (this.gapless5Enabled) return
     if (this.gaplessTimer != null) window.clearTimeout(this.gaplessTimer)
     this.gaplessTimer = null
-    if (!this.state.isPlaying || this.gaplessAdvancing || this.verseGap) return
-    const item = this.playlist[this.index]
-    const bounds = this.joins.boundsFor(item)
-    const duration = this.active.duration
-    if (!bounds || !Number.isFinite(duration) || duration - bounds.endS < 0.04) return
-    const remainingS = Math.max(0, bounds.endS - this.active.currentTime)
+    if (!this.state.isPlaying || this.gaplessAdvancing || this.verseGap || this.awaitingClip || this.nativeAyahLoop()) return
+    const endS = this.clipEndS()
+    if (endS == null) return
+    const remainingS = Math.max(0, endS - this.active.currentTime)
     const delayMs = Math.max(8, remainingS / Math.max(0.1, this.state.speed) * 1_000)
     const expectedIndex = this.index
     this.gaplessTimer = window.setTimeout(() => {
@@ -807,7 +858,8 @@ export class PlayerController {
   }
 
   private seekActiveToAudibleStart(index: number) {
-    this.joins.seekToAudibleStart(this.playlist[index])
+    const startS = this.joins.boundsFor(this.playlist[index])?.startS ?? 0
+    if (this.active.currentTime < startS) this.placeActive(startS * 1000)
   }
 
   /**
@@ -866,7 +918,11 @@ export class PlayerController {
     // The chapter on screen has been replaced: whatever was playing has ended.
     this.endVerseGap()
     this.stopTick()
+    // Played on to from the chapter before: its silence holds until this speaks.
+    const playedOnTo = this.silent && this.state.finishedSurahId === content.surah.id - 1
+    if (this.silent && !playedOnTo) this.dropSilence()
     if (this.gapless5Enabled) this.gapless5?.clear()
+    else if (playedOnTo) { /* keep the element sounding */ }
     else if (!this.active.paused) this.active.pause()
     if (this.state.isPlaying || this.state.isBuffering) this.patch({ isPlaying: false, isBuffering: false })
     this.loadPlaylist(content, reciter, startAyah, opts.warm !== false)
@@ -928,7 +984,7 @@ export class PlayerController {
       ayah <= range.last
     if (this.state.repeatMode === 'range' && !keepRange) {
       this.patch({ repeatMode: 'off', repeatRange: null })
-      this.active.loop = false
+      this.active.loop = this.elementLoops()
     }
 
     const np = this.state.nowPlaying
@@ -1001,7 +1057,7 @@ export class PlayerController {
       // Intent before await play() so chrome recess does not wait on the
       // media element (and so a mid-await pause still sees isPlaying).
       this.publishNowPlaying({ playing: true, startMs })
-      this.active.loop = this.nativeAyahLoop()
+      this.active.loop = this.elementLoops()
       // Prefer transport helper so defaultPlaybackRate stays in sync.
       this.transport.setSpeed(this.state.speed)
       this.updateMediaSession()
@@ -1060,7 +1116,8 @@ export class PlayerController {
     if (autoplay && !this.prefetcher.isWarm(item.url)) {
       this.setBuffering(true)
       // The verse that was left must not go on reciting under the new one.
-      if (!this.active.paused) {
+      if (this.transport.singleElement) this.holdSilence()
+      else if (!this.active.paused) {
         this.beginPauseSuppress()
         this.active.pause()
       }
@@ -1069,7 +1126,7 @@ export class PlayerController {
     // A range-sourced verse has no playable remote URL: it must be fetched (and cut) first.
     const warmedSrc = quiet && !isVerseClipUrl(item.url)
       ? this.prefetcher.resolveSrc(item.url)
-      : await this.clipSource(item.url)
+      : await this.clipSource(item.url, token)
     if (token !== this.playToken) return
     // User may have paused while warming.
     if (autoplay && !this.state.isPlaying) {
@@ -1080,14 +1137,24 @@ export class PlayerController {
     // iOS gets one persistent media element and an ordinary HTTPS source.
     // The read-ahead fetch above warms the browser HTTP cache, while avoiding
     // WebKit's fragile blob-media and multi-element playback paths.
-    const src = this.transport.singleElement && !isVerseClipUrl(item.url) ? item.url : warmedSrc
+    // With the screen locked or no network, the copy in hand is the one that
+    // is sure to start.
+    const local = isVerseClipUrl(item.url) || (this.prefetcher.isWarm(item.url) && (pageHidden() || navigator.onLine === false))
+    const src = this.transport.singleElement && !local ? item.url : warmedSrc
+    if (quiet && this.silent) {
+      // Still [awaitingClip]: Play fetches the verse, over the silence.
+      this.patch({ durationMs: 0 })
+      this.schedulePrefetch()
+      return
+    }
 
     // Only suppress the pause→isPlaying:false sync when we intend to keep
     // playing after the src swap. Quiet loads (openSurah) must still clear it.
     if (autoplay) this.beginPauseSuppress()
+    this.clearSilence()
     this.transport.loadActive({
       src,
-      loop: this.nativeAyahLoop(),
+      loop: this.elementLoops(),
       playbackRate: this.state.speed,
       volume: opts.fadeIn ? 0 : 1,
     })
@@ -1120,6 +1187,11 @@ export class PlayerController {
       // chrome must stay recessed through canplay.
       this.patch({ isPlaying: true, error: null })
       try {
+        // Asked for in the same task the last clip stopped in: iOS does not
+        // grant it later to a locked page. A start inside the verse waits for
+        // its place instead, so that the opening is never heard.
+        const started = this.transport.singleElement && this.startMs === 0 ? this.active.play() : null
+        started?.catch(() => {})
         if (this.active.readyState < HAVE_FUTURE_DATA) {
           this.setBuffering(true)
           await this.transport.waitForCanPlay()
@@ -1134,7 +1206,7 @@ export class PlayerController {
         this.transport.setSpeed(this.state.speed)
         if (this.startMs > 0) this.placeActive(this.startMs)
         else this.seekActiveToAudibleStart(i)
-        await this.active.play()
+        await (started ?? this.active.play())
         if (token !== this.playToken) return
         if (!this.state.isPlaying) {
           if (!opts.fadeIn) return
@@ -1165,7 +1237,17 @@ export class PlayerController {
   }
 
   /** The whole clip when it arrives in time, else its remote stream. */
-  private async clipSource(url: string): Promise<string> {
+  private async clipSource(url: string, token: number): Promise<string> {
+    if (this.transport.singleElement && pageHidden()) {
+      // Nothing is on screen to press Play again: outlast a lost connection
+      // under the silence rather than stop on it.
+      const until = performance.now() + LOCKED_RETRY_LIMIT_MS
+      while (token === this.playToken && pageHidden() && performance.now() < until) {
+        const kept = await this.prefetcher.ensure(url)
+        if (kept) return kept
+        await new Promise((resolve) => globalThis.setTimeout(resolve, LOCKED_RETRY_MS))
+      }
+    }
     const whole = this.prefetcher.ensure(url)
     // A range-sourced verse has no stream to fall back on.
     if (isVerseClipUrl(url)) return (await whole) ?? url
@@ -1176,6 +1258,36 @@ export class PlayerController {
     const src = await Promise.race([whole, late])
     globalThis.clearTimeout(timer)
     return src ?? this.prefetcher.resolveSrc(url)
+  }
+
+  /**
+   * Keep a single element sounding, silently, while it has no verse to give.
+   * [limitMs] ends it if nothing comes.
+   */
+  private holdSilence(limitMs?: number) {
+    this.awaitingClip = true
+    if (!this.silent || this.active.paused) {
+      this.silent = true
+      this.transport.loadActive({ src: silentClipUrl(), loop: true, playbackRate: 1, volume: 1 })
+      this.active.play().catch(() => {})
+    }
+    if (this.silenceTimer != null) globalThis.clearTimeout(this.silenceTimer)
+    this.silenceTimer = limitMs == null ? null : globalThis.setTimeout(() => {
+      if (this.silent && !this.state.isPlaying) this.active.pause()
+    }, limitMs)
+  }
+
+  private clearSilence() {
+    this.silent = false
+    if (this.silenceTimer != null) globalThis.clearTimeout(this.silenceTimer)
+    this.silenceTimer = null
+  }
+
+  /** Stop the silence; the element still needs its verse. */
+  private dropSilence() {
+    if (!this.silent) return
+    this.active.pause()
+    this.clearSilence()
   }
 
   /** Move the element without its `seeking` reading as a native loop. */
@@ -1507,6 +1619,11 @@ export class PlayerController {
       this.onTime()
       return
     }
+    if (this.verseGap && this.silent) {
+      // The finished verse has left the element: bring it back at that place.
+      void this.playIndex(this.index, this.state.isPlaying, { startMs: ms })
+      return
+    }
     this.startMs = Math.max(0, ms)
     if (this.awaitingClip) {
       this.patch({ positionMs: this.startMs })
@@ -1564,7 +1681,7 @@ export class PlayerController {
   setRepeatMode(mode: PlayerState['repeatMode'], range: PlayerState['repeatRange'] = null) {
     this.backGrace.clear()
     this.patch({ repeatMode: mode, repeatRange: range })
-    this.active.loop = this.nativeAyahLoop()
+    if (!this.silent) this.active.loop = this.elementLoops()
     this.gapless5?.applyRepeat(mode)
     // Standby target may change when entering/leaving range or surah repeat.
     void this.prepareStandby()
@@ -1575,6 +1692,7 @@ export class PlayerController {
     this.playToken++
     this.pauseSuppressRemaining = 0
     this.recoveringStall = false
+    this.clearSilence()
     this.joins.cancelFades()
     this.joins.stop()
     this.gapless5?.clear()
@@ -1618,7 +1736,6 @@ export class PlayerController {
     const next = this.peekNextIndex({ forStandby: false })
     if (next == null) {
       this.setBuffering(false)
-      this.active.pause()
       this.finishRecitation()
       return
     }
@@ -1643,6 +1760,11 @@ export class PlayerController {
 
   /** The chapter has played out by itself (never a pause, a stop or an error). */
   private finishRecitation() {
+    if (!this.gapless5Enabled) {
+      this.stopTick()
+      if (this.transport.singleElement && this.playsOn && this.surahId < LAST_SURAH) this.holdSilence(NEXT_CHAPTER_WAIT_MS)
+      else this.active.pause()
+    }
     this.patch({ isPlaying: false, finishedSurahId: this.surahId })
   }
 
@@ -1661,7 +1783,7 @@ export class PlayerController {
 
   async setVerseGap(ms: number): Promise<void> {
     this.verseGapMs = Math.max(0, ms)
-    this.active.loop = this.nativeAyahLoop()
+    if (!this.silent) this.active.loop = this.elementLoops()
     if (this.verseGapMs <= 0 && this.verseGap) {
       const playing = this.verseGap.timer != null
       this.endVerseGap()
@@ -1677,6 +1799,11 @@ export class PlayerController {
     return this.state.repeatMode === 'ayah' && this.verseGapMs <= 0
   }
 
+  /** A lone element loops every clip, so it never reaches an end iOS would close the session at. */
+  private elementLoops(): boolean {
+    return this.transport.singleElement || this.nativeAyahLoop()
+  }
+
   private verseGapApplies(): boolean {
     if (this.verseGapMs <= 0) return false
     const continues = this.state.repeatMode === 'ayah' || this.peekNextIndex() != null ||
@@ -1690,7 +1817,8 @@ export class PlayerController {
     this.stopTick()
     this.joins.cancelFades()
     this.verseGap = { timer: null }
-    if (!this.active.paused) this.active.pause()
+    if (this.transport.singleElement) this.holdSilence()
+    else if (!this.active.paused) this.active.pause()
     this.setBuffering(false)
     // Re-assert: a clip's natural end pauses the element just before `ended`.
     this.patch({ isPlaying: true, error: null })
@@ -1734,6 +1862,10 @@ export class PlayerController {
       album: 'Beautiful Quran',
     })
   }
+}
+
+function pageHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden'
 }
 
 export const player = new PlayerController()
