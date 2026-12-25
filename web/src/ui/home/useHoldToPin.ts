@@ -25,6 +25,8 @@ export function useHoldToPin({ pinned, holdable = true, onTap, onToggle }: {
   // A press that was a hold (full, let go early, or dragged off) is not a
   // click. Stamped, so a click that never comes cannot swallow a later one.
   const swallowClickAt = useRef(Number.NEGATIVE_INFINITY)
+  // Full, but the finger is still down: its release, however late, is no click.
+  const confirmed = useRef(false)
   const swallowNextClick = () => {
     swallowClickAt.current = performance.now()
   }
@@ -45,6 +47,7 @@ export function useHoldToPin({ pinned, holdable = true, onTap, onToggle }: {
   const onPointerDown = (event: PointerEvent) => {
     // One hold at a time: a second finger never starts a second timer.
     endHold()
+    confirmed.current = false
     if (!holdable || !event.isPrimary) return
     // A secondary button, or a Mac's Ctrl+click, is the context menu.
     if (event.pointerType === 'mouse' && (event.button !== 0 || event.ctrlKey)) return
@@ -57,6 +60,7 @@ export function useHoldToPin({ pinned, holdable = true, onTap, onToggle }: {
     }, HOLD_START_MS)
     fullTimer.current = window.setTimeout(() => {
       fullTimer.current = null
+      confirmed.current = true
       swallowNextClick()
       start.current = null
       setHolding(false)
@@ -68,9 +72,11 @@ export function useHoldToPin({ pinned, holdable = true, onTap, onToggle }: {
 
   /** A hold that drains is not a click: past the tap's time, swallow it. */
   const drain = (event: PointerEvent) => {
-    if (start.current != null && holdOutcome(event.timeStamp - start.current.at) === 'cancel') {
+    if (confirmed.current
+      || (start.current != null && holdOutcome(event.timeStamp - start.current.at) === 'cancel')) {
       swallowNextClick()
     }
+    confirmed.current = false
     endHold()
   }
 

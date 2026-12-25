@@ -70,7 +70,7 @@ moving between screens.
   with wet ink and holding it full is the confirmation.
 - **Hold the Continue pill** to pin (or unpin) the chapter it names, without
   scrolling to its row. Same gesture and ink; a tap still continues listening.
-  Android only for now.
+  Android and web (`web/src/ui/home/useHoldToPin.ts`).
 - **Reorder from the band's head** *(hidden for now — `PinReorderOffered = false`
   in `PinReorder.kt`, since pin order no longer sets what plays next)*. The grips stick out, so they stay put
   away: the PINNED flag carries an icon-only button (up and down arrows,
