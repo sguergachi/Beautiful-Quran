@@ -96,6 +96,7 @@ internal class RepeatRewindInk(
                 minDistance = t.rewindMinWords.coerceAtLeast(1),
                 landAfterMs = t.rewindLandMs.coerceAtLeast(0).toLong(),
                 easeIn = t.rewindEaseIn,
+                leadMs = state.calibration.wordLeadMs,
             ),
             v,
         )
@@ -160,7 +161,10 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean, activeWord: Activ
                 val shades = FloatArray(plan.from - plan.to + 1) { i ->
                     RepeatRewind.shade(plans, occurrence, frame.inkMs, plan.to + i)
                 }
-                if (shades.all { it == RepeatRewind.UNTOUCHED }) null
+                // Timed past the jump but the edge has yet to set off (the jump often
+                // falls early inside the silence): the words keep the coat they wear,
+                // an earlier repeat's orange included.
+                if (occurrence != plan.jumpIndex && shades.all { it == RepeatRewind.UNTOUCHED }) null
                 else {
                     // The words change occurrence in composition, a poll behind this
                     // frame. Until they have, the orange they wear is the last

@@ -83,6 +83,15 @@ internal object EnglishPauses {
     const val REWIND_LOOK_AFTER_MS = 300L
     const val REWIND_RETURN_MS = 1_500L
 
+    /**
+     * [REWIND_DB] is crossed while a held word is still trailing off: at once
+     * in Al-Afasy's 2:17, but 120 ms before the voice is gone in his 2:23, and
+     * 100 ms or more in one of his rewinds in six. The quiet begins once the
+     * level is within this of the quiet's own middle level (so half of it at
+     * least is always left), never asking for more than [QUIET_DB].
+     */
+    const val REWIND_SETTLE_DB = 4f
+
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
 
@@ -132,7 +141,24 @@ internal object EnglishPauses {
             val to = hopAt(jumpMs + REWIND_RETURN_MS).coerceIn(from, db.size)
             return runs(REWIND_DB, from, to)
                 .filter { it[0] <= jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
-                .map { AudibleSilence(it[0], it[1]) }
+                .map { AudibleSilence(settled(it[0], it[1], jumpMs), it[1]) }
+        }
+
+        /**
+         * Where the quiet [startMs]..[endMs] has stopped trailing off
+         * ([REWIND_SETTLE_DB]), still in reach of the jump at [jumpMs].
+         */
+        private fun settled(startMs: Long, endMs: Long, jumpMs: Long): Long {
+            // One past the first: a hop's time is rounded down, so [hopAt] may name the one before.
+            val from = (hopAt(startMs) + 1).coerceIn(0, db.size)
+            val to = hopAt(endMs).coerceIn(from, db.size)
+            if (to - from < 2) return startMs
+            val middle = db.copyOfRange(from, to).also { it.sort() }[(to - from) / 2]
+            val gone = (middle + REWIND_SETTLE_DB).coerceIn(QUIET_DB, REWIND_DB)
+            var h = from
+            while (h < to && db[h] >= gone) h++
+            if (h == from) return startMs
+            return minOf(at(h), jumpMs + REWIND_LOOK_AFTER_MS - 1).coerceAtLeast(startMs)
         }
 
         /** Every pause for a verse whose marked stops lead into words timed at [stopBoundaries]. */

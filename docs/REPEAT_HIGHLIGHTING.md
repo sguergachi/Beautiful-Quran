@@ -662,6 +662,19 @@ too fast and abrupt, so it became this single continuous edge.)
   25/28), with longer runs, since the shallow quiet starts as the voice trails
   off. With neither (contiguous timings, the verse's audio not read yet,
   often the first verse played) there is no rewind.
+- **The run is laid on what is heard.** Two things made it look out of step
+  with the silence, by a different amount each time (reported on Al-Afasy 2:17
+  and 2:23). The ink clock runs ahead of the voice on purpose
+  (`HighlightCalibration.wordLeadMs`: per reciter and per output), and the plan
+  compared the audio's silence with it directly, so the edge set off that much
+  before the voice was heard to stop. The plan now adds the lead back
+  (`Settings.leadMs`): the edge leaves as the voice stops and lands 100 ms
+  before it returns on any output and reciter (sooner only where the fresh coat
+  starts sooner, at a lead over 100). And −12 dB is crossed while a held word is
+  still trailing off: 14 ms before it is gone in 2:17, 118 ms in 2:23, 100 ms or
+  more in 115 of his 705 rewinds. The quiet now begins once the level is within
+  4 dB of its own middle level (`EnglishPauses.REWIND_SETTLE_DB`). The later start often falls after the timed jump, so until the
+  edge sets off the words keep the coat they wear, orange included.
 - **The held word's wash finishes first.** Word timings run the held word's
   forward wash up to the jump, so the rewind began over a word still washing
   in and the two fought there. When a word holds a rewind, its forward wash now

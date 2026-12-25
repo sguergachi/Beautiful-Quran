@@ -54,11 +54,21 @@ object RepeatRewind {
          * at the target just before the voice; never under half the silence.
          */
         val landEarlyMs: Long = 100L,
+        /**
+         * How far the ink clock runs ahead of the heard voice. Words light early
+         * by it on purpose; the silence is something the reader hears, so the
+         * run is laid on the heard voice, the same on every output and reciter.
+         */
+        val leadMs: Long = 0L,
         /** Share of the run spent gathering speed out of rest: a long, slow ease in. */
         val easeIn: Float = 0.35f,
     )
 
-    /** One backtrack's rewind, on the verse's timing clock. */
+    /**
+     * One backtrack's rewind, on the ink clock: [startMs] and [landMs] already
+     * carry [Settings.leadMs], so they fall where the voice is heard to stop
+     * and just before it is heard to return.
+     */
     data class Plan(
         /** The furthest word reached: the first the edge crosses. */
         val from: Int,
@@ -75,8 +85,9 @@ object RepeatRewind {
         /** When the timings say the voice returns at [to]. */
         val jumpMs: Long,
         /**
-         * When the edge reaches [to]'s first letter: where the audio's silence
-         * ends (the voice really returns), else [jumpMs]; less [Settings.landEarlyMs].
+         * When the edge reaches [to]'s first letter: [Settings.landEarlyMs]
+         * before the voice is heard to return, but never after [voiceBackMs],
+         * where the fresh coat begins (unless asked to by [Settings.landAfterMs]).
          */
         val landMs: Long,
         /** Where the silence ends: the target's fresh coat waits for the voice. */
@@ -170,7 +181,6 @@ object RepeatRewind {
             if (jumpMs <= here.startMs) continue
             // Wait for the silence: no rewind over a word still being said.
             val silence = silence(here, next, jumpMs, quiet) ?: continue
-            val start = silence.first
             var endIndex = i + 1
             for (j in i + 1..segments.lastIndex) {
                 val p = segments[j].position
@@ -182,7 +192,11 @@ object RepeatRewind {
             // Up to the silence's end: where the voice really comes back.
             val voiceBack = silence.last
             val targetVoiced = (minOf(next.endMs, nextHoldEnd) - voiceBack).coerceAtLeast(0L)
-            val quicker = settings.landEarlyMs.coerceIn(0L, (voiceBack - start).coerceAtLeast(0L) / 2)
+            // From here on the ink clock: the same moments, heard [leadMs] later on it.
+            val half = (voiceBack - silence.first).coerceAtLeast(0L) / 2
+            val lead = settings.leadMs.coerceAtLeast(0L)
+            val start = silence.first + minOf(lead, half)
+            val quicker = (settings.landEarlyMs - lead).coerceIn(0L, (voiceBack - start).coerceAtLeast(0L) / 2)
             val land = voiceBack - quicker + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             plans += Plan(
                 from = here.position,

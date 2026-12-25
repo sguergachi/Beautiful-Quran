@@ -283,4 +283,35 @@ class RepeatRewindTest {
         assertEquals(UNTOUCHED, shade(plans, 3, 3500, 3), 0f)
         assertEquals(UNTOUCHED, shade(plans, null, 7000, 7), 0f)
     }
+
+    @Test
+    fun `the run is laid on the heard voice whatever the ink's lead`() {
+        // Al-Afasy's 2:17 (12 back to 10) and 2:23 (10 back to 9), as the audio has them.
+        val cases = listOf(
+            listOf(seg(11, 11000, 12190), seg(12, 12190, 13720), seg(10, 13720, 14600)) to 13347L..13764L,
+            listOf(seg(9, 7000, 8280), seg(10, 8280, 9550), seg(9, 9550, 10400)) to 9194L..9624L,
+        )
+        for ((segments, quiet) in cases) for (lead in listOf(0L, 100L, 200L)) {
+            val plan = RepeatRewind.plan(segments, listOf(quiet), RepeatRewind.Settings(leadMs = lead)).single()
+            // Heard time is ink time less the lead: it sets off as the voice stops...
+            assertEquals(quiet.first, plan.startMs - lead)
+            // ...and lands 100 ms before it is heard again, or as the fresh coat begins if that is sooner.
+            assertEquals(quiet.last - maxOf(100L, lead), plan.landMs - lead)
+            assertEquals(quiet.last, plan.voiceBackMs)
+        }
+        // A lead longer than half a short silence leaves half of it to run in.
+        val short = RepeatRewind.plan(repeat, listOf(7400L..7600L), RepeatRewind.Settings(leadMs = 300L)).single()
+        assertEquals(7500L, short.startMs)
+        assertEquals(7600L, short.landMs)
+    }
+
+    @Test
+    fun `an edge that sets off after the timed jump leaves the words as they were until then`() {
+        val plans = RepeatRewind.plan(repeat, listOf(7550L..8000L), RepeatRewind.Settings(leadMs = 100L))
+        assertEquals(7650L, plans.single().startMs)
+        assertTrue(RepeatRewind.running(plans, 7, 7620L))
+        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 7, 7620, p), 0f)
+        assertTrue(shade(plans, 7, 7850, 7) < 1f)
+        assertEquals(0f, shade(plans, 7, 8000, 3), 0f)
+    }
 }
