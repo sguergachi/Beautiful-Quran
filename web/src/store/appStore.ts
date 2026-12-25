@@ -123,7 +123,8 @@ export interface RootViewerState {
   origin: 'recto' | 'verso'
 }
 
-const START_SEEK_GRACE_MS = 1_500
+/** Android parity: Back restarts the verse after 1.3 s heard (was 1.5 s until 2026-12-25). */
+const START_SEEK_GRACE_MS = 1_300
 const WORD_CLIP_POLL_MS = 16
 const WORD_CLIP_READY_TIMEOUT_MS = 4_000
 const WORD_CLIP_SEEK_SLACK_MS = 40

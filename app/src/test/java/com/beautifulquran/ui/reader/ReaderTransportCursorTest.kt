@@ -66,6 +66,50 @@ class ReaderTransportCursorTest {
         assertEquals(ReaderTransportCursor.Position(0, 300), cursor.current(0, 300, seek(2, 0)))
     }
 
+    @Test
+    fun `a restart landing past the skipped lead-in still retires the pending press`() {
+        // Silence skipping lands the restart at 420 ms, not 0.
+        cursor.seek(6, 0, clockId = 2)
+        val heard = cursor.current(6, 3_200, seek(3, 420))
+        assertEquals(6, heard.ayah)
+        assertEquals(3_200, heard.positionMs)
+        assertEquals(2_780, heard.sinceEntryMs)
+    }
+
+    @Test
+    fun `back at the third word after a restart restarts again rather than leaving the verse`() {
+        cursor.seek(6, 0, clockId = 2)
+        val position = cursor.current(6, 2_400, seek(3, 600))
+        assertEquals(position.sinceEntryMs > 1_300, true)
+    }
+
+    @Test
+    fun `a quick second back after the restart lands still reaches the previous verse`() {
+        cursor.seek(6, 0, clockId = 2)
+        assertEquals(300, cursor.current(6, 900, seek(3, 600)).sinceEntryMs)
+    }
+
+    @Test
+    fun `an earlier midpoint landing cannot acknowledge a later restart`() {
+        cursor.seek(6, 0, clockId = 0)
+        assertEquals(ReaderTransportCursor.Position(6, 0), cursor.current(6, 20_000, seek(1, 20_000)))
+    }
+
+    @Test
+    fun `the verse entry is forgotten once the clock moves on`() {
+        cursor.seek(6, 0, clockId = 2)
+        cursor.current(6, 1_000, seek(3, 600))
+        val transition = seek(4, 0).copy(reason = Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        assertEquals(ReaderTransportCursor.Position(7, 500), cursor.current(7, 500, transition))
+    }
+
+    @Test
+    fun `back just after running on into a verse past its quiet opening reaches the previous verse`() {
+        // Hani 4:148 is entered at 3933 ms.
+        val transition = seek(4, 3_933).copy(reason = Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        assertEquals(200, cursor.current(148, 4_133, transition).sinceEntryMs)
+    }
+
     private fun seek(clockId: Long, positionMs: Long) = PlaybackPositionEvents(
         clockId = clockId,
         reason = Player.DISCONTINUITY_REASON_SEEK,
