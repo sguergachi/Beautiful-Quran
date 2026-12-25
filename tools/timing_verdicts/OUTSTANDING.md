@@ -5,6 +5,36 @@ verdict has reviewed them yet. The fail-closed delta gate withholds each of
 them; this file keeps that from being silent. Remove an entry when its rows ship
 with a verdict, are held with their model scores, or its cause is reverted.
 
+## Late closing words beyond the four accepted (2026-12-25)
+
+`tools/find_late_tails.py` read Arabic XLSR's fixed-sequence audit of every
+delivered QF runtime row (37,411: Alafasy 6,235, Husary 6,236, Abdul Basit
+6,236, Minshawi 6,236, Sudais 6,232, Hani 6,236; live revisions of 2026-12-24)
+and MMS/uroman over XLSR's 24 candidates. Four ship (Hani 109:6, 31:27; Abdul
+Basit 34:18, 36:60). The other twenty stay byte-for-byte baseline:
+
+- **Onset shifted by the finalizer (4):** Hani 1:1, Husary 13:24, 22:70,
+  29:40. `finalize_timing_rows` applies the verse's audio onset after the typed
+  corrections run, so the delivered tail is not the row a correction sees.
+  Hani 1:1 is its own fault: quran-align's row was already on the file clock,
+  and the 945 ms onset moves every word after بِسۡمِ late (both models put
+  ٱلرَّحِيمِ at 2730, it is timed 3725). It needs a fix in the finalizer's
+  onset handling, not a late-tail entry.
+- **Models disagree (4):** Hani 13:33, Husary 23:9, Sudais 5:83, 18:44. Both
+  hear a late tail but put a moved start more than 250 ms apart, or MMS is
+  unsure of the last word (p < 0.5).
+- **Row off beyond its tail (2):** Abdul Basit 33:23, 36:21. Moving the tail
+  still leaves a mean residual over 250 ms: the row has more than a late tail.
+- **Repeat in the row (4):** Abdul Basit 33:35, Alafasy 78:40, Hani 9:33,
+  74:52. A row with a re-say needs the rewind audits, not a boundary move.
+- **Past the audio (1):** Abdul Basit 33:56; its delivered last end already
+  runs past the file.
+- **One-word verses (5):** 42:2 for Alafasy, Abdul Basit and Minshawi; Husary
+  36:1, 42:1. A late start there is the verse onset.
+
+Evidence: `tools/timing_evidence/late-tail-review.json`; the audit JSONL stays
+private in `~/qasr/audits/qf-runtime-20261224/`.
+
 ## Unspoken rewind runs beyond Minshawi (#976, 2026-12-15)
 
 `tools/audit_rewind_runs.py` scored every Minshawi Murattal rewind (438 rows)

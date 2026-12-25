@@ -21,7 +21,7 @@
     "newRows": "hold"
   },
   "summary": {
-    "accepted_timestamp": 5,
+    "accepted_timestamp": 9,
     "accepted_topology": 76,
     "held_added": 1,
     "held_timestamp": 162,
@@ -37368,6 +37368,478 @@
             "baselineScore": -0.07524355802805587,
             "candidateScore": -0.06639251021369956,
             "removedOccurrenceMaxLabelProbability": 0.9455901483694712
+          }
+        ]
+      }
+    },
+    "Abdul_Basit_Murattal_64kbps:34:18": {
+      "verdict": "accept",
+      "kinds": [
+        "timestamp"
+      ],
+      "baselinePayloadHash": "25e5ab44099f636812321072c8f30e9a00c44032ede8b9373f11397fc4688074",
+      "candidatePayloadHash": "9c341b7ca032b8db3f5da2a636a3b4a58430371047d081de14625eb625c7c4ef",
+      "reason": "Both models hear the closing words well before their timing; the last word was timed after the voice.",
+      "evidence": {
+        "kind": "dual_model_boundary",
+        "audioSha256": "c6409fcf3433fa53b6aac1d49837c92ea553b4e353cb75eb0eab4df655d2687a",
+        "artifact": "tools/timing_evidence/late-tail-review.json",
+        "summary": "The closing 1 word(s) move onto the voice; every other boundary and the last end stay.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "decoded audio bounds, identical occurrence sequence, unchanged last end",
+          "decodedDurationMs": 18808,
+          "boundsWithinTolerance": true,
+          "durationToleranceMs": 50,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": []
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 121.23529411764706,
+            "candidateResidualMs": 53.0,
+            "baselineScore": -121.23529411764706,
+            "candidateScore": -53.0,
+            "movedWords": [
+              {
+                "position": 17,
+                "storedStartMs": 18130,
+                "forcedStartMs": 16847,
+                "candidateStartMs": 16970,
+                "meanLabelProbability": 0.6165387194056772
+              }
+            ]
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 120.6470588235294,
+            "candidateResidualMs": 66.17647058823529,
+            "baselineScore": -120.6470588235294,
+            "candidateScore": -66.17647058823529,
+            "movedWords": [
+              {
+                "position": 17,
+                "storedStartMs": 18130,
+                "forcedStartMs": 17087,
+                "candidateStartMs": 16970,
+                "meanLabelProbability": 0.8243222470170751
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "Abdul_Basit_Murattal_64kbps:36:60": {
+      "verdict": "accept",
+      "kinds": [
+        "timestamp"
+      ],
+      "baselinePayloadHash": "e1ecbc8311c8ac5036b4e942df20fcd46ba9a3b816577e76205832fa153f0664",
+      "candidatePayloadHash": "b0c49b0165aaf8ed782985530b1c9bd4a1dfb2f7258e2bf212556425cbd11bc8",
+      "reason": "Both models hear the closing words well before their timing; the last word was timed after the voice.",
+      "evidence": {
+        "kind": "dual_model_boundary",
+        "audioSha256": "831a32cf538e9ac855d5acaf0a871c2e224782efe32919bcc9020b749952baa8",
+        "artifact": "tools/timing_evidence/late-tail-review.json",
+        "summary": "The closing 1 word(s) move onto the voice; every other boundary and the last end stay.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "decoded audio bounds, identical occurrence sequence, unchanged last end",
+          "decodedDurationMs": 14132,
+          "boundsWithinTolerance": true,
+          "durationToleranceMs": 50,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": []
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 177.53846153846155,
+            "candidateResidualMs": 121.53846153846153,
+            "baselineScore": -177.53846153846155,
+            "candidateScore": -121.53846153846153,
+            "movedWords": [
+              {
+                "position": 13,
+                "storedStartMs": 13640,
+                "forcedStartMs": 12891,
+                "candidateStartMs": 12870,
+                "meanLabelProbability": 0.9979636967182159
+              }
+            ]
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 203.3846153846154,
+            "candidateResidualMs": 144.15384615384616,
+            "baselineScore": -203.3846153846154,
+            "candidateScore": -144.15384615384616,
+            "movedWords": [
+              {
+                "position": 13,
+                "storedStartMs": 13640,
+                "forcedStartMs": 12851,
+                "candidateStartMs": 12870,
+                "meanLabelProbability": 0.6102325394749641
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "Hani_Rifai_192kbps:31:27": {
+      "verdict": "accept",
+      "kinds": [
+        "timestamp"
+      ],
+      "baselinePayloadHash": "718dfe27c521d6ba1e74a41df27ad886d39cae643b5a4aec56eb99ffabffd2a3",
+      "candidatePayloadHash": "0833516e66389523c823b79832528151e2349fa982f86b642b54973ea20ddcfd",
+      "reason": "Both models hear the closing words well before their timing; the last word was timed after the voice.",
+      "evidence": {
+        "kind": "dual_model_boundary",
+        "audioSha256": "a6dfcac7f4b63b43717a95396ef5a73f09ff3e1482ab9ebf0faa0a808f3ccfde",
+        "artifact": "tools/timing_evidence/late-tail-review.json",
+        "summary": "The closing 17 word(s) move onto the voice; every other boundary and the last end stay.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "decoded audio bounds, identical occurrence sequence, unchanged last end",
+          "decodedDurationMs": 21336,
+          "boundsWithinTolerance": true,
+          "durationToleranceMs": 50,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": []
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 900.4761904761905,
+            "candidateResidualMs": 43.333333333333336,
+            "baselineScore": -900.4761904761905,
+            "candidateScore": -43.333333333333336,
+            "movedWords": [
+              {
+                "position": 5,
+                "storedStartMs": 3240,
+                "forcedStartMs": 2862,
+                "candidateStartMs": 2860,
+                "meanLabelProbability": 0.8132422268390656
+              },
+              {
+                "position": 6,
+                "storedStartMs": 4010,
+                "forcedStartMs": 3483,
+                "candidateStartMs": 3470,
+                "meanLabelProbability": 0.7499299406845239
+              },
+              {
+                "position": 7,
+                "storedStartMs": 5160,
+                "forcedStartMs": 4303,
+                "candidateStartMs": 4420,
+                "meanLabelProbability": 0.6538468837738037
+              },
+              {
+                "position": 8,
+                "storedStartMs": 6800,
+                "forcedStartMs": 5844,
+                "candidateStartMs": 5840,
+                "meanLabelProbability": 0.8303880212562424
+              },
+              {
+                "position": 9,
+                "storedStartMs": 7720,
+                "forcedStartMs": 6805,
+                "candidateStartMs": 6800,
+                "meanLabelProbability": 0.9777580052614212
+              },
+              {
+                "position": 10,
+                "storedStartMs": 8970,
+                "forcedStartMs": 7966,
+                "candidateStartMs": 7960,
+                "meanLabelProbability": 0.5378676205873489
+              },
+              {
+                "position": 11,
+                "storedStartMs": 9580,
+                "forcedStartMs": 8527,
+                "candidateStartMs": 8530,
+                "meanLabelProbability": 0.9298191517591476
+              },
+              {
+                "position": 12,
+                "storedStartMs": 10610,
+                "forcedStartMs": 9507,
+                "candidateStartMs": 9490,
+                "meanLabelProbability": 0.7499559055140708
+              },
+              {
+                "position": 13,
+                "storedStartMs": 11560,
+                "forcedStartMs": 10268,
+                "candidateStartMs": 10300,
+                "meanLabelProbability": 0.7488982310132997
+              },
+              {
+                "position": 14,
+                "storedStartMs": 12460,
+                "forcedStartMs": 11629,
+                "candidateStartMs": 11640,
+                "meanLabelProbability": 0.9931327402591705
+              },
+              {
+                "position": 15,
+                "storedStartMs": 13460,
+                "forcedStartMs": 12089,
+                "candidateStartMs": 12090,
+                "meanLabelProbability": 0.27618262777104974
+              },
+              {
+                "position": 16,
+                "storedStartMs": 14380,
+                "forcedStartMs": 13010,
+                "candidateStartMs": 13010,
+                "meanLabelProbability": 0.7793582818452706
+              },
+              {
+                "position": 17,
+                "storedStartMs": 15480,
+                "forcedStartMs": 14171,
+                "candidateStartMs": 14160,
+                "meanLabelProbability": 0.05101371639102581
+              },
+              {
+                "position": 18,
+                "storedStartMs": 17360,
+                "forcedStartMs": 16052,
+                "candidateStartMs": 16080,
+                "meanLabelProbability": 0.49641987149516353
+              },
+              {
+                "position": 19,
+                "storedStartMs": 18800,
+                "forcedStartMs": 17453,
+                "candidateStartMs": 17410,
+                "meanLabelProbability": 0.5736627243459225
+              },
+              {
+                "position": 20,
+                "storedStartMs": 19700,
+                "forcedStartMs": 18354,
+                "candidateStartMs": 18340,
+                "meanLabelProbability": 0.9785536527633667
+              },
+              {
+                "position": 21,
+                "storedStartMs": 20770,
+                "forcedStartMs": 19415,
+                "candidateStartMs": 19400,
+                "meanLabelProbability": 0.5864413417875767
+              }
+            ]
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 897.6190476190476,
+            "candidateResidualMs": 46.95238095238095,
+            "baselineScore": -897.6190476190476,
+            "candidateScore": -46.95238095238095,
+            "movedWords": [
+              {
+                "position": 5,
+                "storedStartMs": 3240,
+                "forcedStartMs": 2862,
+                "candidateStartMs": 2860,
+                "meanLabelProbability": 0.9255509674549103
+              },
+              {
+                "position": 6,
+                "storedStartMs": 4010,
+                "forcedStartMs": 3463,
+                "candidateStartMs": 3470,
+                "meanLabelProbability": 0.8858727415402731
+              },
+              {
+                "position": 7,
+                "storedStartMs": 5160,
+                "forcedStartMs": 4543,
+                "candidateStartMs": 4420,
+                "meanLabelProbability": 0.8122537970542908
+              },
+              {
+                "position": 8,
+                "storedStartMs": 6800,
+                "forcedStartMs": 5844,
+                "candidateStartMs": 5840,
+                "meanLabelProbability": 0.9367603659629822
+              },
+              {
+                "position": 9,
+                "storedStartMs": 7720,
+                "forcedStartMs": 6785,
+                "candidateStartMs": 6800,
+                "meanLabelProbability": 0.7531073871999979
+              },
+              {
+                "position": 10,
+                "storedStartMs": 8970,
+                "forcedStartMs": 7946,
+                "candidateStartMs": 7960,
+                "meanLabelProbability": 0.4865013523376547
+              },
+              {
+                "position": 11,
+                "storedStartMs": 9580,
+                "forcedStartMs": 8527,
+                "candidateStartMs": 8530,
+                "meanLabelProbability": 0.7771709645166993
+              },
+              {
+                "position": 12,
+                "storedStartMs": 10610,
+                "forcedStartMs": 9467,
+                "candidateStartMs": 9490,
+                "meanLabelProbability": 0.7547440975904465
+              },
+              {
+                "position": 13,
+                "storedStartMs": 11560,
+                "forcedStartMs": 10328,
+                "candidateStartMs": 10300,
+                "meanLabelProbability": 0.9573960602283478
+              },
+              {
+                "position": 14,
+                "storedStartMs": 12460,
+                "forcedStartMs": 11649,
+                "candidateStartMs": 11640,
+                "meanLabelProbability": 0.8531355261802673
+              },
+              {
+                "position": 15,
+                "storedStartMs": 13460,
+                "forcedStartMs": 12089,
+                "candidateStartMs": 12090,
+                "meanLabelProbability": 0.7550966888666153
+              },
+              {
+                "position": 16,
+                "storedStartMs": 14380,
+                "forcedStartMs": 13010,
+                "candidateStartMs": 13010,
+                "meanLabelProbability": 0.6870715320110321
+              },
+              {
+                "position": 17,
+                "storedStartMs": 15480,
+                "forcedStartMs": 14151,
+                "candidateStartMs": 14160,
+                "meanLabelProbability": 0.02386566693894565
+              },
+              {
+                "position": 18,
+                "storedStartMs": 17360,
+                "forcedStartMs": 16112,
+                "candidateStartMs": 16080,
+                "meanLabelProbability": 0.4634876698255539
+              },
+              {
+                "position": 19,
+                "storedStartMs": 18800,
+                "forcedStartMs": 17373,
+                "candidateStartMs": 17410,
+                "meanLabelProbability": 0.47968892753124237
+              },
+              {
+                "position": 20,
+                "storedStartMs": 19700,
+                "forcedStartMs": 18334,
+                "candidateStartMs": 18340,
+                "meanLabelProbability": 0.8519701361656189
+              },
+              {
+                "position": 21,
+                "storedStartMs": 20770,
+                "forcedStartMs": 19395,
+                "candidateStartMs": 19400,
+                "meanLabelProbability": 0.7254767119884491
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "Hani_Rifai_192kbps:109:6": {
+      "verdict": "accept",
+      "kinds": [
+        "timestamp"
+      ],
+      "baselinePayloadHash": "c51e3a813818b22beab383978fadd8d94cf405bca86063fc4992be546ce30936",
+      "candidatePayloadHash": "29da1001686ddad6696c165503b067c9b91b5b0c3e1be647c7e7ba7aed492517",
+      "reason": "Both models hear the closing words well before their timing; the last word was timed after the voice.",
+      "evidence": {
+        "kind": "dual_model_boundary",
+        "audioSha256": "939dbf565adba206dfa60830a241d0cea23936a3629b9811a54c7018dd13facf",
+        "artifact": "tools/timing_evidence/late-tail-review.json",
+        "summary": "The closing 1 word(s) move onto the voice; every other boundary and the last end stay.",
+        "waveformVeto": false,
+        "waveform": {
+          "method": "decoded audio bounds, identical occurrence sequence, unchanged last end",
+          "decodedDurationMs": 5016,
+          "boundsWithinTolerance": true,
+          "durationToleranceMs": 50,
+          "voicedEndToleranceMs": 250,
+          "voicedTailCutRisks": []
+        },
+        "models": [
+          {
+            "name": "arabic-xlsr-ctc",
+            "model": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 455.0,
+            "candidateResidualMs": 107.5,
+            "baselineScore": -455.0,
+            "candidateScore": -107.5,
+            "movedWords": [
+              {
+                "position": 4,
+                "storedStartMs": 3780,
+                "forcedStartMs": 2387,
+                "candidateStartMs": 2390,
+                "meanLabelProbability": 0.6531301774084568
+              }
+            ]
+          },
+          {
+            "name": "mms-uroman-ctc",
+            "model": "MahmoudAshraf/mms-300m-1130-forced-aligner",
+            "metric": "meanAbsStartResidualMs",
+            "baselineResidualMs": 440.0,
+            "candidateResidualMs": 92.5,
+            "baselineScore": -440.0,
+            "candidateScore": -92.5,
+            "movedWords": [
+              {
+                "position": 4,
+                "storedStartMs": 3780,
+                "forcedStartMs": 2387,
+                "candidateStartMs": 2390,
+                "meanLabelProbability": 0.5255559775978327
+              }
+            ]
           }
         ]
       }
