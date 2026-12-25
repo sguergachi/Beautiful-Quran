@@ -80,7 +80,7 @@ class ReaderTransportCursorTest {
     fun `back at the third word after a restart restarts again rather than leaving the verse`() {
         cursor.seek(6, 0, clockId = 2)
         val position = cursor.current(6, 2_400, seek(3, 600))
-        assertEquals(position.sinceEntryMs > 1_000, true)
+        assertEquals(position.sinceEntryMs > 1_300, true)
     }
 
     @Test

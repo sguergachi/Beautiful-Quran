@@ -1618,9 +1618,9 @@ class ReaderViewModel(
          * Back restarts the verse once it has been heard this long, measured
          * from where its voice began when known; sooner, Back goes to the
          * previous verse. 1.5 s until 2026-12-25, when the user found Back
-         * still leaving the verse too readily.
+         * still leaving the verse too readily and chose 1.3 s.
          */
-        private const val START_SEEK_GRACE_MS = 1_000L
+        private const val START_SEEK_GRACE_MS = 1_300L
         /** Suppress 33 ms player-position jitter without a seconds-long drift. */
     }
 }
