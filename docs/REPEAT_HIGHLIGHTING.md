@@ -682,6 +682,10 @@ too fast and abrupt, so it became this single continuous edge.)
   It shipped briefly at 300 ms to give a slow rewind more time; once the
   orange became the fresh coat over unread ink, the edge vanishing under it
   read wrong, so it lands with the voice again.
+- **100 ms quicker than the silence** (`Settings.landEarlyMs`, the owner's call,
+  2026-12-25): it still starts as the voice stops, but reaches the target 100 ms
+  before the voice does (a run keeps at least half its silence). The target
+  waits there unread; its orange still starts with the voice (`voiceBackMs`).
 - **One speed, one motion.** Each word takes a share of the run in proportion
   to its letters, so the edge crosses the line at one visual speed. The run
   gathers speed slowly over its first `rewindEaseIn` (35%), holds one steady

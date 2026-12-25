@@ -19,7 +19,7 @@ class RepeatRewindTest {
         seg(7, 11600, 12600), seg(8, 12600, 13600),
     )
 
-    private val landing = RepeatRewind.Settings(landAfterMs = 300L)
+    private val landing = RepeatRewind.Settings(landAfterMs = 300L, landEarlyMs = 0L)
 
     private fun shade(plans: List<RepeatRewind.Plan>, occurrence: Int?, ms: Long, position: Int) =
         RepeatRewind.shade(plans, occurrence, ms, position)
@@ -44,9 +44,12 @@ class RepeatRewindTest {
         // Target said 7600–8000 only: it lands by 7800, leaving it time to ink back.
         val short = repeat.toMutableList().also { it[7] = seg(3, 7600, 8000) }
         assertEquals(7800L, RepeatRewind.plan(short, quiet = listOf(6400L..7600L), settings = landing).single().landMs)
-        // By default no landing time: the edge reaches the target exactly as the voice returns.
+        // By default the edge reaches the target 100 ms before the voice returns.
         val exact = RepeatRewind.plan(repeat, quiet = listOf(6400L..7600L)).single()
-        assertEquals(7600L, exact.landMs)
+        assertEquals(7500L, exact.landMs)
+        assertEquals(7600L, exact.voiceBackMs)
+        // A short breath keeps at least half its length for the run.
+        assertEquals(7530L, RepeatRewind.plan(repeat, quiet = listOf(7460L..7600L)).single().landMs)
     }
 
     @Test
@@ -55,15 +58,15 @@ class RepeatRewindTest {
         val late = RepeatRewind.plan(repeat, quiet = listOf(6400L..7900L)).single()
         assertEquals(6400L, late.startMs)
         assertEquals(7600L, late.jumpMs)
-        assertEquals(7900L, late.landMs)
+        assertEquals(7800L, late.landMs)
         // Mid-silence at the timed jump the edge is still on its way.
         assertTrue(shade(listOf(late), 7, 7700L, 3) > 0f)
-        // The voice comes back at 7400, before the timed jump: it lands there.
-        assertEquals(7400L, RepeatRewind.plan(repeat, quiet = listOf(6400L..7400L)).single().landMs)
+        // The voice comes back at 7400, before the timed jump: it lands just before.
+        assertEquals(7300L, RepeatRewind.plan(repeat, quiet = listOf(6400L..7400L)).single().landMs)
         // Landing time is counted from the voice's return.
         assertEquals(8200L, RepeatRewind.plan(repeat, quiet = listOf(6400L..7900L), settings = landing).single().landMs)
         // A silence that outlasts the word the voice returns to is cut at its end.
-        assertEquals(8599L, RepeatRewind.plan(repeat, quiet = listOf(6400L..9000L)).single().landMs)
+        assertEquals(8499L, RepeatRewind.plan(repeat, quiet = listOf(6400L..9000L)).single().landMs)
     }
 
     @Test
@@ -71,7 +74,7 @@ class RepeatRewindTest {
         // The timed boundary fell on the held word's tail: the voice stops at 7700.
         val plan = RepeatRewind.plan(repeat, quiet = listOf(7700L..8000L)).single()
         assertEquals(7700L, plan.startMs)
-        assertEquals(8000L, plan.landMs)
+        assertEquals(7900L, plan.landMs)
         // Too long after the jump: that quiet belongs to the repeat, not the rewind.
         assertTrue(RepeatRewind.plan(repeat, quiet = listOf(8000L..8300L)).isEmpty())
     }

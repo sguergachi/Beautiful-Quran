@@ -119,8 +119,8 @@ internal class RepeatRewindInk(
     }
 
     /**
-     * When the voice jumps back to [word], the media ms the edge lands at, if
-     * that is after the word begins: its fresh coat waits for that, so the two edges never
+     * When the voice jumps back to [word], the media ms at which the edge has
+     * landed and the voice is back, if that is after the word begins: its fresh coat waits for that, so the two edges never
      * cross the word at once. The silence gate alone cannot hold it: it reads
      * only deep pauses, and the rewind also fills shallow ones.
      */
@@ -131,7 +131,7 @@ internal class RepeatRewindInk(
             plans.firstOrNull {
                 val target = segments[it.jumpIndex]
                 target.position == word.wordPosition && target.startMs == word.startMs
-            }?.landMs?.takeIf { it > word.startMs }
+            }?.let { maxOf(it.landMs, it.voiceBackMs) }?.takeIf { it > word.startMs }
         }
     }
 }

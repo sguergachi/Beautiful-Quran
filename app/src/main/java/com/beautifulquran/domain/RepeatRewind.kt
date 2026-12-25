@@ -49,6 +49,11 @@ object RepeatRewind {
          * has time to take its fresh coat as it is said. 0: as the voice returns.
          */
         val landAfterMs: Long = 0L,
+        /**
+         * The run is this much quicker than the silence it fills, so the eye is
+         * at the target just before the voice; never under half the silence.
+         */
+        val landEarlyMs: Long = 100L,
         /** Share of the run spent gathering speed out of rest: a long, slow ease in. */
         val easeIn: Float = 0.35f,
     )
@@ -71,9 +76,11 @@ object RepeatRewind {
         val jumpMs: Long,
         /**
          * When the edge reaches [to]'s first letter: where the audio's silence
-         * ends (the voice really returns), else [jumpMs]; or a little after.
+         * ends (the voice really returns), else [jumpMs]; less [Settings.landEarlyMs].
          */
         val landMs: Long,
+        /** Where the silence ends: the target's fresh coat waits for the voice. */
+        val voiceBackMs: Long,
         /** [Settings.easeIn] for this run. */
         val easeIn: Float,
         /**
@@ -92,7 +99,7 @@ object RepeatRewind {
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
-            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs &&
+            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.voiceBackMs == voiceBackMs &&
             other.easeIn == easeIn && other.bounds.contentEquals(bounds) &&
             other.recoated.contentEquals(recoated) && other.targetInOrange == targetInOrange
 
@@ -175,7 +182,8 @@ object RepeatRewind {
             // Up to the silence's end: where the voice really comes back.
             val voiceBack = silence.last
             val targetVoiced = (minOf(next.endMs, nextHoldEnd) - voiceBack).coerceAtLeast(0L)
-            val land = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
+            val quicker = settings.landEarlyMs.coerceIn(0L, (voiceBack - start).coerceAtLeast(0L) / 2)
+            val land = voiceBack - quicker + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             plans += Plan(
                 from = here.position,
                 to = next.position,
@@ -185,6 +193,7 @@ object RepeatRewind {
                 startMs = start,
                 jumpMs = jumpMs,
                 landMs = land,
+                voiceBackMs = voiceBack,
                 easeIn = settings.easeIn.coerceIn(0f, 1f - EASE_OUT),
                 bounds = bounds(here.position, next.position, weight),
                 recoated = recoated(segments, i + 1, endIndex),
