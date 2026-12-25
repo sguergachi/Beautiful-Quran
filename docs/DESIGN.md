@@ -903,7 +903,7 @@ Mushaf matches Scroll's transport sizes: Play/Pause is 34 dp in a 56 dp
 button, previous/next are 24 dp, repeat is 22 dp, and speed is 15 sp. The
 56 dp row gives the reciter line below it the same clearance as Scroll's
 line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
-340 dp screen width so they clear Chapters and Settings at the edges.
+340 dp screen width so they clear Chapters and More at the edges.
 
 **The transport's marks** (`TransportMorphs.kt`) turn into each other on every
 bar (Scroll, Mushaf, Chapters) by moving their points, never by a swap, and a
@@ -1290,7 +1290,7 @@ not from local `dp` literals.
   opening, basmalah, NEXT, the pill, the top title, the player. (A 28 dp rail
   side once centred the verses 5 dp left of all of them.) Western ink starts on
   the left rule — translation, English, the back arrow, the Western folio
-  figure; Arabic ink ends on the right rule — Hafs, the settings mark, the
+  figure; Arabic ink ends on the right rule — Hafs, the More mark, the
   Arabic folio figure. The rail and ribbon live in the margins; text never
   does. Top-bar icons are *placed* onto the rules (offset, not padding), so the
   title slot stays centred; the mushaf leaf keeps its own margins.

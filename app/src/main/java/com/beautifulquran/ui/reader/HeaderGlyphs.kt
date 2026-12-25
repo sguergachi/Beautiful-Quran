@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.PI
@@ -150,7 +151,9 @@ internal fun BackCloseGlyph(color: Color, cross: () -> Float, modifier: Modifier
     val ink = remember { Path() }
     Canvas(modifier.size(HeaderGlyphSize)) {
         val t = cross()
-        fun point(x: Float, y: Float, toX: Float, toY: Float) = at(lerp(x, toX, t), lerp(y, toY, t))
+        // It points back, which is to the right where the page reads that way.
+        fun side(x: Float) = if (layoutDirection == LayoutDirection.Rtl) 24f - x else x
+        fun point(x: Float, y: Float, toX: Float, toY: Float) = at(side(lerp(x, toX, t)), lerp(y, toY, t))
         ink.rewind()
         fun line(from: Offset, to: Offset) {
             ink.moveTo(from.x, from.y)

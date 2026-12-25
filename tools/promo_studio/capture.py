@@ -79,13 +79,16 @@ def wait_for(label, tries=8, exact=True):
 
 
 def open_settings():
-    """Reader top bar > Settings (disabled while playing, so pause first)."""
+    """Reader top bar > More > All settings (disabled while playing, so pause first)."""
     adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE", check=False)
     at.open_reader(1, 1)
     time.sleep(2.5)
-    if not wait_for("Settings"):
-        raise SystemExit("reader Settings button not found")
-    at.tap_label("Settings")
+    if not wait_for("More"):
+        raise SystemExit("reader More button not found")
+    at.tap_label("More")
+    if not wait_for("All settings"):
+        raise SystemExit("All settings row not found")
+    at.tap_label("All settings")
 
 
 def back(n=1):

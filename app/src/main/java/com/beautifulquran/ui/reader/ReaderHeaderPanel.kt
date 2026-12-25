@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
@@ -161,10 +163,16 @@ internal const val PANEL_TALL = 0.8f
 
 /**
  * How tall a panel may be for it and its bar to take [share] of the window,
- * though a short split-screen window still shows a row or two.
+ * though a short split-screen window still shows a row or two. It ends above
+ * the bar at the window's [footPx], which is drawn over it.
  */
-internal fun headerPanelHeightPx(windowPx: Int, barPx: Int, minPx: Int, share: Float = PANEL_HALF): Int =
-    ((windowPx * share).toInt() - barPx).coerceAtLeast(minPx)
+internal fun headerPanelHeightPx(
+    windowPx: Int,
+    barPx: Int,
+    minPx: Int,
+    share: Float = PANEL_HALF,
+    footPx: Int = 0,
+): Int = minOf((windowPx * share).toInt(), windowPx - footPx).minus(barPx).coerceAtLeast(minPx)
 
 /** Search's two arrows, which the magnifier and More turn into while it is open. */
 internal class SearchArrows(
@@ -251,6 +259,7 @@ internal fun MoreCloseButton(
     val open = state.isOpen
     val cross = markProgress(open)
     val down = markProgress(arrows != null)
+    val inward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     QuietButton(
         onClick = arrows?.onNext ?: state::toggle,
         enabled = arrows?.enabled ?: enabled,
@@ -268,7 +277,7 @@ internal fun MoreCloseButton(
             down = { down.value },
             size = size,
             modifier = iconModifier.graphicsLayer {
-                translationX = -drawIn.toPx() * maxOf(cross.value, down.value)
+                translationX = inward * drawIn.toPx() * maxOf(cross.value, down.value)
             },
         )
     }

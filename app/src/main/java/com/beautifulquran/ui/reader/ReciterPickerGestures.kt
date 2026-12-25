@@ -22,7 +22,7 @@ import com.beautifulquran.ui.theme.PaperPhysics
  * further downward drag pulls the whole panel down on a rubber band
  * ([reciterPickerPullStep]). Released past the close line, or flicked down,
  * it folds at once and slides the rest of the way down behind the bar; otherwise it
- * springs back with a little overshoot. It never fades.
+ * eases back without passing its place. It never fades.
  *
  * [offset] is read in the draw phase only (the panel's translation), so the
  * drag never recomposes the list. The panel applies it as a draw-only

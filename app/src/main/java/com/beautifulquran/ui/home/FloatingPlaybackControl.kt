@@ -188,8 +188,8 @@ fun FloatingPlaybackControl(
                         )
                         QuietButton(onClick = onPlayPause, modifier = Modifier.size(56.dp)) {
                             PlayPauseGlyph(
-                                playing = state.isPlaying,
-                                buffering = state.isBuffering,
+                                playing = state.offersPause,
+                                buffering = state.awaitingSound,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

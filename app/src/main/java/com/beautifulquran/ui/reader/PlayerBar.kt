@@ -296,8 +296,8 @@ fun PlayerBar(
                         modifier = Modifier.size(56.dp),
                     ) {
                         PlayPauseGlyph(
-                            playing = state.isPlaying && isThisSurahLoaded,
-                            buffering = state.isBuffering && isThisSurahLoaded,
+                            playing = state.offersPause && isThisSurahLoaded,
+                            buffering = state.awaitingSound && isThisSurahLoaded,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

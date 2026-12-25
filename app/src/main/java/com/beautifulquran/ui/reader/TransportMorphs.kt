@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -138,18 +138,15 @@ internal fun playPauseShapes(play: Float): List<List<Corner>> {
 
 /**
  * Pause's two bars close up into Play's back and tip, without turning. While
- * sound is on its way a fine ring turns round the mark, which holds its shape
- * until the player says which it is. The spoken label follows the shape shown:
+ * sound is on its way a fine ring turns round the mark, which already shows
+ * Pause: that is what a tap does. The spoken label follows the shape shown:
  * while another chapter plays, a sheet's button shows Play and must not be
  * announced as Pause (#725).
  */
 @Composable
 internal fun PlayPauseGlyph(playing: Boolean, buffering: Boolean, tint: Color) {
-    var settled by remember { mutableStateOf(playing) }
-    val showsPause = if (buffering) settled else playing
-    SideEffect { settled = showsPause }
     val play by animateFloatAsState(
-        if (showsPause) 0f else 1f, PaperPhysics.turn(0.0005f), label = "playPause",
+        if (playing) 0f else 1f, PaperPhysics.turn(0.0005f), label = "playPause",
     )
     // Most waits are too short to be worth a ring.
     var waiting by remember { mutableStateOf(false) }
@@ -168,7 +165,10 @@ internal fun PlayPauseGlyph(playing: Boolean, buffering: Boolean, tint: Color) {
         Canvas(
             Modifier
                 .size(34.dp)
-                .semantics { contentDescription = if (showsPause) "Pause" else "Play" },
+                .semantics {
+                    contentDescription = if (playing) "Pause" else "Play"
+                    if (waiting) stateDescription = "Loading"
+                },
         ) {
             ink.rewind()
             playPauseShapes(play).forEach { ink.addRounded(it, size.width / GRID) }

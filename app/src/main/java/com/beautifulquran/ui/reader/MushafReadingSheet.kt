@@ -111,7 +111,7 @@ private val MushafDialHeadAir = 8.dp
 /** The transport's own row of controls, and the air around the block. */
 private val MushafTransportRow = 56.dp
 private val MushafTransportAir = 2.dp
-/** Chapters and Settings at the row's fore-edges. */
+/** Chapters and More at the row's fore-edges. */
 private val MushafEdgeControl = 40.dp
 /** The narrowest a centre control may get before it stops being a target. */
 private val MushafMinControl = 32.dp
@@ -299,7 +299,7 @@ internal fun MushafReadingSheet(
                         .fillMaxWidth()
                         .height(MushafTransportRow),
                 ) {
-                // The centre row shares the width with Chapters and Settings at the
+                // The centre row shares the width with Chapters and More at the
                 // edges, so its slots come from what is left between them. A fixed
                 // compact width keyed on the screen let the edges cover Repeat and
                 // Speed on ordinary 360dp phones.
@@ -363,8 +363,8 @@ internal fun MushafReadingSheet(
                     )
                     QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
                         PlayPauseGlyph(
-                            playing = playerState.isPlaying && isThisSurahLoaded,
-                            buffering = playerState.isBuffering && isThisSurahLoaded,
+                            playing = playerState.offersPause && isThisSurahLoaded,
+                            buffering = playerState.awaitingSound && isThisSurahLoaded,
                             tint = primary,
                         )
                     }

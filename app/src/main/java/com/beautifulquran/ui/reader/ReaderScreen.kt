@@ -146,6 +146,7 @@ import com.beautifulquran.ui.theme.IslamicReturnToAyahButton
 import com.beautifulquran.ui.theme.LocalGildingTilt
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.LocalQuranInk
+import com.beautifulquran.ui.theme.LocalThemeMode
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuietButton
@@ -1931,7 +1932,7 @@ fun ReaderScreen(
     }
     fun playFromBar() {
         if (isThisSurahPlaying) {
-            if (playerState.isPlaying) {
+            if (playerState.offersPause) {
                 viewModel.player.togglePlayPause()
             } else {
                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -2005,8 +2006,13 @@ fun ReaderScreen(
     // Mushaf has no header: there the same panel rises from the transport.
     val panelFrom = if (mushafMode) PaperPanelFrom.PLAYER_BAR else PaperPanelFrom.HEADER
     // Playback and search both take the header's chrome, so its panel goes too;
-    // and a layout changed from elsewhere takes away the bar it came from.
-    LaunchedEffect(recitingActive, search.active, gathering, mushafMode) { header.close() }
+    // and a layout changed from elsewhere takes away the bar it came from. The
+    // repeat sheet covers it, and must have Back to itself.
+    LaunchedEffect(recitingActive, search.active, gathering, mushafMode, showRepeatDialog) { header.close() }
+    // Turned away from, the reader folds it, or its Back would answer on the
+    // sheet turned to.
+    val sheetSettled by rememberUpdatedState(readerSheetSettled)
+    LaunchedEffect(header) { snapshotFlow { sheetSettled() }.collect { if (!it) header.close() } }
     // One raised panel at a time, over the Mushaf's transport.
     playbackHost?.reciterPicker?.let { picker ->
         LaunchedEffect(picker.open) { if (picker.open) header.close() }
@@ -3086,7 +3092,7 @@ fun ReaderScreen(
                         // carries still resumes, so pause and play in place
                         // stay a pair.
                         onPlayPause = {
-                            if (playerState.isPlaying) {
+                            if (playerState.offersPause) {
                                 viewModel.player.togglePlayPause()
                             } else {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -4157,6 +4163,7 @@ fun ReaderScreen(
                     windowPx = windowHeight,
                     barPx = header.barHeightPx,
                     minPx = ReciterPickerMinHeight.roundToPx(),
+                    footPx = playbackBarBodyHeight().roundToPx(),
                     share = share,
                 ).toDp()
             }
@@ -4177,7 +4184,7 @@ fun ReaderScreen(
         // repeat control, exactly as the Root Word Viewer opens. It must live
         // inside this Box so the bleed has the sheet to spread across.
         val repeatContent = uiState.content
-        val repeatOverlayColors = contrastingOverlayColorScheme(settings.themeMode)
+        val repeatOverlayColors = contrastingOverlayColorScheme(LocalThemeMode.current)
         // Read outside the `let`, and into locals.
         //
         // These four were unboxed inside the lambda, and in a debug build that
@@ -4208,7 +4215,7 @@ fun ReaderScreen(
             // has to swap the ink ladder and accents too.
             CompositionLocalProvider(
                 LocalQuranAccents provides contrastingOverlayAccents(),
-                LocalQuranInk provides contrastingOverlayInk(settings.themeMode),
+                LocalQuranInk provides contrastingOverlayInk(LocalThemeMode.current),
             ) {
     MaterialTheme(
                     colorScheme = repeatOverlayColors,

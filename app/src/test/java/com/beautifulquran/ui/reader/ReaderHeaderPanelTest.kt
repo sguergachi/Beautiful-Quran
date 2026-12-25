@@ -163,6 +163,11 @@ class ReaderHeaderPanelTest {
     fun headerAndPanelTakeHalfTheWindowButNeverVanish() {
         assertEquals(1000, 300 + headerPanelHeightPx(windowPx = 2000, barPx = 300, minPx = 240))
         assertEquals(240, headerPanelHeightPx(windowPx = 700, barPx = 300, minPx = 240))
+        // Never behind the bar at the window's foot, which is drawn over it.
+        assertEquals(
+            400,
+            headerPanelHeightPx(windowPx = 1000, barPx = 300, minPx = 240, share = PANEL_TALL, footPx = 300),
+        )
     }
 
     @Test
