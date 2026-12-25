@@ -118,6 +118,8 @@ class StubPlayer {
   volume = 1
   tracks: string[] = []
   context = Object.assign(new EventTarget(), { state: 'running', resume: async () => {} })
+  ontimeupdate!: (ms: number, index: number) => void
+  setPlaybackRate() { this.ontimeupdate(this.position, this.index) }
   onplay!: (path: string) => void
   onnext!: () => void
   onerror!: (path: string, error?: Error) => void
@@ -191,4 +193,10 @@ it('reports the audio being taken away while a verse sounds', () => {
   player.context.state = 'interrupted'
   player.context.dispatchEvent(new Event('statechange'))
   expect(h.onInterrupted).toHaveBeenCalled()
+})
+
+it('does not report the verse being left while moving to another', () => {
+  const { h, backend } = ready()
+  backend.setSpeed(1)
+  expect(h.onTime).not.toHaveBeenCalled()
 })

@@ -88,10 +88,11 @@ export class Gapless5Backend {
   private module: Gapless5Module | null = null
   private modulePromise: Promise<Gapless5Module> | null = null
   /**
-   * While we are driving play/goto/sync ourselves, ignore library pause/stop
-   * callbacks so a track teardown cannot clear the controller's play intent.
+   * While we are driving play/goto/sync ourselves, ignore the library's
+   * callbacks: a track teardown must not clear the controller's play intent,
+   * nor a report of the old track undo the move to a new one.
    */
-  private suppressPause = 0
+  private driving = 0
   /**
    * Where the current verse must begin, until it does. While a track loads the
    * library drops a position given to it, and starts the clip at its opening
@@ -180,6 +181,8 @@ export class Gapless5Backend {
     })
 
     player.ontimeupdate = (ms, index) => {
+      // A rate change reports the track being left, in the middle of a move.
+      if (this.driving > 0) return
       this.handlers.onTime(
         this.startMs ?? Math.round(ms),
         Math.round(player.currentLength()),
@@ -202,11 +205,11 @@ export class Gapless5Backend {
       if (player.context?.state !== 'running' && player.isPlaying()) this.handlers.onInterrupted()
     })
     player.onpause = () => {
-      if (this.suppressPause > 0) return
+      if (this.driving > 0) return
       this.handlers.onPause()
     }
     player.onstop = () => {
-      if (this.suppressPause > 0) return
+      if (this.driving > 0) return
       this.handlers.onPause()
     }
     player.onnext = () => {
@@ -247,7 +250,7 @@ export class Gapless5Backend {
     const key = srcs.join('\0')
     if (key === this.lastSrcsKey && this.failed.size === 0 && player.totalTracks() === srcs.length) return
 
-    this.withSuppressedPause(() => {
+    this.whileDriving(() => {
       this.srcs = srcs
       this.failed.clear()
       this.lastSrcsKey = key
@@ -278,7 +281,7 @@ export class Gapless5Backend {
     const player = this.g5
     if (!player) return
     this.starting = autoplay
-    this.withSuppressedPause(() => {
+    this.whileDriving(() => {
       player.setVolume(this.startMs == null ? 1 : 0)
       player.gotoTrack(index, autoplay)
       // gotoTrack only plays when forcePlay is set; re-assert play so a
@@ -329,7 +332,7 @@ export class Gapless5Backend {
     this.startMs = null
     this.starting = false
     this.failed.clear()
-    this.withSuppressedPause(() => {
+    this.whileDriving(() => {
       try {
         this.g5?.stop()
         this.g5?.removeAllTracks(true)
@@ -351,7 +354,7 @@ export class Gapless5Backend {
   }
 
   setSpeed(rate: number): void {
-    this.g5?.setPlaybackRate(rate)
+    this.whileDriving(() => this.g5?.setPlaybackRate(rate))
   }
 
   /**
@@ -395,12 +398,12 @@ export class Gapless5Backend {
     this.modulePromise = null
   }
 
-  private withSuppressedPause(fn: () => void): void {
-    this.suppressPause++
+  private whileDriving(fn: () => void): void {
+    this.driving++
     try {
       fn()
     } finally {
-      this.suppressPause--
+      this.driving--
     }
   }
 }
