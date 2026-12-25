@@ -2354,7 +2354,7 @@ button.ayah-mark {
 .word-translit {
   font-size: calc(0.72rem * var(--font-scale, 1));
   color: var(--ink-muted);
-  /* Opacity is driven by WordUnit (0.55 × secondaryAlpha) — do not set a
+  /* Opacity is driven by WordUnit (0.55 × the gloss's fade) — do not set a
      fixed opacity here or it compounds with English parent Upcoming dim. */
   font-style: italic;
 }

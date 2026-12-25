@@ -10,6 +10,9 @@ import {
 import { cubicBezierEase } from '../ui/theme/Fade'
 import {
   getTuning,
+  glossFade,
+  glossFadeInverse,
+  glossMinWordMs,
   InkState,
   pacing,
   leadAt,
@@ -20,7 +23,7 @@ import {
   type InkWord,
 } from '../ui/reader/InkEngine'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { highlightTimeline, mediaWashProgress } from '../playback/highlightTimeline'
+import { highlightTimeline, mediaGlossProgress, mediaWashProgress } from '../playback/highlightTimeline'
 import {
   applyMask,
   cachedPaperCoverMask,
@@ -51,7 +54,7 @@ export function useWordWash({
   english,
   target,
   motion,
-  secondary,
+  secondary: paintGloss,
   onActive,
 }: {
   word: Word
@@ -61,6 +64,7 @@ export function useWordWash({
   english: boolean
   target: RefObject<HTMLSpanElement | null>
   motion?: WordMotion
+  /** Paints the gloss at a fade progress; null rests it at the word's state. */
   secondary?: (progress: number | null) => void
   onActive: () => void
 }) {
@@ -70,6 +74,8 @@ export function useWordWash({
   const prev = useRef<{ state: InkState; activation: number } | null>(null)
   const state = useRef(ink)
   state.current = ink
+  const secondary = useRef(paintGloss)
+  secondary.current = paintGloss
   const key = motion?.key ?? String(word.position)
   const group = key.slice(0, key.lastIndexOf(':') + 1)
   const nextKey = `${group}${word.position + 1}`,
@@ -83,7 +89,7 @@ export function useWordWash({
   useLayoutEffect(() => {
     const el = target.current
     if (!el) return
-    const paint = (progress: number, feather: number) => {
+    const paint = (progress: number, feather: number, gloss: number) => {
       if (state.current.state !== InkState.Upcoming || state.current.repeat)
         return
       if (english) return // Meaning text follows its own strictly ordered wash.
@@ -98,6 +104,7 @@ export function useWordWash({
           feather,
         ),
       )
+      secondary.current?.(gloss)
     }
     registry.targets.set(key, { paint })
     return () => {
@@ -146,13 +153,13 @@ export function useWordWash({
         el.style.transition = `opacity ${t.recessMs}ms cubic-bezier(0.4, 0, 0.2, 1)`
         el.style.opacity = String(1 - t.upcomingAlpha)
       }
-      secondary?.(null)
+      secondary.current?.(null)
       return
     }
     if (ink.state === InkState.Recited) {
       if (!washing.current) {
         clear()
-        secondary?.(null)
+        secondary.current?.(null)
       }
       return
     }
@@ -171,7 +178,10 @@ export function useWordWash({
       : ordinaryDuration
     const from = !english ? (registry.prefixes.get(key) ?? 0) : 0
     // A short word led in during its predecessor's tail already has its bloom time.
+    const leadShare = registry.led.get(key) ?? 0
     const ledIn = registry.led.delete(key)
+    // The gloss picks up where that lead, or a wasl bloom's edge, left it.
+    const glossFrom = ledIn ? leadShare : glossFadeInverse(from)
     const curve =
       !english && motion?.timing
         ? pacing(
@@ -235,7 +245,11 @@ export function useWordWash({
     const visual = english
       ? duration
       : (visualSweepMs(duration, word.arabic, curve != null, ledIn, lead) ?? duration)
-    const mediaWindow = motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, visual) : null
+    // Not the verse's last word: the next verse ends its window, and a gloss
+    // still settling there would snap to full.
+    const glossMinWallMs = english || !secondary.current || motion?.isAyahFinal ? 0 : glossMinWordMs(visual, leadShare)
+    const mediaWindow = motion?.timing?.startMs != null
+      ? highlightTimeline.window(motion.timing.startMs, visual, { glossMinMs: glossMinWallMs * tarjiSignal.speed }) : null
     const voicedWindow = visual === duration ? mediaWindow
       : motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, duration) : null
     // English flows word to word: only a word's own edge eases in, so its
@@ -246,6 +260,7 @@ export function useWordWash({
     let elapsed = 0,
       last = performance.now(),
       frame = 0,
+      inked = false,
       cancelled = false
     const source = tarjiSignal.sourceKey
     let lastMedia = tarjiSignal.positionMs
@@ -266,9 +281,9 @@ export function useWordWash({
           cachedPaperCoverMask(progress, tuning.upcomingAlpha, true, feather),
         )
       }
-      secondary?.(progress)
     }
     paint(from)
+    secondary.current?.(english ? from : glossFade(glossFrom))
     const tick = (now: number) => {
       if (cancelled) return
       const delta = Math.max(0, now - last)
@@ -296,11 +311,18 @@ export function useWordWash({
       const voicedClock = priorIncomplete ? 0 : voicedWindow
         ? mediaWashProgress(voicedWindow, sample ?? highlightTimeline.frame(now))
         : Math.min(1, elapsed / duration)
-      const shaped = curve
-        ? curve.at(clock)
-        : cubicBezierEase(clock, ...ease)
+      const shaped = clock >= 1 ? 1 : curve ? curve.at(clock) : cubicBezierEase(clock, ...ease)
       const progress = from + (1 - from) * shaped
-      paint(progress)
+      const glossClock = english || !secondary.current ? clock
+        : mediaWindow ? mediaGlossProgress(mediaWindow, sample)
+        : Math.min(1, elapsed / Math.max(visual, glossMinWallMs))
+      // Finished ink has no mask, and a cover without one hides the word.
+      if (clock < 1) paint(progress)
+      else if (!inked) {
+        inked = true
+        clear()
+      }
+      secondary.current?.(english ? progress : glossFade(glossFrom + (1 - glossFrom) * glossClock))
       registry.progress.set(key, progress)
       if (connected && state.current.state === InkState.Active) {
         registry.prefix(
@@ -314,16 +336,15 @@ export function useWordWash({
         const tail = lead.borrowMs / duration
         const u = (voicedClock - (1 - tail)) / tail
         if (u > 0) {
-          registry.prefix(nextKey, leadAt(lead, u), tuning.washFeather)
-          registry.led.add(nextKey)
+          const led = leadAt(lead, u)
+          registry.prefix(nextKey, led, tuning.washFeather, glossFade((led / lead.reach) * lead.share))
+          registry.led.set(nextKey, lead.share)
         }
       }
       // A lending word's own wash ends early; keep ticking to lay the lead.
-      if (clock >= 1 && !(leading && voicedClock < 1)) {
+      if (clock >= 1 && glossClock >= 1 && !(leading && voicedClock < 1)) {
         washing.current = false
         stop.current = null
-        clear()
-        secondary?.(1)
       } else frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)

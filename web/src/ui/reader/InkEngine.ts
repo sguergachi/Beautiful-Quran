@@ -38,6 +38,8 @@ export interface InkTuning {
   recessMs: number
   minSweepMs: number
   maxSweepMs: number
+  /** Shortest wall time the gloss under a word takes to fade in ([glossMinWordMs]). */
+  glossFadeMinMs: number
   /** Tempo floor for short Arabic words, in voiced letters (0 = off). Android `Tuning.tempoSweepLetters`. */
   tempoSweepLetters: number
   repeatSweepMs: number
@@ -74,6 +76,7 @@ export const DEFAULT_TUNING: InkTuning = {
   recessMs: CHROME_RECEDE_MS,
   minSweepMs: 260,
   maxSweepMs: 8_000,
+  glossFadeMinMs: 1_000,
   tempoSweepLetters: 3,
   repeatSweepMs: 450,
   repeatFadeOutMs: 1_800,
@@ -219,6 +222,29 @@ export const sweepEase = (x: number) =>
 /** Lead-in progress of the short word at [u] (0..1 across the borrowed tail). */
 export function leadAt(lead: ShortWordLead, u: number): number {
   return sweepEase(Math.min(1, Math.max(0, u)) * lead.share)
+}
+/**
+ * The gloss under a word fades on its own clock, never in less than
+ * [InkTuning.glossFadeMinMs] of wall time, a short-word lead included. This is
+ * what the word's own part must at least take: [sweepWallMs] is its wash,
+ * [leadShare] the share of the whole fade a lead ran before it.
+ * Android `InkEngine.glossMinWordMs`.
+ */
+export function glossMinWordMs(sweepWallMs: number | null, leadShare: number): number {
+  if (sweepWallMs == null || sweepWallMs <= 0) return 0
+  const share = Math.min(0.9, Math.max(0, leadShare))
+  return Math.max(0, Math.round(tuning.glossFadeMinMs - (sweepWallMs * share) / (1 - share)))
+}
+/** The gloss fade's shape (smoothstep): the wash's ease-in, right for a moving
+ * edge, reads as the whole line snapping dark. Android `InkEngine.glossFade`. */
+export function glossFade(u: number): number {
+  const t = Math.min(1, Math.max(0, u))
+  return t * t * (3 - 2 * t)
+}
+/** The time 0..1 at which [glossFade] reaches [v]. */
+export function glossFadeInverse(v: number): number {
+  const c = Math.min(1, Math.max(0, v))
+  return 0.5 - Math.sin(Math.asin(1 - 2 * c) / 3)
 }
 /** Android `InkEngine.nextSweepMs`. */
 export function nextSweepMs(activeWord: ActiveWord | null | undefined, playbackSpeed: number): number | null {

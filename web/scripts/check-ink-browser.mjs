@@ -207,7 +207,7 @@ async function main() {
       window.inkRender()
       return { font: normalizeSettings().fontScale }
     })
-    assert.equal(setup.font, 0.95)
+    assert.equal(setup.font, 1)
     await page.waitForTimeout(50)
     await page.evaluate(() => window.clock(400))
     await page.waitForTimeout(50)

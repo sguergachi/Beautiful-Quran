@@ -704,7 +704,9 @@ window, gated like the wash but with no tajweed letter map:
 English Scroll's verse clock bypasses all of this: there the clock is the
 English.
 
-> **Android only.** The gloss's own fade is not on web yet.
+On web the same clock is `WashClock.glossProgressAt` and
+`InkEngine.glossFade`; it runs in both languages, since web has no English
+verse clock.
 
 ### The ease-in is gentle
 

@@ -11,6 +11,9 @@ import {
   DEFAULT_HIGHLIGHT_LEAD_MS,
   sweepMs,
   sweepEase,
+  glossFade,
+  glossFadeInverse,
+  glossMinWordMs,
   glinting,
   prefaceState,
   prefaceWashProgress,
@@ -240,5 +243,26 @@ describe('short-word lead (Android InkEngine.shortWordLead parity)', () => {
       [100, false, false, 'إِذۡ', 503, false, false],
     ]
     for (const args of none) expect(shortWordLead(...args)).toBeNull()
+  })
+})
+
+describe('gloss fade (Android GlossTailTest parity)', () => {
+  beforeEach(() => resetTuning())
+  it('the word\'s own part of the fade takes at least the minimum, its lead counted', () => {
+    // Fares Abbad 4:140 ٱللَّهِ, 720 ms, nothing led it in: 1 s of gloss.
+    expect(glossMinWordMs(720, 0)).toBe(1000)
+    expect(glossMinWordMs(2400, 0)).toBe(1000)
+    // Minshawi 5:11 ٱللَّهِ: 1160 ms of its own after a 332 ms lead (share 0.2225).
+    expect(glossMinWordMs(1160, 0.2225)).toBe(668)
+    expect(glossMinWordMs(600, 1 / 3)).toBe(700)
+    expect(glossMinWordMs(null, 0)).toBe(0)
+    expect(glossMinWordMs(0, 0)).toBe(0)
+  })
+  it('starts gently, never surges, and its inverse round-trips', () => {
+    expect([glossFade(0), glossFade(0.5), glossFade(1)]).toEqual([0, 0.5, 1])
+    expect(glossFade(0.3)).toBeGreaterThan(0.2)
+    for (let u = 0; u < 1; u += 0.001)
+      expect((glossFade(u + 0.001) - glossFade(u)) / 0.001).toBeLessThanOrEqual(1.501)
+    for (const v of [0, 0.05, 0.3, 0.5, 0.9, 1]) expect(glossFade(glossFadeInverse(v))).toBeCloseTo(v, 4)
   })
 })
