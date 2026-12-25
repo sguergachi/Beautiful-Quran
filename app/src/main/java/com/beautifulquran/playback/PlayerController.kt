@@ -141,7 +141,10 @@ class PlayerController(private val context: Context) {
     private var timelineEmpty = true
 
     val positionMs: Long
-        get() = controller?.currentPosition ?: 0L
+        get() {
+            FollowedPosition.player.read()
+            return controller?.currentPosition ?: 0L
+        }
 
     /** The loaded chapter restart: its basmalah clip when present, otherwise ayah 1. */
     val chapterOpeningAyah: Int
@@ -671,7 +674,7 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                if (idx == lastIdx && c.currentPosition >= repeatBoundary(c)) {
+                if (idx == lastIdx && positionMs >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
                     recordRepeatWrap(c, lastIdx, firstIdx)
