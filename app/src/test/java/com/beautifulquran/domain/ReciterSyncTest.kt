@@ -44,7 +44,7 @@ class ReciterSyncTest {
                 if (word != null && visits.lastOrNull() != word) visits += word
             }
             assertEquals(listOf(1, 2, 3), visits)
-            // Output type cannot introduce an unmeasured lead over the heard voice.
+            // The reciter's own advance is zero; any output lead is added by the calibration.
             assertEquals(1_100L, OutputLatency.heardMs(1_100, latencyMs = 0))
             assertEquals(1_100L, OutputLatency.highlightMs(1_100, 0, lead, 210))
         }
