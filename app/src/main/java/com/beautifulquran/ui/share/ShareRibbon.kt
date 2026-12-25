@@ -1,7 +1,6 @@
 package com.beautifulquran.ui.share
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.ui.reader.CAPS_LABEL_SIZE
 import com.beautifulquran.ui.reader.CAPS_TRACKING
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.quietClickable
 
@@ -54,7 +54,8 @@ import com.beautifulquran.ui.theme.quietClickable
  * - **an export failed:** the error in the middle, the controls still at the end.
  *
  * The count lives on the verses. The bar is the theme's DeepGreen, so gather
- * is a different foot of the sheet than play.
+ * is a different foot of the sheet than play. The reader slides it up from
+ * below the screen's edge, and back down as gather closes.
  */
 @Composable
 fun ShareRibbon(
@@ -100,7 +101,7 @@ fun ShareRibbon(
             )
             Crossfade(
                 targetState = middle,
-                animationSpec = tween(durationMillis = 180),
+                animationSpec = PaperPhysics.ink(),
                 label = "gatherBar",
                 modifier = Modifier.weight(1f),
             ) { state ->

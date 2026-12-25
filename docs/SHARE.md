@@ -35,8 +35,9 @@ its layout; it grows ordinals in the margin.
   ([#519](https://github.com/sguergachi/Beautiful-Quran-/pull/519)).
 - **Pick** after that by tapping anywhere on a verse (word, body, mark,
   or gather ordinal). Its ordinal sits in the gold soak's top corner, in
-  the existing 38 dp bookmark gutter — Western digits (1 2 3), Garamond
-  ink, tight brush circle. The ribbon is hidden while gathering. Tap
+  the 38 dp margin facing the bookmark gutter — Western digits (1 2 3), Garamond
+  ink, tight brush circle. Saved ribbons and verse notes stay on the page,
+  read-only; unsaved tips and the green place cloth are hidden. Tap
   again to drop it; the rest renumber.
 - **Order is tap order.** Tapping 2:255, then 112:1, then 2:1 gathers exactly
   that sequence. No ranges, no sorting, no "from / to" pickers. Cap:
@@ -49,17 +50,19 @@ its layout; it grows ordinals in the margin.
   sheet away — all call `ShareViewModel.exitGather()`, which also aborts
   in-flight text/image prepare. **Commit** from the gather bar: quote =
   text, image = PNG
-  ([ShareRibbon](../app/src/main/java/com/beautifulquran/ui/share/ShareRibbon.kt)).
+  ([ShareRibbon](../app/src/main/java/com/beautifulquran/ui/share/ShareRibbon.kt)),
+  which slides up into place as gather starts and back down as it closes
+  (`PaperPhysics`, as all reader chrome: docs/DESIGN.md, Motion).
   A failed export writes a quiet line in the ribbon's middle; the send
   controls stay at the end.
 
 Idle, only `﴿N﴾` enters gather. While gathering, a tap anywhere on a verse
-adds or drops it; word long-press does not open the Root Viewer, and the
-bookmark ribbon (including its note hold) is inactive. The mode owns the
+adds or drops it (a tap on a note too); word long-press does not open the
+Root Viewer, and the bookmark ribbon (including its note hold) is inactive. The mode owns the
 tap once you are in it.
 
 **Mode chrome (visual QA):** gather ordinals live in the gold soak's
-top corner, still in the 38 dp bookmark gutter. 16 sp Bold Garamond
+top corner, in the 38 dp margin facing the bookmark gutter. 16 sp Bold Garamond
 Western digits, tight ink-brush circle, 6 dp inside the shader rim on its
 top and outer edge (15 dp from the ayah box) so the loop stays in the gold
 corner at every verse height. Not gold, not Arabic-Indic. The verse layout

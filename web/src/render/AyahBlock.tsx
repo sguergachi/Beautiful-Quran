@@ -384,14 +384,17 @@ function AyahBlockInner({
       {gathering ? (
         <>
           <GatherSpot selected={gatherOrdinal != null} seed={ayah.surahId * 1000 + ayah.number} origin={spotOrigin} />
+          {/* In the margin facing the ribbon, so neither gives way to the other. */}
           {gatherOrdinal != null ? (
-            <GatherOrdinal ordinal={gatherOrdinal} side={bookmarkSide} />
+            <GatherOrdinal ordinal={gatherOrdinal} side={bookmarkSide === 'right' ? 'left' : 'right'} />
           ) : null}
         </>
-      ) : (
+      ) : null}
+      {/* Gathering keeps only saved ribbons, inert. */}
+      {!gathering || bookmarked ? (
         <VerseBookmarkRibbon
           bookmarked={bookmarked}
-          placeMarked={placeMarked}
+          placeMarked={placeMarked && !gathering}
           placeUnfurlSignal={placeUnfurlSignal}
           reservePlaceLane
           idleTipAlways={idleTipAlways}
@@ -399,12 +402,12 @@ function AyahBlockInner({
           hovered={hovered}
           side={bookmarkSide}
           chromeAlpha={bookmarkChromeAlpha}
-          interactive={bookmarkInteractive}
-          tabIndex={focused ? 0 : -1}
+          interactive={bookmarkInteractive && !gathering}
+          tabIndex={focused && !gathering ? 0 : -1}
           onToggle={() => onToggleBookmark(ayah.number)}
           onLongPress={bookmarked && onEditAnnotation ? () => onEditAnnotation(ayah.number) : undefined}
         />
-      )}
+      ) : null}
 
       {flowing ? (
         <p className="hafs-ayah" lang="ar" dir="rtl" translate="no">
@@ -513,14 +516,22 @@ function AyahBlockInner({
         </p>
       ) : null}
 
-      {bookmarked && !gathering && (isEditingAnnotation || annotationText != null) ? (
+      {bookmarked && (isEditingAnnotation || annotationText != null) ? (
         <VerseAnnotation
           text={annotationText ?? ''}
           isEditing={isEditingAnnotation}
           hidden={annotationsHidden && !isEditingAnnotation}
           onChange={onAnnotationChange}
           onEditDone={() => onAnnotationEditDone?.(ayah.number)}
-          onStartEdit={onEditAnnotation ? () => onEditAnnotation(ayah.number) : undefined}
+          onStartEdit={
+            // Gathering, the note is part of the verse's tap target.
+            gathering
+              ? () => {
+                  paperToggleHaptic(gatherOrdinal == null)
+                  onVerseBodyTap?.()
+                }
+              : onEditAnnotation ? () => onEditAnnotation(ayah.number) : undefined
+          }
           onDelete={() => onAnnotationDelete?.(ayah.number)}
         />
       ) : null}
