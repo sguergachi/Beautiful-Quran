@@ -1676,7 +1676,12 @@ one quiet rule per line.
   cover ↔ reader turn keeps the chapter bar fixed above both sheets. Turning
   from the reader to Settings carries that same bar away with the reader sheet;
   it stays mounted throughout the turn. In the scrolling reader that bar never
-  carries a back arrow. The scroll sheet's own back
+  carries a back-to-chapters arrow. Its one arrow appears only after the reader
+  has been pulled from the playing chapter into another (the overscroll into
+  the previous chapter, or the footer into the next): a quiet back arrow at the
+  reciter row's start edge returns the page to the playing chapter at the
+  playing verse. Play, pause, and the verse stay as they were. It goes once the page
+  is on the voice again, or playback ends (user's call, 2026-12-25). The scroll sheet's own back
   control stays in the top bar throughout a swipe and travels with the sheet;
   recitation still recedes the top chrome. The reader's bottom clearance follows
   the pinned bar's measured body, including the return pill while that pill

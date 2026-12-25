@@ -283,6 +283,11 @@ fun ReaderScreen(
     onOpenNextChapter: (surahId: Int) -> Unit = {},
     /** Opens the previous chapter from a top-of-chapter overscroll pull. */
     onOpenPreviousChapter: (surahId: Int) -> Unit = {},
+    /**
+     * The play bar's back arrow ([BackToPlaying]): reopens the playing chapter
+     * at the playing verse. Playback itself is left alone.
+     */
+    onReturnToPlaying: (surahId: Int, ayah: Int) -> Unit = { _, _ -> },
     onAyahSelectorExpandedChange: (Boolean) -> Unit = {},
     /** Bumped by the root when a tap lands on dim it owns (the pinned player bar). */
     ayahWheelDismissSignal: Int = 0,
@@ -760,6 +765,19 @@ fun ReaderScreen(
     // nothing of "this" surah is playing, so pause restarts instead of pausing.
     val renderedSurahId = uiState.content?.surah?.id ?: surahId
     val isThisSurahPlaying = playerState.nowPlaying?.surahId == renderedSurahId
+    // Set when a chapter turn leaves the playing chapter; the play bar then
+    // offers the way back (BackToPlaying). A fresh session starts clear.
+    var leftVoiceBehind by remember { mutableStateOf(false) }
+    val backToPlayingSurah = BackToPlaying.target(
+        leftVoiceBehind = leftVoiceBehind,
+        playingSurahId = playerState.nowPlaying?.surahId,
+        renderedSurahId = renderedSurahId,
+    )
+    fun returnToPlaying() {
+        val voice = playerState.nowPlaying ?: return
+        if (backToPlayingSurah != voice.surahId) return
+        onReturnToPlaying(voice.surahId, voice.ayah)
+    }
     val playingNow = isThisSurahPlaying && playerState.isPlaying
     val parkedPlaceAyah = parkedPlace.ayahIn(renderedSurahId)
     val placeUnfurlAyah = placeUnfurlTarget.ayahIn(renderedSurahId)
@@ -1966,6 +1984,8 @@ fun ReaderScreen(
             }
             if (host.enabled != !contextualGuideOpen) host.enabled = !contextualGuideOpen
             if (host.thisSurahLoaded != isThisSurahPlaying) host.thisSurahLoaded = isThisSurahPlaying
+            val offerBack = backToPlayingSurah != null
+            if (host.backToPlaying != offerBack) host.backToPlaying = offerBack
             SideEffect {
                 // The float is read when the bar draws, not while this sheet composes.
                 host.chromeAlpha = { chromeAlpha.value }
@@ -1976,6 +1996,7 @@ fun ReaderScreen(
                 host.onSpeed = viewModel::cycleSpeed
                 host.onReciterClick = onOpenSettings
                 host.onDismissError = viewModel.player::clearError
+                host.onBackToPlaying = ::returnToPlaying
             }
         }
     }
@@ -2336,6 +2357,12 @@ fun ReaderScreen(
                             ),
                     )
                 } else {
+                    val backDrawn = backToPlayingDrawn(
+                        offered = backToPlayingSurah != null,
+                        state = playerState,
+                        inkLabOpen = false,
+                    )
+                    val backEdgePad by backToPlayingEdgePad(backDrawn, inkLabAvailable = false)
                     PlayerBar(
                         state = playerState,
                         isThisSurahLoaded = isThisSurahPlaying,
@@ -2349,6 +2376,16 @@ fun ReaderScreen(
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
+                        edgePad = backEdgePad,
+                        edgeChrome = {
+                            BackToPlayingArrow(
+                                drawn = backDrawn,
+                                inkLabAvailable = false,
+                                enabled = !contextualGuideOpen,
+                                chromeAlpha = { chromeAlpha.value },
+                                onClick = ::returnToPlaying,
+                            )
+                        },
                     )
                 }
             }
@@ -2455,6 +2492,14 @@ fun ReaderScreen(
             if (chapterAdvancing) return
             if (uiState.previousSurah?.id != prevId) return
             chapterAdvancing = true
+            if (BackToPlaying.leavesVoiceBehind(
+                    playingSurahId = playerState.nowPlaying?.surahId,
+                    renderedSurahId = renderedSurahId,
+                    playbackHandOff = false,
+                )
+            ) {
+                leftVoiceBehind = true
+            }
             scope.launch {
                 val pullAtRelease = previousChapterPull.coerceIn(0f, 1f)
                 val rubberAtRelease =
@@ -2535,6 +2580,14 @@ fun ReaderScreen(
             }
             // Pointer release and pre-fling may arrive before the next frame.
             chapterAdvancing = true
+            if (BackToPlaying.leavesVoiceBehind(
+                    playingSurahId = playerState.nowPlaying?.surahId,
+                    renderedSurahId = renderedSurahId,
+                    playbackHandOff = playOnArrival,
+                )
+            ) {
+                leftVoiceBehind = true
+            }
             scope.launch {
                 // Autoplay's hand-off owes the next chapter its start; if this
                 // coroutine ends before it has been given (the reader closed

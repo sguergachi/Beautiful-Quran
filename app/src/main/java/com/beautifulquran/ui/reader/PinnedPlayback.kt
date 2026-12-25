@@ -68,6 +68,9 @@ class PinnedPlaybackHost {
     var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
     var onSelectReciter: (Reciter) -> Unit = {}
     var onViewAllReciters: () -> Unit = {}
+    /** The reader has turned away from the playing chapter ([BackToPlaying]). */
+    var backToPlaying by mutableStateOf(false)
+    var onBackToPlaying: () -> Unit = {}
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -124,11 +127,19 @@ internal fun PinnedChapterPlayback(
         }
     }
     val showCoverChrome = onCover && host.coverSession
-    val edgePad by animateDpAsState(
+    val coverEdgePad by animateDpAsState(
         targetValue = if (showCoverChrome) 48.dp else 0.dp,
         animationSpec = tween(200),
         label = "playbackEdgePad",
     )
+    // Home's return pill speaks for the voice on the cover; the arrow is the reader's.
+    val backDrawn = backToPlayingDrawn(
+        offered = host.backToPlaying && !onCover,
+        state = state,
+        inkLabOpen = host.inkLabOpen,
+    )
+    val backEdgePad by backToPlayingEdgePad(backDrawn, host.inkLabAvailable)
+    val edgePad = maxOf(coverEdgePad, backEdgePad)
     Box(
         modifier
             .fillMaxWidth()
@@ -162,6 +173,13 @@ internal fun PinnedChapterPlayback(
             },
             edgePad = edgePad,
             edgeChrome = {
+                BackToPlayingArrow(
+                    drawn = backDrawn,
+                    inkLabAvailable = host.inkLabAvailable,
+                    enabled = !host.closing && host.enabled,
+                    chromeAlpha = host.chromeAlpha,
+                    onClick = { host.onBackToPlaying() },
+                )
                 AnimatedVisibility(
                     visible = showCoverChrome,
                     enter = fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 3 },

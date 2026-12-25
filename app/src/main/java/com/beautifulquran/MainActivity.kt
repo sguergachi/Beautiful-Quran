@@ -1468,6 +1468,20 @@ private fun PaperStackApp(
                             selectedStartWords = emptyList()
                             selectedSearchText = null
                         },
+                        onReturnToPlaying = { surahId, ayah ->
+                            // A fresh session on the voice: it opens at the
+                            // playing verse and follows it, as from Home's
+                            // return pill. Playback is not touched.
+                            readerViewModel.load(surahId)
+                            selectedSurahId = surahId
+                            selectedStartAyah = ayah
+                            selectedStartPlayback = false
+                            selectedStartWord = -1
+                            selectedStartWords = emptyList()
+                            selectedSearchText = null
+                            readerSession++
+                            restoredOpenSession = -1
+                        },
                         onAyahSelectorExpandedChange = { ayahSelectorExpanded = it },
                         ayahWheelDismissSignal = ayahWheelDismissSignal,
                         onEditingAnnotationChange = { readerAnnotationEditing = it },
