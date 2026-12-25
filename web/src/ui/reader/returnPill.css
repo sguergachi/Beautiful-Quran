@@ -15,6 +15,10 @@
   background: var(--green-wash);
   animation: float-in 280ms var(--ease-sheet, ease);
 }
+/* The Mushaf leaf's bar is taller by its page dial. */
+.return-pill:has(~ .player-bar[data-mushaf-leaf]) {
+  bottom: calc(8.8rem + env(safe-area-inset-bottom, 0px));
+}
 .return-pill button {
   height: 100%;
   border-radius: inherit;
