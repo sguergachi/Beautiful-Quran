@@ -7,8 +7,8 @@ import com.beautifulquran.playback.PlaybackPositionEvents
 internal class ReaderTransportCursor {
     /**
      * [entryMs] is where the verse's voice began on the file clock, when a
-     * restart told us (silence skipping lands a verse past its quiet lead-in);
-     * otherwise 0, the file's start.
+     * restart or the verse before it running on told us (silence skipping
+     * enters a verse past its quiet lead-in); otherwise 0, the file's start.
      */
     data class Position(val ayah: Int, val positionMs: Long, val entryMs: Long = 0L) {
         /** How long this verse has been heard since it began. */
@@ -33,7 +33,8 @@ internal class ReaderTransportCursor {
         }
         pending?.let { return it }
         val known = entry?.takeIf { it.ayah == ayah && it.clockId == events.clockId }
-        return Position(ayah, positionMs, known?.landedMs ?: 0L)
+        val ranOn = events.reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+        return Position(ayah, positionMs, known?.landedMs ?: if (ranOn) events.positionMs else 0L)
     }
 
     fun seek(ayah: Int, positionMs: Long, clockId: Long) {

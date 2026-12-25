@@ -103,6 +103,13 @@ class ReaderTransportCursorTest {
         assertEquals(ReaderTransportCursor.Position(7, 500), cursor.current(7, 500, transition))
     }
 
+    @Test
+    fun `back just after running on into a verse past its quiet opening reaches the previous verse`() {
+        // Hani 4:148 is entered at 3933 ms.
+        val transition = seek(4, 3_933).copy(reason = Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        assertEquals(200, cursor.current(148, 4_133, transition).sinceEntryMs)
+    }
+
     private fun seek(clockId: Long, positionMs: Long) = PlaybackPositionEvents(
         clockId = clockId,
         reason = Player.DISCONTINUITY_REASON_SEEK,
