@@ -694,28 +694,24 @@ too fast and abrupt, so it became this single continuous edge.)
   It shipped briefly at 300 ms to give a slow rewind more time; once the
   orange became the fresh coat over unread ink, the edge vanishing under it
   read wrong, so it lands with the voice again.
-- **A breath in, a word out** (the owner's call, 2026-12-25). The rewind should
-  feel like the reciter inhaling before he speaks. The held word's ink finishes
-  as the voice stops (`Plan.stopMs`); the eye, which follows the ink, rests
-  there about 100 ms (`Settings.restMs`, 60, at most a fifth of the silence,
-  plus the breath's own slow first letters); then the edge draws in over all
-  that is left of the silence. It turns where the voice is *heard* again and the
-  first re-said word begins there too, giving up its lead (at most a quarter of
-  its time): spent on the breath, the speaker's 100 ms was a quarter of a short
-  silence. `ease` is the flow of a breath: a quarter sine up to its strongest at
-  `rewindEaseIn` (halfway), then falling, but still at 45% of it at the turn.
-- **The breath pushes the word out.** `exhale` compares the breath's speed in
-  letters with the target word's own; the quicker the breath, the harder the
-  word's orange sets off (`HighlightWashWindow.push`, up to twice its pace),
-  settling back onto the voice across the word and never more than 100 ms
-  ahead of it. Only the first re-said word is pushed, and its gloss is not.
-- **Judge it on frames, not on the plan.** The first cut of this passed its
-  tests and looked wrong when 2:17 and 2:23 were recorded: three words went in
-  about 200 ms of a 417 ms silence, then the line stood blank for about 200 ms.
-  The edge eased to rest, which looks finished long before it is, and
-  `sweepEasing`'s slow start swallowed the push (11% of the word drawn 91 ms
-  after the turn). So the edge turns while moving, and a pushed word skips that
-  ease in (`MediaEntry.clock`).
+- **A breath in** (the owner's call, 2026-12-25). The rewind should feel like
+  the reciter inhaling before he speaks. The held word's ink finishes as the
+  voice stops (`Plan.stopMs`); the eye, which follows the ink, rests there about
+  100 ms (`Settings.restMs`, 60, at most a fifth of the silence, plus the
+  breath's own slow first letters); then the edge draws in over all that is left
+  of the silence and turns where the voice is *heard* again. `ease` is the flow
+  of a breath: a quarter sine up to its strongest at `rewindEaseIn` (halfway),
+  then falling, but still at 45% of it at the turn.
+- **The word out is the reciter's.** Only the inhale is ours to animate: the
+  re-said word is an ordinary repeat wash at its ordinary time (`Plan.coatMs`),
+  lead included. For one build it was pushed out faster by the breath; the owner
+  asked for it left alone. Over the lead (at most a quarter of the word) the
+  breath is still finishing, while the orange is in its slow first letters.
+- **Judge it on frames, not on the plan.** The first cut passed its tests and
+  looked wrong when 2:17 and 2:23 were recorded: three words went in about
+  200 ms of a 417 ms silence, then the line stood blank. The edge had eased to
+  rest, which looks finished long before it is, and the speaker's 100 ms lead
+  was cut from the breath.
 - **The fresh coat.** Once the repeat is under way a rewound word is unread
   (`shade` 0) until its orange coat comes; the renderer reveals it under that
   coat (`InkMotion.rewindInk` = the greater of the old coat left and the orange
@@ -758,8 +754,8 @@ too fast and abrupt, so it became this single continuous edge.)
   (`InkMotion.rewindOverInk`); only once it has landed does a word being re-said
   switch to unread-under-its-coat. Passing the shader a partial `underUnread`
   instead dimmed the target evenly, with no edge, whenever the silence outlasted
-  the timed jump. The target's orange waits for the landing
-  (`RepeatRewindInk.opening`): the silence gate reads only deep pauses, so
+  the timed jump. The target's orange waits for the voice
+  (`RepeatRewindInk.openingHold`): the silence gate reads only deep pauses, so
   in a shallow breath the two edges crossed the word together.
 - **Repeats of repeats.** A phrase said three times ends one plan on the
   occurrence that holds the next rewind; `planAt` hands it over as the next edge

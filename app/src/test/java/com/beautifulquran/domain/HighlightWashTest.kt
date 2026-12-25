@@ -126,24 +126,4 @@ class HighlightWashTest {
         org.junit.Assert.assertEquals(.5f, window.progressAt(1_555L), .001f)
         org.junit.Assert.assertEquals(1f, window.progressAt(1_680L), 0f)
     }
-
-    @Test
-    fun `a pushed word sets off faster, settles onto the voice and never runs far ahead`() {
-        for (duration in listOf(300L, 700L, 4_000L)) {
-            val plain = HighlightWashWindow(1, 1, 0L, startMs = 1_000L, durationMs = duration)
-            val pushed = plain.copy(push = 1f)
-            assertEquals(0f, pushed.progressAt(1_000L), 0f)
-            assertEquals(1f, pushed.progressAt(1_000L + duration), 0f)
-            assertTrue(pushed.progressAt(1_000L + duration / 10) > plain.progressAt(1_000L + duration / 10))
-            var last = 0f
-            for (t in 1_000L..1_000L + duration) {
-                val p = pushed.progressAt(t)
-                assertTrue(p >= last)
-                assertTrue((p - plain.progressAt(t)) * duration <= 100.5f)
-                // The gloss under it keeps its own gentle clock.
-                assertEquals(plain.glossProgressAt(t), pushed.glossProgressAt(t), 0f)
-                last = p
-            }
-        }
-    }
 }

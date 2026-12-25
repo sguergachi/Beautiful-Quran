@@ -29,13 +29,13 @@ import kotlin.math.sin
  * The run is a breath in: the reciter's own silence before he speaks again.
  * When the voice stops, never on a word still being said, the eye is left a
  * moment on the last word ([Settings.restMs]); then the edge swells and eases
- * as lungs fill ([ease]), taking the rest of the silence. A
- * short breath is quick, a long one deep and slow. It ends where the voice comes back, read
+ * as lungs fill ([ease]), taking the rest of the silence: a short breath is
+ * quick, a long one deep and slow. It ends where the voice comes back, read
  * from the audio, not the timed jump (which can fall early inside the silence,
- * or a little after the voice has resumed), and turns there with no rest: the
- * first word goes straight out in orange, pushed by the breath just taken
- * ([exhale]). Each word takes a share of the run in proportion to its length
- * (its [weight]). A verse whose silence is not known yet has no rewind.
+ * or a little after the voice has resumed), still moving as it turns. The word
+ * itself then washes in at the reciter's own pace, like any other. Each word
+ * takes a share of the run in proportion to its length (its [weight]). A verse
+ * whose silence is not known yet has no rewind.
  *
  * Pure: a [Plan] per backtrack is worked out once per verse from its timings
  * and the audible pauses read from its audio; [shade] reads one word at one
@@ -91,13 +91,12 @@ object RepeatRewind {
         /** When the timings say the voice returns at [to]. */
         val jumpMs: Long,
         /**
-         * When the edge reaches [to]'s first letter: [voiceBackMs], where the
-         * fresh coat begins, so the breath turns without a rest (later only by
-         * [Settings.landAfterMs]).
+         * When the edge reaches [to]'s first letter: as the voice is heard
+         * again, [Settings.leadMs] after [coatMs] on this clock.
          */
         val landMs: Long,
-        /** Where the silence is heard to end: the target's fresh coat waits for the voice. */
-        val voiceBackMs: Long,
+        /** When [to]'s fresh coat begins: as the voice returns, leading it like any word's. */
+        val coatMs: Long,
         /** [Settings.easeIn] for this run. */
         val easeIn: Float,
         /**
@@ -113,14 +112,11 @@ object RepeatRewind {
         val recoated: IntArray = IntArray(0),
         /** [to] still wears orange from the repeat this jump interrupts or follows. */
         val targetInOrange: Boolean = false,
-        /** Letters the breath crosses, and those of [to] alone: how hard it draws ([exhale]). */
-        val letters: Float = 0f,
-        val targetLetters: Float = 0f,
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
-            other.stopMs == stopMs && other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.voiceBackMs == voiceBackMs &&
-            other.easeIn == easeIn && other.letters == letters && other.targetLetters == targetLetters && other.bounds.contentEquals(bounds) &&
+            other.stopMs == stopMs && other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.coatMs == coatMs &&
+            other.easeIn == easeIn && other.bounds.contentEquals(bounds) &&
             other.recoated.contentEquals(recoated) && other.targetInOrange == targetInOrange
 
         override fun hashCode(): Int = (from * 31 + to) * 31 + startMs.hashCode()
@@ -201,10 +197,12 @@ object RepeatRewind {
             val lead = settings.leadMs.coerceAtLeast(0L)
             val stop = silence.first + minOf(lead, half)
             val start = stop + minOf(settings.restMs.coerceAtLeast(0L), (voiceBack - stop) / REST_SHARE)
-            // The first word waits to be heard, giving up the lead: spent on the
-            // breath, it was a quarter of a short silence.
-            val back = voiceBack + minOf(lead, targetVoiced / 4)
-            val land = back + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
+            // The re-said word washes in as any other word does, lead and all. The
+            // breath runs on to where the voice is heard: over the lead that wash is
+            // still in its slow first letters, and spent on it, it was a quarter of
+            // a short silence.
+            val coat = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
+            val land = coat + minOf(lead, targetVoiced / 4)
             plans += Plan(
                 from = here.position,
                 to = next.position,
@@ -215,13 +213,11 @@ object RepeatRewind {
                 startMs = start,
                 jumpMs = jumpMs,
                 landMs = land,
-                voiceBackMs = back,
+                coatMs = coat,
                 easeIn = settings.easeIn.coerceIn(0.05f, 0.95f),
                 bounds = bounds(here.position, next.position, weight),
                 recoated = recoated(segments, i + 1, endIndex),
                 targetInOrange = next.position >= chainFrom,
-                letters = (next.position..here.position).sumOf { letters(it, weight).toDouble() }.toFloat(),
-                targetLetters = letters(next.position, weight),
             )
         }
         return plans
@@ -239,10 +235,8 @@ object RepeatRewind {
         }
     }
 
-    private fun letters(position: Int, weight: (Int) -> Float): Float = weight(position).coerceAtLeast(0.5f)
-
     private fun bounds(from: Int, to: Int, weight: (Int) -> Float): FloatArray {
-        val w = FloatArray(from - to + 1) { k -> letters(from - k, weight) }
+        val w = FloatArray(from - to + 1) { k -> weight(from - k).coerceAtLeast(0.5f) }
         val total = w.sum()
         var run = 0f
         return FloatArray(w.size) { k ->
@@ -381,21 +375,4 @@ object RepeatRewind {
 
     /** How far down its quarter wave the flow has fallen when the breath turns: 0.7 leaves 45% of its peak. */
     private const val TURN = 0.7f
-
-    /** The strongest push: the word sets off at up to twice its own pace. */
-    private const val EXHALE_MAX = 1f
-
-    /**
-     * How hard [plan]'s breath pushes its first word out, 0..[EXHALE_MAX], as
-     * [HighlightWashWindow.push]: the breath's speed in letters against the
-     * word's own over [wordMs]. A quick breath over many letters goes out
-     * strong; a breath no faster than the word is said adds nothing.
-     */
-    fun exhale(plan: Plan, wordMs: Long): Float {
-        val run = plan.landMs - plan.startMs
-        if (run <= 0L || wordMs <= 0L || plan.letters <= 0f || plan.targetLetters <= 0f) return 0f
-        val breath = plan.letters / run
-        val word = plan.targetLetters / wordMs
-        return (EXHALE_MAX * (1f - word / breath)).coerceIn(0f, EXHALE_MAX)
-    }
 }

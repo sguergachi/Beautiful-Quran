@@ -34,12 +34,6 @@ data class HighlightWashWindow(
      * word's length for a soft wash.
      */
     val holdUntilMs: Long? = null,
-    /**
-     * How much harder than its own pace the word sets off, 0..1: the breath a
-     * rewind drew pushing it out ([RepeatRewind.exhale]). It settles back onto
-     * the voice across the word and never runs [PUSH_LEAD_MS] ahead of it.
-     */
-    val push: Float = 0f,
 ) {
     private val inkStartMs: Long = maxOf(startMs, holdUntilMs ?: startMs)
     private val inkDurationMs: Long = if (inkStartMs == startMs) durationMs
@@ -53,14 +47,6 @@ data class HighlightWashWindow(
 
     /** Progress at ink time [inkMs]: audible milliseconds only, when the voice's pauses are known. */
     fun progressAt(inkMs: Long): Float {
-        val p = voicedAt(inkMs)
-        if (push <= 0f) return p
-        // p·(1−p)² leads most at a third of the word, by 4/27 of it.
-        val k = minOf(push, PUSH_LEAD_MS * 27f / 4f / inkDurationMs.coerceAtLeast(1L))
-        return p + k * p * (1f - p) * (1f - p)
-    }
-
-    private fun voicedAt(inkMs: Long): Float {
         if (inkDurationMs <= 0L) return if (inkMs >= inkStartMs) 1f else 0f
         gate?.let { return it.progress(inkMs) }
         return ((inkMs - inkStartMs).toDouble() / inkDurationMs).toFloat().coerceIn(0f, 1f)
@@ -79,18 +65,13 @@ data class HighlightWashWindow(
         val voiceEnd = g?.voiceEndMs ?: (inkStartMs + inkDurationMs)
         val span = maxOf(voiced, glossMinMs)
         if (span <= 0L) return if (inkMs >= startMs) 1f else 0f
-        val elapsed = if (inkMs < voiceEnd) (voicedAt(inkMs) * voiced).toDouble()
+        val elapsed = if (inkMs < voiceEnd) (progressAt(inkMs) * voiced).toDouble()
             else (voiced + (inkMs - voiceEnd)).toDouble()
         return (elapsed / span).toFloat().coerceIn(0f, 1f)
     }
 
     /** Both the Arabic and its gloss have finished: the residual may be released. */
     fun settledAt(inkMs: Long): Boolean = progressAt(inkMs) >= 1f && glossProgressAt(inkMs) >= 1f
-
-    private companion object {
-        /** The most a [push] puts the ink ahead of the voice. */
-        const val PUSH_LEAD_MS = 100f
-    }
 }
 
 /**

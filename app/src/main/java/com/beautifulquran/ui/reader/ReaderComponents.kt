@@ -1565,7 +1565,7 @@ internal fun rememberInkMotions(
     fun untilRewind(ms: Int?): Int? = if (heldMs == null) ms else minOf(ms ?: heldMs, heldMs)
     val sweepMs = untilRewind(activeSweepMs)
     val repeatDwellMs = untilRewind(activeRepeatDwellMs)
-    val opening = if (sequentialSweeps) null else rewind.opening(verse, activeWord)
+    val openingHold = if (sequentialSweeps) null else rewind.openingHold(verse, activeWord)
     val motions = ArrayList<InkMotion>(inks.size)
     var predecessor: State<Float>? = null
     inks.forEachIndexed { index, ink ->
@@ -1634,7 +1634,7 @@ internal fun rememberInkMotions(
                 repeat = ink.repeat,
                 active = isActive,
                 activation = wordActivation,
-                window = if (isActive) mediaWashWindow(verse, activeWord, repeatDwellMs, playbackSpeed, paced = entryPacing != null, opening = opening) else null,
+                window = if (isActive) mediaWashWindow(verse, activeWord, repeatDwellMs, playbackSpeed, paced = entryPacing != null, holdUntilMs = openingHold) else null,
                 provisional = activeWord?.fromTap == true,
                 pacing = entryPacing,
                 base = sweep.progress,

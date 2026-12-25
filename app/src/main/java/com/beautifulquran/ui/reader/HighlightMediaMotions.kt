@@ -19,16 +19,8 @@ private data class MediaEntry(
     /** Where the gloss fade already stands when this window opens: a short-word lead's share. */
     val glossStart: Float = 0f,
 ) {
-    /**
-     * The sweep clock before any letter map: linear under a pacing curve,
-     * otherwise eased. A pushed word ([HighlightWashWindow.push]) skips that
-     * much of the slow ease in, which would hold back the very push it is given.
-     */
-    fun clock(linear: Float): Float {
-        if (pacing != null) return linear
-        val eased = InkEngine.sweepEasing.transform(linear)
-        return eased + (linear - eased) * (wash.window?.push ?: 0f)
-    }
+    /** The sweep clock before any letter map: linear under a pacing curve, otherwise eased. */
+    fun clock(linear: Float): Float = if (pacing != null) linear else InkEngine.sweepEasing.transform(linear)
 }
 private class MediaHistory(var entry: MediaEntry = MediaEntry())
 
@@ -75,16 +67,15 @@ internal fun mediaWashWindow(
     wallDurationMs: Int?,
     speed: Float,
     paced: Boolean = false,
-    /** How this word sets off when a rewind has just crossed it ([RepeatRewindInk.opening]). */
-    opening: RewindOpening? = null,
+    /** When this word's ink may begin, after a rewind has crossed it ([RepeatRewindInk.openingHold]). */
+    holdUntilMs: Long? = null,
 ): HighlightWashWindow? =
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(
         verse.surahId, verse.number, word.playbackActivation, word.startMs,
         (wallDurationMs.toDouble() * speed).toLong().coerceAtLeast(1L), word.reciterId,
         quiet = verseQuiet(verse, word),
         voicedEndMs = word.startMs + if (paced) word.spokenMs else word.durationMs,
-        holdUntilMs = opening?.holdUntilMs,
-        push = opening?.push ?: 0f,
+        holdUntilMs = holdUntilMs,
     )
 
 /**

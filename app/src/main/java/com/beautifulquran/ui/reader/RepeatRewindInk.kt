@@ -120,35 +120,22 @@ internal class RepeatRewindInk(
     }
 
     /**
-     * How [word] sets off when the voice has just jumped back to it. Its fresh
-     * coat waits for the edge to land and the voice to be back, so the two edges
-     * never cross the word at once (the silence gate alone cannot hold it: it
-     * reads only deep pauses, and the rewind also fills shallow ones), then goes
-     * out with the push of the breath just drawn.
+     * When the voice jumps back to [word], the media ms its fresh coat begins
+     * ([RepeatRewind.Plan.coatMs]), if that is after the word is timed to. The
+     * silence gate alone cannot hold it: it reads only deep pauses, and the
+     * rewind also fills shallow ones.
      */
-    fun opening(v: Ayah?, word: ActiveWord?): RewindOpening? {
+    fun openingHold(v: Ayah?, word: ActiveWord?): Long? {
         if (v == null || word == null || !word.isRepeat) return null
         return Snapshot.withoutReadObservation {
             val (segments, plans) = plans(v) ?: return@withoutReadObservation null
             plans.firstOrNull {
                 val target = segments[it.jumpIndex]
                 target.position == word.wordPosition && target.startMs == word.startMs
-            }?.let {
-                val from = maxOf(it.landMs, it.voiceBackMs)
-                RewindOpening(from.takeIf { ms -> ms > word.startMs },
-                    RepeatRewind.exhale(it, word.startMs + word.durationMs - maxOf(from, word.startMs)))
-            }
+            }?.coatMs?.takeIf { it > word.startMs }
         }
     }
 }
-
-/** The breath out after a rewind: when the word's coat may begin, and how hard it sets off. */
-internal data class RewindOpening(
-    /** Null: as the word is timed. */
-    val holdUntilMs: Long?,
-    /** [com.beautifulquran.domain.HighlightWashWindow.push]. */
-    val push: Float,
-)
 
 /**
  * The rewind wash for [verse]. [live] is whether the voice is in this verse
