@@ -40,6 +40,9 @@ import {
 } from '../domain/Basmalah'
 import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
 import { highlightTimeline } from '../playback/highlightTimeline'
+import { tarjiSignal } from '../playback/tarjiSignal'
+import { voicePauses, type Loudness } from '../playback/voicePauses'
+import { stopBoundaries, type AudibleSilence } from '../domain/WaslByVoice'
 import { OutputLatency } from '../domain/OutputLatency'
 import { ReciterSync } from '../domain/ReciterSync'
 import {
@@ -1449,6 +1452,19 @@ class AppStore {
     this.forcedHighlight = { ayah, seekMs }
   }
 
+  private pausesFor: { loudness: Loudness; prepared: PreparedTimings | null; pauses: AudibleSilence[] } | null = null
+
+  /** The playing verse's audible pauses, worked out once per analysed verse and timing table. */
+  private versePauses(ayah: number, prepared: PreparedTimings | null): AudibleSilence[] {
+    const loudness = tarjiSignal.loudness
+    if (!loudness) return []
+    if (this.pausesFor?.loudness !== loudness || this.pausesFor.prepared !== prepared) {
+      const words = this.state.content?.ayahs.find((a) => a.number === ayah)?.words ?? []
+      this.pausesFor = { loudness, prepared, pauses: voicePauses(loudness, stopBoundaries(words, prepared?.segments ?? [])) }
+    }
+    return this.pausesFor.pauses
+  }
+
   private recomputeActive(ps: PlayerState) {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
@@ -1490,6 +1506,7 @@ class AppStore {
     }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
     { outputLagWallMs: 0, wordLeadMs: getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId) })
     highlightTimeline.state = this.highlightSync
+    highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
     const highlightPositionMs = highlightFrame(this.highlightSync, atNanos).inkMs
     if (this.state.inkActivation !== this.inkActivation) {
       this.state = { ...this.state, inkActivation: this.inkActivation }

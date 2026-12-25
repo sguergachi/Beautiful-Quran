@@ -1,9 +1,19 @@
 import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../domain/HighlightSync'
 import { WashClock, type WashSpan } from '../domain/HighlightWash'
+import { stoppedBefore, type AudibleSilence } from '../domain/WaslByVoice'
+import { getTuning } from '../ui/reader/InkEngine'
 
 /** Shared frame authority. DOM masks read it without publishing React frame state. */
 class HighlightTimeline {
   state: HighlightSyncState | null = null
+  /** The playing verse's audible pauses; empty until its audio is analysed. */
+  pauses: readonly AudibleSilence[] = []
+  /** The pauses the ink stands still in, for a [window]. */
+  get quiet(): readonly AudibleSilence[] { return getTuning().silenceGate ? this.pauses : [] }
+  /** Whether the reciter stopped between [previousArabic] and the word timed from [boundaryMs]. False while unknown. */
+  stopped(previousArabic: string, boundaryMs: number): boolean {
+    return getTuning().waslByVoice && stoppedBefore(previousArabic, boundaryMs, this.pauses)
+  }
   frame(nowMs = performance.now()): HighlightFrame | null {
     return this.state ? highlightFrame(this.state, nowMs * 1e6) : null
   }

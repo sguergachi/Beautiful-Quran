@@ -26,6 +26,10 @@ export interface InkTuning {
   holdGhunnah: boolean
   holdWaqf: boolean
   holdConnect: boolean
+  /** Ink stands still while the reciter is silent ([WashClock]). */
+  silenceGate: boolean
+  /** Draw a written join only where the reciter made it ([stoppedBefore]). */
+  waslByVoice: boolean
   cruiseCap: number
   waqfShare: number
   waqfLengthScale: number
@@ -64,6 +68,8 @@ export const DEFAULT_TUNING: InkTuning = {
   holdGhunnah: true,
   holdWaqf: true,
   holdConnect: true,
+  silenceGate: true,
+  waslByVoice: true,
   cruiseCap: 1.4185,
   waqfShare: 0.5932,
   waqfLengthScale: 1,

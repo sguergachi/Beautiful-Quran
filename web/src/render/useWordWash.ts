@@ -177,6 +177,18 @@ export function useWordWash({
       ? englishRevealDurationMs(ordinaryDuration, motion?.timing?.spokenMs, tarjiSignal.speed)
       : ordinaryDuration
     const from = !english ? (registry.prefixes.get(key) ?? 0) : 0
+    // A join the text writes is drawn only if the reciter made it. Settled once
+    // per word, and inherited from the word before, so a pause detected late
+    // never tears a bloom half drawn.
+    const timing = motion?.timing
+    const startMs = timing?.startMs ?? null
+    const wordEndMs = startMs == null ? 0 : startMs + timing!.durationMs
+    const inherited = registry.junction?.key === key && registry.junction.boundaryMs === startMs
+      ? registry.junction : null
+    const stoppedBefore = inherited?.stopped ??
+      (startMs != null && motion?.previousArabic != null && highlightTimeline.stopped(motion.previousArabic, startMs))
+    const stoppedAfter = startMs != null && motion?.nextArabic != null && highlightTimeline.stopped(word.arabic, wordEndMs)
+    registry.junction = { key: nextKey, boundaryMs: wordEndMs, stopped: stoppedAfter }
     // A short word led in during its predecessor's tail already has its bloom time.
     const leadShare = registry.led.get(key) ?? 0
     const ledIn = registry.led.delete(key)
@@ -188,7 +200,7 @@ export function useWordWash({
             word.arabic,
             motion.timing,
             motion.isAyahFinal,
-            motion.previousArabic,
+            stoppedBefore ? undefined : motion.previousArabic,
             from > 0 ? tuning.washFeather : undefined,
           )
         : null
@@ -214,6 +226,7 @@ export function useWordWash({
       !english &&
       tuning.tajweedPacing &&
       tuning.holdConnect &&
+      !stoppedAfter &&
       motion?.nextArabic
         ? connection(word.arabic, motion.nextArabic)
         : null
@@ -231,7 +244,7 @@ export function useWordWash({
     // A short next word borrows its bloom from this word's tail (Android
     // InkEngine.shortWordLead); a short word with nothing to borrow from
     // trails instead (tempoSweepMs). The wasl carry-in stays on voiced time.
-    const timing = motion?.timing
+    // Nor does it lead in across a stop: it waits for its voice.
     const lead =
       !english && timing && !curve && motion?.nextArabic &&
       timing.nextWordPosition === word.position + 1
@@ -239,7 +252,7 @@ export function useWordWash({
             duration, false, timing.isRepeat, motion.nextArabic,
             nextSweepMs(timing, tarjiSignal.speed),
             paces(motion.nextArabic, motion.nextIsAyahFinal ?? false, word.arabic),
-            connected != null,
+            connected != null || stoppedAfter,
           )
         : null
     const visual = english
@@ -248,10 +261,13 @@ export function useWordWash({
     // Not the verse's last word: the next verse ends its window, and a gloss
     // still settling there would snap to full.
     const glossMinWallMs = english || !secondary.current || motion?.isAyahFinal ? 0 : glossMinWordMs(visual, leadShare)
-    const mediaWindow = motion?.timing?.startMs != null
-      ? highlightTimeline.window(motion.timing.startMs, visual, { glossMinMs: glossMinWallMs * tarjiSignal.speed }) : null
-    const voicedWindow = visual === duration ? mediaWindow
-      : motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, duration) : null
+    // English keeps the plain timing clock: it has no reading pace of its own here.
+    const quiet = english ? [] : highlightTimeline.quiet
+    const mediaWindow = startMs != null ? highlightTimeline.window(startMs, visual, {
+      glossMinMs: glossMinWallMs * tarjiSignal.speed, quiet,
+      voicedEndMs: curve ? startMs + (timing!.spokenMs ?? timing!.durationMs) : wordEndMs,
+    }) : null
+    const voicedWindow = startMs != null ? highlightTimeline.window(startMs, duration, { quiet, voicedEndMs: wordEndMs }) : null
     // English flows word to word: only a word's own edge eases in, so its
     // reading pace keeps the near-linear curve (Android paces it by verse clock).
     const ease = english

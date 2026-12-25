@@ -80,17 +80,23 @@ export function useRepeatWash(
     const duration = english
       ? englishRevealDurationMs(ordinaryDuration, motion?.timing?.spokenMs, tarjiSignal.speed)
       : ordinaryDuration
+    const timing = motion?.timing
+    const startMs = timing?.startMs ?? null
     const curve =
       !english && motion?.timing
         ? pacing(
             word.arabic,
             motion.timing,
             motion.isAyahFinal,
-            motion.previousArabic,
+            startMs != null && motion.previousArabic && highlightTimeline.stopped(motion.previousArabic, startMs)
+              ? undefined : motion.previousArabic,
           )
         : null
     const feather = curve ? t.pacedFeather : t.washFeather
-    const mediaWindow = motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, duration) : null
+    const mediaWindow = timing && startMs != null ? highlightTimeline.window(startMs, duration, {
+      quiet: english ? [] : highlightTimeline.quiet,
+      voicedEndMs: startMs + (curve ? timing.spokenMs ?? timing.durationMs : timing.durationMs),
+    }) : null
     const ease = english
       ? INK_RELEASE
       : ([t.sweepEaseX1, t.sweepEaseY1, t.sweepEaseX2, t.sweepEaseY2] as const)

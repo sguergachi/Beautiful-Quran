@@ -11,6 +11,8 @@ export class WordMotionRegistry {
   progress = new Map<string, number>()
   /** Words a short-word lead-in (not wasl) began, by the lead's share of their fade: they skip the trailing stretch. */
   led = new Map<string, number>()
+  /** Whether the reciter stopped before the next word, as the word before it drew it. */
+  junction: { key: string; boundaryMs: number; stopped: boolean } | null = null
   private activation: number | undefined
   enter(activation: number): void {
     if (this.activation !== undefined && this.activation !== activation) {
@@ -19,6 +21,7 @@ export class WordMotionRegistry {
       this.prefixes.clear()
       this.progress.clear()
       this.led.clear()
+      this.junction = null
     }
     this.activation = activation
   }
