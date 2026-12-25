@@ -17,8 +17,12 @@ export const UNFURL = [0.45, 0.02, 0.22, 1] as const
 /** Bookmark retract — Android `RetractEasing`. */
 export const RETRACT = [0.55, 0.05, 0.35, 1] as const
 
-/** Ink sweep defaults from `InkEngine.Tuning` (overridable per wash). */
-export const INK_SWEEP_DEFAULT = [0.3, 0.24, 0.7, 0.78] as const
+/**
+ * Every ink fade-out (glint dissolve, repeat release) — Android
+ * `InkEngine.releaseEasing`. Run through the wash's ease-in instead, a fade-out
+ * would hold near full strength and then drop in the middle.
+ */
+export const INK_RELEASE = [0.3, 0.24, 0.7, 0.78] as const
 
 /**
  * Android `InkExpandEasing` — exponential ease-out used by ink bloom and the

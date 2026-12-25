@@ -40,6 +40,9 @@ import {
 } from '../domain/Basmalah'
 import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
 import { highlightTimeline } from '../playback/highlightTimeline'
+import { tarjiSignal } from '../playback/tarjiSignal'
+import { voicePauses, type Loudness } from '../playback/voicePauses'
+import { stopBoundaries, type AudibleSilence } from '../domain/WaslByVoice'
 import { OutputLatency } from '../domain/OutputLatency'
 import { ReciterSync } from '../domain/ReciterSync'
 import {
@@ -155,8 +158,8 @@ export interface AppState {
   playbackSession: boolean
   activeWord: ActiveWord | null
   /**
-   * True from a word tap until its sought word is heard: the tap's own
-   * download wait never puts the page under the stream-wait cover
+   * True from a word tap or midpoint skip until its sought word is heard: that
+   * seek's own download wait never puts the page under the stream-wait cover
    * (Android `ReaderViewModel.wordTapAwaitingVoice`).
    */
   wordTapAwaitingVoice: boolean
@@ -1032,6 +1035,13 @@ class AppStore {
   private wordTapLanded = false
   private wordTapTimer: number | null = null
 
+  private beginWordTapWait() {
+    this.endWordTapWait()
+    this.set({ wordTapAwaitingVoice: true })
+    // Bounded: a seek that never plays cannot hold the cover off forever.
+    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+  }
+
   private endWordTapWait() {
     if (this.wordTapTimer != null) window.clearTimeout(this.wordTapTimer)
     this.wordTapTimer = null
@@ -1055,10 +1065,7 @@ class AppStore {
    * the ayah start (no basmalah preface).
    */
   async playFromWord(ayah: number, wordPosition: number) {
-    this.endWordTapWait()
-    this.set({ wordTapAwaitingVoice: true })
-    // Bounded: a seek that never plays cannot hold the cover off forever.
-    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+    this.beginWordTapWait()
     const startMs = this.segmentStartMs(ayah, wordPosition)
     if (startMs != null) {
       this.noteInkRestart(ayah, startMs)
@@ -1185,8 +1192,11 @@ class AppStore {
     })
     this.longAyahMidpointConsumed = nextConsumedAyah(action)
     if (action.kind === 'midpoint') {
+      // A word seek like a tap: its download wait must not cover the prefix it inks.
+      if (this.state.player.isPlaying) this.beginWordTapWait()
       this.noteInkRestart(action.ayah, action.positionMs)
       await player.seekToWord(action.ayah, action.positionMs)
+      this.wordTapLanded = true
     } else if (action.kind === 'ayah') {
       await this.seekToAyah(action.ayah)
     }
@@ -1517,6 +1527,19 @@ class AppStore {
     this.forcedHighlight = { ayah, seekMs }
   }
 
+  private pausesFor: { loudness: Loudness; prepared: PreparedTimings | null; pauses: AudibleSilence[] } | null = null
+
+  /** The playing verse's audible pauses, worked out once per analysed verse and timing table. */
+  private versePauses(ayah: number, prepared: PreparedTimings | null): AudibleSilence[] {
+    const loudness = tarjiSignal.loudness
+    if (!loudness) return []
+    if (this.pausesFor?.loudness !== loudness || this.pausesFor.prepared !== prepared) {
+      const words = this.state.content?.ayahs.find((a) => a.number === ayah)?.words ?? []
+      this.pausesFor = { loudness, prepared, pauses: voicePauses(loudness, stopBoundaries(words, prepared?.segments ?? [])) }
+    }
+    return this.pausesFor.pauses
+  }
+
   private recomputeActive(ps: PlayerState) {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
@@ -1558,6 +1581,7 @@ class AppStore {
     }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
     { outputLagWallMs: 0, wordLeadMs: getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId) })
     highlightTimeline.state = this.highlightSync
+    highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
     const highlightPositionMs = highlightFrame(this.highlightSync, atNanos).inkMs
     if (this.state.inkActivation !== this.inkActivation) {
       this.state = { ...this.state, inkActivation: this.inkActivation }

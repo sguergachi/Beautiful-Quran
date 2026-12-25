@@ -9,6 +9,10 @@ export interface TarjiKnobs {
   holdMinMs: number
   minDepth: number
   periodicity: number
+  /** Quietest RMS an event may open at; 0 leaves it to the measured noise. */
+  minVolume: number
+  /** Least [dramaScore] a recording's event needs to show. */
+  minDrama: number
   pitchDrift: number
   attackMs: number
   releaseMs: number
@@ -20,26 +24,36 @@ export const TARJI_DEFAULTS: TarjiKnobs = {
   holdMinMs: 300,
   minDepth: 0.035,
   periodicity: 0.4,
+  minVolume: 0,
+  minDrama: 0.53,
   pitchDrift: 0.12,
   attackMs: 250,
   releaseMs: 800,
   brightness: 1,
 }
+/** What the Tarjīʿ Lab exports share; each reciter below adds their own. */
+const LAB_TUNED: TarjiKnobs = {
+  ...TARJI_DEFAULTS,
+  minHz: 2.6999998,
+  periodicity: 0.15000004,
+  pitchDrift: 0.3,
+  attackMs: 50,
+  releaseMs: 100,
+  brightness: 2,
+}
+/** Android `ReciterTarjiProfiles`, by reciter id. */
+const RECITER_KNOBS: Record<number, TarjiKnobs> = {
+  // Mohamed Siddiq El-Minshawi
+  4: { ...LAB_TUNED, maxHz: 8.3, holdMinMs: 1200, minDepth: 0.17320012, minVolume: 0.13432698, minDrama: 0.6526212 },
+  // Hani Ar-Rifai
+  7: { ...LAB_TUNED, maxHz: 8.3, holdMinMs: 1200, minDepth: 0.12308814 },
+  // Tawfeek As-Sawaigh
+  20: { ...LAB_TUNED, maxHz: 8.2, holdMinMs: 1154.7185, minDepth: 0.045600593, minVolume: 0.01, minDrama: 0.36118606 },
+  // Fares Abbad
+  24: { ...LAB_TUNED, maxHz: 8.2, holdMinMs: 643.6617, minDepth: 0.010000005, minVolume: 0.094565704, minDrama: 0.42149037 },
+}
 export function reciterTarjiKnobs(reciterId: number): TarjiKnobs {
-  return reciterId === 7
-    ? {
-        ...TARJI_DEFAULTS,
-        minHz: 2.6999998,
-        maxHz: 8.3,
-        holdMinMs: 1200,
-        minDepth: 0.12308814,
-        periodicity: 0.15000004,
-        pitchDrift: 0.3,
-        attackMs: 50,
-        releaseMs: 100,
-        brightness: 2,
-      }
-    : { ...TARJI_DEFAULTS }
+  return RECITER_KNOBS[reciterId] ?? TARJI_DEFAULTS
 }
 export interface TarjiTrack {
   pulse: Float32Array

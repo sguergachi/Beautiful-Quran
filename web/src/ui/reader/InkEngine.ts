@@ -26,6 +26,10 @@ export interface InkTuning {
   holdGhunnah: boolean
   holdWaqf: boolean
   holdConnect: boolean
+  /** Ink stands still while the reciter is silent ([WashClock]). */
+  silenceGate: boolean
+  /** Draw a written join only where the reciter made it ([stoppedBefore]). */
+  waslByVoice: boolean
   cruiseCap: number
   waqfShare: number
   waqfLengthScale: number
@@ -38,6 +42,8 @@ export interface InkTuning {
   recessMs: number
   minSweepMs: number
   maxSweepMs: number
+  /** Shortest wall time the gloss under a word takes to fade in ([glossMinWordMs]). */
+  glossFadeMinMs: number
   /** Tempo floor for short Arabic words, in voiced letters (0 = off). Android `Tuning.tempoSweepLetters`. */
   tempoSweepLetters: number
   repeatSweepMs: number
@@ -62,6 +68,8 @@ export const DEFAULT_TUNING: InkTuning = {
   holdGhunnah: true,
   holdWaqf: true,
   holdConnect: true,
+  silenceGate: true,
+  waslByVoice: true,
   cruiseCap: 1.4185,
   waqfShare: 0.5932,
   waqfLengthScale: 1,
@@ -72,17 +80,19 @@ export const DEFAULT_TUNING: InkTuning = {
   inkFadeMs: CHROME_RECEDE_MS,
   ayahMarkFadeMs: CHROME_RECEDE_MS,
   recessMs: CHROME_RECEDE_MS,
-  minSweepMs: 140,
+  minSweepMs: 260,
   maxSweepMs: 8_000,
+  glossFadeMinMs: 1_000,
   tempoSweepLetters: 3,
   repeatSweepMs: 450,
   repeatFadeOutMs: 1_800,
   glintFadeMs: 1_000,
-  washFeather: 1.6,
-  sweepEaseX1: 0.3,
-  sweepEaseY1: 0.24,
-  sweepEaseX2: 0.7,
-  sweepEaseY2: 0.78,
+  washFeather: 1.8,
+  // A real ease-in: the first 30% of the word inks about 10% of it.
+  sweepEaseX1: 0.55,
+  sweepEaseY1: 0,
+  sweepEaseX2: 0.75,
+  sweepEaseY2: 0.9,
 }
 
 let tuning: InkTuning = { ...DEFAULT_TUNING }
@@ -212,11 +222,35 @@ export interface ShortWordLead {
 }
 export const MAX_LEAD_SHARE = 0.35
 export const MIN_LEAD_MS = 40
-const sweepEase = (x: number) =>
+/** The wash's eased clock at the tuned curve. Android `InkEngine.sweepEasing`. */
+export const sweepEase = (x: number) =>
   cubicBezierEase(x, tuning.sweepEaseX1, tuning.sweepEaseY1, tuning.sweepEaseX2, tuning.sweepEaseY2)
 /** Lead-in progress of the short word at [u] (0..1 across the borrowed tail). */
 export function leadAt(lead: ShortWordLead, u: number): number {
   return sweepEase(Math.min(1, Math.max(0, u)) * lead.share)
+}
+/**
+ * The gloss under a word fades on its own clock, never in less than
+ * [InkTuning.glossFadeMinMs] of wall time, a short-word lead included. This is
+ * what the word's own part must at least take: [sweepWallMs] is its wash,
+ * [leadShare] the share of the whole fade a lead ran before it.
+ * Android `InkEngine.glossMinWordMs`.
+ */
+export function glossMinWordMs(sweepWallMs: number | null, leadShare: number): number {
+  if (sweepWallMs == null || sweepWallMs <= 0) return 0
+  const share = Math.min(0.9, Math.max(0, leadShare))
+  return Math.max(0, Math.round(tuning.glossFadeMinMs - (sweepWallMs * share) / (1 - share)))
+}
+/** The gloss fade's shape (smoothstep): the wash's ease-in, right for a moving
+ * edge, reads as the whole line snapping dark. Android `InkEngine.glossFade`. */
+export function glossFade(u: number): number {
+  const t = Math.min(1, Math.max(0, u))
+  return t * t * (3 - 2 * t)
+}
+/** The time 0..1 at which [glossFade] reaches [v]. */
+export function glossFadeInverse(v: number): number {
+  const c = Math.min(1, Math.max(0, v))
+  return 0.5 - Math.sin(Math.asin(1 - 2 * c) / 3)
 }
 /** Android `InkEngine.nextSweepMs`. */
 export function nextSweepMs(activeWord: ActiveWord | null | undefined, playbackSpeed: number): number | null {

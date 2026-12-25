@@ -201,13 +201,69 @@ async function main() {
         now = ms
         tarjiSignal.setClock('/fixture.wav', now, playing, 1, 1)
       }
+      // Shuraym 2:255 نَوۡمٞۚ لَّهُۥ: a written join, and the silence he leaves there.
+      const { highlightTimeline } = await import(
+        '/src/playback/highlightTimeline.ts'
+      )
+      const { sampleHighlight } = await import('/src/domain/HighlightSync.ts')
+      const { PreparedTimings } = await import('/src/domain/HighlightEngine.ts')
+      window.stopAt = (positionMs, pauses) => {
+        highlightTimeline.pauses = pauses
+        highlightTimeline.state = sampleHighlight(
+          null,
+          {
+            item: { surah: 2, ayah: 255, reciter: 6 },
+            positionMs,
+            sampledAtNanos: performance.now() * 1e6,
+            isPlaying: false,
+            isBuffering: false,
+            speed: 1,
+            clockRevision: 0,
+            inkGeneration: 0,
+          },
+          { revision: 1, timings: PreparedTimings.prepare([]), voiceStartMs: 0 },
+        )
+      }
+      window.stopRender = (activation) =>
+        flushSync(() =>
+          root.render(
+            React.createElement(
+              WordMotionProvider,
+              null,
+              ...['نَوۡمٞۚ', 'لَّهُۥ'].map((arabic, i, all) =>
+                React.createElement(HafsWord, {
+                  key: i,
+                  word: { arabic, translation: '', transliteration: '', position: i + 1 },
+                  ink: { state: i ? 'Upcoming' : 'Active', repeat: false },
+                  sweepMs: i ? null : 1360,
+                  activation,
+                  motion: {
+                    key: `2:255:${i + 1}`,
+                    timing: i
+                      ? null
+                      : { startMs: 0, spokenMs: 1360, durationMs: 1360, nextWordPosition: 2 },
+                    isAyahFinal: false,
+                    previousArabic: all[i - 1],
+                    nextArabic: all[i + 1],
+                  },
+                  onPlay() {},
+                  onHold() {},
+                }),
+              ),
+            ),
+          ),
+        )
+      window.covers = () =>
+        [...document.querySelectorAll('#ink-harness .ink-paper-cover')].map(
+          (cover) => cover.style.maskImage.includes('gradient'),
+        )
       window.mask = () =>
         document.querySelector('#ink-harness .ink-paper-cover')?.style.maskImage
       window.clock(0)
       window.inkRender()
       return { font: normalizeSettings().fontScale }
     })
-    assert.equal(setup.font, 0.95)
+    assert.equal(setup.font, 1)
     await page.waitForTimeout(50)
     await page.evaluate(() => window.clock(400))
     await page.waitForTimeout(50)
@@ -284,6 +340,22 @@ async function main() {
       'current repeated word must finish without waiting for prior residual',
     )
     console.log('concurrent repeat wash passed')
+    const inkAtStop = async (activation, positionMs, pauses) => {
+      await page.evaluate((heard) => window.stopAt(0, heard), pauses)
+      await page.evaluate((a) => window.stopRender(a), activation)
+      await page.waitForTimeout(40)
+      await page.evaluate(([ms, heard]) => window.stopAt(ms, heard), [positionMs, pauses])
+      await page.waitForTimeout(40)
+      return page.evaluate(() => window.covers())
+    }
+    const silence = [{ startMs: 769, endMs: 1406 }]
+    assert.deepEqual(await inkAtStop(11, 1300, []), [true, true],
+      'unknown audio keeps the timed clock and the written join')
+    assert.deepEqual(await inkAtStop(12, 700, silence), [true, false],
+      'a voiced word is still inking just before the reciter stops')
+    assert.deepEqual(await inkAtStop(13, 790, silence), [false, false],
+      'ink lands with the voice and blooms no join across the stop')
+    console.log('silence gate and join by voice passed')
     const joins = await page.evaluate(async () => {
       const { Gapless5Backend } = await import(
         '/src/playback/gapless5Backend.ts'
