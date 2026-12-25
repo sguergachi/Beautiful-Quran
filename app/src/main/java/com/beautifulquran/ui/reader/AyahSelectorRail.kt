@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.data.AyahSelectorSide
@@ -239,6 +240,9 @@ private suspend fun settleDialWheel(
  */
 internal val AyahRailTickSpacing = 17.dp
 
+/** While gathering, the strip stops short of the ordinals in the margin. */
+internal val AyahRailGatherHitWidth = 14.dp
+
 /** Gradient stops in the feather where the rail's clean paper melts into the page. */
 private const val WashFeatherSteps = 10
 
@@ -270,6 +274,8 @@ internal fun AyahSelectorRail(
      * animated [chromeAlpha] (which would recompose the rail on every fade
      * frame). The gesture handler still consults [chromeAlpha] at touch time. */
     interactive: Boolean,
+    /** Width of the collapsed tap strip, in from the screen edge. */
+    collapsedHitWidth: Dp = 44.dp,
     onJumpToAyah: (Int) -> Unit,
     onExpandedChange: (Boolean) -> Unit,
     /** Root-space center of the collapsed stack for contextual education. */
@@ -830,7 +836,7 @@ internal fun AyahSelectorRail(
                     .then(
                         if (expanded) Modifier.fillMaxHeight() else Modifier.height(collapsedHitHeight),
                     )
-                    .width(if (expanded) 92.dp else 44.dp)
+                    .width(if (expanded) 92.dp else collapsedHitWidth)
                     .pointerInput(ayahCount) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)

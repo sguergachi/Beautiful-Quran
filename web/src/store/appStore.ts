@@ -71,6 +71,7 @@ import {
 import { wordClipBounds } from '../ui/root/wordClipBounds'
 import {
   composeShareText,
+  inQuranOrder,
   onLeaveReaderSheet,
   onMarkTap,
   onVerseTap,
@@ -609,7 +610,7 @@ class AppStore {
   }
 
   private shareVerses(): ShareVerse[] {
-    return this.state.gatherSelection.map((ref) => {
+    return inQuranOrder(this.state.gatherSelection).map((ref) => {
       const content = QuranRepository.surahContent(ref.surahId)
       const ayah = content.ayahs.find((item) => item.number === ref.ayah)
       return {

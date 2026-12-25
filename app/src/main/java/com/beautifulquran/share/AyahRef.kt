@@ -24,6 +24,13 @@ fun toggleGatheredAyah(
     return selection + ref
 }
 
+/**
+ * [selection] as it is shared: by chapter, then ayah. The selection itself
+ * stays in tap order, which is what the ordinals count.
+ */
+fun inQuranOrder(selection: List<AyahRef>): List<AyahRef> =
+    selection.sortedWith(compareBy<AyahRef> { it.surahId }.thenBy { it.ayah })
+
 /** 1-based ordinals keyed by verse, matching the gold margin marks. */
 fun gatherOrdinals(selection: List<AyahRef>): Map<AyahRef, Int> =
     selection.withIndex().associate { (i, ref) -> ref to (i + 1) }
