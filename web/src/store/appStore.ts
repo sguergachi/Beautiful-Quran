@@ -153,8 +153,8 @@ export interface AppState {
   playbackSession: boolean
   activeWord: ActiveWord | null
   /**
-   * True from a word tap until its sought word is heard: the tap's own
-   * download wait never puts the page under the stream-wait cover
+   * True from a word tap or midpoint skip until its sought word is heard: that
+   * seek's own download wait never puts the page under the stream-wait cover
    * (Android `ReaderViewModel.wordTapAwaitingVoice`).
    */
   wordTapAwaitingVoice: boolean
@@ -1007,6 +1007,13 @@ class AppStore {
   private wordTapLanded = false
   private wordTapTimer: number | null = null
 
+  private beginWordTapWait() {
+    this.endWordTapWait()
+    this.set({ wordTapAwaitingVoice: true })
+    // Bounded: a seek that never plays cannot hold the cover off forever.
+    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+  }
+
   private endWordTapWait() {
     if (this.wordTapTimer != null) window.clearTimeout(this.wordTapTimer)
     this.wordTapTimer = null
@@ -1030,10 +1037,7 @@ class AppStore {
    * the ayah start (no basmalah preface).
    */
   async playFromWord(ayah: number, wordPosition: number) {
-    this.endWordTapWait()
-    this.set({ wordTapAwaitingVoice: true })
-    // Bounded: a seek that never plays cannot hold the cover off forever.
-    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+    this.beginWordTapWait()
     const startMs = this.segmentStartMs(ayah, wordPosition)
     if (startMs != null) {
       this.noteInkRestart(ayah, startMs)
@@ -1117,8 +1121,11 @@ class AppStore {
     })
     this.longAyahMidpointConsumed = nextConsumedAyah(action)
     if (action.kind === 'midpoint') {
+      // A word seek like a tap: its download wait must not cover the prefix it inks.
+      if (this.state.player.isPlaying) this.beginWordTapWait()
       this.noteInkRestart(action.ayah, action.positionMs)
       await player.seekToWord(action.ayah, action.positionMs)
+      this.wordTapLanded = true
     } else if (action.kind === 'ayah') {
       await this.seekToAyah(action.ayah)
     }

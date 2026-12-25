@@ -459,6 +459,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   without triggering glimmer on the skipped prefix. Only the landing word
   starts a new wash and glimmer. Its provisional clock uses the exact
   midpoint occurrence, including when that word was spoken earlier too.
+  Web needs no seed: its seek publishes the landing word, and so the whole
+  prefix, in the same tick. Only the stream-wait exception is shared.
   Confirmation gets two uninterrupted seconds after buffering clears; a
   download or another buffer burst cannot consume that grace and erase the
   prefix just as the voice arrives. An unconfirmed seek still expires after
