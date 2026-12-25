@@ -35,13 +35,20 @@ export class MediaSessionBridge {
   }
 
   /**
-   * Declare playing while the element is paused on purpose (the pause between
-   * verses), so the lock screen keeps its Pause control; null hands the state
-   * back to the browser's own reading of the media element.
+   * Declare the state where the browser has no element that tells it: the
+   * silence between verses, and all of Gapless-5. Null hands it back to the
+   * browser's own reading of the media element.
    */
-  setPlaying(playing: true | null): void {
+  setPlaying(playing: boolean | null): void {
     if (!this.session || !('playbackState' in this.session)) return
-    this.session.playbackState = playing ? 'playing' : 'none'
+    this.session.playbackState = playing == null ? 'none' : playing ? 'playing' : 'paused'
+  }
+
+  /** The session was closed: nothing is left on the lock screen. */
+  clear(): void {
+    if (!this.session) return
+    this.session.metadata = null
+    this.setPlaying(null)
   }
 
   update(track: MediaSessionTrack): void {

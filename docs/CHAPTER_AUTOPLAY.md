@@ -45,7 +45,19 @@ range or single-ayah loop (those never reach `STATE_ENDED`), a playback error.
 - In the **mushaf**, the hand-off turns the page (`chapterTurnLeaf`) when the
   next chapter opens within two leaves of the reader's, instead of jumping, and
   keeps follow on.
-- Android only. The web port does not have the setting yet.
+
+### Web
+
+The web app has the same setting (`autoplayNextChapter` in
+`web/src/data/settings.ts`) and the same book-order rule.
+`PlayerState.finishedSurahId` marks a chapter that played out;
+`appStore.playOn` answers it. A scroll reader open on the finished chapter
+takes the hand-off (`chapterHandOff`, run by `ReaderChapterHost`): the NEXT
+footer scrolls in, its transition runs, and the voice starts on arrival. With
+no answer in a second, or anywhere else, the chapter loads at once and the
+sheet on screen stays. The Mushaf opens the next chapter's page without
+turning to it. A page in the background gets no animation frames, so there the
+chapter loads on timers; iOS Safari may still suspend a silent page.
 
 ## Keeping the pins (hold to pin, grip to carry)
 
@@ -100,7 +112,7 @@ files, their clocks and the word timings are untouched.
 ### Web
 
 The web app has the same setting (Settings → Playback; `verseGapSeconds` in
-`web/src/data/settings.ts`), and only that row: it has no Play-on.
+`web/src/data/settings.ts`).
 
 How (`web/src/playback/player.ts`, `verseGap.ts`): at a verse's audible end,
 or at its clip's natural `ended` when the end was never measured, the
@@ -117,7 +129,7 @@ Media Session `playbackState` is declared `playing` for the lock screen.
 - Pause in the gap stays paused, and Play goes on to the next verse. A seek in
   the finished verse plays on from there. Next, previous or a new chapter end
   the gap.
-- No gap after the basmalah, or after the last verse unless a repeat carries
-  on.
+- No gap after the basmalah, or after the last verse unless a repeat or Play-on
+  carries on.
 - iOS Safari may suspend a backgrounded page while its audio is paused, so a
   gap held with the screen locked can wait until the page is opened again.

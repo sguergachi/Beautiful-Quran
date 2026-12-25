@@ -236,7 +236,7 @@ export function SettingsScreen({
             note={reciters.find((reciter) => reciter.id === s.reciterId)?.name ?? '…'}
             onClick={() => setPage('reciters')}
           />
-          <NavRow label="Playback" note={playbackSummary(s.verseGapSeconds)} onClick={() => setPage('playback')} />
+          <NavRow label="Playback" note={playbackSummary(s.autoplayNextChapter, s.verseGapSeconds)} onClick={() => setPage('playback')} />
           <NavRow label="Customize" note={customizeSummary(s)} onClick={() => setPage('customize')} />
           <NavRow
             label="Acknowledgements"

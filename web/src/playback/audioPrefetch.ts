@@ -41,6 +41,14 @@ const CACHE_ENTRY_CAP = 200
 /** Parallel fetches so mobile networks fill the read-ahead window faster. */
 const FETCH_CONCURRENCY = 3
 
+/** A request that hangs would otherwise hold its verse, and every later ask for it, forever. */
+const FETCH_TIMEOUT_MS = 60_000
+
+/** A captive portal or an error page answers 200 with a document. That is not a verse. */
+export function isAudioResponse(response: Response): boolean {
+  return response.ok && !/^(text\/|application\/(json|xhtml))/i.test(response.headers?.get('content-type') ?? '')
+}
+
 type ConnectionLike = {
   saveData?: boolean
   effectiveType?: string
@@ -80,8 +88,8 @@ export class AudioPrefetcher {
 
   /** url → object URL */
   private readonly memory = new Map<string, string>()
-  /** Insertion order for Cache API LRU eviction. */
-  private readonly cacheOrder: string[] = []
+  /** Least recently used first, for Cache API eviction; see [cachedUrls]. */
+  private cacheOrder: Promise<string[]> | null = null
   private readonly inflight = new Map<string, Promise<string | null>>()
   /** URLs the player is about to need — never evict their blob URLs. */
   private pinned = new Set<string>()
@@ -90,8 +98,9 @@ export class AudioPrefetcher {
   private released = false
   /** When true, whole-surah warm workers yield so join/read-ahead own bandwidth. */
   private warmPaused = false
-  /** Last whole-surah warm playlist — restarted on [resumeWarm] if still incomplete. */
-  private lastWarmUrls: string[] | null = null
+  /** What is left of the chapter to warm; a pause keeps the rest for [resumeWarm]. */
+  private warmQueue: string[] = []
+  private readonly storing = new Map<string, Promise<void>>()
 
   constructor(options: AudioPrefetcherOptions = {}) {
     this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init))
@@ -162,30 +171,49 @@ export class AudioPrefetcher {
     })
   }
 
+  /** Drop a clip the browser could not decode, so the next [ensure] fetches it again. */
+  async forget(url: string): Promise<void> {
+    const objectUrl = this.memory.get(url)
+    this.memory.delete(url)
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    for (const open of [this.openCache, this.openKeepCache]) {
+      try {
+        await (await open())?.delete(url)
+      } catch {
+        // No Cache API: the memory copy was the only one.
+      }
+    }
+  }
+
   /**
    * Warm [readAheadCount] ayahs starting at the *next* playlist item
-   * (index + 1). Cancels prior read-ahead generation so seeks do not stack.
+   * (index + 1), and [nextIndex] first when a repeat wraps elsewhere.
+   * Cancels prior read-ahead generation so seeks do not stack.
    */
-  readAhead(urls: string[], currentIndex: number): void {
+  readAhead(urls: string[], currentIndex: number, nextIndex: number | null = null): void {
     if (this.released || urls.length === 0) return
     const gen = ++this.readAheadGen
     const from = Math.max(0, currentIndex + 1)
     const next = urls.slice(from, from + this.readAheadCount)
-    this.setPinned(urls.slice(Math.max(0, currentIndex), from + this.readAheadCount))
+    const wrap = nextIndex != null && nextIndex !== from ? urls[nextIndex] : undefined
+    if (wrap) next.unshift(wrap)
+    this.setPinned([...urls.slice(Math.max(0, currentIndex), from), ...next])
     void this.cacheAll(next, () => gen !== this.readAheadGen)
   }
 
   /**
-   * Warm the whole surah when the user is not on a data-saver connection.
-   * Cancels any prior warm job.
+   * Warm the whole surah when the user is not on a data-saver connection:
+   * into the Cache API only, as [ensure] reads the verse to memory when it is
+   * near. Replaces any prior warm job; an empty list just cancels it.
    */
   warmSurah(urls: string[]): void {
-    if (this.released || urls.length === 0) return
-    if (this.shouldSkipSurahWarm()) return
-    this.lastWarmUrls = urls
-    if (this.warmPaused) return
-    const gen = ++this.warmGen
-    void this.cacheAll(urls, () => gen !== this.warmGen || this.warmPaused)
+    if (this.released) return
+    this.warmGen++
+    // A chapter longer than the cache would evict its own beginning.
+    this.warmQueue = this.shouldSkipSurahWarm()
+      ? []
+      : urls.slice(0, Math.max(0, this.cacheEntryCap - 2 * this.readAheadCount))
+    this.runWarm()
   }
 
   /**
@@ -198,12 +226,20 @@ export class AudioPrefetcher {
     this.warmGen++
   }
 
-  /** Resume whole-surah warm after a join settles. */
+  /** Resume whole-surah warm where it stopped, after a join settles. */
   resumeWarm(): void {
     if (!this.warmPaused) return
     this.warmPaused = false
-    const urls = this.lastWarmUrls
-    if (urls) this.warmSurah(urls)
+    this.runWarm()
+  }
+
+  private runWarm(): void {
+    if (this.warmPaused || this.released) return
+    const gen = this.warmGen
+    const work = async () => {
+      while (gen === this.warmGen && this.warmQueue.length > 0) await this.store(this.warmQueue.shift()!)
+    }
+    for (let i = 0; i < Math.min(this.concurrency, this.warmQueue.length); i++) void work()
   }
 
   /** Drop in-flight work and revoke blob URLs. Cache API entries are kept. */
@@ -212,7 +248,7 @@ export class AudioPrefetcher {
     this.readAheadGen++
     this.warmGen++
     this.warmPaused = false
-    this.lastWarmUrls = null
+    this.warmQueue = []
     this.inflight.clear()
     this.pinned.clear()
     for (const objectUrl of this.memory.values()) {
@@ -241,7 +277,7 @@ export class AudioPrefetcher {
     let cursor = 0
     const workers = Array.from({ length: Math.min(this.concurrency, pending.length) }, async () => {
       while (true) {
-        if (cancelled() || this.released || this.warmPaused) return
+        if (cancelled() || this.released) return
         const i = cursor++
         if (i >= pending.length) return
         await this.ensure(pending[i]!)
@@ -250,32 +286,63 @@ export class AudioPrefetcher {
     await Promise.all(workers)
   }
 
+  /** Put [url] in the listening cache without holding its bytes. Best-effort. */
+  private store(url: string): Promise<void> {
+    if (this.memory.has(url) || this.inflight.has(url)) return Promise.resolve()
+    const work = (async () => {
+      const cache = await this.openCache()
+      if (await this.cached(url, cache)) return
+      const fetched = await this.request(url)
+      if (!isAudioResponse(fetched)) return
+      await cache.put(url, fetched)
+      await this.trackCacheEntry(url, cache)
+    })()
+      .catch(() => undefined)
+      .finally(() => this.storing.delete(url))
+    this.storing.set(url, work)
+    return work
+  }
+
+  private request(url: string): Promise<Response> {
+    return this.fetchImpl(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      signal: AbortSignal.timeout?.(FETCH_TIMEOUT_MS),
+    })
+  }
+
+  /** A downloaded chapter is read from the keep cache, never re-fetched. */
+  private async cached(url: string, cache: Cache): Promise<Response | undefined> {
+    const kept = await (await this.openKeepCache().catch(() => null))?.match(url)
+    if (kept) return kept
+    const hit = await cache.match(url)
+    // An earlier build stored whatever came back with a 200.
+    if (hit && !isAudioResponse(hit)) {
+      await cache.delete(url)
+      return undefined
+    }
+    if (hit) void this.trackCacheEntry(url, cache).catch(() => undefined)
+    return hit
+  }
+
   private async load(url: string): Promise<string | null> {
     if (this.released) return null
     try {
+      // The chapter warm may be fetching this very verse.
+      await this.storing.get(url)
       let response: Response | undefined
-      try {
-        const cache = await this.openCache()
-        // A downloaded chapter is read from the keep cache, never re-fetched.
-        response = (await (await this.openKeepCache().catch(() => null))?.match(url)) ?? undefined
-        response ??= await cache.match(url)
-        if (!response) {
-          const fetched = await this.fetchImpl(url, { mode: 'cors', credentials: 'omit' })
-          if (!fetched.ok) return null
+      const cache = await this.openCache().catch(() => null)
+      if (cache) response = await this.cached(url, cache).catch(() => undefined)
+      if (!response) {
+        response = await this.request(url)
+        if (!isAudioResponse(response)) return null
+        try {
           // Store a clone before consuming the body.
-          try {
-            await cache.put(url, fetched.clone())
-            this.trackCacheEntry(url, cache)
-          } catch {
-            // Quota or opaque edge case — still use the network body below.
-          }
-          response = fetched
+          await cache?.put(url, response.clone())
+          if (cache) void this.trackCacheEntry(url, cache).catch(() => undefined)
+        } catch {
+          // Quota or opaque edge case — still use the network body below.
         }
-      } catch {
-        // Cache API missing / broken — fall through to a direct fetch.
-        const fetched = await this.fetchImpl(url, { mode: 'cors', credentials: 'omit' })
-        if (!fetched.ok) return null
-        response = fetched
       }
 
       if (this.released) return null
@@ -315,15 +382,27 @@ export class AudioPrefetcher {
     }
   }
 
-  private trackCacheEntry(url: string, cache: Cache): void {
-    const existing = this.cacheOrder.indexOf(url)
-    if (existing >= 0) this.cacheOrder.splice(existing, 1)
-    this.cacheOrder.push(url)
-    while (this.cacheOrder.length > this.cacheEntryCap) {
-      const evict = this.cacheOrder.shift()
-      if (evict && !this.pinned.has(evict)) void cache.delete(evict)
-      else if (evict) this.cacheOrder.push(evict) // pinned — rotate to end and stop
-      if (evict && this.pinned.has(evict)) break
+  /** What the cache holds, earlier sessions included, or it would only ever grow. */
+  private cachedUrls(cache: Cache): Promise<string[]> {
+    this.cacheOrder ??= (async () => {
+      try {
+        return (await cache.keys()).map((request) => request.url)
+      } catch {
+        return []
+      }
+    })()
+    return this.cacheOrder
+  }
+
+  private async trackCacheEntry(url: string, cache: Cache): Promise<void> {
+    const order = await this.cachedUrls(cache)
+    const existing = order.indexOf(url)
+    if (existing >= 0) order.splice(existing, 1)
+    order.push(url)
+    while (order.length > this.cacheEntryCap) {
+      const oldest = order.findIndex((entry) => !this.pinned.has(entry) && entry !== url)
+      if (oldest < 0) return
+      await cache.delete(order.splice(oldest, 1)[0]!)
     }
   }
 }

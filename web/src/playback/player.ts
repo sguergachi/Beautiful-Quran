@@ -40,6 +40,7 @@ import { wantsGapless5Transport } from './gaplessPolicy'
 import { isVerseClipUrl } from './verseClips'
 import { buildPlaylist, type PlaylistItem } from './playlistPlan'
 import { PLAYBACK_MESSAGES, describePlaybackError } from './playbackErrors'
+import { RepeatBackGrace } from './repeatBackGrace'
 import { verseGapFollows } from './verseGap'
 
 export { wantsGapless5Transport } from './gaplessPolicy'
@@ -66,6 +67,8 @@ export interface PlayerState {
   repeatMode: 'off' | 'ayah' | 'surah' | 'range'
   repeatRange: { first: number; last: number } | null
   error: string | null
+  /** The chapter whose recitation has just played out; cleared once anything plays or loads. */
+  finishedSurahId?: number | null
 }
 
 type Listener = (state: PlayerState) => void
@@ -82,6 +85,7 @@ const initial: PlayerState = {
   repeatMode: 'off',
   repeatRange: null,
   error: null,
+  finishedSurahId: null,
 }
 
 /** How soon before ayah end we insist the next clip has been fetched. */
@@ -95,6 +99,18 @@ const STALL_RECOVERY_ATTEMPTS = 3
  * the active element (load/pause races can fire more than once).
  */
 const PAUSE_SUPPRESS_EVENTS = 3
+
+/** How long a tap waits for the whole clip before streaming it instead. */
+const CLIP_WAIT_MS = 4_000
+
+const LAST_SURAH = 114
+
+interface PlayIndexOptions {
+  quiet?: boolean
+  fadeIn?: boolean
+  /** Where in the verse to begin. The verse's opening is never heard first. */
+  startMs?: number
+}
 
 export class PlayerController {
   private state: PlayerState = { ...initial }
@@ -126,6 +142,13 @@ export class PlayerController {
    * to the first.
    */
   private awaitingClip = false
+  /** Where the clip being loaded begins; a seek made while it loads moves it. */
+  private startMs = 0
+  /** Clips already re-fetched once after the browser could not decode them. */
+  private readonly refetched = new Set<string>()
+  private readonly backGrace = new RepeatBackGrace()
+  /** Setting: the next chapter follows this one (only decides the last verse's pause). */
+  private playsOn = false
   /**
    * Remaining pause events to ignore while swapping `src` during autoplay.
    * Consumed by the `pause` listener (and cleared when playback resumes).
@@ -133,7 +156,6 @@ export class PlayerController {
    * the second would clear isPlaying mid-join.
    */
   private pauseSuppressRemaining = 0
-  private repeatSelectionGeneration = 0
   /**
    * Developer preference for Gapless-5 joins (Settings). Effective use also
    * requires 1× speed — see [wantsGapless5Transport].
@@ -141,6 +163,10 @@ export class PlayerController {
   private gapless5Preferred = false
   /** Live transport: Gapless-5 when preferred and speed is 1×. */
   private gapless5Enabled = false
+  /**
+   * Built once and kept while the media elements play: the library never lets
+   * go of an instance (its tick timer and global registry entry outlive it).
+   */
   private gapless5: Gapless5Backend | null = null
   /** Serializes transport swaps when speed is cycled quickly. */
   private transportChain: Promise<void> = Promise.resolve()
@@ -164,15 +190,20 @@ export class PlayerController {
     createAudio?: AudioElementFactory,
   ) {
     this.prefetcher = prefetcher
+    // Elements emit asynchronously: the `pause` of one just parked for
+    // Gapless-5 arrives when it no longer speaks for playback.
+    const live = (handle: () => void) => () => {
+      if (!this.gapless5Enabled) handle()
+    }
     this.transport = new MediaElementTransport(
       singleElementPlayback,
       {
-        timeUpdate: () => {
+        timeUpdate: live(() => {
           this.onTime()
           this.maybePrepJoin()
-        },
+        }),
         ended: () => void this.onEnded(),
-        seeking: () => {
+        seeking: live(() => {
           const pending = this.programmedSeek
           if (pending && performance.now() - pending.atMs < 1000 &&
               Math.abs(pending.targetMs - this.positionMs) < 100) {
@@ -181,31 +212,31 @@ export class PlayerController {
           }
           // Native loop seeking is authoritative even if background throttling
           // missed the end of the clip. An arbitrary position poll cannot do this.
-          if (this.active.loop && !this.awaitingClip) {
-            this.notePerformance()
-            this.onTime()
-          }
-        },
-        play: () => {
+          if (this.active.loop && !this.awaitingClip) this.onVerseLooped()
+        }),
+        play: live(() => {
           this.pauseSuppressRemaining = 0
           this.patch({ isPlaying: true, error: null })
-        },
-        playing: () => {
+        }),
+        playing: live(() => {
           this.pauseSuppressRemaining = 0
           this.setBuffering(false)
           this.patch({ isPlaying: true, error: null })
-        },
-        pause: () => this.onMediaPause(),
-        waiting: () => this.setBuffering(true),
-        stalled: () => this.setBuffering(true),
-        error: () => this.onMediaError(),
-        loadedMetadata: () => {
+        }),
+        pause: live(() => this.onMediaPause()),
+        waiting: live(() => this.setBuffering(true)),
+        // Only the download has stalled. With enough in hand the voice carries on.
+        stalled: live(() => {
+          if (this.active.readyState < HAVE_FUTURE_DATA) this.setBuffering(true)
+        }),
+        error: live(() => this.onMediaError()),
+        loadedMetadata: live(() => {
           this.patch({ durationMs: Math.round((this.active.duration || 0) * 1000) })
-        },
-        canPlayThrough: () => {
+        }),
+        canPlayThrough: live(() => {
           this.setBuffering(false)
           void this.prepareStandby()
-        },
+        }),
       },
       createAudio,
     )
@@ -232,7 +263,8 @@ export class PlayerController {
   private onMediaPause() {
     // The element pauses itself for the verse gap (and at a clip's natural
     // end just before it); play intent holds through the silence.
-    if (this.recoveringStall || this.gaplessAdvancing || this.verseGap) return
+    // At a clip's natural end `ended` follows and decides what comes next.
+    if (this.recoveringStall || this.gaplessAdvancing || this.verseGap || this.active.ended) return
     if (this.pauseSuppressRemaining > 0) {
       this.pauseSuppressRemaining--
       return
@@ -242,8 +274,22 @@ export class PlayerController {
 
   private onMediaError() {
     this.setBuffering(false)
-    if (this.playlist[this.index]?.ayah === BASMALAH_PLAYLIST_AYAH) {
-      void this.playIndex(this.index + 1)
+    const item = this.playlist[this.index]
+    // A cached copy that does not decode would fail on every visit: drop it
+    // and fetch the clip once more.
+    const code = this.active.error?.code
+    if (item && !this.awaitingClip && (code === 3 || code === 4) && !this.refetched.has(item.url)) {
+      this.refetched.add(item.url)
+      const startMs = this.state.positionMs
+      void this.prefetcher.forget(item.url).then(() => {
+        if (this.playlist[this.index] === item && !this.gapless5Enabled) {
+          return this.playIndex(this.index, this.state.isPlaying, { fadeIn: false, startMs })
+        }
+      })
+      return
+    }
+    if (item?.ayah === BASMALAH_PLAYLIST_AYAH) {
+      void this.playIndex(this.index + 1, this.state.isPlaying)
       return
     }
     this.patch({
@@ -283,6 +329,14 @@ export class PlayerController {
     void this.prefetcher.ensure(url).then(() => {
       void this.prepareStandby()
     })
+  }
+
+  /** Native ayah repeat has begun the verse again. */
+  private onVerseLooped() {
+    this.notePerformance()
+    this.onTime()
+    const ayah = this.playlist[this.index]?.ayah
+    if (ayah != null) this.backGrace.record(ayah, ayah)
   }
 
   subscribe(fn: Listener): () => void {
@@ -335,84 +389,67 @@ export class PlayerController {
     return run
   }
 
-  private async applyGapless5TransportLocked(): Promise<void> {
-    // Re-evaluate after waiting in the queue — a later setSpeed may have run.
-    // Gapless-5 loads remote HTTPS URLs itself; a range-sourced verse only exists as a fetched blob.
-    const enabled = !this.reciter?.rangeSourced && wantsGapless5Transport(
+  /** Gapless-5 loads remote HTTPS URLs itself; a range-sourced verse only exists as a fetched blob. */
+  private wantsGapless5(): boolean {
+    return !this.reciter?.rangeSourced && wantsGapless5Transport(
       this.gapless5Preferred,
       this.state.speed,
       this.verseGapMs,
     )
+  }
+
+  private async applyGapless5TransportLocked(): Promise<void> {
+    if (this.wantsGapless5() && !this.gapless5Enabled) {
+      // Prefetch the JS chunk only. Constructing Gapless5 creates AudioContext;
+      // that must wait for a Play tap (Firefox blocks autoplay otherwise).
+      this.gapless5 ??= this.createGapless5Backend()
+      try {
+        await this.gapless5.preloadModule()
+      } catch {
+        // Offline before the chunk was cached: the media elements play on, and
+        // the next change of speed or reciter tries again.
+        return
+      }
+    }
+    // Everything is read here, after the wait and with none below it: speed,
+    // pause, seek, chapter and reciter may all have changed meanwhile, and a
+    // copy taken earlier put the old ones back (1.25 on the button, 1× aloud).
+    const enabled = this.wantsGapless5()
     if (this.gapless5Enabled === enabled) return
 
-    const resume = {
-      playing: this.state.isPlaying,
-      index: this.index,
-      positionMs: this.positionMs,
-      playlist: this.playlist,
-      content: this.content,
-      reciter: this.reciter,
-      speed: this.state.speed,
-      repeatMode: this.state.repeatMode,
-    }
+    const playing = this.state.isPlaying
+    const startMs = this.awaitingClip ? this.startMs : this.positionMs
 
     this.playToken++
     this.pauseSuppressRemaining = 0
     this.recoveringStall = false
     this.gaplessAdvancing = false
+    this.awaitingClip = false
     this.stopTick()
     this.setBuffering(false)
 
-    if (this.gapless5Enabled) {
-      this.gapless5?.dispose()
-      this.gapless5 = null
-    } else {
+    this.gapless5Enabled = enabled
+    if (enabled) {
       this.joins.cancelFades()
       this.joins.stop()
+      this.mediaSession.setPlaying(playing)
+    } else {
+      this.gapless5?.clear()
+      this.mediaSession.setPlaying(null)
     }
 
-    this.gapless5Enabled = enabled
-
-    if (enabled) {
-      this.gapless5 = this.createGapless5Backend()
-      // Prefetch the JS chunk only. Constructing Gapless5 creates AudioContext;
-      // that must wait for a Play tap (Firefox blocks autoplay otherwise).
-      try {
-        await this.gapless5.preloadModule()
-      } catch (e) {
-        this.gapless5Enabled = false
-        this.gapless5?.dispose()
-        this.gapless5 = null
-        this.patch({
-          error: describePlaybackError(e, 'gapless module failed to load'),
-          isPlaying: false,
-        })
-        return
-      }
-    }
-
-    if (!resume.content || !resume.reciter || resume.playlist.length === 0) {
+    if (!this.content || !this.reciter || this.playlist.length === 0) {
       this.patch({ isPlaying: false })
       return
     }
-
-    this.playlist = resume.playlist
-    this.content = resume.content
-    this.reciter = resume.reciter
-    this.surahId = resume.content.surah.id
-    this.index = Math.min(resume.index, this.playlist.length - 1)
-    this.patch({ speed: resume.speed, isPlaying: false, error: null })
-    this.gapless5?.applyRepeat(resume.repeatMode)
-    this.gapless5?.setSpeed(resume.speed)
-    this.transport.setSpeed(resume.speed)
-
-    await this.playIndex(this.index, resume.playing, { fadeIn: false })
-    if (resume.positionMs > 0) this.seekMs(resume.positionMs)
+    this.transport.setSpeed(this.state.speed)
+    await this.playIndex(this.index, playing, { fadeIn: false, startMs })
   }
 
   private createGapless5Backend(): Gapless5Backend {
     return new Gapless5Backend({
       onTime: (positionMs, durationMs, index) => {
+        if (!this.gapless5Enabled) return
         if (index >= 0 && index !== this.index) {
           this.syncGapless5Index(index, positionMs, durationMs)
         } else if (index === this.index) {
@@ -420,6 +457,7 @@ export class PlayerController {
         }
       },
       onPlay: () => {
+        if (!this.gapless5Enabled) return
         this.patch({ isPlaying: true, error: null })
         this.setBuffering(false)
         this.startTick()
@@ -432,23 +470,44 @@ export class PlayerController {
       onIndex: (index) => this.syncGapless5Index(
         index, this.gapless5?.getPositionMs() ?? 0, this.gapless5?.getDurationMs() ?? 0, true,
       ),
+      onLoop: () => {
+        if (this.gapless5Enabled) this.onVerseLooped()
+      },
       onFinishedAll: () => {
-        const range = this.state.repeatMode === 'range' ? this.state.repeatRange : null
-        const first = range ? this.playlist.findIndex(item => item.ayah === range.first) : -1
-        if (first >= 0 && this.gapless5) {
-          this.gapless5.goto(first, true)
-          this.syncGapless5Index(first, 0, this.gapless5.getDurationMs(), true)
+        if (!this.gapless5Enabled) return
+        const next = this.peekNextIndex()
+        const last = this.playlist[this.index]
+        if (next != null && last && this.gapless5) {
+          this.gapless5.goto(next, true)
+          this.syncGapless5Index(next, 0, this.gapless5.getDurationMs(), true)
+          this.backGrace.record(last.ayah, this.playlist[next]!.ayah)
           return
         }
         this.setBuffering(false)
         this.stopTick()
-        this.patch({ isPlaying: false })
+        this.finishRecitation()
       },
       onError: (message) => {
+        if (!this.gapless5Enabled) return
         this.setBuffering(false)
+        if (this.playlist[this.index]?.ayah === BASMALAH_PLAYLIST_AYAH) {
+          void this.playIndex(this.index + 1, this.state.isPlaying)
+          return
+        }
         this.patch({ error: message, isPlaying: false })
       },
-      onBuffering: (buffering) => this.setBuffering(buffering),
+      // The look-ahead lost this verse; by now the network may be back.
+      onFailedTrack: (index) => {
+        if (this.gapless5Enabled) void this.playIndex(index, this.state.isPlaying)
+      },
+      // iOS in the background, a call, a pulled output: the voice has stopped,
+      // and the library's own clock would carry the ink on without it.
+      onInterrupted: () => {
+        if (this.gapless5Enabled && this.state.isPlaying) this.pause()
+      },
+      onBuffering: (buffering) => {
+        if (this.gapless5Enabled) this.setBuffering(buffering)
+      },
     })
   }
 
@@ -457,6 +516,7 @@ export class PlayerController {
     if (!this.gapless5Enabled || index < 0 || index >= this.playlist.length) return
 
     let wrapped = false
+    const from = this.playlist[this.index]
     if (this.state.repeatMode === 'range' && this.state.repeatRange) {
       const item = this.playlist[index]
       if (item && item.ayah > this.state.repeatRange.last) {
@@ -475,10 +535,11 @@ export class PlayerController {
 
     if (index === this.index && !wrapped && !force) return
     this.notePerformance()
+    this.backGrace.clear()
     this.index = index
     const item = this.playlist[index]
     if (!item) return
-    if (item.ayah === BASMALAH_PLAYLIST_AYAH) this.basmalahHeard = true
+    if (wrapped && from) this.backGrace.record(from.ayah, item.ayah)
     this.patch({
       nowPlaying: {
         surahId: this.surahId,
@@ -498,7 +559,16 @@ export class PlayerController {
   }
 
   private patch(partial: Partial<PlayerState>) {
+    const wasPlaying = this.state.isPlaying
     this.state = { ...this.state, ...partial }
+    if (this.state.isPlaying) {
+      this.state.finishedSurahId = null
+      if (this.playlist[this.index]?.ayah === BASMALAH_PLAYLIST_AYAH) this.basmalahHeard = true
+    }
+    // WebAudio gives the lock screen no element to read the state from.
+    if (this.gapless5Enabled && wasPlaying !== this.state.isPlaying) {
+      this.mediaSession.setPlaying(this.state.isPlaying)
+    }
     this.state = { ...this.state, advances: this.state.isPlaying && !this.state.isBuffering &&
       (this.gapless5Enabled ? this.gapless5?.isPlaying() === true :
         !this.awaitingClip && !this.active.paused && !this.active.seeking && this.active.readyState >= HAVE_FUTURE_DATA) }
@@ -629,7 +699,8 @@ export class PlayerController {
 
   private schedulePrefetch() {
     const urls = this.playlistUrls()
-    this.prefetcher.readAhead(urls, this.index)
+    const next = this.peekNextIndex({ forStandby: true })
+    this.prefetcher.readAhead(urls, this.index, next)
     const reciterId = this.reciter?.id ?? 0
     const analysisUrls = urls.slice(this.index, this.index + 2)
     tarjiSignal.retain(analysisUrls, reciterId)
@@ -638,7 +709,6 @@ export class PlayerController {
     }
     if (this.gapless5Enabled) return
     void this.prepareAudioBounds(this.index)
-    const next = this.peekNextIndex({ forStandby: true })
     if (next != null) void this.prepareAudioBounds(next)
     void this.prepareStandby()
   }
@@ -658,7 +728,7 @@ export class PlayerController {
    * rather than sitting in silence until natural `ended`.
    */
   private maybeAdvanceAtAudibleEnd() {
-    if (this.gapless5Enabled || this.gaplessAdvancing || this.verseGap || !this.state.isPlaying) return
+    if (this.gapless5Enabled || this.gaplessAdvancing || this.verseGap || this.awaitingClip || !this.state.isPlaying) return
     const current = this.playlist[this.index]
     if (!this.joins.crossedAudibleEnd(current)) return
     if (this.verseGapApplies()) {
@@ -688,15 +758,16 @@ export class PlayerController {
     this.prefetcher.pauseWarm()
     void (async () => {
       let advanced = false
+      const moving = this.advanceTo(next)
+      const token = this.playToken
       try {
-        // Full volume handoff — no sequential fadeOut + fadeIn silence.
-        await this.playIndex(next, true, { fadeIn: false })
+        await moving
         advanced = this.index === next && this.state.isPlaying
       } finally {
         this.gaplessAdvancing = false
         // If advance failed, fall through so a dropped natural `ended` cannot
         // leave us silent on the padded tail.
-        if (!advanced && this.state.isPlaying && this.index === fromIndex) {
+        if (!advanced && token === this.playToken && this.state.isPlaying && this.index === fromIndex) {
           const ended =
             this.active.ended ||
             (Number.isFinite(this.active.duration) &&
@@ -792,37 +863,49 @@ export class PlayerController {
     startAyah = 1,
     opts: { warm?: boolean; quiet?: boolean } = {},
   ) {
-    const sourcingChanged = Boolean(this.reciter?.rangeSourced) !== Boolean(reciter.rangeSourced)
+    // The chapter on screen has been replaced: whatever was playing has ended.
+    this.endVerseGap()
+    this.stopTick()
+    if (this.gapless5Enabled) this.gapless5?.clear()
+    else if (!this.active.paused) this.active.pause()
+    if (this.state.isPlaying || this.state.isBuffering) this.patch({ isPlaying: false, isBuffering: false })
+    this.loadPlaylist(content, reciter, startAyah, opts.warm !== false)
+    void this.playIndex(0, /*autoplay*/ false, { quiet: opts.quiet === true })
+    if (!opts.quiet) this.updateMediaSession()
+  }
+
+  /** Point the queue at [content]; the caller says what it plays. */
+  private loadPlaylist(content: SurahContent, reciter: Reciter, startAyah: number, warm = true) {
+    this.playToken++
     this.content = content
     this.reciter = reciter
     this.surahId = content.surah.id
-    // Gapless-5 fetches its URLs itself; a range-sourced verse exists only through the fetch shim.
-    if (reciter.rangeSourced && this.gapless5Enabled) {
-      this.gapless5?.dispose()
-      this.gapless5 = null
-      this.gapless5Enabled = false
-    }
+    this.state = { ...this.state, finishedSurahId: null }
     this.playlist = buildPlaylist(content, reciter, startAyah)
     this.index = 0
     this.basmalahHeard = false
     this.joins.clearStandby()
     this.gapless5?.clear()
-    this.prefetcher.resumeWarm()
+    if (this.gapless5Enabled && !this.wantsGapless5()) {
+      this.gapless5Enabled = false
+      this.mediaSession.setPlaying(null)
+    } else if (!this.gapless5Enabled && this.wantsGapless5()) {
+      // Back on a reciter Gapless-5 can load: let the preference take effect again.
+      void this.applyGapless5Transport()
+    }
     const urls = this.playlistUrls()
-    // Always read-ahead the opening window; whole-surah warm is optional.
-    if (opts.warm !== false) this.prefetcher.warmSurah(urls)
+    // Always read-ahead the opening window; whole-surah warm is optional, and
+    // an empty one drops what is left of the chapter before.
+    this.prefetcher.resumeWarm()
+    this.prefetcher.warmSurah(warm ? urls : [])
     this.prefetcher.readAhead(urls, -1) // include index 0 as "next" from -1
-    void this.playIndex(0, /*autoplay*/ false, { quiet: opts.quiet === true })
-    if (!opts.quiet) this.updateMediaSession()
-    // Back on a reciter Gapless-5 can load: let the preference take effect again.
-    if (sourcingChanged && !reciter.rangeSourced) void this.applyGapless5Transport()
   }
 
   /** Start (or resume) from a specific ayah; optionally skip basmalah. */
   async playFrom(ayah: number, includeBasmalah = ayah === 1) {
     if (!this.content || !this.reciter) return
     const start = includeBasmalah && ayah === 1 ? 1 : Math.max(1, ayah)
-    this.loadSurah(this.content, this.reciter, start)
+    this.loadPlaylist(this.content, this.reciter, start)
     if (!includeBasmalah || ayah > 1) {
       const idx = this.playlist.findIndex((p) => p.ayah === ayah)
       if (idx >= 0) this.index = idx
@@ -837,10 +920,6 @@ export class PlayerController {
    */
   async seekToWordAndPlay(ayah: number, positionMs: number) {
     if (!this.content || !this.reciter) return
-    // A word of the finished verse, tapped in its silence, is played from
-    // there: the gap is over, and the element must be started again.
-    const fromGap = this.verseGap != null
-    this.endVerseGap()
     const range = this.state.repeatRange
     const keepRange =
       this.state.repeatMode === 'range' &&
@@ -859,29 +938,30 @@ export class PlayerController {
       np.reciterId === this.reciter.id
 
     let idx = sameSession ? this.playlist.findIndex((p) => p.ayah === ayah) : -1
+    const startMs = Math.max(0, positionMs)
     if (!sameSession || idx < 0) {
       // Fresh load or ayah outside a truncated mid-surah playlist.
-      this.loadSurah(this.content, this.reciter, Math.max(1, ayah))
+      this.loadPlaylist(this.content, this.reciter, Math.max(1, ayah))
       idx = this.playlist.findIndex((p) => p.ayah === ayah)
       if (idx < 0) return
-      await this.playIndex(idx, true)
-      if (positionMs > 0) this.seekMs(positionMs)
+      await this.playIndex(idx, true, { startMs })
       return
     }
 
     if (this.index !== idx || np.ayah !== ayah) {
-      await this.playIndex(idx, true)
-    } else if (!this.state.isPlaying || fromGap) {
-      await this.play()
-      if (!this.state.isPlaying) return
+      await this.playIndex(idx, true, { startMs })
+      return
     }
-    this.seekMs(Math.max(0, positionMs))
+    // The place first, then the voice. A word of the finished verse, tapped in
+    // its silence, is played from there: the seek ends the gap.
+    this.seekMs(startMs)
+    if (!this.state.isPlaying) await this.play()
   }
 
   private async playIndex(
     i: number,
     autoplay = true,
-    opts: { quiet?: boolean; fadeIn?: boolean } = {},
+    opts: PlayIndexOptions = {},
   ) {
     // Any move (the gap's own continuation included) ends the silence. The
     // element is already paused, so a load that does not play says so here.
@@ -895,6 +975,9 @@ export class PlayerController {
       return
     }
     this.notePerformance()
+    this.backGrace.clear()
+    const startMs = Math.max(0, opts.startMs ?? 0)
+    this.startMs = startMs
     if (this.gapless5Enabled) {
       await this.playIndexGapless5(i, autoplay, opts)
       return
@@ -912,11 +995,12 @@ export class PlayerController {
       this.joins.promoteStandby(i)
       this.index = i
       this.awaitingClip = false
-      this.seekActiveToAudibleStart(i)
+      if (startMs > 0) this.placeActive(startMs)
+      else this.seekActiveToAudibleStart(i)
       this.active.volume = opts.fadeIn ? 0 : 1
       // Intent before await play() so chrome recess does not wait on the
       // media element (and so a mid-await pause still sees isPlaying).
-      this.publishNowPlaying({ playing: true })
+      this.publishNowPlaying({ playing: true, startMs })
       this.active.loop = this.nativeAyahLoop()
       // Prefer transport helper so defaultPlaybackRate stays in sync.
       this.transport.setSpeed(this.state.speed)
@@ -956,7 +1040,7 @@ export class PlayerController {
     // Quiet chapter-open: set nowPlaying without a store fan-out storm — patch
     // once after src is assigned. Loud path publishes intent immediately.
     if (!quiet) {
-      this.publishNowPlaying(autoplay ? { playing: true } : undefined)
+      this.publishNowPlaying({ playing: autoplay, startMs })
       this.updateMediaSession()
     } else {
       // Still record identity for the next Play tap without emitting yet.
@@ -968,25 +1052,29 @@ export class PlayerController {
       this.state = {
         ...this.state,
         nowPlaying: nextNow,
-        positionMs: 0,
+        positionMs: startMs,
         error: null,
       }
     }
     // Show the spinner while we fetch the clip before assigning its source.
     if (autoplay && !this.prefetcher.isWarm(item.url)) {
       this.setBuffering(true)
+      // The verse that was left must not go on reciting under the new one.
+      if (!this.active.paused) {
+        this.beginPauseSuppress()
+        this.active.pause()
+      }
     }
     // Quiet open: prefer the resolved source immediately; warm in background.
     // A range-sourced verse has no playable remote URL: it must be fetched (and cut) first.
     const warmedSrc = quiet && !isVerseClipUrl(item.url)
       ? this.prefetcher.resolveSrc(item.url)
-      : (await this.prefetcher.ensure(item.url)) ?? this.prefetcher.resolveSrc(item.url)
+      : await this.clipSource(item.url)
     if (token !== this.playToken) return
     // User may have paused while warming.
     if (autoplay && !this.state.isPlaying) {
+      // The element still holds the verse before; Play loads this one again.
       this.setBuffering(false)
-      // Nothing is on its way to the element any more.
-      this.awaitingClip = false
       return
     }
     // iOS gets one persistent media element and an ordinary HTTPS source.
@@ -1004,6 +1092,7 @@ export class PlayerController {
       volume: opts.fadeIn ? 0 : 1,
     })
     this.awaitingClip = false
+    if (this.startMs > 0) this.placeActive(this.startMs)
     if (quiet) {
       // One emit after src assign — listeners see nowPlaying without a second
       // mid-mount patch from publishNowPlaying.
@@ -1013,7 +1102,7 @@ export class PlayerController {
           ayah: item.ayah,
           reciterId: this.reciter?.id ?? 0,
         },
-        positionMs: 0,
+        positionMs: this.startMs,
         durationMs: Math.round((this.active.duration || 0) * 1000),
         error: null,
       })
@@ -1043,7 +1132,8 @@ export class PlayerController {
         // a restored 0.75. Cycling speed worked because it set rate on ready
         // media — do that here so the first Play is already correct.
         this.transport.setSpeed(this.state.speed)
-        this.seekActiveToAudibleStart(i)
+        if (this.startMs > 0) this.placeActive(this.startMs)
+        else this.seekActiveToAudibleStart(i)
         await this.active.play()
         if (token !== this.playToken) return
         if (!this.state.isPlaying) {
@@ -1074,14 +1164,36 @@ export class PlayerController {
     }
   }
 
+  /** The whole clip when it arrives in time, else its remote stream. */
+  private async clipSource(url: string): Promise<string> {
+    const whole = this.prefetcher.ensure(url)
+    // A range-sourced verse has no stream to fall back on.
+    if (isVerseClipUrl(url)) return (await whole) ?? url
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<null>((resolve) => {
+      timer = globalThis.setTimeout(() => resolve(null), CLIP_WAIT_MS)
+    })
+    const src = await Promise.race([whole, late])
+    globalThis.clearTimeout(timer)
+    return src ?? this.prefetcher.resolveSrc(url)
+  }
+
+  /** Move the element without its `seeking` reading as a native loop. */
+  private placeActive(ms: number) {
+    if (Math.abs(this.active.currentTime * 1000 - ms) < 1) return
+    this.programmedSeek = { targetMs: ms, atMs: performance.now() }
+    this.active.currentTime = ms / 1000
+  }
+
   /** Gapless-5 path for [playIndex] — same nowPlaying / Media Session contract. */
   private async playIndexGapless5(
     i: number,
     autoplay: boolean,
-    opts: { quiet?: boolean; fadeIn?: boolean },
+    opts: PlayIndexOptions,
   ) {
     const token = ++this.playToken
     const quiet = opts.quiet === true
+    const startMs = Math.max(0, opts.startMs ?? 0)
     let backend = this.gapless5
     if (!backend) {
       backend = this.createGapless5Backend()
@@ -1091,7 +1203,7 @@ export class PlayerController {
     this.index = i
     const item = this.playlist[i]!
     if (!quiet) {
-      this.publishNowPlaying(autoplay ? { playing: true } : undefined)
+      this.publishNowPlaying({ playing: autoplay, startMs })
       this.updateMediaSession()
     } else {
       this.state = {
@@ -1101,7 +1213,7 @@ export class PlayerController {
           ayah: item.ayah,
           reciterId: this.reciter?.id ?? 0,
         },
-        positionMs: 0,
+        positionMs: startMs,
         error: null,
       }
     }
@@ -1124,6 +1236,7 @@ export class PlayerController {
       backend.syncPlaylist(this.playlist, this.prefetcher)
       backend.applyRepeat(this.state.repeatMode)
       backend.setSpeed(this.state.speed)
+      backend.startAt(startMs)
       // Warm HTTP cache (never pass blob: to Gapless-5 — breaks HTML5 path).
       void this.prefetcher.ensure(item.url)
       this.schedulePrefetch()
@@ -1135,7 +1248,7 @@ export class PlayerController {
             ayah: item.ayah,
             reciterId: this.reciter?.id ?? 0,
           },
-          positionMs: 0,
+          positionMs: startMs,
           durationMs: backend.getDurationMs(),
           error: null,
         })
@@ -1171,7 +1284,7 @@ export class PlayerController {
    * When [opts.playing] is true, also set isPlaying immediately (play intent)
    * so UI chrome does not wait on buffer / `HTMLMediaElement.play()`.
    */
-  private publishNowPlaying(opts?: { playing?: boolean }) {
+  private publishNowPlaying(opts: { playing?: boolean; startMs?: number } = {}) {
     const item = this.playlist[this.index]
     this.patch({
       nowPlaying: item
@@ -1181,10 +1294,10 @@ export class PlayerController {
             reciterId: this.reciter?.id ?? 0,
           }
         : null,
-      positionMs: 0,
+      positionMs: opts.startMs ?? 0,
       durationMs: Math.round((this.active.duration || 0) * 1000),
       error: null,
-      ...(opts?.playing ? { isPlaying: true } : {}),
+      ...(opts.playing ? { isPlaying: true } : {}),
     })
   }
 
@@ -1242,7 +1355,7 @@ export class PlayerController {
       // Already on this track (pause mid-ayah): resume without gotoTrack, which
       // would restart the clip from the beginning.
       const backend = this.gapless5
-      if (backend?.isReady() && backend.getIndex() === this.index) {
+      if (backend?.isReady() && backend.getIndex() === this.index && !backend.currentFailed()) {
         const token = ++this.playToken
         this.startTick()
         try {
@@ -1265,7 +1378,12 @@ export class PlayerController {
       }
       // Cold start / new index — playIndex owns the playToken and must not
       // await full-surah work before starting audio (autoplay gesture).
-      await this.playIndexGapless5(this.index, true, {})
+      await this.playIndexGapless5(this.index, true, { startMs: this.positionMs })
+      return
+    }
+    if (this.awaitingClip) {
+      // Paused before the clip arrived: the element still holds another verse.
+      await this.playIndex(this.index, true, { startMs: this.startMs })
       return
     }
     const token = ++this.playToken
@@ -1309,7 +1427,17 @@ export class PlayerController {
     await this.playIndex(next, true)
   }
 
+  /** Just after a repeat wrapped, Back means the verse it wrapped from. Answers once. */
+  consumeRepeatBackAyah(): number | null {
+    return this.backGrace.take(this.state.nowPlaying?.ayah)
+  }
+
   async prev() {
+    const last = this.consumeRepeatBackAyah()
+    if (last != null) {
+      await this.playIndex(this.playlist.findIndex((p) => p.ayah === last), this.state.isPlaying)
+      return
+    }
     if (this.positionMs > 2000) {
       this.seekMs(0)
       return
@@ -1326,20 +1454,18 @@ export class PlayerController {
   async seekToAyah(ayah: number, positionMs = 0) {
     let idx = this.playlist.findIndex((p) => p.ayah === ayah)
     const autoplay = this.state.isPlaying
+    const startMs = Math.max(0, positionMs)
     // Mid-surah playlists (Continue / word-tap) may omit earlier ayahs — rebuild.
     if (idx < 0) {
       if (!this.content || !this.reciter) return
-      this.loadSurah(this.content, this.reciter, Math.max(1, ayah))
+      this.loadPlaylist(this.content, this.reciter, Math.max(1, ayah))
       idx = this.playlist.findIndex((p) => p.ayah === ayah)
       if (idx < 0) return
-      await this.playIndex(idx, autoplay)
-      this.seekMs(Math.max(0, positionMs))
+      await this.playIndex(idx, autoplay, { startMs })
       return
     }
-    if (this.index !== idx) {
-      await this.playIndex(idx, autoplay)
-    }
-    this.seekMs(Math.max(0, positionMs))
+    if (this.index !== idx) await this.playIndex(idx, autoplay, { startMs })
+    else this.seekMs(startMs)
   }
 
   /** Restart the chapter-opening basmalah clip (no-op when the playlist has none). */
@@ -1362,7 +1488,6 @@ export class PlayerController {
       return
     }
     await this.playIndex(idx, true)
-    this.seekMs(0)
   }
 
   async seekToWord(ayah: number, positionMs: number) {
@@ -1376,9 +1501,15 @@ export class PlayerController {
 
   seekMs(ms: number) {
     this.notePerformance()
+    this.backGrace.clear()
     if (this.gapless5Enabled) {
       this.gapless5?.seekMs(ms)
       this.onTime()
+      return
+    }
+    this.startMs = Math.max(0, ms)
+    if (this.awaitingClip) {
+      this.patch({ positionMs: this.startMs })
       return
     }
     // A seek within the finished verse during its silence plays on from there.
@@ -1396,7 +1527,6 @@ export class PlayerController {
 
   setSpeed(speed: number) {
     this.transport.setSpeed(speed)
-    this.gapless5?.setSpeed(speed)
     this.patch({ speed })
     this.scheduleGaplessBoundary()
     // Non-1× → media path (preservesPitch); 1× → Gapless-5 if preferred.
@@ -1421,23 +1551,18 @@ export class PlayerController {
     const requiredStart = mode === 'surah' ? 1 : bounds?.first
     const full = requiredStart != null && !this.playlist.some(item => item.ayah === requiredStart)
     this.setRepeatMode(mode === 'range' && !bounds ? 'off' : mode, bounds)
-    const generation = this.repeatSelectionGeneration
     if (full) {
       this.playlist = buildPlaylist(this.content, this.reciter, 1)
       this.joins.clearStandby()
     }
     const index = this.playlist.findIndex(item => item.ayah === target)
     if (index >= 0 && (full || bounds && !inside)) {
-      const pending = this.playIndex(index, autoplay, { fadeIn: false })
-      const token = this.playToken
-      await pending
-      if (generation !== this.repeatSelectionGeneration || token !== this.playToken) return
-      if (position > 0) this.seekMs(position)
+      await this.playIndex(index, autoplay, { fadeIn: false, startMs: position })
     }
   }
 
   setRepeatMode(mode: PlayerState['repeatMode'], range: PlayerState['repeatRange'] = null) {
-    this.repeatSelectionGeneration++
+    this.backGrace.clear()
     this.patch({ repeatMode: mode, repeatRange: range })
     this.active.loop = this.nativeAyahLoop()
     this.gapless5?.applyRepeat(mode)
@@ -1454,6 +1579,9 @@ export class PlayerController {
     this.joins.stop()
     this.gapless5?.clear()
     this.prefetcher.resumeWarm()
+    this.prefetcher.warmSurah([])
+    this.awaitingClip = false
+    this.backGrace.clear()
     this.playlist = []
     this.index = 0
     this.stopTick()
@@ -1465,10 +1593,11 @@ export class PlayerController {
       clockRevision: this.state.clockRevision,
       inkGeneration: this.state.inkGeneration,
     })
+    this.mediaSession.clear()
   }
 
   private async onEnded() {
-    if (this.gapless5Enabled || this.gaplessAdvancing) return
+    if (this.gapless5Enabled || this.gaplessAdvancing || this.awaitingClip) return
     await this.advanceAfterClip()
   }
 
@@ -1482,6 +1611,7 @@ export class PlayerController {
     if (this.state.repeatMode === 'ayah') {
       // Prefer native loop; this is a fallback if loop was unset.
       this.active.currentTime = 0
+      this.onVerseLooped()
       await this.active.play()
       return
     }
@@ -1489,7 +1619,7 @@ export class PlayerController {
     if (next == null) {
       this.setBuffering(false)
       this.active.pause()
-      this.patch({ isPlaying: false })
+      this.finishRecitation()
       return
     }
     // If the next ayah is not warm yet, keep the play button spinning rather
@@ -1498,8 +1628,27 @@ export class PlayerController {
     if (nextUrl && !this.prefetcher.isWarm(nextUrl)) {
       this.setBuffering(true)
     }
+    await this.advanceTo(next)
+  }
+
+  /** The recitation carries itself on to [next], remembering a repeat's wrap for Back. */
+  private advanceTo(next: number): Promise<void> {
+    const from = this.index
+    const last = this.playlist[from]
     // Full volume — sequential join fades created an audible hole between ayahs.
-    await this.playIndex(next, true, { fadeIn: false })
+    const moving = this.playIndex(next, true, { fadeIn: false })
+    if (next <= from && last) this.backGrace.record(last.ayah, this.playlist[next]!.ayah)
+    return moving
+  }
+
+  /** The chapter has played out by itself (never a pause, a stop or an error). */
+  private finishRecitation() {
+    this.patch({ isPlaying: false, finishedSurahId: this.surahId })
+  }
+
+  /** Setting: another chapter follows, so the last verse takes its pause too. */
+  setPlaysOn(on: boolean) {
+    this.playsOn = on
   }
 
   /**
@@ -1530,7 +1679,8 @@ export class PlayerController {
 
   private verseGapApplies(): boolean {
     if (this.verseGapMs <= 0) return false
-    const continues = this.state.repeatMode === 'ayah' || this.peekNextIndex() != null
+    const continues = this.state.repeatMode === 'ayah' || this.peekNextIndex() != null ||
+      (this.playsOn && this.surahId < LAST_SURAH)
     return verseGapFollows(this.playlist[this.index]?.ayah, continues)
   }
 
@@ -1566,16 +1716,9 @@ export class PlayerController {
 
   /** After the silence: the verse again on repeat, else what follows it. */
   private async continueAfterVerse() {
-    if (this.state.repeatMode === 'ayah') {
-      await this.playIndex(this.index, true, { fadeIn: false })
-      return
-    }
-    const next = this.peekNextIndex()
-    if (next == null) {
-      this.patch({ isPlaying: false })
-      return
-    }
-    await this.playIndex(next, true, { fadeIn: false })
+    const next = this.state.repeatMode === 'ayah' ? this.index : this.peekNextIndex()
+    if (next == null) this.finishRecitation()
+    else await this.advanceTo(next)
   }
 
   private updateMediaSession() {

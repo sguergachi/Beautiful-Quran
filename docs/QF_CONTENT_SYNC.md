@@ -92,7 +92,9 @@ identity.
    reader entry, or manual refresh starts a new bounded episode. A successful
    first fill keeps the entrance cover over the empty Mushaf; a failed fill
    releases the app so offline scrolling and settings remain usable while the
-   next retry or connectivity event repairs the leaf.
+   next retry or connectivity event repairs the leaf. Only that first fill (or
+   an expired cache) holds the cover: a refresh that is merely due runs behind
+   the open book.
 6. At day seven, QF-derived reader fields are withheld until a successful sync.
    Non-Content-Sync supplement rows are also removed from persistent storage.
 7. A rejected sync checkpoint (HTTP 400, 404, or 410) discards no readable data immediately: the client

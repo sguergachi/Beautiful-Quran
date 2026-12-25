@@ -75,6 +75,8 @@ export interface Settings {
   playbackSpeed: number
   /** Silence after each verse before the next begins, in seconds. 0 is none. */
   verseGapSeconds: number
+  /** When a chapter's recitation plays out, the next one in the book starts. */
+  autoplayNextChapter: boolean
   /** Repeating a whole chapter opens with the basmalah only the first time round. */
   skipRepeatedBasmalah: boolean
   /** Reveals developer tools (e.g. the Ornaments Lab). Off by default. */
@@ -121,6 +123,7 @@ const DEFAULTS: Settings = {
   lastAyah: 1,
   playbackSpeed: 1,
   verseGapSeconds: 0,
+  autoplayNextChapter: false,
   skipRepeatedBasmalah: true,
   developerMode: false,
   educationGuidesEnabled: false,
@@ -196,6 +199,7 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     pinnedSurahIds: cleanIds(partial.pinnedSurahIds, DEFAULTS.pinnedSurahIds),
     fontScale: clampFontScale(partial.fontScale ?? DEFAULTS.fontScale),
     verseGapSeconds: clampVerseGap(partial.verseGapSeconds),
+    autoplayNextChapter: partial.autoplayNextChapter === true,
     skipRepeatedBasmalah: partial.skipRepeatedBasmalah !== false,
     pagePresentation: partial.pagePresentation === 'single' ? 'single' : 'facing',
     developerMode,

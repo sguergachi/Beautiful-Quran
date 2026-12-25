@@ -68,8 +68,8 @@ describe('verse gap rules', () => {
 
   it('labels the choices and the Settings row', () => {
     expect([0, 1, 2, 3, 5].map(verseGapLabel)).toEqual(['None', '1 s', '2 s', '3 s', '5 s'])
-    expect(playbackSummary(0)).toBe('Verses follow one another')
-    expect(playbackSummary(2)).toBe('2 s between verses')
+    expect(playbackSummary(false, 0)).toBe("Stops at the chapter's end")
+    expect(playbackSummary(true, 2)).toBe('Plays on to the next chapter · 2 s between verses')
   })
 
   it('holds the gap on the media-element path, not Gapless-5', () => {

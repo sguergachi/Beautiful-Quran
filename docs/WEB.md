@@ -259,6 +259,15 @@ Renderers consume these; they do not re-derive curves.
   `preservesPitch` so the reciter's voice stays natural (Gapless-5 Web Audio
   rate-change always pitch-shifts). Pause mid-ayah resumes from the same
   position on both transports (no `gotoTrack` restart).
+  A swap loads the Gapless-5 chunk first, while the old transport plays on, and
+  reads speed, pause, place, chapter and reciter only after that wait: a copy
+  taken before it once put 1× audio under a 1.25× button. The parked transport's
+  late events are ignored, and one Gapless-5 instance is kept for the session
+  because the library never frees one.
+- **Starting inside a verse** is part of starting it (`playIndex`'s `startMs`),
+  never a seek after the voice is heard. Gapless-5 drops a position given while
+  a track loads, so `Gapless5Backend` holds the start, silent, until the track
+  sounds. A suspended AudioContext (a call, iOS in the background) pauses.
 - **Word-level start:** `PlayerController.seekToWordAndPlay(ayah, positionMs)`
   seeks within the loaded clip (or rebuilds from that ayah) and plays —
   used by word taps. Mid-ayah starts never prepend the basmalah lead-in.
@@ -289,8 +298,17 @@ Renderers consume these; they do not re-derive curves.
   Failed/unsupported analysis falls back to the ordinary `ended` path.
   The play control shows a spinner while fetching / underrunning. `isPlaying`
   flips on play intent (before canplay) so chrome recess starts on the tap.
-  Whole-surah warm runs when the connection is not data-saver / slow-2g. Soft
-  caps: ~40 blob URLs in memory, ~200 Cache API entries.
+  Whole-surah warm runs when the connection is not data-saver / slow-2g. It
+  writes to the Cache API only, stops for a verse join and picks up where it
+  left off, and is dropped when another chapter opens. Soft caps: ~40 blob URLs
+  in memory, ~200 Cache API entries, counting what earlier sessions left.
+  A 200 that is a web page (captive portal) is never kept as a verse, and a
+  clip the browser cannot decode is dropped and fetched once more. A verse whose
+  file takes over 4 s to arrive streams instead.
+- **Repeat Back grace:** for 2 s after a repeat turns over, Back returns to the
+  verse it turned from (`repeatBackGrace.ts`, Android `RepeatBackGrace.kt`).
+- **Reciter change** while reciting carries on from the same verse in the new
+  voice and keeps a repeat range, as on Android.
 - Media Session metadata + play/pause/seek actions for lock-screen / OS
   controls where the browser allows.
 

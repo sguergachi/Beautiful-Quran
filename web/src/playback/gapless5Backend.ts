@@ -27,7 +27,13 @@ export interface Gapless5BackendHandlers {
   onPlay(): void
   onPause(): void
   onIndex(index: number): void
+  /** Ayah repeat has begun the verse again. */
+  onLoop(): void
   onFinishedAll(): void
+  /** Reached a verse whose look-ahead load failed; nothing will sound. */
+  onFailedTrack(index: number): void
+  /** The AudioContext was suspended while a verse was sounding. */
+  onInterrupted(): void
   /** `message` is reader-facing copy; the raw error is already logged. */
   onError(message: string): void
   onBuffering(buffering: boolean): void
@@ -37,7 +43,7 @@ export interface Gapless5BackendHandlers {
 interface Gapless5Player {
   loop: boolean
   singleMode: boolean
-  context: { resume: () => Promise<void>; state: string } | null
+  context: (Partial<EventTarget> & { resume: () => Promise<void>; state: string }) | null
   ontimeupdate: (ms: number, index: number) => void
   onplay: (path: string, analyser?: object) => void
   onpause: (path: string) => void
@@ -45,6 +51,8 @@ interface Gapless5Player {
   onnext: (from: string, to: string) => void
   onprev: (from: string, to: string) => void
   onfinishedall: () => void
+  onfinishedtrack: (path: string) => void
+  onswitchtowebaudio: () => void
   onerror: (path: string, error?: Error | string) => void
   onloadstart: (path: string) => void
   onload: (path: string, fullyLoaded: boolean) => void
@@ -55,6 +63,7 @@ interface Gapless5Player {
   pause(): void
   stop(): void
   setPosition(ms: number): void
+  setVolume(volume: number): void
   setPlaybackRate(rate: number): void
   setCrossfade(ms: number): void
   getPosition(): number
@@ -83,6 +92,17 @@ export class Gapless5Backend {
    * callbacks so a track teardown cannot clear the controller's play intent.
    */
   private suppressPause = 0
+  /**
+   * Where the current verse must begin, until it does. While a track loads the
+   * library drops a position given to it, and starts the clip at its opening
+   * with its clock at the asked one. The start is held here, silent, and
+   * applied the moment the track sounds.
+   */
+  private startMs: number | null = null
+  /** Play was asked for and has not sounded yet. */
+  private starting = false
+  /** Tracks that failed to load; the library never tries one again. */
+  private readonly failed = new Set<string>()
 
   constructor(private readonly handlers: Gapless5BackendHandlers) {}
 
@@ -161,12 +181,26 @@ export class Gapless5Backend {
 
     player.ontimeupdate = (ms, index) => {
       this.handlers.onTime(
-        Math.round(ms),
+        this.startMs ?? Math.round(ms),
         Math.round(player.currentLength()),
         index,
       )
     }
-    player.onplay = () => this.handlers.onPlay()
+    player.onplay = () => {
+      if (this.applyStart()) return
+      this.starting = false
+      this.handlers.onPlay()
+    }
+    // Decoding can overtake the HTML5 start, which then never reports onplay.
+    player.onswitchtowebaudio = () => {
+      if (!this.applyStart()) this.starting = false
+    }
+    player.onfinishedtrack = () => {
+      if (player.loop && player.singleMode) this.handlers.onLoop()
+    }
+    player.context?.addEventListener?.('statechange', () => {
+      if (player.context?.state !== 'running' && player.isPlaying()) this.handlers.onInterrupted()
+    })
     player.onpause = () => {
       if (this.suppressPause > 0) return
       this.handlers.onPause()
@@ -175,10 +209,16 @@ export class Gapless5Backend {
       if (this.suppressPause > 0) return
       this.handlers.onPause()
     }
-    player.onnext = () => this.handlers.onIndex(player.getIndex())
+    player.onnext = () => {
+      this.handlers.onIndex(player.getIndex())
+      if (this.currentFailed()) this.handlers.onFailedTrack(player.getIndex())
+    }
     player.onprev = () => this.handlers.onIndex(player.getIndex())
     player.onfinishedall = () => this.handlers.onFinishedAll()
-    player.onerror = (_path, error) => {
+    player.onerror = (path, error) => {
+      this.failed.add(path)
+      // A look-ahead verse failed; the one being recited is untouched.
+      if (this.srcs[player.getIndex()] !== path) return
       this.handlers.onError(describePlaybackError(error, 'gapless track failed'))
     }
     // The library also emits these for its look-ahead window. Loading a
@@ -205,10 +245,11 @@ export class Gapless5Backend {
 
     const srcs = items.map((item) => item.url)
     const key = srcs.join('\0')
-    if (key === this.lastSrcsKey && player.totalTracks() === srcs.length) return
+    if (key === this.lastSrcsKey && this.failed.size === 0 && player.totalTracks() === srcs.length) return
 
     this.withSuppressedPause(() => {
       this.srcs = srcs
+      this.failed.clear()
       this.lastSrcsKey = key
       player.removeAllTracks(true)
       for (const src of srcs) player.addTrack(src)
@@ -236,7 +277,9 @@ export class Gapless5Backend {
   goto(index: number, autoplay: boolean): void {
     const player = this.g5
     if (!player) return
+    this.starting = autoplay
     this.withSuppressedPause(() => {
+      player.setVolume(this.startMs == null ? 1 : 0)
       player.gotoTrack(index, autoplay)
       // gotoTrack only plays when forcePlay is set; re-assert play so a
       // same-index re-entry still starts after a prior silent load.
@@ -244,11 +287,37 @@ export class Gapless5Backend {
     })
   }
 
+  /** The next [goto] or [play] begins [ms] into the verse. */
+  startAt(ms: number): void {
+    this.startMs = ms > 0 ? ms : null
+  }
+
+  /** The current track could not be loaded: it needs a new [syncPlaylist]. */
+  currentFailed(): boolean {
+    return this.failed.has(this.srcs[this.getIndex()] ?? '')
+  }
+
+  /** The track sounds: put it where it was asked to begin. */
+  private applyStart(): boolean {
+    const player = this.g5
+    if (!player || this.startMs == null) return false
+    const ms = this.startMs
+    this.startMs = null
+    player.setVolume(1)
+    // Restarts the source at [ms], so onplay comes again.
+    player.setPosition(ms)
+    return true
+  }
+
   play(): void {
-    this.g5?.play()
+    if (!this.g5) return
+    this.starting = !this.g5.isPlaying()
+    this.g5.setVolume(this.startMs == null ? 1 : 0)
+    this.g5.play()
   }
 
   pause(): void {
+    this.starting = false
     this.g5?.pause()
   }
 
@@ -257,6 +326,9 @@ export class Gapless5Backend {
     this.loadGen++
     this.lastSrcsKey = ''
     this.srcs = []
+    this.startMs = null
+    this.starting = false
+    this.failed.clear()
     this.withSuppressedPause(() => {
       try {
         this.g5?.stop()
@@ -268,7 +340,14 @@ export class Gapless5Backend {
   }
 
   seekMs(ms: number): void {
-    this.g5?.setPosition(Math.max(0, ms))
+    const player = this.g5
+    if (!player || this.starting || player.currentLength() <= 0) {
+      this.startMs = Math.max(0, ms)
+      player?.setVolume(0)
+      return
+    }
+    this.startMs = null
+    player.setPosition(Math.max(0, ms))
   }
 
   setSpeed(rate: number): void {
@@ -276,8 +355,9 @@ export class Gapless5Backend {
   }
 
   /**
-   * Map our repeat modes onto Gapless-5's loop / singleMode flags.
-   * Range wrap is handled by the player controller on index change.
+   * Only a single verse loops inside the library. The player controller wraps
+   * a range or a chapter itself: the library would wrap to track 0, which is
+   * the basmalah.
    */
   applyRepeat(mode: 'off' | 'ayah' | 'surah' | 'range'): void {
     const player = this.g5
@@ -288,11 +368,11 @@ export class Gapless5Backend {
       return
     }
     player.singleMode = false
-    player.loop = mode === 'surah'
+    player.loop = false
   }
 
   getPositionMs(): number {
-    return Math.round(this.g5?.getPosition() ?? 0)
+    return Math.round(this.startMs ?? this.g5?.getPosition() ?? 0)
   }
 
   getDurationMs(): number {

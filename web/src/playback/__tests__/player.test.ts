@@ -54,6 +54,7 @@ function instantPrefetcher(): AudioPrefetcher {
     readAhead: vi.fn(),
     pauseWarm: vi.fn(),
     resumeWarm: vi.fn(),
+    forget: vi.fn(async () => {}),
   } as unknown as AudioPrefetcher
 }
 
@@ -285,7 +286,9 @@ describe('PlayerController event sequences', () => {
     internal.gapless5 = backend
     player.loadSurah(content, { ...reciter, id: 20, slug: 'Tawfeek_As-Sawaigh_128kbps', rangeSourced: true })
     expect(player.isGapless5Enabled()).toBe(false)
-    expect(backend.dispose).toHaveBeenCalled()
+    // Silenced but kept: the library never frees an instance.
+    expect(backend.clear).toHaveBeenCalled()
+    expect(backend.dispose).not.toHaveBeenCalled()
   })
 
   it('keeps a saved non-1× rate after the first loadActive (not only after cycling)', async () => {
@@ -543,13 +546,13 @@ describe('repeat sheet playback application', () => {
     const { p, internal } = await fixture(3, false, 3)
     await p.applyRepeat('surah', null)
     expect(internal.playlist.map(item => item.ayah)).toEqual([1, 2, 3])
-    expect(internal.playIndex).toHaveBeenCalledWith(2, false, { fadeIn: false })
+    expect(internal.playIndex).toHaveBeenCalledWith(2, false, { fadeIn: false, startMs: 432 })
     expect(p.getState().repeatMode).toBe('surah')
   })
   it('starts from the range beginning when playback is outside it', async () => {
     const { p, internal } = await fixture(1, true, 1)
     await p.applyRepeat('range', { first: 2, last: 3 })
-    expect(internal.playIndex).toHaveBeenCalledWith(1, true, { fadeIn: false })
+    expect(internal.playIndex).toHaveBeenCalledWith(1, true, { fadeIn: false, startMs: 0 })
   })
   it('wraps a range ending at the final clip, including a single final ayah', async () => {
     const { p, internal } = await fixture(1, true, 3)
@@ -559,5 +562,155 @@ describe('repeat sheet playback application', () => {
     internal.createGapless5Backend().handlers.onFinishedAll()
     expect(internal.gapless5.goto).toHaveBeenCalledWith(2, true)
     expect(p.getState()).toMatchObject({ nowPlaying: { ayah: 3 }, isPlaying: true, positionMs: 0 })
+  })
+})
+
+describe('changing speed, chapter and place', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('window', { requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout, clearTimeout })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function setup(prefetcher = instantPrefetcher()) {
+    const { PlayerController } = await import('../player')
+    const audio = new FakeAudio()
+    const player = new PlayerController(prefetcher, true, null, () => audio.asAudio())
+    let loadModule!: () => void
+    let ready = false
+    const backend = {
+      preloadModule: vi.fn(() => new Promise<void>((resolve) => { loadModule = resolve })),
+      isReady: () => ready, bootSync: () => (ready = true), resumeContext: async () => {},
+      syncPlaylist: vi.fn(), applyRepeat: vi.fn(), setSpeed: vi.fn(), startAt: vi.fn(), goto: vi.fn(),
+      play: vi.fn(), pause: vi.fn(), clear: vi.fn(), seekMs: vi.fn(), currentFailed: () => false,
+      isPlaying: () => true, getIndex: () => 0, getPositionMs: () => 0, getDurationMs: () => 4000,
+    }
+    const internal = player as unknown as {
+      createGapless5Backend: () => unknown
+      transportChain: Promise<void>
+    }
+    const handlersOf = internal.createGapless5Backend.bind(player) as () => { handlers: { onFinishedAll(): void } }
+    internal.createGapless5Backend = () => backend
+    const settle = async () => { await Promise.resolve(); loadModule?.(); await internal.transportChain }
+    return { player, audio, backend, settle, internal, handlersOf }
+  }
+
+  it('honours a speed chosen while the 1x transport was loading', async () => {
+    const { player, audio, backend, settle } = await setup()
+    player.setSpeed(1.25)
+    void player.setGapless5Enabled(true)
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    player.setSpeed(1)
+    await Promise.resolve()
+    player.setSpeed(1.5)
+    await settle()
+    expect(player.getState()).toMatchObject({ speed: 1.5, isPlaying: true })
+    expect(player.isGapless5Enabled()).toBe(false)
+    expect(audio.playbackRate).toBe(1.5)
+    expect(backend.goto).not.toHaveBeenCalled()
+  })
+
+  it('keeps a pause, and the verse gone to, made while the 1x transport was loading', async () => {
+    const { player, audio, backend, settle } = await setup()
+    player.setSpeed(1.25)
+    void player.setGapless5Enabled(true)
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    player.setSpeed(1)
+    await player.seekToAyah(3, 700)
+    player.pause()
+    await settle()
+    expect(player.isGapless5Enabled()).toBe(true)
+    expect(backend.goto).toHaveBeenLastCalledWith(2, false)
+    expect(backend.startAt).toHaveBeenLastCalledWith(700)
+    expect(player.getState()).toMatchObject({ isPlaying: false, nowPlaying: { ayah: 3 } })
+    // The parked element's late events no longer speak for playback.
+    audio.emit('play')
+    expect(player.getState().isPlaying).toBe(false)
+  })
+
+  it('stops the old chapter when another is opened', async () => {
+    const { player } = await setup()
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    player.loadSurah(content, reciter, 2, { quiet: true, warm: false })
+    expect(player.getState().isPlaying).toBe(false)
+  })
+
+  it('plays the verse that was asked for when Play follows a pause during its download', async () => {
+    const prefetcher = instantPrefetcher()
+    const { player, audio } = await setup(prefetcher)
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    vi.mocked(prefetcher.isWarm).mockReturnValue(false)
+    vi.mocked(prefetcher.ensure).mockImplementationOnce(() => new Promise(() => {}))
+    void player.seekToAyah(3)
+    // The verse left behind falls silent while the new one downloads.
+    expect(audio.paused).toBe(true)
+    player.pause()
+    await player.play()
+    expect(audio.src).toContain('001003')
+  })
+
+  it('reports a chapter that played out, not one that was paused', async () => {
+    const { player, audio } = await setup()
+    player.loadSurah(content, reciter, 3, { quiet: true, warm: false })
+    await player.play()
+    player.pause()
+    expect(player.getState().finishedSurahId).toBeNull()
+    await player.play()
+    audio.ended = true
+    audio.emit('pause')
+    audio.emit('ended')
+    await vi.waitFor(() => expect(player.getState().finishedSurahId).toBe(1))
+    expect(player.getState().isPlaying).toBe(false)
+    await player.play()
+    expect(player.getState().finishedSurahId).toBeNull()
+  })
+
+  it('returns to the verse a repeat turned from, once', async () => {
+    const { player, audio } = await setup()
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.applyRepeat('range', { first: 1, last: 2 })
+    await player.next()
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
+    audio.ended = true
+    audio.emit('ended')
+    await vi.waitFor(() => expect(player.getState().nowPlaying?.ayah).toBe(1))
+    audio.currentTime = 0
+    await player.prev()
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
+    expect(player.consumeRepeatBackAyah()).toBeNull()
+  })
+
+  it('repeats a chapter without its basmalah once that has been heard', async () => {
+    const { player, internal, handlersOf } = await setup()
+    const two = { ...content, surah: { ...content.surah, id: 2 }, ayahs: content.ayahs.map(a => ({ ...a, surahId: 2 })) }
+    player.loadSurah(two, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    player.setRepeatMode('surah')
+    const live = internal as unknown as { index: number; playlist: unknown[]; gapless5Enabled: boolean; gapless5: unknown }
+    const goto = vi.fn()
+    live.index = live.playlist.length - 1
+    live.gapless5Enabled = true
+    live.gapless5 = { goto, getDurationMs: () => 1, isPlaying: () => true }
+    handlersOf().handlers.onFinishedAll()
+    expect(goto).toHaveBeenCalledWith(1, true)
+  })
+
+  it('fetches a clip again, once, when the browser cannot decode it', async () => {
+    const prefetcher = instantPrefetcher()
+    const { player, audio } = await setup(prefetcher)
+    player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
+    await player.play()
+    Object.assign(audio, { error: { code: 3 } })
+    audio.emit('error')
+    await vi.waitFor(() => expect(audio.play).toHaveBeenCalledTimes(2))
+    expect(prefetcher.forget).toHaveBeenCalledTimes(1)
+    expect(player.getState().error).toBeNull()
+    audio.emit('error')
+    expect(player.getState().error).not.toBeNull()
   })
 })
