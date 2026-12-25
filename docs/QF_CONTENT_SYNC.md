@@ -238,6 +238,14 @@ the payloads before accepting exact-source manifests. Keep the work directory
 outside the checkout with mode 0700 and the maintenance key file at mode 0600.
 The key permits only timing maintenance; QF credentials stay in Cloudflare.
 
+`--publish` uploads with a Cloudflare API token saved once at
+`~/.config/beautiful-quran/cloudflare-api-token` (mode 0600, beside the
+maintenance key; `--cloudflare-token-file` or `CLOUDFLARE_API_TOKEN` override
+it). Create it from the **Edit Cloudflare Workers** template: a read-only token
+lists KV but fails on the bulk put. Wrangler's OAuth login is not used because it
+expires and cannot refresh without a browser. The command checks the token before
+the build, so a missing one fails in seconds.
+
 ```bash
 python3 tools/sync_qf_timings.py \
   --key-file ~/.config/beautiful-quran/timing-maintenance.key \
