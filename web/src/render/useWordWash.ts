@@ -27,6 +27,7 @@ import {
   cachedWashMask,
   clearPaperCover,
 } from './inkWash'
+import { INK_RELEASE } from '../ui/motion/easing'
 import { useWordMotionRegistry } from './WordMotionContext'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
@@ -237,6 +238,11 @@ export function useWordWash({
     const mediaWindow = motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, visual) : null
     const voicedWindow = visual === duration ? mediaWindow
       : motion?.timing?.startMs != null ? highlightTimeline.window(motion.timing.startMs, duration) : null
+    // English flows word to word: only a word's own edge eases in, so its
+    // reading pace keeps the near-linear curve (Android paces it by verse clock).
+    const ease = english
+      ? INK_RELEASE
+      : ([tuning.sweepEaseX1, tuning.sweepEaseY1, tuning.sweepEaseX2, tuning.sweepEaseY2] as const)
     let elapsed = 0,
       last = performance.now(),
       frame = 0,
@@ -292,13 +298,7 @@ export function useWordWash({
         : Math.min(1, elapsed / duration)
       const shaped = curve
         ? curve.at(clock)
-        : cubicBezierEase(
-            clock,
-            tuning.sweepEaseX1,
-            tuning.sweepEaseY1,
-            tuning.sweepEaseX2,
-            tuning.sweepEaseY2,
-          )
+        : cubicBezierEase(clock, ...ease)
       const progress = from + (1 - from) * shaped
       paint(progress)
       registry.progress.set(key, progress)

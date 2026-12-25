@@ -10,6 +10,7 @@ import {
   setHighlightLeadMs,
   DEFAULT_HIGHLIGHT_LEAD_MS,
   sweepMs,
+  sweepEase,
   glinting,
   prefaceState,
   prefaceWashProgress,
@@ -150,6 +151,14 @@ describe('InkEngine', () => {
     setHighlightLeadMs(DEFAULT_HIGHLIGHT_LEAD_MS)
   })
 
+  it('the wash opens gently and still finishes on time', () => {
+    expect(getTuning().minSweepMs).toBe(260)
+    expect(getTuning().washFeather).toBe(1.8)
+    expect(sweepEase(0.3)).toBeCloseTo(0.1, 1)
+    expect(sweepEase(0.5)).toBeCloseTo(0.3, 1)
+    expect(sweepEase(1)).toBe(1)
+  })
+
   it('no active word means no sweep', () => {
     expect(sweepMs(null, 1)).toBeNull()
   })
@@ -214,6 +223,8 @@ describe('short-word lead (Android InkEngine.shortWordLead parity)', () => {
     const lead = shortWordLead(579, false, false, 'إِذۡ', 503, false, false)!
     expect(lead.borrowMs).toBe(202)
     expect(lead.share).toBeCloseTo(202 / 705, 6)
+    expect(lead.reach).toBeCloseTo(0.091225594, 6)
+    expect(shortWordLead(386, false, false, 'إِذۡ', 335, false, false)?.reach).toBeCloseTo(0.09170327, 6)
     expect(leadAt(lead, 0)).toBe(0)
     expect(leadAt(lead, 1)).toBeCloseTo(lead.reach, 6)
     expect(visualSweepMs(579, 'بَعۡدَ', false, false, lead)).toBe(377)

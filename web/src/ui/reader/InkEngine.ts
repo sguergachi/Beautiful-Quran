@@ -72,17 +72,18 @@ export const DEFAULT_TUNING: InkTuning = {
   inkFadeMs: CHROME_RECEDE_MS,
   ayahMarkFadeMs: CHROME_RECEDE_MS,
   recessMs: CHROME_RECEDE_MS,
-  minSweepMs: 140,
+  minSweepMs: 260,
   maxSweepMs: 8_000,
   tempoSweepLetters: 3,
   repeatSweepMs: 450,
   repeatFadeOutMs: 1_800,
   glintFadeMs: 1_000,
-  washFeather: 1.6,
-  sweepEaseX1: 0.3,
-  sweepEaseY1: 0.24,
-  sweepEaseX2: 0.7,
-  sweepEaseY2: 0.78,
+  washFeather: 1.8,
+  // A real ease-in: the first 30% of the word inks about 10% of it.
+  sweepEaseX1: 0.55,
+  sweepEaseY1: 0,
+  sweepEaseX2: 0.75,
+  sweepEaseY2: 0.9,
 }
 
 let tuning: InkTuning = { ...DEFAULT_TUNING }
@@ -212,7 +213,8 @@ export interface ShortWordLead {
 }
 export const MAX_LEAD_SHARE = 0.35
 export const MIN_LEAD_MS = 40
-const sweepEase = (x: number) =>
+/** The wash's eased clock at the tuned curve. Android `InkEngine.sweepEasing`. */
+export const sweepEase = (x: number) =>
   cubicBezierEase(x, tuning.sweepEaseX1, tuning.sweepEaseY1, tuning.sweepEaseX2, tuning.sweepEaseY2)
 /** Lead-in progress of the short word at [u] (0..1 across the borrowed tail). */
 export function leadAt(lead: ShortWordLead, u: number): number {
