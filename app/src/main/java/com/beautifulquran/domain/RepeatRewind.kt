@@ -27,8 +27,8 @@ import kotlin.math.sin
  * drift apart a frame the way two clocks did).
  *
  * The run is a breath in: the reciter's own silence before he speaks again.
- * When the voice stops, never on a word still being said, the eye is left a
- * moment on the last word ([Settings.restMs]); then the edge swells and eases
+ * It sets off as the voice falls, never on a word still being said; its first
+ * letters go so gently that the eye still ends the last word. It swells and eases
  * as lungs fill ([ease]), taking the rest of the silence: a short breath is
  * quick, a long one deep and slow. It ends where the voice comes back, read
  * from the audio, not the timed jump (which can fall early inside the silence,
@@ -59,19 +59,18 @@ object RepeatRewind {
          */
         val leadMs: Long = 0L,
         /**
-         * The eye follows the ink to the end of the last word; it rests there
-         * this long before the breath, at most a fifth of the silence. The
-         * breath's own slow first letters make it about 100 ms to the eye.
+         * The edge is home this long before the voice is heard again, at most a
+         * sixth of the run: in step with the voice it read as a hair late.
          */
-        val restMs: Long = 60L,
+        val landEarlyMs: Long = 50L,
         /** Where in the run (0..1) the breath draws hardest; it gathers up to there and eases off after. */
-        val easeIn: Float = 0.5f,
+        val easeIn: Float = 0.35f,
     )
 
     /**
      * One backtrack's rewind, on the ink clock: [startMs] and [landMs] already
      * carry [Settings.leadMs], so they fall where the voice is heard to stop
-     * and where the fresh coat begins.
+     * and just before it is heard again.
      */
     data class Plan(
         /** The furthest word reached: the first the edge crosses. */
@@ -84,15 +83,13 @@ object RepeatRewind {
         val jumpIndex: Int,
         /** Last occurrence before the chain re-says [from] (inclusive) or leaves. */
         val endIndex: Int,
-        /** When the voice stops: [from]'s own wash is finished by here. */
-        val stopMs: Long,
-        /** When the edge leaves the end of [from], after the rest there. */
+        /** When the voice falls: [from]'s own wash is finished and the edge leaves its end. */
         val startMs: Long,
         /** When the timings say the voice returns at [to]. */
         val jumpMs: Long,
         /**
-         * When the edge reaches [to]'s first letter: as the voice is heard
-         * again, [Settings.leadMs] after [coatMs] on this clock.
+         * When the edge reaches [to]'s first letter: [Settings.landEarlyMs]
+         * before the voice is heard, which is [Settings.leadMs] after [coatMs] here.
          */
         val landMs: Long,
         /** When [to]'s fresh coat begins: as the voice returns, leading it like any word's. */
@@ -115,7 +112,7 @@ object RepeatRewind {
     ) {
         override fun equals(other: Any?): Boolean = other is Plan && other.from == from && other.to == to &&
             other.preIndex == preIndex && other.jumpIndex == jumpIndex && other.endIndex == endIndex &&
-            other.stopMs == stopMs && other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.coatMs == coatMs &&
+            other.startMs == startMs && other.jumpMs == jumpMs && other.landMs == landMs && other.coatMs == coatMs &&
             other.easeIn == easeIn && other.bounds.contentEquals(bounds) &&
             other.recoated.contentEquals(recoated) && other.targetInOrange == targetInOrange
 
@@ -137,9 +134,6 @@ object RepeatRewind {
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
 
-
-    /** The rest before the breath is at most one part in this many of the silence. */
-    private const val REST_SHARE = 5
 
     /** The edge lands no later than this share of the target's voiced span. */
     private const val LAND_SHARE = 0.5f
@@ -195,21 +189,20 @@ object RepeatRewind {
             // From here on the ink clock: the same moments, heard [leadMs] later on it.
             val half = (voiceBack - silence.first).coerceAtLeast(0L) / 2
             val lead = settings.leadMs.coerceAtLeast(0L)
-            val stop = silence.first + minOf(lead, half)
-            val start = stop + minOf(settings.restMs.coerceAtLeast(0L), (voiceBack - stop) / REST_SHARE)
+            val start = silence.first + minOf(lead, half)
             // The re-said word washes in as any other word does, lead and all. The
             // breath runs on to where the voice is heard: over the lead that wash is
             // still in its slow first letters, and spent on it, it was a quarter of
             // a short silence.
             val coat = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
-            val land = coat + minOf(lead, targetVoiced / 4)
+            val heard = coat + minOf(lead, targetVoiced / 4)
+            val land = heard - minOf(settings.landEarlyMs.coerceAtLeast(0L), (heard - start).coerceAtLeast(0L) / 6)
             plans += Plan(
                 from = here.position,
                 to = next.position,
                 preIndex = i,
                 jumpIndex = i + 1,
                 endIndex = endIndex,
-                stopMs = stop,
                 startMs = start,
                 jumpMs = jumpMs,
                 landMs = land,

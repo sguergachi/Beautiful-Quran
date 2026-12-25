@@ -104,8 +104,8 @@ internal class RepeatRewindInk(
 
     /**
      * Media ms the wash of [word] (its first coat, or its orange one) gets when the voice is about to
-     * rewind from it: it finishes as the voice stops, and the rewind sets off
-     * from the word's far end a moment later. Null when [word] holds no rewind. Read once as the
+     * rewind from it: it finishes as the voice falls, where the rewind sets
+     * off from the word's far end. Null when [word] holds no rewind. Read once as the
      * word becomes active; it never subscribes composition to the clock.
      */
     fun heldWashMs(v: Ayah?, word: ActiveWord?): Long? {
@@ -115,7 +115,7 @@ internal class RepeatRewindInk(
             plans.firstOrNull {
                 val held = segments[it.preIndex]
                 held.position == word.wordPosition && held.startMs == word.startMs
-            }?.let { it.stopMs - word.startMs }?.takeIf { it > 0L }
+            }?.let { it.startMs - word.startMs }?.takeIf { it > 0L }
         }
     }
 

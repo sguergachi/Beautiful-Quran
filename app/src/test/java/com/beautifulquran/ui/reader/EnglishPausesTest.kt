@@ -126,12 +126,15 @@ class EnglishPausesTest {
     }
 
     @Test
-    fun `the quiet before a jump begins once the held word has trailed off`() {
+    fun `the quiet before a jump begins as the held word falls away`() {
         fun quiet(level: (Int) -> Float?) =
             EnglishPauses.Loudness(20.0, FloatArray(800) { h -> level(h * 20) ?: -3f }).quietBeforeJump(7500, 9500).single()
-        // As in Al-Afasy's 2:23: 120 ms of the word still sounding at -14 dB, then quiet to 9600.
+        // As in Al-Afasy's 2:23: 120 ms of the word trailing off at -14 dB, then quiet to 9600.
         val trailing = quiet { if (it in 9080 until 9200) -14f else if (it in 9200 until 9600) -21f else null }
-        assertEquals(AudibleSilence(9200, 9600), trailing)
+        assertEquals(AudibleSilence(9080, 9600), trailing)
+        // A longer tail is still the word: only its last 150 ms count as quiet.
+        val long = quiet { if (it in 8800 until 9200) -14f else if (it in 9200 until 9700) -21f else null }
+        assertEquals(AudibleSilence(9050, 9700), long)
         // As in his 2:17: quiet at once.
         assertEquals(AudibleSilence(9200, 9600), quiet { if (it in 9200 until 9600) -21f else null })
         // A quiet that is mostly tail has nothing deeper to wait for: it starts where it did.
@@ -141,7 +144,7 @@ class EnglishPausesTest {
         )
         // A late quiet does not slip out of the jump's reach.
         val late = quiet { if (it in 9760 until 9900) -14f else if (it in 9900 until 10300) -21f else null }
-        assertEquals(AudibleSilence(9799, 10300), late)
+        assertEquals(AudibleSilence(9760, 10300), late)
     }
 
     @Test

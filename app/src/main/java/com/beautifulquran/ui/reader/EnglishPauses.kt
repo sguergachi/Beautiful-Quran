@@ -88,9 +88,12 @@ internal object EnglishPauses {
      * in Al-Afasy's 2:17, but 120 ms before the voice is gone in his 2:23, and
      * 100 ms or more in one of his rewinds in six. The quiet begins once the
      * level is within this of the quiet's own middle level (so half of it at
-     * least is always left), never asking for more than [QUIET_DB].
+     * least is always left), never asking for more than [QUIET_DB], less the
+     * last [REWIND_TAIL_MS] of the trailing off: the ear takes the voice to have
+     * stopped as it falls, and waiting out the whole tail read as a late start.
      */
     const val REWIND_SETTLE_DB = 4f
+    const val REWIND_TAIL_MS = 150L
 
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
@@ -145,7 +148,7 @@ internal object EnglishPauses {
         }
 
         /**
-         * Where the quiet [startMs]..[endMs] has stopped trailing off
+         * Where the quiet [startMs]..[endMs] has all but stopped trailing off
          * ([REWIND_SETTLE_DB]), still in reach of the jump at [jumpMs].
          */
         private fun settled(startMs: Long, endMs: Long, jumpMs: Long): Long {
@@ -158,7 +161,7 @@ internal object EnglishPauses {
             var h = from
             while (h < to && db[h] >= gone) h++
             if (h == from) return startMs
-            return minOf(at(h), jumpMs + REWIND_LOOK_AFTER_MS - 1).coerceAtLeast(startMs)
+            return minOf(at(h) - REWIND_TAIL_MS, jumpMs + REWIND_LOOK_AFTER_MS - 1).coerceAtLeast(startMs)
         }
 
         /** Every pause for a verse whose marked stops lead into words timed at [stopBoundaries]. */

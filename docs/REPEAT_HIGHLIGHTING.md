@@ -672,7 +672,8 @@ too fast and abrupt, so it became this single continuous edge.)
   any output and reciter. And −12 dB is crossed while a held word is
   still trailing off: 14 ms before it is gone in 2:17, 118 ms in 2:23, 100 ms or
   more in 115 of his 705 rewinds. The quiet now begins once the level is within
-  4 dB of its own middle level (`EnglishPauses.REWIND_SETTLE_DB`). The later start often falls after the timed jump, so until the
+  4 dB of its own middle level (`EnglishPauses.REWIND_SETTLE_DB`), less the last
+  150 ms of the tail. The later start often falls after the timed jump, so until the
   edge sets off the words keep the coat they wear, orange included.
 - **The held word's wash finishes first.** Word timings run the held word's
   forward wash up to the jump, so the rewind began over a word still washing
@@ -696,12 +697,14 @@ too fast and abrupt, so it became this single continuous edge.)
   read wrong, so it lands with the voice again.
 - **A breath in** (the owner's call, 2026-12-25). The rewind should feel like
   the reciter inhaling before he speaks. The held word's ink finishes as the
-  voice stops (`Plan.stopMs`); the eye, which follows the ink, rests there about
-  100 ms (`Settings.restMs`, 60, at most a fifth of the silence, plus the
-  breath's own slow first letters); then the edge draws in over all that is left
-  of the silence and turns where the voice is *heard* again. `ease` is the flow
-  of a breath: a quarter sine up to its strongest at `rewindEaseIn` (halfway),
-  then falling, but still at 45% of it at the turn.
+  voice falls and the edge sets off there, so gently that the eye still ends the
+  word (about 50 ms before anything shows), draws hardest at `rewindEaseIn`
+  (35%), and is still moving at 45% of that when it gets home, 50 ms before the
+  voice is heard again (`Settings.landEarlyMs`). `ease` is a quarter sine up and
+  part of one down. An explicit 60 ms rest, a peak at half way and a start only
+  once the word had wholly trailed off were tried first: 2:17 read "a hair too
+  slow" and 2:23, with 118 ms of tail, did not start soon enough. Now only a
+  tail's last 150 ms counts as quiet (`EnglishPauses.REWIND_TAIL_MS`).
 - **The word out is the reciter's.** Only the inhale is ours to animate: the
   re-said word is an ordinary repeat wash at its ordinary time (`Plan.coatMs`),
   lead included. For one build it was pushed out faster by the breath; the owner
@@ -748,7 +751,7 @@ too fast and abrupt, so it became this single continuous edge.)
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind breath
-  peak (0.5).
+  peak (0.35).
 - **Travelling or settled.** While the edge travels (`RepeatRewind.running`) it
   lies over all a word shows, its orange and glimmer included
   (`InkMotion.rewindOverInk`); only once it has landed does a word being re-said
