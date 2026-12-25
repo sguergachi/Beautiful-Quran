@@ -62,13 +62,13 @@ internal const val BookmarkEdgeInsetDp = 8f    // from the block's outer edge
 internal const val BookmarkRibbonWidthDp = 11f
 internal const val BookmarkTopInsetDp = 24f    // align the tip with the verse's first ink line
 internal const val BookmarkNubLengthDp = 14f   // just the swallowtail tip peeking out
-/** Gather ordinal type — fits the reserved bookmark-gutter slot. */
+/** Gather ordinal type — fits its margin slot. */
 internal const val GatherOrdinalSp = 16f
 /** Fixed air from the gather soak's shader edge, not from the ayah box. */
 internal const val GatherOrdinalSoakMarginDp = 6f
 /** The shader's fixed rim plus [GatherOrdinalSoakMarginDp]. */
 internal val GatherOrdinalSoakInset = VerseSoakRimInset + GatherOrdinalSoakMarginDp.dp
-/** Remaining bookmark lane, so the ordinal never changes the verse measure. */
+/** As wide as the margin allows, so the ordinal never changes the verse measure. */
 internal val GatherOrdinalSlotWidth = BookmarkStripWidth - GatherOrdinalSoakInset
 private const val TOP_FOLD_DP = 3.5f    // soft fold over the page edge, matching web
 private const val BOTTOM_GAP_DP = 48f   // leave air above the next verse's tip

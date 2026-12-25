@@ -752,6 +752,9 @@ private fun PaperStackApp(
             .takeIf { reciterCatalog.isNotEmpty() }
     }
     if (pinnedPlayback.reciterPicks != reciterPicks) pinnedPlayback.reciterPicks = reciterPicks
+    // The gather bar slides away over the reader's own player; the pinned
+    // one would cover it, so it waits until the slide is done.
+    var gatherBarOnPage by remember { mutableStateOf(false) }
     // Booleans, not the live page: the bar must not recompose on every
     // frame of the turn. It only changes when it appears, or when the
     // cover pill and close take their place. The scrolling bar has no
@@ -765,7 +768,7 @@ private fun PaperStackApp(
             showPinnedChapterBar(
                 readerOpen = selectedSurahId != 0,
                 mushaf = settings.readingLayout == ReadingLayout.MUSHAF,
-                gathering = shareUi.gathering,
+                gathering = shareUi.gathering || gatherBarOnPage,
                 overlayBlocking = blocked,
             )
         }
@@ -1498,6 +1501,7 @@ private fun PaperStackApp(
                                 )
                             }
                         },
+                        onGatherBarChange = { gatherBarOnPage = it },
                         playbackHost = pinnedPlayback,
                         playbackPinned = playbackPinned,
                     )

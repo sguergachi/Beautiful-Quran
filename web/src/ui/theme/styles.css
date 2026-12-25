@@ -1742,6 +1742,17 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
   transform: translateY(-50%);
 }
 
+/* While gathering, the strip stops short of the ordinals in the margin. */
+.ayah-rail[data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  width: 14px;
+}
+.ayah-rail[data-side='left'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  right: auto;
+}
+.ayah-rail[data-side='right'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  left: auto;
+}
+
 .ayah-rail[data-receded='true'] .ayah-rail-hit {
   pointer-events: none;
   cursor: default;
@@ -2118,27 +2129,6 @@ button.ayah-mark {
 /* Gold at 26% of itself. color-mix with transparent blends in black. */
 .ayah-block[data-gathered='true'] {
   background: rgb(from var(--gold) r g b / 0.26);
-}
-
-.gather-ordinal {
-  position: absolute;
-  top: 6px;
-  z-index: 2;
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: lining-nums;
-  color: var(--ink);
-  line-height: 1;
-}
-
-.gather-ordinal[data-side='right'] {
-  right: 6px;
-}
-
-.gather-ordinal[data-side='left'],
-.gather-ordinal:not([data-side]) {
-  left: 6px;
 }
 
 .ayah-mark {

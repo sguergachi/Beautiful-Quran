@@ -9,12 +9,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -117,6 +121,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -143,6 +148,7 @@ import com.beautifulquran.ui.reader.MushafQcfFonts
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.reader.focus.rememberReaderFocusController
 import com.beautifulquran.ui.share.ShareRibbon
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.FloatingPaperControl
@@ -319,6 +325,8 @@ fun ReaderScreen(
     onShareCancel: () -> Unit = {},
     onShareText: () -> Unit = {},
     onShareImage: () -> Unit = {},
+    /** True while the gather bar is on the page, its slide away included. */
+    onGatherBarChange: (Boolean) -> Unit = {},
     /**
      * Hosts the chapter bar alongside this sheet. Home covers it until a
      * playback session exists; then it stays above Home through the turn.
@@ -604,6 +612,13 @@ fun ReaderScreen(
         }
     }
     val focusManager = LocalFocusManager.current
+    // Gathering takes the page's taps: a note still being written commits first.
+    LaunchedEffect(gathering) {
+        if (gathering && editingAnnotationAyah != 0) {
+            commitOpenAnnotation()
+            focusManager.clearFocus()
+        }
+    }
     val editingAnnotationChangeLatest = rememberUpdatedState(onEditingAnnotationChange)
     LaunchedEffect(editingAnnotationAyah) {
         editingAnnotationChangeLatest.value(editingAnnotationAyah != 0)
@@ -2309,20 +2324,24 @@ fun ReaderScreen(
         }
     val readerBottomBar: @Composable () -> Unit = bottomBar@{
             if (mushafMode) return@bottomBar
-            Column {
+            // Gather empties the selection as it closes; the bar slides away
+            // still showing what it held.
+            val shownShareCount = remember { intArrayOf(0) }
+            if (gathering) shownShareCount[0] = shareCount
+            val gatherBar = remember { MutableTransitionState(gathering) }
+            gatherBar.targetState = gathering
+            val gatherBarOnPage = gatherBar.currentState || gatherBar.targetState
+            val reportGatherBar by rememberUpdatedState(onGatherBarChange)
+            DisposableEffect(gatherBarOnPage) {
+                reportGatherBar(gatherBarOnPage)
+                onDispose { reportGatherBar(false) }
+            }
+            Box(contentAlignment = Alignment.BottomCenter) {
                 // Errors take the reciter name's place in the bar (see
                 // ReciterNameButton), so they never add a row above it.
                 // Return-to-ayah / Back-to float above the bar (see content).
                 if (gathering) {
-                    ShareRibbon(
-                        count = shareCount,
-                        preparingText = preparingShareText,
-                        preparingImage = preparingShareImage,
-                        error = shareError,
-                        onCancel = onShareCancel,
-                        onShareText = onShareText,
-                        onShareImage = onShareImage,
-                    )
+                    // Play leaves at once; the gather bar rises into its place.
                 } else if (playbackPinned) {
                     // The bar is hosted beside the paper stack. Its
                     // measured body includes the return pill, so the last
@@ -2349,6 +2368,26 @@ fun ReaderScreen(
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
+                    )
+                }
+                // Last, so it leaves over the returning player.
+                AnimatedVisibility(
+                    visibleState = gatherBar,
+                    enter = slideInVertically(
+                        PaperPhysics.sheet(IntOffset.VisibilityThreshold),
+                    ) { it },
+                    exit = slideOutVertically(
+                        PaperPhysics.mark(IntOffset.VisibilityThreshold),
+                    ) { it },
+                ) {
+                    ShareRibbon(
+                        count = shownShareCount[0],
+                        preparingText = preparingShareText,
+                        preparingImage = preparingShareImage,
+                        error = shareError,
+                        onCancel = onShareCancel,
+                        onShareText = onShareText,
+                        onShareImage = onShareImage,
                     )
                 }
             }
@@ -3738,29 +3777,23 @@ fun ReaderScreen(
                                 bookmarkInteractive = !recitingActive &&
                                     !gathering &&
                                     editingAnnotationAyah == 0,
-                                // Gather mode owns the outer margin (ordinals)
-                                // and verse taps; hide the ribbon while gathering.
-                                onToggleBookmark = if (gathering) {
-                                    null
-                                } else {
-                                    bookmarkToggle@{
-                                        if (bookmarkLessonTarget) return@bookmarkToggle true
-                                        val result = viewModel.toggleBookmark(ayah.number)
-                                        if (result.showNoteTip) {
-                                            if (ayahRailTipOpen) {
-                                                viewModel.dismissAyahRailTip()
-                                                ayahRailTipOpen = false
-                                            }
-                                            bookmarkNoteTipRibbonCenterY = Float.NaN
-                                            bookmarkNoteTipSurah = ayah.surahId
-                                            bookmarkNoteTipAyah = ayah.number
-                                            scope.launch {
-                                                focusController.focus(ayah.number, animate = true)
-                                                bookmarkNoteTipOpen = true
-                                            }
+                                onToggleBookmark = bookmarkToggle@{
+                                    if (bookmarkLessonTarget) return@bookmarkToggle true
+                                    val result = viewModel.toggleBookmark(ayah.number)
+                                    if (result.showNoteTip) {
+                                        if (ayahRailTipOpen) {
+                                            viewModel.dismissAyahRailTip()
+                                            ayahRailTipOpen = false
                                         }
-                                        result.bookmarked
+                                        bookmarkNoteTipRibbonCenterY = Float.NaN
+                                        bookmarkNoteTipSurah = ayah.surahId
+                                        bookmarkNoteTipAyah = ayah.number
+                                        scope.launch {
+                                            focusController.focus(ayah.number, animate = true)
+                                            bookmarkNoteTipOpen = true
+                                        }
                                     }
+                                    result.bookmarked
                                 },
                                 onBookmarkRibbonPositioned = if (
                                     bookmarkNoteTipSurah == ayah.surahId &&
@@ -3849,8 +3882,7 @@ fun ReaderScreen(
                                 // saved ribbons, so unmarking hides (but does not
                                 // delete) the stored writing.
                                 annotationText = when {
-                                    gathering || !bookmarked ||
-                                        !settings.annotationsEnabled -> null
+                                    !bookmarked || !settings.annotationsEnabled -> null
                                     editingAnnotationAyah == ayah.number -> editingAnnotationText
                                     else -> annotationsForSurah.value[ayah.number]
                                 },
@@ -4037,6 +4069,7 @@ fun ReaderScreen(
                     sajdaAyahs = railSajdaAyahs,
                     chromeAlpha = { topBarAlpha.value },
                     interactive = !recitingActive,
+                    collapsedHitWidth = if (gathering) AyahRailGatherHitWidth else 44.dp,
                     onJumpToAyah = { ayah ->
                         backToStartSurah = null
                         scrollBack = null

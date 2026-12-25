@@ -18,6 +18,7 @@ import com.beautifulquran.share.ShareUxAction
 import com.beautifulquran.share.VerseTextComposer
 import com.beautifulquran.share.stitchBitmaps
 import com.beautifulquran.share.gatherOrdinals
+import com.beautifulquran.share.inQuranOrder
 import com.beautifulquran.share.toggleGatheredAyah
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -212,7 +213,7 @@ class ShareViewModel(
         }
     }
 
-    /** Load verse text in selection order and stage plain text for the OS chooser. */
+    /** Load verse text in Quran order and stage plain text for the OS chooser. */
     fun shareAsText(includeTranslation: Boolean = true) {
         if (!_ui.value.gathering) return
         if (_ui.value.preparingText || _ui.value.preparingImage) return
@@ -399,7 +400,7 @@ class ShareViewModel(
     private suspend fun loadComposerVerses(refs: List<AyahRef>): List<VerseTextComposer.Verse> {
         val uniqueSurahIds = refs.map { it.surahId }.distinct()
         val contents = uniqueSurahIds.associateWith { repository.surahContent(it) }
-        return refs.mapNotNull { ref ->
+        return inQuranOrder(refs).mapNotNull { ref ->
             val content = contents[ref.surahId] ?: return@mapNotNull null
             val ayah = content.ayahs.firstOrNull { it.number == ref.ayah }
                 ?: return@mapNotNull null
