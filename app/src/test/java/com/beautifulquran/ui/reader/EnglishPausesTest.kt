@@ -1,5 +1,9 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.playback.NowPlaying
+import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.data.model.Surah
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.domain.RepeatRewind
@@ -217,5 +221,27 @@ class EnglishPausesTest {
             .pausesWith(listOf(3290L))
         assertEquals(1, marked.size)
         assertEquals(3000.0, marked[0].startMs.toDouble(), hop)
+    }
+
+    @Test
+    fun `pauses are asked for in the voice that is queued, whoever is chosen`() {
+        val voices = listOf(
+            Reciter(1, "Alafasy_128kbps", "Alafasy", "Murattal", true),
+            Reciter(4, "Minshawy_Murattal_128kbps", "Minshawi", "Murattal", true),
+        )
+        val surah = Surah(2, "", "", "", "", 18)
+        // Minshawi has just been chosen; Alafasy's file is still the one queued.
+        val ui = ReaderUiState(content = SurahContent(surah, emptyList()), reciters = voices, currentReciter = voices[1])
+        assertEquals(
+            listOf(voices[0].audioUrl(2, 17), voices[0].audioUrl(2, 18)),
+            englishPauseUrls(NowPlaying(2, 17, 1), ui),
+        )
+        // The same verse in his voice is another list, so the reader asks again.
+        assertEquals(
+            listOf(voices[1].audioUrl(2, 17), voices[1].audioUrl(2, 18)),
+            englishPauseUrls(NowPlaying(2, 17, 4), ui),
+        )
+        // Played before the reciters load: nothing to ask for yet, then the files.
+        assertTrue(englishPauseUrls(NowPlaying(2, 17, 4), ReaderUiState()).isEmpty())
     }
 }

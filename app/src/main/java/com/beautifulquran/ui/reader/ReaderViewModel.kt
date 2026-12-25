@@ -660,10 +660,8 @@ class ReaderViewModel(
     }
 
     /** The verse audio a poll's item plays (the basmalah lead-in is Al-Fatihah 1:1). */
-    private fun audioUrlFor(reciterId: Int, surahId: Int, ayah: Int): String? {
-        val reciter = _uiState.value.reciters.firstOrNull { it.id == reciterId } ?: return null
-        return if (ayah == BASMALAH_PLAYLIST_AYAH) reciter.audioUrl(SURAH_FATIHA, 1) else reciter.audioUrl(surahId, ayah)
-    }
+    private fun audioUrlFor(reciterId: Int, surahId: Int, ayah: Int): String? =
+        verseAudioUrl(_uiState.value.reciters, reciterId, surahId, ayah)
 
     /**
      * The reciter's real pauses ([EnglishPauses]), fixed once a verse's voice
@@ -718,14 +716,6 @@ class ReaderViewModel(
         return words.zipWithNext().mapNotNull { (word, next) ->
             if (EnglishPauses.marksStop(word.arabic)) firstStart[next.position] else null
         }
-    }
-
-    /** Verses whose pauses the English should know before they play: this one and the next two. */
-    internal fun englishPauseUrls(): List<String> {
-        val np = player.state.value.nowPlaying ?: return emptyList()
-        // The verses actually queued: the playing reciter, never past the surah's end.
-        val last = _uiState.value.content?.takeIf { it.surah.id == np.surahId }?.surah?.ayahCount ?: np.ayah
-        return (np.ayah..minOf(np.ayah + 2, last)).mapNotNull { audioUrlFor(np.reciterId, np.surahId, it) }
     }
 
     private data class HighlightPoll(
@@ -1658,4 +1648,17 @@ internal object FadeLead {
         val remaining = endMs - positionMs
         return if (remaining <= lead) ayah + 1 else ayah
     }
+}
+
+private fun verseAudioUrl(reciters: List<Reciter>, reciterId: Int, surahId: Int, ayah: Int): String? {
+    val reciter = reciters.firstOrNull { it.id == reciterId } ?: return null
+    return if (ayah == BASMALAH_PLAYLIST_AYAH) reciter.audioUrl(SURAH_FATIHA, 1) else reciter.audioUrl(surahId, ayah)
+}
+
+/** Files whose pauses should be known before they play: the verse playing and the next two, by the voice queued. */
+internal fun englishPauseUrls(playing: NowPlaying?, ui: ReaderUiState): List<String> {
+    val np = playing ?: return emptyList()
+    // Never past the surah's end.
+    val last = ui.content?.takeIf { it.surah.id == np.surahId }?.surah?.ayahCount ?: np.ayah
+    return (np.ayah..minOf(np.ayah + 2, last)).mapNotNull { verseAudioUrl(ui.reciters, np.reciterId, np.surahId, it) }
 }

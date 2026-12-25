@@ -251,7 +251,7 @@ internal object EnglishPauses {
     private suspend fun detect(context: Context, url: String) {
         try {
             QuietMeter.sampleUrl = url
-            val found = read(context, url) ?: error("no MP3 audio the engine can read")
+            val found = readRetrying(context, url) ?: error("no MP3 audio the engine can read")
             synchronized(ready) { ready[url] = found }
             log("${url.substringAfterLast('/')}: ${found.pauses.joinToString { "${it.startMs}-${it.endMs}" }}")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -263,6 +263,21 @@ internal object EnglishPauses {
             synchronized(ready) { pending.remove(url) }
         }
     }
+
+    /** [read], again after each of [RETRY_MS] while the network fails: nothing else asks for a verse twice. */
+    private suspend fun readRetrying(context: Context, url: String): Loudness? {
+        for (wait in RETRY_MS) {
+            try {
+                return read(context, url)
+            } catch (offline: java.io.IOException) {
+                log("${url.substringAfterLast('/')}: ${offline.message}, again in $wait ms")
+                kotlinx.coroutines.delay(wait)
+            }
+        }
+        return read(context, url)
+    }
+
+    private val RETRY_MS = longArrayOf(1_000L, 3_000L, 8_000L)
 
     /** [url]'s loudness by [QuietLevels]; null if the engine is absent or its bytes hold no MP3 audio. */
     private suspend fun read(context: Context, url: String): Loudness? {

@@ -1082,9 +1082,12 @@ fun ReaderScreen(
     // the reciter did not stop, and the rewind wash before a repeat plays in
     // them: work them out from the audio ahead of the voice (EnglishPauses).
     if (settings.readingMode == ReadingMode.ENGLISH_ONLY || InkEngine.readsPauses) {
-        LaunchedEffect(playerState.nowPlaying?.surahId, listeningAyah, settings.reciterId) {
-            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url) }
+        // Keyed on the files themselves: a new reciter is chosen before their voice is
+        // queued, and asking then asked for the old reciter's file and never again.
+        val pauseUrls = remember(playerState.nowPlaying, uiState.reciters, uiState.content?.surah) {
+            englishPauseUrls(playerState.nowPlaying, uiState)
         }
+        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url) } }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(
