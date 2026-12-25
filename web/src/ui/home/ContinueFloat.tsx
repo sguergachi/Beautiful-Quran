@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Surah } from '../../data/models'
 import { VerseBookmarkRibbon } from '../../render/VerseBookmarkRibbon'
+import { useHoldToPin } from './useHoldToPin'
 import { rowPlacement, type RowPlacement } from './continuePlace'
 
 /**
@@ -37,7 +38,10 @@ export function ContinueFloat({
   sheetRef,
   scrollerRef,
   layoutKey,
+  pinned,
+  drying,
   onOpen,
+  onToggle,
   onPrepare,
   onFloatChange,
 }: {
@@ -50,11 +54,17 @@ export function ContinueFloat({
   scrollerRef: RefObject<HTMLDivElement | null>
   /** Changes whenever the list's rows may have moved without a scroll. */
   layoutKey: unknown
+  pinned: boolean
+  /** Just pinned or unpinned: the wet ink of the hold dries off the pill. */
+  drying: boolean
   onOpen: () => void
+  /** Holding the pill pins its chapter, or unpins it. */
+  onToggle: () => void
   onPrepare: () => void
   /** The pill holds paper at the list's foot (shown, or dwelling to dock). */
   onFloatChange: (holding: boolean) => void
 }) {
+  const { holding: held, holdProps } = useHoldToPin({ pinned, onTap: onOpen, onToggle })
   const [phase, setPhase] = useState<Phase>('hidden')
   const [instant, setInstant] = useState(false)
   const [flight, setFlight] = useState<{ from: Box; to: Box; dock: boolean } | null>(null)
@@ -226,12 +236,23 @@ export function ContinueFloat({
         data-instant={instant || undefined}
         inert={!(phase === 'shown' || dwelling) || undefined}
       >
-        <ContinuePillBody
-          surah={surah}
-          ayah={ayah}
-          onClick={onOpen}
-          onPrepare={onPrepare}
-        />
+        <button
+          type="button"
+          {...holdProps}
+          className="continue"
+          data-holding={held || undefined}
+          data-drying={drying || undefined}
+          aria-label={`Continue listening: ${surah.nameTransliteration}, ayah ${ayah}`}
+          onPointerEnter={onPrepare}
+          onPointerDown={(event) => {
+            onPrepare()
+            holdProps.onPointerDown(event)
+          }}
+          onFocus={onPrepare}
+        >
+          <span className="pin-fill" aria-hidden="true" />
+          <ContinuePillFace surah={surah} ayah={ayah} />
+        </button>
       </div>
       {flight ? (
         <div
@@ -240,7 +261,9 @@ export function ContinueFloat({
           aria-hidden="true"
           style={{ left: flight.from.left, top: flight.from.top, width: flight.from.width, height: flight.from.height }}
         >
-          <ContinuePillBody surah={surah} ayah={ayah} />
+          <div className="continue">
+            <ContinuePillFace surah={surah} ayah={ayah} />
+          </div>
         </div>
       ) : null}
     </>
@@ -249,28 +272,9 @@ export function ContinueFloat({
 
 /** The pill's face: place ribbon, gold number, CONTINUE over the name and
  * place, Arabic name — the chapter row's order on the green wash. */
-export function ContinuePillBody({
-  surah,
-  ayah,
-  onClick,
-  onPrepare,
-}: {
-  surah: Surah
-  ayah: number
-  onClick?: () => void
-  onPrepare?: () => void
-}) {
-  const Tag = onClick ? 'button' : 'div'
+function ContinuePillFace({ surah, ayah }: { surah: Surah; ayah: number }) {
   return (
-    <Tag
-      {...(onClick ? { type: 'button' as const } : {})}
-      className="continue"
-      aria-label={onClick ? `Continue listening: ${surah.nameTransliteration}, ayah ${ayah}` : undefined}
-      onPointerEnter={onPrepare}
-      onPointerDown={onPrepare}
-      onFocus={onPrepare}
-      onClick={onClick}
-    >
+    <>
       <span className="continue-ribbon" aria-hidden="true">
         <VerseBookmarkRibbon
           bookmarked={false}
@@ -298,6 +302,6 @@ export function ContinuePillBody({
       <span className="continue-ar" lang="ar" dir="rtl" aria-hidden="true">
         {surah.nameArabic}
       </span>
-    </Tag>
+    </>
   )
 }

@@ -762,8 +762,8 @@ class AppStore {
   }
 
   /** Remember settled paper for this session only (link + return page).
-   * Never persisted: Android has no Continue Reading place — the sole
-   * durable place is the last verse heard ([rememberListened]). */
+   * Each chapter's own place is persisted by the reader
+   * (data/chapterPlaces.ts), Continue Listening by [rememberListened]. */
   rememberReading = (place: AyahRef) => {
     const surah = this.state.surahs.find((item) => item.id === place.surahId)
     if (!surah || !Number.isInteger(place.ayah) || place.ayah < 1 || place.ayah > surah.ayahCount) return

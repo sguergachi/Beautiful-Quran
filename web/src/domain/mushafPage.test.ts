@@ -96,6 +96,7 @@ describe('mushafFacingPages', () => {
     const opened = { surahId: 1, ayah: 5 }
     expect(pageReadingPlace([{ surahId: 1, ayah: 1 }, opened], opened)).toEqual(opened)
     expect(pageReadingPlace([{ surahId: 2, ayah: 6 }, { surahId: 2, ayah: 7 }], opened)).toEqual({ surahId: 2, ayah: 6 })
+    expect(pageReadingPlace([{ surahId: 114, ayah: 6 }, { surahId: 1, ayah: 1 }], opened)).toEqual({ surahId: 1, ayah: 1 })
     expect(pageReadingPlace([], opened)).toBeNull()
   })
 

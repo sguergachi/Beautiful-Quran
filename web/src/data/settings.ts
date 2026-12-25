@@ -69,7 +69,8 @@ export interface Settings {
   themeMode: ThemeMode
   ayahSelectorSide: AyahSelectorSide
   /** Continue Listening — last verse actually recited (not mere open/scroll).
-   * The only persisted place, as on Android: reading never moves it. */
+   * Reading never moves it; where each chapter was left is kept apart, in
+   * data/chapterPlaces.ts. */
   lastSurah: number
   lastAyah: number
   playbackSpeed: number
@@ -178,8 +179,8 @@ export function reciterChoice(
 }
 
 export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
-  // Drop the retired separate reading place: Android persists only the
-  // last-heard verse, so a stored lastRead* must not survive a load.
+  // Drop the retired single reading place: each chapter keeps its own now
+  // (data/chapterPlaces.ts), so a stored lastRead* must not survive a load.
   const clean = { ...partial } as Record<string, unknown>
   delete clean.lastReadSurah
   delete clean.lastReadAyah

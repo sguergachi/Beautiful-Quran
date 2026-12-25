@@ -1035,7 +1035,11 @@ input[type='search']::-webkit-search-decoration {
   overflow: hidden;
 }
 
-.continue-ribbon { position: relative; width: 28px; height: 40px; }
+/* Held like a chapter row (.pin-fill): the soak stays under the ink. */
+.continue > :not(.pin-fill) { position: relative; }
+button.continue { -webkit-touch-callout: none; user-select: none; }
+
+.continue-ribbon { width: 28px; height: 40px; }
 .continue-ribbon .verse-ribbon { width: 28px; }
 .continue-number { color: var(--gold-ink); font-size: 13px; }
 
@@ -1407,7 +1411,7 @@ input[type='search']::-webkit-search-decoration {
   pointer-events: none;
 }
 
-.surah-item[data-holding] .pin-fill {
+:is(.surah-item, .continue)[data-holding] > .pin-fill {
   opacity: 1;
   transition: opacity 550ms linear 150ms;
 }
@@ -1422,7 +1426,7 @@ input[type='search']::-webkit-search-decoration {
   background: var(--paper);
 }
 
-.surah-item[data-drying] .pin-fill {
+:is(.surah-item, .continue)[data-drying] > .pin-fill {
   animation: pin-dry 650ms cubic-bezier(0, 0, 0.2, 1) forwards;
 }
 
@@ -1439,11 +1443,11 @@ input[type='search']::-webkit-search-decoration {
 /* Reduced motion: no deepening, but the tint still answers the hold, at
    once when the tap's window has passed; full is still the pin. */
 @media (prefers-reduced-motion: reduce) {
-  .surah-item[data-holding] .pin-fill {
+  :is(.surah-item, .continue)[data-holding] > .pin-fill {
     transition: opacity 0s linear 150ms;
   }
 
-  .surah-item[data-drying] .pin-fill {
+  :is(.surah-item, .continue)[data-drying] > .pin-fill {
     animation: none;
   }
 }
