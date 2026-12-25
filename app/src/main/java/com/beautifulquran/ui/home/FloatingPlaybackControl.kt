@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.reader.InkLabPanel
 import com.beautifulquran.ui.reader.PlayPauseGlyph
-import com.beautifulquran.ui.reader.repeatActive
-import com.beautifulquran.ui.reader.repeatIcon
+import com.beautifulquran.ui.reader.RepeatGlyph
+import com.beautifulquran.ui.reader.SkipButton
+import com.beautifulquran.ui.reader.SpeedGlyph
+import com.beautifulquran.ui.reader.repeatShown
 import com.beautifulquran.ui.reader.speedActive
 import com.beautifulquran.ui.reader.speedLabel
 import com.beautifulquran.ui.reader.InkLabToggleButton
@@ -172,23 +172,20 @@ fun FloatingPlaybackControl(
                             .padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
                     ) {
                         QuietButton(onClick = onRepeatClick, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = state.repeatIcon,
-                                contentDescription = "Repeat",
-                                tint = if (state.repeatActive) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    QuranTheme.ink.furniture
-                                },
+                            RepeatGlyph(
+                                shown = state.repeatShown,
+                                rest = QuranTheme.ink.furniture,
+                                lit = MaterialTheme.colorScheme.primary,
+                                size = 24.dp,
                             )
                         }
-                        QuietButton(onClick = onFastBackward, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                Icons.Rounded.FastRewind,
-                                contentDescription = "Fast backward",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        SkipButton(
+                            forward = false,
+                            label = "Fast backward",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = onFastBackward,
+                            modifier = Modifier.size(48.dp),
+                        )
                         QuietButton(onClick = onPlayPause, modifier = Modifier.size(56.dp)) {
                             PlayPauseGlyph(
                                 playing = state.isPlaying,
@@ -196,25 +193,24 @@ fun FloatingPlaybackControl(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        QuietButton(onClick = onFastForward, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                Icons.Rounded.FastForward,
-                                contentDescription = "Fast forward",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        SkipButton(
+                            forward = true,
+                            label = "Fast forward",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = onFastForward,
+                            modifier = Modifier.size(48.dp),
+                        )
                         QuietButton(
                             onClick = onSpeed,
                             modifier = Modifier.size(48.dp),
                         ) {
-                            Text(
-                                text = state.speedLabel,
+                            SpeedGlyph(
+                                speed = state.speed,
+                                label = state.speedLabel,
+                                active = state.speedActive,
+                                rest = QuranTheme.ink.furniture,
+                                lit = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (state.speedActive) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    QuranTheme.ink.furniture
-                                },
                             )
                         }
                     }

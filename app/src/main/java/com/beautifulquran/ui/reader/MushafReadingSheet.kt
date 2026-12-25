@@ -3,13 +3,11 @@ package com.beautifulquran.ui.reader
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.HafsFontFamily
-import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.typeScale
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,10 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -224,6 +219,9 @@ internal fun MushafReadingSheet(
     reciterPicks: ReciterQuickPicks? = null,
     onSelectReciter: (Reciter) -> Unit = {},
     onViewAllReciters: () -> Unit = {},
+    /** The reader's More panel, which this layout raises from its transport. */
+    morePanel: ReaderHeaderState,
+    morePanelContent: @Composable (room: ClosedRange<Dp>, modifier: Modifier) -> Unit,
     content: @Composable () -> Unit,
 ) {
     // Rank by role, not by taste. Back / play / forward are what a listener
@@ -319,24 +317,15 @@ internal fun MushafReadingSheet(
                         tint = quiet,
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
-                    Box(
-                        contentAlignment = Alignment.Center,
+                    MoreCloseButton(
+                        state = morePanel,
+                        enabled = secondaryEnabled,
+                        rest = quiet,
+                        size = 20.dp,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .size(MushafEdgeControl)
-                            .quietClickable(
-                                enabled = secondaryEnabled,
-                                role = Role.Button,
-                                onClick = onOpenSettings,
-                            ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Settings",
-                            tint = quiet,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                            .size(MushafEdgeControl),
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -347,28 +336,26 @@ internal fun MushafReadingSheet(
                 ) {
                     val repeatActive = playerState.repeatActive
                     val speedActive = playerState.speedActive
-                    GutterIcon(
+                    QuietButton(
                         onClick = onRepeatClick,
                         enabled = enabled && (!reciting || repeatActive),
-                        image = playerState.repeatIcon,
-                        label = "Repeat",
-                        buttonSize = controlSize,
-                        iconSize = 22.dp,
-                        tint = if (repeatActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            quiet
-                        },
-                        modifier = Modifier.graphicsLayer { alpha = if (repeatActive) 1f else secondaryFade },
-                    )
-                    GutterIcon(
+                        modifier = Modifier
+                            .graphicsLayer { alpha = if (repeatActive) 1f else secondaryFade }
+                            .size(controlSize),
+                    ) {
+                        RepeatGlyph(
+                            shown = playerState.repeatShown,
+                            rest = quiet,
+                            lit = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    SkipButton(
+                        forward = false,
+                        label = "Previous",
+                        tint = primary,
                         onClick = onFastBackward,
                         enabled = enabled && isThisSurahLoaded,
-                        image = Icons.Rounded.FastRewind,
-                        label = "Previous",
-                        buttonSize = controlSize,
-                        iconSize = 24.dp,
-                        tint = primary,
+                        modifier = Modifier.size(controlSize),
                     )
                     QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
                         PlayPauseGlyph(
@@ -377,14 +364,13 @@ internal fun MushafReadingSheet(
                             tint = primary,
                         )
                     }
-                    GutterIcon(
+                    SkipButton(
+                        forward = true,
+                        label = "Next",
+                        tint = primary,
                         onClick = onFastForward,
                         enabled = enabled && isThisSurahLoaded,
-                        image = Icons.Rounded.FastForward,
-                        label = "Next",
-                        buttonSize = controlSize,
-                        iconSize = 24.dp,
-                        tint = primary,
+                        modifier = Modifier.size(controlSize),
                     )
                     Box(
                         modifier = Modifier
@@ -401,23 +387,18 @@ internal fun MushafReadingSheet(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = playerState.speedLabel,
+                        // "0.75×" is wider than a narrow slot, and at a large
+                        // font scale wider than any: SpeedGlyph sets it down
+                        // until it fits, on one line.
+                        SpeedGlyph(
+                            speed = playerState.speed,
+                            label = playerState.speedLabel,
+                            active = speedActive,
+                            rest = quiet,
+                            lit = MaterialTheme.colorScheme.onBackground,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = typeScale(15.sp),
-                            ),
-                            color = if (speedActive) MaterialTheme.colorScheme.onBackground else quiet,
-                            textAlign = TextAlign.Center,
-                            // "0.75×" is wider than a narrow slot at 13sp, and at a
-                            // large font scale wider than any. One line, set down
-                            // until it fits, never wrapped under itself.
-                            maxLines = 1,
-                            softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = typeScale(9.sp),
-                                maxFontSize = typeScale(15.sp),
-                                stepSize = 0.5.sp,
                             ),
                         )
                     }
@@ -483,27 +464,27 @@ internal fun MushafReadingSheet(
                 }
             }
         }
-        if (reciterPicker != null) {
-            val density = LocalDensity.current
-            val transportHeight = with(density) { transportHeightPx.toDp() }
-            // Over the dial and the leaf's foot, clipped at the transport's
-            // top edge: the panel rises out from behind the transport and
-            // retracts back behind it, and the leaf is never re-set for it.
-            Box(
-                contentAlignment = Alignment.BottomCenter,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = transportHeight)
-                    .clipToBounds(),
-            ) {
+        val transportHeight = with(LocalDensity.current) { transportHeightPx.toDp() }
+        val panelHeight = reciterPickerMaxHeight(
+            screenHeightDp = LocalConfiguration.current.screenHeightDp,
+            barBody = transportHeight,
+        )
+        // Over the dial and the leaf's foot, clipped at the transport's top
+        // edge: a panel rises out from behind the transport and retracts back
+        // behind it, and the leaf is never re-set for it.
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = transportHeight)
+                .clipToBounds(),
+        ) {
+            if (reciterPicker != null) {
                 ReciterPickerRise(
                     state = reciterPicker,
                     shown = pickerShown,
                     picks = reciterPicks,
-                    maxHeight = reciterPickerMaxHeight(
-                        screenHeightDp = LocalConfiguration.current.screenHeightDp,
-                        barBody = transportHeight,
-                    ),
+                    maxHeight = panelHeight,
                     onSelectReciter = onSelectReciter,
                     onViewAllReciters = onViewAllReciters,
                     modifier = Modifier.onGloballyPositioned {
@@ -511,6 +492,8 @@ internal fun MushafReadingSheet(
                     },
                 )
             }
+            val tall = (LocalConfiguration.current.screenHeightDp * PANEL_TALL).dp - transportHeight
+            morePanelContent(panelHeight..maxOf(panelHeight, tall), Modifier)
         }
     }
 }

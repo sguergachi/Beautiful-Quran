@@ -79,6 +79,7 @@ import androidx.compose.ui.util.lerp
 import android.view.HapticFeedbackConstants
 import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.LocalQuranAccents
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.typeScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -2155,7 +2156,7 @@ internal fun MushafPageDial(
                         hudPopDir.floatValue = 0f
                         hudRipe.floatValue = 0f
                         scope.launch { pulse.snapTo(0f) }
-                        scope.launch { expand.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 340f)) }
+                        scope.launch { expand.animateTo(1f, PaperPhysics.sheetFraction) }
                         // The meter runs on the frame clock, not on pointer
                         // events.
                         //
@@ -2276,7 +2277,7 @@ internal fun MushafPageDial(
                                         leanPop = scope.launch {
                                             hudPull.animateTo(0f, MushafDialHudPop)
                                         }
-                                        scope.launch { zoom.animateTo(0f, MushafDialZoomOut) }
+                                        scope.launch { zoom.animateTo(0f, MushafDialZoom) }
                                         // Reset trough haptics so next open does
                                         // not tick the entry page.
                                         lastTroughHapticPage = -1
@@ -2306,7 +2307,7 @@ internal fun MushafPageDial(
                                     scope.launch {
                                         expand.animateTo(
                                             0f,
-                                            spring(dampingRatio = 1f, stiffness = 150f),
+                                            PaperPhysics.sheetFraction,
                                         )
                                     }
                                     // The pointer loop still consumes the hand
@@ -2429,7 +2430,7 @@ internal fun MushafPageDial(
                                     scope.launch { hudPull.snapTo(0f) }
                                     hudPopDir.floatValue = 0f
                                     hudRipe.floatValue = 0f
-                                    scope.launch { zoom.animateTo(1f, MushafDialZoomIn) }
+                                    scope.launch { zoom.animateTo(1f, MushafDialZoom) }
                                 }
                             }
                         }
@@ -2538,11 +2539,11 @@ internal fun MushafPageDial(
                         scope.launch { pulse.snapTo(0f) }
                         // The target has been warming while the hand read its
                         // label. A fast release gets one last urgent request;
-                        // it never waits for the whole retract spring before
+                        // it never waits for the whole retract before
                         // handing the already-resident leaf to the pager.
                         if (moved && !cancelled) warmTarget(landed, immediate = true)
                         scope.launch {
-                            expand.animateTo(0f, spring(dampingRatio = 1f, stiffness = 150f))
+                            expand.animateTo(0f, PaperPhysics.sheetFraction)
                         }
                         if (moved && !cancelled) {
                             // No haptic here: the chapter tick already spoke
@@ -2582,14 +2583,14 @@ internal fun MushafPageDial(
                         // is still half open, with the last chapter's leaves
                         // standing across the rule. Nothing would shut it
                         // again until that stroke opened the trough itself.
-                        scope.launch { zoom.animateTo(0f, MushafDialZoomOut) }
+                        scope.launch { zoom.animateTo(0f, MushafDialZoom) }
                         glide = scope.launch {
                             try {
                                 resting.snapTo(landed.toFloat())
                                 animate(
                                     initialValue = handX.floatValue,
                                     targetValue = seat,
-                                    animationSpec = MushafDialZoomOut,
+                                    animationSpec = MushafDialZoom,
                                 ) { value, _ -> handX.floatValue = value }
                             } finally {
                                 handed = false
@@ -2668,11 +2669,8 @@ internal fun MushafPageDial(
     }
 }
 
-/** The trough swelling open under a held hand. */
-private val MushafDialZoomIn = spring<Float>(dampingRatio = 0.9f, stiffness = 340f)
-
-/** The trough shutting, and the thumb's ride home on the same spec. */
-private val MushafDialZoomOut = spring<Float>(dampingRatio = 1f, stiffness = 220f)
+/** The trough opening under a held hand and shutting, and the thumb's ride home. */
+private val MushafDialZoom = PaperPhysics.sheetFraction
 
 /**
  * How fast the HUD's lean follows the hand, in seconds — the meter's own
@@ -2683,11 +2681,10 @@ private val MushafDialZoomOut = spring<Float>(dampingRatio = 1f, stiffness = 220
 internal const val MUSHAF_DIAL_HUD_CHASE_TAU_S = 0.05f
 
 /**
- * The leaned HUD springing back to its seat when the tier gives way: one
- * visible overshoot, which is what makes the swap read as a pop and not a
- * slide home.
+ * The leaned HUD going back to its seat when the tier gives way: quick
+ * enough to read as a let-go, with no overshoot (docs/DESIGN.md, "Motion").
  */
-private val MushafDialHudPop = spring<Float>(dampingRatio = 0.5f, stiffness = 380f)
+private val MushafDialHudPop = PaperPhysics.mark<Float>()
 
 /** How far the two HUD readings slide apart along the pull as the pop swaps them. */
 private val MushafDialHudSwap = 10.dp

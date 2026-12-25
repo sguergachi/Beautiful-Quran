@@ -90,6 +90,8 @@ import com.beautifulquran.ui.bookmarks.BookmarksScreen
 import com.beautifulquran.ui.bookmarks.BookmarksViewModel
 import com.beautifulquran.ui.entrance.EntranceCover
 import com.beautifulquran.ui.entrance.readCoverWindowChrome
+import com.beautifulquran.ui.theme.ThemeDissolvePicture
+import com.beautifulquran.ui.theme.rememberThemeDissolve
 import com.beautifulquran.ui.theme.ornament.generateCoverOrnament
 import kotlin.random.Random
 import com.beautifulquran.ui.home.FloatingPlaybackCoverVisibleMaxPage
@@ -329,9 +331,14 @@ class MainActivity : ComponentActivity() {
             }
             val assistantAction by pendingAssistantAction.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val usesNightfall = settings.themeMode == ThemeMode.DARK ||
-                (settings.themeMode == ThemeMode.SYSTEM && systemDark)
-            val lightSystemBarIcons = !(usesNightfall || settings.themeMode == ThemeMode.ROYAL_GREEN)
+            // Everything below wears the dissolve's theme, never the setting's:
+            // read early, a part would change before the rest of the screen.
+            val themeDissolve = rememberThemeDissolve(settings.themeMode, systemDark, window)
+            val shownTheme = themeDissolve.shown
+            val barsTheme = themeDissolve.bars
+            val usesNightfall = barsTheme.mode == ThemeMode.DARK ||
+                (barsTheme.mode == ThemeMode.SYSTEM && barsTheme.systemDark)
+            val lightSystemBarIcons = !(usesNightfall || barsTheme.mode == ThemeMode.ROYAL_GREEN)
             val view = LocalView.current
             // The entrance ceremony plays once per cold start; saveable so a
             // rotation or process-restore never replays it mid-session. Deep
@@ -360,7 +367,8 @@ class MainActivity : ComponentActivity() {
                 LocalMushafBannerStyle provides settings.mushafBannerStyle,
             ) {
                 BeautifulQuranTheme(
-                    themeMode = settings.themeMode,
+                    themeMode = shownTheme.mode,
+                    systemDark = shownTheme.systemDark,
                     typeface = settings.activeBookTypeface,
                     scrollArabicFace = settings.activeScrollArabicFace,
                     wideGamut = wideGamut,
@@ -379,7 +387,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                         if (stackMounted) {
                             PaperStackApp(
-                                themeMode = settings.themeMode,
+                                themeMode = shownTheme.mode,
                                 developerModeEnabled = settings.developerModeEnabled,
                                 entranceVisible = !entranceDone,
                                 pendingAssistantAction = assistantAction,
@@ -432,6 +440,7 @@ class MainActivity : ComponentActivity() {
                         if (settings.developerModeEnabled && settings.fpsOverlayEnabled) {
                             FpsOverlay(Modifier.align(Alignment.TopEnd).zIndex(2f))
                         }
+                        ThemeDissolvePicture(themeDissolve, Modifier.zIndex(3f))
                     }
                 }
             }
@@ -1442,6 +1451,10 @@ private fun PaperStackApp(
                         viewModel = readerViewModel,
                         onBack = { animateTo(COVER_LAYER) },
                         onOpenSettings = { animateTo(SETTINGS_LAYER) },
+                        onOpenCustomize = {
+                            settingsDetail = SettingsDetail.CUSTOMIZE
+                            animateTo(settingsLayer + 1)
+                        },
                         chapterHandOffNext = chapterHandOffNext,
                         onChapterHandOffClaimed = { chapterHandOffNext = 0 },
                         // Also after a claim: a transition that fails part-way

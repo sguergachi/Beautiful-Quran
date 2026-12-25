@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,6 +162,12 @@ import com.beautifulquran.ui.theme.PaperSearchField
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.verticalFadingEdges
 import com.beautifulquran.ui.theme.QuranTheme
+
+/** The pin count before the chapters first arrive. */
+internal const val PINS_NOT_LOADED = -1
+
+/** A pin was made, rather than the saved ones loading in. */
+internal fun pinsGrew(seen: Int, now: Int): Boolean = seen != PINS_NOT_LOADED && now > seen
 
 /** The chapter list's first content item — focusing search returns here. */
 private const val SEARCH_ITEM_INDEX = 0
@@ -692,13 +699,20 @@ fun HomeScreen(
     val pinnedIds = remember(uiState.pinned) { uiState.pinned.mapTo(HashSet()) { it.id } }
     // Pinning a chapter from the top of the sheet would grow the group above
     // the viewport, out of sight (the list holds its place by key). Bring the
-    // group down into view instead; a reader deep in the list keeps their place.
-    var revealPinned by remember { mutableStateOf(false) }
-    LaunchedEffect(uiState.pinned.size) {
-        if (revealPinned) {
-            revealPinned = false
-            listState.animateScrollToItem(0)
-        }
+    // group down into view instead, whether the pin was made here or in the
+    // reader; a reader deep in the list keeps their place. The place is read as
+    // the pins change, before the list is measured with the grown group.
+    val pinnedCount = uiState.pinned.size
+    val chaptersLoaded = uiState.allSurahs.isNotEmpty()
+    val listWasAtTop = remember(pinnedCount) {
+        Snapshot.withoutReadObservation { !listState.canScrollBackward }
+    }
+    val seenPins = remember { intArrayOf(if (chaptersLoaded) pinnedCount else PINS_NOT_LOADED) }
+    LaunchedEffect(pinnedCount, chaptersLoaded) {
+        if (!chaptersLoaded) return@LaunchedEffect
+        val grew = pinsGrew(seenPins[0], pinnedCount)
+        seenPins[0] = pinnedCount
+        if (grew && listWasAtTop) listState.animateScrollToItem(0)
     }
     // The chapter just pinned or unpinned travels to its new seat above the
     // others, still wet, and dries off over the glide. Held here, not in the
@@ -710,7 +724,6 @@ fun HomeScreen(
     fun toggleChapterPinned(id: Int) {
         // The lesson completes on a real pin, not on the hold.
         if (pinTipOpen && id !in pinnedIds) closePinTip()
-        revealPinned = id !in pinnedIds && !listState.canScrollBackward
         movedChapter = id
         reflowScope.launch {
             movedWet.snapTo(1f)

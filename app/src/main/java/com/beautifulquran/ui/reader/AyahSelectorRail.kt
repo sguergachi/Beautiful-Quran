@@ -6,10 +6,8 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -65,6 +63,7 @@ import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.setManagedColor
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuranTypeProfile
 import com.beautifulquran.ui.theme.SerifFontFamily
 import com.beautifulquran.ui.theme.typeScale
@@ -223,10 +222,7 @@ private suspend fun settleDialWheel(
     val target = anim.value.roundToInt().coerceIn(1, ayahCount)
     anim.animateTo(
         targetValue = target.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = PaperPhysics.sheet(),
         initialVelocity = if (flung) 0f else velocity,
     ) {
         setPosition(value)
@@ -329,7 +325,7 @@ internal fun AyahSelectorRail(
         // Collapse stays anchored on the committed ayah — dialPosition is not
         // touched, so the wheel fades out where the reader left it instead of
         // snapping back to the pre-jump scroll position.
-        expansion.animateTo(0f, spring(dampingRatio = 1f, stiffness = 200f))
+        expansion.animateTo(0f, PaperPhysics.sheetFraction)
         commitProgress.snapTo(0f)
         releaseJob = null
     }
@@ -874,7 +870,7 @@ internal fun AyahSelectorRail(
                                 scope.launch {
                                     expansion.animateTo(
                                         1f,
-                                        spring(dampingRatio = 0.85f, stiffness = 340f),
+                                        PaperPhysics.sheetFraction,
                                     )
                                 }
                                 if (activation == CollapsedRailActivation.TAP) {

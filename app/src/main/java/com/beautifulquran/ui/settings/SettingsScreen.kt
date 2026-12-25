@@ -613,7 +613,7 @@ internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
 @Composable
 internal fun NavigateRow(
     label: String,
-    note: String,
+    note: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -630,11 +630,13 @@ internal fun NavigateRow(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = note,
-                style = MaterialTheme.typography.labelSmall,
-                color = QuranTheme.ink.muted,
-            )
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = QuranTheme.ink.muted,
+                )
+            }
         }
         DisclosureChevron(expanded = false)
     }

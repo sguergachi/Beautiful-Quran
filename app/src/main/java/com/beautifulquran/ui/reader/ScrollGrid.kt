@@ -65,7 +65,7 @@ object ScrollGrid {
      * already nudged 4 dp outward). The Scroll reader shifts each group by the
      * difference so its ink stands on the text rules.
      */
-    val TOP_BAR_START_INK: Dp = 20.6.dp
+    val TOP_BAR_START_INK: Dp = 19.9.dp
     val TOP_BAR_END_INK: Dp = 22.1.dp
 
     // ── Verse ─────────────────────────────────────────────────────────────

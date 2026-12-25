@@ -109,6 +109,7 @@ import com.beautifulquran.ui.reader.symbolicAyahBarCount
 import com.beautifulquran.ui.reader.verseAnnotationStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.beautifulquran.ui.theme.LocalThemeMode
 import com.beautifulquran.ui.theme.leafLeadingEm
 import com.beautifulquran.ui.theme.mixedCaseTrackingEm
 import com.beautifulquran.ui.theme.BrushCheckParams
@@ -167,7 +168,7 @@ private fun CustomizeReveal(
     }
 }
 
-private val VIEW_MODES = listOf(
+internal val VIEW_MODES = listOf(
     ReadingMode.ARABIC_ONLY,
     ReadingMode.ENGLISH_ONLY,
     ReadingMode.ARABIC_ENGLISH,
@@ -259,7 +260,7 @@ internal fun CustomizeScreen(
         ThemeMode.entries.forEach { mode ->
             SelectRow(
                 label = mode.label,
-                selected = settings.themeMode == mode,
+                selected = LocalThemeMode.current == mode,
                 onClick = { onUpdate { it.copy(themeMode = mode) } },
                 trailing = { ThemeColorPreview(mode = mode) },
             )

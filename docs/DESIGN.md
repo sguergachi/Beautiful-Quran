@@ -898,6 +898,22 @@ button, previous/next are 24 dp, repeat is 22 dp, and speed is 15 sp. The
 line above. Other playback buttons use 48 dp slots, narrowed to 40 dp below
 340 dp screen width so they clear Chapters and Settings at the edges.
 
+**The transport's marks** (`TransportMorphs.kt`) turn into each other on every
+bar (Scroll, Mushaf, Chapters) by moving their points, never by a swap, and a
+loop always lands on the picture it left from. They move on `PaperPhysics.turn`
+and `lap`: watched, but still no bounce.
+
+- **Play / Pause.** Pause's two bars close up into Play: the left becomes its
+  back, the right draws in to its point. Nothing rotates. While sound is on its way the mark keeps its shape and a fine ring
+  turns round it, only after 180 ms, so short waits show nothing.
+- **Back / Forward.** Each tap runs the arrowheads one place along, like a
+  belt: one leaves at the front, one grows in behind. Quick taps add up.
+- **Repeat.** Its two arrows run once round their loop when the mode changes:
+  onward for on, one or many; back the way they came for off. The "1" is
+  written in and out along its own stroke, and the ink takes its colour on the way.
+- **Speed.** Figures both speeds share slide to their new places; the rest roll
+  through, up when it gets faster and down when it slows.
+
 The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
@@ -905,7 +921,7 @@ as nuqta rows and a "Show all N reciters" link (which turns to the Reciters
 leaf). This is the only place favourites are listed; Settings itself has a
 single Reciters row. While open, the name reads **Close** and the arrow turns to
 point down. Name and Close cross through a feathered window, drawn
-entirely in the draw phase on one 340 ms clock shared with the arrow's turn:
+entirely in the draw phase on the panel's own motion, shared with the arrow's turn:
 the button keeps the wider label's width, so nothing re-measures or re-centres
 per frame (layout-animated width stuttered). The window eases between the two
 labels' widths, its edges feather up to 14 dp mid-swap so a long name reveals
@@ -918,8 +934,8 @@ folds it too: a drag still scrolls the verses or the ayah rail, while a tap
 or a hold only closes it (its down is consumed, so a word under the finger is
 neither played nor long-pressed). The panel itself is paper to the touch as
 well: a tap on its heading, dissolve or margins never reaches the page beneath. The panel is solid paper throughout and never fades: it rises out from
-behind the bar's body in a 340 ms ease and every close (Close, Back, a choice,
-an outside touch, a pull) slides it back down behind the bar in 280 ms. A
+behind the bar's body on `PaperPhysics` and every close (Close, Back, a choice,
+an outside touch, a pull) slides it back down behind the bar a little quicker. A
 24 dp dissolve at its top edge lets the page fade into it rather than being cut. The reading column keeps clearing only the bar's body, so the verses
 never reflow under the opening picker; longer favourite lists scroll inside it.
 The list's top and bottom edges fade into the paper (18 dp, in the paper's
@@ -932,8 +948,7 @@ moving layer above the list would shift the coordinates it reads the finger
 in, so it would follow at barely a third and under-measure the flick. Released past 72 dp, or flicked down, it
 closes on release (the button is back to the name and up arrow at once) and the
 close slide carries it from where the finger left it fully behind the bar, with
-one haptic tick at the line. Anything less springs back with a small
-overshoot.
+one haptic tick at the line. Anything less eases back.
 Mushaf's reciter name, below the transport so Play stays close to the leaf's
 hairline, raises the same picker: it rises from the transport's top edge over
 the dial and the leaf's foot (an overlay clipped at that edge, so it retracts
@@ -1640,6 +1655,15 @@ one quiet rule per line.
 
 ## Motion
 
+- **Light, fast, fluid.** Things leave at once, cover most of the way in a
+  blink, then land on a long, very soft tail: Windows 8's curve,
+  `cubic-bezier(0.1, 0.9, 0.2, 1)`. It should read as clean, precise and
+  elegant, a page moved by a breath of air. **No bounce**: nothing springs,
+  overshoots or wobbles into place. Android makes the curve with overdamped
+  springs (`PaperPhysics`), so a movement touched mid-way turns round at the
+  speed it has instead of jolting. The verse wheel, the Mushaf
+  dial, the chapter pull and the reader's panels all use it, and new motion does
+  too. Only the bookmark ribbon keeps gravity (below).
 - Everything ≤ 400 ms except the deliberate slow moves: chrome recede
   (520 ms), chapter-opening travel (480 ms), verse ink recess (520 ms; 850 ms for the verse just recited), ayah dim (600 ms), and the
   hand-initiated ayah-jump scroll
@@ -1647,8 +1671,9 @@ one quiet rule per line.
   decelerating rush across a distance-scaled stretch of verses, truncated
   so it never waits on a surah-length trajectory).
 - Motion is always a fade, a slide, or both; nothing bounces, scales, or
-  spins. The bookmark ribbon (below) is the nearest thing to an exception — it
-  unfurls with a gravity drop, a soft overshoot, and a settling flutter — the
+  spins, except the small marks that turn into each other (the header's and the
+  transport's). The bookmark ribbon (below) is the nearest thing to an exception — it
+  falls by its own weight, gives a little, and hangs still — the
   only physical *object* on the sheet rather than ink in it, and the only
   motion allowed a touch of whimsy.
 - On the Customize sheet, a control that joins or leaves the page is not
@@ -1863,11 +1888,17 @@ to the top or bottom.
   unmarks) *that* verse — the tip on the verse you are reading burns a little
   brighter so the affordance finds your eye. On an exposed saved ribbon,
   press and hold opens that verse's note; unsaved tips do not offer notes.
-- **The unfurl.** On mark, the tip *spills down the block* with a gravity drop
-  (slow peel, then accelerates), a traveling cloth wave, a soft overshoot past
-  the block bottom, then a spring settle and a single underdamped flutter.
-  Taller verses take proportionally longer so the speed reads the same.
-  Unmarking gathers the strip back into the tip.
+- **The unfurl.** On mark, the tip *spills down the block* as hanging cloth
+  (`RibbonCloth`). **Length is weight:** a slow peel, then the more cloth is out
+  the harder it pulls the rest down, so a long ribbon falls faster than a short
+  one. It falls straight, with no wiggle or sway; only a long drop leans, once
+  and by a dp or two, and eases back as it lands. The fold takes the
+  weight at the end: the tail gives a few dp (never more than 8, well clear of
+  the next verse) and settles. Unmarking lifts
+  the strip back into the tip; long cloth is slower to start. Nothing jumps: a
+  tap mid-fall turns the cloth round at the speed it has, and ruby fills the
+  outlined tip over the first of the cloth instead of switching on. The green
+  place ribbon is the same cloth.
 
 Implementation: `ui/reader/VerseBookmarkRibbon.kt`, drawn per verse inside
 `AyahBlock` (`ReaderComponents.kt`). Bookmarks persist in their own
@@ -2037,6 +2068,9 @@ Pinning from the top of the sheet scrolls the band into view; a reader deep
 in the list keeps their place. Stored as `Settings.pinnedSurahIds`. The web
 mirrors it (`docs/WEB.md` §6.3) in the same Continue green, `--green-wash`.
 
+The reader pins from its **More** panel (below), and a pin made there brings the
+band into view by the same rule.
+
 Press-and-hold is taught by a contextual guide (`PinChapterTip`, behind the
 developer guide gate like every lesson). It is offered only after manually
 scrolling down to chapter 80 or later, opening it, reading across chapters
@@ -2052,6 +2086,65 @@ never hold the stack or Back from behind the reader. See
 Implementation: `pinnedBand`, `chapterRows`, `holdToPin` / `holdOutcome` / `holdFillProgress` /
 `holdPace` and the list in
 `ui/home/HomeScreen.kt`.
+
+### Reader header panels (Android)
+
+In Scroll the reader's top bar ends in search and **More**. More lowers a sheet
+of the reading paper from behind the header: the reciter list turned over, and
+the same component (`PaperPanel`), so the motion, the dissolve into the page,
+the rubber-band pull (upward here) and the fold on Back or a touch on the page
+are shared. No dialog, no drop-down. Header and panel together take the top half
+of the window, and never less than 120 dp of panel in a short split-screen
+window. While the panel is down its button is **Close**.
+
+First what can be done here (**Pin / Unpin chapter**, the same pins as
+Chapters), then a hairline, then **Customize** and **Playback** with their
+current values, and last **All settings**, which opens the Settings leaf. The reciter is not
+repeated: its name is already a button on this screen. Customize and Playback
+open inside the panel: the ink crosses sideways, deeper or back, while the paper
+eases to the new page's own height, up to four fifths of the window. Customize
+alone stops at half and scrolls inside it, because the page left showing is the
+preview of what is being changed. Text size, theme and view stand in that half
+without scrolling, so the size slider carries no heading. The page's
+heading leads back to the list, and so does the system's Back; from the list
+Back closes.
+
+**Customize** holds what is changed most while reading: text size, theme (four
+paper slips on one line, the chosen one in a gold line and soft halo standing
+off its edge), view, layout, the gloss and translation toggles, then **All
+options** to the Customize leaf. Choosing the other layout folds the panel
+first, then changes the page, because the bar it came from is about to go.
+
+Mushaf has no header. The mark at the end of its transport is **More**, and the
+same panel rises from the transport as its reciter list does. Only one of the
+two panels is up at a time. The buttons recede during recitation.
+
+**The marks** (`HeaderGlyphs.kt`) are drawn, not stock icons, on one grid with
+one pen. They turn into each other by moving their points, never by a
+cross-fade: the dots draw out into the cross, the back arrow opens into it, and
+when search opens the magnifier folds into the up arrow and the dots into the
+down arrow.
+
+**Motion.** Everything here moves on `PaperPhysics` (see *Motion*): fast away, a
+long soft landing, no bounce. A flicked panel keeps the finger's speed as it
+folds.
+
+The bar's chapter name is as wide as its ink: it sits on the screen's centre
+line, and a long name moves off it only as far as it must to clear the buttons.
+Implementation: `ui/reader/ReaderHeaderPanel.kt`, `ui/reader/PaperPanel.kt`,
+`ui/reader/HeaderGlyphs.kt`, `ui/theme/PaperPhysics.kt`.
+
+### Changing the theme (Android)
+
+The whole screen dissolves from one paper to the next in 420 ms, as one
+picture. Parts of a sheet re-ink at different speeds, so swapping colours in
+view showed them changing piece by piece. `ThemeDissolve` copies the window,
+changes everything beneath the copy, holds it three frames while the new sheet
+settles, then fades it. A second choice mid-way copies the half-finished
+dissolve and carries on from it. The status bar's icons, which the system
+draws, turn over midway. Anything that paints by theme reads the theme
+on screen (`LocalThemeMode`, or the root's `ThemeDissolve.shown`), not
+`Settings.themeMode`, which is ahead of it.
 
 ### Chapters bookmark treatment
 
