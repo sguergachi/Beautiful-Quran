@@ -22,6 +22,17 @@ class StackPullTest {
     }
 
     @Test
+    fun `flinging a sheet back against its pull cancels the turn`() {
+        for (side in listOf(-1, 1)) {
+            assertEquals(0, StackPull.Reader.turnDirection(side * 0.45f, side * -2f))
+            assertEquals(0, StackPull.Light.turnDirection(side * 0.1f, side * -0.5f))
+            assertEquals(0, StackPull.Light.turnDirection(side * 0.3f, side * -0.5f))
+        }
+        // A flick too short to beat the pull resistance still turns a light sheet.
+        assertEquals(1, StackPull.Light.turnDirection(0f, 0.5f))
+    }
+
+    @Test
     fun `a deliberate pull or swipe leaves the reader either way`() {
         for (side in listOf(-1, 1)) {
             assertEquals(side, StackPull.Reader.turnDirection(side * 0.3f, 0f))

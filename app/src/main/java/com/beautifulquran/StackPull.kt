@@ -33,13 +33,18 @@ internal class StackPull(
         return pull * (initialGive + (1f - initialGive) * released)
     }
 
-    /** -1 or 1 to turn one layer that way, 0 to spring back. */
-    fun turnDirection(pull: Float, velocity: Float): Int = when {
-        abs(pull) > turnPull -> pull.sign.toInt()
-        abs(velocity) > flingVelocity &&
-            abs(pull) >= flingPull &&
-            (flingPull == 0f || pull.sign == velocity.sign) -> velocity.sign.toInt()
-        else -> 0
+    /**
+     * -1 or 1 to turn one layer that way, 0 to spring back. Flinging the sheet
+     * back against its own pull cancels the turn, however far it was pulled.
+     */
+    fun turnDirection(pull: Float, velocity: Float): Int {
+        val flung = abs(velocity) > flingVelocity
+        return when {
+            flung && pull * velocity < 0f -> 0
+            abs(pull) > turnPull -> pull.sign.toInt()
+            flung && abs(pull) >= flingPull -> velocity.sign.toInt()
+            else -> 0
+        }
     }
 
     companion object {

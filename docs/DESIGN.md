@@ -790,7 +790,8 @@ gesture by these rules:
   The sheet is elastic: it follows only a quarter of the finger's travel at
   first, gives way, and is back under the finger by 40% of the width. It turns
   past a 28% pull, or on a fling of 1.2 widths/s that has pulled at least 12%;
-  anything less springs back. Turning *into* the reader stays light.
+  anything less springs back, and so does flinging any sheet back against its
+  own pull. Android only: the web reader keeps the light feel. Turning *into* the reader stays light.
   `StackPull.kt` holds both feels and is where swipe eagerness is tuned.
 
 Vertical chapter boundaries in the reader are soft stops too. A scroll or

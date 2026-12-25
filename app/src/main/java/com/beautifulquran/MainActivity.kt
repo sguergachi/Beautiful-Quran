@@ -2122,7 +2122,6 @@ private fun Modifier.paperStackDrag(
         var horizontalDrag = false
         var axisDecided = false
         var startLayer = position().roundToInt()
-        var startPosition = position()
         var totalDx = 0f
         var totalDy = 0f
         var dragInterrupted = false
@@ -2155,8 +2154,7 @@ private fun Modifier.paperStackDrag(
                         axisDecided = true
                         if (abs(totalDx) > abs(totalDy) * 1.1f) {
                             horizontalDrag = true
-                            startPosition = position()
-                            startLayer = startPosition.roundToInt()
+                            startLayer = position().roundToInt()
                             onDragStart()
                         }
                     }
@@ -2166,8 +2164,7 @@ private fun Modifier.paperStackDrag(
                     val mostlyHorizontal = abs(totalDx) > abs(totalDy) * 1.35f
                     if (abs(totalDx) > pullResistance && mostlyHorizontal) {
                         horizontalDrag = true
-                        startPosition = position()
-                        startLayer = startPosition.roundToInt()
+                        startLayer = position().roundToInt()
                         onDragStart()
                     }
                 }
@@ -2189,19 +2186,13 @@ private fun Modifier.paperStackDrag(
             }
             val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
             val sheetPull = pull(startLayer)
-            val draggedPosition = startPosition + sheetPull.sheetTravel(pulledPages)
             val velocityPages = -velocityTracker.calculateVelocity().x / width
             val turnDirection = sheetPull.turnDirection(pulledPages, velocityPages)
             // Clamp the fling to one layer per gesture so a hard swipe settles on the
             // adjacent page rather than overshooting past it.
             val lower = (startLayer - 1).coerceAtLeast(minLayer())
             val upper = (startLayer + 1).coerceAtMost(maxLayer())
-            val target = if (turnDirection == 0) {
-                draggedPosition.roundToInt()
-            } else {
-                startLayer + turnDirection
-            }.coerceIn(lower, upper)
-            onSettle(target)
+            onSettle((startLayer + turnDirection).coerceIn(lower, upper))
         }
     }
 }
