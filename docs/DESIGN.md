@@ -784,8 +784,15 @@ gesture by these rules:
   has weight — but the sheet starts following the finger almost immediately.
 - **One turn per gesture.** Releasing past 15% of the width, or flinging at
   0.30 screen-widths/s, commits the turn; a gesture never advances more than
-  one sheet. The thresholds live beside the layer constants in
-  `MainActivity.kt` and are the tuning knobs for swipe eagerness.
+  one sheet.
+- **An open chapter holds on.** Leaving the reader, for Chapters or Settings,
+  takes a deliberate pull so a stray brush while reading never loses the page.
+  The sheet is elastic: it follows only a quarter of the finger's travel at
+  first, gives way, and is back under the finger by 40% of the width. It turns
+  past a 28% pull, or on a fling of 1.2 widths/s that has pulled at least 12%;
+  anything less springs back, and so does flinging any sheet back against its
+  own pull. Android only: the web reader keeps the light feel. Turning *into* the reader stays light.
+  `StackPull.kt` holds both feels and is where swipe eagerness is tuned.
 
 Vertical chapter boundaries in the reader are soft stops too. A scroll or
 fling may arrive at the opening header or next-chapter footer, but it never
