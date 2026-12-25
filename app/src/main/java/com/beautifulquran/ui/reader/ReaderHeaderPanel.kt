@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -265,18 +267,19 @@ internal fun MoreCloseButton(
 }
 
 /**
- * How tall [page] may stand in [room]. Customize never passes the half: the
- * page left showing is the preview of what is being changed.
+ * How tall [page] may stand in [room]. More's list is only as tall as its rows,
+ * and the panel grows for the pages inside it. Customize never passes the half:
+ * the page left showing is the preview of what is being changed.
  */
 internal fun panelRoom(page: HeaderPanel, room: ClosedRange<Dp>): ClosedRange<Dp> = when (page) {
-    HeaderPanel.MORE -> room
-    HeaderPanel.CUSTOMIZE -> minOf(ReciterPickerMinHeight, room.start)..room.start
-    HeaderPanel.PLAYBACK -> ReciterPickerMinHeight..room.endInclusive
+    HeaderPanel.MORE -> minOf(ReciterPickerMinHeight, room.start)..room.start
+    HeaderPanel.CUSTOMIZE -> room.start..room.start
+    HeaderPanel.PLAYBACK -> room
 }
 
 /**
  * The panel, sliding out [from] its bar. [room] runs from the half window that
- * More's list takes to the most a page inside it may open to.
+ * its pages open to, to the most one of them may take.
  */
 @Composable
 internal fun ReaderHeaderPanels(
@@ -425,14 +428,16 @@ private fun MoreOptions(
     NavigateRow(
         label = "Customize",
         note = customizeSummary(settings),
+        icon = AaGlyph,
         onClick = { onEnter(HeaderPanel.CUSTOMIZE) },
     )
     NavigateRow(
         label = "Playback",
         note = playbackSummary(settings.autoplayNextChapter, settings.verseGapSeconds),
+        icon = Icons.Outlined.PlayCircle,
         onClick = { onEnter(HeaderPanel.PLAYBACK) },
     )
-    NavigateRow(label = "All settings", onClick = onAllSettings)
+    NavigateRow(label = "All settings", icon = Icons.Outlined.Settings, onClick = onAllSettings)
 }
 
 @Composable

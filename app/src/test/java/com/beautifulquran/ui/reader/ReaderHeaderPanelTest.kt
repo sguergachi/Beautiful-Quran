@@ -132,12 +132,17 @@ class ReaderHeaderPanelTest {
     }
 
     @Test
-    fun customizeStopsAtHalfSoThePageCanBeSeenChanging() {
+    fun moreIsAsTallAsItsListAndGrowsForItsPages() {
         val room = 330.dp..600.dp
-        assertEquals(330.dp, panelRoom(HeaderPanel.CUSTOMIZE, room).endInclusive)
+        assertTrue(panelRoom(HeaderPanel.MORE, room).start < 200.dp)
+        assertEquals(330.dp, panelRoom(HeaderPanel.MORE, room).endInclusive)
+        assertEquals(330.dp, panelRoom(HeaderPanel.PLAYBACK, room).start)
         assertEquals(600.dp, panelRoom(HeaderPanel.PLAYBACK, room).endInclusive)
-        // A short split-screen window: still a range that can be measured.
-        assertFalse(panelRoom(HeaderPanel.CUSTOMIZE, 40.dp..90.dp).isEmpty())
+        // Customize stops at half, so the page can be seen changing.
+        assertEquals(330.dp, panelRoom(HeaderPanel.CUSTOMIZE, room).start)
+        assertEquals(330.dp, panelRoom(HeaderPanel.CUSTOMIZE, room).endInclusive)
+        // A short split-screen window: still ranges that can be measured.
+        HeaderPanel.entries.forEach { assertFalse(panelRoom(it, 40.dp..90.dp).isEmpty()) }
     }
 
     @Test

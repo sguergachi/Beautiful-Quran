@@ -2100,17 +2100,20 @@ In Scroll the reader's top bar ends in search and **More**. More lowers a sheet
 of the reading paper from behind the header: the reciter list turned over, and
 the same component (`PaperPanel`), so the motion, the dissolve into the page,
 the rubber-band pull (upward here) and the fold on Back or a touch on the page
-are shared. No dialog, no drop-down. Header and panel together take the top half
-of the window, and never less than 120 dp of panel in a short split-screen
+are shared. No dialog, no drop-down. More's list is only as tall as its rows, at
+most half the window with the header; the panel grows for the pages inside it,
+which open to that half, and never less than 120 dp in a short split-screen
 window. While the panel is down its button is **Close**.
 
 First what can be done here (**Pin / Unpin chapter**, the same pins as
 Chapters), then a hairline, then **Customize** and **Playback** with their
-current values, and last **All settings**, which opens the Settings leaf. The reciter is not
+current values, and last **All settings**, which opens the Settings leaf. Every
+row is led by its icon, Customize's an "Aa" cut from Junicode
+(`tools/build_aa_glyph.py`), so the labels share one edge. The reciter is not
 repeated: its name is already a button on this screen. Customize and Playback
 open inside the panel: the ink crosses sideways, deeper or back, while the paper
-eases to the new page's own height, up to four fifths of the window. Customize
-alone stops at half and scrolls inside it, because the page left showing is the
+eases to the new page's height: half the window, or for Playback as much more as
+it needs, up to four fifths. Customize stops at half and scrolls inside it, because the page left showing is the
 preview of what is being changed. Text size, theme and view stand in that half
 without scrolling, so the size slider carries no heading. The page's
 heading leads back to the list, and so does the system's Back; from the list
