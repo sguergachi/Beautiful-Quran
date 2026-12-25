@@ -130,7 +130,9 @@ later lab edits persist normally and other reciters' profiles are untouched.
   higher bar.
 
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
-the shipped knobs equal to it and checks that its capture still pulses.
+the shipped knobs equal to it and checks that its capture still pulses. Web
+carries the same tunings (`reciterTarjiKnobs` in `tarji.ts`), held to the same
+samples by `tarji.test.ts`.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
 fixtures, and its knobs join `SHIPPED_TARJI_TUNINGS` with a new flag.
 
