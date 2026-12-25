@@ -205,6 +205,25 @@ class RepeatRewindTest {
     }
 
     @Test
+    fun `a breath well off the timed mark still carries the rewind`() {
+        // The mark falls at 7600 while word 7 is still said; the breath is 8000–9300, word 3 after it.
+        val early = repeat.toMutableList().also { it[7] = seg(3, 7600, 10_600) }.take(8)
+        val plan = RepeatRewind.plan(early, quiet = listOf(8000L..9300L)).single()
+        assertEquals(8000L, plan.startMs)
+        assertEquals(9250L, plan.landMs)
+        // Until the breath the words keep their coat; once home they are unread.
+        assertEquals(UNTOUCHED, shade(listOf(plan), 7, 7800L, 7))
+        assertEquals(0f, shade(listOf(plan), 7, 9300L, 3))
+        // A pause after the word is said again is no breath before it.
+        assertTrue(RepeatRewind.plan(early, quiet = listOf(9400L..10_400L)).isEmpty())
+        // The mark can also fall late, the repeat already begun inside the held word.
+        val late = RepeatRewind.plan(repeat, quiet = listOf(6700L..7100L)).single()
+        assertEquals(6700L, late.startMs)
+        assertTrue(late.landMs < 7600L)
+        assertEquals(0f, shade(listOf(late), 6, 7300L, 5))
+    }
+
+    @Test
     fun `a gap in the timings is a silence even before the audio is read`() {
         val gapped = repeat.toMutableList().also { it[6] = seg(7, 6000, 7000) }
         assertEquals(7000L, RepeatRewind.plan(gapped).single().startMs)
@@ -212,10 +231,10 @@ class RepeatRewindTest {
 
     @Test
     fun `every jump back from the furthest word is searched for its silence`() {
-        assertEquals(listOf(6000L to 7600L), RepeatRewind.jumpsBack(repeat))
+        assertEquals(listOf(RepeatRewind.Jump(6000, 7600, repeat.first { it.startMs == 7600L }.endMs)), RepeatRewind.jumpsBack(repeat))
         // A one-word jump counts too; a jump from inside a repeat does not.
         val nested = listOf(seg(1, 0, 100), seg(2, 100, 200), seg(1, 200, 300), seg(3, 300, 400), seg(2, 400, 500))
-        assertEquals(listOf(100L to 200L, 300L to 400L), RepeatRewind.jumpsBack(nested))
+        assertEquals(listOf(100L to 200L, 300L to 400L), RepeatRewind.jumpsBack(nested).map { it.heldStartMs to it.jumpMs })
     }
 
     @Test

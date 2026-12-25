@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.playback.QuietLevels
 import kotlinx.coroutines.launch
 import kotlin.math.log10
@@ -73,7 +74,7 @@ internal object EnglishPauses {
      * such a boundary, starting from [REWIND_LOOK_BACK_MS] before it (never
      * before the held word) to [REWIND_LOOK_AFTER_MS] after, and only the
      * rewind wash reads it: English holds stay on the deep rule. A quiet is
-     * followed for up to [REWIND_RETURN_MS] past the jump to where the voice
+     * followed to the target's timed end, or [REWIND_RETURN_MS] past the jump, to where the voice
      * really comes back, which is where the rewind lands: the timed jump can
      * fall early inside the silence.
      */
@@ -82,6 +83,8 @@ internal object EnglishPauses {
     const val REWIND_LOOK_BACK_MS = 1_500L
     const val REWIND_LOOK_AFTER_MS = 300L
     const val REWIND_RETURN_MS = 1_500L
+    /** A quiet ending this close before the jump is at its mark (as [RepeatRewind] reads it). */
+    private const val REWIND_AT_MARK_MS = 350L
 
     /**
      * [REWIND_DB] is crossed while a held word is still trailing off: at once
@@ -136,22 +139,29 @@ internal object EnglishPauses {
         }
 
         /**
-         * Shallow quiet before a jump back timed at [jumpMs] from a word held
-         * from [heldStartMs] (see [REWIND_DB]), for the rewind wash.
+         * Shallow quiet before a jump back (see [REWIND_DB]), for the rewind
+         * wash; where none lies at the timed mark, the breath a little way off
+         * it, if there is one ([RepeatRewind.breathOffMark]).
          */
-        fun quietBeforeJump(heldStartMs: Long, jumpMs: Long): List<AudibleSilence> {
-            val from = hopAt(maxOf(heldStartMs, jumpMs - REWIND_LOOK_BACK_MS)).coerceIn(0, db.size)
-            val to = hopAt(jumpMs + REWIND_RETURN_MS).coerceIn(from, db.size)
-            return runs(REWIND_DB, from, to)
-                .filter { it[0] <= jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
-                .map { AudibleSilence(settled(it[0], it[1], jumpMs), it[1]) }
+        fun quietBeforeJump(jump: RepeatRewind.Jump): List<AudibleSilence> {
+            val from = hopAt(maxOf(jump.heldStartMs, jump.jumpMs - REWIND_LOOK_BACK_MS)).coerceIn(0, db.size)
+            val to = hopAt(maxOf(jump.jumpMs + REWIND_RETURN_MS, jump.targetEndMs)).coerceIn(from, db.size)
+            val near = runs(REWIND_DB, from, to)
+                .filter { it[0] <= jump.jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
+                .map { AudibleSilence(settled(it[0], it[1], jump.jumpMs + REWIND_LOOK_AFTER_MS - 1), it[1]) }
+            if (near.any { it.endMs >= jump.jumpMs - REWIND_AT_MARK_MS }) return near
+            val span = runs(REWIND_DB, hopAt(jump.heldStartMs).coerceIn(0, db.size), to).map { it[0]..it[1] }
+            val off = RepeatRewind.breathOffMark(jump.heldStartMs, jump.jumpMs, jump.targetEndMs, span) ?: return near
+            // Its trailing off keeps the quiet itself long enough to be found again.
+            val start = minOf(settled(off.first, off.last, Long.MAX_VALUE), off.last - RepeatRewind.OFF_MARK_BREATH_MS)
+            return near.filter { it.endMs < start } + AudibleSilence(maxOf(start, off.first), off.last)
         }
 
         /**
          * Where the quiet [startMs]..[endMs] has all but stopped trailing off
-         * ([REWIND_SETTLE_DB]), still in reach of the jump at [jumpMs].
+         * ([REWIND_SETTLE_DB]), no later than [latestMs].
          */
-        private fun settled(startMs: Long, endMs: Long, jumpMs: Long): Long {
+        private fun settled(startMs: Long, endMs: Long, latestMs: Long): Long {
             // One past the first: a hop's time is rounded down, so [hopAt] may name the one before.
             val from = (hopAt(startMs) + 1).coerceIn(0, db.size)
             val to = hopAt(endMs).coerceIn(from, db.size)
@@ -161,7 +171,7 @@ internal object EnglishPauses {
             var h = from
             while (h < to && db[h] >= gone) h++
             if (h == from) return startMs
-            return minOf(at(h) - REWIND_TAIL_MS, jumpMs + REWIND_LOOK_AFTER_MS - 1).coerceAtLeast(startMs)
+            return minOf(at(h) - REWIND_TAIL_MS, latestMs).coerceAtLeast(startMs)
         }
 
         /** Every pause for a verse whose marked stops lead into words timed at [stopBoundaries]. */
@@ -297,8 +307,8 @@ internal object EnglishPauses {
             positionMs: Long, voiceStartMs: Long, nextWordMs: Long? = null,
             /** Timed starts of words that follow a marked stop ([marksStop]). */
             stopBoundaries: List<Long> = emptyList(),
-            /** Each jump back's held word start and the jump, for [Pinned.rewindQuiet]. */
-            jumpsBack: List<Pair<Long, Long>> = emptyList()): List<AudibleSilence> {
+            /** The verse's jumps back, for [Pinned.rewindQuiet]. */
+            jumpsBack: List<RepeatRewind.Jump> = emptyList()): List<AudibleSilence> {
         val current = pinned.value
         val same = current != null && current.reciterId == reciterId && current.surahId == surahId &&
             current.ayah == ayah && current.generation == generation
@@ -340,15 +350,15 @@ internal object EnglishPauses {
         }
     }
 
-    private var rewindKey: Triple<String, EnglishPauses.Loudness, List<Pair<Long, Long>>>? = null
+    private var rewindKey: Triple<String, EnglishPauses.Loudness, List<RepeatRewind.Jump>>? = null
     private var rewindValue: List<AudibleSilence> = emptyList()
 
     /** [Loudness.quietBeforeJump] for every jump, once per verse and timings. */
-    private fun rewindQuiet(url: String, loudness: Loudness, jumps: List<Pair<Long, Long>>): List<AudibleSilence> {
+    private fun rewindQuiet(url: String, loudness: Loudness, jumps: List<RepeatRewind.Jump>): List<AudibleSilence> {
         if (jumps.isEmpty()) return emptyList()
         val key = rewindKey
         if (key != null && key.first == url && key.second === loudness && key.third == jumps) return rewindValue
-        return jumps.flatMap { (held, jump) -> loudness.quietBeforeJump(held, jump) }.distinct().sortedBy { it.startMs }.also {
+        return jumps.flatMap(loudness::quietBeforeJump).distinct().sortedBy { it.startMs }.also {
             rewindKey = Triple(url, loudness, jumps)
             rewindValue = it
         }

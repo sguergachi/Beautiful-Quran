@@ -688,12 +688,12 @@ class ReaderViewModel(
     }
 
     /** [RepeatRewind.jumpsBack], once per timing table: the poll asks every frame. */
-    private fun jumpsBack(segments: List<Segment>): List<Pair<Long, Long>> {
+    private fun jumpsBack(segments: List<Segment>): List<com.beautifulquran.domain.RepeatRewind.Jump> {
         jumpsBackCache?.let { (key, value) -> if (key === segments) return value }
         return com.beautifulquran.domain.RepeatRewind.jumpsBack(segments).also { jumpsBackCache = segments to it }
     }
 
-    private var jumpsBackCache: Pair<List<Segment>, List<Pair<Long, Long>>>? = null
+    private var jumpsBackCache: Pair<List<Segment>, List<com.beautifulquran.domain.RepeatRewind.Jump>>? = null
 
     /**
      * Where the words after a marked stop (EnglishPauses.marksStop) are timed to

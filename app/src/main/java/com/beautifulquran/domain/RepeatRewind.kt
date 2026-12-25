@@ -133,6 +133,11 @@ object RepeatRewind {
     private const val TIMING_GAP_MS = 120L
 
 
+    /** [breathOffMark]: how long the quiet must be, and how far from the jump it may lie. */
+    const val OFF_MARK_BREATH_MS = 300L
+    private const val OFF_MARK_AFTER_MS = 1_000L
+    private const val OFF_MARK_BEFORE_MS = 1_500L
+
     /** The edge lands no later than this share of the target's voiced span. */
     private const val LAND_SHARE = 0.5f
 
@@ -259,22 +264,51 @@ object RepeatRewind {
             val back = pause.last.coerceIn(start + 1, maxOf(start + 1, next.endMs - 1))
             return start..back
         }
+        breathOffMark(here.startMs, jumpMs, next.endMs, quiet)?.let { breath ->
+            val start = maxOf(breath.first, minOf(here.startMs + HELD_WASH_MS, (breath.first + breath.last) / 2))
+            return start..breath.last
+        }
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs..jumpMs
         return null
     }
 
     /**
-     * Every jump back from the furthest word reached, however short, as its
-     * held word's start and the jump's: where the audio is searched for the
+     * The breath before a jump whose timed mark sits well off it: the longest
+     * of [quiet] in the held word or the target that is nearer the jump than
+     * the word it cuts. Inside the target, less of its span lies before the
+     * breath than after (that much is still the held word trailing off); inside
+     * the held word, less lies after it than before (that much is already the
+     * repeat). A pause after a target already said, or in the middle of a long
+     * held word, is neither. Only a real breath ([OFF_MARK_BREATH_MS]) counts
+     * this far out: across 620 sampled jumps back over 15 reciters it finds 5
+     * of the 33 that had no silence at the mark; most of the rest have none.
+     */
+    fun breathOffMark(heldStartMs: Long, jumpMs: Long, targetEndMs: Long, quiet: List<LongRange>): LongRange? =
+        quiet.filter {
+            it.last - it.first >= OFF_MARK_BREATH_MS && it.first > heldStartMs && it.last < targetEndMs &&
+                if (it.first >= jumpMs) {
+                    val before = it.first - jumpMs
+                    before <= OFF_MARK_AFTER_MS && before < targetEndMs - it.last
+                } else {
+                    val after = jumpMs - it.last
+                    after in 0..OFF_MARK_BEFORE_MS && after < it.first - heldStartMs
+                }
+        }.maxByOrNull { it.last - it.first }
+
+    /** One jump back: the held word it leaves, where it is timed, and the end of the word it returns to. */
+    data class Jump(val heldStartMs: Long, val jumpMs: Long, val targetEndMs: Long)
+
+    /**
+     * Every jump back from the furthest word reached, however short: where the audio is searched for the
      * silence before it.
      */
-    fun jumpsBack(segments: List<Segment>): List<Pair<Long, Long>> {
-        val out = ArrayList<Pair<Long, Long>>()
+    fun jumpsBack(segments: List<Segment>): List<Jump> {
+        val out = ArrayList<Jump>()
         var runningMax = -1
         for (i in 0 until segments.lastIndex) {
             runningMax = maxOf(runningMax, segments[i].position)
             if (segments[i].position == runningMax && segments[i + 1].position < runningMax) {
-                out += segments[i].startMs to segments[i + 1].startMs
+                out += Jump(segments[i].startMs, segments[i + 1].startMs, segments[i + 1].endMs)
             }
         }
         return out

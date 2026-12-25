@@ -656,12 +656,19 @@ too fast and abrupt, so it became this single continuous edge.)
   Al-Muaiqly 6/35, Ahmed Al-Ajmi 6/30, Tawfeek 12/28). So at each jump back,
   and only for the rewind, a quiet of −12 dB for 120 ms starting from 1.5 s
   before the jump (never before the held word) to 300 ms after also counts,
-  followed up to 1.5 s past the jump to its end
+  followed past the jump to its end (1.5 s, or to the end of the re-said word
+  if that is later)
   (`EnglishPauses.Loudness.quietBeforeJump`, pinned as `rewindQuiet`; English
   holds keep the deep rule): 91% found (Maher 31/35, Ajmi 22/30, Tawfeek
   25/28), with longer runs, since the shallow quiet starts as the voice trails
   off. With neither (contiguous timings, the verse's audio not read yet,
   often the first verse played) there is no rewind.
+- **A breath off the mark still counts.** The timed jump can sit up to a second
+  before or 1.5 s after the breath that is heard. When no quiet touches the
+  jump, `RepeatRewind.breathOffMark` takes one of at least 300 ms nearby,
+  inside the held word or before the re-said word ends. Over 620 jumps by 15
+  reciters this took the jumps with no rewind from 33 to 28; most of those 28
+  have no breath before the repeat at all, and stay without one.
 - **The run is laid on what is heard.** Two things made it look out of step
   with the silence, by a different amount each time (reported on Al-Afasy 2:17
   and 2:23). The ink clock runs ahead of the voice on purpose

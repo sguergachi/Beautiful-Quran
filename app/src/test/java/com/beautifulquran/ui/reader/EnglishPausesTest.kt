@@ -2,6 +2,7 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.RepeatRewind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,16 +99,16 @@ class EnglishPausesTest {
         }
         val loudness = EnglishPauses.Loudness(20.0, db)
         assertTrue(loudness.pauses.isEmpty())
-        assertEquals(listOf(AudibleSilence(8700, 9000)), loudness.quietBeforeJump(7500, 9000))
+        assertEquals(listOf(AudibleSilence(8700, 9000)), loudness.quietBeforeJump(RepeatRewind.Jump(7500, 9000, 9000)))
         // Never before the held word starts: from 8900 only 100 ms is left, too short.
-        assertTrue(loudness.quietBeforeJump(8900, 9000).isEmpty())
+        assertTrue(loudness.quietBeforeJump(RepeatRewind.Jump(8900, 9000, 9000)).isEmpty())
         // Pinned for the rewind, while English keeps the deep rule.
         val url = "test://rewind-${System.nanoTime()}"
         val field = EnglishPauses::class.java.getDeclaredField("ready").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val ready = field.get(EnglishPauses) as MutableMap<String, EnglishPauses.Loudness>
         synchronized(ready) { ready[url] = loudness }
-        EnglishPauses.pin(1, 2, 9, 1L, url, positionMs = 0, voiceStartMs = 100, jumpsBack = listOf(7500L to 9000L))
+        EnglishPauses.pin(1, 2, 9, 1L, url, positionMs = 0, voiceStartMs = 100, jumpsBack = listOf(RepeatRewind.Jump(7500, 9000, 9000)))
         val pinned = EnglishPauses.pinned.value!!
         assertTrue(pinned.ahead.isEmpty())
         assertEquals(listOf(AudibleSilence(8700, 9000)), pinned.rewindQuiet)
@@ -121,14 +122,32 @@ class EnglishPausesTest {
             if (ms in 8700 until 9800 || ms in 12500 until 12800) -15f else -3f
         }
         val loudness = EnglishPauses.Loudness(20.0, db)
-        assertEquals(listOf(AudibleSilence(8700, 9800)), loudness.quietBeforeJump(7500, 9000))
-        assertTrue(loudness.quietBeforeJump(10500, 12000).isEmpty())
+        assertEquals(listOf(AudibleSilence(8700, 9800)), loudness.quietBeforeJump(RepeatRewind.Jump(7500, 9000, 9000)))
+        assertTrue(loudness.quietBeforeJump(RepeatRewind.Jump(10500, 12000, 12000)).isEmpty())
+    }
+
+    @Test
+    fun `a breath off the timed mark is found, a pause after the re-said word is not`() {
+        fun quiet(jump: RepeatRewind.Jump, vararg spans: IntRange) = EnglishPauses.Loudness(
+            20.0, FloatArray(1500) { h -> if (spans.any { h * 20 in it }) -25f else -3f },
+        ).quietBeforeJump(jump)
+        // The held word trails 400 ms past the mark, then 1.6 s of breath (Sudais 12:110's shape).
+        val late = RepeatRewind.Jump(7500, 9000, 13000)
+        assertEquals(listOf(AudibleSilence(9400, 11000)), quiet(late, 9400 until 11000))
+        // The word said again, then a pause: no breath before it.
+        assertTrue(quiet(RepeatRewind.Jump(7500, 9000, 11000), 9700 until 10900).isEmpty())
+        // The repeat already begun inside the held word (Alafasy 78:40's shape).
+        assertEquals(listOf(AudibleSilence(6000, 6600)), quiet(RepeatRewind.Jump(4000, 7500, 8300), 6000 until 6600))
+        // A pause early in a long held word is not it.
+        assertTrue(quiet(RepeatRewind.Jump(4000, 7500, 8300), 4400 until 5000).isEmpty())
+        // A silence longer than the usual reach is followed to its end.
+        assertEquals(listOf(AudibleSilence(9000, 12400)), quiet(late, 9000 until 12400))
     }
 
     @Test
     fun `the quiet before a jump begins as the held word falls away`() {
         fun quiet(level: (Int) -> Float?) =
-            EnglishPauses.Loudness(20.0, FloatArray(800) { h -> level(h * 20) ?: -3f }).quietBeforeJump(7500, 9500).single()
+            EnglishPauses.Loudness(20.0, FloatArray(800) { h -> level(h * 20) ?: -3f }).quietBeforeJump(RepeatRewind.Jump(7500, 9500, 9500)).single()
         // As in Al-Afasy's 2:23: 120 ms of the word trailing off at -14 dB, then quiet to 9600.
         val trailing = quiet { if (it in 9080 until 9200) -14f else if (it in 9200 until 9600) -21f else null }
         assertEquals(AudibleSilence(9080, 9600), trailing)
