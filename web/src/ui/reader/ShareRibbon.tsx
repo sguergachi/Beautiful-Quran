@@ -4,6 +4,7 @@
  * runs to a small-caps hint. An error replaces the middle until the next
  * export starts.
  */
+import { useRef } from 'react'
 import type { Ref } from 'react'
 import type { AyahRef } from '../../share/gather'
 import { IconBuffering, IconClose } from '../icons/PlaybackIcons'
@@ -23,7 +24,8 @@ const GATHER_HINT = 'Tap verses to share'
 
 export function ShareRibbon({
   barRef,
-  selection,
+  leaving = false,
+  selection: live,
   error,
   preparing,
   onCancel,
@@ -31,6 +33,8 @@ export function ShareRibbon({
   onShareImage,
 }: {
   barRef?: Ref<HTMLDivElement>
+  /** Gather has closed and the bar is on its way down. */
+  leaving?: boolean
   selection: readonly AyahRef[]
   error: string | null
   preparing: 'text' | 'image' | null
@@ -38,6 +42,10 @@ export function ShareRibbon({
   onShareText: () => void
   onShareImage: () => void
 }) {
+  // Gather empties the selection as it closes; the bar keeps what it held.
+  const held = useRef(live)
+  if (!leaving) held.current = live
+  const selection = held.current
   const count = selection.length
   const busy = preparing != null
   const canExport = count >= 1 && !busy
@@ -81,7 +89,7 @@ export function ShareRibbon({
     </span>
   )
   return (
-    <div ref={barRef} className="share-ribbon" role="group" aria-label={label} data-middle={middle}>
+    <div ref={barRef} className="share-ribbon" role="group" aria-label={label} data-middle={middle} data-leaving={leaving || undefined} inert={leaving || undefined}>
       <button type="button" className="share-ribbon-icon share-ribbon-cancel" aria-label="Cancel share" onClick={onCancel}>
         <IconClose />
       </button>

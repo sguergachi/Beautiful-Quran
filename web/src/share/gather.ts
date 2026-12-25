@@ -26,6 +26,14 @@ export function toggleGatheredAyah(
   return selection.concat(ref)
 }
 
+/**
+ * The selection as it is shared: by chapter, then ayah. The selection itself
+ * stays in tap order, which is what the ordinals count.
+ */
+export function inQuranOrder(selection: readonly AyahRef[]): AyahRef[] {
+  return selection.slice().sort((a, b) => a.surahId - b.surahId || a.ayah - b.ayah)
+}
+
 /** 1-based ordinals keyed by `surah:ayah`. */
 export function gatherOrdinals(selection: readonly AyahRef[]): Map<string, number> {
   const out = new Map<string, number>()

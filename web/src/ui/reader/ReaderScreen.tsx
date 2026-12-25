@@ -82,6 +82,7 @@ import { scrollReadingAyah } from './readingPlace'
 import { isKeyboardControl, readerKeyboardAction, readerOwnsKeyboard } from './keyboardNavigation'
 import { MarkHoldOverlay } from '../../render/MarkHoldOverlay'
 import { ShareRibbon } from './ShareRibbon'
+import { useLinger } from '../motion/useLinger'
 import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './readingPlaceRibbon'
@@ -185,6 +186,9 @@ const SurahHeaderOrnament = memo(function SurahHeaderOrnament({
     </>
   )
 })
+
+/** `share-ribbon-sink` in readerChrome.css. */
+const GATHER_BAR_EXIT_MS = 300
 
 export function ReaderScreen({
   stackLayer,
@@ -537,6 +541,7 @@ export function ReaderScreen({
   // Whatever else holds the page's foot. Back to start waits it out; Scroll
   // back goes, since the reader has gone somewhere else.
   const [railExpanded, setRailExpanded] = useState(false)
+  const gatherBarShown = useLinger(state.gathering, GATHER_BAR_EXIT_MS)
   const footTaken = backToPlaceVisible || railExpanded || editingNote != null || state.gathering
   const dropScrollBack = useCallback(() => setWayBack((way) => (way === 'start' ? way : null)), [])
   useEffect(() => { if (footTaken || mushaf) dropScrollBack() }, [footTaken, mushaf, dropScrollBack])
@@ -582,11 +587,14 @@ export function ReaderScreen({
   useEffect(() => () => commitOpenAnnotation(), [commitOpenAnnotation])
   // Switched off in Settings: annotations are simply not part of the page.
   useEffect(() => {
-    if (!state.settings.annotationsEnabled || state.gathering) {
+    if (!state.settings.annotationsEnabled) {
       editingNoteRef.current = null
       setEditingNote(null)
+    } else if (state.gathering) {
+      // Gathering takes the page's taps: a note still being written commits.
+      commitOpenAnnotation()
     }
-  }, [state.settings.annotationsEnabled, state.gathering])
+  }, [state.settings.annotationsEnabled, state.gathering, commitOpenAnnotation])
 
   // Virtualization center: follow the reciting ayah, else the open/focus verse.
   // Window only expands during scroll (never unmounts under the viewport).
@@ -1877,7 +1885,7 @@ export function ReaderScreen({
                       idleTipAlways={idleTipAlways}
                       onAyahTap={onAyahTap}
                       annotationText={
-                        state.gathering || !state.settings.annotationsEnabled || !bookmarkedAyahs.has(ayah.number)
+                        !state.settings.annotationsEnabled || !bookmarkedAyahs.has(ayah.number)
                           ? null
                           : editingNote?.ayah === ayah.number
                             ? editingNote.text
@@ -2001,9 +2009,10 @@ export function ReaderScreen({
             />
           ) : null}
 
-          {state.gathering ? (
+          {gatherBarShown ? (
             <ShareRibbon
-              barRef={mushafGrid.footRef}
+              barRef={state.gathering ? mushafGrid.footRef : undefined}
+              leaving={!state.gathering}
               selection={state.gatherSelection}
               error={state.shareError}
               preparing={state.sharePreparing}
@@ -2011,7 +2020,8 @@ export function ReaderScreen({
               onShareText={() => void appStore.shareGatheredText()}
               onShareImage={() => void appStore.shareGatheredImage()}
             />
-          ) : (
+          ) : null}
+          {state.gathering ? null : (
           <PlaybackPin active={playbackPinned}>
           <div ref={mushafGrid.footRef} className={`player-bar${coverChrome ? ' cover-chrome' : ''}`} data-mushaf-leaf={mushafLeafChrome || undefined} inert={ayahRailTipOpen || ayahRailTipRendered || bookmarkTipOpen || bookmarkTipRendered}>
             <ReciterPanel open={pickerOpen} buttonRef={reciterButtonRef} onClose={closePicker} />

@@ -52,6 +52,7 @@ import {
 } from '../domain/FastForwardPolicy'
 import { getHighlightLeadMs } from '../ui/reader/InkEngine'
 import { player, type PlayerState } from '../playback/player'
+import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
 import {
   readerHighlightKey,
@@ -71,6 +72,7 @@ import {
 import { wordClipBounds } from '../ui/root/wordClipBounds'
 import {
   composeShareText,
+  inQuranOrder,
   onLeaveReaderSheet,
   onMarkTap,
   onVerseTap,
@@ -123,7 +125,6 @@ export interface RootViewerState {
   origin: 'recto' | 'verso'
 }
 
-const START_SEEK_GRACE_MS = 1_500
 const WORD_CLIP_POLL_MS = 16
 const WORD_CLIP_READY_TIMEOUT_MS = 4_000
 const WORD_CLIP_SEEK_SLACK_MS = 40
@@ -609,7 +610,7 @@ class AppStore {
   }
 
   private shareVerses(): ShareVerse[] {
-    return this.state.gatherSelection.map((ref) => {
+    return inQuranOrder(this.state.gatherSelection).map((ref) => {
       const content = QuranRepository.surahContent(ref.surahId)
       const ayah = content.ayahs.find((item) => item.number === ref.ayah)
       return {
@@ -1222,7 +1223,11 @@ class AppStore {
       return
     }
 
-    if (this.state.player.positionMs > START_SEEK_GRACE_MS) {
+    // Android #995: the window runs from where the voice began (the first
+    // word's start), so a verse entered past its quiet opening is not
+    // restarted by a Back pressed just after it starts.
+    const voiceStartMs = this.ensurePrepared(np.ayah)?.segments[0]?.startMs ?? 0
+    if (backRestartsVerse(this.state.player.positionMs, voiceStartMs)) {
       await this.seekToAyah(np.ayah)
       return
     }
