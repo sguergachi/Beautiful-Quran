@@ -1751,24 +1751,19 @@ private fun BoxScope.InkOverlayText(
 }
 
 /**
- * The rewind wash over one word tile: clear from the word's start to [ink]
- * (its share showing read ink), then a soft edge of [featherShare] of the
- * word into paper at the unread depth to its end. The edge travels the
- * word's whole width plus its own, so 1 is clear and 0 is fully unread.
+ * The rewind wash over one word tile: read ink from the word's start to
+ * [InkMotion.rewindInk], then a soft edge into unread. It fades the glyphs
+ * themselves; paper laid over the tile missed the marks that lean out of it
+ * (the wasla of ٱللَّه kept a black speck). On Paper a rewound word under its
+ * fresh coat is drawn unread by the ink itself, and fading it again would leave
+ * it fainter than unread.
  */
-internal fun rewindWashBrush(ink: Float, featherShare: Float, paper: Color, width: Float, rtl: Boolean): Brush {
-    val feather = (width * featherShare).coerceAtLeast(1f)
-    val depth = 1f - InkEngine.State.Upcoming.inkAlpha()
-    val reach = ink.coerceIn(0f, 1f) * (width + feather) - feather / 2f
-    val clear = paper.copy(alpha = 0f)
-    val under = paper.copy(alpha = depth)
-    return if (rtl) {
-        val edge = width - reach
-        Brush.horizontalGradient(oneSpace(listOf(under, clear)), startX = edge - feather / 2f, endX = edge + feather / 2f)
-    } else {
-        Brush.horizontalGradient(oneSpace(listOf(clear, under)), startX = reach - feather / 2f, endX = reach + feather / 2f)
-    }
-}
+private fun Modifier.rewindWash(motion: InkMotion, node: PaperInkNode, rtl: Boolean): Modifier = letterFadeIn(
+    progress = { if (node.drawing && motion.rewoundUnderCoat > 0f) 1f else motion.rewindInk },
+    rtl = rtl,
+    restingAlpha = InkEngine.State.Upcoming.inkAlpha(),
+    liveFeather = { motion.rewindFeather },
+)
 
 /** The two-layer karaoke text every word unit renders: the base ink, plus an
  * orange overlay that sweeps in while the word belongs to a repeat chain and
@@ -1847,7 +1842,7 @@ private fun HighlightLayeredText(
             softWrap = false,
             overflow = TextOverflow.Visible,
             onTextLayout = { paperNode.layout = it },
-            modifier = with(paperNode) { Modifier.paperInkBase(motion, paperInk, rtl) }
+            modifier = with(paperNode) { Modifier.rewindWash(motion, paperNode, rtl).paperInkBase(motion, paperInk, rtl) }
                 .layeredBaseInk(motion, rtl),
         )
         motion.waslPrefix?.let { prefix ->
@@ -1855,7 +1850,7 @@ private fun HighlightLayeredText(
                 text = text,
                 style = style,
                 color = color,
-                modifier = with(paperNode) { Modifier.hiddenWhilePaperInk() }.letterFadeIn(
+                modifier = with(paperNode) { Modifier.rewindWash(motion, paperNode, rtl).hiddenWhilePaperInk() }.letterFadeIn(
                     progress = { prefix.displayProgress() },
                     rtl = rtl,
                     restingAlpha = 0f,
@@ -1870,14 +1865,6 @@ private fun HighlightLayeredText(
                     alpha = 1f - searchBackgroundAlpha(),
                 )
             }
-        }
-        // The rewind wash: unread paper from its soft edge to the word's end, under the orange below.
-        // A rewound word under its fresh coat on Paper is drawn unread by the ink
-        // itself; this paper over it again left it at unread², fainter than unread.
-        Canvas(Modifier.matchParentSize()) {
-            val ink = motion.rewindInk
-            val inkDrawsIt = paperNode.drawing && motion.rewoundUnderCoat > 0f
-            if (ink < 1f && !inkDrawsIt) drawRect(rewindWashBrush(ink, motion.rewindFeather, paper, size.width, rtl))
         }
         if (searchHitActive) {
             InkOverlayText(

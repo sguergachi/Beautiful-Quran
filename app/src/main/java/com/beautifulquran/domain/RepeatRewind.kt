@@ -60,9 +60,10 @@ object RepeatRewind {
         val leadMs: Long = 0L,
         /**
          * The eye follows the ink to the end of the last word; it rests there
-         * this long before the breath, at most a fifth of the silence.
+         * this long before the breath, at most a fifth of the silence. The
+         * breath's own slow first letters make it about 100 ms to the eye.
          */
-        val restMs: Long = 100L,
+        val restMs: Long = 60L,
         /** Where in the run (0..1) the breath draws hardest; it gathers up to there and eases off after. */
         val easeIn: Float = 0.5f,
     )
@@ -95,7 +96,7 @@ object RepeatRewind {
          * [Settings.landAfterMs]).
          */
         val landMs: Long,
-        /** Where the silence ends: the target's fresh coat waits for the voice. */
+        /** Where the silence is heard to end: the target's fresh coat waits for the voice. */
         val voiceBackMs: Long,
         /** [Settings.easeIn] for this run. */
         val easeIn: Float,
@@ -200,7 +201,10 @@ object RepeatRewind {
             val lead = settings.leadMs.coerceAtLeast(0L)
             val stop = silence.first + minOf(lead, half)
             val start = stop + minOf(settings.restMs.coerceAtLeast(0L), (voiceBack - stop) / REST_SHARE)
-            val land = voiceBack + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
+            // The first word waits to be heard, giving up the lead: spent on the
+            // breath, it was a quarter of a short silence.
+            val back = voiceBack + minOf(lead, targetVoiced / 4)
+            val land = back + minOf(settings.landAfterMs.coerceAtLeast(0L), (targetVoiced * LAND_SHARE).toLong())
             plans += Plan(
                 from = here.position,
                 to = next.position,
@@ -211,7 +215,7 @@ object RepeatRewind {
                 startMs = start,
                 jumpMs = jumpMs,
                 landMs = land,
-                voiceBackMs = voiceBack,
+                voiceBackMs = back,
                 easeIn = settings.easeIn.coerceIn(0.05f, 0.95f),
                 bounds = bounds(here.position, next.position, weight),
                 recoated = recoated(segments, i + 1, endIndex),
@@ -358,17 +362,25 @@ object RepeatRewind {
 
     /**
      * The run's progress at linear time [t], as lungs fill: the flow swells from
-     * rest to its strongest at [easeIn] and falls away to rest at the turn, a
-     * quarter sine each side. It never draws at more than 1.57× the run's
-     * average (peaks near 1.9× read as fast on device), wherever the peak is.
+     * rest to its strongest at [easeIn], then slackens, but is still moving at
+     * the turn ([TURN]): eased all the way to rest there, the edge stood still
+     * for its last sixth and read as a breath held. It never draws at more than
+     * 1.6× the run's average (peaks near 1.9× read as fast on device).
      */
     internal fun ease(t: Float, easeIn: Float = Settings().easeIn): Float {
         val x = t.coerceIn(0f, 1f)
         val p = easeIn.coerceIn(0.05f, 0.95f)
         val quarter = (PI / 2).toFloat()
-        return if (x < p) p * (1f - cos(quarter * x / p))
-        else p + (1f - p) * sin(quarter * (x - p) / (1f - p))
+        val fall = quarter * TURN
+        // Distances at a peak flow of 1: a whole quarter wave up, part of one down.
+        val up = p / quarter
+        val down = (1f - p) / fall
+        val covered = if (x < p) up * (1f - cos(quarter * x / p)) else up + down * sin(fall * (x - p) / (1f - p))
+        return (covered / (up + down * sin(fall))).coerceIn(0f, 1f)
     }
+
+    /** How far down its quarter wave the flow has fallen when the breath turns: 0.7 leaves 45% of its peak. */
+    private const val TURN = 0.7f
 
     /** The strongest push: the word sets off at up to twice its own pace. */
     private const val EXHALE_MAX = 1f

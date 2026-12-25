@@ -182,15 +182,15 @@ class RepeatRewindTest {
         val quiet = listOf(6400L..7600L)
         val plans = RepeatRewind.plan(repeat, quiet)
         assertEquals(6400L, plans.single().stopMs)
-        assertEquals(6500L, plans.single().startMs)
-        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 6, 6500, p), 0f)
+        assertEquals(6460L, plans.single().startMs)
+        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 6, 6460, p), 0f)
         assertTrue(shade(plans, 6, 6700, 7) < 1f)
         // A short breath rests a fifth of its silence, so the run keeps most of it.
         assertEquals(7340L, RepeatRewind.plan(repeat, listOf(7300L..7500L)).single().startMs)
     }
 
     @Test
-    fun `the edge draws in like a breath - swelling, then easing to the turn`() {
+    fun `the edge draws in like a breath - swelling, then slackening into a moving turn`() {
         for (peak in listOf(0.35f, 0.5f, 0.7f)) {
             val flow = (0 until 200).map { RepeatRewind.ease((it + 1) / 200f, peak) - RepeatRewind.ease(it / 200f, peak) }
             val top = flow.indices.maxByOrNull { flow[it] }!!
@@ -198,9 +198,10 @@ class RepeatRewindTest {
             // Swells all the way up to the peak and falls all the way after it.
             assertTrue((1..top).all { flow[it] >= flow[it - 1] - 1e-6f })
             assertTrue((top + 1 until 200).all { flow[it] <= flow[it - 1] + 1e-6f })
-            // Never faster than 1.57 times its average, and at rest at both ends.
-            assertTrue(flow.max() * 200 < 1.58f)
-            assertTrue(flow.first() * 200 < 0.05f && flow.last() * 200 < 0.05f)
+            // It gathers from rest, never rushes, and is still moving when it turns.
+            assertTrue(flow.first() * 200 < 0.05f)
+            assertTrue(flow.max() * 200 < 1.6f)
+            assertTrue(flow.last() * 200 > 0.5f)
         }
     }
 
@@ -276,8 +277,8 @@ class RepeatRewindTest {
         assertEquals(6, RepeatRewind.planAt(plans, 11, 11400L)?.preIndex)
         assertTrue(!RepeatRewind.running(plans, 11, 11400L))
         // In the second silence, after the rest, the edge sets off from full ink and undoes every word.
-        assertTrue(RepeatRewind.running(plans, 11, 11600L))
-        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 11, 11600, p), 0f)
+        assertTrue(RepeatRewind.running(plans, 11, 11560L))
+        for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 11, 11560, p), 0f)
         assertEquals(0f, shade(plans, 11, 11990, 7), 0f)
         // Landed: the words wait unread again, not still running.
         assertEquals(0f, shade(plans, 12, 12000, 5), 0f)
@@ -310,20 +311,21 @@ class RepeatRewindTest {
         // Al-Afasy's 2:17 (12 back to 10) and 2:23 (10 back to 9), as the audio has them.
         val cases = listOf(
             listOf(seg(11, 11000, 12190), seg(12, 12190, 13720), seg(10, 13720, 14600)) to 13347L..13764L,
-            listOf(seg(9, 7000, 8280), seg(10, 8280, 9550), seg(9, 9550, 10400)) to 9194L..9624L,
+            listOf(seg(9, 7000, 8280), seg(10, 8280, 9550), seg(9, 9550, 10500)) to 9194L..9624L,
         )
         for ((segments, quiet) in cases) for (lead in listOf(0L, 100L, 200L)) {
             val plan = RepeatRewind.plan(segments, listOf(quiet), RepeatRewind.Settings(leadMs = lead)).single()
             // Heard time is ink time less the lead: the last word is done as the voice stops...
             assertEquals(quiet.first, plan.stopMs - lead)
-            // ...and the breath turns as the fresh coat begins, whatever the lead.
-            assertEquals(quiet.last, plan.landMs)
-            assertEquals(quiet.last, plan.voiceBackMs)
+            // ...and the breath turns as the voice is heard again, where the fresh coat begins.
+            assertEquals(quiet.last, plan.landMs - lead)
+            assertEquals(plan.landMs, plan.voiceBackMs)
         }
         // A lead longer than half a short silence leaves half of it to run in.
         val short = RepeatRewind.plan(repeat, listOf(7400L..7600L), RepeatRewind.Settings(leadMs = 300L)).single()
         assertEquals(7500L, short.stopMs)
-        assertEquals(7600L, short.landMs)
+        // Nor does waiting for the voice cost the first word more than a quarter of its time.
+        assertEquals(7850L, short.landMs)
     }
 
     @Test
@@ -333,6 +335,6 @@ class RepeatRewindTest {
         assertTrue(RepeatRewind.running(plans, 7, 7620L))
         for (p in 3..7) assertEquals(UNTOUCHED, shade(plans, 7, 7620, p), 0f)
         assertTrue(shade(plans, 7, 7900, 7) < 1f)
-        assertEquals(0f, shade(plans, 7, 8000, 3), 0f)
+        assertEquals(0f, shade(plans, 7, 8100, 3), 0f)
     }
 }

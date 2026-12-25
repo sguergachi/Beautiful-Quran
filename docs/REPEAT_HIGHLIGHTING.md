@@ -697,19 +697,25 @@ too fast and abrupt, so it became this single continuous edge.)
 - **A breath in, a word out** (the owner's call, 2026-12-25). The rewind should
   feel like the reciter inhaling before he speaks. The held word's ink finishes
   as the voice stops (`Plan.stopMs`); the eye, which follows the ink, rests
-  there up to 100 ms, at most a fifth of the silence (`Settings.restMs`); then
-  the edge draws in over all that is left of the silence and turns where the
-  fresh coat begins, with no wait there. (It landed 100 ms early for an
-  afternoon: a breath held before speaking.) `ease` is the flow of a breath: a
-  quarter sine up to its strongest at `rewindEaseIn` (halfway), a quarter sine
-  down to the turn, never over 1.57× its average (a smootherstep's 1.9× read as
-  fast; the earlier steady middle read as mechanical). Each word takes a share
-  of the run in proportion to its letters.
+  there about 100 ms (`Settings.restMs`, 60, at most a fifth of the silence,
+  plus the breath's own slow first letters); then the edge draws in over all
+  that is left of the silence. It turns where the voice is *heard* again and the
+  first re-said word begins there too, giving up its lead (at most a quarter of
+  its time): spent on the breath, the speaker's 100 ms was a quarter of a short
+  silence. `ease` is the flow of a breath: a quarter sine up to its strongest at
+  `rewindEaseIn` (halfway), then falling, but still at 45% of it at the turn.
 - **The breath pushes the word out.** `exhale` compares the breath's speed in
   letters with the target word's own; the quicker the breath, the harder the
   word's orange sets off (`HighlightWashWindow.push`, up to twice its pace),
   settling back onto the voice across the word and never more than 100 ms
   ahead of it. Only the first re-said word is pushed, and its gloss is not.
+- **Judge it on frames, not on the plan.** The first cut of this passed its
+  tests and looked wrong when 2:17 and 2:23 were recorded: three words went in
+  about 200 ms of a 417 ms silence, then the line stood blank for about 200 ms.
+  The edge eased to rest, which looks finished long before it is, and
+  `sweepEasing`'s slow start swallowed the push (11% of the word drawn 91 ms
+  after the turn). So the edge turns while moving, and a pushed word skips that
+  ease in (`MediaEntry.clock`).
 - **The fresh coat.** Once the repeat is under way a rewound word is unread
   (`shade` 0) until its orange coat comes; the renderer reveals it under that
   coat (`InkMotion.rewindInk` = the greater of the old coat left and the orange
@@ -736,8 +742,8 @@ too fast and abrupt, so it became this single continuous edge.)
   every word dimmed nearly evenly and the backward motion could not be seen),
   whose revealed share shrinks from the word's end, resting at the unread
   look behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
-  after the shader); in the Arabic + gloss tiles, a paper gradient with a soft
-  edge. The gloss and transliteration lines are left alone: the
+  after the shader); in the Arabic + gloss tiles, a fade of the glyphs
+  themselves (a paper gradient missed marks leaning out of the tile). The gloss and transliteration lines are left alone: the
   word-by-word translation stays readable through the rewind (an earlier cut
   faded it, whole and then with a moving edge). English-only
   prose is skipped: it is in meaning order, where a rewind by Arabic position
