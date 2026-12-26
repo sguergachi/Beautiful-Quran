@@ -717,10 +717,7 @@ class ReaderViewModel(
             stopBoundaries = stopBoundaries(item.surah, item.ayah, segments))
     }
 
-    /**
-     * Where the words after a marked stop (EnglishPauses.marksStop) are timed to
-     * begin: a reciter's pause there can be shallow, so it is looked for there.
-     */
+    /** [EnglishPauses.stopBoundaries] of the verse on the page. */
     private fun stopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         // Fixed per verse and timing table; the poll asks every frame.
         stopBoundaryCache?.let { (key, value) -> if (key.first == surahId && key.second == ayah && key.third === segments) return value }
@@ -734,12 +731,7 @@ class ReaderViewModel(
     private fun computeStopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         val words = _uiState.value.content?.takeIf { it.surah.id == surahId }
             ?.ayahs?.firstOrNull { it.number == ayah }?.words ?: return emptyList()
-        var highWater = Int.MIN_VALUE
-        val firstStart = HashMap<Int, Long>()
-        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
-        return words.zipWithNext().mapNotNull { (word, next) ->
-            if (EnglishPauses.marksStop(word.arabic)) firstStart[next.position] else null
-        }
+        return EnglishPauses.stopBoundaries(words, segments)
     }
 
     /** Verses whose pauses the English should know before they play: this one and the next two. */

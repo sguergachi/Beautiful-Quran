@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beautifulquran.data.QuranRepository
+import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.observeTimingGeneration
@@ -12,6 +13,7 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightEngineVersion
+import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.HighlightSession
 import com.beautifulquran.domain.HighlightSyncState
 import com.beautifulquran.domain.HighlightTimingContext
@@ -21,6 +23,8 @@ import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.reader.ActiveWord
 import com.beautifulquran.ui.reader.ActiveWordPollCache
+import com.beautifulquran.ui.reader.EnglishPauses
+import com.beautifulquran.ui.reader.InkEngine
 import com.beautifulquran.ui.reader.closingInkLeadMs
 import com.beautifulquran.ui.reader.feedVoiceEnergy
 import com.beautifulquran.ui.reader.litWithLead
@@ -69,7 +73,10 @@ data class TimingsLabUiState(
     /** Marks dropped in the current record pass (enables the in-pass Undo). */
     val recordedMarks: Int = 0,
     val error: String? = null,
-)
+) {
+    /** The open verse's recitation, once it has loaded. */
+    val audioUrl: String? get() = reciter?.takeIf { ayahData != null }?.audioUrl(surahId, ayah)
+}
 
 class TimingsLabViewModel(
     private val repository: QuranRepository,
@@ -104,6 +111,7 @@ class TimingsLabViewModel(
     private var preparedFor: List<Segment>? = null
     private var prepared = HighlightEngine.PreparedTimings.prepare(emptyList())
     private var timingRevision = 0L
+    private var stopBoundaries: List<Long> = emptyList()
 
     val playerState: StateFlow<PlayerUiState> = player.state
 
@@ -232,6 +240,7 @@ class TimingsLabViewModel(
             preparedFor = segments
             prepared = HighlightEngine.PreparedTimings.prepare(segments)
             timingRevision++
+            stopBoundaries = EnglishPauses.stopBoundaries(st.ayahData?.words.orEmpty(), segments)
         }
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)
@@ -244,6 +253,7 @@ class TimingsLabViewModel(
                 settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
             ),
         )
+        pinPauses(st, sample, observation.visiblePositionMs, voiceMs, segments)
         _highlightSyncState.value = observation.syncState
         val lead = closingInkLeadMs(settings.value.readingMode, reciterId)
         _activeWord.value = activeWordCache.observed(
@@ -256,6 +266,21 @@ class TimingsLabViewModel(
             reciterId = reciterId,
             inkLeadMs = lead,
         )
+    }
+
+    /**
+     * The reciter's real pauses, pinned as the reader pins its own: the ink
+     * stands still in them, and the closing word ends with the voice rather
+     * than at its end mark. The Lab may be up with no reader behind it.
+     */
+    private fun pinPauses(
+        st: TimingsLabUiState, sample: HighlightPlaybackSample, positionMs: Long, voiceMs: Long, segments: List<Segment>,
+    ) {
+        if (settings.value.readingMode != ReadingMode.ENGLISH_ONLY && !InkEngine.readsPauses) return
+        val url = st.audioUrl ?: return
+        EnglishPauses.pin(sample.item.reciter, st.surahId, st.ayah, sample.inkGeneration, url, positionMs, voiceMs,
+            nextWordMs = segments.firstOrNull { it.startMs > positionMs }?.startMs,
+            stopBoundaries = stopBoundaries)
     }
 
     /**
