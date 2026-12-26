@@ -573,7 +573,10 @@ object TajweedPacing {
         }.toFloat()
         val voicedMs = voice.voicedMs * spoken
         if (runUp <= 0f || voicedMs <= 0f) return null
-        val after = if (lastPronounced > waqfIndex) 0.5f else 0f
+        // What is said once the hold is over, a mushaddad closer's own ghunnah
+        // included (جَآنّٞ): served in the same beat, so it is not the hold's.
+        val afterHolds = (waqfIndex + 1 until n).sumOf { excess[it].toDouble() }.toFloat()
+        val after = afterHolds + if (lastPronounced > waqfIndex) 0.5f else 0f
         val count = (voice.beatMs?.takeIf { it > 0f }?.div(voicedMs) ?: (1f / (runUp + CLOSER_COUNTS + after)))
             .coerceAtMost(1f / (runUp + MIN_CLOSER_COUNTS + after))
         // The curve cruises at one rate, so the hold is what remains once every
@@ -587,8 +590,9 @@ object TajweedPacing {
         }
         if (runUpWidth <= 0f) return null
         val perWidth = (runUp - ownHolds).coerceAtLeast(MIN_CLOSER_COUNTS) * count / runUpWidth
-        val width = runUpWidth + 1f - slotStart - creep * slotWidth(waqfIndex, n, counts, lastPronounced)
-        val rest = 1f - perWidth * width - ownHolds * count
+        var width = runUpWidth + 1f - slotStart - creep * slotWidth(waqfIndex, n, counts, lastPronounced)
+        for (i in waqfIndex + 1 until n) if (excess[i] > 0f) width -= creep * slotWidth(i, n, counts, lastPronounced)
+        val rest = 1f - perWidth * width - (ownHolds + afterHolds) * count
         return if (rest > 0f) CloserHold(count, rest) else null
     }
 

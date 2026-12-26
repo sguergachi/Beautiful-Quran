@@ -619,7 +619,7 @@ object InkEngine {
         val voiced = TajweedPacing.voicedLetters(arabic)
         if (voiced <= 0 || voiced >= letters) return base
         val stretch = (letters / voiced).coerceAtMost(MAX_TEMPO_STRETCH)
-        return maxOf(base, (base * stretch).toInt()).coerceAtMost(tuning.maxSweepMs)
+        return maxOf(base, (base * stretch).toInt()).coerceAtMost(maxOf(base, tuning.maxSweepMs))
     }
 
     /** One-letter words would otherwise trail for three letters' time. */
@@ -749,7 +749,10 @@ object InkEngine {
         val raw = (word.durationMs / playbackSpeed).toInt().coerceAtLeast(0)
         val floor = minSweepFloorMs()
         if (raw <= 0) return floor
-        return raw.coerceIn(floor, tuning.maxSweepMs)
+        // The cap is for a word left waiting on a stretch of dead time. A
+        // verse's last word paced by the voice is only as long as it is held.
+        val heldToTheEnd = tuning.waqfByVoice && word.nextWordPosition == null
+        return if (heldToTheEnd) maxOf(raw, floor) else raw.coerceIn(floor, tuning.maxSweepMs)
     }
 
     /** Wall-clock dwell of the currently spoken repeat occurrence. Unlike

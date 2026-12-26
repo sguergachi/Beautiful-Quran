@@ -368,7 +368,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   high-water rule), `inRepeatChain(position, activeWord)`, the bundled
   `word(...) → InkEngine.Word(state, repeat)`, and
   `sweepMs(activeWord, speed)`, which clamps the karaoke hold into
-  `minSweepFloorMs()..maxSweepMs` — short holds scale **up** so a tiny word
+  `minSweepFloorMs()..maxSweepMs` (no upper cap on a verse's last word under
+  **Waqf by voice**: it is only as long as it is held) — short holds scale **up** so a tiny word
   still shows a wash (`minSweepMs + highlightLeadMs`; `minSweepMs` ships at
   260 ms, since a 140 ms floor filled a short word's gloss in too quickly), which is why the wash
   can outlive `Active` (see the sweep lifecycle below). The highlight lead

@@ -706,6 +706,17 @@ class TajweedPacingTest {
     }
 
     @Test
+    fun `a closer's own ghunnah is not taken from the letters before the hold`() {
+        // 55:39 جَآنّٞ at a 250 ms beat: ج takes a beat, then the alif is held
+        // until the nūn, whose two extra counts and own crossing end the word.
+        for (ms in listOf(2000, 3000, 4500)) {
+            val curve = requireNotNull(TajweedPacing.curve("جَآنّٞ", 1f, shippedCloser, null, TajweedPacing.Voice(ms.toFloat(), 250f)))
+            assertEquals("alif at $ms", 250f, reaches(curve, 1f / 3f, ms).toFloat(), 60f)
+            assertEquals("noon at $ms", ms - 700f, reaches(curve, 2f / 3f, ms).toFloat(), 150f)
+        }
+    }
+
+    @Test
     fun `a verse too short to give a beat still holds its closer`() {
         assertNull(TajweedPacing.beatMs(zumar60.take(2).map { it to 1000L }))
         val curve = requireNotNull(TajweedPacing.curve(mutakabbirin, 1f, shippedCloser, null, TajweedPacing.Voice(3000f, null)))

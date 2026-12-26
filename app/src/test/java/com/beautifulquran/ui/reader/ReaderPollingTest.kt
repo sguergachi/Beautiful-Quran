@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.playback.NowPlaying
@@ -159,6 +160,22 @@ class ReaderPollingTest {
         assertNull(at(3_240, 240))
         assertNull("with no lead the timing stands", at(3_000, 0))
         assertEquals(2_000L, at(1_500, 0)!!.durationMs)
+    }
+
+    @Test
+    fun `the last word is held for every lead the ink takes, but no clock correction`() {
+        val shipped = InkEngine.highlightLeadMs
+        try {
+            InkEngine.highlightLeadMs = 240
+            val lead = closingInkLeadMs(ReadingMode.ARABIC_ENGLISH, reciterId = 1)
+            assertEquals(readerHighlightCalibration(1, ReadingMode.ARABIC_ENGLISH).wordLeadMs, lead)
+            assertEquals(true, lead >= 240L)
+            // Hani's 100 ms source-clock advance moves his ink onto his voice, not ahead of it.
+            assertEquals(lead, closingInkLeadMs(ReadingMode.ARABIC_ENGLISH, reciterId = 7))
+            assertEquals(0L, closingInkLeadMs(ReadingMode.ENGLISH_ONLY, reciterId = 1))
+        } finally {
+            InkEngine.highlightLeadMs = shipped
+        }
     }
 
     @Test

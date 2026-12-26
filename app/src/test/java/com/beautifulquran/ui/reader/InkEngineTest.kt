@@ -699,8 +699,23 @@ class InkEngineTest {
         )
         assertEquals(
             InkEngine.tuning.maxSweepMs,
-            InkEngine.sweepMs(active(1, durationMs = 60_000), playbackSpeed = 1f),
+            InkEngine.sweepMs(active(1, durationMs = 60_000).copy(nextWordPosition = 2), playbackSpeed = 1f),
         )
+    }
+
+    @Test
+    fun `a verse's last word is inked for as long as it is held`() {
+        val closer = active(1, durationMs = 11_000)
+        assertEquals(11_000, InkEngine.sweepMs(closer, playbackSpeed = 1f))
+        assertEquals(22_000, InkEngine.sweepMs(closer, playbackSpeed = .5f))
+        assertEquals(11_000, InkEngine.tempoSweepMs(11_000, "إِذۡ", paced = false))
+        val shipped = InkEngine.tuning
+        try {
+            InkEngine.tuning = shipped.copy(waqfByVoice = false)
+            assertEquals(shipped.maxSweepMs, InkEngine.sweepMs(closer, playbackSpeed = 1f))
+        } finally {
+            InkEngine.tuning = shipped
+        }
     }
 
     @Test

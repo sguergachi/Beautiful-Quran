@@ -63,6 +63,9 @@ covered by `HighlightEngineTest`:
 - **Nothing is lit before the first word starts** — this covers the basmalah
   lead-in on the first ayah of a surah, where audio plays before word 1.
 - **Nothing is lit after the last word ends** (`positionMs >= last.endMs`).
+  The reader reads this rule on the *voice*: its ink clock runs ahead, so it
+  asks `activeInfo(positionMs, leadMs)`, which keeps the last word lit for that
+  lead (`closingInkLeadMs`, `litWithLead`; the Timings Lab uses the same).
 - **Empty timings light nothing** (returns `null`).
 
 ## The core: `activeIndex` (binary search)

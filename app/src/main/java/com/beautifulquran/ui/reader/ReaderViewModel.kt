@@ -150,12 +150,23 @@ internal fun readerHighlightCalibration(
 
 /**
  * How much longer than its timing a verse's last word is held, so it ends with
- * the voice ([ActiveWord.inkLeadMs]): the Arabic's own lead. The reciter's clock
- * advance is a correction, not a lead, and English keeps its own verse clock.
+ * the voice ([ActiveWord.inkLeadMs]): everything [readerHighlightCalibration]
+ * runs ahead by, but for the reciter's clock advance, which is a correction and
+ * not a lead. English keeps its own verse clock.
  */
-internal fun closingInkLeadMs(readingMode: ReadingMode): Long =
+internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int): Long =
     if (readingMode == ReadingMode.ENGLISH_ONLY || !InkEngine.tuning.waqfByVoice) 0L
-    else InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L)
+    else (readerHighlightCalibration(reciterId, readingMode).wordLeadMs - ReciterSync.highlightAdvanceMs(reciterId))
+        .coerceAtLeast(0L)
+
+/** The word lit at [observation], a verse's last held through [leadMs] ([closingInkLeadMs]).
+ * Shared by the reader and the Timings Lab, so an end mark is judged on the page's own ink. */
+internal fun litWithLead(
+    observation: HighlightObservation,
+    timings: HighlightEngine.PreparedTimings,
+    leadMs: Long,
+): HighlightEngine.ActiveInfo? =
+    observation.visibleActive ?: timings.activeInfo(observation.visiblePositionMs, leadMs)
 
 /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
 internal fun englishInkLeadMs(readingMode: ReadingMode): Long =
@@ -791,11 +802,10 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
-            val lead = closingInkLeadMs(settings.settings.value.readingMode)
+            val lead = closingInkLeadMs(settings.settings.value.readingMode, playback.item.reciter)
             activeWordPollCache.observed(
                 ayah = playback.item.ayah,
-                info = it.observation.visibleActive
-                    ?: it.timing.timings.activeInfo(it.observation.visiblePositionMs, lead),
+                info = litWithLead(it.observation, it.timing.timings, lead),
                 positionMs = it.observation.visiblePositionMs,
                 segments = it.timing.timings.segments,
                 voiceMs = it.timing.voiceStartMs,
