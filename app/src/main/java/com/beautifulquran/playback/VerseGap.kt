@@ -132,6 +132,11 @@ internal class VerseGapPlayer(
                 if (playbackState == Player.STATE_IDLE && inGap()) endGap(play = false)
             }
 
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // The verse itself again: the silence named it as just ended.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) onSilence(null)
+            }
+
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 // The queue was emptied: there is no verse left to hold.
                 if (timeline.isEmpty && (heldIndex != null || inGap())) abandonGap()

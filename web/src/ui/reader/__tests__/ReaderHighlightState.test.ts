@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Segment } from '../../../data/models'
 import { PreparedTimings } from '../../../domain/HighlightEngine'
+import * as InkEngine from '../InkEngine'
 import {
   readerAyahInkPolicyActive,
   readerHighlightKey,
@@ -66,6 +67,20 @@ describe('ReaderHighlightState', () => {
     ).activeWord?.wordPosition
     expect([at(50, true), at(500, true), at(850, true), at(1_000, true)]).toEqual([undefined, 2, 2, 2])
     expect(at(1_000, false)).toBeUndefined()
+  })
+
+  it('dries the closing word and its repeat once the verse is over', () => {
+    const at = (positionMs: number) => readerHighlightState(
+      { ayah: 1, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 7, repeatRange: null, pauseFollows: true },
+      prepared([
+        { position: 1, startMs: 0, endMs: 300 }, { position: 2, startMs: 300, endMs: 500 },
+        { position: 1, startMs: 500, endMs: 600 }, { position: 2, startMs: 600, endMs: 800 },
+      ]),
+    )
+    const ink = (positionMs: number) => [1, 2].map((p) => InkEngine.word(p, at(positionMs).activeWord, true, false))
+    expect(ink(700).map((w) => [w.state, w.repeat])).toEqual([['Recited', true], ['Active', true]])
+    expect(ink(900).map((w) => [w.state, w.repeat])).toEqual([['Recited', false], ['Recited', false]])
+    expect(readerHighlightKey(at(700))).not.toBe(readerHighlightKey(at(900)))
   })
 
   it('opens the next verse late in the pause without moving the page to it', () => {

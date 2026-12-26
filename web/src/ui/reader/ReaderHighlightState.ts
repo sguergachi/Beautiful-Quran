@@ -119,7 +119,8 @@ export function readerHighlightState(
   let activeWord: ActiveWord | null = null
   if (!activeBasmalah && input.ayah > 0) {
     const queryMs = input.highlightPositionMs ?? input.positionMs
-    const info = prepared?.activeInfo(queryMs) ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
+    const lit = prepared?.activeInfo(queryMs)
+    const info = lit ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
     if (info) {
       activeWord = {
         ayah: input.ayah,
@@ -133,6 +134,7 @@ export function readerHighlightState(
         nextWordPosition: info.nextPosition ?? null,
         nextDurationMs: info.nextHoldMs ?? null,
         activation: input.activation ?? 0,
+        ...(lit ? null : { finished: true }),
       }
     }
   }
@@ -155,6 +157,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
     word?.startMs ?? '-',
     word?.spokenMs ?? '-',
     word?.isRepeat ?? '-',
+    word?.finished ?? false,
     word?.highWater ?? '-',
     word?.repeatStart ?? '-',
     word?.activation ?? 0,

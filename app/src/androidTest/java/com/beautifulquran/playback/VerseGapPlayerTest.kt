@@ -153,6 +153,17 @@ class VerseGapPlayerTest {
         assertEquals(null, onMain { silence })
     }
 
+    /** Left standing, it would keep naming a verse that is being said again. */
+    @Test
+    fun repeatingOneVerseWithdrawsItsSilence() {
+        play()
+        onMain { player.repeatMode = Player.REPEAT_MODE_ONE }
+        awaitFirstSilence()
+        await("the same verse again") { exo.isPlaying && exo.currentPosition in 1L..200L }
+        assertEquals(0, onMain { exo.currentMediaItemIndex })
+        assertEquals(null, onMain { silence })
+    }
+
     /** The reader lifts the next verse's cover on this clock. */
     @Test
     fun theSilenceSaysWhenItEndsAndIsWithdrawnByAPause() {

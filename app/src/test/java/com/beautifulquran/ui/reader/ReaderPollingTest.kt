@@ -15,6 +15,23 @@ import org.junit.Test
 class ReaderPollingTest {
 
     @Test
+    fun `a verse's last word turns finished once, and stays that one word`() {
+        val segments = listOf(Segment(position = 1, startMs = 0, endMs = 1_000))
+        val timings = HighlightEngine.PreparedTimings.prepare(segments)
+        val cache = ActiveWordPollCache()
+        fun at(ms: Long): ActiveWord? {
+            val lit = timings.activeInfo(ms)
+            return cache.observed(ayah = 3, info = lit ?: timings.closingInfo(ms), positionMs = ms,
+                segments = segments, voiceMs = 0, activation = 1, finished = lit == null)
+        }
+        val said = at(500)!!
+        assertEquals(false, said.finished)
+        val paused = at(1_000)!!
+        assertEquals(said.copy(finished = true), paused)
+        assertSame(paused, at(9_000))
+    }
+
+    @Test
     fun `resuming the same ayah restarts its polling flow`() {
         val nowPlaying = NowPlaying(surahId = 2, ayah = 5, reciterId = 7)
         val paused = PlayerUiState(nowPlaying = nowPlaying)

@@ -74,10 +74,22 @@ internal fun rememberEnglishScrollPerformance(ayah: Ayah, voiced: ActiveWord?): 
             else clock.wordAt(frame.inkMs)
         }
     }
+    // The voice can be done a moment before this levelled ink is: a verse in the
+    // pause after it is finished only once its closing gloss is.
+    val inked by remember(clock, ayah) {
+        derivedStateOf {
+            if (current.value?.finished != true) return@derivedStateOf false
+            val closing = index ?: return@derivedStateOf true
+            val frame = timeline.frame() ?: return@derivedStateOf true
+            (clock?.progress(closing, frame.inkMs) ?: 1f) >= 1f
+        }
+    }
     val at = index
     val window = at?.let { clock?.window(it) }
     val active = if (voiced == null || at == null || window == null || at !in ayah.words.indices) voiced
-        else remember(voiced, at, window) { englishClockActiveWord(voiced, ayah, at, window) }
+        else remember(voiced, at, window, inked) {
+            englishClockActiveWord(voiced, ayah, at, window).copy(finished = inked)
+        }
     return EnglishScrollPerformance(clock, active)
 }
 

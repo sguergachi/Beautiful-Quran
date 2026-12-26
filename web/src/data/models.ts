@@ -137,4 +137,7 @@ export interface ActiveWord {
   /** Next timing owner and its karaoke hold at 1x (short-word ink lead-in). */
   nextWordPosition?: number | null
   nextDurationMs?: number | null
+  /** The verse is over and its pause is running: every word is read, none Active
+   * (Android `ActiveWord.finished`). */
+  finished?: boolean
 }

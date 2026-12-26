@@ -118,6 +118,13 @@ data class ActiveWord(
     /** Media3's generation, retained when a tap pins [activation] for the wash. */
     val playbackActivation: Long = activation,
     val reciterId: Int? = null,
+    /**
+     * The verse is over and its pause is running ([PreparedTimings.closingInfo]):
+     * this word is kept only to say where the page is. Every word is read, none
+     * is Active, so the wet glint and a repeat's orange dry as they do when the
+     * voice moves on to another word.
+     */
+    val finished: Boolean = false,
 )
 
 /**
@@ -184,6 +191,8 @@ internal class ActiveWordPollCache {
         voiceMs: Long,
         activation: Long,
         reciterId: Int? = null,
+        /** [info] is the verse's last word, already said ([ActiveWord.finished]). */
+        finished: Boolean = false,
     ): ActiveWord? {
         val washStart = info?.let { openingWashStartMs(it.startMs, it.position, segments, positionMs, voiceMs) }
         return activeWord(
@@ -192,6 +201,7 @@ internal class ActiveWordPollCache {
             activation = activation,
             washStartMs = washStart ?: Long.MIN_VALUE,
             reciterId = reciterId,
+            finished = finished,
         )
     }
 
@@ -202,6 +212,7 @@ internal class ActiveWordPollCache {
         /** Voice time for this word's wash. [Long.MIN_VALUE] keeps [info]'s start. */
         washStartMs: Long = Long.MIN_VALUE,
         reciterId: Int? = null,
+        finished: Boolean = false,
     ): ActiveWord? {
         if (info == null) {
             this.info = null
@@ -214,7 +225,7 @@ internal class ActiveWordPollCache {
             ayah == this.ayah &&
             activation == this.activation &&
             startMs == this.washStartMs &&
-            cached != null && cached.reciterId == reciterId
+            cached != null && cached.reciterId == reciterId && cached.finished == finished
         ) {
             return cached
         }
@@ -232,6 +243,7 @@ internal class ActiveWordPollCache {
             repeatStart = info.repeatStart,
             activation = activation,
             reciterId = reciterId,
+            finished = finished,
         ).also {
             this.info = info
             this.ayah = ayah
@@ -772,11 +784,13 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
+            val lit = it.observation.visibleActive
             activeWordPollCache.observed(
                 ayah = playback.item.ayah,
-                info = it.observation.visibleActive
+                info = lit
                     ?: it.timing.timings.closingInfo(it.observation.visiblePositionMs)
                         ?.takeIf { _ -> pauseFollows(playback.item) },
+                finished = lit == null,
                 positionMs = it.observation.visiblePositionMs,
                 segments = it.timing.timings.segments,
                 voiceMs = it.timing.voiceStartMs,
@@ -831,6 +845,8 @@ class ReaderViewModel(
      * in the same frames as its first word washes in, and the wash is not seen.
      */
     val openingAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it }) { np, playback ->
+        // Repeating one verse: what comes next is this verse again.
+        if (player.state.value.repeatMode == Player.REPEAT_MODE_ONE) return@pollingWhileLoaded null
         val silence = player.verseSilence
             ?.takeIf { it.mediaId == PlayerController.mediaId(np.surahId, np.ayah, np.reciterId) }
             ?: return@pollingWhileLoaded null
