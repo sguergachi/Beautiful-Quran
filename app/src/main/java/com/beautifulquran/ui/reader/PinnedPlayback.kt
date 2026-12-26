@@ -4,10 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
@@ -33,7 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
-import com.beautifulquran.ui.home.ReturnToAyahPill
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.QuranTheme
 
@@ -46,7 +43,7 @@ class PinnedPlaybackHost {
     var player by mutableStateOf<PlayerUiState?>(null)
     var reciterName by mutableStateOf("")
     var enabled by mutableStateOf(true)
-    var thisSurahLoaded by mutableStateOf(false)
+    var voiceLoaded by mutableStateOf(false)
     /** Draw-phase read. Assigning this must not publish the animated float. */
     var chromeAlpha: () -> Float = { 1f }
     var onPlayPause: () -> Unit = {}
@@ -68,6 +65,9 @@ class PinnedPlaybackHost {
     var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
     var onSelectReciter: (Reciter) -> Unit = {}
     var onViewAllReciters: () -> Unit = {}
+    /** The reader's page is not on the playing chapter ([BackToPlaying]). */
+    var backToPlaying by mutableStateOf(false)
+    var onBackToPlaying: () -> Unit = {}
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -136,7 +136,7 @@ internal fun PinnedChapterPlayback(
     ) {
         PlayerBar(
             state = state,
-            isThisSurahLoaded = host.thisSurahLoaded,
+            voiceLoaded = host.voiceLoaded,
             enabled = !host.closing && (onCover || host.enabled),
             chromeAlpha = { if (onCover) 1f else host.chromeAlpha() },
             reciterName = host.reciterName,
@@ -188,19 +188,19 @@ internal fun PinnedChapterPlayback(
                 }
             },
             belowReciter = {
-                AnimatedVisibility(
-                    visible = showCoverChrome,
-                    enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-                    exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
-                ) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        ReturnToAyahPill(
-                            chapterLabel = host.chapterLabel,
-                            ayahLabel = host.ayahLabel,
-                            onClick = host.onOpenNowPlaying,
-                        )
-                    }
-                }
+                // One pill for both sheets: it holds its place through a turn
+                // to another chapter, and leaves on the way to the playing one.
+                BackToPlayingRow(
+                    visible = showCoverChrome || (host.backToPlaying && !onCover),
+                    chapterLabel = host.chapterLabel,
+                    ayahLabel = host.ayahLabel,
+                    onClick = {
+                        when {
+                            onCover -> host.onOpenNowPlaying()
+                            host.enabled -> host.onBackToPlaying()
+                        }
+                    },
+                )
             },
         )
     }

@@ -177,6 +177,8 @@ internal fun MushafReadingSheet(
     onInkLabClick: () -> Unit = {},
     playerState: PlayerUiState,
     isThisSurahLoaded: Boolean,
+    /** A verse is loaded, in this chapter or another: the transport is the playing chapter's. */
+    voiceLoaded: Boolean,
     enabled: Boolean,
     onOpenChapters: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -220,6 +222,11 @@ internal fun MushafReadingSheet(
     reciterPicks: ReciterQuickPicks? = null,
     onSelectReciter: (Reciter) -> Unit = {},
     onViewAllReciters: () -> Unit = {},
+    /** The page is not on the playing chapter: the reciter's line offers the way back ([BackToPlaying]). */
+    backToPlaying: Boolean = false,
+    playingChapterLabel: String = "",
+    playingAyahLabel: String = "",
+    onBackToPlaying: () -> Unit = {},
     /** The reader's More panel, which this layout raises from its transport. */
     morePanel: ReaderHeaderState,
     morePanelContent: @Composable (room: ClosedRange<Dp>, modifier: Modifier) -> Unit,
@@ -357,13 +364,13 @@ internal fun MushafReadingSheet(
                         label = "Previous",
                         tint = primary,
                         onClick = onFastBackward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(controlSize),
                     )
                     QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
                         PlayPauseGlyph(
-                            playing = playerState.offersPause && isThisSurahLoaded,
-                            buffering = playerState.awaitingSound && isThisSurahLoaded,
+                            playing = playerState.offersPause && voiceLoaded,
+                            buffering = playerState.awaitingSound && voiceLoaded,
                             tint = primary,
                         )
                     }
@@ -372,7 +379,7 @@ internal fun MushafReadingSheet(
                         label = "Next",
                         tint = primary,
                         onClick = onFastForward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(controlSize),
                     )
                     Box(
@@ -436,26 +443,33 @@ internal fun MushafReadingSheet(
                         // the reading still counts as reciting, and the notice is
                         // the only place the reader learns why the voice stopped.
                         val notice = playerState.error
-                        ReciterNameButton(
-                            name = reciterName,
-                            notice = notice,
-                            onDismissNotice = onDismissError,
-                            onClick = if (reciterPicker != null && reciterPicks != null) {
-                                { reciterPicker.open = !reciterPicker.open }
-                            } else {
-                                onOpenSettings
-                            },
-                            enabled = enabled && (!reciting || notice != null),
-                            disclosure = true,
-                            expanded = if (reciterPicker != null && reciterPicks != null) pickerShown else null,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = if (inkLabAvailable && notice == null) 48.dp else 0.dp)
-                                // An open picker's Close never recedes with the chrome.
-                                .graphicsLayer {
-                                    alpha = if (notice != null || pickerShown) 1f else secondaryFade
+                        BackToPlayingOrName(
+                            // A notice, or an open picker's Close, keeps the line.
+                            visible = backToPlaying && notice == null && !pickerShown,
+                            chapterLabel = playingChapterLabel,
+                            ayahLabel = playingAyahLabel,
+                            onClick = { if (enabled) onBackToPlaying() },
+                        ) {
+                            ReciterNameButton(
+                                name = reciterName,
+                                notice = notice,
+                                onDismissNotice = onDismissError,
+                                onClick = if (reciterPicker != null && reciterPicks != null) {
+                                    { reciterPicker.open = !reciterPicker.open }
+                                } else {
+                                    onOpenSettings
                                 },
-                        )
+                                enabled = enabled && (!reciting || notice != null),
+                                disclosure = true,
+                                expanded = if (reciterPicker != null && reciterPicks != null) pickerShown else null,
+                                modifier = Modifier
+                                    .padding(horizontal = if (inkLabAvailable && notice == null) 48.dp else 0.dp)
+                                    // An open picker's Close never recedes with the chrome.
+                                    .graphicsLayer {
+                                        alpha = if (notice != null || pickerShown) 1f else secondaryFade
+                                    },
+                            )
+                        }
                     }
                     if (inkLabAvailable && playerState.error == null) {
                         InkLabToggleButton(

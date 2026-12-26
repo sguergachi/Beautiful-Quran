@@ -1038,6 +1038,12 @@ private fun PaperStackApp(
                 if (!prefs.autoplayNextChapter) return@collect
                 val next = chapterAfter(finished, app.repository.surahs().map { it.id })
                     ?: return@collect
+                // A reader left on another chapter keeps its page: only the
+                // voice moves on, and the bar's pill follows it.
+                if (selectedSurahId != 0 && readerViewModel.pageSurahId != finished) {
+                    readerViewModel.playOnElsewhere(finished, next)
+                    return@collect
+                }
                 // Only a reader that is the layer on screen runs the transition:
                 // under Settings or the cover it would play out unseen and hold
                 // the next chapter's start behind it.
@@ -1484,6 +1490,20 @@ private fun PaperStackApp(
                             selectedStartWord = -1
                             selectedStartWords = emptyList()
                             selectedSearchText = null
+                        },
+                        onReturnToPlaying = { surahId, ayah ->
+                            // A fresh session on the voice: it opens at the
+                            // playing verse and follows it, as from Home's
+                            // return pill. Playback is not touched.
+                            readerViewModel.load(surahId)
+                            selectedSurahId = surahId
+                            selectedStartAyah = ayah
+                            selectedStartPlayback = false
+                            selectedStartWord = -1
+                            selectedStartWords = emptyList()
+                            selectedSearchText = null
+                            readerSession++
+                            restoredOpenSession = -1
                         },
                         onAyahSelectorExpandedChange = { ayahSelectorExpanded = it },
                         ayahWheelDismissSignal = ayahWheelDismissSignal,

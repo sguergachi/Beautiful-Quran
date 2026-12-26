@@ -423,7 +423,8 @@ internal const val MushafHandOffTurnReach = 2
  * playlist's far chapter, the book wrapping round — is a different place, and
  * turning across hundreds of leaves would be a long flicker, not a page.
  * [followingVoice] is false for a reader who has turned away by hand: their
- * paper is theirs and a chapter change under them is a jump as ever.
+ * paper is theirs, and a chapter they open is a jump as ever (autoplay's own
+ * change may leave them where they are: [mushafHandOffLeavesLeaf]).
  */
 internal fun mushafChapterHandOffTurns(
     currentLeafIndex: Int,
@@ -431,6 +432,20 @@ internal fun mushafChapterHandOffTurns(
     followingVoice: Boolean,
 ): Boolean = followingVoice &&
     kotlin.math.abs(targetLeafIndex - currentLeafIndex) in 1..MushafHandOffTurnReach
+
+/**
+ * Whether autoplay's move from [finishedSurahId] (0 when no chapter has just
+ * played out) to [openedSurahId] leaves the paper alone: the reader has turned
+ * by hand to leaves the finished chapter is not on, so they are reading
+ * something else and only the voice moves on.
+ */
+internal fun mushafHandOffLeavesLeaf(
+    finishedSurahId: Int,
+    openedSurahId: Int,
+    followingVoice: Boolean,
+    leafSurahIds: Set<Int>,
+): Boolean = finishedSurahId != 0 && openedSurahId == finishedSurahId + 1 &&
+    !followingVoice && leafSurahIds.isNotEmpty() && finishedSurahId !in leafSurahIds
 
 /**
  * Follow may pull the paper only while the leaf in view is the one it last

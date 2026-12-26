@@ -1467,6 +1467,35 @@ class ReaderViewModel(
         }
     }
 
+    /**
+     * Autoplay's hand-off while another chapter than [finished] is on the
+     * page: [next] starts with its basmalah and the page stays the reader's.
+     * Nothing is loaded into the reader, whose bar and pill already speak for
+     * a voice elsewhere, unless [next] is the very chapter being read.
+     */
+    fun playOnElsewhere(finished: Int, next: Int) {
+        viewModelScope.launch {
+            val surah = repository.surahs().firstOrNull { it.id == next } ?: return@launch
+            val reciter = currentReciter(repository.reciters())
+            // Something else was started while the names were read.
+            if (player.state.value.finishedSurahId != finished) return@launch
+            transportCursor.clear()
+            player.playSurah(
+                surahId = surah.id,
+                ayahCount = surah.ayahCount,
+                startAyah = 1,
+                reciter = reciter,
+                surahName = surah.nameTransliteration,
+                preserveRepeatRange = false,
+                startWithBasmalah = true,
+            )
+            settings.updateListeningPosition(surah.id, 1)
+        }
+    }
+
+    /** The chapter the reader is on, or is on its way to. */
+    val pageSurahId: Int get() = surahId
+
     /** Resume a loaded playlist from [ayah] and mark it as listened. */
     fun playLoadedFromAyah(ayah: Int) {
         transportCursor.clear()
@@ -1571,6 +1600,28 @@ class ReaderViewModel(
             setRepeatRange(ayah, ayah)
             return
         }
+        player.clearRepeatRange()
+        player.setRepeatMode(mode)
+    }
+
+    /** Back while the voice is in another chapter: restarts its verse, then steps to the one before. */
+    fun fastBackwardElsewhere() {
+        val ayah = player.liveNowPlaying?.ayah ?: return
+        when {
+            player.positionMs <= START_SEEK_GRACE_MS -> player.previous()
+            ayah == BASMALAH_PLAYLIST_AYAH -> player.seekToBasmalah()
+            else -> player.seekToAyah(ayah)
+        }
+    }
+
+    /**
+     * The bar's repeat while the voice is in another chapter: the sheet sets
+     * verses of the chapter on the page, so the loaded one steps through its
+     * modes as it does from Home.
+     */
+    fun cycleRepeatElsewhere() {
+        val state = playerState.value
+        val mode = BackToPlaying.nextRepeatMode(state.repeatMode, ranged = state.repeatRange != null)
         player.clearRepeatRange()
         player.setRepeatMode(mode)
     }
