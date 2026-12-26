@@ -11,6 +11,7 @@
   top: auto;
   bottom: calc(100% + 6px);
   transform-origin: bottom right;
+  animation-name: reader-more-in-above;
 }
 .reader-more[data-receded] {
   opacity: 0.017;
@@ -19,13 +20,13 @@
 .reader-more-panel {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  inset-inline-end: 0;
   z-index: 8;
   min-width: 220px;
   padding: 6px 0;
-  background: var(--paper);
+  background: var(--paper-surface, var(--paper));
   border: 1px solid var(--ink-rung-hairline);
-  border-radius: var(--radius, 12px);
+  border-radius: 12px;
   transform-origin: top right;
   animation: reader-more-in 240ms cubic-bezier(0.1, 0.9, 0.2, 1) both;
 }
@@ -33,6 +34,12 @@
   from {
     opacity: 0;
     transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes reader-more-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
   }
 }
 .reader-more-row {

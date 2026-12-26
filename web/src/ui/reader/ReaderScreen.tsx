@@ -1702,7 +1702,7 @@ export function ReaderScreen({
                 showShare={!mushaf}
                 anchor="below"
                 disabled={recitingActive}
-                forceClosed={searchActive || state.gathering || recitingActive}
+                forceClosed={!isTop || repeatOpen || pickerOpen || searchActive || state.gathering || recitingActive}
               />
             ) : null}
           </div>
@@ -2018,7 +2018,7 @@ export function ReaderScreen({
               onShareImage={() => void appStore.shareGatheredImage()}
             />
           ) : null}
-          {state.gathering ? null : (
+          {gatherBarShown ? null : (
           <PlaybackPin active={playbackPinned}>
           <div ref={mushafGrid.footRef} className={`player-bar${coverChrome ? ' cover-chrome' : ''}`} data-mushaf-leaf={mushafLeafChrome || undefined} inert={ayahRailTipOpen || ayahRailTipRendered || bookmarkTipOpen || bookmarkTipRendered}>
             <ReciterPanel open={pickerOpen} buttonRef={reciterButtonRef} onClose={closePicker} />
@@ -2080,7 +2080,7 @@ export function ReaderScreen({
               </button>
             ) : null}
             <div className="player-transport">
-              {mushafLeafChrome ? <MushafTransportEnds reciting={recitingActive} surahId={content.surah.id} forceClosed={state.gathering} /> : null}
+              {mushafLeafChrome ? <MushafTransportEnds reciting={recitingActive} surahId={content.surah.id} forceClosed={!isTop || repeatOpen || pickerOpen || searchActive || state.gathering} /> : null}
               <button
                 type="button"
                 className="ctrl repeat-control"

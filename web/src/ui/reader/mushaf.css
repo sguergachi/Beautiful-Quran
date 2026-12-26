@@ -164,9 +164,9 @@
 }
 
 /* More at the transport's end edge, the panel rising from it (ReaderMore). */
-.mushaf-more {
+.reader-more.mushaf-more {
   position: absolute;
-  right: 18px;
+  inset-inline-end: 18px;
   top: 50%;
   margin-top: -20px;
 }
@@ -178,13 +178,22 @@
   padding: 0;
   background: none;
   border: none;
-  color: inherit;
+  color: var(--ink);
+  opacity: 0.34;
   cursor: pointer;
+  transition: opacity var(--recess-ms, 400ms) cubic-bezier(0.4, 0, 0.2, 1);
   -webkit-tap-highlight-color: transparent;
 }
 .mushaf-more-button svg {
   width: 20px;
   height: 20px;
+}
+.reader-more.mushaf-more[data-receded] {
+  opacity: 1;
+}
+.reader-more.mushaf-more[data-receded] .mushaf-more-button {
+  opacity: 0.017;
+  pointer-events: none;
 }
 
 .mushaf-transport-end--end {

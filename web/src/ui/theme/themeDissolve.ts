@@ -7,14 +7,17 @@
  */
 export function dissolveToTheme(mode: string, apply: () => void) {
   const doc = document as Document & {
-    startViewTransition?: (update: () => void) => unknown
+    startViewTransition?: (update: () => void) => {
+      ready?: Promise<void>
+      finished?: Promise<void>
+    }
   }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (typeof doc.startViewTransition !== 'function' || reduced) {
     apply()
     return
   }
-  doc.startViewTransition(() => {
+  const transition = doc.startViewTransition(() => {
     // Mirrors App.resolveTheme for the document attribute only.
     const resolved =
       mode === 'system'
@@ -26,4 +29,6 @@ export function dissolveToTheme(mode: string, apply: () => void) {
     else document.documentElement.setAttribute('data-theme', resolved)
     apply()
   })
+  transition?.ready?.catch(() => {})
+  transition?.finished?.catch(() => {})
 }

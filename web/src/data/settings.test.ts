@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyAyahTranslation,
   applyReadingMode,
   applyWordGloss,
   readingAppearanceKey,
@@ -194,6 +195,49 @@ describe('customize reading settings', () => {
     expect(applyWordGloss({ readingMode: 'arabic_only' }, false)).toEqual({
       showWordGloss: false,
     })
+  })
+
+  it('returns Both to Arabic only when ayah translation is turned off with no word-by-word', () => {
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_english', showWordGloss: false }, false),
+    ).toEqual({
+      showTranslation: false,
+      readingMode: 'arabic_only',
+    })
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_english', showWordGloss: true }, false),
+    ).toEqual({
+      showTranslation: false,
+    })
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_only', showWordGloss: false }, false),
+    ).toEqual({
+      showTranslation: false,
+    })
+  })
+
+  it('round-trips Both -> word-by-word off -> Both for both translation states', () => {
+    const offNoTrans = {
+      ...normalizeSettings({ readingMode: 'arabic_english', showWordGloss: true, showTranslation: false }),
+    }
+    const afterOff = { ...offNoTrans, ...applyWordGloss(offNoTrans, false) }
+    expect(afterOff.readingMode).toBe('arabic_only')
+    const backToBoth = { ...afterOff, ...applyReadingMode('arabic_english', afterOff) }
+    expect(backToBoth.readingMode).toBe('arabic_english')
+    expect(backToBoth.showWordGloss).toBe(true)
+
+    const withTrans = {
+      ...normalizeSettings({ readingMode: 'arabic_english', showWordGloss: true, showTranslation: true }),
+    }
+    const afterOffWithTrans = { ...withTrans, ...applyWordGloss(withTrans, false) }
+    expect(afterOffWithTrans.readingMode).toBe('arabic_only')
+    const backWithTrans = {
+      ...afterOffWithTrans,
+      ...applyReadingMode('arabic_english', afterOffWithTrans),
+    }
+    expect(backWithTrans.readingMode).toBe('arabic_english')
+    expect(backWithTrans.showWordGloss).toBe(false)
+    expect(backWithTrans.showTranslation).toBe(true)
   })
 
   it('summarises view and verse-mark script', () => {

@@ -12,6 +12,7 @@ import type {
   ThemeMode,
 } from '../../data/settings'
 import {
+  applyAyahTranslation,
   applyReadingLayout,
   applyReadingMode,
   applyWordGloss,
@@ -222,7 +223,22 @@ export function CustomizeScreen({
                     checked={settings.showTranslation}
                     checkParams={checkParams}
                     paintToken={checkPaintToken}
-                    onChange={(checked) => appStore.updateSettings({ showTranslation: checked })}
+                    onChange={(checked) => {
+                      const patch = applyAyahTranslation(settings, checked)
+                      const movesToArabic =
+                        patch.readingMode === 'arabic_only' &&
+                        document.activeElement?.id === 'setting-translation'
+                      appStore.updateSettings(patch)
+                      if (movesToArabic) {
+                        requestAnimationFrame(() => {
+                          document
+                            .querySelector<HTMLButtonElement>(
+                              '[aria-label="View"] button[aria-label="Arabic"]',
+                            )
+                            ?.focus()
+                        })
+                      }
+                    }}
                   />
                   <PaperSwitch
                     id="setting-gloss"
@@ -230,9 +246,22 @@ export function CustomizeScreen({
                     checked={settings.showWordGloss}
                     checkParams={checkParams}
                     paintToken={checkPaintToken}
-                    onChange={(checked) =>
-                      appStore.updateSettings(applyWordGloss(settings, checked))
-                    }
+                    onChange={(checked) => {
+                      const patch = applyWordGloss(settings, checked)
+                      const movesToArabic =
+                        patch.readingMode === 'arabic_only' &&
+                        document.activeElement?.id === 'setting-gloss'
+                      appStore.updateSettings(patch)
+                      if (movesToArabic) {
+                        requestAnimationFrame(() => {
+                          document
+                            .querySelector<HTMLButtonElement>(
+                              '[aria-label="View"] button[aria-label="Arabic"]',
+                            )
+                            ?.focus()
+                        })
+                      }
+                    }}
                   />
                 </div>
               </CustomizeReveal>

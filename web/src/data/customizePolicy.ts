@@ -51,6 +51,17 @@ export function applyWordGloss(
   return { showWordGloss }
 }
 
+/** Turning ayah translation off with word-by-word already off returns View to Arabic only. */
+export function applyAyahTranslation(
+  settings: Pick<Settings, 'readingMode' | 'showWordGloss'>,
+  showTranslation: boolean,
+): Partial<Settings> {
+  if (!showTranslation && !settings.showWordGloss && settings.readingMode === 'arabic_english') {
+    return { showTranslation: false, readingMode: 'arabic_only' }
+  }
+  return { showTranslation }
+}
+
 /** Which English the English Mushaf leaf may be set from (Android ENGLISH_LEAF_TEXTS). */
 export const ENGLISH_LEAF_TEXTS: EnglishLeafText[] = ['translation', 'gloss']
 

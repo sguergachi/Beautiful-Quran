@@ -35,6 +35,7 @@ export function ReaderMore({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const pinned = useAppSelector((s) => s.settings.pinnedSurahIds.includes(surahId))
 
   useEffect(() => {
@@ -47,7 +48,31 @@ export function ReaderMore({
       if (!ref.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setOpen(false)
+        triggerRef.current?.focus()
+        return
+      }
+      if (
+        event.key !== 'ArrowDown' &&
+        event.key !== 'ArrowUp' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      ) {
+        return
+      }
+      const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+      if (items.length === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      const current = items.indexOf(document.activeElement as HTMLButtonElement)
+      let next = 0
+      if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length
+      else if (event.key === 'ArrowUp') next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length
+      else if (event.key === 'End') next = items.length - 1
+      items[next]?.focus()
     }
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('keydown', onKey, true)
@@ -55,11 +80,12 @@ export function ReaderMore({
       window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [open ])
+  }, [open])
 
   return (
     <div className={['reader-more', className].filter(Boolean).join(' ')} data-anchor={anchor} data-receded={receded || undefined} ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         className={buttonClassName ?? 'settings-button icon-btn'}
         aria-label="More"

@@ -16,7 +16,6 @@ import { CustomizeScreen } from './CustomizeScreen'
 import { AcknowledgementsScreen } from './AcknowledgementsScreen'
 import { ComponentKitScreen, type InkLabState } from './ComponentKitScreen'
 import { ReadingHelp } from './ReadingHelp'
-import { takeRecitersRequest } from './openReciters'
 import { takeSettingsPageRequest } from './openSettingsPage'
 import { RecitersScreen } from './RecitersScreen'
 import { PlaybackScreen } from './PlaybackScreen'
@@ -73,7 +72,7 @@ export function SettingsScreen({
       setPage('main')
       return
     }
-    setPage(takeSettingsPageRequest() ?? (takeRecitersRequest() ? 'reciters' : 'main'))
+    setPage(takeSettingsPageRequest() ?? 'main')
   }, [isTop])
 
   useEffect(() => {

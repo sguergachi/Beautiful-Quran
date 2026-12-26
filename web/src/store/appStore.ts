@@ -706,6 +706,9 @@ class AppStore {
       if (reciter) void this.reloadTimingsAndReciter(reciter)
     }
     if (layoutChanged && this.state.content && this.state.readingPlace) {
+      if (settings.readingLayout === 'mushaf' && this.state.gathering) {
+        this.exitGather()
+      }
       const { surahId, ayah } = this.state.readingPlace
       const layer = this.state.stackLayer
       const origin = this.state.settingsOrigin
@@ -1175,7 +1178,14 @@ class AppStore {
   }
 
   async prev() {
-    await player.prev()
+    const np = this.state.player.nowPlaying
+    const voiceStartMs =
+      np &&
+      np.ayah !== BASMALAH_PLAYLIST_AYAH &&
+      this.state.content?.surah.id === np.surahId
+        ? (this.ensurePrepared(np.ayah)?.segments[0]?.startMs ?? 0)
+        : 0
+    await player.prev(voiceStartMs)
   }
 
   /** Reader transport — Android [ReaderViewModel.fastForward] parity. */

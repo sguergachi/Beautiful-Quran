@@ -159,6 +159,7 @@ export function VerseBookmarkRibbon({
   /** Small give as the fall lands (RibbonCloth), 0 at rest. */
   const give = useRef(0)
   const animating = useRef(false)
+  const falling = useRef(false)
   const controlsRef = useRef<AnimationPlaybackControls[]>([])
   const ribbonInkRef = useRef({ r: 179, g: 18, b: 47, a: 1 })
   const playbackInkRef = useRef({ r: 110, g: 104, b: 88 })
@@ -230,7 +231,8 @@ export function VerseBookmarkRibbon({
 
     // RibbonCloth: straight down. A long drop leans once, slightly, as the
     // air catches it — peaking mid-fall and gone by landing — never a sway.
-    const leanAmp = animating.current ? (fullLen > 300 ? 1.5 : 0.4) : 0
+    // Retract draws straight (Android RibbonCloth.kt).
+    const leanAmp = animating.current && falling.current ? (fullLen > 300 ? 1.5 : 0.4) : 0
     const lean = Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * leanAmp
 
     const lateral = (y: number) => {
@@ -391,7 +393,7 @@ export function VerseBookmarkRibbon({
       draw()
       return
     }
-    if (placeUnfurlSignal <= 0) {
+    if (placeUnfurlSignal <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       placeUnfurl.current = 1
       draw()
       return
@@ -428,7 +430,17 @@ export function VerseBookmarkRibbon({
   const runAnimation = useCallback(
     (toMarked: boolean) => {
       stopControls()
+      give.current = 0
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        unfurl.current = toMarked ? 1 : 0
+        animating.current = false
+        falling.current = false
+        userDriven.current = false
+        draw()
+        return
+      }
       animating.current = true
+      falling.current = toMarked
       userDriven.current = true
       const wrap = wrapRef.current
       const h = wrap?.clientHeight ?? 120
@@ -438,7 +450,6 @@ export function VerseBookmarkRibbon({
 
       if (toMarked) {
         unfurl.current = 0
-        give.current = 0
       }
 
       const from = unfurl.current
@@ -462,6 +473,7 @@ export function VerseBookmarkRibbon({
             unfurl.current = 0
             give.current = 0
             animating.current = false
+            falling.current = false
             userDriven.current = false
             draw()
             return
@@ -478,6 +490,7 @@ export function VerseBookmarkRibbon({
             onComplete: () => {
               give.current = 0
               animating.current = false
+              falling.current = false
               userDriven.current = false
               draw()
             },
@@ -532,6 +545,7 @@ export function VerseBookmarkRibbon({
         wrapRef.current = node
       }}
       type={decorative ? undefined : 'button'}
+      disabled={decorative ? undefined : !interactive}
       className="verse-ribbon"
       data-side={side}
       data-on={marked || unfurl.current > 0.5 ? 'true' : 'false'}
@@ -541,10 +555,10 @@ export function VerseBookmarkRibbon({
       aria-label={
         decorative
           ? undefined
-          : (ariaLabel ?? (bookmarked ? 'Remove bookmark' : 'Bookmark verse'))
+          : (ariaLabel ?? (bookmarked ? (interactive ? 'Remove bookmark' : 'Bookmarked') : 'Bookmark verse'))
       }
       aria-hidden={decorative || undefined}
-      aria-pressed={decorative ? undefined : bookmarked}
+      aria-pressed={decorative || (!interactive && bookmarked) ? undefined : bookmarked}
       tabIndex={decorative ? -1 : tabIndex}
       onClick={onClick}
       onPointerDown={onLongPress ? (event) => {
