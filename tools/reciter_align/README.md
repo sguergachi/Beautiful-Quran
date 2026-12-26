@@ -114,8 +114,9 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
 * A final nun before a ya or waw ("an yakhafa", said "ay-yakhafa") is not listened for; the text
   puts no shadda there.
 * A model can go silent near the edge of a 20 s chunk. Where one hears eight letters or more and
-  the other none, `batch.py` has the silent one hear that span again (15 of 43,652 verses; the
-  other nine such spans were silence the first model made letters of).
+  the other none, `batch.py` has the silent one hear that span again. In seven voices that was 23
+  verses: 12 got their words back, 10 spans were silence the first model made letters of, and one
+  (Ash-Shuraym 38:84) stays unheard.
 * The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
 * A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
   over, the neighbouring verses' words are offered too; words said there are no one's repeat, and
