@@ -280,6 +280,11 @@ fun ReaderScreen(
     onOpenNextChapter: (surahId: Int) -> Unit = {},
     /** Opens the previous chapter from a top-of-chapter overscroll pull. */
     onOpenPreviousChapter: (surahId: Int) -> Unit = {},
+    /**
+     * The pill back to the voice ([BackToPlaying]): reopens the playing chapter
+     * at the playing verse. Playback itself is left alone.
+     */
+    onReturnToPlaying: (surahId: Int, ayah: Int) -> Unit = { _, _ -> },
     onAyahSelectorExpandedChange: (Boolean) -> Unit = {},
     /** Bumped by the root when a tap lands on dim it owns (the pinned player bar). */
     ayahWheelDismissSignal: Int = 0,
@@ -768,6 +773,23 @@ fun ReaderScreen(
     // nothing of "this" surah is playing, so pause restarts instead of pausing.
     val renderedSurahId = uiState.content?.surah?.id ?: surahId
     val isThisSurahPlaying = playerState.nowPlaying?.surahId == renderedSurahId
+    // On any other chapter than the playing one, the way back to the voice.
+    val backToPlayingSurah = BackToPlaying.voiceElsewhere(
+        playingSurahId = playerState.nowPlaying?.surahId,
+        finishedSurahId = playerState.finishedSurahId,
+        playsOn = settings.autoplayNextChapter,
+        renderedSurahId = renderedSurahId,
+    )
+    fun returnToPlaying() {
+        val voice = playerState.nowPlaying ?: return
+        if (backToPlayingSurah != voice.surahId) return
+        onReturnToPlaying(voice.surahId, voice.ayah)
+    }
+    val offersBackToPlaying = rememberBackToPlayingOffered(
+        away = backToPlayingSurah != null,
+        chapterAdvancing = chapterAdvancing,
+        startsPlaying = startPlaybackRequested,
+    )
     val playingNow = isThisSurahPlaying && playerState.isPlaying
     val parkedPlaceAyah = parkedPlace.ayahIn(renderedSurahId)
     val placeUnfurlAyah = placeUnfurlTarget.ayahIn(renderedSurahId)
@@ -1479,6 +1501,7 @@ fun ReaderScreen(
                 finishedSurahSeen == renderedSurahId
             ),
     )
+    val followPlaybackNow = rememberUpdatedState(followPlayback)
     var mushafChapterTurnLeaf by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(mushafOpeningPage) {
         val page = mushafOpeningPage ?: return@LaunchedEffect
@@ -1488,6 +1511,9 @@ fun ReaderScreen(
         // before the content can swap; whether the turn is still wanted is
         // asked again after the font wait, below.
         val chapterChanged = mushafMode && leavingSurahId.value != surahId
+        // So is the chapter that played out: the next one may already be heard
+        // by the time the fonts are in, and that forgets it.
+        val handedOnFrom = finishedSurahSeen
         withContext(Dispatchers.Default) {
             MushafQcfFonts.preload(
                 activityContext,
@@ -1501,7 +1527,17 @@ fun ReaderScreen(
                 targetLeafIndex = page,
                 followingVoice = followingVoiceNow.value,
             )
+        val staysPut = chapterChanged && !handOff && mushafHandOffLeavesLeaf(
+            finishedSurahId = handedOnFrom,
+            openedSurahId = surahId,
+            followingVoice = followPlaybackNow.value,
+            leafSurahIds = (
+                englishBook?.leaf(mushafPagerState.currentPage)?.verses
+                    ?: catalog.page(leafPage(mushafPagerState.currentPage))?.ayahKeys
+                ).orEmpty().mapTo(mutableSetOf()) { it.first },
+        )
         finishedSurahSeen = 0
+        if (staysPut) return@LaunchedEffect
         if (handOff) mushafChapterTurnLeaf = page else mushafPagerState.scrollToPage(page)
     }
     // Each layout hands the other the location under the reader. Without this,
@@ -1939,8 +1975,12 @@ fun ReaderScreen(
     } else {
         settings.ayahSelectorSide
     }
+    // The bar is always the playing chapter's. From any other page it acts on
+    // that voice and leaves the page alone; a tap on a word starts this one.
     fun playFromBar() {
-        if (isThisSurahPlaying) {
+        if (backToPlayingSurah != null) {
+            viewModel.player.togglePlayPause()
+        } else if (isThisSurahPlaying) {
             if (playerState.offersPause) {
                 viewModel.player.togglePlayPause()
             } else {
@@ -1957,13 +1997,19 @@ fun ReaderScreen(
         }
     }
     fun stepBackwardFromBar() {
+        if (backToPlayingSurah != null) return viewModel.fastBackwardElsewhere()
         val target = viewModel.fastBackward() ?: return
         if (mushafMode) mushafTransportTarget = target
     }
     fun stepForwardFromBar() {
+        if (backToPlayingSurah != null) return viewModel.player.next()
         val target = viewModel.fastForward() ?: return
         if (mushafMode) mushafTransportTarget = target
     }
+    fun repeatFromBar() {
+        if (backToPlayingSurah != null) viewModel.cycleRepeatElsewhere() else showRepeatDialog = true
+    }
+    val voiceLoaded = playerState.nowPlaying != null || backToPlayingSurah != null
     val host = playbackHost
     if (host != null) {
         val pinHere = playbackPinned && !mushafMode && !gathering
@@ -1975,17 +2021,19 @@ fun ReaderScreen(
                 host.reciterName = uiState.currentReciter?.name.orEmpty()
             }
             if (host.enabled != !contextualGuideOpen) host.enabled = !contextualGuideOpen
-            if (host.thisSurahLoaded != isThisSurahPlaying) host.thisSurahLoaded = isThisSurahPlaying
+            if (host.voiceLoaded != voiceLoaded) host.voiceLoaded = voiceLoaded
+            if (host.backToPlaying != offersBackToPlaying) host.backToPlaying = offersBackToPlaying
             SideEffect {
                 // The float is read when the bar draws, not while this sheet composes.
                 host.chromeAlpha = { chromeAlpha.value }
                 host.onPlayPause = ::playFromBar
                 host.onFastBackward = ::stepBackwardFromBar
                 host.onFastForward = ::stepForwardFromBar
-                host.onRepeatClick = { showRepeatDialog = true }
+                host.onRepeatClick = ::repeatFromBar
                 host.onSpeed = viewModel::cycleSpeed
                 host.onReciterClick = onOpenSettings
                 host.onDismissError = viewModel.player::clearError
+                host.onBackToPlaying = ::returnToPlaying
             }
         }
     }
@@ -2328,17 +2376,25 @@ fun ReaderScreen(
                 } else {
                     PlayerBar(
                         state = playerState,
-                        isThisSurahLoaded = isThisSurahPlaying,
+                        voiceLoaded = voiceLoaded,
                         enabled = !contextualGuideOpen,
                         chromeAlpha = { chromeAlpha.value },
                         reciterName = uiState.currentReciter?.name.orEmpty(),
                         onPlayPause = ::playFromBar,
                         onFastBackward = ::stepBackwardFromBar,
                         onFastForward = ::stepForwardFromBar,
-                        onRepeatClick = { showRepeatDialog = true },
+                        onRepeatClick = ::repeatFromBar,
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
+                        belowReciter = {
+                            BackToPlayingRow(
+                                visible = offersBackToPlaying && playbackHost != null,
+                                chapterLabel = playbackHost?.chapterLabel.orEmpty(),
+                                ayahLabel = playbackHost?.ayahLabel.orEmpty(),
+                                onClick = { if (!contextualGuideOpen) returnToPlaying() },
+                            )
+                        },
                     )
                 }
                 // Last, so it leaves over the returning player.
@@ -3110,6 +3166,7 @@ fun ReaderScreen(
                         playerState = playerState,
                         onDismissError = viewModel.player::clearError,
                         isThisSurahLoaded = isThisSurahPlaying,
+                        voiceLoaded = voiceLoaded,
                         enabled = !contextualGuideOpen,
                         onOpenChapters = onBack,
                         onOpenSettings = onOpenSettings,
@@ -3128,9 +3185,12 @@ fun ReaderScreen(
                         // carries still resumes, so pause and play in place
                         // stay a pair.
                         onPlayPause = {
-                            // The button's own test: another chapter's
-                            // sound leaves it showing Play.
-                            if (isThisSurahPlaying && playerState.offersPause) {
+                            // The button's own test. A voice in another
+                            // chapter than the one opened is the bar's to
+                            // pause and resume; the pill goes to it.
+                            if (backToPlayingSurah != null ||
+                                (isThisSurahPlaying && playerState.offersPause)
+                            ) {
                                 viewModel.player.togglePlayPause()
                             } else {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -3158,7 +3218,7 @@ fun ReaderScreen(
                         },
                         onFastBackward = ::stepBackwardFromBar,
                         onFastForward = ::stepForwardFromBar,
-                        onRepeatClick = { showRepeatDialog = true },
+                        onRepeatClick = ::repeatFromBar,
                         onSpeed = viewModel::cycleSpeed,
                         // Where the reader is in the book, by leaf — so the
                         // rule answers while pages are turned as well as while
@@ -3189,6 +3249,10 @@ fun ReaderScreen(
                         onScrubbing = { mushafScrubbing.value = it },
                         onLanding = { mushafDialLanding.value = it },
                         modifier = Modifier.weight(1f),
+                        backToPlaying = offersBackToPlaying && playbackHost != null,
+                        playingChapterLabel = playbackHost?.chapterLabel.orEmpty(),
+                        playingAyahLabel = playbackHost?.ayahLabel.orEmpty(),
+                        onBackToPlaying = ::returnToPlaying,
                         leafFooter = {
                             val catalog = mushafCatalog
                             val word = activeWordState.value
