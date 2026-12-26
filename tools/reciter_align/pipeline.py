@@ -98,6 +98,19 @@ def _first_sounds(emissions, backend, route, placements, check=None):
                 while t > floor(hamza) and best[t - 1] == hamza:
                     t -= 1
                 start = t
+        if before is not None and starts_merged(route[i].text):
+            # Stopped on "lakum", then "minhu" (Husary 16:10, 7 s on): the first mim closed the word before.
+            t = start
+            while t < p.end and best[t] == first:
+                t += 1
+            quiet = t
+            while t < len(best) and best[t] == backend.blank:
+                t += 1
+            if t - quiet > held and t < len(best) and best[t] == first and both_hear(t, first):
+                out[i] = replace(p, start=t, end=max(p.end, t + 1))
+                out[before] = replace(out[before], end=max(out[before].end, quiet))
+                before = i
+                continue
         if start != p.start:
             out[i] = replace(p, start=start)
             if before is not None and out[before].end > start:
@@ -113,11 +126,12 @@ def _held_starts(emissions, backend, check_emissions, check, route, placements, 
     out = set()
     for i, d in later.items():
         first, its_first = (next(iter(b.tokens(route[i].text)), None) for b in (backend, check))
-        if d <= 0 or not first or not its_first:
+        if not 0 < d <= HELD_S or not first or not its_first:
             continue
         start, at = placements[i].start, placements[i].start * backend.stride_s
         near = range(max(0, round((at - 0.4) / check.stride_s)), round((at + 0.28) / check.stride_s))
-        hearing = next((t for t in near if t < len(other) and other[t] == its_first), None)
+        # The last one: "waylun yawma'idhin" has a ya of its own just before.
+        hearing = next((t for t in reversed(near) if t < len(other) and other[t] == its_first), None)
         if hearing is None or best[start] != first:
             continue
         ours = {int(k) for k in best[start:start + round(d / backend.stride_s)]}
@@ -221,6 +235,8 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
     if ayahs is not None and check is not None and primary.spells and check.spells:
         both = [(emissions, primary), (check_emissions, check)]
         route = reorder(route, both)
+        if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
+            route = reorder(route, both, left_over=True)
         if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
             near = range(min(ayahs) - 1, max(ayahs) + 2)
             route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])

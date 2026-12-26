@@ -102,7 +102,7 @@ def _speech_runs(emissions, blank, star, lo, hi, min_prob=0.5):
 def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfig()):
     """Placements for every word of a route (None for a word with no tokens)."""
     n, frames = len(token_lists), len(emissions)
-    window = int(config.window_s / stride_s)
+    window = frames if config.whole else int(config.window_s / stride_s)
     lead = int(config.lead_s / stride_s)
     per_frame = stride_s * config.min_tokens_per_s * config.fill
     result: list[Placement | None] = [None] * n

@@ -111,11 +111,14 @@ def _explained(route, heard_by):
     return np.array(out)
 
 
-def reorder(route, heard_by):
+def reorder(route, heard_by, left_over=False):
     """`route`, or the same verse's words in an order both models together find clearly better.
 
     `heard_by` is [(emissions, backend)] of the two models. Only for a clip that holds one verse and
-    nothing else; the first time a word is said it is the verse's own, then an insertion."""
+    nothing else; the first time a word is said it is the verse's own, then an insertion.
+    `left_over`: both heard letters `route` has no word for. Something was said there, so one model
+    may give up any amount if the other gains it back with a step's price from each to spare
+    (Ash-Shuraym 44:37, 1-3 said twice, the first time faintly)."""
     if len({w.ayah for w in route}) != 1 or not route[0].ayah:
         return route
     verse = {}
@@ -135,7 +138,8 @@ def reorder(route, heard_by):
             words.append(replace(verse[i], inserted=i in said))
             said.add(i)
         score = _explained(words, heard_by)
-        if score.sum() > max(best.sum(), floor.sum() + MIN_BETTER) and (score > floor - MAX_WORSE).all():
+        if score.sum() > max(best.sum(), floor.sum() + MIN_BETTER) and (
+                (score > floor - MAX_WORSE).all() or left_over and score.sum() > floor.sum() + 2 * JUMP):
             best, kept = score, words
     return kept
 

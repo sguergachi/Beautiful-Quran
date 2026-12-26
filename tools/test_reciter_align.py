@@ -286,6 +286,22 @@ def test_the_whole_verse_pass_finds_every_restart_and_invents_none():
     assert [w.pos for w in reorder(route, [(plain, backend)] * 2)] == list(range(1, len(verse) + 1))
 
 
+def test_words_both_models_heard_need_not_convince_both_alike():
+    """Ash-Shuraym 44:37 "a-hum khayrun am" twice, the first time faintly for the second model."""
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(44) if w.ayah == 37]
+    order = [1, 2, 3, *range(1, len(verse) + 1)]
+    em, starts = speak(backend, [(verse[p - 1].text, 0.12) for p in order], 0.3, range(len(order)), 0.9899)
+    unsure = em.copy()
+    for t in range(starts[3]):
+        letter = int(em[t].argmax())
+        if letter != backend.blank:
+            unsure[t, letter], unsure[t, backend.blank] = np.log(0.2), np.log(0.79)
+    both = [(em, backend), (unsure, backend)]
+    assert reorder(verse, both) is verse
+    assert [w.pos for w in reorder(verse, both, left_over=True)] == order
+
+
 def test_a_reciter_who_runs_into_the_next_verse_and_comes_back():
     backend = SpellingBackend()
     around = [w for w in surah_words(81, merged=False) if w.ayah in (16, 17, 18)]
@@ -401,8 +417,27 @@ def test_a_held_first_letter_both_models_hear_is_no_question():
     later = {1: (starts[2] - starts[1]) * STRIDE}
     assert _held_starts(em, backend, em, backend, pair, placed, later) == {1}
     assert _held_starts(em, backend, em, backend, pair, placed, {1: -0.6}) == set()
+    assert _held_starts(em, backend, em, backend, pair, placed, {1: 4.0}) == set()  # stopped on, not held
     deaf, _ = speak(backend, [(pair[0].text, 0.3), ("سَ", 0.2), (pair[1].text, 0.8)])
     assert _held_starts(em, backend, deaf, backend, pair, placed, later) == set()
+
+
+def test_the_letter_before_a_word_is_not_its_start():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(77) if w.ayah == 24][:2]  # "waylun yawma'idhin", a ya in each
+    em, starts = speak(backend, [("وَ", 0.1), ("يَ", 0.08), ("لَ", 0.08), ("يَ", 0.2), (pair[1].text, 0.8)])
+    placed = [Placement(starts[0], starts[3], 0.0), Placement(starts[3], starts[4] + 5, 0.0)]
+    later = {1: (starts[4] - starts[3]) * STRIDE}
+    assert _held_starts(em, backend, em, backend, pair, placed, later) == {1}
+
+
+def test_a_merged_letter_before_a_long_stop_closes_the_word_before():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(16) if w.ayah == 10][6:8]  # "lakum. minhu", the text written for no stop
+    for gap, moved in ((0.6, False), (4.0, True)):
+        em, starts = speak(backend, [("لَكُ", 0.1), ("مَ", 0.1), (pair[1].text, gap)])
+        placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[2] + 5, 0.0)]
+        assert _first_sounds(em, backend, pair, placed)[1].start == starts[2 if moved else 1], gap
 
 
 def test_a_verse_opens_on_its_first_sound_whichever_model_hears_it():
@@ -432,10 +467,11 @@ def test_a_clip_is_placed_whole():
     """Minshawi's 30:21 "baynakum mawadda", slow: the mim at the seam went to the wildcard."""
     backend = SpellingBackend()
     verse = [w for w in surah_words(30) if w.ayah == 21]
-    em, starts = speak(backend, [(w.text, 1.6) for w in verse])
     tokens = [backend.tokens(w.text) for w in verse]
-    placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, AlignConfig(whole=True))
-    assert [p.start for p in placed] == starts
+    for gap in (1.6, 13):  # and a verse over the four minutes of a window (Husary 2:282)
+        em, starts = speak(backend, [(w.text, gap) for w in verse])
+        placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, AlignConfig(whole=True))
+        assert [p.start for p in placed] == starts, gap
 
 
 def test_a_verse_begins_with_the_first_letter_heard():

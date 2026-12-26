@@ -104,6 +104,8 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
 * `reorder.py` then reads the whole verse in one pass where any word may be followed by an earlier
   one, and replaces the route if both models together score that order clearly better. Al-Shatri: 31
   verses of 6,236 changed, nearly all restarts inside long verses that the search had run together.
+  Where both heard letters that no word of the route explains, one model may lose by the new order
+  if the other gains clearly more (Ash-Shuraym 44:37).
 * `spelling.py` then compares every letter heard with the words written down. What both models
   heard and the record lacks, or the reverse, is listed in `review.misspelt`: empty is the goal.
 * A word starts at the first hearing of its first letter where that letter is held or merged from
