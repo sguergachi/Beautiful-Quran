@@ -137,4 +137,47 @@ class ReaderPollingTest {
         val second = at(2_500)!!
         assertEquals("later words keep their stored start", 2_000L, second.startMs)
     }
+
+    @Test
+    fun `the last word stays lit until the voice ends, not the leading ink`() {
+        val segments = listOf(
+            Segment(position = 1, startMs = 0, endMs = 1_000),
+            Segment(position = 2, startMs = 1_000, endMs = 3_000),
+        )
+        val timings = HighlightEngine.PreparedTimings.prepare(segments)
+        val cache = ActiveWordPollCache()
+        fun at(ms: Long, lead: Long) = cache.observed(
+            ayah = 3, info = timings.activeInfo(ms, lead), positionMs = ms,
+            segments = segments, voiceMs = 0, activation = 1, inkLeadMs = lead,
+        )
+
+        assertEquals("a word before it hands over on time", 1_000L, at(500, 240)!!.durationMs)
+        val last = at(1_500, 240)!!
+        assertEquals(2_240L, last.durationMs)
+        assertEquals(2_240L, last.spokenMs)
+        assertSame("one wash, through to the voice's end", last, at(3_239, 240))
+        assertNull(at(3_240, 240))
+        assertNull("with no lead the timing stands", at(3_000, 0))
+        assertEquals(2_000L, at(1_500, 0)!!.durationMs)
+    }
+
+    @Test
+    fun `the silence after the last word falls when it is heard`() {
+        val word = ActiveWord(ayah = 3, wordPosition = 2, startMs = 1_000, durationMs = 2_240, inkLeadMs = 240)
+        val inside = 1_400L..1_700L
+        // The voice stops at 2,600; its ink runs 240 ms early, so on the ink clock that is 2,840.
+        assertEquals(listOf(inside, 2_840L..5_000L), closingQuiet(listOf(inside, 2_600L..5_000L), word))
+        // A silence cut off at the timed end still runs to the end of the longer wash.
+        assertEquals(listOf(2_840L..3_240L), closingQuiet(listOf(2_600L..3_000L), word))
+        assertEquals(listOf(2_600L..5_000L), closingQuiet(listOf(2_600L..5_000L), word.copy(inkLeadMs = 0)))
+    }
+
+    @Test
+    fun `the verse's beat leaves out the word it is judging`() {
+        val words = listOf("كَذَبُواْ", "عَلَى", "ٱللَّهِ", "تَرَى", "لِّلۡمُتَكَبِّرِينَ")
+            .mapIndexed { i, arabic -> com.beautifulquran.data.model.Word(i + 1, arabic, "", "") }
+        fun segments(last: Long) = (1..4).map { Segment(it, it * 1_000L, it * 1_000L + 800) } + Segment(5, 5_000, 5_000 + last)
+        assertEquals(verseBeatMs(words, segments(1_000))!!, verseBeatMs(words, segments(9_000))!!, 0f)
+        assertNull(verseBeatMs(words.takeLast(2), segments(1_000)))
+    }
 }

@@ -7,7 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
@@ -63,6 +66,8 @@ internal fun activeWordPacing(
     activeWord: ActiveWord?,
     /** The reciter stopped before this word ([InkEngine.stoppedBefore]): it was started afresh. */
     stoppedBefore: Boolean = false,
+    /** What is heard of the verse's closing word ([closingVoice]). */
+    voice: TajweedPacing.Voice? = null,
 ): TajweedPacing.Curve? =
     activeWord?.let { aw ->
         val idx = words.indexOfFirst { it.position == aw.wordPosition }
@@ -73,6 +78,7 @@ internal fun activeWordPacing(
                 isAyahFinal = word.position == words.lastOrNull()?.position,
                 // No wasl entry hold on a word the reciter started afresh.
                 prevArabic = words.getOrNull(idx - 1)?.arabic?.takeUnless { stoppedBefore },
+                voice = voice,
             )
         }
     }
@@ -253,7 +259,18 @@ internal fun rememberAyahWordWash(
         else activeIndex > 0 && activeWord != null &&
             InkEngine.stoppedBefore(ayah, ayah.words[activeIndex - 1].arabic, activeWord.startMs, activeWord.reciterId)
     }
-    val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped)
+    val timeline = LocalHighlightTimeline.current
+    val segments by remember(timeline, ayah.surahId, ayah.number) {
+        derivedStateOf(referentialEqualityPolicy()) {
+            timeline.sample.value?.takeIf { it.sample.item.surah == ayah.surahId && it.sample.item.ayah == ayah.number }
+                ?.timing?.timings?.segments
+        }
+    }
+    val voice = if (activeWord == null || activeIndex != ayah.words.lastIndex) null else
+        remember(ayah, activeWord, sweepMs, playbackSpeed, segments, EnglishPauses.pinned.value) {
+            closingVoice(ayah, activeWord, sweepMs, playbackSpeed, segments)
+        }
+    val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped, voice = voice)
     val incomingConnection = if (activeIndex > 0 && !incomingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex - 1].arabic,
