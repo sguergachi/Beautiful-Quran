@@ -9,6 +9,12 @@ import org.junit.Test
 class OutputLatencyTest {
 
     @Test
+    fun `every output but Bluetooth leads the voice by 100 ms`() {
+        assertEquals(100L, OutputLatency.routeLeadMs(bluetoothOutput = false))
+        assertEquals(0L, OutputLatency.routeLeadMs(bluetoothOutput = true))
+    }
+
+    @Test
     fun `manual zero preserves presentation timing`() {
         for (speed in listOf(0.5f, 0.75f, 1f, 1.5f, 2f)) {
             assertEquals(OutputLatency.mediaLagMs(null, speed), OutputLatency.mediaLagMs(0L, speed))

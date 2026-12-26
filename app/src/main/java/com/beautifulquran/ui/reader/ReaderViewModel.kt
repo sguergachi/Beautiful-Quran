@@ -128,7 +128,8 @@ private data class BasmalahInk(val calligraphy: Float, val prose: Float)
 /** Reuses the immutable UI snapshot while the 33 ms poll stays in one word. */
 /**
  * The reader's ink calibration for [reciterId]: the Ink Lab output lag, plus the
- * word lead, the reciter's source-clock advance ([ReciterSync]) and, in English
+ * word lead, the reciter's source-clock advance ([ReciterSync]), the lead on
+ * every output but Bluetooth ([OutputLatency.routeLeadMs]) and, in English
  * reading, the English lead. The reader and the Timings Lab both take it from
  * here so the Lab previews exactly the ink the page draws.
  */
@@ -136,11 +137,13 @@ internal fun readerHighlightCalibration(
     reciterId: Int,
     readingMode: ReadingMode,
     smoothCorrections: Boolean = true,
+    bluetoothOutput: Boolean = com.beautifulquran.playback.AudioOutputRoutes.routedBluetooth,
 ): HighlightCalibration =
     HighlightCalibration(
         outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
         wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
-            ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+            ReciterSync.highlightAdvanceMs(reciterId) + OutputLatency.routeLeadMs(bluetoothOutput) +
+            englishInkLeadMs(readingMode),
         smoothCorrections = smoothCorrections,
     )
 

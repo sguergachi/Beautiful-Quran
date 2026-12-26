@@ -95,6 +95,21 @@ Alafasy and another reciter on speaker and Bluetooth before adding a measured
 correction. A route-specific error belongs to the output clock; a source-timing
 error requires recording-specific evidence, independent of the audio route.
 
+**Lead off Bluetooth.** On Android every reciter's ink runs a further
+**100 ms** ahead of the voice whenever the player's routed output is not
+Bluetooth (speaker, earpiece, wired, USB, unknown):
+`OutputLatency.NON_BLUETOOTH_LEAD_MS`, added in `readerHighlightCalibration` on
+top of the reciter's own advance and the Ink Lab lead, so the Timings Lab
+previews it too. Bluetooth routes (classic A2DP/SCO, LE headset, speaker and
+broadcast, hearing aids) get none: their delay is already in the presentation
+clock. The owner asked for it on 2026-12-24 so the highlight leads the audio
+slightly. It was set by ear, not measured, and it is not the old Alafasy
+Bluetooth trim above, which pushed in the opposite direction on the other
+route. Like any lead it uses the opening ramp. A route change mid-verse moves the
+ink: switching to Bluetooth makes it hold about 100 ms while the voice catches
+up, since ink never goes backwards. Web cannot tell the route and has no
+such lead. The log export records it as `routeLeadMs`.
+
 ## PCM on the presentation clock
 
 `VoiceTapAudioProcessor` wraps the sink to retain the first input buffer's
@@ -124,7 +139,8 @@ filter's phase compensation advances only its input, not the graph cursor.
 
 `playback/AudioOutputRoutes` (app-lifetime, from `QuranApp`) observes the
 service's AudioTrack through `AudioRouting.OnRoutingChangedListener` and
-publishes `routedDevice.id`. A connected but inactive headset does not change
+publishes `routedDevice.id` and whether it is Bluetooth
+(`AudioOutputRoutes.routedBluetooth`, false until a route is known). A connected but inactive headset does not change
 the route. Distinct devices are tracked even when they share a device type.
 An unknown route and the initial discovery do not restart playback.
 

@@ -3,6 +3,19 @@ package com.beautifulquran.domain
 /** Manual wall-time corrections shared by the presentation and highlight clocks. */
 object OutputLatency {
     /**
+     * Word lead on every output but Bluetooth, for every reciter, on top of
+     * each reciter's own source-clock advance ([ReciterSync]): on the phone's
+     * speaker, wired and USB outputs the ink runs this far ahead of the voice.
+     * Bluetooth keeps none: its delay is already in the player's presentation
+     * clock. Asked for by the app's owner (2026-12-24) so the highlight leads
+     * the reciter's audio slightly; set by ear, not measured.
+     */
+    const val NON_BLUETOOTH_LEAD_MS = 100L
+
+    /** [NON_BLUETOOTH_LEAD_MS] unless the player's routed output is Bluetooth. */
+    fun routeLeadMs(bluetoothOutput: Boolean): Long = if (bluetoothOutput) 0L else NON_BLUETOOTH_LEAD_MS
+
+    /**
      * Extra correction for Media3's presentation clock. Automatic mode adds
      * none: subtracting a Bluetooth preset again makes the ink late. A manual
      * lab correction is in wall milliseconds, so scale it to the media clock.
