@@ -3,6 +3,7 @@
 
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -11,10 +12,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from reciter_align import artifact  # noqa: E402
 from reciter_align.acoustics import Energy, SAMPLE_RATE  # noqa: E402
+from reciter_align import spelling  # noqa: E402
+from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
+from reciter_align.pipeline import _misspelt, _first_sounds  # noqa: E402
+from reciter_align.reorder import best_order, reorder, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
-from reciter_align.text import ISTIADHA, Word, letters, opening_words, surah_words  # noqa: E402
+from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
 from reciter_align.viterbi import forced_align, segments  # noqa: E402
-from reciter_align.windowed import AlignConfig, align_route  # noqa: E402
+from reciter_align.windowed import AlignConfig, Placement, align_route  # noqa: E402
 
 STRIDE = 0.02
 V = 44  # blank + one id per Arabic letter
@@ -28,6 +33,7 @@ class FakeBackend:
     blank = 0
     star = V
     word_delimiter = None
+    spells = False
 
     def tokens(self, word):
         return [ord(c) - 0x620 for c in letters(word)]
@@ -178,6 +184,212 @@ def test_one_reading_said_again_is_inserted_once():
     assert _rivals((202, verse12, False, 232.0, None), 202, verse12, True)
     assert not _rivals((48, [None] * 4, False, 42.0, None), 50, [None] * 2, False)
     assert not _rivals(span, 190, [None] * 2, False)  # a word repeated inside the verse's first reading
+    # Al-Shatri 2:22: one restart explained from two gaps, as words 8-15 and as 8-14.
+    assert _rivals((14, [None] * 8, False, 287.0, None), 13, [None] * 7, False)
+    assert not _rivals((14, [None] * 8, False, 287.0, None), 7, [None], False)  # "wa-anzala" first said twice
+
+
+class SpellingBackend(FakeBackend):
+    """A phoneme model: the letters sounded, and the bars such a model sets."""
+
+    spells = True
+    route = MuaalemSkeleton.route
+    vocab = {chr(0x620 + i): i for i in range(1, V)}
+
+    def tokens(self, word):
+        return [ord(c) - 0x620 for c in consonants(word)]
+
+
+def test_a_shadda_is_one_sound_and_wasl_none():
+    assert consonants("إِنَّ") == "ءن"
+    assert consonants("ٱللَّهُ") == "له"
+    assert consonants("ٱلرَّحۡمَٰنِ") == "رحمن"
+    assert consonants("فَأۡوُۥٓاْ") == "فءو"
+    assert consonants("يُحۡيِيكُمۡ") == "يحييكم"  # said twice
+    # The letters surahs open with are said by name. Given as written (l, m, r), Al-Shatri's 13:1
+    # lit its first word on the closing raa, 9 s after he began it.
+    assert consonants("الٓمٓرۚ") == "ءلفلميمر"
+    assert consonants("طسٓمٓ") == "طسيميم"
+    assert consonants("كٓهيعٓصٓ") == "كفهيعينصد"
+    named = [(s, w.ayah) for s in range(1, 115) for w in surah_words(s) if letter_names(w.text)]
+    assert len(named) == 30 and (42, 2) in named, named
+
+
+def test_a_held_letter_is_heard_once():
+    # A ghunna comes out as m . m . m; "mama" as m a m, and a letter said again much later is new.
+    m, a = 1, 2
+    p = np.full((40, 3), 0.01)
+    p[:, 0] = 0.98
+    for t, k in ((2, m), (5, m), (8, m), (12, a), (15, m), (35, m)):
+        p[t] = 0.01
+        p[t, k] = 0.98
+    best = one_per_hold(p, np.array([0, 10, 10])).argmax(axis=1)
+    assert [t for t in range(40) if best[t]] == [2, 12, 15, 35]
+
+
+def _said_again(ayah, order):
+    """`resolve_route` on al-Baqara `ayah` read in the word order given, by a phoneme model."""
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(2) if w.ayah == ayah]
+    # As sure of its letters as these models are (a letter left out costs about 9, not 3).
+    em, _ = speak(backend, [(verse[p - 1].text, 0.4) for p in order], faint=range(len(order)), faint_prob=0.9899)
+    bars = RouteConfig(**{**backend.route, "max_phrase": 8})  # as far as these cases go back
+    route, placed, _ = resolve_route(em, backend, verse, STRIDE, cfg=bars)
+    return backend, em, route, placed
+
+
+def test_quick_and_early_ending_repeats_are_found_by_a_phoneme_model():
+    for ayah, order in (
+        (8, [*range(1, 11), 9, 10, 11]),              # Al-Shatri: "wa ma hum" twice
+        (14, [*range(1, 12), *range(11, 17)]),        # Al-Shatri: "qalu" twice
+        (14, [*range(1, 14), *range(7, 17)]),         # Abdul Basit: was given 1-9 again
+        (22, [*range(1, 18), *range(12, 24)]),        # Abdul Basit: was given 13-19 again
+        (22, [*range(1, 9), *range(8, 16), *range(8, 24)]),  # Al-Shatri: two restarts, one inside the other
+    ):
+        backend, em, route, _ = _said_again(ayah, order)
+        assert [w.pos for w in route] == order, (ayah, [w.pos for w in route])
+        assert spelling.mismatches(em, backend, route) == []
+
+
+def test_the_check_model_settles_a_near_tie():
+    # Minshawi 67:20, whole verse twice: the primary barely hears the first reading's last word.
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(67) if w.ayah == 20]
+    script = [(w.text, 0.4) for w in verse * 2]
+    clear, _ = speak(backend, script, faint=range(30), faint_prob=0.9899)
+    dim, starts = speak(backend, script, faint=range(30), faint_prob=0.9899)
+    last = slice(starts[14], starts[14] + 4)  # two of its letters
+    dim[last, :V] = np.log(0.001 / (V - 1))
+    dim[last, 0] = np.log(0.999)
+    route, _, _ = resolve_route(dim, backend, verse, STRIDE, cfg=RouteConfig(**backend.route),
+                                check=(clear, backend))
+    assert [w.pos for w in route] == [*range(1, 16)] * 2, [w.pos for w in route]
+
+
+def test_the_whole_verse_pass_finds_every_restart_and_invents_none():
+    # Three restarts close together, as in Al-Shatri 4:56, where the route search left one out.
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(2) if w.ayah == 8]
+    order = [*range(1, 5), *range(3, 8), *range(7, 10), *range(5, 12)]
+    em, _ = speak(backend, [(verse[p - 1].text, 0.12) for p in order], 0.3, range(len(order)), 0.9899)
+    tokens = [backend.tokens(w.text) for w in verse]
+    assert [i + 1 for i in best_order(em, backend.blank, tokens)] == order
+    route = reorder(verse, [(em, backend)] * 2)
+    assert [w.pos for w in route] == order
+    assert [w.inserted for w in route] == [p in order[:i] for i, p in enumerate(order)]
+    assert reorder(route, [(em, backend)] * 2) is route  # already the best
+    plain, _ = speak(backend, [(w.text, 0.12) for w in verse], 0.3, range(len(verse)), 0.9899)
+    assert reorder(verse, [(plain, backend)] * 2) is verse
+    assert [w.pos for w in reorder(route, [(plain, backend)] * 2)] == list(range(1, len(verse) + 1))
+
+
+def test_a_reciter_who_runs_into_the_next_verse_and_comes_back():
+    backend = SpellingBackend()
+    around = [w for w in surah_words(81, merged=False) if w.ayah in (16, 17, 18)]
+    verse = [w for w in around if w.ayah == 17]
+    script = verse + [w for w in around if w.ayah == 18] + verse
+    em, _ = speak(backend, [(w.text, 0.12) for w in script], 0.3)
+    false_repeats = verse + [replace(w, inserted=True) for w in verse[1:] + verse]
+    told = with_neighbours(false_repeats, [(em, backend)] * 2, around)
+    assert [(w.ayah, w.pos) for w in told] == [(w.ayah, w.pos) for w in script]
+    assert [w.inserted for w in told] == [False] * 3 + [True] * 6
+    plain, _ = speak(backend, [(w.text, 0.12) for w in verse], 0.3)
+    assert with_neighbours(verse, [(plain, backend)] * 2, around) is verse
+    # The other verse alone never stands in for this one's words.
+    other, _ = speak(backend, [(w.text, 0.12) for w in script[3:6]], 0.3)
+    assert with_neighbours(verse, [(other, backend)] * 2, around) is verse
+
+
+def test_speech_without_a_word_and_words_without_speech_are_reported():
+    backend, em, route, _ = _said_again(8, [*range(1, 11), 9, 10, 11])
+    verse = [w for w in route if not w.inserted]
+    (kind, _at, n), = spelling.mismatches(em, backend, verse)
+    assert (kind, n) == ("heard", 4), (kind, n)
+    again = route[:4] + route[1:]
+    assert {kind for kind, _at, _n in spelling.mismatches(em, backend, again)} == {"written"}
+    both = [(em, backend), (em, backend)]
+    assert [m["kind"] for m in _misspelt(verse, {}, both)] == ["heard"]
+    assert _misspelt(route, {}, both) == []
+
+
+def test_a_wasl_word_after_a_stop_starts_at_its_hamza():
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(2) if w.ayah == 15]  # "Allahu yastahzi'u"
+    em, starts = speak(backend, [("ء", 0.5)] + [(w.text, 0.6 if i == 0 else 0.2) for i, w in enumerate(verse)])
+    placed = align_route(em, backend.blank, backend.star, [backend.tokens(w.text) for w in verse], STRIDE)
+    assert placed[0].start == starts[1]
+    opened = _first_sounds(em, backend, verse, placed)
+    assert opened[0].start == starts[0]
+    assert [p.start for p in opened[1:]] == starts[2:]
+    marked = [replace(verse[0], text="\u06de" + verse[0].text), *verse[1:]]  # 24:35 opens on the hizb mark
+    assert _first_sounds(em, backend, marked, placed)[0].start == starts[0]
+    # The hamza that ends the word before is that word's own (2:20 "sha'a Allahu").
+    pair = [w for w in surah_words(2) if w.ayah == 20][14:16]
+    em, starts = speak(backend, [(w.text, 0.3) for w in pair])
+    placed = align_route(em, backend.blank, backend.star, [backend.tokens(w.text) for w in pair], STRIDE)
+    assert [p.start for p in _first_sounds(em, backend, pair, placed)] == starts
+
+
+def test_a_word_whose_first_letter_is_held_starts_at_its_first_hearing():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(2) if w.ayah == 43][:2]  # "wa aqimu s-salah"
+    for gap, moved in ((0.4, True), (1.7, False)):
+        em, starts = speak(backend, [("وَءقيم", 0.3), ("صَ", 0.2), (pair[1].text, gap)])
+        # The long u of "aqimu" is not said, so its waw may lie anywhere up to the second sad.
+        late = [Placement(starts[0], starts[2] - 1, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
+        got = _first_sounds(em, backend, pair, late)
+        assert [p.start for p in got] == [starts[0], starts[1 if moved else 2]], (gap, got)
+        assert got[0].end <= got[1].start
+
+
+def test_a_word_does_not_take_the_letter_of_the_word_before():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(3) if w.ayah == 190][-2:]  # "li-uli l-albab": one lam each
+    em, starts = speak(backend, [(w.text, 0.3) for w in pair])
+    placed = align_route(em, backend.blank, backend.star, [backend.tokens(w.text) for w in pair], STRIDE)
+    assert _first_sounds(em, backend, pair, placed) == placed
+
+
+def test_a_word_does_not_take_the_letter_the_word_before_stopped_on():
+    backend = SpellingBackend()
+    # "al-haqq. qad", its qaf bounced; "al-jannah. hum", its ta marbuta a ha at the stop.
+    for (surah, ayah, position), extra in (((7, 105, 10), "ق"), ((2, 82, 8), "ه")):
+        pair = [w for w in surah_words(surah) if w.ayah == ayah][position - 2:position]
+        em, starts = speak(backend, [(pair[0].text, 0.3), (extra, 0.1), (pair[1].text, 1.0)])
+        late = [Placement(starts[0], starts[1] - 2, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
+        assert _first_sounds(em, backend, pair, late) == late
+    # But "ghuduwwan wa'ashiyyan" is said "ghuduwwaw-wa": that waw opens the second word.
+    pair = [w for w in surah_words(40) if w.ayah == 46][3:5]
+    em, starts = speak(backend, [(pair[0].text, 0.3), ("و", 0.2), (pair[1].text, 0.6)])
+    late = [Placement(starts[0], starts[1] - 2, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
+    assert _first_sounds(em, backend, pair, late)[1].start == starts[1]
+
+
+def test_a_first_sound_counts_only_where_both_models_hear_it():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(2) if w.ayah == 70][5:7]  # "lana ma", its nun misheard as a mim
+    em, starts = speak(backend, [("لَ", 0.3), ("مَ", 0.3), (pair[1].text, 0.6)])
+    other, _ = speak(backend, [("لَ", 0.3), ("نَ", 0.3), (pair[1].text, 0.6)])
+    late = [Placement(starts[0], starts[2] - 1, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
+    assert _first_sounds(em, backend, pair, late, (em, backend))[1].start == starts[1]
+    assert _first_sounds(em, backend, pair, late, (other, backend)) == late
+
+
+def test_a_verse_begins_with_the_first_letter_heard():
+    """2:104 "ya ayyuha": the ya is held 2 s, and one more letter is heard than written."""
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(2) if w.ayah == 104][:4]
+    em, starts = speak(backend, [("ي", 0.5), (verse[0].text, 1.6)] + [(w.text, 0.12) for w in verse[1:]], 0.3)
+    tokens = [backend.tokens(w.text) for w in verse]
+    clip = AlignConfig(first_lead_redo=True)
+    assert align_route(em, backend.blank, backend.star, tokens, STRIDE, clip)[0].start == starts[1]
+    placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, replace(clip, first_lead_cost=12.0))
+    assert [p.start for p in placed] == [starts[0], *starts[2:]]
+    # Whole other words before the verse are still the wildcard's.
+    other = [w.text for w in surah_words(2) if w.ayah == 103][:3]
+    em, starts = speak(backend, [(t, 0.12) for t in other] + [(w.text, 0.12) for w in verse], 0.3)
+    placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, replace(clip, first_lead_cost=12.0))
+    assert placed[0].start == starts[3]
 
 
 def test_clean_recitation_is_left_alone():
@@ -274,7 +486,7 @@ def test_clip_alignment_rebases_each_verse_onto_its_own_clip():
             {"ayah": 2, "first": 2, "last": 3, "onsetMs": 2990, "offsetMs": 4100},
             {"ayah": 2, "first": 4, "last": 4, "onsetMs": 4190, "offsetMs": 9000}]
     rid = next(iter(build_db.CLIP_ALIGNED_RECITERS))
-    slug, _name, file_name = build_db.CLIP_ALIGNED_RECITERS[rid]
+    slug, _name, _style, file_name = build_db.CLIP_ALIGNED_RECITERS[rid]
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         artifact.save_surah(work, 1, {"durationMs": 5000, "words": words, "runs": runs, "openings": [], "review": {}})

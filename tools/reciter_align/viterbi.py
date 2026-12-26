@@ -65,14 +65,10 @@ def forced_align(log_probs: np.ndarray, targets, blank: int):
 
 def segments(labels: np.ndarray, scores: np.ndarray, blank: int):
     """Non-blank runs of a path in order: [(label, first_frame, last_frame_exclusive, mean_score)]."""
-    out = []
-    t, n = 0, len(labels)
-    while t < n:
-        if labels[t] == blank:
-            t += 1
-            continue
-        start = t
-        while t < n and labels[t] == labels[start]:
-            t += 1
-        out.append((int(labels[start]), start, t, float(scores[start:t].mean())))
-    return out
+    if not len(labels):
+        return []
+    starts = np.flatnonzero(np.concatenate(([True], labels[1:] != labels[:-1])))
+    ends = np.append(starts[1:], len(labels))
+    means = np.add.reduceat(np.asarray(scores, np.float64), starts) / (ends - starts)
+    kept = labels[starts] != blank
+    return list(zip(labels[starts][kept].tolist(), starts[kept].tolist(), ends[kept].tolist(), means[kept].tolist()))

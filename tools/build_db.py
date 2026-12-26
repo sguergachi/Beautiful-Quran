@@ -72,7 +72,7 @@ AUDIO_ONSETS_DIR = Path(__file__).resolve().parent / "audio_onsets"
 AUDIT_HOLDS_FILE = (
     Path(__file__).resolve().parent / "timing_holds" / "audit-held-rows.json"
 )
-MAX_AUDIO_ONSET_MS = 7_900
+MAX_AUDIO_ONSET_MS = 19_900  # just inside the detector's longest look
 # Matching quran-align boundaries are independent witnesses of one per-ayah
 # clock translation, so they cluster tightly when the witness is sound. Past a
 # quarter second of median disagreement the reference row is broken and no
@@ -126,35 +126,35 @@ YASSER_SLUG = "Yasser_Ad-Dussary_128kbps"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from range_reciters import BY_ID as RANGE_BY_ID, RANGE_RECITERS  # noqa: E402
 
-# An EveryAyah voice with no published word timings for those files: word times are our own
-# alignment of the exact clips streamed (tools/reciter_align `join`, then
-# load_clip_alignment_timings). id -> (slug, display name, committed artifact).
+# EveryAyah voices whose word times are our own alignment of the exact clips streamed
+# (tools/reciter_align `join`, then load_clip_alignment_timings). Maher has no published
+# word times at all; the other six had only quran-align's, which says every verse once and
+# so never showed a repeat. id -> (slug, display name, style, committed artifact).
 CLIP_ALIGNED_RECITERS = {
-    22: ("MaherAlMuaiqly128kbps", "Maher Al-Muaiqly", "muaiqly-alignment.json.gz"),
+    6: ("Saood_ash-Shuraym_128kbps", "Saud Ash-Shuraym", "Murattal", "shuraym-alignment.json.gz"),
+    14: ("Abu_Bakr_Ash-Shaatree_128kbps", "Abu Bakr Al-Shatri", "Murattal", "shatri-alignment.json.gz"),
+    16: ("Abdul_Basit_Mujawwad_128kbps", "AbdulBaset AbdulSamad", "Mujawwad",
+         "abdul-basit-mujawwad-alignment.json.gz"),
+    17: ("Husary_Muallim_128kbps", "Mahmoud Khalil Al-Husary", "Muallim", "husary-muallim-alignment.json.gz"),
+    18: ("Minshawy_Mujawwad_192kbps", "Mohamed Siddiq El-Minshawi", "Mujawwad",
+         "minshawi-mujawwad-alignment.json.gz"),
+    19: ("Mohammad_al_Tablaway_128kbps", "Mohammad Mahmoud Al-Tablawi", "Mujawwad", "tablawi-alignment.json.gz"),
+    22: ("MaherAlMuaiqly128kbps", "Maher Al-Muaiqly", "Murattal", "muaiqly-alignment.json.gz"),
 }
 # Rebuilt from committed artifacts on every full build, never kept from a preserved DB.
 OWN_ALIGNMENT_IDS = (*(r.reciter_id for r in RANGE_RECITERS), *CLIP_ALIGNED_RECITERS)
-RECITERS = [
+RECITERS = sorted([
     (1, "Alafasy_128kbps", "Mishary Rashid Alafasy", "Murattal"),
     (2, "Husary_64kbps", "Mahmoud Khalil Al-Husary", "Murattal"),
     (3, "Abdul_Basit_Murattal_64kbps", "AbdulBaset AbdulSamad", "Murattal"),
     (4, "Minshawy_Murattal_128kbps", "Mohamed Siddiq El-Minshawi", "Murattal"),
     (5, "Abdurrahmaan_As-Sudais_192kbps", "Abdurrahman As-Sudais", "Murattal"),
-    (6, "Saood_ash-Shuraym_128kbps", "Saud Ash-Shuraym", "Murattal"),
     (7, "Hani_Rifai_192kbps", "Hani Ar-Rifai", "Murattal"),
     (YASSER_RECITER_ID, YASSER_SLUG, "Yasser Al-Dosari", "Murattal"),
-    (14, "Abu_Bakr_Ash-Shaatree_128kbps", "Abu Bakr Al-Shatri", "Murattal"),
-    (16, "Abdul_Basit_Mujawwad_128kbps", "AbdulBaset AbdulSamad", "Mujawwad"),
-    (17, "Husary_Muallim_128kbps", "Mahmoud Khalil Al-Husary", "Muallim"),
-    (18, "Minshawy_Mujawwad_192kbps", "Mohamed Siddiq El-Minshawi", "Mujawwad"),
-    (19, "Mohammad_al_Tablaway_128kbps", "Mohammad Mahmoud Al-Tablawi", "Mujawwad"),
-    *sorted(
-        [(r.reciter_id, r.slug, r.name, "Murattal") for r in RANGE_RECITERS]
-        + [(rid, slug, name, "Murattal") for rid, (slug, name, _) in CLIP_ALIGNED_RECITERS.items()]
-    ),
-]
+    *((r.reciter_id, r.slug, r.name, "Murattal") for r in RANGE_RECITERS),
+    *((rid, slug, name, style) for rid, (slug, name, style, _) in CLIP_ALIGNED_RECITERS.items()),
+])
 
-QURAN_ALIGN_ADDITIONS = {14, 16, 17, 18, 19}
 YASSER_QUA_URL = (
     "https://github.com/Wider-Community/quranic-universal-audio/releases/download"
     "/v3.0.0/yasser_al_dosari_archive.zip"
@@ -186,21 +186,6 @@ YASSER_SUPPLEMENTS = {
     ],
     (92, 16): [[1, 110, 924], [2, 924, 1668], [3, 1668, 2592]],
 }
-QURAN_ALIGN_SUPPLEMENTS = {
-    (18, 32, 24): [
-        [1, 390, 1612],
-        [2, 1612, 2453],
-        [3, 2453, 4385],
-        [4, 4385, 5406],
-        [5, 5406, 6607],
-        [6, 6607, 7758],
-        [7, 7758, 9370],
-        [8, 9370, 10441],
-        [9, 10441, 12123],
-        [10, 12123, 13344],
-    ],
-}
-
 BASMALAH_WORDS = 4  # words in bismillah, prefixed to audio of every first ayah
 
 # quran.com's `qdc` audio API serves segment data that PRESERVES repeats: when a
@@ -221,8 +206,8 @@ QDC_REPEAT_RECITERS = {
     4: 9,  # Mohamed Siddiq El-Minshawi (murattal)
     5: 3,  # Abdurrahman As-Sudais
     7: 5,  # Hani ar-Rifai (murattal)
-    # Saud Ash-Shuraym (qdc 10) is one-pass on quran.com too — no repeats to add,
-    # so he stays on quran-align.
+    # Saud Ash-Shuraym (qdc 10) is one-pass on quran.com too — no repeats to add:
+    # his come from our own alignment (CLIP_ALIGNED_RECITERS).
 }
 
 # The qdc endpoint is live rather than versioned. Lock the accepted assembled
@@ -2061,7 +2046,7 @@ def load_clip_alignment_timings(rid, word_counts, timing_dir=None):
     from reciter_align import artifact as alignment
     from reciter_align.artifact import clip_windows
 
-    slug, _name, file_name = CLIP_ALIGNED_RECITERS[rid]
+    slug, _name, _style, file_name = CLIP_ALIGNED_RECITERS[rid]
     path = (timing_dir or Path(__file__).resolve().parent / "timing_sources") / file_name
     aligned = alignment.load(path)
     if aligned["reciter"] != slug:
@@ -2120,67 +2105,34 @@ def append_new_reciter_timings(
     audio_durations,
     include_yasser_qua=True,
 ):
-    """Complete source-locked corpora, optionally rebuilding Yasser from QUA."""
+    """Yasser from QUA and every own-aligned voice, rebuilt over whatever rows they had.
+
+    `include_yasser_qua=False` (the quran-align audit build) leaves every row as it came.
+    """
     # Yasser's source is deterministic and inexpensive to rebase, so rebuild
     # it even when an earlier source-clock import exists in the preserved DB.
     # Our own alignments are committed in this repo and rebuilt the same way.
-    if include_yasser_qua:
-        timing_rows = [
-            row for row in timing_rows
-            if row[0] not in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)
-        ]
-    expected = set(word_counts)
-    existing = {}
-    for rid, surah, ayah, _segments in timing_rows:
-        existing.setdefault(rid, set()).add((surah, ayah))
-    wanted_align = {
-        rid for rid in QURAN_ALIGN_ADDITIONS
-        if existing.get(rid, set()) != expected
-    }
-    alignment_zip = None
-    if wanted_align:
-        alignment_zip = fetch(ALIGN_ZIP, "quran-align-data.zip")
-        verify_source(alignment_zip, ALIGN_ZIP_SHA256, "quran-align release")
-
+    if not include_yasser_qua:
+        return timing_rows
+    rebuilt = (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)
+    timing_rows = [row for row in timing_rows if row[0] not in rebuilt]
     for rid, slug, _name, _style in RECITERS:
-        if rid in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS) and not include_yasser_qua:
-            continue
-        if rid not in wanted_align and rid not in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS):
+        if rid not in rebuilt:
             continue
         if rid in RANGE_BY_ID:
             rows = load_range_timings(RANGE_BY_ID[rid], word_counts)
         elif rid in CLIP_ALIGNED_RECITERS:
             rows = load_clip_alignment_timings(rid, word_counts)
-        elif rid == YASSER_RECITER_ID:
+            for key, segs in rows.items():  # a decoder runs a few ms past the length in the file's header
+                segs[-1][2] = max(segs[-1][1] + 1, min(segs[-1][2], audio_durations.get((rid, *key), segs[-1][2])))
+        else:
             source = fetch(YASSER_QUA_URL, "yasser-al-dosari-qua-v3.zip")
             verify_source(source, YASSER_QUA_SHA256, "Yasser QUA v3 corpus")
             rows = load_qua_timings(
                 source, word_counts, word_text, audio_durations
             )
-        elif rid in wanted_align:
-            rows = {
-                (surah, ayah): segs
-                for (source_rid, surah, ayah), segs in alignment_reference(
-                    alignment_zip, rid, slug, word_counts, word_text
-                ).items()
-                if source_rid == rid
-            }
-            rows.update({
-                key[1:]: segments
-                for key, segments in QURAN_ALIGN_SUPPLEMENTS.items()
-                if key[0] == rid
-            })
-            rows = {
-                key: sanitize_timing_row(trim_to_next_start(segments))
-                for key, segments in rows.items()
-            }
-            if any(segments is None for segments in rows.values()):
-                raise SystemExit(f"reciter {slug} has an invalid quran-align row")
-        else:
-            raise SystemExit(f"reciter {slug} has no complete highlighting source")
         if set(rows) != set(word_counts):
             raise SystemExit(f"reciter {slug} does not cover all 6,236 ayahs")
-        timing_rows = [row for row in timing_rows if row[0] != rid]
         timing_rows.extend(
             (rid, surah, ayah, json.dumps(rows[(surah, ayah)], separators=(",", ":")))
             for surah, ayah in sorted(rows)
@@ -3636,13 +3588,15 @@ def apply_authenticated_verdicts(timing_rows, onsets, baseline_path):
         read_timing_rows, rejected_changes, topology_hash,
     )
 
-    baseline = read_timing_rows(baseline_path)
     slug_by_id = {rid: slug for rid, slug, _, _ in RECITERS}
+    own_aligned = {slug_by_id[rid] for rid in OWN_ALIGNMENT_IDS}
+    baseline = {key: row for key, row in read_timing_rows(baseline_path).items() if key[0] not in own_aligned}
     id_by_slug = {slug: rid for rid, slug in slug_by_id.items()}
-    # Independent voices added after the baseline have nothing here to compare with.
+    # Independent voices added after the baseline have nothing here to compare with, and
+    # the ones it holds from before we aligned them ourselves are not what we ship any more.
     # They are never runtime-published (runtime_pack exports only the QF voices);
-    # the release database's own delta gate reviews them. Every voice the baseline
-    # holds, independent or QF, still needs a verdict for any change.
+    # the release database's own delta gate reviews them. Every other voice
+    # the baseline holds, independent or QF, still needs a verdict for any change.
     baseline_voices = {slug for slug, _, _ in baseline}
     unbaselined, unbaselined_onsets = [], {}
     candidate = {}

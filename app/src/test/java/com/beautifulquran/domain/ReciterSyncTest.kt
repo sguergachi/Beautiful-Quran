@@ -26,6 +26,11 @@ class ReciterSyncTest {
     }
 
     @Test
+    fun `voices re-timed by the phoneme aligner run 50 ms ahead`() {
+        for (reciterId in listOf(6, 14, 16, 17, 18, 19)) assertEquals(50L, ReciterSync.highlightAdvanceMs(reciterId))
+    }
+
+    @Test
     fun `Alafasy keeps the presentation clock and ordered highlights at every reader speed`() {
         val segments = listOf(
             Segment(position = 1, startMs = 210, endMs = 490),
@@ -52,7 +57,7 @@ class ReciterSyncTest {
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 27)) {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 27)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

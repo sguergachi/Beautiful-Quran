@@ -6,7 +6,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import crosscheck
+from . import crosscheck, spelling
+from .reorder import reorder, with_neighbours
 from .acoustics import Energy
 from .backends import decode_audio
 from .route import RouteConfig, block_gain, inserted_blocks, resolve_route
@@ -22,16 +23,117 @@ def _ms(frames, stride_s):
     return int(round(frames * stride_s * 1000))
 
 
+HELD_S = 1.5  # the longest gap in one held letter: the letter again after this is said again
+
+TANWIN = "\u064b\u064c\u064d\u0656\u0657\u065e\u08f0\u08f1\u08f2"
+STOPS = "\u06d6\u06d7\u06da\u06db\u06dc"  # signs where a reciter may stop
+MERGES = "\u064a\u0631\u0645\u0644\u0648\u0646"  # the letters a nun or tanwin merges into
+
+
+def _first_sounds(emissions, backend, route, placements, check=None):
+    """Placements in which each word starts at its first sound, where the path took a later one.
+
+    * A word written with hamzat wasl starts at its hamza where one is said. Joined to the word
+      before it has none, and `consonants` leaves it out; after a stop it is the word's first sound
+      (Minshawi 15:1 "Allahu": the lam came 0.8 s after it).
+    * A letter held long enough, or merged from the word before ("man yasha'" is "may-yasha'"),
+      is heard twice, and either hearing serves the path as well (Abdul
+      Basit 2:43 "aqimu s-salah": the second sad, 0.5 s in). The first one is the word's start: no
+      other word claims it, and nothing else is heard between.
+
+    `check` is the second model and its emissions. An earlier hearing counts only if that model has
+    the letter there too (Minshawi 2:70 "lana ma": the first misheard the nun as a mim)."""
+    if not backend.spells:
+        return placements
+    hamza, ha = backend.vocab.get("\u0621"), backend.vocab.get("\u0647")
+    into = {backend.vocab.get(c) for c in MERGES}
+    held = round(HELD_S / backend.stride_s)
+    best, out, before = emissions[:, :backend.star].argmax(axis=1), list(placements), None
+    other = second = None
+    if check and check[1].spells:
+        second, other = check[1], check[0][:, :check[1].star].argmax(axis=1)
+
+    def both_hear(t, letter):  # the second hears a letter up to 0.2 s sooner
+        at = t * backend.stride_s
+        return other is None or letter in other[max(0, round((at - 0.4) / second.stride_s)):
+                                                round((at + 0.28) / second.stride_s)]
+
+    for i, p in enumerate(placements):
+        if p is None:
+            continue
+        first = next(iter(backend.tokens(route[i].text)), None)
+
+        def floor(letter):
+            # A last letter written but not heard ("aqimu s-", its long u cut short) lies anywhere in
+            # the silence, so the word before bounds the search by its end only where it has the
+            # letter too: that hearing may be its own ("uli l-albab").
+            if before is None:
+                return 0
+            said = list(backend.tokens(route[before].text))
+            end = route[before].text[-5:]
+            taa = "\u0629" in end
+            merged = letter in into and any(c in end for c in TANWIN)
+            stop = any(c in end for c in STOPS)
+            if stop and ((letter in said[-1:] and not taa and not merged) or (letter == ha and taa)):
+                # Read on, "sabili llah" has the held lam of the second word straight after the first.
+                # At a stop the word before closes on this letter ("al-haqq. qad"; "al-jannah. hum", its ta
+                # marbuta a ha at a stop), so an earlier hearing is its own. Not where a
+                # tanwin follows the letter: "ghuduwwan wa" merges into the next word's.
+                return p.start
+            return placements[before].end if letter in said else placements[before].start + 1
+
+        start = t = p.start
+        while t > floor(first) and best[t - 1] in (backend.blank, first) and start - t < held:
+            t -= 1
+            if best[t] == first and both_hear(t, first):
+                start = t
+        if hamza and route[i].text.lstrip("\u06de ").startswith("\u0671"):  # 24:35 opens on the hizb mark
+            t = start - 1
+            while t >= floor(hamza) and best[t] == backend.blank:
+                t -= 1
+            if t >= floor(hamza) and best[t] == hamza and both_hear(t, hamza):
+                while t > floor(hamza) and best[t - 1] == hamza:
+                    t -= 1
+                start = t
+        if start != p.start:
+            out[i] = replace(p, start=start)
+            if before is not None and out[before].end > start:
+                out[before] = replace(out[before], end=start)
+        before = i
+    return out
+
+
+def _misspelt(route, row_of, heard_by):
+    """Letters both models heard and no word of the route has, and words neither heard."""
+    first, second = ([(kind, at * b.stride_s if kind == "heard" else at, n)
+                      for kind, at, n in spelling.mismatches(e, b, route)] for e, b in heard_by)
+    out = []
+    for kind, at, n in first:  # within a second, or a word, of the same in the other's
+        near = 1
+        if any(k == kind and abs(a - at) <= near for k, a, _ in second):
+            out.append({"kind": kind, "letters": n,
+                        **({"atS": round(at, 1)} if kind == "heard" else {"word": row_of.get(at)})})
+    return out
+
+
 def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFAULT_DB,
-                align_cfg=AlignConfig(), route_cfg=RouteConfig(), log=lambda *_: None,
-                emissions=None, check_emissions=None, audio=None, ayahs=None):
+                align_cfg=AlignConfig(), route_cfg=None, log=lambda *_: None,
+                emissions=None, check_emissions=None, audio=None, ayahs=None, lead_words=0):
     """One surah's alignment record. `audio` (16 kHz, already decoded) replaces `audio_path`, and
-    `ayahs` limits the text to those verses: one verse clip (see align_clips)."""
+    `ayahs` limits the text to those verses: one verse clip (see align_clips). Such a clip can open
+    on the words before its verse said again (Minshawi's Mujawwad 1:4 begins at 1:2): with
+    `lead_words`, up to that many are offered to the route search."""
+    if route_cfg is None:
+        route_cfg = RouteConfig(**getattr(primary, "route", {}))
     if audio is None:
         audio = decode_audio(audio_path)
     stride = primary.stride_s
     if emissions is None:
         emissions = primary.emissions(audio)
+    if ayahs is not None and primary.spells:
+        # Every letter it hears before the verse's first word is likely that word's own: Abdul Basit
+        # holds the ya of "ya ayyuha" 2 s, and a stray letter further on was as good a start (83 verses).
+        align_cfg = replace(align_cfg, first_lead_cost=route_cfg.min_support)
     # What was said (openings, repeats) is decided on bare letters; only then are the words
     # placed in their spoken idgham forms (text.spoken). The forms move where a merged word
     # starts, and fed to the route search or the support test below they also tip close
@@ -39,9 +141,16 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
     # repeat across two verses that no verse slice can hold).
     if check is not None and check_emissions is None:
         check_emissions = check.emissions(audio)
+    spoken_words = surah_words(surah, db_path, merged=False)
+    leads = []
+    if ayahs is not None and lead_words:
+        earlier = [replace(w, inserted=True) for w in spoken_words if w.ayah < min(ayahs)]
+        for back in range(1, min(lead_words, len(earlier)) + 1):
+            if back <= route_cfg.max_phrase or earlier[-back].pos == 1:
+                leads.append((f"lead:{back}", earlier[-back:]))
     route, placements, report = resolve_route(
-        emissions, primary, [w for w in surah_words(surah, db_path, merged=False) if ayahs is None or w.ayah in ayahs],
-        stride, align_cfg, route_cfg, log, check=None if check is None else (check_emissions, check)
+        emissions, primary, [w for w in spoken_words if ayahs is None or w.ayah in ayahs],
+        stride, align_cfg, route_cfg, log, check=None if check is None else (check_emissions, check), leads=leads
     )
 
     # An insertion both models do not support (each must explain the audio better with it than
@@ -52,7 +161,7 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
             gain = block_gain(emissions, primary, route, placements, block, stride, route_cfg)
             check_gain = None if check is None else block_gain(
                 check_emissions, check, route, placements, block, stride, route_cfg)
-            if gain is None or gain <= 0 or (check_gain is not None and check_gain <= 0):
+            if gain is None or min(gain, gain if check_gain is None else check_gain) <= route_cfg.min_support:
                 unsupported.append(block)
         if not unsupported:
             break
@@ -61,10 +170,23 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
         placements = align_route(emissions, primary.blank, primary.star,
                                  [primary.tokens(w.text) for w in route], stride, align_cfg)
 
+    if ayahs is not None and check is not None and primary.spells and check.spells:
+        both = [(emissions, primary), (check_emissions, check)]
+        route = reorder(route, both)
+        if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
+            near = range(min(ayahs) - 1, max(ayahs) + 2)
+            route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])
+
     forms = {(w.ayah, w.pos): w.text for w in surah_words(surah, db_path)}
     route = [replace(w, text=forms[(w.ayah, w.pos)]) if w.ayah and w.kind == "verse" else w for w in route]
     placements = align_route(emissions, primary.blank, primary.star,
                              [primary.tokens(w.text) for w in route], stride, align_cfg)
+
+    path, placements = placements, _first_sounds(
+        emissions, primary, route, placements, None if check is None else (check_emissions, check))
+    # Heard outright, where the path had a choice: no question for the third model ("may yasha'",
+    # whose long merged ya the others start the word after).
+    heard_start = {i for i, (a, b) in enumerate(zip(path, placements)) if a and a.start != b.start}
 
     # Words with no tokens (rare) take the position of their predecessor.
     spans, previous = [], 0
@@ -131,13 +253,17 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
             "gain": None if gain is None else round(gain, 1),
             "checkGain": None if check_gain is None else round(check_gain, 1),
         })
+    if check is not None and primary.spells and check.spells:
+        record["review"]["misspelt"] = _misspelt(
+            route, row_of, [(emissions, primary), (check_emissions, check)])
     adjusted = []
     if check is not None:
         diffs, flagged = crosscheck.compare(check, check_emissions, route, placements, stride, edges)
         record["check"] = {"model": check.name, **crosscheck.summary(diffs),
                            "discordant": [{"word": row_of[i], "diffMs": None if d is None else round(d * 1000)}
                                           for i, d in flagged if i in row_of]}
-        big = {i: d for i, d in flagged if d is not None and abs(d) > BIG_DISAGREEMENT_S and i in row_of}
+        big = {i: d for i, d in flagged if d is not None and abs(d) > BIG_DISAGREEMENT_S and i in row_of
+               and i not in heard_start}
         if big and third is not None:
             runs_of = {}
             for first, last in crosscheck.verse_runs(route):

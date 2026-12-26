@@ -84,6 +84,8 @@ Al-Dosari, whose source-aligned wash was ear-verified that far behind the voice,
 100 ms for Hani Ar-Rifai, whose wash was heard that far behind the voice,
 and 100 ms for Tawfeek As-Sawaigh, whose self-aligned wash was heard that far behind
 (CTC marks a letter's surest frame, a little inside its sound).
+The six voices re-timed by the phoneme aligner get 50 ms: their new word starts are a median
+40-60 ms after the ones they replaced, so their ink stays where listeners had it.
 It uses the same opening ramp as the Ink Lab lead, so short first words remain
 visible instead of being skipped. Timing rows, ayah handoff, basmalah wash, and
 every other reciter stay on their existing clocks. Android and web share the

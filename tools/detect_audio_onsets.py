@@ -27,6 +27,9 @@ from build_db import AUDIO_ONSETS_DIR, OUT, RECITERS
 INITIAL_RANGE_BYTES = 96 * 1024
 RETRY_RANGE_BYTES = 256 * 1024
 ANALYSIS_SECONDS = 8
+# Some files open on more silence than that (Minshawi's Mujawwad 7:13: 9.9 s): one longer look.
+LONG_RANGE_BYTES = 512 * 1024
+LONG_ANALYSIS_SECONDS = 20
 NOISE_DB = -40
 SUSTAINED_MS = 80
 MIN_OFFSET_MS = 250
@@ -152,12 +155,12 @@ def parse_onset(log, progress):
     return onset
 
 
-def analyze_prefix(audio):
+def analyze_prefix(audio, seconds=ANALYSIS_SECONDS):
     result = subprocess.run(
         [
             "ffmpeg", "-hide_banner", "-nostats", "-f", "mp3", "-i", "pipe:0",
             "-af", f"silencedetect=noise={NOISE_DB}dB:d={SUSTAINED_MS / 1000}",
-            "-t", str(ANALYSIS_SECONDS), "-f", "null", "-", "-progress", "pipe:1",
+            "-t", str(seconds), "-f", "null", "-", "-progress", "pipe:1",
         ],
         input=audio,
         stdout=subprocess.PIPE,
@@ -173,7 +176,11 @@ def analyze_prefix(audio):
 def detect_onset(slug, verse, audio_root=None):
     """Return this verse's (onset ms, playable duration ms)."""
     url = audio_url(slug, *verse)
-    for range_bytes in (INITIAL_RANGE_BYTES, RETRY_RANGE_BYTES):
+    for range_bytes, seconds in (
+        (INITIAL_RANGE_BYTES, ANALYSIS_SECONDS),
+        (RETRY_RANGE_BYTES, ANALYSIS_SECONDS),
+        (LONG_RANGE_BYTES, LONG_ANALYSIS_SECONDS),
+    ):
         if audio_root is None:
             prefix, total_bytes = fetch_prefix(url, range_bytes)
         else:
@@ -183,7 +190,7 @@ def detect_onset(slug, verse, audio_root=None):
                 prefix = audio.read(range_bytes)
             total_bytes = path.stat().st_size
         try:
-            return analyze_prefix(prefix), duration_ms(prefix, total_bytes)
+            return analyze_prefix(prefix, seconds), duration_ms(prefix, total_bytes)
         except IncompletePrefix:
             continue
     raise RuntimeError("leading silence exceeds extended decoded prefix")
@@ -257,8 +264,9 @@ def verses(selected):
         return list(db.execute("SELECT surah_id,ayah_number FROM ayahs ORDER BY 1,2"))
 
 
-def detector_metadata():
+def detector_metadata(offsets):
     """The settings this scan was produced with, recorded beside its results."""
+    long = max(offsets.values(), default=0) >= ANALYSIS_SECONDS * 1000 - SUSTAINED_MS
     return {
         "noiseDb": NOISE_DB,
         "sustainedMs": SUSTAINED_MS,
@@ -266,6 +274,8 @@ def detector_metadata():
         "analysisMs": ANALYSIS_SECONDS * 1000,
         "initialRangeBytes": INITIAL_RANGE_BYTES,
         "retryRangeBytes": RETRY_RANGE_BYTES,
+        **({"longRangeBytes": LONG_RANGE_BYTES, "longAnalysisMs": LONG_ANALYSIS_SECONDS * 1000}
+           if long else {}),
     }
 
 
@@ -276,7 +286,7 @@ def refresh_durations(slug, work, workers, output, measure=measure_duration):
     payload = json.loads(output.read_text())
     measured = scan(slug, work, workers, measure)
     payload["schema"] = 2
-    payload["detector"] = detector_metadata()
+    payload["detector"] = detector_metadata(payload["offsets"])
     payload["durations"] = sorted_by_verse(
         {verse_key(verse): ms for verse, ms in measured.items()}
     )
@@ -340,7 +350,7 @@ def main():
         "schema": 2,
         "reciterId": next(r[0] for r in RECITERS if r[1] == args.reciter),
         "reciterSlug": args.reciter,
-        "detector": detector_metadata(),
+        "detector": detector_metadata(onsets),
         "scannedAyahs": len(work),
         "offsets": sorted_by_verse(onsets),
         "durations": sorted_by_verse(

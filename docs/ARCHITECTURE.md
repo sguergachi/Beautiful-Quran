@@ -211,7 +211,8 @@ only when its word timings match the exact EveryAyah recording the app streams.
 The 2026 expansion therefore keeps Yasser Al-Dosari, Abu Bakr Al-Shatri,
 Mohammad Al-Tablawi, and the available Mujawwad / Muallim performances while
 excluding popular voices whose complete timing corpus uses a different audio
-clock. Six more carry our own alignment of their audio (below). The result is 19
+clock. Seven more carry our own alignment of their audio (below), and six of the
+expansion's voices were later re-timed the same way for their repeats. The result is 20
 recitations, all with word highlighting. New corpora
 are pinned by source SHA-256 and by one hash over all 6,236 output rows; later
 edits to any shipped row still require the ordinary per-row acoustic verdict.

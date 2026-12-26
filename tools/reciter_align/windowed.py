@@ -30,6 +30,7 @@ class AlignConfig:
     max_lead_speech: int = 5      # confident speech runs a later window's leading wildcard may swallow...
     lead_skip_cost: float = 2.0   # ...unless placing the words there instead costs at most this per skipped second
     first_lead_redo: bool = False  # also for the first window: a verse clip, where nothing but silence may lead
+    first_lead_cost: float | None = None  # there, a flat price for it instead, whatever little speech was skipped
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,7 @@ def place_words(emissions, blank, star, token_lists, t0, t1, word_stars=True, le
             placed.append(None)
             continue
         placed.append(Placement(
-            t0 + runs_i[0][0], t0 + runs_i[-1][1], float(np.mean([r[2] for r in runs_i]))
+            t0 + runs_i[0][0], t0 + runs_i[-1][1], sum(r[2] for r in runs_i) / len(runs_i)
         ))
     return placed, float(scores.sum())
 
@@ -119,7 +120,9 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
                     emissions, blank, star, token_lists[w:k], t0, t1, config.word_stars
                 )
                 first = next((p for p in placed if p), None)
-                if (w or config.first_lead_redo) and first and _speech_runs(emissions, blank, star, resume, first.start) > config.max_lead_speech:
+                flat = None if w or not config.first_lead_redo else config.first_lead_cost
+                allowed = config.max_lead_speech if flat is None else 0
+                if (w or config.first_lead_redo) and first and _speech_runs(emissions, blank, star, resume, first.start) > allowed:
                     # The leading wildcard took recitation, not just the overlap. Usually that is a
                     # phrase said again, which the route search inserts later: forcing the window's
                     # words onto it costs 3.5-12 log-prob per skipped second. But if the words fit
@@ -131,7 +134,7 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
                             emissions, blank, star, token_lists[w:k], resume, t1, config.word_stars, lead_star=False
                         )
                         skipped_s = (first.start - resume) * stride_s
-                        if direct_total >= total - config.lead_skip_cost * skipped_s:
+                        if direct_total >= total - (config.lead_skip_cost * skipped_s if flat is None else flat):
                             placed = direct
                     except (ValueError, RuntimeError):
                         pass

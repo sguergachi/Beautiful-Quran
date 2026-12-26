@@ -91,6 +91,31 @@ audio, no models).
   whose start differs by more than 200 ms. Disagreements are listed for review,
   never averaged.
 
+## Phoneme models (`--model muaalem --check hafs`)
+
+Two models trained on recitation itself spell what is said, held letters and all, where the letter
+models above lose a Mujawwad's stretched words. Both are MIT; `MuaalemSkeleton.revision` pins the
+last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word starts within
+10-50 ms of the sound after a pause); uabbas79's hears each word about 0.1 s sooner and is the check.
+
+* They set their own bars for the route search (`Backend.route`): two letters unexplained are
+  enough to look into, a repeated phrase may end anywhere near and run to 20 words.
+* A long sound comes out as its letter again and again; `one_per_hold` makes it one.
+* `reorder.py` then reads the whole verse in one pass where any word may be followed by an earlier
+  one, and replaces the route if both models together score that order clearly better. Al-Shatri: 31
+  verses of 6,236 changed, nearly all restarts inside long verses that the search had run together.
+* `spelling.py` then compares every letter heard with the words written down. What both models
+  heard and the record lacks, or the reverse, is listed in `review.misspelt`: empty is the goal.
+* A word starts at the first hearing of its first letter where that letter is held or merged from
+  the word before ("lay-yadkhul"), or at the hamza of its hamzat wasl when one is said (after a
+  stop), but only if both models hear it there.
+* The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
+* A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
+  over, the neighbouring verses' words are offered too; words said there are no one's repeat, and
+  the build drops them because they lie outside their own verse's clip.
+
+`batch.py` runs all this in stages for a whole voice.
+
 ## The record
 
 Per surah (`artifact.py`): `words` `[ayah, pos, startMs, endMs, meanLogProb]`
