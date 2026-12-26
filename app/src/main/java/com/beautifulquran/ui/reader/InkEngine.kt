@@ -121,6 +121,29 @@ object InkEngine {
          *  Multiplies [com.beautifulquran.ui.theme.QuranAccents.repeatInk]
          *  so the hue stays theme-owned while visibility is live-tunable. */
         val repeatInkAlpha: Float = 1f,
+        /**
+         * Experiment: in the silence before a reciter goes back several words
+         * to repeat them, one soft edge washes backwards over the read words,
+         * newest first, reaching the word the voice returns to as it does
+         * ([com.beautifulquran.domain.RepeatRewind]).
+         */
+        val rewindPulse: Boolean = true,
+        /**
+         * Width of the rewind's edge relative to the word. Sharper than
+         * [washFeather] (1.8, a whole-word breath): at that width every word
+         * dimmed nearly evenly and the backward motion could not be seen.
+         */
+        val rewindFeather: Float = 0.6f,
+        /** A jump back of at least this many words gets a rewind. */
+        val rewindMinWords: Int = 1,
+        /**
+         * The rewind's edge reaches the target this long after the voice
+         * returns (at most half the target's voiced span). 0: as it returns;
+         * landing later puts the edge under the orange's fresh coat.
+         */
+        val rewindLandMs: Int = 0,
+        /** Where in the rewind its breath draws hardest ([com.beautifulquran.domain.RepeatRewind.ease]). */
+        val rewindEaseIn: Float = 0.35f,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         val glintFadeMs: Int = 1_000,
@@ -662,6 +685,29 @@ object InkEngine {
     }
 
     /**
+     * The share of a word's wash that runs before any ink can be seen: the
+     * edge's soft toe is still under [UNSEEN_TOE] of itself into the word, and
+     * [sweepEasing] is slowest there, so a third of the word's time goes by. The
+     * word before covers for it; a word after a rewind has none, and read as
+     * starting late, so it opens here.
+     */
+    fun unseenShare(paced: Boolean): Float {
+        val feather = if (paced) pacedFeather() else tuning.washFeather
+        val drawn = UNSEEN_TOE * feather / (1f + feather)
+        if (paced) return drawn
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (sweepEasing.transform(mid) < drawn) lo = mid else hi = mid
+        }
+        return lo
+    }
+
+    /** At this depth into its smootherstep edge, a letter shows under a tenth of its ink. */
+    private const val UNSEEN_TOE = 0.23f
+
+    /**
      * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
      * [Tuning.glossEaseIn]. At the shipped 1 it starts gently and settles
      * gently with a peak slope of 1.5, where [sweepEasing] — right for a moving
@@ -903,9 +949,9 @@ object InkEngine {
             hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
         )?.hasStrongHold == true
 
-    /** Whether the Arabic needs the verse's pauses: the silence gate, or joins judged by voice. */
+    /** Whether the Arabic needs the verse's pauses: the silence gate, joins judged by voice, or the rewind wash. */
     val readsPauses: Boolean
-        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice)
+        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice) || tuning.rewindPulse
 
     /**
      * Whether the reciter stopped before the word of [verse] timed from

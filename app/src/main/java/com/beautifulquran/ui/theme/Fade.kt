@@ -77,6 +77,8 @@ fun Modifier.letterFadeIn(
     bleed: Dp = FadeLayerBleed,
     /** Draw-phase strength of deposited ink; unread ink keeps [restingAlpha]. */
     revealedAlpha: () -> Float = { 1f },
+    /** [feather] read in draw instead, for an edge that changes while it moves. */
+    liveFeather: (() -> Float)? = null,
 ): Modifier {
     // Alpha profile across the feathered edge, sampled into gradient stops.
     // The seam-free smootherstep shape lives in [inkSmootherstep].
@@ -117,7 +119,7 @@ fun Modifier.letterFadeIn(
             // gentle directional lead in the reading direction. The wash
             // travels one edge-width past the end so the final letter
             // finishes exactly at p = 1.
-            val edge = (w * feather).coerceAtLeast(1f)
+            val edge = (w * (liveFeather?.invoke() ?: feather)).coerceAtLeast(1f)
             val head = p * (w * revealFraction.coerceIn(0f, 1f) + edge)
             val brush = cachedBrush?.takeIf { cachedEdge == edge && cachedReveal == revealed }
                 ?: Brush.horizontalGradient(

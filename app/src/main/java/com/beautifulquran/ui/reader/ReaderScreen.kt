@@ -1093,13 +1093,16 @@ fun ReaderScreen(
     // During the basmalah lead-in the target is ayah 0 (its dedicated item).
     val listeningAyah = playerState.nowPlaying?.ayah
     // English reading holds the reciter's real pauses, the Arabic ink's
-    // silence gate stands still in them, and a nūn/tanwīn join blooms only
-    // where the reciter did not stop: work them out from the audio ahead of
-    // the voice (EnglishPauses).
+    // silence gate stands still in them, a nūn/tanwīn join blooms only where
+    // the reciter did not stop, and the rewind wash before a repeat plays in
+    // them: work them out from the audio ahead of the voice (EnglishPauses).
     if (settings.readingMode == ReadingMode.ENGLISH_ONLY || InkEngine.readsPauses) {
-        LaunchedEffect(playerState.nowPlaying?.surahId, listeningAyah, settings.reciterId) {
-            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url) }
+        // Keyed on the files themselves: a new reciter is chosen before their voice is
+        // queued, and asking then asked for the old reciter's file and never again.
+        val pauseUrls = remember(playerState.nowPlaying, uiState.reciters, uiState.content?.surah) {
+            englishPauseUrls(playerState.nowPlaying, uiState)
         }
+        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url) } }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(

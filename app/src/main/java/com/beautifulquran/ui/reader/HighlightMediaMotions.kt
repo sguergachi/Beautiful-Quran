@@ -67,12 +67,16 @@ internal fun mediaWashWindow(
     wallDurationMs: Int?,
     speed: Float,
     paced: Boolean = false,
+    /** When this word's ink may begin, after a rewind has crossed it ([RepeatRewindInk.openingHold]). */
+    holdUntilMs: Long? = null,
 ): HighlightWashWindow? =
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(
         verse.surahId, verse.number, word.playbackActivation, word.startMs,
         (wallDurationMs.toDouble() * speed).toLong().coerceAtLeast(1L), word.reciterId,
         quiet = verseQuiet(verse, word),
         voicedEndMs = word.startMs + if (paced) word.spokenMs else word.durationMs,
+        holdUntilMs = holdUntilMs,
+        openShare = if (holdUntilMs != null) InkEngine.unseenShare(paced) else 0f,
     )
 
 /**

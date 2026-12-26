@@ -88,6 +88,24 @@ class TajweedPacingTest {
         assertEquals(1f, settling.at(0.9f), 0f)
     }
 
+    @Test
+    fun `a wash cut short by a rewind keeps its letters on the voice`() {
+        // Spoken for 60% of the hold, then silent; the rewind cuts the window at 70%.
+        val whole = curveOf("أَوۡلِيَآءَ", spoken = 0.6f).forWash(1.1092f)
+        val cut = whole.cutTo(0.7f)
+        for (t in listOf(0.1f, 0.3f, 0.45f, 0.55f, 0.65f)) {
+            assertEquals(whole.at(t), cut.at(t / 0.7f), 1e-4f)
+            assertEquals(whole.atLetters(t), cut.atLetters(t / 0.7f), 1e-4f)
+        }
+        // Cut into the letters themselves, it still ends full, in its own shape.
+        val early = whole.cutTo(0.4f)
+        assertEquals(1f, early.at(1f), 0f)
+        assertEquals(whole.at(0.3f), early.at(0.5f), 1e-4f)
+        assertEquals(whole.hasStrongHold, early.hasStrongHold)
+        // Nothing to cut.
+        assertTrue(whole.cutTo(1f) === whole)
+    }
+
     // Reader's shipped tuning (InkEngine.Tuning): the opening snap lives here.
     private val shipped = Hold(cruiseCap = 1.4185f, waqfShare = .5932f, creep = .3f)
     private val shippedFeather = 1.1092f

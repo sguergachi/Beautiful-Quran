@@ -976,7 +976,8 @@ or closes the inline Ink Lab controls (`ui/reader/InkLabPanel.kt`) in place of
 the reciter name. Its tabs, sliders and actions expand the measured playbar,
 so the reading column clears the taller bar automatically. The panel is bound
 directly to `InkEngine.tuning`: upcoming ink, fade timings, sweep clamps,
-repeat timings, **Repeat ink** strength, the fresh-ink **Glitter time**,
+repeat timings, **Repeat ink** strength, the experimental **Rewind wash**
+before a far repeat ([REPEAT_HIGHLIGHTING.md](REPEAT_HIGHLIGHTING.md#the-rewind-wash-experiment-android)), the fresh-ink **Glitter time**,
 **Glint tint**, **Halo strength**, and **Halo blur** controls, wash feather,
 and the experimental tajweed hold (see
 [TAJWEED_PACING.md](TAJWEED_PACING.md)). There are enough knobs now that the

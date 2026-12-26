@@ -620,6 +620,188 @@ pass 1–11 is normal white karaoke. On the jump back to 7 the chain opens
 reaches word 12 (past `highWater = 11`) the chain closes and 7–11 dissolve back to
 read ink together while 12 fades in white as a new word.
 
+## The rewind wash (experiment, Android)
+
+Before a reciter goes back to repeat words there is a silence,
+and in it a reader cannot tell where the voice will come back in. The rewind
+wash fills that silence: one soft edge washes **backwards** over the words
+already read, the forward wash run in reverse, undoing their coat (taking
+them back to their unread look) newest first and reaching the first letter of
+the word the voice returns to as the voice does. The orange repeat
+wash is then the fresh coat: it washes over the unread words as they are
+re-said, exactly as a first wash would but orange, and fades into ordinary
+read ink.
+
+(The first cut faded each word whole on a stepped beat; on device it read as
+too fast and abrupt, so it became this single continuous edge.)
+
+- **Pure policy:** `domain/RepeatRewind.kt` (`RepeatRewindTest`). `plan` finds
+  every jump back of at least `Tuning.rewindMinWords` words *from the furthest
+  word reached* (a jump from inside an earlier repeat would fade words behind
+  still-lit ones, a gap invariant #10 forbids). `shade` is how much of one word,
+  from its start, still shows full ink at one frame (`UNTOUCHED` when the
+  rewind leaves it alone).
+- **The silence is the audio's.** Word timings are contiguous: of 4,056
+  bundled jumps back of two or more words, the median gap between the held
+  word's end and the repeat's start is 0 ms (90th percentile 370 ms), so the
+  pause sits inside the held word. The run starts at the audible pause
+  (`EnglishPauses`, read by the native silence engine, in every reading mode
+  while the wash is on: `InkEngine.readsPauses`) that ends within 350 ms of
+  the jump or starts within 300 ms after it, bridged back over an audible breath (an
+  earlier pause within 350 ms of it is the same silence: taking only the quiet
+  after the in-breath gave the rewind a sliver of the silence); otherwise at a
+  timing gap of 120 ms or more. The deep rule (−20 dB for 180 ms) missed most
+  of some reciters' breaths before a repeat, which are short or shallow: over
+  246 sampled jumps back across 8 bundled reciters it found 60% (Maher
+  Al-Muaiqly 6/35, Ahmed Al-Ajmi 6/30, Tawfeek 12/28). So at each jump back,
+  and only for the rewind, a quiet of −12 dB for 120 ms starting from 1.5 s
+  before the jump (never before the held word) to 300 ms after also counts,
+  followed past the jump to its end (1.5 s, or to the end of the re-said word
+  if that is later)
+  (`EnglishPauses.Loudness.quietBeforeJump`, pinned as `rewindQuiet`; English
+  holds keep the deep rule): 91% found (Maher 31/35, Ajmi 22/30, Tawfeek
+  25/28), with longer runs, since the shallow quiet starts as the voice trails
+  off. With neither (contiguous timings, the verse's audio not read yet,
+  often the first verse played) there is no rewind.
+- **A breath off the mark still counts.** The timed jump can sit up to a second
+  before or 1.5 s after the breath that is heard. When no quiet touches the
+  jump, `RepeatRewind.breathOffMark` takes one of at least 300 ms nearby,
+  inside the held word or before the re-said word ends. Over 620 jumps by 15
+  reciters this took the jumps with no rewind from 33 to 28; most of those 28
+  have no breath before the repeat at all, and stay without one.
+- **A pause beside a short word is not at the mark** (`RepeatRewind.atMark`).
+  Those reaches (350 ms before, 300 ms after) can cross a whole short word. A
+  pause starting after the jump must lie nearer the jump than the end of the
+  word re-said (Hudhaify 3:114 says it in 140 ms, then stops); one ending more
+  than 120 ms before the jump must leave more of the held word before it than
+  after. Over the 620 jumps this drops that one plan and changes no other.
+- **The run is laid on what is heard.** Two things made it look out of step
+  with the silence, by a different amount each time (reported on Al-Afasy 2:17
+  and 2:23). The ink clock runs ahead of the voice on purpose
+  (`HighlightCalibration.wordLeadMs`: per reciter and per output), and the plan
+  compared the audio's silence with it directly, so the edge set off that much
+  before the voice was heard to stop. The plan now adds the lead back
+  (`Settings.leadMs`): the run begins where the voice is heard to stop on
+  any output and reciter. And −12 dB is crossed while a held word is
+  still trailing off: 14 ms before it is gone in 2:17, 118 ms in 2:23, 100 ms or
+  more in 115 of his 705 rewinds. The quiet now begins once the level is within
+  4 dB of its own middle level (`EnglishPauses.REWIND_SETTLE_DB`), less the last
+  150 ms of the tail. The later start often falls after the timed jump, so until the
+  edge sets off the words keep the coat they wear, orange included.
+- **The held word's wash finishes first.** Word timings run the held word's
+  forward wash up to the jump, so the rewind began over a word still washing
+  in and the two fought there. When a word holds a rewind, its forward wash now
+  ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
+  becomes active), and the rewind starts at that moment from its far end. A
+  tajweed-paced word's curve is cut with it (`TajweedPacing.Curve.cutTo`), not
+  shrunk: its letters keep their time and only the rest after them goes.
+- **It fills the silence the audio hears, end to end.** The run starts when
+  the voice stops, never over a word still being said, and lands where the
+  same silence ends: where the audio hears the voice come back, not the timed
+  jump, which can fall early inside the silence (the target's own wash then
+  stands still there under the silence gate) or just after the voice has
+  resumed. The landing stays inside the target's timed span; with only a
+  timing gap to go on it lands on the timed jump. A long
+  silence plays it slowly; a short breath plays it quicker. (Earlier cuts
+  borrowed the held word's tail to keep at least 170, 280, then 420 ms a word;
+  on device the owner preferred waiting for the silence to the extra time.)
+  `rewindLandMs` (default 0) can land the edge later than the voice's return,
+  at most half the target's voiced span after it, finishing its crossing under the orange's fresh coat.
+  It shipped briefly at 300 ms to give a slow rewind more time; once the
+  orange became the fresh coat over unread ink, the edge vanishing under it
+  read wrong, so it lands with the voice again.
+- **A breath in** (the owner's call, 2026-12-25). The rewind should feel like
+  the reciter inhaling before he speaks. The held word's ink finishes as the
+  voice falls and the edge sets off there, so gently that the eye still ends the
+  word (about 50 ms before anything shows), draws hardest at `rewindEaseIn`
+  (35%), and is still moving at 45% of that when it gets home, 50 ms before the
+  voice is heard again (`Settings.landEarlyMs`). `ease` is a quarter sine up and
+  part of one down. An explicit 60 ms rest, a peak at half way and a start only
+  once the word had wholly trailed off were tried first: 2:17 read "a hair too
+  slow" and 2:23, with 118 ms of tail, did not start soon enough. Now only a
+  tail's last 150 ms counts as quiet (`EnglishPauses.REWIND_TAIL_MS`).
+- **The word out is the reciter's.** Only the inhale is ours to animate: the
+  re-said word is an ordinary repeat wash and ends when it always would. (For
+  one build it was pushed out faster by the breath; the owner asked for it left
+  alone.) But an ordinary wash spends about a third of the word before any ink
+  can be seen, which the word before it covers for; after a rewind there is
+  none, and 2:23's orange showed 150 ms after the voice and read as delayed. So
+  it opens past that unseen part as the edge gets home (`Plan.landMs`,
+  `InkEngine.unseenShare`, `HighlightWashWindow.openShare`).
+- **Judge it on frames, not on the plan.** The first cut passed its tests and
+  looked wrong when 2:17 and 2:23 were recorded: three words went in about
+  200 ms of a 417 ms silence, then the line stood blank. The edge had eased to
+  rest, which looks finished long before it is, and the speaker's 100 ms lead
+  was cut from the breath.
+- **The fresh coat.** Once the repeat is under way a rewound word is unread
+  (`shade` 0) until its orange coat comes; the renderer reveals it under that
+  coat (`InkMotion.rewindInk` = the greater of the old coat left and the orange
+  wash's `repeatProgress`, with the orange's own edge once it leads), so the
+  orange feathers into unread paper, as a first wash does, and when it fades
+  the word is plain read ink. History: an earlier cut inked each re-said word
+  back on its own clock (first the orange's progress a frame late, which
+  flickered; then the voiced span, which ran ahead of the orange so its
+  feather lay over full black ink). Reading the orange's progress in the same
+  draw as the orange itself cannot drift. On Paper ink the shader itself keeps
+  the old coat as a dry underprint beneath every repeat (orange tints read
+  ink; ahead of its front, and as it fades, the word is black), so for a
+  rewound word `InkMotion.rewoundUnderCoat` sets the shader's `underUnread`:
+  the underprint and the waiting ink ahead of the front are unread, and the
+  rewind's own cover is not drawn over it. When the rewind lets go (the chain
+  has re-said every word at full orange) the underprint is read ink again,
+  which is what the orange fades into. `PaperInkShaderTest` (androidTest)
+  compiles the shader with its uniforms. A depth ramp and a partial depth
+  (`rewindDepth`) were removed with it: behind the edge the word is simply
+  unread.
+- **Drawing.** A paper cover like every other dim, never glyph alpha on the
+  Arabic: an `InkReveal` (the forward wash's soft-edged cover) with its own
+  sharper edge, `rewindFeather` (0.6 of the word; at the forward wash's 1.8
+  every word dimmed nearly evenly and the backward motion could not be seen),
+  whose revealed share shrinks from the word's end, resting at the unread
+  look behind the edge, in Arabic-only Scroll and the Mushaf (on Paper ink, drawn
+  after the shader); in the Arabic + gloss tiles, a fade of the glyphs
+  themselves (a paper gradient missed marks leaning out of the tile). The gloss and transliteration lines are left alone: the
+  word-by-word translation stays readable through the rewind (an earlier cut
+  faded it, whole and then with a moving edge). English-only
+  prose is skipped, in Scroll and on the English Mushaf leaf (`rewinds = false`):
+  it is in meaning order, where a rewind by Arabic position would jump about. The shade reads the shared media clock
+  (`LocalHighlightTimeline`) only for the playing verse and only while a plan
+  exists, and its frame value compares equal outside a rewind, so idle verses
+  never redraw for it. Pausing playback freezes it.
+- **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind breath
+  peak (0.35).
+- **Travelling or settled.** While the edge travels (`RepeatRewind.running`) it
+  lies over all a word shows, its orange and glimmer included
+  (`InkMotion.rewindOverInk`); only once it has landed does a word being re-said
+  switch to unread-under-its-coat. Passing the shader a partial `underUnread`
+  instead dimmed the target evenly, with no edge, whenever the silence outlasted
+  the timed jump. The target's orange waits for the voice
+  (`RepeatRewindInk.openingHold`): the silence gate reads only deep pauses, so
+  in a shallow breath the two edges crossed the word together.
+- **Repeats of repeats.** A phrase said three times ends one plan on the
+  occurrence that holds the next rewind; `planAt` hands it over as the next edge
+  sets off, and that word's orange finishes by then. The words turn over in
+  composition a poll behind the frame clock, so the edge counts as travelling
+  until they have, and the target keeps its old orange until the edge takes it
+  (`Plan.targetInOrange`). After a further jump back
+  inside one chain, words already re-said stay read ink (`Plan.recoated`).
+- **No black first letter in a repeat.** A wasl bloom or short-word lead brings
+  the next word's first letter in as black ink. Under words already read it
+  could not be seen; over words a rewind has washed back it can, so it is left
+  out for a word being re-said and for a next word read before
+  (`ayahWaslPrefixes`). A word turned Upcoming by a tap back wears its own
+  unread cover only, never the rewind's as well.
+- **The Mushaf** washes the rewind on each word's own layer, outside its paper
+  ink, not with a paper rectangle: QCF tails and high marks leave their box, and
+  the ink draws in place of anything inside it.
+- **Seeing it in every view:** `RepeatRewindViewsTest` (instrumented) plays 2:17's
+  repeat on its own clock through the tiles, Arabic-only Scroll and the Mushaf leaf
+  in three themes, checks that the ink leaves and returns, and keeps the frames
+  under the app's `files/rewind/`. No player or network voice is needed.
+- **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
+  jumps it has and how many found a silence to rewind in, with their windows
+  (`from->to start-land (timed jump)`). Web has no port yet.
+
 ## Traps we hit (read before touching this)
 
 - **Do not replace the pinned repeat rows without full-corpus parity.** Change

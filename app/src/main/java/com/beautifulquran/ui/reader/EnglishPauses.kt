@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.playback.QuietLevels
 import kotlinx.coroutines.launch
 import kotlin.math.log10
@@ -64,6 +65,37 @@ internal object EnglishPauses {
     const val MARKED_BEFORE_MS = 600L
     const val MARKED_AFTER_MS = 800L
 
+    /**
+     * Before a reciter goes back to repeat, the breath is often short or
+     * shallow: across 246 sampled jumps back over 8 reciters, the deep rule
+     * found it at only 6 of 35 of Maher Al-Muaiqly's and 6 of 30 of Ahmed
+     * Al-Ajmi's (60% overall); a quiet of [REWIND_DB] for [REWIND_MIN_MS] just
+     * before the jump finds 91%. Like [MARKED_DB] it is looked for only at
+     * such a boundary, starting from [REWIND_LOOK_BACK_MS] before it (never
+     * before the held word) to [REWIND_LOOK_AFTER_MS] after, and only the
+     * rewind wash reads it: English holds stay on the deep rule. A quiet is
+     * followed to the target's timed end, or [REWIND_RETURN_MS] past the jump, to where the voice
+     * really comes back, which is where the rewind lands: the timed jump can
+     * fall early inside the silence.
+     */
+    const val REWIND_DB = -12f
+    const val REWIND_MIN_MS = 120L
+    const val REWIND_LOOK_BACK_MS = 1_500L
+    const val REWIND_LOOK_AFTER_MS = 300L
+    const val REWIND_RETURN_MS = 1_500L
+
+    /**
+     * [REWIND_DB] is crossed while a held word is still trailing off: at once
+     * in Al-Afasy's 2:17, but 120 ms before the voice is gone in his 2:23, and
+     * 100 ms or more in one of his rewinds in six. The quiet begins once the
+     * level is within this of the quiet's own middle level (so half of it at
+     * least is always left), never asking for more than [QUIET_DB], less the
+     * last [REWIND_TAIL_MS] of the trailing off: the ear takes the voice to have
+     * stopped as it falls, and waiting out the whole tail read as a late start.
+     */
+    const val REWIND_SETTLE_DB = 4f
+    const val REWIND_TAIL_MS = 150L
+
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
 
@@ -102,6 +134,42 @@ internal object EnglishPauses {
             val to = hopAt(boundaryMs + MARKED_AFTER_MS).coerceIn(from, db.size)
             return runs(MARKED_DB, from, to).filter { it[1] - it[0] >= MARKED_MIN_MS }
                 .maxByOrNull { it[1] - it[0] }?.let { AudibleSilence(it[0], it[1]) }
+        }
+
+        /**
+         * Shallow quiet before a jump back (see [REWIND_DB]), for the rewind
+         * wash; where none lies at the timed mark, the breath a little way off
+         * it, if there is one ([RepeatRewind.breathOffMark]).
+         */
+        fun quietBeforeJump(jump: RepeatRewind.Jump): List<AudibleSilence> {
+            val from = hopAt(maxOf(jump.heldStartMs, jump.jumpMs - REWIND_LOOK_BACK_MS)).coerceIn(0, db.size)
+            val to = hopAt(maxOf(jump.jumpMs + REWIND_RETURN_MS, jump.targetEndMs)).coerceIn(from, db.size)
+            val near = runs(REWIND_DB, from, to)
+                .filter { it[0] <= jump.jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
+                .map { AudibleSilence(settled(it[0], it[1], jump.jumpMs + REWIND_LOOK_AFTER_MS - 1), it[1]) }
+            if (near.any { RepeatRewind.atMark(jump.heldStartMs, jump.jumpMs, jump.targetEndMs, it.startMs..it.endMs) }) return near
+            val span = runs(REWIND_DB, hopAt(jump.heldStartMs).coerceIn(0, db.size), to).map { it[0]..it[1] }
+            val off = RepeatRewind.breathOffMark(jump.heldStartMs, jump.jumpMs, jump.targetEndMs, span) ?: return near
+            // Its trailing off keeps the quiet itself long enough to be found again.
+            val start = minOf(settled(off.first, off.last, Long.MAX_VALUE), off.last - RepeatRewind.OFF_MARK_BREATH_MS)
+            return near.filter { it.endMs < start } + AudibleSilence(maxOf(start, off.first), off.last)
+        }
+
+        /**
+         * Where the quiet [startMs]..[endMs] has all but stopped trailing off
+         * ([REWIND_SETTLE_DB]), no later than [latestMs].
+         */
+        private fun settled(startMs: Long, endMs: Long, latestMs: Long): Long {
+            // One past the first: a hop's time is rounded down, so [hopAt] may name the one before.
+            val from = (hopAt(startMs) + 1).coerceIn(0, db.size)
+            val to = hopAt(endMs).coerceIn(from, db.size)
+            if (to - from < 2) return startMs
+            val middle = db.copyOfRange(from, to).also { it.sort() }[(to - from) / 2]
+            val gone = (middle + REWIND_SETTLE_DB).coerceIn(QUIET_DB, REWIND_DB)
+            var h = from
+            while (h < to && db[h] >= gone) h++
+            if (h == from) return startMs
+            return minOf(at(h) - REWIND_TAIL_MS, latestMs).coerceAtLeast(startMs)
         }
 
         /** Every pause for a verse whose marked stops lead into words timed at [stopBoundaries]. */
@@ -181,7 +249,7 @@ internal object EnglishPauses {
     private suspend fun detect(context: Context, url: String) {
         try {
             QuietMeter.sampleUrl = url
-            val found = read(context, url) ?: error("no MP3 audio the engine can read")
+            val found = readRetrying(context, url) ?: error("no MP3 audio the engine can read")
             synchronized(ready) { ready[url] = found }
             log("${url.substringAfterLast('/')}: ${found.pauses.joinToString { "${it.startMs}-${it.endMs}" }}")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -193,6 +261,21 @@ internal object EnglishPauses {
             synchronized(ready) { pending.remove(url) }
         }
     }
+
+    /** [read], again after each of [RETRY_MS] while the network fails: nothing else asks for a verse twice. */
+    private suspend fun readRetrying(context: Context, url: String): Loudness? {
+        for (wait in RETRY_MS) {
+            try {
+                return read(context, url)
+            } catch (offline: java.io.IOException) {
+                log("${url.substringAfterLast('/')}: ${offline.message}, again in $wait ms")
+                kotlinx.coroutines.delay(wait)
+            }
+        }
+        return read(context, url)
+    }
+
+    private val RETRY_MS = longArrayOf(1_000L, 3_000L, 8_000L)
 
     /** [url]'s loudness by [QuietLevels]; null if the engine is absent or its bytes hold no MP3 audio. */
     private suspend fun read(context: Context, url: String): Loudness? {
@@ -223,7 +306,9 @@ internal object EnglishPauses {
      */
     data class Pinned(val reciterId: Int, val surahId: Int, val ayah: Int, val generation: Long,
                       val pauses: List<AudibleSilence>, val locked: Boolean,
-                      val ahead: List<AudibleSilence> = pauses)
+                      val ahead: List<AudibleSilence> = pauses,
+                      /** Shallow quiet before the verse's jumps back ([Loudness.quietBeforeJump]): the rewind wash's only. */
+                      val rewindQuiet: List<AudibleSilence> = emptyList())
 
     val pinned = mutableStateOf<Pinned?>(null)
 
@@ -234,21 +319,33 @@ internal object EnglishPauses {
     fun pin(reciterId: Int, surahId: Int, ayah: Int, generation: Long, url: String,
             positionMs: Long, voiceStartMs: Long, nextWordMs: Long? = null,
             /** Timed starts of words that follow a marked stop ([marksStop]). */
-            stopBoundaries: List<Long> = emptyList()): List<AudibleSilence> {
+            stopBoundaries: List<Long> = emptyList(),
+            /** The verse's jumps back, for [Pinned.rewindQuiet]. */
+            jumpsBack: List<RepeatRewind.Jump> = emptyList()): List<AudibleSilence> {
         val current = pinned.value
         val same = current != null && current.reciterId == reciterId && current.surahId == surahId &&
             current.ayah == ayah && current.generation == generation
-        val found = ready(url)?.let { merged(url, it, stopBoundaries) }
+        val loudness = ready(url)
+        val found = loudness?.let { merged(url, it, stopBoundaries) }
+        val nearJumps = loudness?.let { rewindQuiet(url, it, jumpsBack) }
         val next = if (same && current.locked) {
             val from = maxOf(nextWordMs ?: Long.MAX_VALUE, positionMs + LATE_MARGIN_MS)
             val late = found.orEmpty().filter { it.startMs >= from && it !in current.ahead }
-            if (late.isEmpty()) return current.pauses
-            current.copy(ahead = (current.ahead + late).sortedBy { it.startMs })
-        } else Pinned(reciterId, surahId, ayah, generation, found.orEmpty(), positionMs >= voiceStartMs)
+            // Never under a word being said: a rewind appearing mid-hold would fight its wash.
+            val lateRewind = nearJumps.orEmpty().filter { it.startMs >= from && it !in current.rewindQuiet }
+            if (late.isEmpty() && lateRewind.isEmpty()) return current.pauses
+            current.copy(
+                ahead = if (late.isEmpty()) current.ahead else (current.ahead + late).sortedBy { it.startMs },
+                rewindQuiet = if (lateRewind.isEmpty()) current.rewindQuiet
+                else (current.rewindQuiet + lateRewind).sortedBy { it.startMs },
+            )
+        } else Pinned(reciterId, surahId, ayah, generation, found.orEmpty(), positionMs >= voiceStartMs,
+            rewindQuiet = nearJumps.orEmpty())
         if (next != current) {
             pinned.value = next
             log("pin $surahId:$ayah gen=$generation locked=${next.locked} " +
-                "pauses=${next.pauses.size} ahead=${next.ahead.size} at=$positionMs voice=$voiceStartMs")
+                "pauses=${next.pauses.size} ahead=${next.ahead.size} rewind=${next.rewindQuiet.size} " +
+                "at=$positionMs voice=$voiceStartMs")
         }
         return next.pauses
     }
@@ -263,6 +360,20 @@ internal object EnglishPauses {
         return loudness.pausesWith(boundaries).also {
             mergedKey = Triple(url, loudness, boundaries)
             mergedValue = it
+        }
+    }
+
+    private var rewindKey: Triple<String, EnglishPauses.Loudness, List<RepeatRewind.Jump>>? = null
+    private var rewindValue: List<AudibleSilence> = emptyList()
+
+    /** [Loudness.quietBeforeJump] for every jump, once per verse and timings. */
+    private fun rewindQuiet(url: String, loudness: Loudness, jumps: List<RepeatRewind.Jump>): List<AudibleSilence> {
+        if (jumps.isEmpty()) return emptyList()
+        val key = rewindKey
+        if (key != null && key.first == url && key.second === loudness && key.third == jumps) return rewindValue
+        return jumps.flatMap(loudness::quietBeforeJump).distinct().sortedBy { it.startMs }.also {
+            rewindKey = Triple(url, loudness, jumps)
+            rewindValue = it
         }
     }
 

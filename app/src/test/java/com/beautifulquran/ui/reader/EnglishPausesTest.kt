@@ -1,7 +1,12 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.playback.NowPlaying
+import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.data.model.Surah
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.RepeatRewind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +94,86 @@ class EnglishPausesTest {
     }
 
     @Test
+    fun `a shallow breath before a jump back is found for the rewind only`() {
+        // A −15 dB, 300 ms breath just before a jump at 9000 (word held from 7500),
+        // and the same breath at 4000, nowhere near a jump.
+        val db = FloatArray(600) { h ->
+            val ms = h * 20
+            if (ms in 8700 until 9000 || ms in 4000 until 4300) -15f else -3f
+        }
+        val loudness = EnglishPauses.Loudness(20.0, db)
+        assertTrue(loudness.pauses.isEmpty())
+        assertEquals(listOf(AudibleSilence(8700, 9000)), loudness.quietBeforeJump(RepeatRewind.Jump(7500, 9000, 9000)))
+        // Never before the held word starts: from 8900 only 100 ms is left, too short.
+        assertTrue(loudness.quietBeforeJump(RepeatRewind.Jump(8900, 9000, 9000)).isEmpty())
+        // Pinned for the rewind, while English keeps the deep rule.
+        val url = "test://rewind-${System.nanoTime()}"
+        val field = EnglishPauses::class.java.getDeclaredField("ready").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val ready = field.get(EnglishPauses) as MutableMap<String, EnglishPauses.Loudness>
+        synchronized(ready) { ready[url] = loudness }
+        EnglishPauses.pin(1, 2, 9, 1L, url, positionMs = 0, voiceStartMs = 100, jumpsBack = listOf(RepeatRewind.Jump(7500, 9000, 9000)))
+        val pinned = EnglishPauses.pinned.value!!
+        assertTrue(pinned.ahead.isEmpty())
+        assertEquals(listOf(AudibleSilence(8700, 9000)), pinned.rewindQuiet)
+    }
+
+    @Test
+    fun `a quiet before a jump back is followed to where the voice returns`() {
+        // Quiet 8700–9800 around a jump timed at 9000; another starting at 9500 is not before it.
+        val db = FloatArray(800) { h ->
+            val ms = h * 20
+            if (ms in 8700 until 9800 || ms in 12500 until 12800) -15f else -3f
+        }
+        val loudness = EnglishPauses.Loudness(20.0, db)
+        assertEquals(listOf(AudibleSilence(8700, 9800)), loudness.quietBeforeJump(RepeatRewind.Jump(7500, 9000, 9000)))
+        assertTrue(loudness.quietBeforeJump(RepeatRewind.Jump(10500, 12000, 12000)).isEmpty())
+    }
+
+    @Test
+    fun `a breath off the timed mark is found, a pause after the re-said word is not`() {
+        fun quiet(jump: RepeatRewind.Jump, vararg spans: IntRange) = EnglishPauses.Loudness(
+            20.0, FloatArray(1500) { h -> if (spans.any { h * 20 in it }) -25f else -3f },
+        ).quietBeforeJump(jump)
+        // The held word trails 400 ms past the mark, then 1.6 s of breath (Sudais 12:110's shape).
+        val late = RepeatRewind.Jump(7500, 9000, 13000)
+        assertEquals(listOf(AudibleSilence(9400, 11000)), quiet(late, 9400 until 11000))
+        // The word said again, then a pause: no breath before it.
+        assertTrue(quiet(RepeatRewind.Jump(7500, 9000, 11000), 9700 until 10900).isEmpty())
+        // The repeat already begun inside the held word (Alafasy 78:40's shape).
+        assertEquals(listOf(AudibleSilence(6000, 6600)), quiet(RepeatRewind.Jump(4000, 7500, 8300), 6000 until 6600))
+        // A pause early in a long held word is not it.
+        assertTrue(quiet(RepeatRewind.Jump(4000, 7500, 8300), 4400 until 5000).isEmpty())
+        // A 140 ms word said again, then a stop (Hudhaify 3:114): not the breath before it.
+        assertTrue(quiet(RepeatRewind.Jump(7500, 9000, 9140), 9260 until 9400)
+            .none { RepeatRewind.atMark(7500, 9000, 9140, it.startMs..it.endMs) })
+        // A silence longer than the usual reach is followed to its end.
+        assertEquals(listOf(AudibleSilence(9000, 12400)), quiet(late, 9000 until 12400))
+    }
+
+    @Test
+    fun `the quiet before a jump begins as the held word falls away`() {
+        fun quiet(level: (Int) -> Float?) =
+            EnglishPauses.Loudness(20.0, FloatArray(800) { h -> level(h * 20) ?: -3f }).quietBeforeJump(RepeatRewind.Jump(7500, 9500, 9500)).single()
+        // As in Al-Afasy's 2:23: 120 ms of the word trailing off at -14 dB, then quiet to 9600.
+        val trailing = quiet { if (it in 9080 until 9200) -14f else if (it in 9200 until 9600) -21f else null }
+        assertEquals(AudibleSilence(9080, 9600), trailing)
+        // A longer tail is still the word: only its last 150 ms count as quiet.
+        val long = quiet { if (it in 8800 until 9200) -14f else if (it in 9200 until 9700) -21f else null }
+        assertEquals(AudibleSilence(9050, 9700), long)
+        // As in his 2:17: quiet at once.
+        assertEquals(AudibleSilence(9200, 9600), quiet { if (it in 9200 until 9600) -21f else null })
+        // A quiet that is mostly tail has nothing deeper to wait for: it starts where it did.
+        assertEquals(
+            AudibleSilence(9000, 9600),
+            quiet { if (it in 9000 until 9400) -13f else if (it in 9400 until 9600) -40f else null },
+        )
+        // A late quiet does not slip out of the jump's reach.
+        val late = quiet { if (it in 9760 until 9900) -14f else if (it in 9900 until 10300) -21f else null }
+        assertEquals(AudibleSilence(9760, 10300), late)
+    }
+
+    @Test
     fun `a shallow quiet counts only next to a marked stop`() {
         // A −15 dB, 400 ms quiet around 53135 ms, and the same at an unmarked 25000 ms.
         val db = FloatArray(3000) { h ->
@@ -139,5 +224,27 @@ class EnglishPausesTest {
             .pausesWith(listOf(3290L))
         assertEquals(1, marked.size)
         assertEquals(3000.0, marked[0].startMs.toDouble(), hop)
+    }
+
+    @Test
+    fun `pauses are asked for in the voice that is queued, whoever is chosen`() {
+        val voices = listOf(
+            Reciter(1, "Alafasy_128kbps", "Alafasy", "Murattal", true),
+            Reciter(4, "Minshawy_Murattal_128kbps", "Minshawi", "Murattal", true),
+        )
+        val surah = Surah(2, "", "", "", "", 18)
+        // Minshawi has just been chosen; Alafasy's file is still the one queued.
+        val ui = ReaderUiState(content = SurahContent(surah, emptyList()), reciters = voices, currentReciter = voices[1])
+        assertEquals(
+            listOf(voices[0].audioUrl(2, 17), voices[0].audioUrl(2, 18)),
+            englishPauseUrls(NowPlaying(2, 17, 1), ui),
+        )
+        // The same verse in his voice is another list, so the reader asks again.
+        assertEquals(
+            listOf(voices[1].audioUrl(2, 17), voices[1].audioUrl(2, 18)),
+            englishPauseUrls(NowPlaying(2, 17, 4), ui),
+        )
+        // Played before the reciters load: nothing to ask for yet, then the files.
+        assertTrue(englishPauseUrls(NowPlaying(2, 17, 4), ReaderUiState()).isEmpty())
     }
 }

@@ -97,6 +97,8 @@ object PaperInk {
         /** First-pass deposit beneath a new repeat, still on its original dry-down. */
         val underProgress: Float = 1f,
         val underWet: Float = 0f,
+        /** A rewind undid the old coat: under the repeat's fresh orange the word is unread (0 keeps it). */
+        val underUnread: Float = 0f,
         /** English words start unread; their lead fades in on their own clock. */
         val fadeLeadOnEntry: Boolean = false,
         /** The paper's fibres shape the wet contact line; off draws the plain paper tooth. */
@@ -463,6 +465,7 @@ object PaperInk {
             shader.setFloatUniform("wet", frame.wet)
             shader.setFloatUniform("underProgress", frame.underProgress)
             shader.setFloatUniform("underWet", frame.underWet)
+            shader.setFloatUniform("underUnread", frame.underUnread)
             shader.setFloatUniform("repeatPass", frame.repeatPass)
             shader.setFloatUniform("repeatTint", frame.repeatTint)
             shader.setFloatUniform("retained", frame.retained)

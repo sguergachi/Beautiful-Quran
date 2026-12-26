@@ -102,6 +102,8 @@ class AyahWordWashTest {
         revealStart: Float = 0f,
         leadReach: Float = 0f,
         outgoingLead: InkEngine.ShortWordLead? = null,
+        activeRepeats: Boolean = false,
+        nextRead: Boolean = false,
     ): List<WaslPrefix?> {
         val min = InkEngine.connection(ayah.words[9].arabic, ayah.words[10].arabic)
         return ayahWaslPrefixes(
@@ -118,6 +120,8 @@ class AyahWordWashTest {
             fullWindow = full,
             outgoingWindow = outgoing,
             leadWindow = lead,
+            activeRepeats = activeRepeats,
+            nextRead = nextRead,
         )
     }
 
@@ -156,6 +160,16 @@ class AyahWordWashTest {
         assertSame(full, ledIn.windowProgress)
         assertEquals(reach, ledIn.endProgress, 0f)
         assertEquals(reach, ledIn.letterEndProgress, 0f)
+    }
+
+    @Test
+    fun `a word read before brings in no black first letter`() {
+        // Said again after a rewind, both words stand washed back to unread paper.
+        assertTrue(prefixes(9, outgoingConn = true, activeRepeats = true, nextRead = true).all { it == null })
+        assertTrue(prefixes(4, outgoingLead = leadFor(), activeRepeats = true, nextRead = true).all { it == null })
+        assertTrue(prefixes(10, carried = true, incoming = true, handoff = 0.8f, activeRepeats = true).all { it == null })
+        // The repeat's last word still leads into new ground.
+        prefixes(9, outgoingConn = true, activeRepeats = true).only(10)
     }
 
     @Test
