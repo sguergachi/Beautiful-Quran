@@ -84,6 +84,11 @@ class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMu
                 execSQL("DELETE FROM reader_words")
                 version = 5
             }
+            // One save writes the whole book in one transaction, for as long
+            // as a minute on a new install. Without a write-ahead log every
+            // read waits for it, and opening any chapter reads the checkpoint.
+            // With one, reads see the last committed book until the new one is.
+            enableWriteAheadLogging()
         }
     }
 

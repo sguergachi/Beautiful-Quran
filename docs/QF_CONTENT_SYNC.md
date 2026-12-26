@@ -85,6 +85,9 @@ identity.
    same transaction. The files are deleted after success or failure. Rows,
    supplements, reader view, and the final opaque checkpoint commit atomically;
    a failed request, parse, validation, or write preserves the prior cache.
+   That transaction can run for most of a minute on a new install, so the
+   database keeps a write-ahead log: a chapter opened meanwhile reads the last
+   committed state (on a first fill, none) instead of waiting for the commit.
 5. A normal refresh starts at day six, leaving a retry margin before the
    seven-day limit. A current cache makes zero requests on launch. Network
    restoration retries a failed update automatically. Every failed update gets
