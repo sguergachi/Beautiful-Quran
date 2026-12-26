@@ -61,13 +61,45 @@ export function readerAyahInkPolicyActive(
 }
 
 /**
- * How long the buffer must carry the voice before the page wakes from the
- * stream wait (the `data-stream-wait` cover in the screen). A starving
- * stream alternates brief ready windows with buffering; waking on the first
- * would strobe the page bright between download bursts instead of holding
- * the one simultaneous fade.
+ * How long the page stays under the stream-wait cover (`data-stream-wait`)
+ * once the buffer carries the voice again. Port of Android `StreamWaitRelease`:
+ * the hold is for a starving stream, whose brief ready windows would strobe the
+ * page between download bursts. Every seek buffers for a moment too, and
+ * holding after those hid the opening word's ink on Back and on each replay.
  */
-export const STREAM_WAIT_RELEASE_HOLD_MS = 700
+export class StreamWaitRelease {
+  static readonly RELEASE_HOLD_MS = 700
+  /** A cached seek is ready again well inside this; a download is not. */
+  static readonly SEEK_DIP_MS = 300
+  /** A stall this soon after the last one ended is the same stream running dry. */
+  static readonly STARVING_WINDOW_MS = 10_000
+
+  private engagedAt: number | null = null
+  private lastStallEndedAt: number | null = null
+  private starving = false
+
+  /** Buffering put the page under the cover. */
+  engaged(nowMs: number): void {
+    if (this.engagedAt != null) return
+    this.engagedAt = nowMs
+    this.starving = this.lastStallEndedAt != null &&
+      nowMs - this.lastStallEndedAt < StreamWaitRelease.STARVING_WINDOW_MS
+  }
+
+  /** A word tap took the cover off; its own download is no stall. */
+  dropped(): void {
+    this.engagedAt = null
+  }
+
+  /** The buffer carries the voice again: the hold before the page wakes. */
+  holdMs(nowMs: number): number {
+    if (this.engagedAt == null) return 0
+    const stalled = nowMs - this.engagedAt >= StreamWaitRelease.SEEK_DIP_MS
+    this.engagedAt = null
+    if (stalled) this.lastStallEndedAt = nowMs
+    return stalled && this.starving ? StreamWaitRelease.RELEASE_HOLD_MS : 0
+  }
+}
 
 /**
  * Whether buffering puts the page under the stream-wait cover. A word tap's

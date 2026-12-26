@@ -151,3 +151,50 @@ internal class WordTapVoiceWait(private val activation: Long) {
 /** Whether buffering puts the page under the stream-wait cover. */
 internal fun streamWaitEngages(isBuffering: Boolean, wordTapAwaitingVoice: Boolean): Boolean =
     isBuffering && !wordTapAwaitingVoice
+
+/**
+ * How long the page stays under the stream-wait cover once the buffer carries
+ * the voice again.
+ *
+ * The hold is for a starving stream, whose brief ready windows would strobe
+ * the page between download bursts. It used to follow every buffering spell,
+ * and every seek has one: Back, a replay and each lap of a repeated section
+ * hid the ink for the voice's first 700 ms, so the opening word appeared late
+ * and nearly full. Only a wait that comes straight after another is a stream
+ * that keeps running dry; anything else wakes with the voice.
+ */
+internal class StreamWaitRelease {
+    private var engagedAt: Long? = null
+    private var lastStallEndedAt: Long? = null
+    private var starving = false
+
+    /** Buffering put the page under the cover. */
+    fun engaged(nowMs: Long) {
+        if (engagedAt != null) return
+        engagedAt = nowMs
+        starving = lastStallEndedAt?.let { nowMs - it < STARVING_WINDOW_MS } == true
+    }
+
+    /** A word tap took the cover off; its own download is no stall ([WordTapVoiceWait]). */
+    fun dropped() {
+        engagedAt = null
+    }
+
+    /** The buffer carries the voice again: the hold before the page wakes. */
+    fun holdMs(nowMs: Long): Long {
+        val from = engagedAt ?: return 0L
+        engagedAt = null
+        // A seek inside cached audio dips for a moment; that is no download.
+        val stalled = nowMs - from >= SEEK_DIP_MS
+        if (stalled) lastStallEndedAt = nowMs
+        return if (stalled && starving) RELEASE_HOLD_MS else 0L
+    }
+
+    companion object {
+        const val RELEASE_HOLD_MS = 700L
+        /** A cached seek is ready again well inside this; a download is not. */
+        const val SEEK_DIP_MS = 300L
+        /** A stall this soon after the last one ended is the same stream running dry. */
+        const val STARVING_WINDOW_MS = 10_000L
+    }
+}
