@@ -794,6 +794,10 @@ too fast and abrupt, so it became this single continuous edge.)
 - **The Mushaf** washes the rewind on each word's own layer, outside its paper
   ink, not with a paper rectangle: QCF tails and high marks leave their box, and
   the ink draws in place of anything inside it.
+- **Seeing it in every view:** `RepeatRewindViewsTest` (instrumented) plays 2:17's
+  repeat on its own clock through the tiles, Arabic-only Scroll and the Mushaf leaf
+  in three themes, checks that the ink leaves and returns, and keeps the frames
+  under the app's `files/rewind/`. No player or network voice is needed.
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows
   (`from->to start-land (timed jump)`). Web has no port yet.
