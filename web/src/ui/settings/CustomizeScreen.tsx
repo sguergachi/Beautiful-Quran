@@ -12,8 +12,10 @@ import type {
   ThemeMode,
 } from '../../data/settings'
 import {
+  applyAyahTranslation,
   applyReadingLayout,
   applyReadingMode,
+  applyWordGloss,
   MUSHAF_VIEW_MODES,
   showsEnglishLeafChrome,
   showsScrollChrome,
@@ -28,6 +30,7 @@ import { PaperSwitch } from '../kit/PaperSwitch'
 import type { BrushCheckParams } from '../kit/brushCheck'
 import type { BrushCircleParams } from '../kit/brushMark'
 import { ThemeSwatches } from './themeSwatches'
+import { dissolveToTheme } from '../theme/themeDissolve'
 import { ReadingPreview } from './ReadingPreview'
 
 const VIEW_OPTIONS = [
@@ -140,7 +143,7 @@ export function CustomizeScreen({
                 trailing: <ThemeSwatches mode={opt.value} />,
               }))}
               onChange={(v) =>
-                appStore.updateSettings({ themeMode: v as ThemeMode })
+                dissolveToTheme(v, () => appStore.updateSettings({ themeMode: v as ThemeMode }))
               }
             />
           </section>
@@ -189,7 +192,7 @@ export function CustomizeScreen({
                 if (layout === 'mushaf' && !MUSHAF_VIEW_MODES.includes(v as ReadingMode)) {
                   return
                 }
-                appStore.updateSettings(applyReadingMode(v as ReadingMode))
+                appStore.updateSettings(applyReadingMode(v as ReadingMode, settings))
               }}
             />
           </section>
@@ -220,7 +223,22 @@ export function CustomizeScreen({
                     checked={settings.showTranslation}
                     checkParams={checkParams}
                     paintToken={checkPaintToken}
-                    onChange={(checked) => appStore.updateSettings({ showTranslation: checked })}
+                    onChange={(checked) => {
+                      const patch = applyAyahTranslation(settings, checked)
+                      const movesToArabic =
+                        patch.readingMode === 'arabic_only' &&
+                        document.activeElement?.id === 'setting-translation'
+                      appStore.updateSettings(patch)
+                      if (movesToArabic) {
+                        requestAnimationFrame(() => {
+                          document
+                            .querySelector<HTMLButtonElement>(
+                              '[aria-label="View"] button[aria-label="Arabic"]',
+                            )
+                            ?.focus()
+                        })
+                      }
+                    }}
                   />
                   <PaperSwitch
                     id="setting-gloss"
@@ -228,7 +246,22 @@ export function CustomizeScreen({
                     checked={settings.showWordGloss}
                     checkParams={checkParams}
                     paintToken={checkPaintToken}
-                    onChange={(checked) => appStore.updateSettings({ showWordGloss: checked })}
+                    onChange={(checked) => {
+                      const patch = applyWordGloss(settings, checked)
+                      const movesToArabic =
+                        patch.readingMode === 'arabic_only' &&
+                        document.activeElement?.id === 'setting-gloss'
+                      appStore.updateSettings(patch)
+                      if (movesToArabic) {
+                        requestAnimationFrame(() => {
+                          document
+                            .querySelector<HTMLButtonElement>(
+                              '[aria-label="View"] button[aria-label="Arabic"]',
+                            )
+                            ?.focus()
+                        })
+                      }
+                    }}
                   />
                 </div>
               </CustomizeReveal>

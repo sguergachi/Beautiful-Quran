@@ -3450,6 +3450,20 @@ button.ayah-mark {
   }
 }
 
+/* Theme change dissolves the whole screen at once (Android ThemeDissolve,
+   #996) — a plain crossfade, no slide or scale. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 350ms;
+  animation-timing-function: ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 .icon-buffering {
   animation: ink-spin 0.85s linear infinite;
   transform-origin: 50% 50%;

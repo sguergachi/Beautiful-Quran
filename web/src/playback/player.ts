@@ -1,4 +1,5 @@
 import { tarjiSignal } from './tarjiSignal'
+import { backRestartsVerse } from './backSeek'
 /**
  * Audio playback controller — HTMLAudioElement + Media Session.
  *
@@ -1549,13 +1550,13 @@ export class PlayerController {
     return this.backGrace.take(this.state.nowPlaying?.ayah)
   }
 
-  async prev() {
+  async prev(voiceStartMs = 0) {
     const last = this.consumeRepeatBackAyah()
     if (last != null) {
       await this.playIndex(this.playlist.findIndex((p) => p.ayah === last), this.state.isPlaying)
       return
     }
-    if (this.positionMs > 2000) {
+    if (backRestartsVerse(this.positionMs, voiceStartMs)) {
       this.seekMs(0)
       return
     }

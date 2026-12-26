@@ -1,5 +1,152 @@
 /* Scroll-reader chrome ported from Android (PlayerBar, ShareRibbon, top bar). */
 
+/* —— More panel (Android ReaderHeaderPanel, #996): Pin, Share verses,
+   hairline, Customize, Playback, All settings. One line per row, an icon on
+   every row, and the panel's motion is the PaperPhysics sheet curve
+   (cubic-bezier(0.1, 0.9, 0.2, 1): most of the way in a blink, soft landing). */
+.reader-more {
+  position: relative;
+}
+.reader-more[data-anchor='above'] .reader-more-panel {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom right;
+  animation-name: reader-more-in-above;
+}
+.reader-more[data-receded] {
+  opacity: 0.017;
+  pointer-events: none;
+}
+.reader-more-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 8;
+  min-width: 220px;
+  padding: 6px 0;
+  background: var(--paper-surface, var(--paper));
+  border: 1px solid var(--ink-rung-hairline);
+  border-radius: 12px;
+  transform-origin: top right;
+  animation: reader-more-in 240ms cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+@keyframes reader-more-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes reader-more-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+.reader-more-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  background: none;
+  border: none;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.reader-more-row:hover {
+  background: rgb(from var(--ink) r g b / 0.05);
+}
+.reader-more-row svg {
+  flex: none;
+}
+.reader-more-aa {
+  flex: none;
+  width: 1.15em;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.reader-more-rule {
+  height: 1px;
+  margin: 6px 16px;
+  background: var(--ink-rung-hairline);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-more-panel {
+    animation: none;
+  }
+}
+
+/* Morphing transport marks (TransportGlyphs): canvas, centred by the button. */
+.transport-glyph {
+  display: block;
+  margin: auto;
+}
+
+/* —— Play/Pause morph (Android TransportMorphs, #996). The bars close
+   straight into Play on the PaperPhysics turn curve; no rotation. */
+.play-pause-glyph {
+  position: relative;
+  display: inline-flex;
+}
+.play-pause-glyph .pp-triangle,
+.play-pause-glyph .pp-bar {
+  transition:
+    transform 260ms cubic-bezier(0.1, 0.9, 0.2, 1),
+    opacity 200ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+.play-pause-glyph .pp-triangle {
+  transform-origin: 12px 12px;
+  transform: scale(0.6);
+  opacity: 0;
+}
+.play-pause-glyph[data-show-play] .pp-triangle {
+  transform: scale(1);
+  opacity: 1;
+}
+.play-pause-glyph .pp-bar-left {
+  transform-origin: 8.75px 12px;
+}
+.play-pause-glyph .pp-bar-right {
+  transform-origin: 15.25px 12px;
+}
+.play-pause-glyph[data-show-play] .pp-bar-left {
+  transform: translateX(2.6px) scaleY(0.92);
+  opacity: 0;
+}
+.play-pause-glyph[data-show-play] .pp-bar-right {
+  transform: translateX(-2.6px) scaleY(0.35);
+  opacity: 0;
+}
+/* The wait ring: invisible for the first 180 ms, then turns round the mark. */
+.play-buffer-ring {
+  position: absolute;
+  inset: 0;
+  animation:
+    play-buffer-in 160ms ease 180ms both,
+    ink-spin 0.85s linear infinite;
+}
+@keyframes play-buffer-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-pause-glyph .pp-triangle,
+  .play-pause-glyph .pp-bar {
+    transition: none;
+  }
+  .play-buffer-ring {
+    animation: none;
+  }
+}
+
 /* —— Gather bar (Android ShareRibbon) —— */
 .sheet .share-ribbon {
   flex-wrap: nowrap;

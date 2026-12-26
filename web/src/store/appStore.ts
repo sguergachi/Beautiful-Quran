@@ -52,6 +52,7 @@ import {
 } from '../domain/FastForwardPolicy'
 import { getHighlightLeadMs } from '../ui/reader/InkEngine'
 import { player, type PlayerState } from '../playback/player'
+import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
 import {
   readerHighlightKey,
@@ -124,7 +125,6 @@ export interface RootViewerState {
   origin: 'recto' | 'verso'
 }
 
-const START_SEEK_GRACE_MS = 1_500
 const WORD_CLIP_POLL_MS = 16
 const WORD_CLIP_READY_TIMEOUT_MS = 4_000
 const WORD_CLIP_SEEK_SLACK_MS = 40
@@ -593,6 +593,13 @@ class AppStore {
     this.set({ gathering: false, gatherSelection: [], shareError: null })
   }
 
+  /** More panel's Share verses (Android #996): gather with nothing chosen yet. */
+  beginGather() {
+    if (this.state.gathering) return
+    player.pause()
+    this.set({ gathering: true, gatherSelection: [], shareError: null })
+  }
+
   private enterGather(ref: AyahRef) {
     player.pause()
     this.set({
@@ -699,6 +706,9 @@ class AppStore {
       if (reciter) void this.reloadTimingsAndReciter(reciter)
     }
     if (layoutChanged && this.state.content && this.state.readingPlace) {
+      if (settings.readingLayout === 'mushaf' && this.state.gathering) {
+        this.exitGather()
+      }
       const { surahId, ayah } = this.state.readingPlace
       const layer = this.state.stackLayer
       const origin = this.state.settingsOrigin
@@ -1168,7 +1178,14 @@ class AppStore {
   }
 
   async prev() {
-    await player.prev()
+    const np = this.state.player.nowPlaying
+    const voiceStartMs =
+      np &&
+      np.ayah !== BASMALAH_PLAYLIST_AYAH &&
+      this.state.content?.surah.id === np.surahId
+        ? (this.ensurePrepared(np.ayah)?.segments[0]?.startMs ?? 0)
+        : 0
+    await player.prev(voiceStartMs)
   }
 
   /** Reader transport — Android [ReaderViewModel.fastForward] parity. */
@@ -1223,7 +1240,11 @@ class AppStore {
       return
     }
 
-    if (this.state.player.positionMs > START_SEEK_GRACE_MS) {
+    // Android #995: the window runs from where the voice began (the first
+    // word's start), so a verse entered past its quiet opening is not
+    // restarted by a Back pressed just after it starts.
+    const voiceStartMs = this.ensurePrepared(np.ayah)?.segments[0]?.startMs ?? 0
+    if (backRestartsVerse(this.state.player.positionMs, voiceStartMs)) {
       await this.seekToAyah(np.ayah)
       return
     }
