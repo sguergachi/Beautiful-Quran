@@ -47,7 +47,8 @@ import { buildPlaylist, type PlaylistItem } from './playlistPlan'
 import { PLAYBACK_MESSAGES, describePlaybackError } from './playbackErrors'
 import { RepeatBackGrace } from './repeatBackGrace'
 import { silentClipUrl } from './silence'
-import { verseGapFollows } from './verseGap'
+import { FADE_LEAD_MS } from '../ui/reader/ReaderHighlightState'
+import { verseGapDurationMs, verseGapFollows } from './verseGap'
 
 export { wantsGapless5Transport } from './gaplessPolicy'
 
@@ -75,6 +76,8 @@ export interface PlayerState {
   error: string | null
   /** The chapter whose recitation has just played out; cleared once anything plays or loads. */
   finishedSurahId?: number | null
+  /** The next verse, once the silence before it is nearly over (Settings → Playback). */
+  openingAyah?: number | null
 }
 
 type Listener = (state: PlayerState) => void
@@ -190,8 +193,8 @@ export class PlayerController {
   private gapless5: Gapless5Backend | null = null
   /** Serializes transport swaps when speed is cycled quickly. */
   private transportChain: Promise<void> = Promise.resolve()
-  /** Silence after each verse (Settings → Playback), in milliseconds. */
-  private verseGapMs = 0
+  /** The pause between verses (Settings → Playback): seconds, or [VERSE_GAP_AUTO]; 0 is none. */
+  private verseGapSetting = 0
   /** Setting: a repeating chapter drops its basmalah once it has been heard. */
   private skipRepeatedBasmalah = true
   private basmalahHeard = false
@@ -201,7 +204,7 @@ export class PlayerController {
    * A pause in the silence clears [timer] but keeps the hold, so Play goes
    * straight on to the next verse rather than replaying the tail of this one.
    */
-  private verseGap: { timer: number | null } | null = null
+  private verseGap: { timer: number | null; openingTimer: number | null } | null = null
 
   constructor(
     prefetcher: AudioPrefetcher = new AudioPrefetcher(),
@@ -432,7 +435,7 @@ export class PlayerController {
     return !this.elementOnly && !this.reciter?.rangeSourced && wantsGapless5Transport(
       this.gapless5Preferred,
       this.state.speed,
-      this.verseGapMs,
+      this.verseGapSetting,
     )
   }
 
@@ -1026,8 +1029,12 @@ export class PlayerController {
     // Any move (the gap's own continuation included) ends the silence. The
     // element is already paused, so a load that does not play says so here.
     if (this.verseGap) {
-      this.endVerseGap()
+      this.endVerseGap(true)
       if (!autoplay) this.patch({ isPlaying: false })
+    }
+    // Kept into the verse it announced; a move anywhere else withdraws it.
+    if (this.state.openingAyah != null && this.playlist[i]?.ayah !== this.state.openingAyah) {
+      this.patch({ openingAyah: null })
     }
     if (i < 0 || i >= this.playlist.length) {
       this.setBuffering(false)
@@ -1452,14 +1459,14 @@ export class PlayerController {
     this.stopTick()
     // Explicit — do not wait for the 'pause' event (none fires if play() never
     // started after an optimistic isPlaying).
-    this.patch({ isPlaying: false })
+    this.patch({ isPlaying: false, openingAyah: null })
   }
 
   async play() {
     if (!this.playlist.length) return
     if (this.verseGap) {
       // Play in the silence goes on at once to what follows the verse.
-      this.endVerseGap()
+      this.endVerseGap(true)
       this.patch({ isPlaying: true, error: null })
       await this.continueAfterVerse()
       return
@@ -1533,7 +1540,7 @@ export class PlayerController {
   }
 
   async next() {
-    this.endVerseGap()
+    this.endVerseGap(true)
     // Media-session / UI next always advances (ayah-repeat only loops on ended).
     const next = this.peekNextIndex({ forStandby: false })
     if (next == null) {
@@ -1793,12 +1800,12 @@ export class PlayerController {
     this.skipRepeatedBasmalah = on
   }
 
-  async setVerseGap(ms: number): Promise<void> {
-    this.verseGapMs = Math.max(0, ms)
+  async setVerseGap(seconds: number): Promise<void> {
+    this.verseGapSetting = seconds
     if (!this.silent) this.active.loop = this.elementLoops()
-    if (this.verseGapMs <= 0 && this.verseGap) {
+    if (this.verseGapSetting === 0 && this.verseGap) {
       const playing = this.verseGap.timer != null
-      this.endVerseGap()
+      this.endVerseGap(playing)
       if (playing) await this.continueAfterVerse()
     }
     // A repeat clip must end (not loop natively) to take its silence.
@@ -1808,7 +1815,7 @@ export class PlayerController {
 
   /** Ayah repeat loops in the element itself, unless each pass takes a gap. */
   private nativeAyahLoop(): boolean {
-    return this.state.repeatMode === 'ayah' && this.verseGapMs <= 0
+    return this.state.repeatMode === 'ayah' && this.verseGapSetting === 0
   }
 
   /** A lone element loops every clip, so it never reaches an end iOS would close the session at. */
@@ -1816,47 +1823,66 @@ export class PlayerController {
     return this.transport.singleElement || this.nativeAyahLoop()
   }
 
-  private verseGapApplies(): boolean {
-    if (this.verseGapMs <= 0) return false
+  /** Whether the verse now loaded is followed by the silence. */
+  verseGapApplies(): boolean {
+    if (this.verseGapSetting === 0) return false
     const continues = this.state.repeatMode === 'ayah' || this.peekNextIndex() != null ||
       (this.playsOn && this.surahId < LAST_SURAH)
     return verseGapFollows(this.playlist[this.index]?.ayah, continues)
   }
 
-  /** Silence the finished verse and carry on after [verseGapMs]. */
+  /** Silence the finished verse and carry on after the chosen pause. */
   private holdVerseGap() {
     this.endVerseGap()
     this.stopTick()
     this.joins.cancelFades()
-    this.verseGap = { timer: null }
+    this.verseGap = { timer: null, openingTimer: null }
     if (this.transport.singleElement) this.holdSilence()
     else if (!this.active.paused) this.active.pause()
     this.setBuffering(false)
     // Re-assert: a clip's natural end pauses the element just before `ended`.
-    this.patch({ isPlaying: true, error: null })
+    this.patch({ isPlaying: true, error: null, openingAyah: null })
     this.mediaSession.setPlaying(true)
+    const ayah = this.playlist[this.index]?.ayah
+    const translation = this.content?.ayahs.find((a) => a.number === ayah)?.translation ?? ''
+    const gapMs = verseGapDurationMs(this.verseGapSetting, translation)
     this.verseGap.timer = window.setTimeout(() => {
       if (!this.verseGap) return
-      this.endVerseGap()
+      this.endVerseGap(true)
       void this.continueAfterVerse()
-    }, this.verseGapMs)
+    }, gapMs)
+    this.verseGap.openingTimer = window.setTimeout(() => {
+      // Read now: the repeat may have been changed during the silence.
+      const next = this.indexAfterVerse()
+      const opening = next == null ? null : this.playlist[next]?.ayah
+      if (ayah != null && opening === ayah + 1) this.patch({ openingAyah: opening })
+    }, Math.max(0, gapMs - FADE_LEAD_MS))
   }
 
   private clearVerseGapTimer() {
     if (this.verseGap?.timer != null) window.clearTimeout(this.verseGap.timer)
-    if (this.verseGap) this.verseGap.timer = null
+    if (this.verseGap?.openingTimer != null) window.clearTimeout(this.verseGap.openingTimer)
+    if (this.verseGap) this.verseGap.timer = this.verseGap.openingTimer = null
   }
 
-  private endVerseGap() {
+  /** [goingOn] is set when what follows the verse starts at once; a silence
+   * cut short any other way takes back the verse it had uncovered. */
+  private endVerseGap(goingOn = false) {
     if (!this.verseGap) return
     this.clearVerseGapTimer()
     this.verseGap = null
     this.mediaSession.setPlaying(null)
+    if (!goingOn && this.state.openingAyah != null) this.patch({ openingAyah: null })
   }
 
-  /** After the silence: the verse again on repeat, else what follows it. */
+  /** The verse again on repeat, else what follows it in the playlist. */
+  private indexAfterVerse(): number | null {
+    return this.state.repeatMode === 'ayah' ? this.index : this.peekNextIndex()
+  }
+
+  /** After the silence. */
   private async continueAfterVerse() {
-    const next = this.state.repeatMode === 'ayah' ? this.index : this.peekNextIndex()
+    const next = this.indexAfterVerse()
     if (next == null) this.finishRecitation()
     else await this.advanceTo(next)
   }

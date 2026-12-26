@@ -25,6 +25,7 @@ import {
   loadBookmarks,
   loadSettings,
   normalizeSettings,
+  pausesBetweenVerses,
   reciterChoice,
   saveBookmarks,
   saveSettings,
@@ -167,6 +168,8 @@ export interface AppState {
   /** Playback generation, available even before the first word of a restart. */
   inkActivation: number
   activeAyah: number | null
+  /** The next verse, uncovering near the end of a pause between verses. */
+  openingAyah: number | null
   activeBasmalah: boolean
   hasTimings: boolean
   rootViewer: RootViewerState | null
@@ -293,6 +296,7 @@ class AppStore {
     wordTapAwaitingVoice: false,
     inkActivation: 0,
     activeAyah: null,
+    openingAyah: null,
     activeBasmalah: false,
     hasTimings: false,
     rootViewer: null,
@@ -541,7 +545,7 @@ class AppStore {
         loadProgress: 1,
       })
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
-      void player.setVerseGap(this.state.settings.verseGapSeconds * 1000)
+      void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
       player.setPlaysOn(this.state.settings.autoplayNextChapter)
       player.setSpeed(this.state.settings.playbackSpeed)
@@ -695,7 +699,7 @@ class AppStore {
     saveSettings(settings)
     this.set({ settings })
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
-    if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds * 1000)
+    if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)
     if (patch.autoplayNextChapter != null) player.setPlaysOn(settings.autoplayNextChapter)
     if (patch.gapless5Playback != null) {
@@ -906,6 +910,7 @@ class AppStore {
       hasTimings: false,
       activeWord: null,
       activeAyah: null,
+      openingAyah: null,
       activeBasmalah: false,
       followEnabled: true,
       rootViewer: this.state.rootViewer,
@@ -1573,6 +1578,7 @@ class AppStore {
           ...this.state,
           activeWord: null,
           activeAyah: null,
+          openingAyah: null,
           activeBasmalah: false,
         }
         this.lastActiveKey = ''
@@ -1617,6 +1623,9 @@ class AppStore {
         isPlaying: ps.isPlaying,
         ayahCount: this.state.content?.surah.ayahCount ?? 0,
         repeatRange: ps.repeatRange,
+        pausesAtVerseEnd: pausesBetweenVerses(this.state.settings),
+        pauseFollows: pausesBetweenVerses(this.state.settings) && player.verseGapApplies(),
+        openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },
       prepared ?? undefined,

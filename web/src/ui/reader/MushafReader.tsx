@@ -26,7 +26,7 @@ import {
   mushafTokenEndsAyah,
 } from '../../domain/mushafPage'
 import { formatAyahNumberMark, mushafHeadFigures } from '../../util/digits'
-import type { PageNumberScript } from '../../data/settings'
+import { pausesBetweenVerses, type PageNumberScript } from '../../data/settings'
 import { appStore, useAppSelector } from '../../store/appStore'
 import {
   CHAPTERS_PLACE,
@@ -241,7 +241,8 @@ export function MushafReader({
   const voiceWord = ink.activeWord
   useEffect(() => {
     if (!map || !followEnabled || voicePage == null || !voiceWord) return
-    if (!mushafLeadsTurn(map, voicePage, MUSHAF_PAGE_COUNT, activeSurahId, voiceWord)) return
+    const pauses = pausesBetweenVerses(settings)
+    if (!mushafLeadsTurn(map, voicePage, MUSHAF_PAGE_COUNT, activeSurahId, voiceWord, pauses)) return
     const timer = window.setTimeout(
       () => setLead({ from: voicePage, to: voicePage + 1 }),
       mushafTurnLeadDelayMs(voiceWord.durationMs, ink.speed),
@@ -249,7 +250,7 @@ export function MushafReader({
     return () => window.clearTimeout(timer)
     // The same activation of the same word; anything newer re-aims.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, followEnabled, voicePage, voiceWord?.ayah, voiceWord?.wordPosition, voiceWord?.activation, ink.speed, activeSurahId])
+  }, [map, followEnabled, voicePage, voiceWord?.ayah, voiceWord?.wordPosition, voiceWord?.activation, ink.speed, activeSurahId, settings.verseGapSeconds])
   const followPage = voicePage == null ? null : lead && lead.from === voicePage ? lead.to : voicePage
   const following = followEnabled && followPage != null
   // Following keeps the hand's page with it, so a pause leaves the leaf where

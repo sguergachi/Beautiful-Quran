@@ -122,7 +122,7 @@ export function wordState(
 ): InkState {
   if (!isActiveAyah) return dimmed ? InkState.Upcoming : InkState.Plain
   if (!activeWord) return InkState.Upcoming
-  if (position === activeWord.wordPosition) return InkState.Active
+  if (position === activeWord.wordPosition) return activeWord.finished ? InkState.Recited : InkState.Active
   if (position < activeWord.wordPosition) return InkState.Recited
   if (position <= activeWord.highWater) return InkState.Recited
   return InkState.Upcoming
@@ -133,7 +133,7 @@ export function inRepeatChain(
   activeWord: ActiveWord | null | undefined,
 ): boolean {
   if (!activeWord) return false
-  return activeWord.isRepeat &&
+  return activeWord.isRepeat && !activeWord.finished &&
     position >= activeWord.repeatStart &&
     position <= activeWord.wordPosition
 }

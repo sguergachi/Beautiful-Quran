@@ -77,6 +77,7 @@ export function mushafLeadsTurn(
   pageCount: number,
   surahId: number,
   word: { ayah: number; wordPosition: number },
+  pausesAtVerseEnd = false,
 ): boolean {
   if (page >= pageCount) return false
   const rows = map.pageWords(page)
@@ -85,7 +86,9 @@ export function mushafLeadsTurn(
     return false
   }
   const next = map.pageWords(page + 1)
-  return next?.some((row) => row.surah_id === surahId) ?? false
+  // A verse that ends the page stays up through the pause after it.
+  return next?.some((row) => row.surah_id === surahId &&
+    (!pausesAtVerseEnd || row.ayah_number === word.ayah)) ?? false
 }
 
 /** The juzʾ (1..30) a verse belongs to — Android `juzOf`. */

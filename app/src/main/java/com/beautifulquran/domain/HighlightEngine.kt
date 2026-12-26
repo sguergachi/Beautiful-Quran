@@ -74,6 +74,11 @@ object HighlightEngine {
             return if (positionMs >= end && positionMs < end + leadMs) infoByIndex.last() else null
         }
 
+        /** The closing word once it has been said ([positionMs] past its end), else null:
+         * what keeps a finished verse inked through a pause before the next. */
+        fun closingInfo(positionMs: Long): ActiveInfo? =
+            if (segments.isNotEmpty() && positionMs >= segments.last().endMs) infoByIndex.last() else null
+
         /** Stable occurrence identity, including consecutive re-says of the same word. */
         internal fun activeOccurrence(positionMs: Long): Int? = activeIndex(segments, positionMs)
 

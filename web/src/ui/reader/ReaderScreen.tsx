@@ -1849,6 +1849,7 @@ export function ReaderScreen({
                   inkAyah,
                   leadAyah,
                   state.wordTapAwaitingVoice,
+                  recessingAyahs ? state.openingAyah : null,
                 )
                 const aw =
                   inkOwner && state.activeWord?.ayah === ayah.number

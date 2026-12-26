@@ -170,6 +170,13 @@ class PlayerController(private val context: Context) {
         skipSilenceGaps = enabled
     }
 
+    /** Set by the service: each verse file is followed by a silence, so a
+     * repeat must play it out and turn back afterwards. */
+    var pausesBetweenVerses = false
+
+    /** Set by the service: the pause between verses now running, or last run out. */
+    internal var verseSilence: VerseSilence? = null
+
     private val openingPositionMs: Long
         get() = if (skipSilenceGaps) C.TIME_UNSET else 0L
 
@@ -408,8 +415,7 @@ class PlayerController(private val context: Context) {
     private fun loopRangeIfNeeded(player: Player): Boolean {
         val range = repeatRange ?: return false
         if (player.mediaItemCount == 0) return false
-        val lastIdx = playlistIndex(range.last).coerceAtMost(player.mediaItemCount - 1)
-        val firstIdx = playlistIndex(range.first).coerceIn(0, player.mediaItemCount - 1)
+        val (firstIdx, lastIdx) = repeatIndices(player, range)
         val idx = player.currentMediaItemIndex
         val endedAtRangeEnd = player.playbackState == Player.STATE_ENDED && idx >= lastIdx
         if (idx > lastIdx || endedAtRangeEnd) {
@@ -647,8 +653,27 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    /** The item a repeat returns to after [endedIndex]'s pause, or null when
+     * that item does not close the range. */
+    internal fun wrapRepeatAfterPause(endedIndex: Int): Int? {
+        val range = repeatRange ?: return null
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0) return null
+        val (firstIdx, lastIdx) = repeatIndices(c, range)
+        if (endedIndex != lastIdx) return null
+        beginPositionIntent()
+        recordRepeatWrap(c, lastIdx, firstIdx)
+        return firstIdx
+    }
+
     private fun playlistIndex(ayah: Int): Int =
         if (basmalahLeadIn) ayah else ayah - 1
+
+    /** The first and last playlist items of [range] in [player]'s queue, which
+     * must not be empty. */
+    private fun repeatIndices(player: Player, range: IntRange): Pair<Int, Int> =
+        playlistIndex(range.first).coerceIn(0, player.mediaItemCount - 1) to
+            playlistIndex(range.last).coerceAtMost(player.mediaItemCount - 1)
 
     private fun recordRepeatWrap(player: Player, lastIndex: Int, firstIndex: Int) {
         val last = parseMediaId(player.getMediaItemAt(lastIndex).mediaId) ?: return
@@ -667,8 +692,7 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                val firstIdx = playlistIndex(range.first).coerceIn(0, c.mediaItemCount - 1)
-                val lastIdx = playlistIndex(range.last).coerceAtMost(c.mediaItemCount - 1)
+                val (firstIdx, lastIdx) = repeatIndices(c, range)
                 val idx = c.currentMediaItemIndex
                 if (!c.isPlaying) {
                     delay(REPEAT_BOUNDARY_PAUSED_POLL_MS)
@@ -685,7 +709,9 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                if (idx == lastIdx && positionMs >= repeatBoundary(c)) {
+                // With a pause between verses the service turns back, after it.
+                val turnsAfterSilence = repeatTurnsAfterSilence(pausesBetweenVerses, listening = skipSilenceGaps)
+                if (idx == lastIdx && !turnsAfterSilence && positionMs >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
                     recordRepeatWrap(c, lastIdx, firstIdx)

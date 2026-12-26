@@ -537,7 +537,7 @@ object InkEngine {
         activeWord == null -> if (isActiveAyah || dimmed) State.Upcoming else State.Plain
         inTappedPrefix(position, activeWord) &&
             !(activeWord.isRepeat && position == activeWord.wordPosition) -> State.Recited
-        position == activeWord.wordPosition -> State.Active
+        position == activeWord.wordPosition -> if (activeWord.finished) State.Recited else State.Active
         position < activeWord.wordPosition -> State.Recited
         position <= activeWord.highWater -> State.Recited
         else -> State.Upcoming
@@ -562,6 +562,7 @@ object InkEngine {
     fun inRepeatChain(position: Int, activeWord: ActiveWord?): Boolean =
         activeWord != null &&
             activeWord.isRepeat &&
+            !activeWord.finished &&
             position in activeWord.repeatStart..activeWord.wordPosition
 
     /** [wordState] + [inRepeatChain] bundled for the renderers. [activeWord]

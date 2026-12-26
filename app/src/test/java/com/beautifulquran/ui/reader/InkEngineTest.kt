@@ -153,6 +153,21 @@ class InkEngineTest {
         assertEquals(InkEngine.CHROME_RECEDE_MS, tuning.recessMs)
     }
 
+    @Test
+    fun `a finished verse is read through its pause, with nothing still live`() {
+        // The reciter closed the verse by re-saying words 3 and 4.
+        val closing = active(4, isRepeat = true, highWater = 4, repeatStart = 3)
+        val words = 1..4
+        assertEquals(InkEngine.State.Active, InkEngine.wordState(4, closing, isActiveAyah = true, dimmed = false))
+        assertEquals(listOf(3, 4), words.filter { InkEngine.inRepeatChain(it, closing) })
+
+        val finished = closing.copy(finished = true)
+        for (position in words) {
+            assertEquals(InkEngine.State.Recited, InkEngine.wordState(position, finished, isActiveAyah = true, dimmed = false))
+            assertFalse(InkEngine.inRepeatChain(position, finished))
+        }
+    }
+
     private fun active(
         wordPosition: Int,
         durationMs: Long = 600,

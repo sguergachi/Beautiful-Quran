@@ -68,6 +68,9 @@ covered by `HighlightEngineTest`:
   lead (`closingInkLeadMs`, `litWithLead`). The Timings Lab uses the same, and
   pins the verse's own pauses (`EnglishPauses`) as the reader does, so the
   word stops inking with the voice there too.
+  With a pause between verses the reader still keeps the verse's words *read*
+  until the next is heard: `closingInfo(positionMs)` hands back the last
+  occurrence as a `finished` `ActiveWord`, which is Active for no word.
 - **Empty timings light nothing** (returns `null`).
 
 ## The core: `activeIndex` (binary search)

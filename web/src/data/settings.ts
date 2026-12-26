@@ -16,8 +16,10 @@ export type EnglishLeafText = 'translation' | 'gloss'
 export type MushafGlyphWiden = 0 | 4 | 6 | 8
 export const MUSHAF_GLYPH_WIDENS: MushafGlyphWiden[] = [0, 4, 6, 8]
 
+/** The pause that lasts as long as the verse's translation takes to read. */
+export const VERSE_GAP_AUTO = -1
 /** Seconds of silence after each verse (Settings → Playback). Android parity. */
-export const VERSE_GAP_CHOICES = [0, 1, 2, 3, 5]
+export const VERSE_GAP_CHOICES = [0, 1, 2, 3, 5, VERSE_GAP_AUTO]
 export const MAX_VERSE_GAP_SECONDS = 5
 export const VERSE_NUMBER_SCRIPTS: VerseNumberScript[] = ['arabic', 'english']
 export const PAGE_NUMBER_SCRIPTS: PageNumberScript[] = ['both', 'arabic', 'english']
@@ -33,6 +35,11 @@ export const FONT_SCALE_MIN = 0.8
 export const FONT_SCALE_MAX = 1.6
 export const FONT_SCALE_STEPS = 8
 export const FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STEPS
+
+/** Whether any pause is chosen, the automatic one included. */
+export function pausesBetweenVerses(settings: Pick<Settings, 'verseGapSeconds'>): boolean {
+  return settings.verseGapSeconds !== 0
+}
 
 /** Snap [scale] to the nearest stop, then move [deltaStops] (±1 for the A glyphs). */
 export function nudgeFontScale(scale: number, deltaStops: number): number {
@@ -153,9 +160,10 @@ function clampFontScale(value: unknown): number {
   return Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, n))
 }
 
-/** Whole seconds, 0..[MAX_VERSE_GAP_SECONDS]; anything else is no gap. */
+/** Whole seconds 0..[MAX_VERSE_GAP_SECONDS], or [VERSE_GAP_AUTO]; anything else is no gap. */
 function clampVerseGap(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULTS.verseGapSeconds
+  if (value === VERSE_GAP_AUTO) return VERSE_GAP_AUTO
   return Math.min(MAX_VERSE_GAP_SECONDS, Math.max(0, Math.round(value)))
 }
 

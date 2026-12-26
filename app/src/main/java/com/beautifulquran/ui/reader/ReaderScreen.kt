@@ -820,6 +820,7 @@ fun ReaderScreen(
     // Lead-adjusted: crosses to the next ayah ~500ms before the current one's
     // audio ends, so the block fade to the next ayah starts a touch early.
     val activeAyahState = viewModel.activeAyah.collectAsStateWithLifecycle()
+    val openingAyahState = viewModel.openingAyah.collectAsStateWithLifecycle()
     val activeBasmalah by viewModel.activeBasmalah.collectAsStateWithLifecycle()
     val activeAyah = if (isThisSurahPlaying) activeAyahState.value else null
 
@@ -3497,6 +3498,7 @@ fun ReaderScreen(
                         englishWashClock = viewModel.englishWashClock,
                         playback = mushafPlayback,
                         playbackSpeed = playerState.speed,
+                        pausesAtVerseEnd = settings.pausesBetweenVerses,
                         followEnabled = followPlayback,
                         loadedSurahId = mushafSurahId,
                         flashAyah = searchFlashAyah,
@@ -3724,7 +3726,9 @@ fun ReaderScreen(
                                     val inkAyah = activeWordState.value?.ayah
                                     if (!isThisSurahPlaying && !wordTapAwaitingVoice) return@derivedStateOf false
                                     val leadAyah = activeAyahState.value
-                                    readerAyahInkPolicyActive(ayah.number, inkAyah, leadAyah, wordTapAwaitingVoice)
+                                    readerAyahInkPolicyActive(
+                                        ayah.number, inkAyah, leadAyah, wordTapAwaitingVoice, openingAyahState.value,
+                                    )
                                 }
                             }
                             val bookmarked = ayah.number in bookmarkedAyahs
