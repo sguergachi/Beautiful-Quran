@@ -595,7 +595,7 @@ class InkEngineTest {
     // --- sweepMs ---
 
     @Test
-    fun `sweep follows the word duration corrected for speed`() {
+    fun `sweep follows the word duration corrected for speed`() = withHighlightLead(0) {
         assertEquals(600, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 1f))
         assertEquals(300, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 2f))
         assertEquals(1200, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 0.5f))
@@ -628,7 +628,7 @@ class InkEngineTest {
     }
 
     @Test
-    fun `a short word borrows its bloom from the word before, not past its own end`() {
+    fun `a short word borrows its bloom from the word before, not past its own end`() = withHighlightLead(0) {
         // 3:8 Alafasy: بَعۡدَ (579 ms) hands to إِذۡ (503 ms). The tempo floor
         // asks 754 ms for إِذۡ; up to 35 % of بَعۡدَ is lent instead of trailing.
         val lead = requireNotNull(InkEngine.shortWordLead(
@@ -728,6 +728,8 @@ class InkEngineTest {
     fun `highlight lead raises the short-hold sweep floor`() {
         val savedLead = InkEngine.highlightLeadMs
         try {
+            // As shipped: 260 ms of its own and the 240 ms lead.
+            assertEquals(500, InkEngine.minSweepFloorMs())
             InkEngine.highlightLeadMs = 0
             assertEquals(
                 InkEngine.tuning.minSweepMs,

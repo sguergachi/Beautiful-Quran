@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import android.app.Activity
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -196,14 +197,6 @@ private const val HELD_WORD_REFRESH_MS = 300L
  * appearing from nowhere rather than as ink arriving on paper.
  */
 private const val ReaderEntranceFadeMs = 450
-
-/**
- * How long the stream buffer must carry the voice before the page wakes
- * from the stream wait. A starving stream alternates brief ready windows
- * with buffering; waking on the first would brighten the page between
- * download bursts instead of holding the one synchronized fade.
- */
-private const val STREAM_WAIT_RELEASE_HOLD_MS = 700L
 
 /** A verse the list rests on this long is remembered as where its chapter was left. */
 private const val CHAPTER_PLACE_SETTLE_MS = 400L
@@ -827,22 +820,24 @@ fun ReaderScreen(
     // of whether anything has been spoken: the moment it begins the page
     // fades as one synchronized action (no spoken-word gate — the recited
     // tail is exactly the lit region the wait must cover), and it releases
-    // only after the buffer has carried the voice for a moment, so a
-    // starving stream's brief ready windows cannot strobe the page between
-    // download bursts. Explicit word-play keeps its requested prefix through
+    // with the voice, except on a starving stream, whose brief ready windows
+    // would strobe the page between download bursts (StreamWaitRelease). Explicit word-play keeps its requested prefix through
     // this cover; WordTapInk scopes that exception to the sought performance.
     // A word tap is not that wait: until its sought word is heard the page
     // keeps the ordinary recitation look (WordTapVoiceWait).
     val wordTapAwaitingVoice by viewModel.wordTapAwaitingVoice.collectAsStateWithLifecycle()
     val recessingAyahs = recitingActive || wordTapAwaitingVoice
     var streamWait by remember { mutableStateOf(false) }
+    val streamWaitRelease = remember { StreamWaitRelease() }
     LaunchedEffect(playerState.isBuffering, wordTapAwaitingVoice) {
         if (streamWaitEngages(playerState.isBuffering, wordTapAwaitingVoice)) {
+            streamWaitRelease.engaged(SystemClock.elapsedRealtime())
             streamWait = true
         } else if (wordTapAwaitingVoice) {
+            streamWaitRelease.dropped()
             streamWait = false
         } else {
-            delay(STREAM_WAIT_RELEASE_HOLD_MS)
+            delay(streamWaitRelease.holdMs(SystemClock.elapsedRealtime()))
             streamWait = false
         }
     }

@@ -13,7 +13,9 @@ import java.nio.ByteBuffer
  * untouched — this is a tap, not a filter.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class VoiceTapAudioProcessor : BaseAudioProcessor() {
+internal class VoiceTapAudioProcessor(
+    private val position: FollowedPosition = FollowedPosition.player,
+) : BaseAudioProcessor() {
 
     private var format: AudioProcessor.AudioFormat? = null
 
@@ -36,10 +38,15 @@ class VoiceTapAudioProcessor : BaseAudioProcessor() {
             override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
                 val positionUs = super.getCurrentPositionUs(sourceEnded)
                 if (positionUs != AudioSink.CURRENT_POSITION_NOT_SET) {
+                    position.sampled(positionUs)
                     VoiceEnergy.active?.updateSinkPosition(positionUs / 1000.0, System.nanoTime(), playing)
                 }
                 return positionUs
             }
+
+            /** Unknown while the position is followed, so the player wakes often enough to be true ([FollowedPosition]). */
+            override fun getAudioTrackBufferSizeUs(): Long =
+                if (position.followed) C.TIME_UNSET else super.getAudioTrackBufferSizeUs()
 
             override fun play() {
                 super.play()
@@ -51,10 +58,12 @@ class VoiceTapAudioProcessor : BaseAudioProcessor() {
                 super.pause()
                 playing = false
                 getCurrentPositionUs(false)
+                position.stopped()
             }
 
             override fun flush() {
                 presentationTimeUs = null
+                position.stopped()
                 VoiceEnergy.active?.resetTapSession()
                 super.flush()
             }
