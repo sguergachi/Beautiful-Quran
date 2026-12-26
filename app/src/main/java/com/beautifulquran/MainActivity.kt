@@ -90,6 +90,8 @@ import com.beautifulquran.ui.bookmarks.BookmarksScreen
 import com.beautifulquran.ui.bookmarks.BookmarksViewModel
 import com.beautifulquran.ui.entrance.EntranceCover
 import com.beautifulquran.ui.entrance.readCoverWindowChrome
+import com.beautifulquran.ui.theme.ThemeDissolvePicture
+import com.beautifulquran.ui.theme.rememberThemeDissolve
 import com.beautifulquran.ui.theme.ornament.generateCoverOrnament
 import kotlin.random.Random
 import com.beautifulquran.ui.home.FloatingPlaybackCoverVisibleMaxPage
@@ -329,9 +331,14 @@ class MainActivity : ComponentActivity() {
             }
             val assistantAction by pendingAssistantAction.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val usesNightfall = settings.themeMode == ThemeMode.DARK ||
-                (settings.themeMode == ThemeMode.SYSTEM && systemDark)
-            val lightSystemBarIcons = !(usesNightfall || settings.themeMode == ThemeMode.ROYAL_GREEN)
+            // Everything below wears the dissolve's theme, never the setting's:
+            // read early, a part would change before the rest of the screen.
+            val themeDissolve = rememberThemeDissolve(settings.themeMode, systemDark, window)
+            val shownTheme = themeDissolve.shown
+            val barsTheme = themeDissolve.bars
+            val usesNightfall = barsTheme.mode == ThemeMode.DARK ||
+                (barsTheme.mode == ThemeMode.SYSTEM && barsTheme.systemDark)
+            val lightSystemBarIcons = !(usesNightfall || barsTheme.mode == ThemeMode.ROYAL_GREEN)
             val view = LocalView.current
             // The entrance ceremony plays once per cold start; saveable so a
             // rotation or process-restore never replays it mid-session. Deep
@@ -360,7 +367,8 @@ class MainActivity : ComponentActivity() {
                 LocalMushafBannerStyle provides settings.mushafBannerStyle,
             ) {
                 BeautifulQuranTheme(
-                    themeMode = settings.themeMode,
+                    themeMode = shownTheme.mode,
+                    systemDark = shownTheme.systemDark,
                     typeface = settings.activeBookTypeface,
                     scrollArabicFace = settings.activeScrollArabicFace,
                     wideGamut = wideGamut,
@@ -379,7 +387,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                         if (stackMounted) {
                             PaperStackApp(
-                                themeMode = settings.themeMode,
+                                themeMode = shownTheme.mode,
                                 developerModeEnabled = settings.developerModeEnabled,
                                 entranceVisible = !entranceDone,
                                 pendingAssistantAction = assistantAction,
@@ -432,6 +440,7 @@ class MainActivity : ComponentActivity() {
                         if (settings.developerModeEnabled && settings.fpsOverlayEnabled) {
                             FpsOverlay(Modifier.align(Alignment.TopEnd).zIndex(2f))
                         }
+                        ThemeDissolvePicture(themeDissolve, Modifier.zIndex(3f))
                     }
                 }
             }
@@ -462,8 +471,6 @@ private const val REHEARSAL_AYAHS = 3
 private const val REHEARSAL_QUIET_MS = 1_500L
 private const val REHEARSAL_POLL_MS = 250L
 private const val STACK_PAGE_DURATION_MS = 460
-private const val STACK_PAGE_TURN_THRESHOLD = 0.15f
-private const val STACK_PAGE_FLING_THRESHOLD = 0.30f
 private const val STACK_PAGE_PULL_RESISTANCE_DP = 14
 private const val STACK_OFFSCREEN_OVERSCAN_DP = 36f
 private val StackMotionEasing = CubicBezierEasing(0.24f, 0.02f, 0.12f, 1f)
@@ -754,6 +761,9 @@ private fun PaperStackApp(
             .takeIf { reciterCatalog.isNotEmpty() }
     }
     if (pinnedPlayback.reciterPicks != reciterPicks) pinnedPlayback.reciterPicks = reciterPicks
+    // The gather bar slides away over the reader's own player; the pinned
+    // one would cover it, so it waits until the slide is done.
+    var gatherBarOnPage by remember { mutableStateOf(false) }
     // Booleans, not the live page: the bar must not recompose on every
     // frame of the turn. It only changes when it appears, or when the
     // cover pill and close take their place. The scrolling bar has no
@@ -767,7 +777,7 @@ private fun PaperStackApp(
             showPinnedChapterBar(
                 readerOpen = selectedSurahId != 0,
                 mushaf = settings.readingLayout == ReadingLayout.MUSHAF,
-                gathering = shareUi.gathering,
+                gathering = shareUi.gathering || gatherBarOnPage,
                 overlayBlocking = blocked,
             )
         }
@@ -1183,6 +1193,13 @@ private fun PaperStackApp(
                 // Settings sits at layer 2 (Cover → Reader → Settings).
                 // Detail sheets (Customize, Downloads) sit one layer beyond.
                 maxLayer = { maxStackLayer() },
+                pull = { startLayer ->
+                    if (selectedSurahId != 0 && startLayer == AYAH_LAYER) {
+                        StackPull.Reader
+                    } else {
+                        StackPull.Light
+                    }
+                },
                 // The pointerInput coroutine is intentionally keyed only by
                 // navigation identity. Read a stable state holder here so the
                 // long-lived detector sees overlays that open after it starts.
@@ -1498,6 +1515,7 @@ private fun PaperStackApp(
                         preparingShareImage = shareUi.preparingImage,
                         shareError = shareUi.error,
                         onShareMarkTap = shareViewModel::onMarkTap,
+                        onStartGather = shareViewModel::startGather,
                         onShareCancel = shareViewModel::onChromeCancel,
                         onShareText = { shareViewModel.shareAsText() },
                         onShareImage = {
@@ -1507,6 +1525,7 @@ private fun PaperStackApp(
                                 )
                             }
                         },
+                        onGatherBarChange = { gatherBarOnPage = it },
                         playbackHost = pinnedPlayback,
                         playbackPinned = playbackPinned,
                     )
@@ -2104,6 +2123,7 @@ private fun Modifier.paperStackDrag(
     position: () -> Float,
     minLayer: () -> Int,
     maxLayer: () -> Int,
+    pull: (startLayer: Int) -> StackPull,
     gesturesBlocked: () -> Boolean,
     onDragStart: () -> Unit,
     onDrag: (deltaPages: Float) -> Unit,
@@ -2130,7 +2150,6 @@ private fun Modifier.paperStackDrag(
         var horizontalDrag = false
         var axisDecided = false
         var startLayer = position().roundToInt()
-        var startPosition = position()
         var totalDx = 0f
         var totalDy = 0f
         var dragInterrupted = false
@@ -2163,8 +2182,7 @@ private fun Modifier.paperStackDrag(
                         axisDecided = true
                         if (abs(totalDx) > abs(totalDy) * 1.1f) {
                             horizontalDrag = true
-                            startPosition = position()
-                            startLayer = startPosition.roundToInt()
+                            startLayer = position().roundToInt()
                             onDragStart()
                         }
                     }
@@ -2174,15 +2192,15 @@ private fun Modifier.paperStackDrag(
                     val mostlyHorizontal = abs(totalDx) > abs(totalDy) * 1.35f
                     if (abs(totalDx) > pullResistance && mostlyHorizontal) {
                         horizontalDrag = true
-                        startPosition = position()
-                        startLayer = startPosition.roundToInt()
+                        startLayer = position().roundToInt()
                         onDragStart()
                     }
                 }
             }
 
             if (horizontalDrag) {
-                onDrag(-resistedSwipeDistance(totalDx, pullResistance) / width)
+                val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
+                onDrag(pull(startLayer).sheetTravel(pulledPages))
                 change.consume()
             }
 
@@ -2194,26 +2212,15 @@ private fun Modifier.paperStackDrag(
                 onSettle(startLayer)
                 return@awaitEachGesture
             }
-            val dragPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-            val draggedPosition = startPosition + dragPages
+            val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
+            val sheetPull = pull(startLayer)
             val velocityPages = -velocityTracker.calculateVelocity().x / width
-            val turnDirection = when {
-                dragPages > STACK_PAGE_TURN_THRESHOLD ||
-                    velocityPages > STACK_PAGE_FLING_THRESHOLD -> 1
-                dragPages < -STACK_PAGE_TURN_THRESHOLD ||
-                    velocityPages < -STACK_PAGE_FLING_THRESHOLD -> -1
-                else -> 0
-            }
+            val turnDirection = sheetPull.turnDirection(pulledPages, velocityPages)
             // Clamp the fling to one layer per gesture so a hard swipe settles on the
             // adjacent page rather than overshooting past it.
             val lower = (startLayer - 1).coerceAtLeast(minLayer())
             val upper = (startLayer + 1).coerceAtMost(maxLayer())
-            val target = if (turnDirection == 0) {
-                draggedPosition.roundToInt()
-            } else {
-                startLayer + turnDirection
-            }.coerceIn(lower, upper)
-            onSettle(target)
+            onSettle((startLayer + turnDirection).coerceIn(lower, upper))
         }
     }
 }

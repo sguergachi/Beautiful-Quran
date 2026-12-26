@@ -58,11 +58,11 @@ import { PageBreak } from './PageBreak'
 import { QuranRepository } from '../../data/repository'
 import { MushafReader } from './MushafReader'
 import { MushafPageDial, MushafTransportEnds } from './MushafPageDial'
-import { playMushafLeaf } from './mushafLeafState'
+import { mushafLeaf, playMushafLeaf } from './mushafLeafState'
 import { MUSHAF_INK_IDLE, mushafReadHistory, type MushafInk, type MushafReadHistory } from './mushafInk'
 import { ayahKey } from '../../share/gather'
 import { buildReaderItems, sliceReaderItems } from './readerItems'
-import { ReaderFocusController } from './focus/ReaderFocusController'
+import { PAGE_TOP, ReaderFocusController, type PagePlace } from './focus/ReaderFocusController'
 import { selectedPlaybackAyah } from './selectedPlaybackAyah'
 import { shouldPauseFollowOnDrag } from './followGesture'
 import { isRecitingSession } from './recitingActive'
@@ -81,12 +81,16 @@ import { readerOpensOnTitle } from './readerOpening'
 import { scrollReadingAyah } from './readingPlace'
 import { isKeyboardControl, readerKeyboardAction, readerOwnsKeyboard } from './keyboardNavigation'
 import { MarkHoldOverlay } from '../../render/MarkHoldOverlay'
-import { ShareRibbon } from './ShareRibbon'
+import { GATHER_BAR_EXIT_MS, ShareRibbon } from './ShareRibbon'
+import { useLinger } from '../motion/useLinger'
 import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './readingPlaceRibbon'
 import { annotationFor } from '../../data/annotations'
-import { BackToPlacePill } from './BackToPlacePill'
+import { BackToPlacePill, ReturnPill } from './ReturnPill'
+import { ReciterButton, ReciterPanel } from './ReciterPicker'
+import { WAY_BACK_MS } from './chapterPlace'
+import { rememberChapterPlace } from '../../data/chapterPlaces'
 import { useBackToPlaceVisible } from '../root/backToPlaceStore'
 import './readerChrome.css'
 
@@ -115,6 +119,9 @@ function IconArrowBack() {
     </svg>
   )
 }
+
+/** The sheet has turned in (styles.css `.sheet`, 460ms) before the way back is offered. */
+const SHEET_SETTLE_MS = 460
 
 const NO_SEARCH_FLASH_WORDS: number[] = []
 
@@ -203,7 +210,17 @@ export function ReaderScreen({
   const readerSurah = mushaf && leafPlace
     ? state.surahs.find((surah) => surah.id === leafPlace.surahId) ?? content?.surah
     : content?.surah
+  // The one way back at the page's foot: to the start, after a plain open
+  // returned to where the chapter was left, or down again, after the bar's
+  // chapter name went to the top (docs/DESIGN.md, "Chapter place").
+  const [wayBack, setWayBack] = useState<'start' | PagePlace | null>(null)
   const onReadingPlace = useCallback((place: AyahRef) => {
+    const now = appStore.getSnapshot()
+    // While reciting, follow turns the leaves and every heard verse is
+    // already remembered exactly.
+    if (!now.player.isPlaying) rememberChapterPlace(place.surahId, place.ayah)
+    // A leaf turned by hand: the reader has gone on from the opening.
+    if (place.surahId !== now.content?.surah.id || place.ayah !== now.openAyah) setWayBack(null)
     setLeafPlace((previous) => previous?.surahId === place.surahId && previous.ayah === place.ayah ? previous : place)
     appStore.rememberReading(place)
   }, [])
@@ -421,7 +438,9 @@ export function ReaderScreen({
   const readingAyah = scrollReadingAyah(searchTarget?.ayah ?? state.openAyah, focusedAyah, readingScrolled.current,
     state.player.isPlaying && state.player.nowPlaying?.surahId === content?.surah.id)
   useEffect(() => {
-    if (isTop && !mushaf && initialFocusSettled && content) appStore.rememberReading({ surahId: content.surah.id, ayah: readingAyah })
+    if (!isTop || mushaf || !initialFocusSettled || !content) return
+    appStore.rememberReading({ surahId: content.surah.id, ayah: readingAyah })
+    rememberChapterPlace(content.surah.id, readingAyah)
   }, [isTop, mushaf, initialFocusSettled, content?.surah.id, readingAyah])
   useEffect(() => setSearchTarget(null), [state.readerOpenRevision, state.player.isPlaying ? state.activeAyah : null])
   const peeking = stackLayer > READER_LAYER
@@ -434,6 +453,25 @@ export function ReaderScreen({
     isBuffering: state.player.isBuffering,
   })
   const receded = recitingActive
+  // A verse heard is also where its chapter was left.
+  const heardAyah = recitingActive && state.player.isPlaying ? state.player.nowPlaying?.ayah : null
+  useEffect(() => {
+    if (content && heardAyah != null) rememberChapterPlace(content.surah.id, heardAyah)
+  }, [content?.surah.id, heardAyah])
+
+  useEffect(() => {
+    setWayBack(null)
+    if (state.readerOpenIntent !== 'restored') return
+    const settled = window.setTimeout(() => setWayBack('start'), SHEET_SETTLE_MS)
+    return () => window.clearTimeout(settled)
+  }, [state.readerOpenRevision])
+  useEffect(() => {
+    if (wayBack == null) return
+    const gone = window.setTimeout(() => setWayBack(null), WAY_BACK_MS)
+    return () => window.clearTimeout(gone)
+  }, [wayBack])
+  // Recitation takes the page: the voice decides where the reader is now.
+  useEffect(() => { if (recitingActive) setWayBack(null) }, [recitingActive])
   const recessingAyahs = recitingActive || state.wordTapAwaitingVoice
   // Waiting on the stream download: while the spinner holds, the whole page
   // — the recited tail and the opening basmalah included — waits under
@@ -497,6 +535,22 @@ export function ReaderScreen({
   const idleTipAlways = useMediaQuery(IDLE_TIP_QUERY)
   const backToPlaceVisible = useBackToPlaceVisible()
 
+  // Whatever else holds the page's foot. Back to start waits it out; Scroll
+  // back goes, since the reader has gone somewhere else.
+  const [railExpanded, setRailExpanded] = useState(false)
+  const gatherBarShown = useLinger(state.gathering, GATHER_BAR_EXIT_MS)
+  const footTaken = backToPlaceVisible || railExpanded || editingNote != null || state.gathering
+  const dropScrollBack = useCallback(() => setWayBack((way) => (way === 'start' ? way : null)), [])
+  useEffect(() => { if (footTaken || mushaf) dropScrollBack() }, [footTaken, mushaf, dropScrollBack])
+
+  // —— The favourite voices the bar's reciter name raises.
+  const [pickerRaised, setPickerOpen] = useState(false)
+  const closePicker = useCallback(() => setPickerOpen(false), [])
+  const reciterButtonRef = useRef<HTMLButtonElement>(null)
+  const pickerBlocked = state.player.error != null || (mushaf && recitingActive)
+  const pickerOpen = pickerRaised && !pickerBlocked
+  useEffect(closePicker, [stackLayer, mushaf, state.gathering, pickerBlocked, closePicker])
+
   // Keep the screen awake while reciting (Android FLAG_KEEP_SCREEN_ON).
   useEffect(() => {
     if (!recitingActive || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
@@ -530,11 +584,14 @@ export function ReaderScreen({
   useEffect(() => () => commitOpenAnnotation(), [commitOpenAnnotation])
   // Switched off in Settings: annotations are simply not part of the page.
   useEffect(() => {
-    if (!state.settings.annotationsEnabled || state.gathering) {
+    if (!state.settings.annotationsEnabled) {
       editingNoteRef.current = null
       setEditingNote(null)
+    } else if (state.gathering) {
+      // Gathering takes the page's taps: a note still being written commits.
+      commitOpenAnnotation()
     }
-  }, [state.settings.annotationsEnabled, state.gathering])
+  }, [state.settings.annotationsEnabled, state.gathering, commitOpenAnnotation])
 
   // Virtualization center: follow the reciting ayah, else the open/focus verse.
   // Window only expands during scroll (never unmounts under the viewport).
@@ -982,6 +1039,7 @@ export function ReaderScreen({
     }
 
     const pauseFollowFromUser = () => {
+      setWayBack(null)
       readingScrolled.current = true
       focus.cancel()
       if (state.followEnabled) appStore.setFollowEnabled(false)
@@ -996,6 +1054,7 @@ export function ReaderScreen({
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return
+      focus.stopGlide()
       pointerId = e.pointerId
       startX = e.clientX
       startY = e.clientY
@@ -1161,6 +1220,7 @@ export function ReaderScreen({
       return
     }
     focus.invalidateLayout()
+    dropScrollBack()
     const focusTarget = playbackFocusTarget(state.activeAyah, state.activeBasmalah)
     const pin =
       state.followEnabled && focusTarget != null
@@ -1195,6 +1255,7 @@ export function ReaderScreen({
    */
   const jumpToAyah = (ayah: number, wordCursor = false) => {
     if (!content) return
+    setWayBack(null)
     readingScrolled.current = false
     setSearchTarget(null)
     const count = content.surah.ayahCount
@@ -1226,6 +1287,22 @@ export function ReaderScreen({
         if (wordCursor) scrollRef.current?.querySelector<HTMLElement>(`[data-ayah="${targetAyah}"] [data-reader-word]`)?.focus({ preventScroll: true })
       }
     })
+  }
+
+  const glideTo = (place: PagePlace) => {
+    // The page moves off the verse it was opened on, as if by hand.
+    readingScrolled.current = true
+    setMountRequest({ surahId: content!.surah.id, ayah: Math.max(1, place.ayah) })
+    void focus.glide(place)
+  }
+  const goBackToStart = () => {
+    setWayBack(null)
+    if (!content) return
+    // Play now begins where the reader is, not at the verse the open parked.
+    appStore.setFollowEnabled(false)
+    const { chapterPages } = mushafLeaf.get()
+    if (mushaf) mushafLeaf.seek(chapterPages[content.surah.id - 1] ?? 1, content.surah.id)
+    else glideTo(PAGE_TOP)
   }
 
   const togglePlayback = useCallback(() => {
@@ -1392,8 +1469,10 @@ export function ReaderScreen({
       marks={railMarksForSurah}
       side={side}
       receded={receded || editingNote != null}
+      gathering={state.gathering}
       onJump={jumpToAyah}
       onExpandedChange={(expanded) => {
+        setRailExpanded(expanded)
         if (expanded && ayahRailTipOpenRef.current) dismissAyahRailTip()
       }}
       onCollapsedCenterY={setAyahRailTipCenterY}
@@ -1539,7 +1618,9 @@ export function ReaderScreen({
               tabIndex={showTopTitle && !chapterAdvancing ? 0 : -1}
               onClick={() => {
                 if (!showTopTitle || chapterAdvancing) return
-                scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+                // A second tap mid-glide keeps the place the first one left.
+                setWayBack((way) => (way == null || way === 'start' ? focus.pagePlace() : way))
+                glideTo(PAGE_TOP)
               }}
             >
             <OrnateSurahTitle
@@ -1802,7 +1883,7 @@ export function ReaderScreen({
                       idleTipAlways={idleTipAlways}
                       onAyahTap={onAyahTap}
                       annotationText={
-                        state.gathering || !state.settings.annotationsEnabled || !bookmarkedAyahs.has(ayah.number)
+                        !state.settings.annotationsEnabled || !bookmarkedAyahs.has(ayah.number)
                           ? null
                           : editingNote?.ayah === ayah.number
                             ? editingNote.text
@@ -1891,6 +1972,26 @@ export function ReaderScreen({
 
           {backToPlaceVisible && !state.gathering ? <BackToPlacePill /> : null}
 
+          {wayBack == null || footTaken || recitingActive ? null : wayBack === 'start' ? (
+            <ReturnPill
+              label="Back to start"
+              heading="up"
+              description="Back to the start of the chapter"
+              onClick={goBackToStart}
+              onDismiss={() => setWayBack(null)}
+            />
+          ) : (
+            <ReturnPill
+              label="Scroll back"
+              heading="down"
+              description="Scroll back to where you were"
+              onClick={() => {
+                setWayBack(null)
+                glideTo(wayBack)
+              }}
+            />
+          )}
+
           {showReturn &&
           recitingActive &&
           !playerNotice &&
@@ -1906,9 +2007,10 @@ export function ReaderScreen({
             />
           ) : null}
 
-          {state.gathering ? (
+          {gatherBarShown ? (
             <ShareRibbon
-              barRef={mushafGrid.footRef}
+              barRef={state.gathering ? mushafGrid.footRef : undefined}
+              leaving={!state.gathering}
               selection={state.gatherSelection}
               error={state.shareError}
               preparing={state.sharePreparing}
@@ -1916,9 +2018,11 @@ export function ReaderScreen({
               onShareText={() => void appStore.shareGatheredText()}
               onShareImage={() => void appStore.shareGatheredImage()}
             />
-          ) : (
+          ) : null}
+          {state.gathering ? null : (
           <PlaybackPin active={playbackPinned}>
           <div ref={mushafGrid.footRef} className={`player-bar${coverChrome ? ' cover-chrome' : ''}`} data-mushaf-leaf={mushafLeafChrome || undefined} inert={ayahRailTipOpen || ayahRailTipRendered || bookmarkTipOpen || bookmarkTipRendered}>
+            <ReciterPanel open={pickerOpen} buttonRef={reciterButtonRef} onClose={closePicker} />
             {mushafLeafChrome ? <MushafPageDial /> : null}
             <div className="player-reciter-row">
               {playerNotice ? (
@@ -1934,17 +2038,13 @@ export function ReaderScreen({
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="reciter-btn"
-                  data-receded={receded}
-                  aria-label={`Reciter ${reciterName}. Open settings`}
-                  onClick={() => appStore.setSheet('settings')}
-                >
-                  <span className="reciter-label">
-                    {reciterName}
-                  </span>
-                </button>
+                <ReciterButton
+                  name={reciterName}
+                  open={pickerOpen}
+                  receded={receded}
+                  buttonRef={reciterButtonRef}
+                  onToggle={() => setPickerOpen((open) => !open)}
+                />
               )}
               {!playerNotice && mushaf && nowPlaying && transportSurah && transportSurah.id !== readerSurah?.id ? (
                 <span className="player-chapter">{transportSurah.nameTransliteration} · {Math.max(1, nowPlaying.ayah)}</span>

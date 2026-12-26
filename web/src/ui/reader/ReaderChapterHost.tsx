@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { appStore } from '../../store/appStore'
+import { appStore, useAppState } from '../../store/appStore'
 import type { Surah } from '../../data/models'
 import type { StackLayer } from '../paper/stack'
 import { ReaderScreen } from './ReaderScreen'
@@ -10,9 +10,16 @@ export interface ChapterTransition {
   title: Surah | null
 }
 
+/** The longest the list may take to bring the NEXT footer into view. */
+const FOOTER_WAIT_MS = 900
+
 const ease = (t: number) => t * t * (3 - 2 * t)
 
-/** Abort cancels the pending frame as well as every continuation after it. */
+/**
+ * Abort cancels the pending frame as well as every continuation after it. A
+ * page hidden meanwhile gets no more frames, so it goes straight to the end:
+ * the next chapter's voice waits on this.
+ */
 function frames(ms: number, signal: AbortSignal, paint: (progress: number) => void) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) {
@@ -20,22 +27,35 @@ function frames(ms: number, signal: AbortSignal, paint: (progress: number) => vo
       return
     }
     const start = performance.now()
-    let frame: number
-    const abort = () => {
+    let frame = 0
+    const release = () => {
       cancelAnimationFrame(frame)
+      signal.removeEventListener('abort', abort)
+      document.removeEventListener('visibilitychange', skipHidden)
+    }
+    const abort = () => {
+      release()
       reject(signal.reason)
+    }
+    const finish = () => {
+      release()
+      resolve()
+    }
+    const skipHidden = () => {
+      if (!document.hidden) return
+      paint(1)
+      finish()
     }
     const tick = (now: number) => {
       const progress = ms === 0 ? 1 : Math.min(1, (now - start) / ms)
       paint(ease(progress))
       if (progress < 1) frame = requestAnimationFrame(tick)
-      else {
-        signal.removeEventListener('abort', abort)
-        resolve()
-      }
+      else finish()
     }
-    signal.addEventListener('abort', abort, { once: true })
+    signal.addEventListener('abort', abort)
+    document.addEventListener('visibilitychange', skipHidden)
     frame = requestAnimationFrame(tick)
+    skipHidden()
   })
 }
 
@@ -45,6 +65,7 @@ export function ReaderChapterHost({ chapterId, ...props }: {
   stackLayer: StackLayer
   playbackPinned: boolean
 }) {
+  const { chapterHandOff } = useAppState()
   const [transition, setTransition] = useState<ChapterTransition | null>(null)
   const running = useRef<AbortController | null>(null)
   useEffect(() => () => running.current?.abort(), [])
@@ -162,6 +183,29 @@ export function ReaderChapterHost({ chapterId, ...props }: {
       }
     }
   }, [])
+
+  // Settings → Play on: the recitation has ended here, so the page turns to the
+  // next chapter as a tap on its footer would, and the voice starts on arrival.
+  useEffect(() => {
+    if (chapterHandOff == null || running.current) return
+    const scroll = document.querySelector<HTMLElement>('.sheet[data-name="reader"] .scroll')
+    if (!scroll || !appStore.takeChapterHandOff(chapterHandOff)) return
+    const revision = appStore.getSnapshot().readerOpenRevision
+    void (async () => {
+      // The header flies up from the footer, so the footer has to be on screen.
+      scroll.scrollTo({ top: scroll.scrollHeight, behavior: 'smooth' })
+      const deadline = performance.now() + FOOTER_WAIT_MS
+      while (performance.now() < deadline &&
+          scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 2) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      // The reader went elsewhere, or pressed Play, while the page was moving.
+      const now = appStore.getSnapshot()
+      if (now.readerOpenRevision !== revision || now.player.isPlaying) return
+      await advance(chapterHandOff, scroll, true)
+      await appStore.playOpened(chapterHandOff, 1)
+    })()
+  }, [advance, chapterHandOff])
 
   return (
     <ReaderScreen

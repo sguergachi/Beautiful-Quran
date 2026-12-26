@@ -61,10 +61,12 @@ export function showsWordGlossChrome(mode: ReadingMode): boolean {
   return mode === 'arabic_english'
 }
 
-export function showsPreviewWordGloss(
-  mode: ReadingMode,
-  showWordGloss: boolean,
-): boolean {
+/**
+ * Whether each Arabic word stands in its own tile, over its meaning (and its
+ * transliteration, when that is on). With word-by-word off the verse is one
+ * flowing line, exactly as in the Arabic view (Android `wordTiles`).
+ */
+export function showsWordTiles(mode: ReadingMode, showWordGloss: boolean): boolean {
   return showsWordGlossChrome(mode) && showWordGloss
 }
 

@@ -1035,7 +1035,11 @@ input[type='search']::-webkit-search-decoration {
   overflow: hidden;
 }
 
-.continue-ribbon { position: relative; width: 28px; height: 40px; }
+/* Held like a chapter row (.pin-fill): the soak stays under the ink. */
+.continue > :not(.pin-fill) { position: relative; }
+button.continue { -webkit-touch-callout: none; user-select: none; }
+
+.continue-ribbon { width: 28px; height: 40px; }
 .continue-ribbon .verse-ribbon { width: 28px; }
 .continue-number { color: var(--gold-ink); font-size: 13px; }
 
@@ -1407,7 +1411,7 @@ input[type='search']::-webkit-search-decoration {
   pointer-events: none;
 }
 
-.surah-item[data-holding] .pin-fill {
+:is(.surah-item, .continue)[data-holding] > .pin-fill {
   opacity: 1;
   transition: opacity 550ms linear 150ms;
 }
@@ -1422,7 +1426,7 @@ input[type='search']::-webkit-search-decoration {
   background: var(--paper);
 }
 
-.surah-item[data-drying] .pin-fill {
+:is(.surah-item, .continue)[data-drying] > .pin-fill {
   animation: pin-dry 650ms cubic-bezier(0, 0, 0.2, 1) forwards;
 }
 
@@ -1439,11 +1443,11 @@ input[type='search']::-webkit-search-decoration {
 /* Reduced motion: no deepening, but the tint still answers the hold, at
    once when the tap's window has passed; full is still the pin. */
 @media (prefers-reduced-motion: reduce) {
-  .surah-item[data-holding] .pin-fill {
+  :is(.surah-item, .continue)[data-holding] > .pin-fill {
     transition: opacity 0s linear 150ms;
   }
 
-  .surah-item[data-drying] .pin-fill {
+  :is(.surah-item, .continue)[data-drying] > .pin-fill {
     animation: none;
   }
 }
@@ -1736,6 +1740,17 @@ input[type='search']::-webkit-search-decoration {
   top: 50%;
   height: var(--rail-hit-h, 4rem);
   transform: translateY(-50%);
+}
+
+/* While gathering, the strip stops short of the ordinals in the margin. */
+.ayah-rail[data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  width: 14px;
+}
+.ayah-rail[data-side='left'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  right: auto;
+}
+.ayah-rail[data-side='right'][data-gathering='true'][data-expanded='false'] .ayah-rail-hit {
+  left: auto;
 }
 
 .ayah-rail[data-receded='true'] .ayah-rail-hit {
@@ -2116,27 +2131,6 @@ button.ayah-mark {
   background: rgb(from var(--gold) r g b / 0.26);
 }
 
-.gather-ordinal {
-  position: absolute;
-  top: 6px;
-  z-index: 2;
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: lining-nums;
-  color: var(--ink);
-  line-height: 1;
-}
-
-.gather-ordinal[data-side='right'] {
-  right: 6px;
-}
-
-.gather-ordinal[data-side='left'],
-.gather-ordinal:not([data-side]) {
-  left: 6px;
-}
-
 .ayah-mark {
   font-family: var(--font-arabic);
   color: var(--gold);
@@ -2354,7 +2348,7 @@ button.ayah-mark {
 .word-translit {
   font-size: calc(0.72rem * var(--font-scale, 1));
   color: var(--ink-muted);
-  /* Opacity is driven by WordUnit (0.55 × secondaryAlpha) — do not set a
+  /* Opacity is driven by WordUnit (0.55 × the gloss's fade) — do not set a
      fixed opacity here or it compounds with English parent Upcoming dim. */
   font-style: italic;
 }
@@ -2805,7 +2799,11 @@ button.ayah-mark {
   vertical-align: middle;
 }
 
-.hafs-ayah > .ayah-mark {
+.hafs-tail {
+  white-space: nowrap;
+}
+
+.hafs-ayah .ayah-mark {
   display: inline-block;
   vertical-align: middle;
   line-height: 1;
@@ -8671,7 +8669,8 @@ html[data-entrance-closing]
     right: var(--margin-fore);
   }
 
-  .app-shell[data-spread='true']:not([data-leaves='true']) .sheet[data-name='reader'] .return-ayah {
+  .app-shell[data-spread='true']:not([data-leaves='true']) .sheet[data-name='reader'] .return-ayah,
+  .app-shell[data-spread='true'] .sheet[data-name='reader'] .return-pill {
     left: calc(50% - (var(--margin-fore) - var(--margin-inner)) / 2);
   }
 }

@@ -40,6 +40,9 @@ import {
 } from '../domain/Basmalah'
 import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
 import { highlightTimeline } from '../playback/highlightTimeline'
+import { tarjiSignal } from '../playback/tarjiSignal'
+import { voicePauses, type Loudness } from '../playback/voicePauses'
+import { stopBoundaries, type AudibleSilence } from '../domain/WaslByVoice'
 import { OutputLatency } from '../domain/OutputLatency'
 import { ReciterSync } from '../domain/ReciterSync'
 import {
@@ -68,6 +71,7 @@ import {
 import { wordClipBounds } from '../ui/root/wordClipBounds'
 import {
   composeShareText,
+  inQuranOrder,
   onLeaveReaderSheet,
   onMarkTap,
   onVerseTap,
@@ -127,6 +131,8 @@ const WORD_CLIP_SEEK_SLACK_MS = 40
 
 /** Longest a word tap may hold the stream-wait cover off (Android parity). */
 const WORD_TAP_VOICE_WAIT_MAX_MS = 30_000
+/** How long an open reader has to take the next chapter before it simply loads. */
+const HAND_OFF_WAIT_MS = 1_000
 
 export interface AppState {
   ready: boolean
@@ -153,8 +159,8 @@ export interface AppState {
   playbackSession: boolean
   activeWord: ActiveWord | null
   /**
-   * True from a word tap until its sought word is heard: the tap's own
-   * download wait never puts the page under the stream-wait cover
+   * True from a word tap or midpoint skip until its sought word is heard: that
+   * seek's own download wait never puts the page under the stream-wait cover
    * (Android `ReaderViewModel.wordTapAwaitingVoice`).
    */
   wordTapAwaitingVoice: boolean
@@ -181,6 +187,8 @@ export interface AppState {
    * Pending home word-search flash — set by [openSurah] with a word position,
    * consumed by the reader after focus settles.
    */
+  /** The chapter a finished recitation hands on to, for the open scroll reader to turn to. */
+  chapterHandOff: number | null
   pendingSearchFlash: {
     ayah: number
     wordPosition: number
@@ -295,6 +303,7 @@ class AppStore {
     readerOpenRevision: 0,
     readerOpenIntent: 'chapter',
     pendingSearchFlash: null,
+    chapterHandOff: null,
     gathering: false,
     gatherSelection: [],
     shareError: null,
@@ -353,6 +362,7 @@ class AppStore {
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
       void runtimeTimingsCache.refreshLoaded()
+      this.retryTimings()
     })
     player.subscribe((ps) => {
       const prev = this.state.player
@@ -372,10 +382,14 @@ class AppStore {
         const surahChanged = prev.nowPlaying?.surahId !== np.surahId
         const ayahChanged = prev.nowPlaying?.ayah !== np.ayah
         const startedPlaying = !prev.isPlaying
+        if (startedPlaying) this.retryTimings()
         if (startedPlaying || (!surahChanged && ayahChanged)) {
           this.rememberListened(np.surahId, np.ayah)
         }
       }
+
+      const finished = ps.finishedSurahId ?? null
+      if (finished != null && finished !== (prev.finishedSurahId ?? null)) this.playOn(finished)
 
       // Emit only on UI-visible changes — not every 33 ms position tick.
       // Chrome recess is derived in ReaderScreen from debounced recitingActive
@@ -529,6 +543,7 @@ class AppStore {
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
       void player.setVerseGap(this.state.settings.verseGapSeconds * 1000)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
+      player.setPlaysOn(this.state.settings.autoplayNextChapter)
       player.setSpeed(this.state.settings.playbackSpeed)
       if (this.state.settings.gapless5Playback) {
         // Prefetch the Gapless-5 chunk at boot so the first Play can construct
@@ -595,7 +610,7 @@ class AppStore {
   }
 
   private shareVerses(): ShareVerse[] {
-    return this.state.gatherSelection.map((ref) => {
+    return inQuranOrder(this.state.gatherSelection).map((ref) => {
       const content = QuranRepository.surahContent(ref.surahId)
       const ayah = content.ayahs.find((item) => item.number === ref.ayah)
       return {
@@ -675,6 +690,7 @@ class AppStore {
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds * 1000)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)
+    if (patch.autoplayNextChapter != null) player.setPlaysOn(settings.autoplayNextChapter)
     if (patch.gapless5Playback != null) {
       void player.setGapless5Enabled(settings.gapless5Playback)
     }
@@ -711,16 +727,29 @@ class AppStore {
     if (!content) return
     const token = ++this.timingLoadToken
     const surahId = content.surah.id
-    const ayah = this.state.player.nowPlaying?.ayah ?? this.state.settings.lastAyah
-    const start = ayah > 0 ? ayah : 1
+    const np = this.state.player.nowPlaying
+    const loaded = np?.surahId === surahId
+    const ayah = loaded ? np.ayah : this.state.openAyah
+    const playing = loaded && this.state.player.isPlaying
     ++this.timingRevision
     this.timingSegments = new Map()
     this.prepared = new Map()
-    player.loadSurah(content, reciter, start, { warm: false })
+    // The new voice takes over where the old one was, in the whole chapter:
+    // a repeat range set before it must still find its first verse.
+    player.loadSurah(content, reciter, 1, { warm: playing, quiet: true })
+    if (playing) void player.playLoadedFromAyah(Math.max(1, ayah))
+    else if (ayah > 1) void player.seekToAyah(ayah)
     this.set({ hasTimings: false })
+    await this.loadTimings(reciter, surahId, Math.max(1, ayah), token)
+  }
+
+  /** Word timings for the open chapter; [token] drops an answer nobody waits for. */
+  private async loadTimings(reciter: Reciter, surahId: number, ayah: number, token: number) {
+    if (token !== this.timingLoadToken) return
     try {
       await QuranRepository.ensureTimings(reciter.id)
     } catch {
+      // The chapter recites without its ink until [retryTimings] succeeds.
       return
     }
     if (token !== this.timingLoadToken) return
@@ -731,9 +760,18 @@ class AppStore {
     )
     ++this.timingRevision
     this.timingSegments = map
-    this.ensurePrepared(start)
-    this.ensurePrepared(start + 1)
+    this.ensurePrepared(ayah)
+    this.ensurePrepared(ayah + 1)
+    this.recomputeActive(this.state.player)
     this.set({ hasTimings: reciter.hasTimings && map.size > 0 })
+  }
+
+  /** Timings that failed to load are asked for again on Play and on reconnect. */
+  private retryTimings() {
+    const surahId = this.state.content?.surah.id
+    const reciter = this.state.reciters.find((r) => r.id === this.state.settings.reciterId)
+    if (surahId == null || !reciter?.hasTimings || this.state.hasTimings) return
+    void this.loadTimings(reciter, surahId, this.state.openAyah, this.timingLoadToken)
   }
 
   /** Build PreparedTimings for [ayah] on first use (open must not prep the whole surah). */
@@ -762,8 +800,8 @@ class AppStore {
   }
 
   /** Remember settled paper for this session only (link + return page).
-   * Never persisted: Android has no Continue Reading place — the sole
-   * durable place is the last verse heard ([rememberListened]). */
+   * Each chapter's own place is persisted by the reader
+   * (data/chapterPlaces.ts), Continue Listening by [rememberListened]. */
   rememberReading = (place: AyahRef) => {
     const surah = this.state.surahs.find((item) => item.id === place.surahId)
     if (!surah || !Number.isInteger(place.ayah) || place.ayah < 1 || place.ayah > surah.ayahCount) return
@@ -771,6 +809,9 @@ class AppStore {
     if (previous?.surahId === place.surahId && previous.ayah === place.ayah) return
     this.set({ readingPlace: place })
   }
+
+  /** Queues the opened chapter's audio; null once that is done. */
+  private loadOpenAudio: (() => void) | null = null
 
   openSurah(
     surahId: number,
@@ -864,35 +905,23 @@ class AppStore {
 
     // Audio and timings begin only after the content-bearing reader frame has
     // been handed to the browser. Neither can delay chapter navigation.
-    requestAnimationFrame(() => {
+    this.loadOpenAudio = () => {
+      this.loadOpenAudio = null
+      if (token === this.openToken) player.loadSurah(content, reciter, ayah, { warm: false, quiet: true })
+    }
+    // A page in the background is given no frames, and nothing to wait for.
+    const afterFrame = document.hidden
+      ? (run: () => void) => void setTimeout(run, 0)
+      : (run: () => void) => void requestAnimationFrame(run)
+    afterFrame(() => {
       const runAudio = () => {
-        if (token !== this.openToken) return
-        player.loadSurah(content, reciter, ayah, { warm: false, quiet: true })
+        if (token === this.openToken) this.loadOpenAudio?.()
       }
       setTimeout(runAudio, 0)
 
       // Timings are independent of the initial text render. Parse them in an
       // idle task and refresh the current highlight if Play was tapped first.
-      const loadTimings = async () => {
-        if (token !== this.openToken || timingToken !== this.timingLoadToken) return
-        try {
-          await QuranRepository.ensureTimings(reciter.id)
-        } catch {
-          return
-        }
-        const map = withBasmalahLeadIn(
-          QuranRepository.timings(reciter.id, surahId),
-          reciter.id,
-          surahId,
-        )
-        if (token !== this.openToken || timingToken !== this.timingLoadToken) return
-        ++this.timingRevision
-        this.timingSegments = map
-        this.ensurePrepared(ayah)
-        this.ensurePrepared(ayah + 1)
-        this.recomputeActive(this.state.player)
-        this.set({ hasTimings: reciter.hasTimings && map.size > 0 })
-      }
+      const loadTimings = () => void this.loadTimings(reciter, surahId, ayah, timingToken)
       const ric = (
         globalThis as unknown as {
           requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number
@@ -1007,6 +1036,13 @@ class AppStore {
   private wordTapLanded = false
   private wordTapTimer: number | null = null
 
+  private beginWordTapWait() {
+    this.endWordTapWait()
+    this.set({ wordTapAwaitingVoice: true })
+    // Bounded: a seek that never plays cannot hold the cover off forever.
+    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+  }
+
   private endWordTapWait() {
     if (this.wordTapTimer != null) window.clearTimeout(this.wordTapTimer)
     this.wordTapTimer = null
@@ -1030,10 +1066,7 @@ class AppStore {
    * the ayah start (no basmalah preface).
    */
   async playFromWord(ayah: number, wordPosition: number) {
-    this.endWordTapWait()
-    this.set({ wordTapAwaitingVoice: true })
-    // Bounded: a seek that never plays cannot hold the cover off forever.
-    this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
+    this.beginWordTapWait()
     const startMs = this.segmentStartMs(ayah, wordPosition)
     if (startMs != null) {
       this.noteInkRestart(ayah, startMs)
@@ -1057,6 +1090,48 @@ class AppStore {
    */
   async openSurahAndPlay(surahId: number, ayah: number, position?: number) {
     this.openSurah(surahId, ayah, undefined, undefined, [], 'reading')
+    await this.playOpened(surahId, ayah, position)
+  }
+
+  /**
+   * Settings → Play on to the next chapter: [finished] has played out, so the
+   * next in the book starts with its basmalah. A scroll reader open on the
+   * finished chapter turns to it in its own time ([chapterHandOff]); anywhere
+   * else it loads at once and the paper on screen stays where it is.
+   */
+  private playOn(finished: number) {
+    const next = finished + 1
+    if (!this.state.settings.autoplayNextChapter || next > this.state.surahs.length) return
+    if (this.state.content?.surah.id !== finished) return
+    const readerWatching = this.state.stackLayer === READER_LAYER && !document.hidden &&
+      this.state.rootViewer == null && this.state.settings.readingLayout === 'scroll'
+    if (!readerWatching) {
+      this.playOnNow(next)
+      return
+    }
+    this.set({ chapterHandOff: next })
+    // A reader that cannot take it must not leave the recitation waiting.
+    window.setTimeout(() => {
+      if (this.takeChapterHandOff(next)) this.playOnNow(next)
+    }, HAND_OFF_WAIT_MS)
+  }
+
+  /** Claims the hand-off to [next]; false when it has been claimed or dropped. */
+  takeChapterHandOff(next: number): boolean {
+    if (this.state.chapterHandOff !== next) return false
+    this.set({ chapterHandOff: null })
+    // The reader started something else in the meantime.
+    return this.state.player.finishedSurahId === next - 1
+  }
+
+  private playOnNow(next: number) {
+    const { stackLayer, settingsOrigin } = this.state
+    void this.openSurahAndPlay(next, 1)
+    if (stackLayer !== READER_LAYER) this.setStackLayer(stackLayer, settingsOrigin)
+  }
+
+  /** Recites the chapter just opened, once its audio and timings are in. */
+  async playOpened(surahId: number, ayah: number, position?: number) {
     if (this.state.content?.surah.id !== surahId) return
     const token = this.openToken
     const reciter = this.state.reciters.find((r) => r.id === this.state.settings.reciterId)
@@ -1067,6 +1142,7 @@ class AppStore {
       await new Promise((resolve) => setTimeout(resolve, 40))
     }
     if (token !== this.openToken || this.state.content?.surah.id !== surahId) return
+    this.loadOpenAudio?.()
     if (position != null && position > 1) await this.playFromWord(ayah, position)
     else await this.playAyah(ayah)
   }
@@ -1117,8 +1193,11 @@ class AppStore {
     })
     this.longAyahMidpointConsumed = nextConsumedAyah(action)
     if (action.kind === 'midpoint') {
+      // A word seek like a tap: its download wait must not cover the prefix it inks.
+      if (this.state.player.isPlaying) this.beginWordTapWait()
       this.noteInkRestart(action.ayah, action.positionMs)
       await player.seekToWord(action.ayah, action.positionMs)
+      this.wordTapLanded = true
     } else if (action.kind === 'ayah') {
       await this.seekToAyah(action.ayah)
     }
@@ -1130,6 +1209,13 @@ class AppStore {
     if (!content) return
     const np = this.state.player.nowPlaying
     if (!np || np.surahId !== content.surah.id) return
+
+    // A repeat that has just turned over: Back is the verse it turned from.
+    const wrappedFrom = player.consumeRepeatBackAyah()
+    if (wrappedFrom != null) {
+      await this.seekToAyah(wrappedFrom)
+      return
+    }
 
     if (np.ayah === BASMALAH_PLAYLIST_AYAH) {
       this.noteInkRestart(BASMALAH_PLAYLIST_AYAH, 0)
@@ -1442,6 +1528,19 @@ class AppStore {
     this.forcedHighlight = { ayah, seekMs }
   }
 
+  private pausesFor: { loudness: Loudness; prepared: PreparedTimings | null; pauses: AudibleSilence[] } | null = null
+
+  /** The playing verse's audible pauses, worked out once per analysed verse and timing table. */
+  private versePauses(ayah: number, prepared: PreparedTimings | null): AudibleSilence[] {
+    const loudness = tarjiSignal.loudness
+    if (!loudness) return []
+    if (this.pausesFor?.loudness !== loudness || this.pausesFor.prepared !== prepared) {
+      const words = this.state.content?.ayahs.find((a) => a.number === ayah)?.words ?? []
+      this.pausesFor = { loudness, prepared, pauses: voicePauses(loudness, stopBoundaries(words, prepared?.segments ?? [])) }
+    }
+    return this.pausesFor.pauses
+  }
+
   private recomputeActive(ps: PlayerState) {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
@@ -1483,6 +1582,7 @@ class AppStore {
     }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
     { outputLagWallMs: 0, wordLeadMs: getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId) })
     highlightTimeline.state = this.highlightSync
+    highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
     const highlightPositionMs = highlightFrame(this.highlightSync, atNanos).inkMs
     if (this.state.inkActivation !== this.inkActivation) {
       this.state = { ...this.state, inkActivation: this.inkActivation }

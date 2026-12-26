@@ -16,19 +16,8 @@ const EDGE_PADDING_MS = 40
 const RELATIVE_AUDIBLE_RMS = 0.15
 const MIN_PEAK_RMS = 0.0025
 const REQUIRED_AUDIBLE_WINDOWS = 2
-const MIN_END_TRIM_S = 0.04
-
-/** True once playback crosses a trustworthy audible end before file end. */
-export function crossedAudibleEnd(
-  positionS: number,
-  durationS: number,
-  bounds: AudibleBounds | null | undefined,
-): boolean {
-  return bounds != null &&
-    Number.isFinite(durationS) &&
-    durationS - bounds.endS >= MIN_END_TRIM_S &&
-    positionS >= bounds.endS
-}
+/** Less encoded quiet than this at a clip's end is not worth leaving early for. */
+export const MIN_END_TRIM_S = 0.04
 
 /**
  * Find leading/trailing encoded quiet without trimming low-volume recitation.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { assetUrl } from '../../assetUrl'
 import { appStore, useAppSelector } from '../../store/appStore'
 import {
@@ -16,6 +16,7 @@ import { CustomizeScreen } from './CustomizeScreen'
 import { AcknowledgementsScreen } from './AcknowledgementsScreen'
 import { ComponentKitScreen, type InkLabState } from './ComponentKitScreen'
 import { ReadingHelp } from './ReadingHelp'
+import { takeRecitersRequest } from './openReciters'
 import { RecitersScreen } from './RecitersScreen'
 import { PlaybackScreen } from './PlaybackScreen'
 import { playbackSummary } from '../../data/playbackPolicy'
@@ -66,8 +67,8 @@ export function SettingsScreen({
   const [page, setPage] = useState<SettingsPage>('main')
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!isTop) setPage('main')
+  useLayoutEffect(() => {
+    setPage(isTop && takeRecitersRequest() ? 'reciters' : 'main')
   }, [isTop])
 
   useEffect(() => {
@@ -236,7 +237,7 @@ export function SettingsScreen({
             note={reciters.find((reciter) => reciter.id === s.reciterId)?.name ?? '…'}
             onClick={() => setPage('reciters')}
           />
-          <NavRow label="Playback" note={playbackSummary(s.verseGapSeconds)} onClick={() => setPage('playback')} />
+          <NavRow label="Playback" note={playbackSummary(s.autoplayNextChapter, s.verseGapSeconds)} onClick={() => setPage('playback')} />
           <NavRow label="Customize" note={customizeSummary(s)} onClick={() => setPage('customize')} />
           <NavRow
             label="Acknowledgements"
@@ -335,7 +336,8 @@ export function SettingsScreen({
               <p className="settings-caption">
                 Default on: Gapless-5 at 1× for seamless verse joins. Non-1× speeds always
                 use the media path so pitch stays natural. Turn off to compare dual-element
-                joins at 1×.
+                joins at 1×. Phones and tablets always use the media path, which keeps
+                reciting with the screen locked.
               </p>
             </div>
 

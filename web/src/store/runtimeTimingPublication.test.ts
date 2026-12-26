@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { PreparedTimings } from '../domain/HighlightEngine'
 import type { Segment } from '../data/models'
 import type { PlayerState } from '../playback/player'
+import { InkState, word as inkWord } from '../ui/reader/InkEngine'
+import { streamWaitEngages } from '../ui/reader/ReaderHighlightState'
 
 let publish!: (id: number | null) => void
 let publishPlayer!: (state: PlayerState) => void
@@ -27,11 +29,12 @@ type TimingState = {
   timingSegments: Map<number, Segment[]>
   prepared: Map<number, PreparedTimings>
   forcedHighlight: { ayah: number; seekMs: number } | null
+  longAyahMidpointConsumed: number
 }
 function timingState() { return app as unknown as TimingState }
 
 beforeAll(async () => {
-  vi.stubGlobal('window', { addEventListener: vi.fn() })
+  vi.stubGlobal('window', { addEventListener: vi.fn(), setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() })
   vi.doMock('../data/runtimeTimings', () => ({
     QF_TIMING_RECITERS: { 1: [7, 'Alafasy_128kbps'], 2: [6, 'Husary_64kbps'] },
     runtimeTimingsCache: {
@@ -49,6 +52,12 @@ beforeAll(async () => {
     getState: () => playback,
     subscribe: (listener: typeof publishPlayer) => { publishPlayer = listener },
     pause: vi.fn(),
+    // The real seek publishes its landing in the same tick.
+    seekToWord: vi.fn(async (ayah: number, positionMs: number) => {
+      const from = app.state.player
+      publishPlayer({ ...from, nowPlaying: { ...from.nowPlaying!, ayah }, positionMs, isBuffering: true,
+        clockRevision: (from.clockRevision ?? 0) + 1, inkGeneration: (from.inkGeneration ?? 0) + 1 })
+    }),
   } }))
   app = (await import('./appStore')).appStore
 })
@@ -134,5 +143,44 @@ describe('live timing publication', () => {
     expect(timingState().prepared).toBe(prepared)
     expect(emitted).not.toHaveBeenCalled()
     unsubscribe()
+  })
+})
+
+describe('midpoint fast forward', () => {
+  const long: Segment[] = Array.from({ length: 40 }, (_, i) => ({ position: i + 1, startMs: i * 1_000, endMs: (i + 1) * 1_000 }))
+  const at = (state: Partial<PlayerState>) => publishPlayer({ ...app.state.player, ...state,
+    clockRevision: (app.state.player.clockRevision ?? 0) + 1 })
+
+  it('inks every skipped word in the seek own tick, with no stream cover', () => {
+    timingState().timingSegments = new Map([[1, long]])
+    timingState().prepared = new Map()
+    app.state = { ...app.state, content: { ...app.state.content!, surah: { ...app.state.content!.surah, ayahCount: 2 } } }
+    at({ ...playback, positionMs: 1_500, durationMs: 40_000 })
+    expect(app.state.activeWord?.wordPosition).toBe(2)
+    const before = app.state.activeWord!.activation
+
+    void app.fastForward()
+
+    // Nothing awaited: the landing word and its prefix are one publication.
+    const active = app.state.activeWord!
+    expect([active.wordPosition, active.startMs]).toEqual([21, 20_000])
+    expect(active.activation).not.toBe(before)
+    for (let position = 1; position <= 20; position++) {
+      expect(inkWord(position, active, true, false)).toEqual({ state: InkState.Recited, repeat: false })
+    }
+    expect(inkWord(21, active, true, false).state).toBe(InkState.Active)
+    expect(inkWord(22, active, true, false).state).toBe(InkState.Upcoming)
+    expect(streamWaitEngages(app.state.player.isBuffering, app.state.wordTapAwaitingVoice)).toBe(false)
+  })
+
+  it('returns to the ordinary stream wait once the landing word is heard', async () => {
+    timingState().timingSegments = new Map([[1, long]])
+    timingState().prepared = new Map()
+    timingState().longAyahMidpointConsumed = 0
+    at({ ...playback, positionMs: 1_500, durationMs: 40_000 })
+    await app.fastForward()
+    expect(app.state.wordTapAwaitingVoice).toBe(true)
+    at({ isBuffering: false, positionMs: 20_050 })
+    expect(app.state.wordTapAwaitingVoice).toBe(false)
   })
 })

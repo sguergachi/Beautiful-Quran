@@ -82,6 +82,8 @@ type Props = {
   ariaLabel?: string
   /** Paint-only use inside a larger navigation target. */
   decorative?: boolean
+  /** Shown but not on offer: assistive tech reads it as unavailable. */
+  disabled?: boolean
   tabIndex?: number
 }
 
@@ -139,6 +141,7 @@ export function VerseBookmarkRibbon({
   bottomGap = BOTTOM_GAP,
   ariaLabel,
   decorative = false,
+  disabled,
   tabIndex,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -577,7 +580,8 @@ export function VerseBookmarkRibbon({
           : (ariaLabel ?? (bookmarked ? 'Remove bookmark' : 'Bookmark verse'))
       }
       aria-hidden={decorative || undefined}
-      aria-pressed={decorative ? undefined : bookmarked}
+      aria-pressed={decorative || disabled ? undefined : bookmarked}
+      disabled={disabled}
       tabIndex={decorative ? -1 : tabIndex}
       onClick={onClick}
       onPointerDown={onLongPress ? (event) => {

@@ -19,6 +19,7 @@ import {
   showsScrollChrome,
   showsVerseNumberChrome,
   showsWordGlossChrome,
+  showsWordTiles,
 } from '../../data/customizePolicy'
 import { BOOK_SPREAD_QUERY } from '../paper/bookSpread'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
@@ -211,16 +212,8 @@ export function CustomizeScreen({
           {/* The scroll layout's toggles: 20px stand-off, then even 12px rows. */}
           <CustomizeReveal visible={scroll}>
             <div className="customize-toggles">
-              <CustomizeReveal visible={scroll && settings.readingMode === 'arabic_english'}>
+              <CustomizeReveal visible={scroll && showsWordGlossChrome(settings.readingMode)}>
                 <div className="customize-toggle-group">
-                  <PaperSwitch
-                    id="setting-translit"
-                    label="Transliteration"
-                    checked={settings.showTransliteration}
-                    checkParams={checkParams}
-                    paintToken={checkPaintToken}
-                    onChange={(checked) => appStore.updateSettings({ showTransliteration: checked })}
-                  />
                   <PaperSwitch
                     id="setting-translation"
                     label="Ayah translation"
@@ -229,16 +222,25 @@ export function CustomizeScreen({
                     paintToken={checkPaintToken}
                     onChange={(checked) => appStore.updateSettings({ showTranslation: checked })}
                   />
+                  <PaperSwitch
+                    id="setting-gloss"
+                    label="Word-by-word translation"
+                    checked={settings.showWordGloss}
+                    checkParams={checkParams}
+                    paintToken={checkPaintToken}
+                    onChange={(checked) => appStore.updateSettings({ showWordGloss: checked })}
+                  />
                 </div>
               </CustomizeReveal>
-              <CustomizeReveal visible={scroll && showsWordGlossChrome(settings.readingMode)}>
+              {/* Written under each word, so it needs the word tiles. */}
+              <CustomizeReveal visible={scroll && showsWordTiles(settings.readingMode, settings.showWordGloss)}>
                 <PaperSwitch
-                  id="setting-gloss"
-                  label="Word-by-word translation"
-                  checked={settings.showWordGloss}
+                  id="setting-translit"
+                  label="Transliteration"
+                  checked={settings.showTransliteration}
                   checkParams={checkParams}
                   paintToken={checkPaintToken}
-                  onChange={(checked) => appStore.updateSettings({ showWordGloss: checked })}
+                  onChange={(checked) => appStore.updateSettings({ showTransliteration: checked })}
                 />
               </CustomizeReveal>
               <PaperSwitch

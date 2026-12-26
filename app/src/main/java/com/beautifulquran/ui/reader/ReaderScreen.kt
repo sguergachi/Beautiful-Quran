@@ -2,19 +2,23 @@ package com.beautifulquran.ui.reader
 
 import android.app.Activity
 import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -44,19 +48,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -88,9 +86,8 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.preferredFrameRate
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -104,6 +101,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -112,11 +110,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -129,8 +131,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.DevProfiling
 import com.beautifulquran.QuranApp
 import com.beautifulquran.data.AyahSelectorSide
-import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.EnglishLeafText
+import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.RuntimeCachePhase
 import com.beautifulquran.data.model.Surah
@@ -143,6 +145,7 @@ import com.beautifulquran.ui.reader.MushafQcfFonts
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.reader.focus.rememberReaderFocusController
 import com.beautifulquran.ui.share.ShareRibbon
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.FloatingPaperControl
@@ -151,11 +154,12 @@ import com.beautifulquran.ui.theme.IslamicReturnToAyahButton
 import com.beautifulquran.ui.theme.LocalGildingTilt
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.LocalQuranInk
+import com.beautifulquran.ui.theme.LocalThemeMode
+import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.ReturnArrowHeading
-import com.beautifulquran.ui.theme.LocalQuranTypePalette
-import com.beautifulquran.ui.theme.bookCacheSuffix
 import com.beautifulquran.ui.theme.absorbPointerEvents
+import com.beautifulquran.ui.theme.bookCacheSuffix
 import com.beautifulquran.ui.theme.contextualGuideProgressiveBlur
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
@@ -163,16 +167,16 @@ import com.beautifulquran.ui.theme.contrastingOverlayInk
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.verticalFadingEdges
+import kotlin.coroutines.coroutineContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -321,9 +325,13 @@ fun ReaderScreen(
     preparingShareImage: Boolean = false,
     shareError: String? = null,
     onShareMarkTap: (surahId: Int, ayah: Int) -> Unit = { _, _ -> },
+    /** More's Share verses: gather, with nothing chosen yet. */
+    onStartGather: () -> Unit = {},
     onShareCancel: () -> Unit = {},
     onShareText: () -> Unit = {},
     onShareImage: () -> Unit = {},
+    /** True while the gather bar is on the page, its slide away included. */
+    onGatherBarChange: (Boolean) -> Unit = {},
     /**
      * Hosts the chapter bar alongside this sheet. Home covers it until a
      * playback session exists; then it stays above Home through the turn.
@@ -609,6 +617,13 @@ fun ReaderScreen(
         }
     }
     val focusManager = LocalFocusManager.current
+    // Gathering takes the page's taps: a note still being written commits first.
+    LaunchedEffect(gathering) {
+        if (gathering && editingAnnotationAyah != 0) {
+            commitOpenAnnotation()
+            focusManager.clearFocus()
+        }
+    }
     val editingAnnotationChangeLatest = rememberUpdatedState(onEditingAnnotationChange)
     LaunchedEffect(editingAnnotationAyah) {
         editingAnnotationChangeLatest.value(editingAnnotationAyah != 0)
@@ -1949,7 +1964,7 @@ fun ReaderScreen(
     }
     fun playFromBar() {
         if (isThisSurahPlaying) {
-            if (playerState.isPlaying) {
+            if (playerState.offersPause) {
                 viewModel.player.togglePlayPause()
             } else {
                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -2022,6 +2037,41 @@ fun ReaderScreen(
     LaunchedEffect(ayahWheelDismissSignal) {
         if (ayahWheelDismissSignal > 0 && ayahSelectorExpanded) ayahSelectorDismissRequests += 1
     }
+    val header = remember { ReaderHeaderState() }
+    // Mushaf has no header: there the same panel rises from the transport.
+    val panelFrom = if (mushafMode) PaperPanelFrom.PLAYER_BAR else PaperPanelFrom.HEADER
+    // Playback and search both take the header's chrome, so its panel goes too;
+    // and a layout changed from elsewhere takes away the bar it came from. The
+    // repeat sheet covers it, and must have Back to itself.
+    LaunchedEffect(recitingActive, search.active, gathering, mushafMode, showRepeatDialog) { header.close() }
+    // The Mushaf cannot gather, so the mode must not go on there unseen.
+    LaunchedEffect(mushafMode, gathering) { if (mushafMode && gathering) onShareCancel() }
+    // Turned away from, the reader folds it, or its Back would answer on the
+    // sheet turned to.
+    val sheetSettled by rememberUpdatedState(readerSheetSettled)
+    LaunchedEffect(header) { snapshotFlow { sheetSettled() }.collect { if (!it) header.close() } }
+    // One raised panel at a time, over the Mushaf's transport.
+    playbackHost?.reciterPicker?.let { picker ->
+        LaunchedEffect(picker.open) { if (picker.open) header.close() }
+        LaunchedEffect(header.isOpen) { if (header.isOpen) picker.open = false }
+    }
+    BackHandler(enabled = header.isOpen) { header.back() }
+    val readerPanels: @Composable (ClosedRange<Dp>, Modifier) -> Unit = { room, panelModifier ->
+        ReaderHeaderPanels(
+            state = header,
+            from = panelFrom,
+            room = room,
+            settings = settings,
+            chapter = {
+                (if (mushafMode) mushafLeafSurahId.value else null) ?: uiState.content?.surah?.id
+            },
+            onUpdate = viewModel.settings::update,
+            // The Mushaf's leaf has no way to gather verses.
+            onShare = onStartGather.takeUnless { mushafMode || gathering },
+            onOpenSettings = onOpenSettings,
+            modifier = panelModifier,
+        )
+    }
     val readerTopBar: @Composable () -> Unit = topBar@{
             if (mushafMode) return@topBar
             if (editingAnnotationAyah != 0) {
@@ -2044,306 +2094,251 @@ fun ReaderScreen(
                 if (mushafMode) 0.dp else ScrollGrid.MARGIN - ScrollGrid.TOP_BAR_START_INK
             val topBarEndShift =
                 if (mushafMode) 0.dp else ScrollGrid.MARGIN - ScrollGrid.TOP_BAR_END_INK
+            Box(Modifier.graphicsLayer { alpha = topBarAlpha.value }) {
             CenterAlignedTopAppBar(
-                modifier = Modifier.graphicsLayer {
-                    alpha = topBarAlpha.value
-                },
                 title = {
-                    if (search.active) {
-                        BasicTextField(
-                            state = search.queryField,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            onKeyboardAction = { keyboard?.hide() },
-                            decorator = { inner ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (search.queryField.text.isEmpty()) {
-                                        Text(
-                                            text = "Find a word…",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                .copy(alpha = 0.5f),
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    inner()
+                    // 0 → 1 as the header's medallion and name scroll under
+                    // the bar, so the bar's own copy arrives in step with
+                    // the one leaving instead of switching on at a threshold.
+                    val headerExit = remember(density) {
+                        derivedStateOf {
+                            if (listState.firstVisibleItemIndex > 0) {
+                                1f
+                            } else {
+                                val start = with(density) { ScrollGrid.OPENING_HEAD.toPx() }
+                                val span = with(density) {
+                                    (ScrollGrid.ROSETTE + ScrollGrid.ROSETTE_TO_TITLE + 40.dp)
+                                        .toPx()
                                 }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // The close mark is nudged onto the text rule
-                                // without moving its slot, so the query takes
-                                // its own air instead of starting under the
-                                // mark's trailing edge.
-                                .padding(start = 12.dp)
-                                .focusRequester(searchFocus),
-                        )
-                    } else {
-                        // 0 → 1 as the header's medallion and name scroll under
-                        // the bar, so the bar's own copy arrives in step with
-                        // the one leaving instead of switching on at a threshold.
-                        val headerExit = remember(density) {
-                            derivedStateOf {
-                                if (listState.firstVisibleItemIndex > 0) {
-                                    1f
-                                } else {
-                                    val start = with(density) { ScrollGrid.OPENING_HEAD.toPx() }
-                                    val span = with(density) {
-                                        (ScrollGrid.ROSETTE + ScrollGrid.ROSETTE_TO_TITLE + 40.dp)
-                                            .toPx()
-                                    }
-                                    ((listState.firstVisibleItemScrollOffset - start) / span)
-                                        .coerceIn(0f, 1f)
-                                }
+                                ((listState.firstVisibleItemScrollOffset - start) / span)
+                                    .coerceIn(0f, 1f)
                             }
                         }
-                        val scrolledPastHeader by remember {
-                            derivedStateOf { headerExit.value > 0f }
-                        }
-                        val live = uiState.content?.surah
-                        val pinned = pinnedTopNavTitle
-                        val mushafSurah = if (mushafMode) {
-                            mushafLeafSurahId.value?.let { mushafUi?.surahsById?.get(it) } ?: live
-                        } else {
-                            null
-                        }
-                        // While advancing, keep painting the pinned previous
-                        // chapter so its fade-out has something to fade.
-                        val shown = pinned
-                            ?: mushafSurah
-                            ?: live?.takeIf { scrolledPastHeader && !chapterAdvancing }
-                        val topTitleAlpha by animateFloatAsState(
-                            targetValue = when {
-                                // Next-chapter advance: always fade the top name away.
-                                chapterAdvancing -> 0f
-                                mushafMode && (mushafSurah != null || live != null) -> 1f
-                                live != null -> 1f
-                                else -> 0f
-                            },
-                            animationSpec = tween(
-                                durationMillis = if (chapterAdvancing) 300 else 350,
-                                easing = FastOutSlowInEasing,
-                            ),
-                            label = "topNavTitleAlpha",
-                        )
-                        if (shown != null) {
-                            // Pinned and mushaf titles are already in place; only
-                            // the scrolling chapter's follows the header.
-                            val followsHeader = pinned == null && !mushafMode
-                            val arrivalLift = with(density) { 6.dp.toPx() }
-                            OrnateSurahTitle(
-                                chapterNumber = shown.id,
-                                nameArabic = shown.nameArabic,
-                                nameTransliteration = shown.nameTransliteration,
-                                ayahCount = shown.ayahCount,
-                                sheen = sheen,
-                                modifier = Modifier
-                                    // The bar's name is a way back to the top of the chapter.
-                                    .quietClickable(
-                                        enabled = !mushafMode && topTitleAlpha > 0.5f && scrolledPastHeader,
-                                        role = Role.Button,
-                                        onClick = {
-                                            backToStartSurah = null
-                                            // A second tap mid-glide keeps the place
-                                            // the first one left, not a point on the way.
-                                            scrollBack = scrollBack ?: ChapterPlace.scrollBackPlace(
-                                                surahId = renderedSurahId,
-                                                index = listState.firstVisibleItemIndex,
-                                                offset = listState.firstVisibleItemScrollOffset,
-                                            )
-                                            glideList(0)
-                                        },
-                                    )
-                                    .graphicsLayer {
-                                        val t = if (followsHeader) {
-                                            FastOutSlowInEasing.transform(headerExit.value)
-                                        } else {
-                                            1f
-                                        }
-                                        alpha = topTitleAlpha * t
-                                        translationY = (1f - t) * arrivalLift
-                                        val scale = 0.9f + 0.1f * t
-                                        scaleX = scale
-                                        scaleY = scale
+                    }
+                    val scrolledPastHeader by remember {
+                        derivedStateOf { headerExit.value > 0f }
+                    }
+                    val live = uiState.content?.surah
+                    val pinned = pinnedTopNavTitle
+                    val mushafSurah = if (mushafMode) {
+                        mushafLeafSurahId.value?.let { mushafUi?.surahsById?.get(it) } ?: live
+                    } else {
+                        null
+                    }
+                    // While advancing, keep painting the pinned previous
+                    // chapter so its fade-out has something to fade.
+                    val shown = pinned
+                        ?: mushafSurah
+                        ?: live?.takeIf { scrolledPastHeader && !chapterAdvancing }
+                    val topTitleAlpha by animateFloatAsState(
+                        targetValue = when {
+                            // Next-chapter advance: always fade the top name away.
+                            chapterAdvancing -> 0f
+                            mushafMode && (mushafSurah != null || live != null) -> 1f
+                            live != null -> 1f
+                            else -> 0f
+                        },
+                        animationSpec = tween(
+                            durationMillis = if (chapterAdvancing) 300 else 350,
+                            easing = FastOutSlowInEasing,
+                        ),
+                        label = "topNavTitleAlpha",
+                    )
+                    // Clear of the field before it slides across.
+                    val outOfSearch by animateFloatAsState(
+                        targetValue = if (search.active) 0f else 1f,
+                        animationSpec = if (search.active) PaperPhysics.inkOut() else PaperPhysics.ink(),
+                        label = "topNavTitleOutOfSearch",
+                    )
+                    if (shown != null) {
+                        // Pinned and mushaf titles are already in place; only
+                        // the scrolling chapter's follows the header.
+                        val followsHeader = pinned == null && !mushafMode
+                        val arrivalLift = with(density) { 6.dp.toPx() }
+                        OrnateSurahTitle(
+                            chapterNumber = shown.id,
+                            nameArabic = shown.nameArabic,
+                            nameTransliteration = shown.nameTransliteration,
+                            ayahCount = shown.ayahCount,
+                            sheen = sheen,
+                            modifier = Modifier
+                                // The bar's name is a way back to the top of the chapter.
+                                .quietClickable(
+                                    enabled = !mushafMode && !search.active && topTitleAlpha > 0.5f &&
+                                        scrolledPastHeader,
+                                    role = Role.Button,
+                                    onClick = {
+                                        backToStartSurah = null
+                                        // A second tap mid-glide keeps the place
+                                        // the first one left, not a point on the way.
+                                        scrollBack = scrollBack ?: ChapterPlace.scrollBackPlace(
+                                            surahId = renderedSurahId,
+                                            index = listState.firstVisibleItemIndex,
+                                            offset = listState.firstVisibleItemScrollOffset,
+                                        )
+                                        glideList(0)
                                     },
-                            )
-                        }
+                                )
+                                .graphicsLayer {
+                                    val t = if (followsHeader) {
+                                        FastOutSlowInEasing.transform(headerExit.value)
+                                    } else {
+                                        1f
+                                    }
+                                    alpha = topTitleAlpha * outOfSearch * t
+                                    translationY = (1f - t) * arrivalLift
+                                    val scale = 0.9f + 0.1f * t
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                        )
                     }
                 },
                 navigationIcon = {
                     // The arrow rides this sheet through a turn; only recitation
                     // and search change its ink or action.
-                    Row {
-                        if (search.active || mushafMode) {
-                            QuietButton(
-                                onClick = { if (search.active) search.close() else onBack() },
-                                enabled = search.active || !recitingActive,
-                                modifier = Modifier.offset(x = topBarStartShift),
-                            ) {
-                                Icon(
-                                    imageVector = if (search.active) {
-                                        Icons.Rounded.Close
-                                    } else {
-                                        Icons.AutoMirrored.Rounded.MenuBook
-                                    },
-                                    contentDescription = if (search.active) {
-                                        "Close search"
-                                    } else {
-                                        "Chapters"
-                                    },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.55f),
-                                    // Centred on the query's cap height, not its
-                                    // line box: the descender pulls the box's
-                                    // middle ~2 dp below the line the eye reads.
-                                    modifier = if (search.active) {
-                                        Modifier.offset(y = (-2).dp)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                            }
-                        } else {
-                            QuietButton(
-                                onClick = onBack,
-                                enabled = !recitingActive,
-                                // Ink on the left text rule. Offset, not padding:
-                                // the title slot stays on the centre line.
-                                modifier = Modifier.offset(x = topBarStartShift),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.55f),
-                                )
-                            }
-                        }
-                        // Match the two trailing buttons so Material's title
-                        // slot stays on the physical centre line at narrow widths.
-                        if (!search.active) Spacer(Modifier.width(48.dp))
+                    val cross = markProgress(search.active)
+                    QuietButton(
+                        onClick = { if (search.active) search.close() else onBack() },
+                        enabled = search.active || !recitingActive,
+                        // Ink on the left text rule. Offset, not padding: the
+                        // title slot stays on the centre line.
+                        modifier = Modifier
+                            .offset(x = topBarStartShift)
+                            .semantics {
+                                contentDescription = if (search.active) "Close search" else "Back"
+                            },
+                    ) {
+                        BackCloseGlyph(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            cross = { cross.value },
+                        )
                     }
                 },
                 actions = {
-                    if (search.active) {
-                        // The match group ends on the text rule, like the
-                        // settings mark, and reserves the count's slot so the
-                        // field's measure never jumps when the tally changes.
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(end = topBarEndShift),
-                        ) {
-                            Text(
-                                text = if (searchMatches.isEmpty()) {
-                                    if (activeQuery == null) "" else "0/0"
-                                } else {
-                                    "${currentMatch + 1}/${searchMatches.size}"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = QuranTheme.ink.muted,
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                modifier = Modifier.widthIn(min = 40.dp),
-                            )
-                            QuietButton(
-                                onClick = {
-                                    if (searchMatches.isNotEmpty()) {
-                                        keyboard?.hide()
-                                        search.index =
-                                            (currentMatch - 1 + searchMatches.size) % searchMatches.size
-                                    }
-                                },
-                                enabled = searchMatches.isNotEmpty(),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowUp,
-                                    contentDescription = "Previous match",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            QuietButton(
-                                onClick = {
-                                    if (searchMatches.isNotEmpty()) {
-                                        keyboard?.hide()
-                                        search.index = (currentMatch + 1) % searchMatches.size
-                                    }
-                                },
-                                enabled = searchMatches.isNotEmpty(),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "Next match",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    } else {
-                        if (!mushafMode) {
-                            QuietButton(
-                                onClick = { search.active = true },
-                                enabled = !recitingActive,
-                                modifier = Modifier.offset(x = -topBarEndShift),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = "Search in surah",
-                                    tint = QuranTheme.ink.quiet,
-                                    modifier = Modifier
-                                        .offset(x = 4.dp)
-                                        .size(26.dp),
-                                )
-                            }
-                        } else {
-                            Spacer(Modifier.width(48.dp))
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                // Ink on the right text rule, with search.
-                                .offset(x = -topBarEndShift)
-                                .size(48.dp)
-                                .quietClickable(
-                                    enabled = !recitingActive,
-                                    role = Role.Button,
-                                    onClick = onOpenSettings,
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Settings",
-                                tint = QuranTheme.ink.quiet,
-                                modifier = Modifier
-                                    .offset(x = (-4).dp)
-                                    .size(26.dp),
-                            )
-                        }
+                    fun step(by: Int) {
+                        if (searchMatches.isEmpty()) return
+                        keyboard?.hide()
+                        search.index = (currentMatch + by).mod(searchMatches.size)
                     }
+                    ReaderHeaderButtons(
+                        state = header,
+                        enabled = !recitingActive,
+                        offersMore = !gathering,
+                        arrows = SearchArrows(
+                            enabled = searchMatches.isNotEmpty(),
+                            onPrevious = { step(-1) },
+                            onNext = { step(1) },
+                        ).takeIf { search.active },
+                        onSearch = {
+                            header.close()
+                            search.open()
+                        },
+                        // Ink on the right text rule.
+                        modifier = Modifier.offset(x = -topBarEndShift),
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
+            // Beside the title, not in its slot: the slot is centred on the
+            // screen, and the two could not cross there without a jump.
+            AnimatedVisibility(
+                visible = search.active,
+                enter = fadeIn(PaperPhysics.ink()),
+                exit = fadeOut(PaperPhysics.inkOut()),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    // Between the cross and the arrows, with the query's own air.
+                    .padding(start = 70.dp, end = 96.dp + topBarEndShift),
+            ) {
+                // The last count, like the last query, fades with the field.
+                var tally by remember { mutableStateOf("") }
+                if (search.active) {
+                    tally = when {
+                        searchMatches.isNotEmpty() -> "${currentMatch + 1}/${searchMatches.size}"
+                        activeQuery != null -> "0/0"
+                        else -> ""
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.height(TopAppBarDefaults.TopAppBarExpandedHeight),
+                ) {
+                    BasicTextField(
+                        state = search.queryField,
+                        // While it leaves, the last query fades with it.
+                        enabled = search.active,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        onKeyboardAction = { keyboard?.hide() },
+                        decorator = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (search.queryField.text.isEmpty()) {
+                                    Text(
+                                        text = "Find a word…",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            .copy(alpha = 0.5f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            // Only the query travels; the tally fades where it
+                            // stands, clear of the arrows.
+                            .animateEnterExit(
+                                enter = slideInHorizontally(PaperPhysics.sheet()) { it / 4 },
+                                exit = slideOutHorizontally(PaperPhysics.sheet()) { it / 4 },
+                            )
+                            // The marks are centred on the query's cap height,
+                            // not its line box: the descender pulls the box's
+                            // middle ~2 dp below the line the eye reads.
+                            .offset(y = 2.dp)
+                            .focusRequester(searchFocus),
+                    )
+                    Text(
+                        text = tally,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = QuranTheme.ink.muted,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        // Its slot is kept, so the field never jumps as it changes.
+                        modifier = Modifier.widthIn(min = 40.dp),
+                    )
+                }
+            }
+            }
         }
     val readerBottomBar: @Composable () -> Unit = bottomBar@{
             if (mushafMode) return@bottomBar
-            Column {
+            // Gather empties the selection as it closes; the bar slides away
+            // still showing what it held.
+            val shownShareCount = remember { intArrayOf(0) }
+            if (gathering) shownShareCount[0] = shareCount
+            val gatherBar = remember { MutableTransitionState(gathering) }
+            gatherBar.targetState = gathering
+            val gatherBarOnPage = gatherBar.currentState || gatherBar.targetState
+            val reportGatherBar by rememberUpdatedState(onGatherBarChange)
+            DisposableEffect(gatherBarOnPage) {
+                reportGatherBar(gatherBarOnPage)
+                onDispose { reportGatherBar(false) }
+            }
+            Box(contentAlignment = Alignment.BottomCenter) {
                 // Errors take the reciter name's place in the bar (see
                 // ReciterNameButton), so they never add a row above it.
                 // Return-to-ayah / Back-to float above the bar (see content).
                 if (gathering) {
-                    ShareRibbon(
-                        count = shareCount,
-                        preparingText = preparingShareText,
-                        preparingImage = preparingShareImage,
-                        error = shareError,
-                        onCancel = onShareCancel,
-                        onShareText = onShareText,
-                        onShareImage = onShareImage,
-                    )
+                    // Play leaves at once; the gather bar rises into its place.
                 } else if (playbackPinned) {
                     // The bar is hosted beside the paper stack. Its
                     // measured body includes the return pill, so the last
@@ -2388,19 +2383,50 @@ fun ReaderScreen(
                         },
                     )
                 }
+                // Last, so it leaves over the returning player.
+                AnimatedVisibility(
+                    visibleState = gatherBar,
+                    enter = slideInVertically(
+                        PaperPhysics.sheet(IntOffset.VisibilityThreshold),
+                    ) { it },
+                    exit = slideOutVertically(
+                        PaperPhysics.mark(IntOffset.VisibilityThreshold),
+                    ) { it },
+                ) {
+                    ShareRibbon(
+                        count = shownShareCount[0],
+                        preparingText = preparingShareText,
+                        preparingImage = preparingShareImage,
+                        error = shareError,
+                        onCancel = onShareCancel,
+                        onShareText = onShareText,
+                        onShareImage = onShareImage,
+                    )
+                }
             }
         }
     ProvideHighlightTimeline(viewModel.highlightSyncState) {
     Box(Modifier.fillMaxSize()) {
     if (!mushafMode) InkFrameRateVote(high = settings.highFrameRateInk || !settings.developerModeEnabled)
+    val panelFromNow by rememberUpdatedState(panelFrom)
     Scaffold(
+        modifier = Modifier.foldOnOutsideTouch(
+            key = header,
+            onRootTop = { header.rootTopInWindow = it },
+            isOutside = { y ->
+                header.isOutside(header.rootTopInWindow + y, panelFromNow)
+            },
+            fold = header::close,
+        ),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            AyahWheelDismissHost(
-                expanded = ayahSelectorExpanded,
-                onDismiss = { ayahSelectorDismissRequests += 1 },
-                content = readerTopBar,
-            )
+            Box(Modifier.onSizeChanged { header.barHeightPx = it.height }) {
+                AyahWheelDismissHost(
+                    expanded = ayahSelectorExpanded,
+                    onDismiss = { ayahSelectorDismissRequests += 1 },
+                    content = readerTopBar,
+                )
+            }
         },
         bottomBar = {
             // The Mushaf sets its own transport on the paper, so this slot
@@ -2788,10 +2814,7 @@ fun ReaderScreen(
                 val anim = Animatable(from)
                 anim.animateTo(
                     targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                    animationSpec = PaperPhysics.sheetFraction,
                 ) {
                     if (isNext) nextChapterPull = value else previousChapterPull = value
                 }
@@ -3148,6 +3171,8 @@ fun ReaderScreen(
                         enabled = !contextualGuideOpen,
                         onOpenChapters = onBack,
                         onOpenSettings = onOpenSettings,
+                        morePanel = header,
+                        morePanelContent = readerPanels,
                         reciterPicker = playbackHost?.reciterPicker,
                         reciterPicks = playbackHost?.reciterPicks,
                         onSelectReciter = { playbackHost?.onSelectReciter?.invoke(it) },
@@ -3161,7 +3186,9 @@ fun ReaderScreen(
                         // carries still resumes, so pause and play in place
                         // stay a pair.
                         onPlayPause = {
-                            if (playerState.isPlaying) {
+                            // The button's own test: another chapter's
+                            // sound leaves it showing Play.
+                            if (isThisSurahPlaying && playerState.offersPause) {
                                 viewModel.player.togglePlayPause()
                             } else {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -3791,29 +3818,23 @@ fun ReaderScreen(
                                 bookmarkInteractive = !recitingActive &&
                                     !gathering &&
                                     editingAnnotationAyah == 0,
-                                // Gather mode owns the outer margin (ordinals)
-                                // and verse taps; hide the ribbon while gathering.
-                                onToggleBookmark = if (gathering) {
-                                    null
-                                } else {
-                                    bookmarkToggle@{
-                                        if (bookmarkLessonTarget) return@bookmarkToggle true
-                                        val result = viewModel.toggleBookmark(ayah.number)
-                                        if (result.showNoteTip) {
-                                            if (ayahRailTipOpen) {
-                                                viewModel.dismissAyahRailTip()
-                                                ayahRailTipOpen = false
-                                            }
-                                            bookmarkNoteTipRibbonCenterY = Float.NaN
-                                            bookmarkNoteTipSurah = ayah.surahId
-                                            bookmarkNoteTipAyah = ayah.number
-                                            scope.launch {
-                                                focusController.focus(ayah.number, animate = true)
-                                                bookmarkNoteTipOpen = true
-                                            }
+                                onToggleBookmark = bookmarkToggle@{
+                                    if (bookmarkLessonTarget) return@bookmarkToggle true
+                                    val result = viewModel.toggleBookmark(ayah.number)
+                                    if (result.showNoteTip) {
+                                        if (ayahRailTipOpen) {
+                                            viewModel.dismissAyahRailTip()
+                                            ayahRailTipOpen = false
                                         }
-                                        result.bookmarked
+                                        bookmarkNoteTipRibbonCenterY = Float.NaN
+                                        bookmarkNoteTipSurah = ayah.surahId
+                                        bookmarkNoteTipAyah = ayah.number
+                                        scope.launch {
+                                            focusController.focus(ayah.number, animate = true)
+                                            bookmarkNoteTipOpen = true
+                                        }
                                     }
+                                    result.bookmarked
                                 },
                                 onBookmarkRibbonPositioned = if (
                                     bookmarkNoteTipSurah == ayah.surahId &&
@@ -3902,8 +3923,7 @@ fun ReaderScreen(
                                 // saved ribbons, so unmarking hides (but does not
                                 // delete) the stored writing.
                                 annotationText = when {
-                                    gathering || !bookmarked ||
-                                        !settings.annotationsEnabled -> null
+                                    !bookmarked || !settings.annotationsEnabled -> null
                                     editingAnnotationAyah == ayah.number -> editingAnnotationText
                                     else -> annotationsForSurah.value[ayah.number]
                                 },
@@ -4090,6 +4110,7 @@ fun ReaderScreen(
                     sajdaAyahs = railSajdaAyahs,
                     chromeAlpha = { topBarAlpha.value },
                     interactive = !recitingActive,
+                    collapsedHitWidth = if (gathering) AyahRailGatherHitWidth else 44.dp,
                     onJumpToAyah = { ayah ->
                         backToStartSurah = null
                         scrollBack = null
@@ -4223,12 +4244,18 @@ fun ReaderScreen(
                 .zIndex(1.7f),
         )
 
+        if (!mushafMode) {
+            HeaderPanelSlot(header, playbackBarBodyHeight, Modifier.zIndex(1.75f)) { room ->
+                readerPanels(room, Modifier)
+            }
+        }
+
         // The repeat question is an ink bleed on this sheet, not a dialog: the
         // shared InkRevealOverlay soaks the reader paper from the player bar's
         // repeat control, exactly as the Root Word Viewer opens. It must live
         // inside this Box so the bleed has the sheet to spread across.
         val repeatContent = uiState.content
-        val repeatOverlayColors = contrastingOverlayColorScheme(settings.themeMode)
+        val repeatOverlayColors = contrastingOverlayColorScheme(LocalThemeMode.current)
         // Read outside the `let`, and into locals.
         //
         // These four were unboxed inside the lambda, and in a debug build that
@@ -4259,7 +4286,7 @@ fun ReaderScreen(
             // has to swap the ink ladder and accents too.
             CompositionLocalProvider(
                 LocalQuranAccents provides contrastingOverlayAccents(),
-                LocalQuranInk provides contrastingOverlayInk(settings.themeMode),
+                LocalQuranInk provides contrastingOverlayInk(LocalThemeMode.current),
             ) {
     MaterialTheme(
                     colorScheme = repeatOverlayColors,
@@ -4323,9 +4350,15 @@ private class SurahSearchState(
     val activeQuery: String?
         get() = query.trim().takeIf { active && it.length >= 2 }
 
+    fun open() {
+        queryField.clearText()
+        index = 0
+        active = true
+    }
+
+    /** The query stays in the field while that fades; [open] clears it. */
     fun close() {
         active = false
-        queryField.clearText()
         index = 0
     }
 }

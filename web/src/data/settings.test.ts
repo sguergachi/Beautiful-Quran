@@ -3,7 +3,7 @@ import {
   applyReadingMode,
   readingAppearanceKey,
   customizeSummary,
-  showsPreviewWordGloss,
+  showsWordTiles,
   showsWordGlossChrome,
   wordSearchSources,
 } from './customizePolicy'
@@ -142,8 +142,9 @@ describe('customize reading settings', () => {
   it('offers word gloss only on bilingual scroll', () => {
     expect(showsWordGlossChrome('arabic_english')).toBe(true)
     expect(showsWordGlossChrome('arabic_only')).toBe(false)
-    expect(showsPreviewWordGloss('arabic_english', true)).toBe(true)
-    expect(showsPreviewWordGloss('arabic_english', false)).toBe(false)
+    expect(showsWordTiles('arabic_english', true)).toBe(true)
+    expect(showsWordTiles('arabic_english', false)).toBe(false)
+    expect(showsWordTiles('arabic_only', true)).toBe(false)
   })
 
   it('searches only the selected reader text', () => {

@@ -1,0 +1,145 @@
+/* —— The bar's reciter name while it raises the picker —— */
+.player-bar .reciter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  --swap: 340ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reciter-labels {
+  display: inline-grid;
+  min-width: 0;
+  clip-path: inset(0);
+  transition: clip-path var(--swap);
+}
+.reciter-labels > span {
+  grid-area: 1 / 1;
+  justify-self: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 240ms ease;
+}
+.reciter-close,
+.reciter-toggle[aria-expanded='true'] .reciter-label {
+  opacity: 0;
+}
+.reciter-toggle[aria-expanded='true'] .reciter-close {
+  opacity: 1;
+}
+.reciter-toggle[aria-expanded='true'] .reciter-labels {
+  clip-path: inset(0 var(--tuck, 0px));
+}
+/* The disclosure chevron points up, toward the panel, then back down. */
+.player-bar .reciter-toggle::after {
+  transform: rotate(-90deg);
+  transition: transform var(--swap);
+}
+.player-bar .reciter-toggle[aria-expanded='true']::after {
+  transform: translateX(calc(-1 * var(--tuck, 0px))) rotate(90deg);
+}
+
+/* —— The panel —— */
+.player-bar {
+  /* From the bar's top edge to the ink the panel retracts behind. */
+  --bar-lip: 1.1rem;
+}
+/* Behind the transport: over the dial and the leaf's foot. */
+.player-bar[data-mushaf-leaf] {
+  --bar-lip: calc(0.35rem + 31px);
+}
+.app-shell[data-spread='true'][data-leaves='true'] .player-bar {
+  --bar-lip: 0.4rem;
+}
+/* The window the panel rises through: it ends where the bar's body begins,
+   and with the bar it takes at most half the screen. */
+.reciter-rise {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: calc(100% - var(--bar-lip));
+  display: flex;
+  flex-direction: column;
+  max-height: max(120px, calc(50dvh - 100% + var(--bar-lip)));
+  overflow: clip;
+  pointer-events: none;
+}
+/* Solid paper that slides and never fades; only its top edge dissolves. */
+.reciter-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding-top: 24px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 24px);
+  pointer-events: auto;
+  visibility: hidden;
+  transform: translateY(100%);
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 280ms;
+}
+.reciter-panel[data-open] {
+  visibility: visible;
+  transform: translateY(var(--pull, 0px));
+  transition: transform 340ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reciter-panel[data-open][data-pulled='held'] {
+  transition: none;
+}
+/* A pull let go early springs back with a small overshoot, over more paper. */
+.reciter-panel[data-open][data-pulled='released'] {
+  transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.reciter-panel::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 -32px;
+  background: var(--paper);
+}
+.reciter-panel-title {
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+  padding: 0 28px 2px;
+  font-family: var(--font-body);
+  font-size: calc(12px * 1.15);
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-feature-settings: 'kern' 1, 'c2sc' 1, 'onum' 1, 'ss09' 1;
+  color: var(--ink-rung-secondary);
+}
+/* Rows dissolve into the paper as they scroll out: a fade, never a shadow. */
+.reciter-panel-list {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  min-height: 0;
+  padding: 10px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+/* A link, not another voice: it starts in the names' column. */
+.reciter-panel-all {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0 12px calc(1.4375rem + 16px);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-rung-muted);
+}
+.reciter-panel-all svg {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reciter-labels,
+  .reciter-labels > span,
+  .player-bar .reciter-toggle::after,
+  .reciter-panel,
+  .reciter-panel[data-open],
+  .reciter-panel[data-open][data-pulled='released'] {
+    transition: none;
+  }
+}

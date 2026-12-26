@@ -8,21 +8,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.beautifulquran.ui.settings.SectionLabel
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,19 +27,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -68,11 +55,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -82,8 +67,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.Job
 import androidx.compose.ui.text.font.FontWeight
@@ -97,15 +80,16 @@ import kotlinx.coroutines.launch
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.settings.ReciterChoiceRow
+import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.ShowAllRecitersLink
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.DisclosureChevron
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.typeScale
-import com.beautifulquran.ui.theme.verticalFadingEdges
 
 /** Gap before the disclosure chevron, matched by [ReciterNameButton]'s centering offset. */
 private val ReciterChevronGap = 2.dp
@@ -293,50 +277,39 @@ fun PlayerBar(
                             .size(48.dp)
                             .graphicsLayer { cachedAlpha(if (repeatActive) 1f else chromeAlpha()) },
                     ) {
-                        Icon(
-                            imageVector = state.repeatIcon,
-                            contentDescription = "Repeat",
-                            tint = if (repeatActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                QuranTheme.ink.furniture
-                            },
-                            modifier = Modifier.size(22.dp),
+                        RepeatGlyph(
+                            shown = state.repeatShown,
+                            rest = QuranTheme.ink.furniture,
+                            lit = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    QuietButton(
+                    SkipButton(
+                        forward = false,
+                        label = "Fast backward",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastBackward,
                         enabled = enabled && isThisSurahLoaded,
                         modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.FastRewind,
-                            contentDescription = "Fast backward",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    )
                     QuietButton(
                         onClick = onPlayPause,
                         enabled = enabled,
                         modifier = Modifier.size(56.dp),
                     ) {
                         PlayPauseGlyph(
-                            playing = state.isPlaying && isThisSurahLoaded,
-                            buffering = state.isBuffering && isThisSurahLoaded,
+                            playing = state.offersPause && isThisSurahLoaded,
+                            buffering = state.awaitingSound && isThisSurahLoaded,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    QuietButton(
+                    SkipButton(
+                        forward = true,
+                        label = "Fast forward",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastForward,
                         enabled = enabled && isThisSurahLoaded,
                         modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.FastForward,
-                            contentDescription = "Fast forward",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    )
                     QuietButton(
                         onClick = onSpeed,
                         enabled = enabled,
@@ -344,17 +317,16 @@ fun PlayerBar(
                             .size(48.dp)
                             .graphicsLayer { cachedAlpha(if (speedActive) 1f else chromeAlpha()) },
                     ) {
-                        Text(
-                            text = state.speedLabel,
+                        SpeedGlyph(
+                            speed = state.speed,
+                            label = state.speedLabel,
+                            active = speedActive,
+                            rest = QuranTheme.ink.furniture,
+                            lit = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = typeScale(15.sp),
                             ),
-                            color = if (speedActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                QuranTheme.ink.furniture
-                            },
                         )
                     }
                 }
@@ -549,24 +521,6 @@ internal fun PlaybackErrorNotice(
     }
 }
 
-/** Fade from the page into the picker's paper: the bar rises, it does not cut. */
-private val ReciterPickerDissolve = 24.dp
-
-/** The furthest the panel can be pulled down; the band stiffens toward it. */
-private val ReciterPickerMaxPull = 220.dp
-
-/** Released past this, a pull closes the picker. */
-private val ReciterPickerCloseAt = 72.dp
-
-/** Downward flick speed (per second) that closes from any pull. */
-private val ReciterPickerCloseFling = 1100.dp
-
-/** Paper drawn under the panel's foot, behind the bar, to cover spring overshoot. */
-private val ReciterPickerUnderlap = 32.dp
-
-/** Paper-coloured fade at the list's top and bottom edges. */
-private val ReciterPickerEdgeFade = 18.dp
-
 /**
  * Favourite voices raised above the player bar, on the bar's own paper: the
  * same nuqta rows as main Settings, then the link to the whole catalog.
@@ -576,118 +530,35 @@ private val ReciterPickerEdgeFade = 18.dp
 private fun ReciterQuickPicker(
     picks: ReciterQuickPicks,
     shown: Boolean,
+    fold: PaperPanelFold,
     maxHeight: Dp,
     onSelect: (Reciter) -> Unit,
     onViewAll: () -> Unit,
     onPulledClosed: () -> Unit,
 ) {
-    val paper = MaterialTheme.colorScheme.background
-    val density = LocalDensity.current
-    val view = LocalView.current
-    val pull = remember(density, view) {
-        with(density) {
-            ReciterPickerPull(
-                maxPullPx = ReciterPickerMaxPull.toPx(),
-                closeAtPx = ReciterPickerCloseAt.toPx(),
-                flingPx = ReciterPickerCloseFling.toPx(),
-                view = view,
-                onClose = onPulledClosed,
-            )
-        }
-    }
     // The rows as the picker opened. Choosing a voice that drops the playing,
     // non-favourite one from the picks must not pull its row out from under
     // the finger while the nuqta settles and the panel folds.
     var opened by remember { mutableStateOf(picks.favorites) }
-    LaunchedEffect(shown) {
-        if (shown) {
-            // Raised again (perhaps mid-fold after a pull): fresh rows, panel back at rest.
-            opened = picks.favorites
-            pull.settle()
-        }
-    }
+    LaunchedEffect(shown) { if (shown) opened = picks.favorites }
     val rows = reciterPickerRows(opened = opened, current = picks.favorites)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            // Capped as a whole: dissolve, heading and list together.
-            .heightIn(max = maxHeight)
-            // Solid paper to the touch as well as the eye: a tap on the
-            // heading, the dissolve or the margins never reaches the page below.
-            .pointerInput(Unit) {}
-            // The whole panel rides the pull and slides behind the bar's body,
-            // fully opaque: it moves, it never fades. Drawn translated only,
-            // so the list keeps measuring the finger in still coordinates.
-            .drawWithContent {
-                translate(top = pull.offset) {
-                    // Paper continues below the panel, hidden behind the bar's body,
-                    // so the spring-back's small overshoot never opens a gap above the bar.
-                    drawRect(
-                        color = paper,
-                        topLeft = Offset(0f, size.height),
-                        size = Size(size.width, ReciterPickerUnderlap.toPx()),
-                    )
-                    this@drawWithContent.drawContent()
-                }
-            },
+    PaperPanel(
+        page = Unit,
+        heading = { SectionLabel("Reciter") },
+        shown = shown,
+        from = PaperPanelFrom.PLAYER_BAR,
+        fold = fold,
+        height = { 0.dp..maxHeight },
+        onPulledClosed = onPulledClosed,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(ReciterPickerDissolve)
-                .background(Brush.verticalGradient(oneSpace(listOf(paper.copy(alpha = 0f), paper)))),
-        )
-        // A small heading marks where the panel begins: the same section
-        // label main Settings sets over its favourites.
-        Box(
-            contentAlignment = Alignment.CenterStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(paper),
-        ) {
-            Box(
-                Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .align(Alignment.Center)
-                    .padding(start = 28.dp, end = 28.dp, bottom = 2.dp),
-            ) {
-                SectionLabel("Reciter")
-            }
+        rows.forEach { reciter ->
+            ReciterChoiceRow(
+                reciter = reciter,
+                selected = reciter.id == picks.selectedId,
+                onSelect = { onSelect(reciter) },
+            )
         }
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth()
-                .background(paper)
-                // Rows dissolve into the paper at both edges as they scroll.
-                .verticalFadingEdges(
-                    color = paper,
-                    top = ReciterPickerEdgeFade,
-                    bottom = ReciterPickerEdgeFade,
-                )
-                .nestedScroll(pull),
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    // At rest the first and last rows' ink sits clear of the
-                    // edge fades; only rows scrolling past them dissolve.
-                    .padding(horizontal = 28.dp, vertical = ReciterPickerEdgeFade - 8.dp),
-            ) {
-                rows.forEach { reciter ->
-                    ReciterChoiceRow(
-                        reciter = reciter,
-                        selected = reciter.id == picks.selectedId,
-                        onSelect = { onSelect(reciter) },
-                    )
-                }
-                ShowAllRecitersLink(total = picks.total, onClick = onViewAll)
-            }
-        }
+        ShowAllRecitersLink(total = picks.total, onClick = onViewAll)
     }
 }
 
@@ -726,7 +597,7 @@ private fun ReciterToggleRow(
     // Read only inside draw/layer lambdas: a swap never recomposes.
     val swap = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
+        animationSpec = PaperPhysics.sheet(),
         label = "reciterToggle",
     )
     val boxWidth = remember { mutableFloatStateOf(0f) }
@@ -767,7 +638,7 @@ private fun ReciterToggleRow(
                     val win = window()
                     val left = ((w - win) / 2f).coerceAtLeast(0f)
                     val right = w - left
-                    val f = (LabelFeather.toPx() * sin(PI.toFloat() * swap.value))
+                    val f = (LabelFeather.toPx() * sin(PI.toFloat() * swap.value.coerceIn(0f, 1f)))
                         .coerceAtMost(win / 2f)
                     if (left < 0.5f && f < 0.5f) return@drawWithContent
                     drawRect(
@@ -867,26 +738,12 @@ internal fun ReciterPickerRise(
         settleJob?.cancel()
         settleJob = null
     }
-    AnimatedVisibility(
-        visible = shown,
-        modifier = modifier,
-        enter = expandVertically(
-            animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
-            expandFrom = Alignment.Bottom,
-        ) + slideInVertically(
-            animationSpec = tween(ReciterPickerOpenMs, easing = FastOutSlowInEasing),
-        ) { it },
-        exit = shrinkVertically(
-            animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
-            shrinkTowards = Alignment.Bottom,
-        ) + slideOutVertically(
-            animationSpec = tween(ReciterPickerCloseMs, easing = FastOutSlowInEasing),
-        ) { it },
-    ) {
+    PaperPanelSlide(shown = shown, from = PaperPanelFrom.PLAYER_BAR, modifier = modifier) { fold ->
         if (picks != null) {
             ReciterQuickPicker(
                 picks = picks,
                 shown = shown,
+                fold = fold,
                 maxHeight = maxHeight,
                 onSelect = { reciter ->
                     onSelectReciter(reciter)
