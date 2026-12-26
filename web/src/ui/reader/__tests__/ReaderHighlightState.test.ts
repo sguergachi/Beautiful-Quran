@@ -48,6 +48,17 @@ describe('ReaderHighlightState', () => {
     expect(readerInkAyah(state.activeWord, 1)).toBe(1)
   })
 
+  it('stays on the recited verse through a pause between verses', () => {
+    const state = readerHighlightState(
+      {
+        ayah: 1, positionMs: 1_000, durationMs: 1_000, isPlaying: true, ayahCount: 7,
+        repeatRange: null, pausesAtVerseEnd: true,
+      },
+      prepared([{ position: 1, startMs: 0, endMs: 1_000 }]),
+    )
+    expect(state.activeAyah).toBe(1)
+  })
+
   it('uses highlightPositionMs for word ink while fade lead stays on heard position', () => {
     const timings = prepared([
       { position: 1, startMs: 0, endMs: 200 },

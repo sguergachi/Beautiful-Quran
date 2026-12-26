@@ -8,6 +8,7 @@ import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.beautifulquran.data.VERSE_GAP_AUTO
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -24,6 +25,21 @@ import com.google.common.util.concurrent.ListenableFuture
  * notification and lock screen) the silence is still recitation: the player
  * reports itself playing throughout, the way a reciter's own pause is.
  */
+
+/** Unhurried silent reading, about 200 words a minute. */
+private const val AUTO_MS_PER_WORD = 300L
+/** Even a two-word verse is given a breath. */
+private const val AUTO_MIN_MS = 2_000L
+
+/**
+ * How long the silence lasts for [setting] (seconds, or [VERSE_GAP_AUTO]).
+ * Auto has no ceiling: the longest verses take the longest to read, and a
+ * skip or a tap goes on at once.
+ */
+internal fun verseGapMs(setting: Int, translationWords: Int): Long = when (setting) {
+    VERSE_GAP_AUTO -> maxOf(AUTO_MIN_MS, translationWords * AUTO_MS_PER_WORD)
+    else -> setting.coerceAtLeast(0) * 1_000L
+}
 
 /**
  * Whether a verse that has just ended is followed by the silence. Only a
@@ -59,8 +75,10 @@ internal fun heldBetweenVerses(playWhenReady: Boolean, reason: Int): Boolean =
 internal class VerseGapPlayer(
     private val exo: ExoPlayer,
     context: Context,
-    private val gapMs: () -> Long,
+    private val gapMs: (Player) -> Long,
     private val gapFollows: (Player) -> Boolean,
+    /** Where a repeat goes back to from the item that ended, or null to carry on. */
+    private val wrapFrom: (endedIndex: Int) -> Int? = { null },
 ) : ForwardingSimpleBasePlayer(exo) {
 
     private val handler = Handler(exo.applicationLooper)
@@ -70,6 +88,13 @@ internal class VerseGapPlayer(
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BeautifulQuran:verseGap")
         .apply { setReferenceCounted(false) }
     private val resume = Runnable { endGap(play = true) }
+    /**
+     * The queue's last verse has ENDED underneath, but its silence is not over:
+     * let through, the next chapter would start at once and cut it short. Holds
+     * through a pause, so pausing there stays on the verse; a play, a seek or
+     * the silence running out lets the ending show.
+     */
+    private var holdsEnd = false
     /** How the play that the gap continues began, so holding it changes nothing. */
     private var playingReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
     /** Why [exo] last changed play intent; Player does not expose it. */
@@ -82,7 +107,10 @@ internal class VerseGapPlayer(
                 when {
                     heldBetweenVerses(playWhenReady, reason) -> beginGap()
                     // Played or paused by anyone else: the gap is over.
-                    else -> cancelTimer()
+                    else -> {
+                        if (playWhenReady) holdsEnd = false
+                        cancelTimer()
+                    }
                 }
             }
 
@@ -95,7 +123,7 @@ internal class VerseGapPlayer(
     private fun inGap(): Boolean = heldBetweenVerses(exo.playWhenReady, exoReason)
 
     private fun beginGap() {
-        val ms = if (gapFollows(exo)) gapMs() else 0L
+        val ms = if (gapFollows(exo)) gapMs(exo) else 0L
         Log.d(TAG, "gap ${ms}ms after ${exo.currentMediaItem?.mediaId}")
         if (ms <= 0L) {
             // Never left paused at an item's end: carry straight on, as if
@@ -103,6 +131,7 @@ internal class VerseGapPlayer(
             handler.post(resume)
             return
         }
+        holdsEnd = true
         wakeLock.acquire(ms + WAKE_SLACK_MS)
         handler.removeCallbacks(resume)
         handler.postDelayed(resume, ms)
@@ -117,18 +146,26 @@ internal class VerseGapPlayer(
      * as an ordinary pause so the session stops reporting play. */
     private fun endGap(play: Boolean) {
         cancelTimer()
+        if (play) holdsEnd = false
         if (!inGap()) return
-        if (play) exo.play() else exo.pause()
+        if (play) {
+            wrapFrom(exo.currentMediaItemIndex)?.let(exo::seekToDefaultPosition)
+            exo.play()
+        } else {
+            exo.pause()
+        }
     }
 
     override fun getState(): State {
         val state = super.getState()
         if (state.playWhenReady) playingReason = state.playWhenReadyChangeReason
-        return if (heldBetweenVerses(state.playWhenReady, state.playWhenReadyChangeReason)) {
-            state.buildUpon().setPlayWhenReady(true, playingReason).build()
-        } else {
-            state
-        }
+        val inSilence = heldBetweenVerses(state.playWhenReady, state.playWhenReadyChangeReason)
+        val endHeld = holdsEnd && state.playbackState == Player.STATE_ENDED
+        if (!inSilence && !endHeld) return state
+        return state.buildUpon().apply {
+            if (inSilence) setPlayWhenReady(true, playingReason)
+            if (endHeld) setPlaybackState(Player.STATE_READY)
+        }.build()
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
@@ -140,7 +177,10 @@ internal class VerseGapPlayer(
     // A listener who moves while the silence holds is still listening: the
     // move plays on from where it lands.
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        endGap(play = true)
+        // Where they went is theirs: no repeat wrap on the way.
+        cancelTimer()
+        holdsEnd = false
+        if (inGap()) exo.play()
         return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
     }
 
@@ -149,11 +189,14 @@ internal class VerseGapPlayer(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<*> {
-        endGap(play = true)
+        cancelTimer()
+        holdsEnd = false
+        if (inGap()) exo.play()
         return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
     override fun handleStop(): ListenableFuture<*> {
+        holdsEnd = false
         endGap(play = false)
         return super.handleStop()
     }

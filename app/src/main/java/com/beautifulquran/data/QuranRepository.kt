@@ -349,6 +349,14 @@ class QuranRepository(
         }
     }
 
+    /** How many words each verse's translation runs to, keyed like
+     * [englishVerseProse]: what paces the automatic pause between verses. */
+    suspend fun translationWordCounts(): Map<Long, Int> = withContext(Dispatchers.IO) {
+        queryList("SELECT surah_id, ayah_number, translation_en FROM ayahs") { c ->
+            quranWordKey(c.getInt(0), c.getInt(1), 1) to wordCount(c.getString(2))
+        }.toMap()
+    }
+
     /**
      * How long every verse's translation is, keyed by [quranWordKey] at
      * position 1 — what the English book is paginated by.
@@ -948,3 +956,6 @@ class QuranRepository(
 
 /** One (form, English rendering) tally row backing a root's lemma list. */
 private data class LemmaRendering(val lemma: String, val pos: String, val vote: GlossVote)
+
+/** Words as the eye reads them: runs of text between spaces. */
+internal fun wordCount(text: String): Int = text.splitToSequence(' ', '\n').count { it.isNotBlank() }

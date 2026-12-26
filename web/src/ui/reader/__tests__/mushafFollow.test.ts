@@ -30,6 +30,13 @@ describe('mushafFollow', () => {
     expect(mushafLeadsTurn(map, 11, 604, 2, { ayah: 21, wordPosition: 1 })).toBe(false)
   })
 
+  it('keeps a verse that ends the page up through a pause, not one carried over', () => {
+    expect(mushafLeadsTurn(map, 10, 604, 2, { ayah: 20, wordPosition: 2 }, true)).toBe(true)
+    const whole: PageMap = { ...map, pageWords: (p) => (p === 20 ? [w(2, 20, 1)] : [w(2, 21, 1)]) }
+    expect(mushafLeadsTurn(whole, 20, 604, 2, { ayah: 20, wordPosition: 1 })).toBe(true)
+    expect(mushafLeadsTurn(whole, 20, 604, 2, { ayah: 20, wordPosition: 1 }, true)).toBe(false)
+  })
+
   it("starts the turn 500 ms before the word ends, at the voice's speed", () => {
     expect(mushafTurnLeadDelayMs(1200, 1)).toBe(700)
     expect(mushafTurnLeadDelayMs(1200, 2)).toBe(100)

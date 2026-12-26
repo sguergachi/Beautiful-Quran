@@ -3,6 +3,7 @@ import type { Reciter, SurahContent } from '../../data/models'
 import type { AudioPrefetcher } from '../audioPrefetch'
 import { normalizeSettings } from '../../data/settings'
 import { playbackSummary, verseGapLabel } from '../../data/playbackPolicy'
+import { VERSE_GAP_AUTO } from '../../data/settings'
 import { wantsGapless5Transport } from '../gaplessPolicy'
 import { verseGapFollows } from '../verseGap'
 import { FakeAudio } from './fakeAudio'
@@ -62,7 +63,8 @@ describe('verse gap rules', () => {
     expect(normalizeSettings().verseGapSeconds).toBe(0)
     expect(normalizeSettings({ verseGapSeconds: 3 }).verseGapSeconds).toBe(3)
     expect(normalizeSettings({ verseGapSeconds: 60 }).verseGapSeconds).toBe(5)
-    expect(normalizeSettings({ verseGapSeconds: -1 }).verseGapSeconds).toBe(0)
+    expect(normalizeSettings({ verseGapSeconds: -2 }).verseGapSeconds).toBe(0)
+    expect(normalizeSettings({ verseGapSeconds: VERSE_GAP_AUTO }).verseGapSeconds).toBe(VERSE_GAP_AUTO)
     expect(normalizeSettings({ verseGapSeconds: 'x' as unknown as number }).verseGapSeconds).toBe(0)
   })
 
@@ -148,6 +150,18 @@ describe('PlayerController pause between verses', () => {
     expect(player.getState().nowPlaying?.ayah).toBe(2)
     expect(player.getState().isPlaying).toBe(true)
     expect(audio.paused).toBe(false)
+  })
+
+  it('paces the automatic pause by the translation', async () => {
+    const content = chapter(1, 3)
+    content.ayahs[0].translation = Array(20).fill('word').join(' ')
+    const player = await playing(content, VERSE_GAP_AUTO)
+    await endClip()
+
+    await vi.advanceTimersByTimeAsync(5999)
+    expect(player.getState().nowPlaying?.ayah).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
   })
 
   it('plays straight on without a gap when none is chosen', async () => {

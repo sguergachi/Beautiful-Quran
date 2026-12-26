@@ -888,6 +888,9 @@ class ReaderViewModel(
         ayahWithLead(ayah, InkEngine.fadeLeadMs.toLong(), playback)
 
     private fun ayahWithLead(ayah: Int, leadMs: Long, playback: HighlightPlaybackSample): Int {
+        // A pause between verses holds the page on the one just recited, so
+        // its translation can be read out: nothing moves ahead of the voice.
+        if (settings.settings.value.verseGapSeconds != 0) return ayah
         val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return ayah
         // Prefer last word end so lead fires during the closing hold, not after
         // it in file-trailing silence (where activeWord is already null and the

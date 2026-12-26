@@ -1,6 +1,9 @@
 package com.beautifulquran.playback
 
 import androidx.media3.common.Player
+import com.beautifulquran.data.VERSE_GAP_AUTO
+import com.beautifulquran.data.wordCount
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +37,20 @@ class VerseGapTest {
         assertFalse(follows(listening = false))
         assertFalse(follows(mediaId = "word-audition"))
         assertFalse(follows(mediaId = null))
+    }
+
+    @Test
+    fun aFixedPauseIsItsSecondsWhateverTheVerse() {
+        assertEquals(0L, verseGapMs(0, translationWords = 40))
+        assertEquals(3_000L, verseGapMs(3, translationWords = 40))
+    }
+
+    @Test
+    fun theAutomaticPauseGrowsWithTheTranslation() {
+        assertEquals(2_000L, verseGapMs(VERSE_GAP_AUTO, translationWords = 1))
+        assertEquals(6_000L, verseGapMs(VERSE_GAP_AUTO, translationWords = 20))
+        assertEquals(60_000L, verseGapMs(VERSE_GAP_AUTO, translationWords = 200))
+        assertEquals(5, wordCount("Say, He is  God,\nOne"))
     }
 
     @Test

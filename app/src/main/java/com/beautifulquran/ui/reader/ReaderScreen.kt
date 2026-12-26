@@ -3438,6 +3438,7 @@ fun ReaderScreen(
                         englishWashClock = viewModel.englishWashClock,
                         playback = mushafPlayback,
                         playbackSpeed = playerState.speed,
+                        pausesAtVerseEnd = settings.verseGapSeconds != 0,
                         followEnabled = followPlayback,
                         loadedSurahId = mushafSurahId,
                         flashAyah = searchFlashAyah,

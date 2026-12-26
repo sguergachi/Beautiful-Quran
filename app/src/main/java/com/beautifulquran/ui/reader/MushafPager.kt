@@ -234,6 +234,8 @@ internal fun MushafPager(
      */
     playback: State<MushafPlayback>,
     playbackSpeed: Float,
+    /** A pause between verses: no leaf turns until the next verse is heard. */
+    pausesAtVerseEnd: Boolean = false,
     followEnabled: Boolean,
     loadedSurahId: Int,
     /**
@@ -308,6 +310,7 @@ internal fun MushafPager(
     // Read inside the follow effect, which must not restart when the reader
     // changes speed mid-recitation.
     val speedNow = rememberUpdatedState(playbackSpeed)
+    val pausesAtVerseEndNow = rememberUpdatedState(pausesAtVerseEnd)
     // Read through a holder so the follow rule and the voice-leaf rule can ask
     // how long a verse is without either restarting when the chapter's text
     // arrives.
@@ -613,6 +616,8 @@ internal fun MushafPager(
                         nextTimingPage = nextTimingPage,
                         followingPage = next,
                         isFinalAyah = word.ayah >= content.surah.ayahCount,
+                        holdsVerseEnd = pausesAtVerseEndNow.value &&
+                            word.wordPosition >= contentNow.value.wordsIn(word.ayah),
                     )
                 ) {
                     return@collect

@@ -20,6 +20,8 @@ export interface ReaderHighlightInput {
   isPlaying: boolean
   ayahCount: number
   repeatRange: { first: number; last: number } | null
+  /** A pause between verses: nothing moves ahead of the voice. */
+  pausesAtVerseEnd?: boolean
   /** Seek-generation so replaying the same Active word restarts ink. */
   activation?: number
 }
@@ -92,6 +94,7 @@ export function readerHighlightState(
     !activeBasmalah &&
     activeAyah != null &&
     input.isPlaying &&
+    !input.pausesAtVerseEnd &&
     input.durationMs > 0 &&
     activeAyah < input.ayahCount
   ) {

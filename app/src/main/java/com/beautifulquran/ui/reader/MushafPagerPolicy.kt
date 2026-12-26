@@ -292,12 +292,14 @@ internal fun mushafInkPackKind(
     else -> MushafInkPackKind.STATIC
 }
 
-/** A timing backtrack at a physical page tail must not turn the leaf forward. */
+/** A timing backtrack at a physical page tail must not turn the leaf forward,
+ * and a verse that ends the page stays up through the pause after it. */
 internal fun mushafTailTurnAllowed(
     nextTimingPage: Int?,
     followingPage: Int,
     isFinalAyah: Boolean,
-): Boolean = !isFinalAyah &&
+    holdsVerseEnd: Boolean = false,
+): Boolean = !isFinalAyah && !holdsVerseEnd &&
     (nextTimingPage == null || nextTimingPage == followingPage)
 
 /**

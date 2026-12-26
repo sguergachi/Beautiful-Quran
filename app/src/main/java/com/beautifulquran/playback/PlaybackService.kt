@@ -29,6 +29,8 @@ import com.beautifulquran.MainActivity
 import com.beautifulquran.DevProfiling
 import com.beautifulquran.LogExport
 import com.beautifulquran.QuranApp
+import com.beautifulquran.data.VERSE_GAP_AUTO
+import com.beautifulquran.domain.quranWordKey
 import com.beautifulquran.assistant.AssistantAction
 import com.beautifulquran.assistant.AssistantIntents
 import com.beautifulquran.data.model.Surah
@@ -164,25 +166,38 @@ class PlaybackService : MediaLibraryService() {
         // the session's player starts it again after the silence, reporting
         // play throughout. See VerseGap.kt.
         val app = application as QuranApp
+        // Read only for the automatic pause, and before it is switched on.
+        var translationWords = emptyMap<Long, Int>()
         serviceScope.launch {
             app.settings.settings.map { it.verseGapSeconds }.distinctUntilChanged().collect { seconds ->
-                player.pauseAtEndOfMediaItems = seconds > 0
+                if (seconds == VERSE_GAP_AUTO && translationWords.isEmpty()) {
+                    translationWords = app.repository.translationWordCounts()
+                }
+                player.pauseAtEndOfMediaItems = seconds != 0
+                // A repeat now turns back after the silence, not before it.
+                app.player.pausesBetweenVerses = seconds != 0
                 seamListener.update()
             }
         }
         val sessionPlayer = VerseGapPlayer(
             exo = player,
             context = this,
-            gapMs = { app.settings.settings.value.verseGapSeconds * 1_000L },
+            gapMs = { p ->
+                val words = p.currentMediaItem?.mediaId?.let(PlayerController::parseMediaId)
+                    ?.let { translationWords[quranWordKey(it.surahId, it.ayah, 1)] }
+                verseGapMs(app.settings.settings.value.verseGapSeconds, words ?: 0)
+            },
             gapFollows = { p ->
                 verseGapFollows(
                     mediaId = p.currentMediaItem?.mediaId,
                     hasNextItem = p.hasNextMediaItem(),
-                    repeating = p.repeatMode != Player.REPEAT_MODE_OFF,
+                    repeating = p.repeatMode != Player.REPEAT_MODE_OFF ||
+                        app.player.state.value.repeatRange != null,
                     playsOnToNextChapter = app.settings.settings.value.autoplayNextChapter,
                     listening = app.player.skipSilenceGaps,
                 )
             },
+            wrapFrom = app.player::wrapRepeatAfterPause,
         )
         mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(sessionActivity)

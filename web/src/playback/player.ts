@@ -46,7 +46,8 @@ import { buildPlaylist, type PlaylistItem } from './playlistPlan'
 import { PLAYBACK_MESSAGES, describePlaybackError } from './playbackErrors'
 import { RepeatBackGrace } from './repeatBackGrace'
 import { silentClipUrl } from './silence'
-import { verseGapFollows } from './verseGap'
+import { VERSE_GAP_AUTO } from '../data/settings'
+import { verseGapDurationMs, verseGapFollows } from './verseGap'
 
 export { wantsGapless5Transport } from './gaplessPolicy'
 
@@ -1793,9 +1794,10 @@ export class PlayerController {
   }
 
   async setVerseGap(ms: number): Promise<void> {
-    this.verseGapMs = Math.max(0, ms)
+    // Any negative is Auto, however it was scaled on the way here.
+    this.verseGapMs = ms < 0 ? VERSE_GAP_AUTO : ms
     if (!this.silent) this.active.loop = this.elementLoops()
-    if (this.verseGapMs <= 0 && this.verseGap) {
+    if (this.verseGapMs === 0 && this.verseGap) {
       const playing = this.verseGap.timer != null
       this.endVerseGap()
       if (playing) await this.continueAfterVerse()
@@ -1807,7 +1809,7 @@ export class PlayerController {
 
   /** Ayah repeat loops in the element itself, unless each pass takes a gap. */
   private nativeAyahLoop(): boolean {
-    return this.state.repeatMode === 'ayah' && this.verseGapMs <= 0
+    return this.state.repeatMode === 'ayah' && this.verseGapMs === 0
   }
 
   /** A lone element loops every clip, so it never reaches an end iOS would close the session at. */
@@ -1816,7 +1818,7 @@ export class PlayerController {
   }
 
   private verseGapApplies(): boolean {
-    if (this.verseGapMs <= 0) return false
+    if (this.verseGapMs === 0) return false
     const continues = this.state.repeatMode === 'ayah' || this.peekNextIndex() != null ||
       (this.playsOn && this.surahId < LAST_SURAH)
     return verseGapFollows(this.playlist[this.index]?.ayah, continues)
@@ -1834,11 +1836,13 @@ export class PlayerController {
     // Re-assert: a clip's natural end pauses the element just before `ended`.
     this.patch({ isPlaying: true, error: null })
     this.mediaSession.setPlaying(true)
+    const ayah = this.playlist[this.index]?.ayah
+    const translation = this.content?.ayahs.find((a) => a.number === ayah)?.translation ?? ''
     this.verseGap.timer = window.setTimeout(() => {
       if (!this.verseGap) return
       this.endVerseGap()
       void this.continueAfterVerse()
-    }, this.verseGapMs)
+    }, verseGapDurationMs(this.verseGapMs, translation))
   }
 
   private clearVerseGapTimer() {

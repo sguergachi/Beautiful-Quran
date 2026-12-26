@@ -90,9 +90,19 @@ in place off the band, so rows there have no grip and are tap-only.
 
 ## Pause between verses
 
-Settings → Playback → **Pause between verses** (None, 1, 2, 3 or 5 s;
+Settings → Playback → **Pause between verses** (None, 1, 2, 3, 5 s or Auto;
 `Settings.verseGapSeconds`). After each verse the recitation holds that long
 in silence before the next begins, for repeating along or reflecting.
+
+**Auto** (`VERSE_GAP_AUTO`, stored as -1) paces the silence by the verse's
+translation: 300 ms a word (about 200 words a minute), at least 2 s, with no
+ceiling (`verseGapMs`). It counts the whole translation whether or not it is
+shown, and does not scale with playback speed.
+
+With any pause chosen the page **stays on the verse just recited** until the
+next one is heard: the reader's early handoff (ink and camera lead) is off, and
+a Mushaf leaf that ends on that verse does not turn early. A verse carried over
+to the next leaf still turns mid-verse.
 
 How (`playback/VerseGap.kt`): the service's ExoPlayer is set to
 `pauseAtEndOfMediaItems`, so it stops exactly at the end of every verse file,
@@ -103,6 +113,10 @@ files, their clocks and the word timings are untouched.
 - The session reports **playing** through the gap (the app's controller, the
   ink, the notification and lock screen never see a pause), as a reciter's own
   pause would read.
+- A repeated verse or range takes the gap before each pass: the controller's
+  boundary monitor stands down and `VerseGapPlayer` seeks back once the
+  silence is over. After a chapter's last verse the session reports ready, not
+  ended, until the gap is done, so Play-on waits for it.
 - Pause in the gap stays paused; play, a seek or a new chapter go on at once.
   Any other pause (audio focus, headphones unplugged) ends the gap.
 - A partial wake lock covers the gap, since the player lets its own go while
@@ -122,7 +136,7 @@ intent stays on, so the Pause control and the ink hold through the silence, and
 Media Session `playbackState` is declared `playing` for the lock screen.
 
 - The finished verse stays current during the silence, and the next verse
-  becomes current when it starts.
+  becomes current when it starts. Auto is `verseGapDurationMs`, the same rule.
 - Any gap above zero keeps playback on the media-element path. Gapless-5 walks
   into the next clip by itself and has no join left to protect.
 - On ayah repeat, the element's native `loop` is turned off, so each pass ends

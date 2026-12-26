@@ -1596,6 +1596,7 @@ class AppStore {
         isPlaying: ps.isPlaying,
         ayahCount: this.state.content?.surah.ayahCount ?? 0,
         repeatRange: ps.repeatRange,
+        pausesAtVerseEnd: this.state.settings.verseGapSeconds !== 0,
         activation: this.inkActivation,
       },
       prepared ?? undefined,
