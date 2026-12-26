@@ -12,6 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+import os
 import subprocess
 import sys
 import urllib.request
@@ -102,6 +103,36 @@ def private_request(base_url, key, path, refresh=False, body=None):
         return json.loads(body)
 
 
+#: Where the operator's Cloudflare API token lives, saved once (mode 0600) so a
+#: publish never has to ask for it again. Wrangler's own OAuth login expires and
+#: cannot refresh non-interactively, so it is not relied on.
+DEFAULT_CLOUDFLARE_TOKEN_FILE = Path.home() / ".config" / "beautiful-quran" / "cloudflare-api-token"
+
+
+def cloudflare_token(token_file: Path, environ=None) -> str:
+    """The Cloudflare API token for Wrangler's KV upload.
+
+    CLOUDFLARE_API_TOKEN in the environment wins; otherwise the private token
+    file. The token needs Workers KV Storage: Edit (the "Edit Cloudflare
+    Workers" template); a read-only token fails mid-upload.
+    """
+    environ = os.environ if environ is None else environ
+    token = environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    if token:
+        return token
+    if not token_file.is_file():
+        raise ValueError(
+            f"No Cloudflare API token: save one (Edit Cloudflare Workers template) to {token_file} "
+            "with mode 0600, or set CLOUDFLARE_API_TOKEN"
+        )
+    if token_file.stat().st_mode & 0o077:
+        raise ValueError(f"The Cloudflare token file {token_file} must have mode 0600")
+    token = token_file.read_text().strip()
+    if not token:
+        raise ValueError(f"The Cloudflare token file {token_file} is empty")
+    return token
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker-url", default="https://beautiful-quran.sguergachi.workers.dev")
@@ -110,6 +141,8 @@ def main(argv=None):
     parser.add_argument("--timing-baseline", type=Path, required=True, help="reviewed private baseline pinned by the current source profile")
     parser.add_argument("--source-cache", type=Path, required=True, help="existing pinned pipeline download cache")
     parser.add_argument("--wrangler", type=Path, help="installed Wrangler JS entrypoint; required for --publish")
+    parser.add_argument("--cloudflare-token-file", type=Path, default=DEFAULT_CLOUDFLARE_TOKEN_FILE,
+                        help="0600 file holding the Cloudflare API token for --publish (CLOUDFLARE_API_TOKEN wins)")
     parser.add_argument("--publish", action="store_true", help="upload reviewed immutable views and then accepted manifests")
     parser.add_argument("--regrant", action="store_true", help="explicitly resume after restored QF access and completed purge")
     args = parser.parse_args(argv)
@@ -122,6 +155,13 @@ def main(argv=None):
         parser.error("The maintenance key file must have mode 0600")
     if args.publish and not args.wrangler:
         parser.error("--publish requires the installed --wrangler entrypoint")
+    upload_env = None
+    if args.publish:
+        # Checked before the long build, so a missing token fails in seconds.
+        try:
+            upload_env = {**os.environ, "CLOUDFLARE_API_TOKEN": cloudflare_token(args.cloudflare_token_file)}
+        except ValueError as error:
+            parser.error(str(error))
     work.mkdir(mode=0o700, parents=True, exist_ok=True)
     if work.stat().st_mode & 0o077:
         parser.error("The private work directory must have mode 0700")
@@ -158,7 +198,7 @@ def main(argv=None):
         path.write_bytes(compact(entries))
         if args.publish and name == "views":
             subprocess.run(["node", str(args.wrangler), "kv", "bulk", "put", str(path),
-                            "--binding", "QF_TIMING_STORE", "--remote", "--config", str(ROOT / "wrangler.jsonc")], check=True)
+                            "--binding", "QF_TIMING_STORE", "--remote", "--config", str(ROOT / "wrangler.jsonc")], check=True, env=upload_env)
     if args.publish:
         for entry in manifests:
             app_id = int(entry["key"].split("/")[1])

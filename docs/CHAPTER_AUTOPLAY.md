@@ -31,6 +31,20 @@ because listening position is recorded by that same path.
 Things that do not fire it: pausing, closing the session (`stop()`), a repeat
 range or single-ayah loop (those never reach `STATE_ENDED`), a playback error.
 
+## When another chapter is on the page (Android)
+
+Decided by the user on 2026-12-26: autoplay never takes the page from a reader
+who is on another chapter. Only the voice moves on.
+
+- A reader sheet left on another chapter, on screen or behind Home:
+  `ReaderViewModel.playOnElsewhere` starts the next chapter and loads nothing
+  into the reader. The play bar and its pill follow the voice
+  (`BackToPlaying.voiceElsewhere` holds them through the moment when nothing is
+  loaded), and the pill is the way over. If the page is already on the next
+  chapter, the voice simply arrives there.
+- A Mushaf turned by hand to leaves the finished chapter is not on: the next
+  chapter loads behind the leaf, and the leaf stays (`mushafHandOffLeavesLeaf`).
+
 ## Limits
 
 - Autoplay is driven from the activity's view model. If Android destroys the
@@ -40,8 +54,8 @@ range or single-ayah loop (those never reach `STATE_ENDED`), a playback error.
   chapter, the hand-off runs the NEXT footer's own transition (the list's end
   scrolls into view, the next chapter's header flies up, the verses rise in)
   and the next chapter starts only once it has landed. If the reader cannot
-  take it (closed, backgrounded, another chapter on screen, no answer within
-  a second) the chapter simply loads at once.
+  take it (closed, backgrounded, no answer within a second) the chapter simply
+  loads at once.
 - In the **mushaf**, the hand-off turns the page (`chapterTurnLeaf`) when the
   next chapter opens within two leaves of the reader's, instead of jumping, and
   keeps follow on.

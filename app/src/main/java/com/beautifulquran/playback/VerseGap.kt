@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -195,7 +196,9 @@ internal class VerseGapPlayer(
     }
 
     override fun getState(): State {
-        val state = super.getState()
+        val exoState = super.getState()
+        val exoPosition = exoState.contentPositionMsSupplier
+        val state = exoState.buildUpon().setContentPositionMs { exoPosition.get() + staleMs() }.build()
         if (state.playWhenReady) playingReason = state.playWhenReadyChangeReason
         val inSilence = heldBetweenVerses(state.playWhenReady, state.playWhenReadyChangeReason)
         // An empty queue may only read as ended.
@@ -205,6 +208,14 @@ internal class VerseGapPlayer(
             if (inSilence) setPlayWhenReady(true, playingReason)
             if (endHeld) setPlaybackState(Player.STATE_READY)
         }.build()
+    }
+
+    /** [FollowedPosition.staleMs], never past the verse's end. */
+    private fun staleMs(): Long {
+        if (!exo.isPlaying) return 0L
+        val stale = FollowedPosition.player.staleMs(exo.playbackParameters.speed)
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: return stale
+        return stale.coerceAtMost((duration - exo.currentPosition).coerceAtLeast(0L))
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {

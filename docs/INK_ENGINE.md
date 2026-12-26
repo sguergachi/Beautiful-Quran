@@ -404,16 +404,18 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   tuning, and visual-verification specification.
 - **Stream wait**: while the spinner is up, the whole page — the recited tail,
   the due verse and the opening basmalah included — waits under Upcoming paper
-  (`ReaderScreen.kt` holds `STREAM_WAIT_RELEASE_HOLD_MS`). The *wait is the
+  (`StreamWaitRelease` decides when it lifts). The *wait is the
   buffering itself*, not a question of whether anything has been spoken
   (user rule): the recited tail from before a pause or an earlier seek stays
   lit only while playback goes on — the moment the download holds the voice,
   it goes under the paper like the rest. Mid-recitation stalls and
   item-boundary joins dim the lit words exactly as a fresh play does. The
   fade is one synchronized action the moment buffering begins (no engage
-  delay), and releases only after `STREAM_WAIT_RELEASE_HOLD_MS` of a carried
-  voice, so a starving stream's brief ready windows cannot strobe the page
-  between download bursts.
+  delay), and releases with the voice. Only a stall that comes within 10 s of
+  the last one (a starving stream) keeps the cover for 700 ms of carried voice,
+  so its brief ready windows cannot strobe the page between download bursts.
+  Every seek buffers for a moment too; holding after those hid the first word's
+  ink on Back, replays and each lap of a repeated section.
   Web parity: `data-stream-wait` CSS covers in `styles.css`.
   Android word-play and midpoint skips are explicit exceptions: the sought verse keeps its
   continuous recited prefix, including during the buffer and release hold.
@@ -503,7 +505,7 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   feather, sweep easing, and tajweed pacing. `InkEngine.tuning` is
   snapshot-backed (`mutableStateOf`), so release builds read constants while
   the Ink Lab can retune a live session.
-- **Sync knobs, deliberately outside `Tuning`**: `highlightLeadMs` (default 0),
+- **Sync knobs, deliberately outside `Tuning`**: `highlightLeadMs` (default 240),
   `fadeLeadMs` (default 500), `scrollLeadMs` (default 100 — the camera's own
   lead, deliberately separate from the ink's; see `FocusEngine.playbackFocusTarget`)
   and `outputLatencyOverrideMs` (null = use Media3’s presentation clock;

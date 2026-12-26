@@ -434,8 +434,12 @@ object InkEngine {
             CubicBezierEasing(it.sweepEaseX1, it.sweepEaseY1, it.sweepEaseX2, it.sweepEaseY2)
         }
 
-    /** Shipped defaults for highlight sync (lab knobs start here). */
-    const val DEFAULT_HIGHLIGHT_LEAD_MS = 0
+    /**
+     * Shipped defaults for highlight sync (lab knobs start here). The word lead
+     * is the app owner's, set in the Ink Lab on the phone (2026-12-25) for every
+     * reciter and route.
+     */
+    const val DEFAULT_HIGHLIGHT_LEAD_MS = 240
     const val DEFAULT_FADE_LEAD_MS = 500
     const val DEFAULT_SCROLL_LEAD_MS = 100
 

@@ -61,7 +61,7 @@ import { PAGE_TOP, ReaderFocusController, type PagePlace } from './focus/ReaderF
 import { selectedPlaybackAyah } from './selectedPlaybackAyah'
 import { shouldPauseFollowOnDrag } from './followGesture'
 import { isRecitingSession } from './recitingActive'
-import { STREAM_WAIT_RELEASE_HOLD_MS, readerAyahInkPolicyActive, readerInkAyah, streamWaitEngages } from './ReaderHighlightState'
+import { StreamWaitRelease, readerAyahInkPolicyActive, readerInkAyah, streamWaitEngages } from './ReaderHighlightState'
 import {
   AYAH_SPACER_EST_PX,
   useProgressiveAyahWindow,
@@ -474,25 +474,28 @@ export function ReaderScreen({
   // — the recited tail and the opening basmalah included — waits under
   // Upcoming paper (same rule as Android). The wait is the buffering itself,
   // with no spoken-word gate: the moment it begins the page fades as one
-  // synchronized action; see STREAM_WAIT_RELEASE_HOLD_MS for the wake hold.
+  // synchronized action; see StreamWaitRelease for when it wakes.
   // A word tap is not that wait: until its sought word is heard the page
   // keeps the ordinary recitation look.
   const [streamWait, setStreamWait] = useState(false)
+  const [streamWaitRelease] = useState(() => new StreamWaitRelease())
   useEffect(() => {
     if (streamWaitEngages(state.player.isBuffering, state.wordTapAwaitingVoice)) {
+      streamWaitRelease.engaged(performance.now())
       setStreamWait(true)
       return
     }
     if (state.wordTapAwaitingVoice) {
+      streamWaitRelease.dropped()
       setStreamWait(false)
       return
     }
     const settle = window.setTimeout(
       () => setStreamWait(false),
-      STREAM_WAIT_RELEASE_HOLD_MS,
+      streamWaitRelease.holdMs(performance.now()),
     )
     return () => window.clearTimeout(settle)
-  }, [state.player.isBuffering, state.wordTapAwaitingVoice])
+  }, [state.player.isBuffering, state.wordTapAwaitingVoice, streamWaitRelease])
   // This sheet is keyed by chapter, so the ref starts false at every opening.
   const recitedSinceOpen = useRef(false)
 
