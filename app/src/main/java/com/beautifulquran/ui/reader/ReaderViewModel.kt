@@ -91,6 +91,10 @@ data class ActiveWord(
      * hold across the gap to the next word. Tajweed pacing distributes the
      * letters over this share of [durationMs] and rests for the remainder. */
     val spokenMs: Long = durationMs,
+    /** On a verse's last word, how far the ink clock leads the voice: [durationMs]
+     * and [spokenMs] run this much past the timing, so the word is held until the
+     * voice ends rather than the ink. 0 on every other word. */
+    val inkLeadMs: Long = 0L,
     /** Next timing owner, including a repeat backtrack; null at ayah end. */
     val nextWordPosition: Int? = null,
     /** [nextWordPosition]'s karaoke hold at 1x, for a short next word's ink lead-in. */
@@ -157,6 +161,26 @@ internal fun readerHighlightCalibration(
         smoothCorrections = smoothCorrections,
     )
 
+/**
+ * How much longer than its timing a verse's last word is held, so it ends with
+ * the voice ([ActiveWord.inkLeadMs]): everything [readerHighlightCalibration]
+ * runs ahead by, but for the reciter's clock advance, which is a correction and
+ * not a lead. English keeps its own verse clock.
+ */
+internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int): Long =
+    if (readingMode == ReadingMode.ENGLISH_ONLY || !InkEngine.tuning.waqfByVoice) 0L
+    else (readerHighlightCalibration(reciterId, readingMode).wordLeadMs - ReciterSync.highlightAdvanceMs(reciterId))
+        .coerceAtLeast(0L)
+
+/** The word lit at [observation], a verse's last held through [leadMs] ([closingInkLeadMs]).
+ * Shared by the reader and the Timings Lab, so an end mark is judged on the page's own ink. */
+internal fun litWithLead(
+    observation: HighlightObservation,
+    timings: HighlightEngine.PreparedTimings,
+    leadMs: Long,
+): HighlightEngine.ActiveInfo? =
+    observation.visibleActive ?: timings.activeInfo(observation.visiblePositionMs, leadMs)
+
 /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
 internal fun englishInkLeadMs(readingMode: ReadingMode): Long =
     if (readingMode == ReadingMode.ENGLISH_ONLY) InkEngine.tuning.englishLeadMs.toLong().coerceAtLeast(0L) else 0L
@@ -194,6 +218,7 @@ internal class ActiveWordPollCache {
         voiceMs: Long,
         activation: Long,
         reciterId: Int? = null,
+        inkLeadMs: Long = 0L,
         /** [info] is the verse's last word, already said ([ActiveWord.finished]). */
         finished: Boolean = false,
     ): ActiveWord? {
@@ -204,6 +229,7 @@ internal class ActiveWordPollCache {
             activation = activation,
             washStartMs = washStart ?: Long.MIN_VALUE,
             reciterId = reciterId,
+            inkLeadMs = inkLeadMs,
             finished = finished,
         )
     }
@@ -215,6 +241,8 @@ internal class ActiveWordPollCache {
         /** Voice time for this word's wash. [Long.MIN_VALUE] keeps [info]'s start. */
         washStartMs: Long = Long.MIN_VALUE,
         reciterId: Int? = null,
+        /** How far the ink clock runs ahead of the voice ([ActiveWord.inkLeadMs]). */
+        inkLeadMs: Long = 0L,
         finished: Boolean = false,
     ): ActiveWord? {
         if (info == null) {
@@ -228,17 +256,22 @@ internal class ActiveWordPollCache {
             ayah == this.ayah &&
             activation == this.activation &&
             startMs == this.washStartMs &&
-            cached != null && cached.reciterId == reciterId && cached.finished == finished
+            cached != null && cached.reciterId == reciterId && cached.finished == finished &&
+            (info.nextPosition != null || cached.inkLeadMs == inkLeadMs)
         ) {
             return cached
         }
-        val durationMs = (info.holdEndMs - startMs).coerceAtLeast(0L)
+        // Words before the last end where the next begins, as far ahead of the
+        // voice as they started; the last has only the voice to end with.
+        val lead = if (info.nextPosition == null) inkLeadMs else 0L
+        val durationMs = (info.holdEndMs + lead - startMs).coerceAtLeast(0L)
         return ActiveWord(
             ayah = ayah,
             wordPosition = info.position,
             startMs = startMs,
             durationMs = durationMs,
-            spokenMs = (info.endMs - startMs).coerceIn(0L, durationMs),
+            spokenMs = (info.endMs + lead - startMs).coerceIn(0L, durationMs),
+            inkLeadMs = lead,
             nextWordPosition = info.nextPosition,
             nextDurationMs = info.nextHoldMs,
             isRepeat = info.isRepeat,
@@ -702,10 +735,7 @@ class ReaderViewModel(
             stopBoundaries = stopBoundaries(item.surah, item.ayah, segments))
     }
 
-    /**
-     * Where the words after a marked stop (EnglishPauses.marksStop) are timed to
-     * begin: a reciter's pause there can be shallow, so it is looked for there.
-     */
+    /** [EnglishPauses.stopBoundaries] of the verse on the page. */
     private fun stopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         // Fixed per verse and timing table; the poll asks every frame.
         stopBoundaryCache?.let { (key, value) -> if (key.first == surahId && key.second == ayah && key.third === segments) return value }
@@ -719,12 +749,7 @@ class ReaderViewModel(
     private fun computeStopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         val words = _uiState.value.content?.takeIf { it.surah.id == surahId }
             ?.ayahs?.firstOrNull { it.number == ayah }?.words ?: return emptyList()
-        var highWater = Int.MIN_VALUE
-        val firstStart = HashMap<Int, Long>()
-        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
-        return words.zipWithNext().mapNotNull { (word, next) ->
-            if (EnglishPauses.marksStop(word.arabic)) firstStart[next.position] else null
-        }
+        return EnglishPauses.stopBoundaries(words, segments)
     }
 
     /** Verses whose pauses the English should know before they play: this one and the next two. */
@@ -787,7 +812,9 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
-            val lit = it.observation.visibleActive
+            val lead = closingInkLeadMs(settings.settings.value.readingMode, playback.item.reciter)
+            // Lit while the voice says it; through a pause, kept as read.
+            val lit = litWithLead(it.observation, it.timing.timings, lead)
             activeWordPollCache.observed(
                 ayah = playback.item.ayah,
                 info = lit
@@ -799,6 +826,7 @@ class ReaderViewModel(
                 voiceMs = it.timing.voiceStartMs,
                 activation = playback.inkGeneration,
                 reciterId = playback.item.reciter,
+                inkLeadMs = lead,
             )
         }
     }.distinctUntilChanged()

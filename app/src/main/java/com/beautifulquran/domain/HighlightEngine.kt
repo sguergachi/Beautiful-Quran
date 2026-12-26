@@ -63,6 +63,17 @@ object HighlightEngine {
             return infoByIndex[idx]
         }
 
+        /**
+         * [activeInfo] on an ink clock running [leadMs] ahead of the voice: the
+         * verse's last word stays lit until the voice has reached its end, not
+         * just the ink.
+         */
+        fun activeInfo(positionMs: Long, leadMs: Long): ActiveInfo? {
+            activeInfo(positionMs)?.let { return it }
+            val end = segments.lastOrNull()?.endMs ?: return null
+            return if (positionMs >= end && positionMs < end + leadMs) infoByIndex.last() else null
+        }
+
         /** The closing word once it has been said ([positionMs] past its end), else null:
          * what keeps a finished verse inked through a pause before the next. */
         fun closingInfo(positionMs: Long): ActiveInfo? =

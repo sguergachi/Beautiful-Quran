@@ -645,4 +645,106 @@ class TajweedPacingTest {
             }
         }
     }
+
+    // 39:60 — each reciter's timed words before the closer, then what is heard of
+    // لِّلۡمُتَكَبِّرِينَ from its start: the ي begins, the ن begins, the voice ends
+    // (phoneme CTC on the everyayah files).
+    private class Closer(val name: String, val words: List<Long>, val yeh: Int, val noon: Int, val end: Int)
+    private val zumar60 = listOf(
+        "وَيَوۡمَ", "ٱلۡقِيَٰمَةِ", "تَرَى", "ٱلَّذِينَ", "كَذَبُواْ",
+        "عَلَى", "ٱللَّهِ", "وُجُوهُهُم", "مُّسۡوَدَّةٌۚ", "أَلَيۡسَ",
+        "فِي", "جَهَنَّمَ", "مَثۡوٗى", "لِّلۡمُتَكَبِّرِينَ",
+    )
+    private val mutakabbirin = "لِّلۡمُتَكَبِّرِينَ"
+    private val closers = listOf(
+        Closer("Alafasy", listOf(820, 1500, 380, 1110, 1020, 410, 990, 1190, 3120, 830, 440, 1820, 840), 1840, 4000, 4090),
+        Closer("Al-Husary", listOf(1220, 2140, 760, 1660, 1460, 740, 1700, 2817, 2073, 3220, 930, 2050, 1164), 3200, 4960, 4976),
+        Closer("AbdulBaset", listOf(930, 1630, 550, 1310, 1100, 540, 1180, 2188, 1432, 1750, 600, 1870, 902), 2240, 2640, 2640),
+        Closer("Al-Minshawi", listOf(892, 1350, 490, 1080, 970, 380, 990, 1934, 1316, 1970, 520, 1610, 720), 2000, 2480, 2550),
+        Closer("As-Sudais", listOf(700, 1250, 210, 940, 600, 540, 550, 1530, 1570, 680, 300, 1090, 580), 1360, 1960, 2130),
+        Closer("Ar-Rifai", listOf(690, 1500, 370, 900, 980, 400, 760, 1190, 1940, 880, 400, 1400, 630), 1640, 2440, 2740),
+    )
+    private fun beatOf(c: Closer) = TajweedPacing.beatMs(zumar60.zip(c.words))
+    private val shippedCloser = shipped.copy(ghunnah = true, isAyahFinal = true, waqfLengthScale = 1f)
+
+    /** When the ink reaches [x] of the word, in ms from its start. */
+    private fun reaches(curve: TajweedPacing.Curve, x: Float, ms: Int): Int =
+        (0..ms).first { curve.at(it / ms.toFloat()) >= x }
+
+    @Test
+    fun `a closing word holds its madd for as long as the reciter does`() {
+        for (c in closers) {
+            val voice = TajweedPacing.Voice(c.end.toFloat(), beatOf(c))
+            val curve = requireNotNull(TajweedPacing.curve(mutakabbirin, 1f, shippedCloser, zumar60.last(), voice))
+            val yeh = reaches(curve, 7f / 9f, c.end)
+            val noon = reaches(curve, 8.5f / 9f, c.end)
+            assertTrue("${c.name} reaches the ي at $yeh, heard at ${c.yeh}", kotlin.math.abs(yeh - c.yeh) < 500)
+            assertTrue("${c.name} inks the ن at $noon, heard at ${c.noon}", kotlin.math.abs(noon - c.noon) < 250)
+            assertTrue("the ن is not done before the voice", curve.at(.95f) < 1f)
+            assertTrue(curve.hasStrongHold)
+        }
+    }
+
+    @Test
+    fun `the same word held longer is held longer in ink`() {
+        val husary = closers[1]
+        val beat = beatOf(husary)
+        fun yehHeld(ms: Int): Int {
+            val curve = requireNotNull(TajweedPacing.curve(mutakabbirin, 1f, shippedCloser, null, TajweedPacing.Voice(ms.toFloat(), beat)))
+            return reaches(curve, 8f / 9f, ms) - reaches(curve, 7f / 9f, ms)
+        }
+        // The run-up keeps the reciter's beat, so every added moment is hold.
+        assertEquals(1000f, (yehHeld(5976) - yehHeld(4976)).toFloat(), 60f)
+        assertEquals(2000f, (yehHeld(6976) - yehHeld(4976)).toFloat(), 60f)
+    }
+
+    @Test
+    fun `a closing fathatan is held on its alif`() {
+        // 17:99 كُفُورٗا, Alafasy: the alif is heard from 920 ms to 1370 ms.
+        val curve = requireNotNull(TajweedPacing.curve("كُفُورٗا", 1f, shippedCloser, null, TajweedPacing.Voice(1370f, 200f)))
+        assertEquals(920f, reaches(curve, 4f / 5f, 1370).toFloat(), 150f)
+    }
+
+    @Test
+    fun `a closer's own ghunnah is not taken from the letters before the hold`() {
+        // 55:39 جَآنّٞ at a 250 ms beat: ج takes a beat, then the alif is held
+        // until the nūn, whose two extra counts and own crossing end the word.
+        for (ms in listOf(2000, 3000, 4500)) {
+            val curve = requireNotNull(TajweedPacing.curve("جَآنّٞ", 1f, shippedCloser, null, TajweedPacing.Voice(ms.toFloat(), 250f)))
+            assertEquals("alif at $ms", 250f, reaches(curve, 1f / 3f, ms).toFloat(), 60f)
+            assertEquals("noon at $ms", ms - 700f, reaches(curve, 2f / 3f, ms).toFloat(), 150f)
+        }
+    }
+
+    @Test
+    fun `a verse too short to give a beat still holds its closer`() {
+        assertNull(TajweedPacing.beatMs(zumar60.take(2).map { it to 1000L }))
+        val curve = requireNotNull(TajweedPacing.curve(mutakabbirin, 1f, shippedCloser, null, TajweedPacing.Voice(3000f, null)))
+        assertTrue("reaches the ي by its counts", reaches(curve, 7f / 9f, 3000) in 1500..2300)
+    }
+
+    @Test
+    fun `a voice only paces the word that closes the verse`() {
+        val voice = TajweedPacing.Voice(1200f, 200f)
+        for (word in listOf(dallin, sirat, mutakabbirin)) {
+            val plain = TajweedPacing.curve(word, 1f, shippedCloser.copy(isAyahFinal = false))
+            val heard = TajweedPacing.curve(word, 1f, shippedCloser.copy(isAyahFinal = false), null, voice)
+            for (i in 0..20) assertEquals(plain?.at(i / 20f), heard?.at(i / 20f))
+        }
+    }
+
+    @Test
+    fun `closers paced by voice are monotone and bounded at any length`() {
+        for (word in listOf(dallin, sirat, anamta, qalu, nas, mutakabbirin, "كُفُورٗا", "أَحَدٌ", "ٱلۡهُدَىٰ", "جَآنّٞ", "مَآءٗ"))
+            for (ms in listOf(200f, 900f, 2500f, 12_000f)) for (beat in listOf(null, 60f, 200f, 900f)) for (spoken in listOf(.4f, 1f)) {
+                val curve = TajweedPacing.curve(word, spoken, shippedCloser, "مِنۡ", TajweedPacing.Voice(ms, beat)) ?: continue
+                var last = 0f
+                for (i in 0..400) {
+                    val v = curve.at(i / 400f)
+                    assertTrue("$word $ms $beat at $i", v >= last && v <= 1f)
+                    last = v
+                }
+                assertEquals(1f, curve.at(spoken), 1e-4f)
+            }
+    }
 }

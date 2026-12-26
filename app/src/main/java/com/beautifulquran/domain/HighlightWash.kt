@@ -31,6 +31,9 @@ data class HighlightWashWindow(
 ) {
     private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet, voicedEndMs) }
 
+    /** How long the reciter sounds inside this window: all of it, less the pauses the ink stands still in. */
+    val voicedMs: Long get() = gate?.audibleMs ?: durationMs.coerceAtLeast(0L)
+
     fun matches(frame: HighlightFrame): Boolean = frame.item.surah == surah && frame.item.ayah == ayah &&
         frame.inkGeneration == inkGeneration && (reciterId == null || frame.item.reciter == reciterId)
 

@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import com.beautifulquran.data.model.Ayah
+import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
@@ -71,9 +73,52 @@ internal fun mediaWashWindow(
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(
         verse.surahId, verse.number, word.playbackActivation, word.startMs,
         (wallDurationMs.toDouble() * speed).toLong().coerceAtLeast(1L), word.reciterId,
-        quiet = verseQuiet(verse, word),
+        quiet = closingQuiet(verseQuiet(verse, word), word),
         voicedEndMs = word.startMs + if (paced) word.spokenMs else word.durationMs,
     )
+
+/**
+ * [quiet] for a verse's last word whose ink leads the voice: the silence after
+ * the voice begins [ActiveWord.inkLeadMs] later on the ink clock, so the ink
+ * stops as the voice is heard to, not ahead of it.
+ */
+internal fun closingQuiet(quiet: List<LongRange>, word: ActiveWord): List<LongRange> {
+    val lead = word.inkLeadMs
+    if (lead <= 0L) return quiet
+    val end = word.startMs + word.durationMs
+    return quiet.map {
+        if (it.last < end - lead - CLOSING_QUIET_SLACK_MS || it.first >= end) it
+        else minOf(it.first + lead, end)..maxOf(it.last, end)
+    }
+}
+
+/** A silence this near the last word's timed end is the one after the voice. */
+private const val CLOSING_QUIET_SLACK_MS = 80L
+
+/**
+ * What is heard of [verse]'s closing word ([TajweedPacing.Voice]): how long the
+ * voice sounds in the very window it will be inked over ([sweepMs]), and the
+ * beat of the words before it. [segments] is null while the timings are unknown.
+ */
+internal fun closingVoice(
+    verse: Ayah,
+    word: ActiveWord,
+    sweepMs: Int?,
+    speed: Float,
+    segments: List<Segment>?,
+): TajweedPacing.Voice? {
+    val window = mediaWashWindow(verse, word, sweepMs, speed, paced = true) ?: return null
+    return TajweedPacing.Voice(window.voicedMs.toFloat(), segments?.let { verseBeatMs(verse.words, it) })
+}
+
+/** The reciter's beat over the words before the verse's last ([TajweedPacing.beatMs]). */
+internal fun verseBeatMs(words: List<Word>, segments: List<Segment>): Float? {
+    val closing = words.lastOrNull()?.position ?: return null
+    val arabic = words.associate { it.position to it.arabic }
+    return TajweedPacing.beatMs(segments.mapNotNull { s ->
+        if (s.position == closing) null else arabic[s.position]?.let { it to s.endMs - s.startMs }
+    })
+}
 
 /**
  * The playing verse's audible pauses ([EnglishPauses], pinned for this
