@@ -206,7 +206,7 @@ class Sequence:
             self.c.adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PAUSE', check=False)
             time.sleep(1)
             self.repeat()
-        elif not self.c.wait_for('Settings', tries=15):
+        elif not self.c.wait_for('More', tries=15):
             raise RuntimeError('The verse did not become ready')
         if any(x['kind'] == 'open' and x.get('via', 'direct') != 'direct' for x in steps):
             # A chapter tapped open lands on the place playback last paused in
@@ -261,7 +261,7 @@ class Sequence:
                 self.header()
                 time.sleep(seconds)
             elif kind == 'settings':
-                self.reader(); self.tap('Settings'); self.screen = 'settings'; time.sleep(seconds)
+                self.reader(); self.tap('More'); self.tap('All settings'); self.screen = 'settings'; time.sleep(seconds)
             elif kind == 'roots':
                 self.reader()
                 xy = self.c.word_xy(self.a['ayah'], step.get('word', 1))

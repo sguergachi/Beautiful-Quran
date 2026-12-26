@@ -125,6 +125,34 @@ export function IconTune(props: IconProps) {
   )
 }
 
+/** Vertical ellipsis — the reader's More mark (Android #996). */
+export function IconMoreVert(props: IconProps) {
+  return base(
+    props,
+    <>
+      <circle cx="12" cy="5" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="12" cy="19" r="2" />
+    </>,
+  )
+}
+
+/** Push pin — Pin chapter in the More panel. */
+export function IconPin(props: IconProps) {
+  return base(
+    props,
+    <path d="M16 9V4h1c.55 0 1-.45 1-1 0-.55-.45-1-1-1H7c-.55 0-1 .45-1 1 0 .55.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v6.03c0 .55.45 1 1 1s1-.45 1-1V14H19v-2c-1.66 0-3-1.34-3-3z" />,
+  )
+}
+
+/** Share — Share verses in the More panel. */
+export function IconShare(props: IconProps) {
+  return base(
+    props,
+    <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 1 0 15 5c0 .24.04.47.09.7L8.04 9.81a2.99 2.99 0 1 0 0 4.38l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92z" />,
+  )
+}
+
 export function IconChevronUp(props: IconProps) {
   return base(props, <path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" />)
 }

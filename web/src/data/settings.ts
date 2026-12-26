@@ -69,12 +69,15 @@ export interface Settings {
   themeMode: ThemeMode
   ayahSelectorSide: AyahSelectorSide
   /** Continue Listening — last verse actually recited (not mere open/scroll).
-   * The only persisted place, as on Android: reading never moves it. */
+   * Reading never moves it; where each chapter was left is kept apart, in
+   * data/chapterPlaces.ts. */
   lastSurah: number
   lastAyah: number
   playbackSpeed: number
   /** Silence after each verse before the next begins, in seconds. 0 is none. */
   verseGapSeconds: number
+  /** When a chapter's recitation plays out, the next one in the book starts. */
+  autoplayNextChapter: boolean
   /** Repeating a whole chapter opens with the basmalah only the first time round. */
   skipRepeatedBasmalah: boolean
   /** Reveals developer tools (e.g. the Ornaments Lab). Off by default. */
@@ -121,6 +124,7 @@ const DEFAULTS: Settings = {
   lastAyah: 1,
   playbackSpeed: 1,
   verseGapSeconds: 0,
+  autoplayNextChapter: false,
   skipRepeatedBasmalah: true,
   developerMode: false,
   educationGuidesEnabled: false,
@@ -178,8 +182,8 @@ export function reciterChoice(
 }
 
 export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
-  // Drop the retired separate reading place: Android persists only the
-  // last-heard verse, so a stored lastRead* must not survive a load.
+  // Drop the retired single reading place: each chapter keeps its own now
+  // (data/chapterPlaces.ts), so a stored lastRead* must not survive a load.
   const clean = { ...partial } as Record<string, unknown>
   delete clean.lastReadSurah
   delete clean.lastReadAyah
@@ -196,6 +200,7 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     pinnedSurahIds: cleanIds(partial.pinnedSurahIds, DEFAULTS.pinnedSurahIds),
     fontScale: clampFontScale(partial.fontScale ?? DEFAULTS.fontScale),
     verseGapSeconds: clampVerseGap(partial.verseGapSeconds),
+    autoplayNextChapter: partial.autoplayNextChapter === true,
     skipRepeatedBasmalah: partial.skipRepeatedBasmalah !== false,
     pagePresentation: partial.pagePresentation === 'single' ? 'single' : 'facing',
     developerMode,

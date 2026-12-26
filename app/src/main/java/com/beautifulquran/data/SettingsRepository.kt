@@ -462,6 +462,12 @@ class SettingsRepository(context: Context) {
     }
 }
 
+/** Pins a chapter at the foot of the band, or unpins it. */
+fun Settings.togglePinned(surahId: Int): Settings = copy(
+    pinnedSurahIds =
+        if (surahId in pinnedSurahIds) pinnedSurahIds - surahId else pinnedSurahIds + surahId,
+)
+
 /**
  * Pins in the order they were made. Installs from before pins had an order
  * stored an unordered set; those come back in book order, as the band showed.

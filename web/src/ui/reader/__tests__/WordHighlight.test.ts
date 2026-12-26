@@ -1,28 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getTuning, InkState, resetTuning } from '../InkEngine'
+import { getTuning, resetTuning } from '../InkEngine'
 import {
   ayahTranslationAlpha,
-  secondaryAlpha,
   wordFadeAlpha,
 } from '../WordHighlight'
 
 describe('WordHighlight', () => {
   beforeEach(() => resetTuning())
 
-  it('lerps upcoming to full with sweep progress', () => {
-    const upcoming = getTuning().upcomingAlpha
-    expect(wordFadeAlpha(0)).toBeCloseTo(upcoming, 5)
-    expect(wordFadeAlpha(1)).toBe(1)
-    expect(wordFadeAlpha(0.5)).toBeCloseTo(upcoming + (1 - upcoming) * 0.5, 5)
-  })
-
-  it('tracks the sweep only while active and not repeating', () => {
-    const upcoming = getTuning().upcomingAlpha
-    expect(secondaryAlpha(InkState.Active, false, 0)).toBeCloseTo(upcoming, 5)
-    expect(secondaryAlpha(InkState.Active, false, 1)).toBe(1)
-    expect(secondaryAlpha(InkState.Active, true, 0)).toBe(1)
-    expect(secondaryAlpha(InkState.Upcoming, false, 1)).toBe(upcoming)
-    expect(secondaryAlpha(InkState.Recited, false, 0)).toBe(1)
+  it('the gloss spends its fade in perceived ink', () => {
+    const rest = getTuning().upcomingAlpha
+    expect(wordFadeAlpha(0)).toBeCloseTo(rest, 6)
+    expect(wordFadeAlpha(1)).toBeCloseTo(1, 6)
+    // Equal steps of progress are equal ratios of ink.
+    expect(wordFadeAlpha(0.25) / wordFadeAlpha(0)).toBeCloseTo(wordFadeAlpha(1) / wordFadeAlpha(0.75), 5)
+    // Softer than a straight blend at the opening.
+    expect(wordFadeAlpha(0.2)).toBeLessThan(rest + (1 - rest) * 0.2)
   })
 
   it('recesses translation ink with the upcoming floor', () => {

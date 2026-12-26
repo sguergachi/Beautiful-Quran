@@ -404,16 +404,18 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   tuning, and visual-verification specification.
 - **Stream wait**: while the spinner is up, the whole page — the recited tail,
   the due verse and the opening basmalah included — waits under Upcoming paper
-  (`ReaderScreen.kt` holds `STREAM_WAIT_RELEASE_HOLD_MS`). The *wait is the
+  (`StreamWaitRelease` decides when it lifts). The *wait is the
   buffering itself*, not a question of whether anything has been spoken
   (user rule): the recited tail from before a pause or an earlier seek stays
   lit only while playback goes on — the moment the download holds the voice,
   it goes under the paper like the rest. Mid-recitation stalls and
   item-boundary joins dim the lit words exactly as a fresh play does. The
   fade is one synchronized action the moment buffering begins (no engage
-  delay), and releases only after `STREAM_WAIT_RELEASE_HOLD_MS` of a carried
-  voice, so a starving stream's brief ready windows cannot strobe the page
-  between download bursts.
+  delay), and releases with the voice. Only a stall that comes within 10 s of
+  the last one (a starving stream) keeps the cover for 700 ms of carried voice,
+  so its brief ready windows cannot strobe the page between download bursts.
+  Every seek buffers for a moment too; holding after those hid the first word's
+  ink on Back, replays and each lap of a repeated section.
   Web parity: `data-stream-wait` CSS covers in `styles.css`.
   Android word-play and midpoint skips are explicit exceptions: the sought verse keeps its
   continuous recited prefix, including during the buffer and release hold.
@@ -459,6 +461,8 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   without triggering glimmer on the skipped prefix. Only the landing word
   starts a new wash and glimmer. Its provisional clock uses the exact
   midpoint occurrence, including when that word was spoken earlier too.
+  Web needs no seed: its seek publishes the landing word, and so the whole
+  prefix, in the same tick. Only the stream-wait exception is shared.
   Confirmation gets two uninterrupted seconds after buffering clears; a
   download or another buffer burst cannot consume that grace and erase the
   prefix just as the voice arrives. An unconfirmed seek still expires after
@@ -501,7 +505,7 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   feather, sweep easing, and tajweed pacing. `InkEngine.tuning` is
   snapshot-backed (`mutableStateOf`), so release builds read constants while
   the Ink Lab can retune a live session.
-- **Sync knobs, deliberately outside `Tuning`**: `highlightLeadMs` (default 0),
+- **Sync knobs, deliberately outside `Tuning`**: `highlightLeadMs` (default 240),
   `fadeLeadMs` (default 500), `scrollLeadMs` (default 100 — the camera's own
   lead, deliberately separate from the ink's; see `FocusEngine.playbackFocusTarget`)
   and `outputLatencyOverrideMs` (null = use Media3’s presentation clock;
@@ -704,10 +708,9 @@ window, gated like the wash but with no tajweed letter map:
 English Scroll's verse clock bypasses all of this: there the clock is the
 English.
 
-> **Android only.** The smoother ink clock, the gentler ease-in, the longer
-> sweep floor and feather, and the gloss's own fade are not on web yet
-> (web has only Hani's 100 ms lead, in `ReciterSync.ts`). AGENTS.md invariant #7
-> asks for parity: port or decide before release.
+On web the same clock is `WashClock.glossProgressAt` and
+`InkEngine.glossFade`; it runs in both languages, since web has no English
+verse clock.
 
 ### The ease-in is gentle
 
@@ -723,6 +726,10 @@ in more gently too (about 9% at the handoff). Ink Lab → Sweep exposes the four
 control points; a saved Lab snapshot keeps its own. Fade-outs (glint dissolve,
 repeat release, wet-ink drying) use `InkEngine.releaseEasing`, the old curve, not
 this one.
+Web has the same curve, floor and feather (`InkEngine.ts` `sweepEase`,
+`INK_RELEASE` for fade-outs). Its English Scroll has no verse clock, so its
+words keep the old near-linear curve: easing each word in would stop the
+reading pace at every word.
 
 ### Clock corrections are slewed, not snapped
 
@@ -740,6 +747,9 @@ cap). A real seek never gets here: every Media3 position jump bumps `clockRevisi
 resume or a source jump and keeps the hard re-anchor and ink floor. `HighlightCalibration.smoothCorrections` turns it off;
 Settings → Developer → **Smooth ink clock** drives it for A/B listening.
 Pinned by `HighlightSyncTest` ("a one-poll audio clock glitch…").
+Web does the same in `HighlightSync.ts`. It samples the player every frame, not
+every 33 ms, so its projection keeps the fraction of a millisecond that Android
+drops; dropped at every frame it would trail the voice by several.
 
 ### The sweep lifecycle
 

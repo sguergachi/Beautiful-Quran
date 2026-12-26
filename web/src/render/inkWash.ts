@@ -27,7 +27,7 @@ import {
   glintLightLevel,
   glintResonance,
 } from './glintLight'
-import { cubicBezierTuple, type CubicBezierEase } from '../ui/motion/easing'
+import { cubicBezierTuple, INK_RELEASE, type CubicBezierEase } from '../ui/motion/easing'
 
 /** Subpixel steps even on long words; keep the cache bounded across tuning changes. */
 const WASH_STEPS = 256
@@ -422,7 +422,7 @@ export function runRepeatFadeOut(
   setRepeatWashProgress(el, 1)
   return runWash(
     durationMs,
-    sweepEase(),
+    INK_RELEASE,
     cubicBezierEase,
     (_p, eased) => {
       el.style.opacity = String(1 - eased)
@@ -571,7 +571,7 @@ export function runGlintFadeOut(
     const from = Number(el.style.opacity || 0)
     return runWash(
       durationMs,
-      sweepEase(),
+      INK_RELEASE,
       cubicBezierEase,
       (_p, eased) => {
         el.style.opacity = String(from * (1 - eased))

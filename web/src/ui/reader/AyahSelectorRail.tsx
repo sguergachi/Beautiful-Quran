@@ -87,6 +87,8 @@ type Props = {
   marks?: RailMarks | null
   side: 'left' | 'right'
   receded: boolean
+  /** Keep the collapsed tap strip clear of the gather ordinals. */
+  gathering?: boolean
   /** Commit after the settle + grace countdown (or a tap away). */
   onJump: (ayah: number) => void
   /** Fires when the magnification wheel opens or collapses. */
@@ -163,6 +165,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     marks,
     side,
     receded,
+    gathering,
     onJump,
     onExpandedChange,
     onCollapsedCenterY,
@@ -790,6 +793,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
       className="ayah-rail"
       data-side={side}
       data-receded={receded}
+      data-gathering={gathering || undefined}
       data-expanded={hitExpanded ? 'true' : 'false'}
       style={{ '--rail-hit-h': `${collapsedHitHeight}px` } as CSSProperties}
     >

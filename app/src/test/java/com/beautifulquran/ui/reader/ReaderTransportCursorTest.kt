@@ -110,6 +110,17 @@ class ReaderTransportCursorTest {
         assertEquals(200, cursor.current(148, 4_133, transition).sinceEntryMs)
     }
 
+    @Test
+    fun `a voice in another chapter is measured from where its verse began too`() {
+        // Hani 4:148, entered at 3933 ms by running on, then by Back restarting it.
+        val ranOn = seek(4, 3_933).copy(reason = Player.DISCONTINUITY_REASON_AUTO_TRANSITION)
+        assertEquals(200, ReaderTransportCursor.heardMs(4_133, ranOn))
+        assertEquals(200, ReaderTransportCursor.heardMs(4_133, seek(5, 3_933)))
+        assertEquals(1_400, ReaderTransportCursor.heardMs(5_333, seek(5, 3_933)))
+        // A jump well into a verse is not its opening.
+        assertEquals(20_100, ReaderTransportCursor.heardMs(20_100, seek(6, 20_000)))
+    }
+
     private fun seek(clockId: Long, positionMs: Long) = PlaybackPositionEvents(
         clockId = clockId,
         reason = Player.DISCONTINUITY_REASON_SEEK,

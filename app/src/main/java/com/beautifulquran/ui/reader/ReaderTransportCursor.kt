@@ -48,7 +48,7 @@ internal class ReaderTransportCursor {
         entry = null
     }
 
-    private companion object {
+    companion object {
         /**
          * A verse restart asks for the verse's opening, and the player lands
          * past its skipped quiet lead-in, not on 0 ms. Waiting for an exact 0
@@ -57,9 +57,24 @@ internal class ReaderTransportCursor {
          * the previous verse. A lead-in is never this long; a midpoint seek is
          * always further in.
          */
-        const val OPENING_LANDING_MAX_MS = 5_000L
+        private const val OPENING_LANDING_MAX_MS = 5_000L
 
-        fun landedOn(target: Position, landedMs: Long): Boolean =
+        private fun landedOn(target: Position, landedMs: Long): Boolean =
             if (target.positionMs == 0L) landedMs in 0..OPENING_LANDING_MAX_MS else landedMs == target.positionMs
+
+        /**
+         * How long a verse has been heard, for a voice no cursor follows (it is
+         * in another chapter): since it ran on or was restarted into its opening,
+         * else since the file's start. By the file alone, Back never left a verse
+         * whose skipped lead-in outlasts the restart window (Hani 4:148, 3933 ms).
+         */
+        fun heardMs(positionMs: Long, events: PlaybackPositionEvents): Long {
+            val entered = when (events.reason) {
+                Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> events.positionMs
+                Player.DISCONTINUITY_REASON_SEEK -> events.positionMs.takeIf { it in 0..OPENING_LANDING_MAX_MS }
+                else -> null
+            }
+            return (positionMs - (entered ?: 0L)).coerceAtLeast(0L)
+        }
     }
 }

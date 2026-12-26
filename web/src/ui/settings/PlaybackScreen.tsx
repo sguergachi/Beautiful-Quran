@@ -6,7 +6,7 @@ import { PaperSwitch } from '../kit/PaperSwitch'
 import { PaperSegmented } from '../kit/PaperSegmented'
 import type { BrushCircleParams } from '../kit/brushMark'
 
-/** How recitation carries on between verses — Android's Playback page. */
+/** How recitation carries on between verses and chapters — Android's Playback page. */
 export function PlaybackScreen({
   settings,
   brushParams,
@@ -25,8 +25,17 @@ export function PlaybackScreen({
       </button>
       <h1>Playback</h1>
       <p className="settings-caption reciters-caption">
-        How recitation carries on between verses.
+        How recitation carries on between verses and chapters.
       </p>
+
+      <section className="settings-section">
+        <PaperSwitch
+          label="Play on to the next chapter"
+          checked={settings.autoplayNextChapter}
+          onChange={(on) => appStore.updateSettings({ autoplayNextChapter: on })}
+        />
+        <p className="settings-caption">When a chapter ends, the next one in the book begins.</p>
+      </section>
 
       <section className="settings-section">
         <PaperSwitch

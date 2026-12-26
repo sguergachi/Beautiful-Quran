@@ -5,8 +5,7 @@ export function verseGapLabel(seconds: number): string {
 }
 
 /** The note under Settings' Playback row. */
-export function playbackSummary(verseGapSeconds: number): string {
-  return verseGapSeconds > 0
-    ? `${verseGapSeconds} s between verses`
-    : 'Verses follow one another'
+export function playbackSummary(autoplayNextChapter: boolean, verseGapSeconds: number): string {
+  const chapters = autoplayNextChapter ? 'Plays on to the next chapter' : "Stops at the chapter's end"
+  return verseGapSeconds > 0 ? `${chapters} · ${verseGapSeconds} s between verses` : chapters
 }

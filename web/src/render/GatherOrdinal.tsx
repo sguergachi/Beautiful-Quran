@@ -1,7 +1,7 @@
 /**
  * The gather ordinal in the soak's top corner — Android `GatherOrdinalMark`:
- * a Western numeral held by a tight ink-brush circle, in the bookmark gutter.
- * Ink, not gold.
+ * a Western numeral held by a tight ink-brush circle, in the margin facing the
+ * bookmark ribbon. Ink, not gold.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { brushCircleParams, brushMarkPath, type BrushBox } from '../ui/kit/brushMark'

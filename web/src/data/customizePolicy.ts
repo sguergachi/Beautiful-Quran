@@ -25,8 +25,41 @@ export function applyReadingLayout(
   return { readingLayout: layout }
 }
 
-export function applyReadingMode(mode: ReadingMode): Partial<Settings> {
+export function applyReadingMode(
+  mode: ReadingMode,
+  settings?: Pick<Settings, 'showWordGloss' | 'showTranslation'>,
+): Partial<Settings> {
+  if (
+    mode === 'arabic_english' &&
+    settings &&
+    !settings.showWordGloss &&
+    !settings.showTranslation
+  ) {
+    return { readingMode: mode, showWordGloss: true }
+  }
   return { readingMode: mode }
+}
+
+/** Turning word-by-word off in Both returns View to Arabic only. */
+export function applyWordGloss(
+  settings: Pick<Settings, 'readingMode'>,
+  showWordGloss: boolean,
+): Partial<Settings> {
+  if (!showWordGloss && settings.readingMode === 'arabic_english') {
+    return { showWordGloss: false, readingMode: 'arabic_only' }
+  }
+  return { showWordGloss }
+}
+
+/** Turning ayah translation off with word-by-word already off returns View to Arabic only. */
+export function applyAyahTranslation(
+  settings: Pick<Settings, 'readingMode' | 'showWordGloss'>,
+  showTranslation: boolean,
+): Partial<Settings> {
+  if (!showTranslation && !settings.showWordGloss && settings.readingMode === 'arabic_english') {
+    return { showTranslation: false, readingMode: 'arabic_only' }
+  }
+  return { showTranslation }
 }
 
 /** Which English the English Mushaf leaf may be set from (Android ENGLISH_LEAF_TEXTS). */
@@ -61,10 +94,12 @@ export function showsWordGlossChrome(mode: ReadingMode): boolean {
   return mode === 'arabic_english'
 }
 
-export function showsPreviewWordGloss(
-  mode: ReadingMode,
-  showWordGloss: boolean,
-): boolean {
+/**
+ * Whether each Arabic word stands in its own tile, over its meaning (and its
+ * transliteration, when that is on). With word-by-word off the verse is one
+ * flowing line, exactly as in the Arabic view (Android `wordTiles`).
+ */
+export function showsWordTiles(mode: ReadingMode, showWordGloss: boolean): boolean {
   return showsWordGlossChrome(mode) && showWordGloss
 }
 

@@ -223,7 +223,9 @@ export class RuntimeMushafCache {
     if (!this.state || !fresh(this.state.updatedAtMs, this.now())) {
       await this.refresh()
     } else if (refreshDue(this.state.updatedAtMs, this.now())) {
-      await this.refresh()
+      // Still in force for a day: the book opens on it and takes the new one
+      // when it lands, rather than hold the cover on a slow network.
+      void this.refresh()
     }
   }
 

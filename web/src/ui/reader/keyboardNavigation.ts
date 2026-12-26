@@ -32,7 +32,7 @@ export function readerKeyboardAction(
 /** Native controls retain their browser keyboard behavior. */
 export function isKeyboardControl(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(
-    target.closest('input, textarea, select, button, [contenteditable="true"], [role="slider"]'),
+    target.closest('input, textarea, select, button, [contenteditable="true"], [role="slider"], [role="radio"]'),
   )
 }
 

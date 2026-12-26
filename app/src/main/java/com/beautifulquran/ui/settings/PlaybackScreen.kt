@@ -20,11 +20,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.Settings
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
+import com.beautifulquran.data.BrushCircleStyle
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
+import com.beautifulquran.ui.theme.brushCircleParams
+import com.beautifulquran.ui.theme.shippedCheckParams
 import com.beautifulquran.ui.theme.verticalFadingEdges
 
 /** The pauses Playback offers between verses, in seconds; 0 is none. */
@@ -87,39 +91,64 @@ internal fun PlaybackPage(
             LeafIntro("How recitation carries on between verses and chapters.")
 
             Spacer(Modifier.height(36.dp))
-            ToggleRow(
-                label = "Play on to the next chapter",
-                checked = settings.autoplayNextChapter,
-                onChange = onToggleAutoplay,
+            PlaybackOptions(
+                settings = settings,
+                onToggleAutoplay = onToggleAutoplay,
+                onToggleSkipRepeatedBasmalah = onToggleSkipRepeatedBasmalah,
+                onSetVerseGap = onSetVerseGap,
+                between = 36.dp,
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
-            )
-            Caption("When a chapter ends, the next one in the book begins.")
-
-            Spacer(Modifier.height(36.dp))
-            ToggleRow(
-                label = "Bismillah once when repeating",
-                checked = settings.skipRepeatedBasmalah,
-                onChange = onToggleSkipRepeatedBasmalah,
-                checkParams = checkParams,
-                checkPaintToken = checkPaintToken,
-            )
-            Caption("Repeating a chapter opens with it the first time only. Another chapter starts afresh.")
-
-            Spacer(Modifier.height(36.dp))
-            SectionLabel("Pause between verses")
-            Spacer(Modifier.height(10.dp))
-            InkCircledChoiceRow(
-                entries = VERSE_GAP_CHOICES,
-                selected = settings.verseGapSeconds,
-                params = brushParams,
+                brushParams = brushParams,
                 paintToken = paintToken,
-                label = ::verseGapLabel,
-                onSelect = onSetVerseGap,
             )
-            Caption("Silence after each verse, to repeat it or reflect.")
-
             Spacer(Modifier.height(48.dp))
         }
     }
+}
+
+/** The page's controls, [between] apart: also the reader panel's Playback page. */
+@Composable
+internal fun PlaybackOptions(
+    settings: Settings,
+    onToggleAutoplay: (Boolean) -> Unit,
+    onToggleSkipRepeatedBasmalah: (Boolean) -> Unit,
+    onSetVerseGap: (Int) -> Unit,
+    between: Dp,
+    checkParams: BrushCheckParams = shippedCheckParams(),
+    checkPaintToken: Int = 0,
+    brushParams: BrushCircleParams = brushCircleParams(BrushCircleStyle.BASELINE),
+    paintToken: Int = 0,
+) {
+    ToggleRow(
+        label = "Play on to the next chapter",
+        checked = settings.autoplayNextChapter,
+        onChange = onToggleAutoplay,
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("When a chapter ends, the next one in the book begins.")
+
+    Spacer(Modifier.height(between))
+    ToggleRow(
+        label = "Bismillah once when repeating",
+        checked = settings.skipRepeatedBasmalah,
+        onChange = onToggleSkipRepeatedBasmalah,
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Repeating a chapter opens with it the first time only. Another chapter starts afresh.")
+
+    Spacer(Modifier.height(between))
+    SectionLabel("Pause between verses")
+    Spacer(Modifier.height(10.dp))
+    InkCircledChoiceRow(
+        entries = VERSE_GAP_CHOICES,
+        selected = settings.verseGapSeconds,
+        params = brushParams,
+        paintToken = paintToken,
+        label = ::verseGapLabel,
+        onSelect = onSetVerseGap,
+    )
+    Caption("Silence after each verse, to repeat it or reflect.")
 }

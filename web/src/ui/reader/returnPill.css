@@ -1,0 +1,81 @@
+/* Android ReturnPill: the NEXT / Open pill's green wash, 44 high, sans verb. */
+.return-pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6.55rem + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  transform: translateX(-50%);
+  display: flex;
+  height: 44px;
+  max-width: min(340px, calc(100% - 56px));
+  margin: 0 0 10px;
+  /* The search dials pane's hairline (.search-dials). */
+  border: 1px solid var(--ink-rung-hairline);
+  border-radius: 999px;
+  background: var(--green-wash);
+  animation: float-in 280ms var(--ease-sheet, ease);
+}
+/* The Mushaf leaf's bar is taller by its page dial. */
+.return-pill:has(~ .player-bar[data-mushaf-leaf]) {
+  bottom: calc(8.8rem + env(safe-area-inset-bottom, 0px));
+}
+.return-pill button {
+  height: 100%;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.return-pill-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 var(--pill-inset, 24px) 0 14px;
+  color: var(--accent);
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+.return-pill path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.return-pill-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.return-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.return-pill-detail {
+  flex: none;
+  margin-inline-start: -8px; /* the gap belongs to the chevron, not the reference */
+  white-space: pre;
+  color: var(--green-ink);
+  font-variant-numeric: lining-nums;
+}
+/* Its own 44px target, so it never also goes back. */
+.return-pill-dismiss {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  color: var(--ink-rung-quiet);
+}
+.return-pill-go:not(:last-child) {
+  padding-inline-end: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .return-pill {
+    animation: none;
+  }
+}

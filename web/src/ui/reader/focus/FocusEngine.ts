@@ -138,6 +138,14 @@ export function jumpDurationMs(jumpDistanceItems: number): number {
   return Math.round(JUMP_MIN_MS + (JUMP_MAX_MS - JUMP_MIN_MS) * t)
 }
 
+/** The longest stretch glided through (the landing half of Android `ListGlide`'s trip). */
+export const GLIDE_DOORSTEP_VIEWPORTS = 4
+
+/** Longer for longer trips, but by the logarithm of the screens crossed (Android `ListGlide`). */
+export function glideDurationMs(viewports: number): number {
+  return Math.round(Math.min(900, 380 + 160 * Math.log(1 + Math.max(0, viewports))))
+}
+
 export function homeScrollStep(
   remainingPx: number,
   progress: number,
@@ -237,6 +245,8 @@ export const FocusEngine = {
   isChapterTopFocusTarget,
   planJump,
   jumpDurationMs,
+  GLIDE_DOORSTEP_VIEWPORTS,
+  glideDurationMs,
   homeScrollStep,
   shouldTeleport,
   readingLinePx,

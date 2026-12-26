@@ -74,4 +74,41 @@ describe('HighlightEngine V2 parity', () => {
     expect(frame.heardMs).toBe(349)
     expect(frame.inkMs).toBe(398)
   })
+
+  /** Steady polls with the player reading [glitchMs] off for one poll; ink sampled at 120 Hz. */
+  const glitchSeries = (smoothCorrections: boolean, glitchMs: number, polls = 200, glitchAt = 80, pollMs = 33) => {
+    const t = { revision: 1, timings: PreparedTimings.prepare([{ position: 1, startMs: 0, endMs: 60_000 }]), voiceStartMs: 0 }
+    const calibration = { outputLagWallMs: 0, wordLeadMs: 0, smoothCorrections }
+    let state = sampleHighlight(null, input(0, 0), t, calibration)
+    const inks: number[] = []
+    for (let i = 1; i <= polls; i++) {
+      const at = i * pollMs
+      state = sampleHighlight(state, input(at + (i === glitchAt ? glitchMs : 0), at), t, calibration)
+      for (let f = 0; f < 4; f++) inks.push(highlightFrame(state, (at + Math.trunc(f * pollMs / 4)) * 1e6).inkMs)
+    }
+    return inks
+  }
+  const steps = (inks: number[]) => inks.slice(1).map((ink, i) => ink - inks[i]!)
+  it('a one-poll audio clock glitch no longer holds then jumps the ink', () => {
+    for (const glitch of [-120, 120, -200, 200]) {
+      const hard = steps(glitchSeries(false, glitch)).slice(300), soft = steps(glitchSeries(true, glitch))
+      const stalls = (xs: number[]) => xs.filter((x) => x === 0).length
+      expect(Math.max(...hard) > 12 || stalls(hard) > 2, `glitch ${glitch}`).toBe(true)
+      expect(Math.max(...soft.slice(300)), `glitch ${glitch}`).toBeLessThanOrEqual(11)
+      expect(stalls(soft.slice(300)), `glitch ${glitch}`).toBeLessThanOrEqual(1)
+      expect(Math.min(...soft)).toBeGreaterThanOrEqual(0)
+    }
+  })
+  it('a slewed correction converges back onto the player clock', () => {
+    expect(Math.abs(glitchSeries(true, -120).at(-1)! - (200 * 33 + 24))).toBeLessThanOrEqual(12)
+  })
+  it('a gap too large for a hiccup keeps the hard re-anchor', () => {
+    expect(glitchSeries(true, -400)).toEqual(glitchSeries(false, -400))
+  })
+  it('steady polls leave the clock at nominal speed, at the frame rate the web polls too', () => {
+    for (const pollMs of [33, 8]) {
+      const soft = glitchSeries(true, 0, 200, 80, pollMs), hard = glitchSeries(false, 0, 200, 80, pollMs)
+      soft.forEach((ink, i) => expect(Math.abs(ink - hard[i]!)).toBeLessThanOrEqual(3))
+    }
+  })
 })

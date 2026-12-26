@@ -71,40 +71,19 @@ export async function fetchBytesAsync(
   return out.buffer
 }
 
-/**
- * Last-resort same-origin (or CORS) byte load via synchronous XHR.
- * Used only when async fetch fails — e.g. flaky mobile networks mid-stream.
- */
-export function fetchBytesSync(url: string): ArrayBuffer {
-  const xhr = new XMLHttpRequest()
-  xhr.open('GET', url, /* async */ false)
-  xhr.responseType = 'arraybuffer'
-  xhr.send(null)
-  if (xhr.status !== 200 && xhr.status !== 0) {
-    throw new Error(`Sync fetch failed for ${url} (${xhr.status})`)
-  }
-  const buf = xhr.response as ArrayBuffer | null
-  if (!buf || buf.byteLength === 0) {
-    throw new Error(`Sync fetch returned empty body for ${url}`)
-  }
-  return buf
-}
+/** How long a dropped connection is given before the one retry. */
+const RETRY_DELAY_MS = 600
 
-/** Prefer async fetch; fall back to sync XHR if it fails. */
+/** One retry: a mobile network often drops the first long download. */
 export async function fetchBytes(
   url: string,
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<ArrayBuffer> {
   try {
     return await fetchBytesAsync(url, onProgress)
-  } catch (asyncErr) {
-    try {
-      return fetchBytesSync(url)
-    } catch (syncErr) {
-      const asyncMsg = asyncErr instanceof Error ? asyncErr.message : String(asyncErr)
-      const syncMsg = syncErr instanceof Error ? syncErr.message : String(syncErr)
-      throw new Error(`Failed to load ${url} (async: ${asyncMsg}; sync: ${syncMsg})`)
-    }
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    return fetchBytesAsync(url, onProgress)
   }
 }
 

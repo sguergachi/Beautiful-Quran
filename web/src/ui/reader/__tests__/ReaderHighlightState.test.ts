@@ -5,7 +5,10 @@ import {
   readerAyahInkPolicyActive,
   readerHighlightKey,
   readerHighlightState,
-  readerInkAyah, streamWaitEngages } from '../ReaderHighlightState'
+  readerInkAyah,
+  streamWaitEngages,
+  StreamWaitRelease,
+} from '../ReaderHighlightState'
 
 function prepared(segments: Segment[]) {
   return PreparedTimings.prepare(segments)
@@ -131,5 +134,28 @@ describe('stream wait and word taps', () => {
     expect(streamWaitEngages(true, false)).toBe(true)
     expect(streamWaitEngages(true, true)).toBe(false)
     expect(streamWaitEngages(false, false)).toBe(false)
+  })
+})
+
+describe('StreamWaitRelease', () => {
+  it('wakes with the voice after a seek or a single download, and holds a starving stream', () => {
+    const wait = new StreamWaitRelease()
+    expect(wait.holdMs(0)).toBe(0)
+    // Back, then Back again: two seeks, never a hold.
+    wait.engaged(1_000)
+    expect(wait.holdMs(1_070)).toBe(0)
+    wait.engaged(3_000)
+    expect(wait.holdMs(3_070)).toBe(0)
+    // One download, then another right after it.
+    wait.engaged(5_000)
+    expect(wait.holdMs(7_000)).toBe(0)
+    wait.engaged(9_000)
+    expect(wait.holdMs(11_000)).toBe(700)
+    // A seek straight after a stall is still a seek.
+    wait.engaged(12_000)
+    expect(wait.holdMs(12_070)).toBe(0)
+    // Long after, a stall is a fresh one.
+    wait.engaged(60_000)
+    expect(wait.holdMs(62_000)).toBe(0)
   })
 })

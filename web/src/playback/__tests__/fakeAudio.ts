@@ -20,7 +20,7 @@ export class FakeAudio extends EventTarget {
     this.paused = false
     this.ended = false
     this.emit('play')
-    this.emit('playing')
+    if (this.readyState >= 3) this.emit('playing')
   })
 
   readonly pause = vi.fn(() => {

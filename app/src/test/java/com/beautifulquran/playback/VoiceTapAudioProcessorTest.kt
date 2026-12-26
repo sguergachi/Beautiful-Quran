@@ -84,6 +84,51 @@ class VoiceTapAudioProcessorTest {
         assertEquals(0.0, voice.mediaMsOfContent(0.0), 1e-6)
     }
 
+    /** Unknown is Media3's cue to refresh the position every 10 ms instead of every half buffer. */
+    @Test
+    fun `the player sleeps long only while nobody follows its position`() {
+        var now = 0L
+        val position = FollowedPosition { now }
+        val output = Sink(VoiceTapAudioProcessor(position)).output
+        assertEquals(250_000L, output.audioTrackBufferSizeUs)
+        position.read()
+        assertEquals(C.TIME_UNSET, output.audioTrackBufferSizeUs)
+        // A paused reader still polls four times a second.
+        now += 250_000_000L
+        assertEquals(C.TIME_UNSET, output.audioTrackBufferSizeUs)
+        now += FollowedPosition.LINGER_NS
+        assertEquals(250_000L, output.audioTrackBufferSizeUs)
+    }
+
+    @Test
+    fun `the voice runs on from the last look only while it is moving`() {
+        var now = 0L
+        val position = FollowedPosition { now }
+        val sink = Sink(VoiceTapAudioProcessor(position))
+        fun look(atMs: Long, positionMs: Long) {
+            now = atMs * 1_000_000L
+            sink.presentedUs = positionMs * 1_000L
+            sink.output.getCurrentPositionUs(false)
+        }
+        // Ready, but the track has not started to sound: no running on.
+        look(0, 0); look(100, 0)
+        now = 200_000_000L
+        assertEquals(0L, position.staleMs(1f))
+        look(210, 10); look(220, 20)
+        now += 180_000_000L
+        assertEquals(180L, position.staleMs(1f))
+        assertEquals(270L, position.staleMs(1.5f))
+        now += 5_000_000_000L
+        assertEquals(500L, position.staleMs(1f))
+        sink.output.pause()
+        assertEquals(0L, position.staleMs(1f))
+        look(9_000, 30); look(9_010, 40)
+        now += 50_000_000L
+        assertEquals(50L, position.staleMs(1f))
+        sink.output.flush()
+        assertEquals(0L, position.staleMs(1f))
+    }
+
     private fun withTap(check: (VoiceTapAudioProcessor, Sink, VoiceEnergy) -> Unit) {
         val voice = VoiceEnergy { 2000L }
         val tap = VoiceTapAudioProcessor()

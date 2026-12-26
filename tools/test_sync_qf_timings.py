@@ -1,10 +1,48 @@
 """Regression checks for private runtime export and reproducible occurrence hashes."""
 import json
+import os
+import tempfile
+from pathlib import Path
 import sqlite3
 import unittest
 from unittest.mock import patch
 
 import sync_qf_timings as sync
+
+
+class CloudflareTokenTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.file = Path(self.dir.name) / "cloudflare-api-token"
+
+    def save(self, text, mode=0o600):
+        self.file.write_text(text)
+        os.chmod(self.file, mode)
+
+    def test_saved_token_file_is_read_so_no_publish_asks_again(self):
+        self.save("saved-token\n")
+        self.assertEqual(sync.cloudflare_token(self.file, environ={}), "saved-token")
+
+    def test_environment_token_wins_over_the_file(self):
+        self.save("saved-token")
+        self.assertEqual(sync.cloudflare_token(self.file, environ={"CLOUDFLARE_API_TOKEN": "env"}), "env")
+
+    def test_missing_file_names_where_to_save_the_token(self):
+        with self.assertRaisesRegex(ValueError, str(self.file)):
+            sync.cloudflare_token(self.file, environ={})
+
+    def test_readable_or_empty_file_is_refused(self):
+        self.save("saved-token", mode=0o644)
+        with self.assertRaisesRegex(ValueError, "0600"):
+            sync.cloudflare_token(self.file, environ={})
+        self.save("  \n")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            sync.cloudflare_token(self.file, environ={})
+
+    def test_default_lives_beside_the_maintenance_key(self):
+        self.assertEqual(sync.DEFAULT_CLOUDFLARE_TOKEN_FILE.parent,
+                         Path.home() / ".config" / "beautiful-quran")
 
 
 class TimingExportTest(unittest.TestCase):

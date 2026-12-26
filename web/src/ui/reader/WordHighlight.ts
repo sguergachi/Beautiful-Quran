@@ -1,20 +1,18 @@
 import { inkAlpha, InkState } from './InkEngine'
 
-/** Lerp Upcoming → Active ink for secondary lines that never letter-reveal. */
-export function wordFadeAlpha(progress: number): number {
-  const resting = inkAlpha(InkState.Upcoming)
+/**
+ * A fade spent evenly in *perceived* ink: the eye reads it by ratio, so
+ * 27% → 35% looks as big a step as 77% → 100%. Android `glossFadeAlpha`.
+ */
+export function glossFadeAlpha(progress: number, resting: number, full: number): number {
   const p = Math.min(1, Math.max(0, progress))
-  return resting + (1 - resting) * p
+  if (resting <= 0 || full <= 0) return resting + (full - resting) * p
+  return resting * (full / resting) ** p
 }
 
-/** Android `WordHighlight.secondaryAlpha` renderer policy. */
-export function secondaryAlpha(
-  state: InkState,
-  repeat: boolean,
-  sweepProgress: number,
-): number {
-  if (state === InkState.Active && !repeat) return wordFadeAlpha(sweepProgress)
-  return inkAlpha(state)
+/** Upcoming → Active ink for secondary lines that never letter-reveal. */
+export function wordFadeAlpha(progress: number): number {
+  return glossFadeAlpha(progress, inkAlpha(InkState.Upcoming), 1)
 }
 
 /** Combined block-translation ink strength used for diagnostics and tests. */

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -3422,8 +3423,8 @@ fun AyahBlock(
     /** Hands the editing note's live bounds to the focus controller. */
     onKeepAnnotationInView: OnKeepAnnotationInView? = null,
     /** Bookmark ribbon lives in this block's outer margin (opposite the
-     * ayah selector). Null hides the ribbon entirely. While gathering,
-     * [gatherOrdinal] reuses this margin instead of the ribbon. */
+     * ayah selector). Null hides the ribbon entirely. While gathering, only
+     * saved ribbons stay, inert; [gatherOrdinal] takes the other margin. */
     bookmarkSide: AyahSelectorSide? = null,
     bookmarked: Boolean = false,
     placeMarked: Boolean = false,
@@ -3882,7 +3883,8 @@ fun AyahBlock(
                         translationRecess = { translationRecess.value },
                         onAnnotationChange = onAnnotationChange,
                         onEditDone = { onAnnotationEditDone?.invoke() },
-                        onStartEdit = onEditAnnotation,
+                        // Gathering, the note is part of the verse's tap target.
+                        onStartEdit = if (gathering) onAyahClick else onEditAnnotation,
                         onDelete = onAnnotationDelete,
                         listCoordinates = listCoordinates,
                         onKeepInView = onKeepAnnotationInView,
@@ -3902,6 +3904,8 @@ fun AyahBlock(
         }
 
         if (gatherOrdinal != null && bookmarkSide != null) {
+            // In the margin facing the ribbon, so neither gives way to the other.
+            val onLeft = bookmarkSide == AyahSelectorSide.RIGHT
             Box(Modifier.matchParentSize()) {
                 GatherOrdinalMark(
                     ordinal = gatherOrdinal,
@@ -3909,36 +3913,26 @@ fun AyahBlock(
                     onClick = onAyahMarkClick,
                     modifier = Modifier
                         .align(
-                            if (bookmarkSide == AyahSelectorSide.RIGHT) {
-                                AbsoluteAlignment.TopRight
-                            } else {
-                                AbsoluteAlignment.TopLeft
-                            },
+                            if (onLeft) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight,
                         )
-                        .padding(
-                            start = if (bookmarkSide == AyahSelectorSide.LEFT) {
-                                GatherOrdinalSoakInset
-                            } else {
-                                0.dp
-                            },
-                            end = if (bookmarkSide == AyahSelectorSide.RIGHT) {
-                                GatherOrdinalSoakInset
-                            } else {
-                                0.dp
-                            },
+                        .absolutePadding(
+                            left = if (onLeft) GatherOrdinalSoakInset else 0.dp,
+                            right = if (onLeft) 0.dp else GatherOrdinalSoakInset,
                             top = GatherOrdinalSoakInset,
                         )
                         .fillMaxHeight(),
                 )
             }
-        } else if (bookmarkSide != null && onToggleBookmark != null) {
+        }
+
+        if (bookmarkSide != null && onToggleBookmark != null && (!gathering || bookmarked)) {
             // matchParentSize (not fillMaxHeight): the ayah Box is wrap-content,
             // so fillMaxHeight would measure to 0 and the ribbon would vanish.
             // This sizes to the Column after layout, keeping the ribbon in-block.
             Box(Modifier.matchParentSize()) {
                 VerseBookmarkRibbon(
                     bookmarked = bookmarked,
-                    placeMarked = placeMarked,
+                    placeMarked = placeMarked && !gathering,
                     placeUnfurlSignal = placeUnfurlSignal,
                     onPlaceUnfurlConsumed = onPlaceUnfurlConsumed,
                     reservePlaceLane = true,
@@ -3971,9 +3965,9 @@ fun AyahBlock(
 }
 
 /**
- * Western gather ordinal in the gold soak's top corner, still in the
- * 38 dp bookmark gutter the verse already leaves. A tight ink-brush
- * circle holds the digit. The slot never enters the Hafs. Ink, not gold.
+ * Western gather ordinal in the gold soak's top corner, in the 38 dp
+ * margin facing the bookmark ribbon. A tight ink-brush circle holds the
+ * digit. The slot never enters the Hafs. Ink, not gold.
  */
 @Composable
 private fun GatherOrdinalMark(
@@ -4246,7 +4240,9 @@ fun OrnateSurahTitle(
     val ornament = remember(chapterNumber, ayahCount) {
         generateChapterOrnament(chapterOrnamentSeed(chapterNumber, ayahCount))
     }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // As wide as its ink: the bar centres it on the screen, and moves it off
+    // that line only as far as a long name needs to clear the buttons.
+    BoxWithConstraints(modifier) {
         val arabicFontSize = if (maxWidth < 150.dp) 17.sp else 18.sp
         val transliterationSpacing = when {
             maxWidth >= 200.dp -> CAPS_TRACKING
@@ -4255,7 +4251,6 @@ fun OrnateSurahTitle(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(),
         ) {
             GeneratedChapterRosette(
                 spec = ornament.rosette,
@@ -4282,7 +4277,6 @@ fun OrnateSurahTitle(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(top = 2.dp)
                     // Hafs' line box leaves air under the descenders; hand it to
                     // the line beneath, so the caps line sits close to the name
@@ -4312,7 +4306,6 @@ fun OrnateSurahTitle(
                 autoSize = fitOneLine(capsStyle.fontSize),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(bottom = TOP_BAR_NAME_TRIM),
             )
         }

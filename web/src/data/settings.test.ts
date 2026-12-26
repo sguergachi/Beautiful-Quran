@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyAyahTranslation,
   applyReadingMode,
+  applyWordGloss,
   readingAppearanceKey,
   customizeSummary,
-  showsPreviewWordGloss,
+  showsWordTiles,
   showsWordGlossChrome,
   wordSearchSources,
 } from './customizePolicy'
@@ -142,8 +144,9 @@ describe('customize reading settings', () => {
   it('offers word gloss only on bilingual scroll', () => {
     expect(showsWordGlossChrome('arabic_english')).toBe(true)
     expect(showsWordGlossChrome('arabic_only')).toBe(false)
-    expect(showsPreviewWordGloss('arabic_english', true)).toBe(true)
-    expect(showsPreviewWordGloss('arabic_english', false)).toBe(false)
+    expect(showsWordTiles('arabic_english', true)).toBe(true)
+    expect(showsWordTiles('arabic_english', false)).toBe(false)
+    expect(showsWordTiles('arabic_only', true)).toBe(false)
   })
 
   it('searches only the selected reader text', () => {
@@ -168,6 +171,73 @@ describe('customize reading settings', () => {
     expect(applyReadingMode('arabic_english')).toEqual({
       readingMode: 'arabic_english',
     })
+    expect(
+      applyReadingMode('arabic_english', { showWordGloss: false, showTranslation: false }),
+    ).toEqual({
+      readingMode: 'arabic_english',
+      showWordGloss: true,
+    })
+    expect(
+      applyReadingMode('arabic_english', { showWordGloss: false, showTranslation: true }),
+    ).toEqual({
+      readingMode: 'arabic_english',
+    })
+  })
+
+  it('returns Both to Arabic only when word-by-word is disabled', () => {
+    expect(applyWordGloss({ readingMode: 'arabic_english' }, false)).toEqual({
+      showWordGloss: false,
+      readingMode: 'arabic_only',
+    })
+    expect(applyWordGloss({ readingMode: 'arabic_english' }, true)).toEqual({
+      showWordGloss: true,
+    })
+    expect(applyWordGloss({ readingMode: 'arabic_only' }, false)).toEqual({
+      showWordGloss: false,
+    })
+  })
+
+  it('returns Both to Arabic only when ayah translation is turned off with no word-by-word', () => {
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_english', showWordGloss: false }, false),
+    ).toEqual({
+      showTranslation: false,
+      readingMode: 'arabic_only',
+    })
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_english', showWordGloss: true }, false),
+    ).toEqual({
+      showTranslation: false,
+    })
+    expect(
+      applyAyahTranslation({ readingMode: 'arabic_only', showWordGloss: false }, false),
+    ).toEqual({
+      showTranslation: false,
+    })
+  })
+
+  it('round-trips Both -> word-by-word off -> Both for both translation states', () => {
+    const offNoTrans = {
+      ...normalizeSettings({ readingMode: 'arabic_english', showWordGloss: true, showTranslation: false }),
+    }
+    const afterOff = { ...offNoTrans, ...applyWordGloss(offNoTrans, false) }
+    expect(afterOff.readingMode).toBe('arabic_only')
+    const backToBoth = { ...afterOff, ...applyReadingMode('arabic_english', afterOff) }
+    expect(backToBoth.readingMode).toBe('arabic_english')
+    expect(backToBoth.showWordGloss).toBe(true)
+
+    const withTrans = {
+      ...normalizeSettings({ readingMode: 'arabic_english', showWordGloss: true, showTranslation: true }),
+    }
+    const afterOffWithTrans = { ...withTrans, ...applyWordGloss(withTrans, false) }
+    expect(afterOffWithTrans.readingMode).toBe('arabic_only')
+    const backWithTrans = {
+      ...afterOffWithTrans,
+      ...applyReadingMode('arabic_english', afterOffWithTrans),
+    }
+    expect(backWithTrans.readingMode).toBe('arabic_english')
+    expect(backWithTrans.showWordGloss).toBe(false)
+    expect(backWithTrans.showTranslation).toBe(true)
   })
 
   it('summarises view and verse-mark script', () => {
