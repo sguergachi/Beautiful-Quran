@@ -38,6 +38,9 @@ package com.beautifulquran.domain
  *   [Hold.waqfShare] a closer may spend by letter count, so a high hold
  *   slider does not sprint the run-up on short/medium finals (e.g. عَظِيمًا)
  *   while long closers still get the full share.
+ * - **Waqf by voice** — given a [Voice], neither share is used: the letters
+ *   before the stop are inked at the beat the reciter keeps in the rest of the
+ *   verse, and the hold is whatever is left of their voice ([closerHoldShare]).
  *
  * Pure Kotlin over immutable data, like [HighlightEngine] — no Android or
  * Compose dependencies, unit-tested on the JVM. The counts are murattal
@@ -167,6 +170,31 @@ object TajweedPacing {
          */
         val maddAaridWaqf: Boolean = false,
     )
+
+    /**
+     * How the reciter is saying a verse's closing word, on the media clock:
+     * [voicedMs] is how long they sound it, silence left out, and [beatMs] the
+     * time they give one count in the rest of the verse ([beatMs]), or null
+     * when the verse is too short to tell.
+     */
+    data class Voice(val voicedMs: Float, val beatMs: Float?)
+
+    /**
+     * Milliseconds the reciter gives one count, from the timed words of a verse:
+     * the median over [words] (Hafs Uthmani text to timed length). Leave out the
+     * closing word, whose length is the question. Null under [MIN_BEAT_WORDS]
+     * usable words. A median, because a word can hold a pause or a long madd.
+     */
+    fun beatMs(words: List<Pair<String, Long>>): Float? {
+        val beats = words.mapNotNull { (arabic, ms) ->
+            val events = tokenize(arabic)
+            val counts = events.indices.sumOf { beats(events, it).toDouble() }
+            if (counts < MIN_BEAT_COUNTS || ms <= 0L) null else (ms / counts).toFloat()
+        }.sorted()
+        if (beats.size < MIN_BEAT_WORDS) return null
+        val mid = beats.size / 2
+        return if (beats.size % 2 == 1) beats[mid] else (beats[mid - 1] + beats[mid]) / 2f
+    }
 
     /**
      * Monotone piecewise-linear map from normalized sweep time (0..1 of the
@@ -340,16 +368,24 @@ object TajweedPacing {
      *
      * [prevArabic] is the same-ayah predecessor (Hafs Uthmani) for wasl nūn
      * entry. Null means no predecessor — never looks across an ayah boundary.
+     *
+     * [voice] paces a verse-closing word by the reciter instead of by
+     * [Hold.waqfShare]; other words ignore it.
      */
     fun curve(
         arabic: String,
         spokenFraction: Float = 1f,
         hold: Hold = Hold(),
         prevArabic: String? = null,
+        voice: Voice? = null,
     ): Curve? {
         val events = tokenize(arabic)
         if (events.isEmpty()) return null
+        val closing = voice.takeIf { hold.waqf && hold.isAyahFinal }
         val counts = FloatArray(events.size) { weight(events, it) }
+        // Stopping on a fatḥatān sounds its alif for two counts (madd ʿiwaḍ);
+        // in connected speech it is silent.
+        if (closing != null) iwadIndex(events)?.let { counts[it] = MADD_TABII }
         var letters = counts.count { it > 0f }
         if (letters < MIN_LETTERS) return null
         val n = events.size
@@ -371,7 +407,7 @@ object TajweedPacing {
         val isWaqf = hold.waqf && hold.isAyahFinal
         val waqfIndex =
             if (!isWaqf || lastPronounced < 0) -1
-            else if (hold.maddAaridWaqf) maddAaridIndex(events, counts, lastPronounced)
+            else if (hold.maddAaridWaqf || closing != null) maddAaridIndex(events, counts, lastPronounced)
             else lastPronounced
         if (waqfIndex >= 0) {
             counts[waqfIndex] = maxOf(counts[waqfIndex], MADD_LAZIM)
@@ -389,7 +425,16 @@ object TajweedPacing {
         val spoken = spokenFraction.coerceIn(MIN_SPOKEN_FRACTION, 1f)
         if (held.none { it }) return null
 
-        val dwellShare = (
+        val excess = FloatArray(n) { if (held[it]) (counts[it] - 1f).coerceAtLeast(0.5f) else 0f }
+        val creep = hold.creep.coerceIn(0f, MAX_CREEP)
+        val byVoice = closing?.takeIf { waqfIndex > 0 }?.let {
+            closerHoldShare(events, counts, excess, waqfIndex, lastPronounced, creep, spoken, it)
+        }
+        if (byVoice != null) {
+            // Every hold is in counts of the same beat; the closer takes the rest.
+            for (i in 0 until n) if (held[i]) excess[i] = if (i == waqfIndex) byVoice.closer else excess[i] * byVoice.count
+        }
+        val dwellShare = if (byVoice != null) excess.sum() else (
             if (isWaqf) effectiveWaqfShare(hold.waqfShare, letters, hold.waqfLengthScale)
             else 1f - 1f / hold.cruiseCap.coerceAtLeast(1f)
             ).coerceIn(0f, MAX_DWELL_SHARE)
@@ -397,9 +442,7 @@ object TajweedPacing {
 
         // Time each hold gets, in proportion to how far past a plain harakah
         // it reaches. Width each hold still creeps through while holding.
-        val excess = FloatArray(n) { if (held[it]) (counts[it] - 1f).coerceAtLeast(0.5f) else 0f }
         val excessTotal = excess.sum()
-        val creep = hold.creep.coerceIn(0f, MAX_CREEP)
         var creepWidth = 0f
         for (i in 0 until n) if (held[i]) creepWidth += creep * slotWidth(i, n, counts, lastPronounced)
         // Constant cruise rate: the width left over after the creeps, spread
@@ -497,6 +540,75 @@ object TajweedPacing {
         return (share * factor).coerceIn(0f, MAX_DWELL_SHARE)
     }
 
+    /** One count, and the closing hold, as shares of the closer's voiced time. */
+    private class CloserHold(val count: Float, val closer: Float)
+
+    /**
+     * How long the reciter holds a verse's closing word, heard rather than
+     * assumed. They reach the lengthened letter after the letters before it, at
+     * the beat they keep in the rest of the verse, and hold it for whatever is
+     * left of their voice: 1.8 s of Al-Husary's 5 s لِّلۡمُتَكَبِّرِينَ (39:60), 0.5 s
+     * of Al-Minshawi's 2.5 s. A fixed share of the word inked the last letter
+     * a median 0.56 s before the voice (docs/TAJWEED_PACING.md).
+     *
+     * The run-up is never so slow that less than [MIN_CLOSER_COUNTS] are left
+     * for the hold. With no beat, the word's own counts share out its time, the
+     * hold counting [CLOSER_COUNTS].
+     */
+    private fun closerHoldShare(
+        events: List<Event>,
+        counts: FloatArray,
+        excess: FloatArray,
+        waqfIndex: Int,
+        lastPronounced: Int,
+        creep: Float,
+        spoken: Float,
+        voice: Voice,
+    ): CloserHold? {
+        val n = events.size
+        // A dagger alif rides its consonant, whose own vowel is still run-up.
+        val own = events[waqfIndex].let { if (it.madd && it.haraka) 1f else 0f }
+        val runUp = own + (0 until waqfIndex).sumOf {
+            (if (excess[it] > 0f) counts[it] else beats(events, it)).toDouble()
+        }.toFloat()
+        val voicedMs = voice.voicedMs * spoken
+        if (runUp <= 0f || voicedMs <= 0f) return null
+        // What is said once the hold is over, a mushaddad closer's own ghunnah
+        // included (جَآنّٞ): served in the same beat, so it is not the hold's.
+        val afterHolds = (waqfIndex + 1 until n).sumOf { excess[it].toDouble() }.toFloat()
+        val after = afterHolds + if (lastPronounced > waqfIndex) 0.5f else 0f
+        val count = (voice.beatMs?.takeIf { it > 0f }?.div(voicedMs) ?: (1f / (runUp + CLOSER_COUNTS + after)))
+            .coerceAtMost(1f / (runUp + MIN_CLOSER_COUNTS + after))
+        // The curve cruises at one rate, so the hold is what remains once every
+        // slot is crossed at the run-up's rate and every other hold is served.
+        val slotStart = (waqfIndex + 1f) / n - slotWidth(waqfIndex, n, counts, lastPronounced)
+        var ownHolds = 0f
+        var runUpWidth = slotStart
+        for (i in 0 until waqfIndex) if (excess[i] > 0f) {
+            ownHolds += excess[i]
+            runUpWidth -= creep * slotWidth(i, n, counts, lastPronounced)
+        }
+        if (runUpWidth <= 0f) return null
+        val perWidth = (runUp - ownHolds).coerceAtLeast(MIN_CLOSER_COUNTS) * count / runUpWidth
+        var width = runUpWidth + 1f - slotStart - creep * slotWidth(waqfIndex, n, counts, lastPronounced)
+        for (i in waqfIndex + 1 until n) if (excess[i] > 0f) width -= creep * slotWidth(i, n, counts, lastPronounced)
+        val rest = 1f - perWidth * width - (ownHolds + afterHolds) * count
+        return if (rest > 0f) CloserHold(count, rest) else null
+    }
+
+    /** The alif of a closing fatḥatān (كُفُورٗا), sounded only when stopped on; null if there is none. */
+    private fun iwadIndex(events: List<Event>): Int? {
+        val i = events.lastIndex
+        val donor = events.getOrNull(i - 1) ?: return null
+        return i.takeIf { donor.fathatan && (events[i].base == ALEF || events[i].base == ALEF_MAKSURA) && !events[i].haraka }
+    }
+
+    /** [weight] as a share of the reciter's time: a sākin letter still takes a full beat. */
+    private fun beats(events: List<Event>, i: Int): Float {
+        val w = weight(events, i)
+        return if (w > 0f) w.coerceAtLeast(1f) else 0f
+    }
+
     /**
      * Which letter a pausal stop actually lengthens (madd ʿāriḍ li-s-sukūn):
      * the madd letter immediately before the closer — the ي of ٱلرَّحِيمِ, the
@@ -519,6 +631,7 @@ object TajweedPacing {
         val e = events.getOrNull(i) ?: return false
         if (e.maddah || e.madd) return true
         val prev = events.getOrNull(i - 1)
+        if (prev?.fathatan == true && (e.base == ALEF || e.base == ALEF_MAKSURA)) return true
         return when (e.base) {
             ALEF, ALEF_MAKSURA -> prev?.fatha == true
             WAW -> prev?.damma == true && !e.haraka
@@ -569,6 +682,7 @@ object TajweedPacing {
         var damma = false
         var kasra = false
         var tanween = false
+        var fathatan = false
         var madd = false
         var silent = false
         val haraka: Boolean get() = fatha || damma || kasra
@@ -621,7 +735,10 @@ object TajweedPacing {
                 FATHATAN, DAMMATAN, KASRATAN,
                 OPEN_FATHATAN, OPEN_DAMMATAN, OPEN_KASRATAN,
                 SUBSCRIPT_ALEF, INVERTED_DAMMA, FATHA_TWO_DOTS,
-                -> e.tanween = true
+                -> {
+                    e.tanween = true
+                    e.fathatan = ch == FATHATAN || ch == OPEN_FATHATAN || ch == INVERTED_DAMMA
+                }
                 // Dagger alef / small waw / small yeh: the elongation of a
                 // harakah into a 2-count madd (مَٰ, لَهُۥ, بِهِۦ, إِبۡرَٰهِـۧمَ).
                 DAGGER_ALEF, SMALL_WAW, SMALL_YEH, SMALL_HIGH_YEH -> e.madd = true
@@ -690,6 +807,14 @@ object TajweedPacing {
      * sprint, which is the very problem the gate exists to avoid. */
     private const val MAX_DWELL_SHARE = 0.85f
     private const val MAX_CREEP = 0.5f
+    /** Counts a stop lengthens its letter by when the verse gives no beat: madd ʿāriḍ's middle length. */
+    private const val CLOSER_COUNTS = 4f
+    /** A stopped-on letter is sounded at least this long, whatever the run-up asks. */
+    private const val MIN_CLOSER_COUNTS = 1f
+    /** Words a verse must offer before its beat is believed. */
+    private const val MIN_BEAT_WORDS = 3
+    /** A one-count word (وَ) says too little about the beat. */
+    private const val MIN_BEAT_COUNTS = 2.0
     /** Where inside its own slot the wash parks: half-way, so the held letter
      * is caught mid-bloom rather than sustained before or after itself. */
     private const val HOLD_ANCHOR = 0.5f

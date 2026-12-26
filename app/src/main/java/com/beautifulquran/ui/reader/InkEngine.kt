@@ -218,6 +218,13 @@ object InkEngine {
          */
         val waslByVoice: Boolean = true,
         /**
+         * A verse's closing word is paced by how long the reciter holds it: its
+         * run-up at the verse's own beat, the rest of their voice on the letter
+         * the stop lengthens ([TajweedPacing.Voice]). Off gives the closing
+         * letter the fixed [waqfShare] of the word.
+         */
+        val waqfByVoice: Boolean = true,
+        /**
          * Wasl next-letter bloom speed ceiling (ms). Short donors (مَن، مِن)
          * stretch their carry-in window toward this wall-clock so the next
          * opening fades instead of racing; if the donor is still too short,
@@ -236,7 +243,8 @@ object InkEngine {
          *  letters are never hurried and only [holdWaqf] can hold. */
         val cruiseCap: Float = 1.4185f,
         /** Share of a verse-closing word spent sustaining its final letter
-         *  when the word is long enough (see [waqfLengthScale]). */
+         *  when the word is long enough (see [waqfLengthScale]); only where
+         *  [waqfByVoice] is off or cannot hear, and in the basmalah preface. */
         val waqfShare: Float = 0.5932f,
         /** How strongly shorter closers reduce effective [waqfShare] — see
          *  [TajweedPacing.Hold.waqfLengthScale]. */
@@ -611,7 +619,7 @@ object InkEngine {
         val voiced = TajweedPacing.voicedLetters(arabic)
         if (voiced <= 0 || voiced >= letters) return base
         val stretch = (letters / voiced).coerceAtMost(MAX_TEMPO_STRETCH)
-        return maxOf(base, (base * stretch).toInt()).coerceAtMost(tuning.maxSweepMs)
+        return maxOf(base, (base * stretch).toInt()).coerceAtMost(maxOf(base, tuning.maxSweepMs))
     }
 
     /** One-letter words would otherwise trail for three letters' time. */
@@ -741,7 +749,10 @@ object InkEngine {
         val raw = (word.durationMs / playbackSpeed).toInt().coerceAtLeast(0)
         val floor = minSweepFloorMs()
         if (raw <= 0) return floor
-        return raw.coerceIn(floor, tuning.maxSweepMs)
+        // The cap is for a word left waiting on a stretch of dead time. A
+        // verse's last word paced by the voice is only as long as it is held.
+        val heldToTheEnd = tuning.waqfByVoice && word.nextWordPosition == null
+        return if (heldToTheEnd) maxOf(raw, floor) else raw.coerceIn(floor, tuning.maxSweepMs)
     }
 
     /** Wall-clock dwell of the currently spoken repeat occurrence. Unlike
@@ -763,15 +774,18 @@ object InkEngine {
      * borrowed from its neighbours. [prevArabic] is the same-ayah predecessor
      * for a wasl entry hold on this opening letter. The voiced share comes
      * from [ActiveWord.spokenMs] vs the karaoke hold, so the ink settles
-     * rather than smearing across a breath gap.
+     * rather than smearing across a breath gap. [voice] is what is heard of a
+     * closing word ([Tuning.waqfByVoice]).
      */
     fun pacing(
         arabic: String,
         activeWord: ActiveWord,
         isAyahFinal: Boolean,
         prevArabic: String? = null,
+        voice: TajweedPacing.Voice? = null,
     ): TajweedPacing.Curve? =
-        letterPacing(arabic, spokenFraction(activeWord), isAyahFinal, prevArabic)?.forWash(tuning.pacedFeather)
+        letterPacing(arabic, spokenFraction(activeWord), isAyahFinal, prevArabic,
+            voice.takeIf { tuning.waqfByVoice })?.forWash(tuning.pacedFeather)
 
     /** One spoken Arabic word's tempo across exactly its own voiced span, for the English leaf's clock. */
     fun englishSegmentTempo(arabic: String, isAyahFinal: Boolean, prevArabic: String? = null): TajweedPacing.Curve? {
@@ -789,6 +803,7 @@ object InkEngine {
         spokenFraction: Float,
         isAyahFinal: Boolean,
         prevArabic: String?,
+        voice: TajweedPacing.Voice? = null,
     ): TajweedPacing.Curve? {
         val t = tuning
         if (!t.tajweedPacing) return null
@@ -807,6 +822,7 @@ object InkEngine {
                 creep = t.holdCreep,
             ),
             prevArabic = prevArabic,
+            voice = voice,
         )
     }
 

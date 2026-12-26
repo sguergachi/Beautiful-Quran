@@ -259,6 +259,10 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(waslByVoice = it)
                         }
                         LabCaption("A nūn or tanwīn join blooms into the next word only if the reciter joined. If they stopped there, heard as a silence, each word inks on its own. Off follows the written text.")
+                        TuningToggle("Waqf by voice", t.waqfByVoice) {
+                            InkEngine.tuning = t.copy(waqfByVoice = it)
+                        }
+                        LabCaption("A verse's last word holds the letter the reciter is holding, for as long as they hold it, judged from their pace in the rest of the verse. Off spends Waqf hold's fixed share on the last letter.")
                         TuningSlider(
                             "Wasl prefix ms",
                             t.waslPrefixMs.toFloat(),
@@ -768,6 +772,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    holdConnect = ${t.holdConnect},")
         appendLine("    silenceGate = ${t.silenceGate},")
         appendLine("    waslByVoice = ${t.waslByVoice},")
+        appendLine("    waqfByVoice = ${t.waqfByVoice},")
         appendLine("    waslPrefixMs = ${t.waslPrefixMs},")
         appendLine("    waslHandoff = ${f(t.waslHandoff)},")
         appendLine("    cruiseCap = ${f(t.cruiseCap)},")

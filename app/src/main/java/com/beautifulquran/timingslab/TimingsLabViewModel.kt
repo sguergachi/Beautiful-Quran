@@ -21,7 +21,9 @@ import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.reader.ActiveWord
 import com.beautifulquran.ui.reader.ActiveWordPollCache
+import com.beautifulquran.ui.reader.closingInkLeadMs
 import com.beautifulquran.ui.reader.feedVoiceEnergy
+import com.beautifulquran.ui.reader.litWithLead
 import com.beautifulquran.ui.reader.readerHighlightCalibration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -243,14 +245,16 @@ class TimingsLabViewModel(
             ),
         )
         _highlightSyncState.value = observation.syncState
+        val lead = closingInkLeadMs(settings.value.readingMode, reciterId)
         _activeWord.value = activeWordCache.observed(
             ayah = st.ayah,
-            info = observation.visibleActive,
+            info = litWithLead(observation, prepared, lead),
             positionMs = observation.visiblePositionMs,
             segments = segments,
             voiceMs = voiceMs,
             activation = sample.inkGeneration,
             reciterId = reciterId,
+            inkLeadMs = lead,
         )
     }
 
