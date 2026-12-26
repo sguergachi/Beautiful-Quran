@@ -24,7 +24,7 @@ def _ms(frames, stride_s):
     return int(round(frames * stride_s * 1000))
 
 
-HELD_S = 1.5  # the longest gap in one held letter: the letter again after this is said again
+HELD_S = 2.0  # the longest gap in one held letter: the letter again after this is said again
 
 TANWIN = "\u064b\u064c\u064d\u0656\u0657\u065e\u08f0\u08f1\u08f2"
 STOPS = "\u06d6\u06d7\u06da\u06db\u06dc"  # signs where a reciter may stop
@@ -84,15 +84,17 @@ def _first_sounds(emissions, backend, route, placements, check=None):
             return placements[before].end if letter in said else placements[before].start + 1
 
         start = t = p.start
+        # What opens the verse has no word before it to be mistaken for, and one hearing is enough.
+        opens = before is None
         while t > floor(first) and best[t - 1] in (backend.blank, first) and start - t < held:
             t -= 1
-            if best[t] == first and both_hear(t, first):
+            if best[t] == first and (opens or both_hear(t, first)):
                 start = t
         if hamza and route[i].text.lstrip("\u06de ").startswith("\u0671"):  # 24:35 opens on the hizb mark
             t = start - 1
             while t >= floor(hamza) and best[t] == backend.blank:
                 t -= 1
-            if t >= floor(hamza) and best[t] == hamza and both_hear(t, hamza):
+            if t >= floor(hamza) and best[t] == hamza and (opens or both_hear(t, hamza)):
                 while t > floor(hamza) and best[t - 1] == hamza:
                     t -= 1
                 start = t
@@ -104,20 +106,23 @@ def _first_sounds(emissions, backend, route, placements, check=None):
     return out
 
 
-def _held_starts(emissions, backend, check_emissions, check, route, placements):
-    """Words that start on a letter both models hear, and hear again before any other (it is held)."""
-    held = round(HELD_S / backend.stride_s)
+def _held_starts(emissions, backend, check_emissions, check, route, placements, later):
+    """Of the words the second model starts `later` (index -> seconds), those that only hold their
+    first letter meanwhile: both models hear it at our start, and up to theirs nothing else."""
     best, other = emissions[:, :backend.star].argmax(axis=1), check_emissions[:, :check.star].argmax(axis=1)
     out = set()
-    for i, p in enumerate(placements):
-        first = p and next(iter(backend.tokens(route[i].text)), None)
-        if not first or best[p.start] != first:
+    for i, d in later.items():
+        first, its_first = (next(iter(b.tokens(route[i].text)), None) for b in (backend, check))
+        if d <= 0 or not first or not its_first:
             continue
-        ahead = [int(k) for k in best[p.start:p.start + held]]
-        runs = [k for k, before in zip(ahead, [None, *ahead]) if k != before and k != backend.blank]
-        at = p.start * backend.stride_s
-        near = other[max(0, round((at - 0.4) / check.stride_s)):round((at + 0.28) / check.stride_s)]
-        if runs[:2] == [first, first] and first in near:
+        start, at = placements[i].start, placements[i].start * backend.stride_s
+        near = range(max(0, round((at - 0.4) / check.stride_s)), round((at + 0.28) / check.stride_s))
+        hearing = next((t for t in near if t < len(other) and other[t] == its_first), None)
+        if hearing is None or best[start] != first:
+            continue
+        ours = {int(k) for k in best[start:start + round(d / backend.stride_s)]}
+        theirs = {int(k) for k in other[hearing:round((at + d) / check.stride_s)]}
+        if ours <= {first, backend.blank} and theirs <= {its_first, check.blank}:
             out.add(i)
     return out
 
@@ -127,16 +132,21 @@ def _surah_words(surah, db_path, spoken_ends=True):
     return tuple(surah_words(surah, db_path, spoken_ends=spoken_ends))
 
 
-def _spoken_forms(route, forms, whole):
+def _spoken_forms(route, forms, whole, by_sound=False):
     """The route's words as said in it: a last letter merges only into the word that is said next.
 
-    A reciter who stops after "lahum" and says it again (Al-Shatri 50:35) has said its mim."""
+    A reciter who stops after "lahum" and says it again (Al-Shatri 50:35) has said its mim. `by_sound`,
+    for a model that hears what is said: a nun is not heard before a ya or waw ("an yakhafa" is
+    "ay-yakhafa"), though the text puts no shadda on those."""
     forms, whole = ({(w.ayah, w.pos): w.text for w in words} for words in (forms, whole))
     out = []
     for w, after in zip(route, [*route[1:], None]):
         if w.ayah and w.kind == "verse":
             on = after is not None and after.kind == "verse" and (after.ayah, after.pos) == (w.ayah, w.pos + 1)
-            w = replace(w, text=(forms if on else whole)[(w.ayah, w.pos)])
+            text = (forms if on else whole)[(w.ayah, w.pos)]
+            if by_sound and on and text.endswith("\u0646") and after.text.lstrip("\u06de ")[:1] in ("\u064a", "\u0648"):
+                text = text[:-1]
+            w = replace(w, text=text)
         out.append(w)
     return out
 
@@ -215,7 +225,8 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
             near = range(min(ayahs) - 1, max(ayahs) + 2)
             route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])
 
-    route = _spoken_forms(route, _surah_words(surah, db_path), _surah_words(surah, db_path, False))
+    route = _spoken_forms(route, _surah_words(surah, db_path), _surah_words(surah, db_path, False),
+                          by_sound=primary.spells)
     placements = align_route(emissions, primary.blank, primary.star, [primary.tokens(w.text) for w in route],
                              stride, replace(align_cfg, whole=ayahs is not None))
 
@@ -224,8 +235,6 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
     # Heard outright, where the path had a choice: no question for the third model ("may yasha'",
     # whose long merged ya the others start the word after).
     heard_start = {i for i, (a, b) in enumerate(zip(path, placements)) if a and a.start != b.start}
-    if primary.spells and check is not None and check.spells:
-        heard_start |= _held_starts(emissions, primary, check_emissions, check, route, placements)
 
     # Words with no tokens (rare) take the position of their predecessor.
     spans, previous = [], 0
@@ -303,6 +312,9 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
                                           for i, d in flagged if i in row_of]}
         big = {i: d for i, d in flagged if d is not None and abs(d) > BIG_DISAGREEMENT_S and i in row_of
                and i not in heard_start}
+        if primary.spells and check.spells:
+            for i in _held_starts(emissions, primary, check_emissions, check, route, placements, big):
+                del big[i]
         if big and third is not None:
             runs_of = {}
             for first, last in crosscheck.verse_runs(route):

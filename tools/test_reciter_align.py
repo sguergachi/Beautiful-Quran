@@ -336,7 +336,7 @@ def test_a_wasl_word_after_a_stop_starts_at_its_hamza():
 def test_a_word_whose_first_letter_is_held_starts_at_its_first_hearing():
     backend = SpellingBackend()
     pair = [w for w in surah_words(2) if w.ayah == 43][:2]  # "wa aqimu s-salah"
-    for gap, moved in ((0.4, True), (1.7, False)):
+    for gap, moved in ((0.4, True), (2.2, False)):
         em, starts = speak(backend, [("وَءقيم", 0.3), ("صَ", 0.2), (pair[1].text, gap)])
         # The long u of "aqimu" is not said, so its waw may lie anywhere up to the second sad.
         late = [Placement(starts[0], starts[2] - 1, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
@@ -384,14 +384,48 @@ def test_a_last_letter_merges_only_into_the_word_said_next():
     assert [consonants(w.text) for w in route] == ["لهم", "له", "م"]
 
 
+def test_a_nun_before_a_ya_or_waw_is_not_listened_for():
+    an, yakhafa = [w for w in surah_words(2) if w.ayah == 229][16:18]
+    words, whole = surah_words(2), surah_words(2, spoken_ends=False)
+    pair = [an, yakhafa]
+    assert consonants(_spoken_forms(pair, words, whole, by_sound=True)[0].text) == "ء"
+    assert consonants(_spoken_forms(pair, words, whole)[0].text) == "ءن"  # the letter models keep it
+    assert consonants(_spoken_forms([an, an], words, whole, by_sound=True)[0].text) == "ءن"  # stopped on
+
+
 def test_a_held_first_letter_both_models_hear_is_no_question():
     backend = SpellingBackend()
     pair = [w for w in surah_words(30) if w.ayah == 54][16:18]  # "da'fan wa shaybatan", its waw held
     em, starts = speak(backend, [(pair[0].text, 0.3), ("وَ", 0.2), (pair[1].text, 0.8)])
     placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[2] + 5, 0.0)]
-    assert _held_starts(em, backend, em, backend, pair, placed) == {1}
+    later = {1: (starts[2] - starts[1]) * STRIDE}
+    assert _held_starts(em, backend, em, backend, pair, placed, later) == {1}
+    assert _held_starts(em, backend, em, backend, pair, placed, {1: -0.6}) == set()
     deaf, _ = speak(backend, [(pair[0].text, 0.3), ("سَ", 0.2), (pair[1].text, 0.8)])
-    assert _held_starts(em, backend, deaf, backend, pair, placed) == set()
+    assert _held_starts(em, backend, deaf, backend, pair, placed, later) == set()
+
+
+def test_a_verse_opens_on_its_first_sound_whichever_model_hears_it():
+    backend = SpellingBackend()
+    word = [w for w in surah_words(2) if w.ayah == 43][1:2]
+    first = consonants(word[0].text)[0]
+    em, starts = speak(backend, [(first + "َ", 0.2), (word[0].text, 0.6)])
+    other, _ = speak(backend, [("سَ", 0.2), (word[0].text, 0.6)])
+    late = [Placement(starts[1], starts[1] + 5, 0.0)]
+    assert _first_sounds(em, backend, word, late, (other, backend))[0].start == starts[0]
+
+
+def test_a_model_gone_silent_is_noticed():
+    from reciter_align.batch import deaf_spans
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(2) if w.ayah == 43]
+    em, starts = speak(backend, [(w.text, 0.3) for w in verse])
+    silent = em.copy()
+    silent[starts[2]:starts[5]] = np.log(1e-4)
+    silent[starts[2]:starts[5], backend.blank] = 0
+    (lo, hi), = deaf_spans(silent, backend, em, backend)
+    assert lo < starts[2] * STRIDE <= starts[5] * STRIDE <= hi + STRIDE, (lo, hi)
+    assert deaf_spans(em, backend, silent, backend) == [] == deaf_spans(em, backend, em, backend)
 
 
 def test_a_clip_is_placed_whole():

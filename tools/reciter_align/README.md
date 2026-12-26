@@ -108,7 +108,14 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   heard and the record lacks, or the reverse, is listed in `review.misspelt`: empty is the goal.
 * A word starts at the first hearing of its first letter where that letter is held or merged from
   the word before ("lay-yadkhul"), or at the hamza of its hamzat wasl when one is said (after a
-  stop), but only if both models hear it there.
+  stop), but only if both models hear it there. A verse's first word needs one hearing. Where the
+  second model starts a word later and only that held letter is heard in between, the third model
+  is not asked.
+* A final nun before a ya or waw ("an yakhafa", said "ay-yakhafa") is not listened for; the text
+  puts no shadda there.
+* A model can go silent near the edge of a 20 s chunk. Where one hears eight letters or more and
+  the other none, `batch.py` has the silent one hear that span again (15 of 43,652 verses; the
+  other nine such spans were silence the first model made letters of).
 * The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
 * A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
   over, the neighbouring verses' words are offered too; words said there are no one's repeat, and
@@ -143,7 +150,7 @@ run `offsetMs` for audio edges.
   as a doubled letter and drops the bare nun before it. Without that the word
   started after its ghunna, up to 0.8 s late. The check and arbiter models hear
   it late too, so the arbiter never moves such a word's start. Idgham into ي/و
-  (no shadda written) is unchanged.
+  (no shadda written) is left as it is for these models.
 * `ctc_forced_aligner`'s native Viterbi crashes, or silently corrupts memory, on
   windows barely longer than their text (fuzzed: up to ~1.3 frames per token).
   `viterbi.forced_align` sends anything under 2 frames per token to the numpy path.

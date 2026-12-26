@@ -96,6 +96,40 @@ def write_emissions(model, key, clip, root: Path, speed: float):
     tmp.rename(out)
 
 
+DEAF_LETTERS = 8  # one model silent through this many letters of the other's has missed them
+
+
+def deaf_spans(emissions, model, other_emissions, other) -> list[tuple[float, float]]:
+    """(from, to) in seconds, where `model` hears nothing and `other` at least DEAF_LETTERS letters."""
+    def ear(values, b):
+        best = np.asarray(values[:, :b.star]).argmax(axis=1)
+        return np.flatnonzero((best != b.blank) & (best != np.r_[b.blank, best[:-1]])) * b.stride_s
+
+    theirs, out = ear(other_emissions, other), []
+    edges = [0.0, *ear(emissions, model), len(emissions) * model.stride_s]
+    for lo, hi in zip(edges, edges[1:]):
+        if ((theirs > lo + 0.3) & (theirs < hi - 0.3)).sum() >= DEAF_LETTERS:
+            out.append((float(lo), float(hi)))
+    return out
+
+
+def relisten(model, key, spans, clip, root: Path, context_s=2.0):
+    """Hear `spans` again, each on its own: a model can go silent near the edge of a chunk
+    (Alafasy 4:63, 3.7 s with a repeat in them), and there the chunks fall elsewhere."""
+    surah, ayah, wav, lo, hi = clip
+    path = emission_path(root, key, surah, ayah)
+    values, audio = np.load(path), joined(wav)[lo:hi]
+    for start, end in spans:
+        first = max(0, round((start - context_s) / model.stride_s))
+        crop = _floats(audio[round(first * model.stride_s * SAMPLE_RATE):round((end + context_s) * SAMPLE_RATE)])
+        again = model.emissions(crop)
+        a, b = round(start / model.stride_s) + 1, min(round(end / model.stride_s), first + len(again), len(values))
+        values[a:b] = again[a - first:b - first]
+    tmp = path.with_suffix(".tmp.npy")
+    np.save(tmp, values)
+    tmp.rename(path)
+
+
 def align_clip(clip, root: Path, keys, speeds, db_path, records: Path):
     """One clip's record, written to disk. Returns whether it still needs the third model."""
     from .pipeline import align_surah
@@ -127,6 +161,15 @@ def align_clip(clip, root: Path, keys, speeds, db_path, records: Path):
     tmp.write_text(json.dumps(record))
     tmp.rename(out)
     return False, lines
+
+
+def _missed(clip, root, models, keys, speeds):
+    """{which of the first two models: the spans it was silent in while the other heard words}"""
+    if not all(m.spells for m in models) or set(speeds[:2]) != {1}:
+        return {}
+    a, b = (np.load(emission_path(root, k, *clip[:2]), mmap_mode="r") for k in keys[:2])
+    spans = {0: deaf_spans(a, models[0], b, models[1]), 1: deaf_spans(b, models[1], a, models[0])}
+    return {k: v for k, v in spans.items() if v}
 
 
 def run(audio: Path, work: Path, surahs, db_path, keys=("mms", "xlsr", "mms1b"),
@@ -163,15 +206,25 @@ def run(audio: Path, work: Path, surahs, db_path, keys=("mms", "xlsr", "mms1b"),
         ears = [ThreadPoolExecutor(1) for _ in models]
         heard = [[ear.submit(write_emissions, model, key, clip, root, speed)
                   for ear, key, model, speed in zip(ears, keys, models, speeds)] for clip in todo]
+        missed = []
         for n, clip in enumerate(todo, 1):
             for hearing in heard[n - 1]:
                 hearing.result()
+            if _missed(clip, root, models, keys, speeds):
+                missed.append(clip)
+                continue
             futures[clip] = pool.submit(align_clip, clip, root, keys, speeds, db_path, records)
             if n % 100 == 0:
                 log(f"heard {n}/{len(todo)}, aligned {sum(f.done() for f in futures.values())} "
                     f"({time.time() - started:.0f}s)")
         for ear in ears:
             ear.shutdown()
+        for clip in missed:
+            for k, spans in _missed(clip, root, models, keys, speeds).items():
+                relisten(models[k], keys[k], spans, clip, root)
+            futures[clip] = pool.submit(align_clip, clip, root, keys, speeds, db_path, records)
+        if missed:
+            log(f"{len(missed)} clips heard again where one model went silent")
         models = heard = None
         _free()
         again, wanting = {}, []
