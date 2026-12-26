@@ -45,14 +45,16 @@ export function ShareRibbon({
   onShareText: () => void
   onShareImage: () => void
 }) {
-  // Gather empties the selection as it closes; the bar keeps what it held.
-  const held = useRef(live)
-  if (!leaving) held.current = live
-  const selection = held.current
+  // Gather clears state as it closes; the bar keeps what it held while sinking.
+  const held = useRef({ selection: live, error, preparing })
+  if (!leaving) held.current = { selection: live, error, preparing }
+  const selection = held.current.selection
+  const shownError = held.current.error
+  const shownPreparing = held.current.preparing
   const count = selection.length
-  const busy = preparing != null
+  const busy = shownPreparing != null
   const canExport = count >= 1 && !busy
-  const middle = gatherBarMiddle(count, error, busy)
+  const middle = gatherBarMiddle(count, shownError, busy)
   const label = count === 0 ? GATHER_HINT : count === 1 ? '1 verse selected' : `${count} verses selected`
   const send = (
     <span className="share-ribbon-send">
@@ -61,11 +63,11 @@ export function ShareRibbon({
         type="button"
         className="share-ribbon-icon"
         aria-label="Share as text"
-        aria-busy={preparing === 'text' || undefined}
+        aria-busy={shownPreparing === 'text' || undefined}
         disabled={!canExport}
         onClick={onShareText}
       >
-        {preparing === 'text' ? (
+        {shownPreparing === 'text' ? (
           <IconBuffering className="share-ribbon-spinner" />
         ) : (
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -77,11 +79,11 @@ export function ShareRibbon({
         type="button"
         className="share-ribbon-icon"
         aria-label="Share as image"
-        aria-busy={preparing === 'image' || undefined}
+        aria-busy={shownPreparing === 'image' || undefined}
         disabled={!canExport}
         onClick={onShareImage}
       >
-        {preparing === 'image' ? (
+        {shownPreparing === 'image' ? (
           <IconBuffering className="share-ribbon-spinner" />
         ) : (
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -104,7 +106,7 @@ export function ShareRibbon({
           </span>
         ) : middle === 'error' ? (
           <>
-            <span className="share-ribbon-error" role="status">{error}</span>
+            <span className="share-ribbon-error" role="status">{shownError}</span>
             {count >= 1 ? send : <span className="share-ribbon-icon-spacer" />}
           </>
         ) : (

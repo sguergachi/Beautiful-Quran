@@ -16,7 +16,7 @@ import { CustomizeScreen } from './CustomizeScreen'
 import { AcknowledgementsScreen } from './AcknowledgementsScreen'
 import { ComponentKitScreen, type InkLabState } from './ComponentKitScreen'
 import { ReadingHelp } from './ReadingHelp'
-import { takeRecitersRequest } from './openReciters'
+import { takeSettingsPageRequest } from './openSettingsPage'
 import { RecitersScreen } from './RecitersScreen'
 import { PlaybackScreen } from './PlaybackScreen'
 import { playbackSummary } from '../../data/playbackPolicy'
@@ -68,7 +68,11 @@ export function SettingsScreen({
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    setPage(isTop && takeRecitersRequest() ? 'reciters' : 'main')
+    if (!isTop) {
+      setPage('main')
+      return
+    }
+    setPage(takeSettingsPageRequest() ?? 'main')
   }, [isTop])
 
   useEffect(() => {

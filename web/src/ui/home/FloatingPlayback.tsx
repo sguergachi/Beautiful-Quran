@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  IconBuffering,
   IconClose,
-  IconFastForward,
-  IconFastRewind,
-  IconPause,
-  IconPlay,
-  IconRepeat,
-  IconRepeatOne,
 } from '../icons/PlaybackIcons'
+import { PlayPauseGlyph } from '../reader/PlayPauseGlyph'
+import { RepeatGlyph, SkipGlyph, SpeedGlyph } from '../reader/TransportGlyphs'
 import { appStore, useAppSelector, shallowEqual } from '../../store/appStore'
 import { nextRepeatMode, nextSpeed, speedLabel } from './floatingPlaybackPolicy'
 
@@ -54,6 +49,8 @@ export function FloatingPlayback({
   // Keep the last labels through the exit sweep: the session is already gone.
   const [rendered, setRendered] = useState(visible)
   const [leaving, setLeaving] = useState(false)
+  const [skipBackTick, setSkipBackTick] = useState(0)
+  const [skipFwdTick, setSkipFwdTick] = useState(0)
   const labels = useRef({ chapterLabel, ayahLabel })
   if (visible && chapterLabel) labels.current = { chapterLabel, ayahLabel }
   useEffect(() => {
@@ -135,15 +132,15 @@ export function FloatingPlayback({
           aria-pressed={repeatOn}
           onClick={() => void appStore.applyRepeat(nextRepeatMode(s.repeatMode), null)}
         >
-          {s.repeatMode === 'ayah' || singleAyahRange ? <IconRepeatOne /> : <IconRepeat />}
+          <RepeatGlyph shown={s.repeatMode === 'off' ? 'off' : s.repeatMode === 'ayah' || singleAyahRange ? 'one' : 'many'} />
         </button>
         <button
           type="button"
           className="home-float-ctrl"
           aria-label="Fast backward"
-          onClick={() => void appStore.prev()}
+          onClick={() => { setSkipBackTick((tick) => tick + 1); void appStore.prev() }}
         >
-          <IconFastRewind />
+          <SkipGlyph forward={false} tick={skipBackTick} />
         </button>
         <button
           type="button"
@@ -153,15 +150,15 @@ export function FloatingPlayback({
           // Android lets the tap through while buffering: it cancels the wait.
           onClick={() => void appStore.playPause()}
         >
-          {waiting ? <IconBuffering /> : s.isPlaying ? <IconPause /> : <IconPlay />}
+          <PlayPauseGlyph playing={s.isPlaying || waiting} buffering={waiting} />
         </button>
         <button
           type="button"
           className="home-float-ctrl"
           aria-label="Fast forward"
-          onClick={() => void appStore.next()}
+          onClick={() => { setSkipFwdTick((tick) => tick + 1); void appStore.next() }}
         >
-          <IconFastForward />
+          <SkipGlyph forward tick={skipFwdTick} />
         </button>
         <button
           type="button"
@@ -170,7 +167,7 @@ export function FloatingPlayback({
           aria-label={`Speed ${speedLabel(s.speed)}`}
           onClick={() => appStore.updateSettings({ playbackSpeed: nextSpeed(s.speed) })}
         >
-          {speedLabel(s.speed)}
+          <SpeedGlyph label={speedLabel(s.speed)} speed={s.speed} />
         </button>
       </div>
       <button
