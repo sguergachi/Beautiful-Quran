@@ -159,8 +159,16 @@ internal fun ayahWaslPrefixes(
     leadWindow: State<Float>,
     /** [InkEngine.ShortWordLead.share] of the lead that brought the active word in, or 0. */
     incomingLeadShare: Float = 0f,
+    /**
+     * The active word is said again, or the next was read before: neither has
+     * a first letter to bring in. Its black shows wherever a rewind has washed
+     * the word back ([RepeatRewind]), under ink that should be all orange.
+     */
+    activeRepeats: Boolean = false,
+    nextRead: Boolean = false,
 ): List<WaslPrefix?> = (0 until wordCount).map { index ->
     when {
+        index == activeIndex && activeRepeats || index == activeIndex + 1 && nextRead -> null
         // Preserve the outgoing bloom's reached edge only across a natural
         // adjacent handoff. A seek bumps activation and starts clean.
         index == activeIndex && carriedIncoming && incomingConnection != null ->
@@ -348,6 +356,8 @@ internal fun rememberAyahWordWash(
         outgoingWindow = outgoingProgress.value,
         leadWindow = leadWindow,
         incomingLeadShare = incomingLeadShare,
+        activeRepeats = activeWord?.isRepeat == true,
+        nextRead = inks.getOrNull(activeIndex + 1)?.state != InkEngine.State.Upcoming,
     )
     return AyahWordWash(
         sweepMs = sweepMs,
@@ -384,6 +394,8 @@ internal fun rememberAyahInkPack(
     wetInk: Boolean = true,
     /** Mushaf selection enters from the paper cover already on the ayah. */
     initiallyRecessed: Boolean = false,
+    /** False on the English leaf, whose words are not in Arabic order ([rememberInkMotions]). */
+    rewinds: Boolean = true,
 ): AyahInkPack {
     // The Recording detector reads pulse lines worked out for the verse under
     // the voice only; without `active` the page's glimmer never pulsed.
@@ -419,6 +431,7 @@ internal fun rememberAyahInkPack(
         playbackSpeed = playbackSpeed,
         verse = ayah,
         sequentialSweeps = false,
+        rewinds = rewinds,
         animateLyricInk = false,
         wetInk = wetInk,
     )

@@ -83,8 +83,6 @@ internal object EnglishPauses {
     const val REWIND_LOOK_BACK_MS = 1_500L
     const val REWIND_LOOK_AFTER_MS = 300L
     const val REWIND_RETURN_MS = 1_500L
-    /** A quiet ending this close before the jump is at its mark (as [RepeatRewind] reads it). */
-    private const val REWIND_AT_MARK_MS = 350L
 
     /**
      * [REWIND_DB] is crossed while a held word is still trailing off: at once
@@ -149,7 +147,7 @@ internal object EnglishPauses {
             val near = runs(REWIND_DB, from, to)
                 .filter { it[0] <= jump.jumpMs + REWIND_LOOK_AFTER_MS && it[1] - it[0] >= REWIND_MIN_MS }
                 .map { AudibleSilence(settled(it[0], it[1], jump.jumpMs + REWIND_LOOK_AFTER_MS - 1), it[1]) }
-            if (near.any { it.endMs >= jump.jumpMs - REWIND_AT_MARK_MS }) return near
+            if (near.any { RepeatRewind.atMark(jump.heldStartMs, jump.jumpMs, jump.targetEndMs, it.startMs..it.endMs) }) return near
             val span = runs(REWIND_DB, hopAt(jump.heldStartMs).coerceIn(0, db.size), to).map { it[0]..it[1] }
             val off = RepeatRewind.breathOffMark(jump.heldStartMs, jump.jumpMs, jump.targetEndMs, span) ?: return near
             // Its trailing off keeps the quiet itself long enough to be found again.

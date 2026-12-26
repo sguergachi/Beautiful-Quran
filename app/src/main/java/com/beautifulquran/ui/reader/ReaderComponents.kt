@@ -1536,6 +1536,11 @@ internal fun rememberInkMotions(
     verse: Ayah? = null,
     /** English prose waits for each predecessor's residual before blooming. */
     sequentialSweeps: Boolean,
+    /**
+     * The ink is drawn in Arabic word order, so a jump back can rewind it.
+     * English prose is in meaning order: a rewind by Arabic position would jump about.
+     */
+    rewinds: Boolean = !sequentialSweeps,
     /** Layered gloss fades word ink with [animatedInkAlpha]; shaped modes dim
      * opaque glyphs with paper covers, so they never run that clock. */
     animateLyricInk: Boolean,
@@ -1550,22 +1555,24 @@ internal fun rememberInkMotions(
     }
     val glintInk = LocalQuranAccents.current.glintInk
     val traceInk = LocalQuranAccents.current.greenInk
-    // English prose is in meaning order, where a rewind by Arabic position would jump about.
     val rewind = rememberRepeatRewind(
         verse = verse,
-        live = !sequentialSweeps && activeWord != null && inks.any { it.state == InkEngine.State.Active },
+        live = rewinds && activeWord != null && inks.any { it.state == InkEngine.State.Active },
         activeWord = activeWord,
     )
     // A word the voice is about to rewind from finishes its wash as the voice
     // stops, so the rewind starts from its far end with nothing still washing in.
-    val heldMs = if (sequentialSweeps) null else rewind.heldWashMs(verse, activeWord)?.let { held ->
+    val heldMs = if (!rewinds) null else rewind.heldWashMs(verse, activeWord)?.let { held ->
         // No floor: RepeatRewind leaves a cut-short word its time before the edge sets off.
         (held / playbackSpeed).toInt().coerceAtLeast(1)
     }
     fun untilRewind(ms: Int?): Int? = if (heldMs == null) ms else minOf(ms ?: heldMs, heldMs)
     val sweepMs = untilRewind(activeSweepMs)
     val repeatDwellMs = untilRewind(activeRepeatDwellMs)
-    val openingHold = if (sequentialSweeps) null else rewind.openingHold(verse, activeWord)
+    // The letters keep their time in a window the rewind cuts short.
+    fun TajweedPacing.Curve.untilRewind(cut: Int?, whole: Int?): TajweedPacing.Curve =
+        if (cut == null || whole == null || whole <= 0 || cut >= whole) this else cutTo(cut.toFloat() / whole)
+    val openingHold = if (!rewinds) null else rewind.openingHold(verse, activeWord)
     val motions = ArrayList<InkMotion>(inks.size)
     var predecessor: State<Float>? = null
     inks.forEachIndexed { index, ink ->
@@ -1576,6 +1583,12 @@ internal fun rememberInkMotions(
         // cannot remap the wash (or swap feather) and look like a reset.
         val entryPacing = remember(isActive, wordActivation, activeWordStartMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
             pacing.takeIf { isActive }
+        }
+        val sweepPacing = remember(entryPacing, sweepMs, activeSweepMs) {
+            entryPacing?.untilRewind(sweepMs, activeSweepMs)
+        }
+        val repeatPacing = remember(entryPacing, repeatDwellMs, activeRepeatDwellMs) {
+            entryPacing?.untilRewind(repeatDwellMs, activeRepeatDwellMs)
         }
         val glinting = glintInk != null && InkEngine.glinting(ink.state, wetInk)
         val glintIdentity = rememberGlintIdentity(glinting, ink.repeat)
@@ -1600,7 +1613,7 @@ internal fun rememberInkMotions(
             // building one reads the verse's pause pin, which no other word needs.
             window = if (isActive) mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed, paced = entryPacing != null) else null,
             provisional = activeWord?.fromTap == true,
-            pacing = entryPacing,
+            pacing = sweepPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,
             letterRevealStart = if (isActive) waslPrefixes[index]?.letterProgress() ?: 0f else 0f,
             // The verse clock is already one ordered motion; waiting on a floored
@@ -1636,7 +1649,7 @@ internal fun rememberInkMotions(
                 activation = wordActivation,
                 window = if (isActive) mediaWashWindow(verse, activeWord, repeatDwellMs, playbackSpeed, paced = entryPacing != null, holdUntilMs = openingHold) else null,
                 provisional = activeWord?.fromTap == true,
-                pacing = entryPacing,
+                pacing = repeatPacing,
                 base = sweep.progress,
             ),
             glintAlpha = rememberGlintAlpha(glinting),
@@ -1668,7 +1681,9 @@ internal fun rememberInkMotions(
                 state = ink.state,
             ),
             rewindShade = words[index].position.let { position ->
-                { rewind.covers.value?.at(position) ?: RepeatRewind.UNTOUCHED }
+                // Unread since a tap back, a poll before the clock hears of it: its own cover is enough.
+                val unread = ink.state == InkEngine.State.Upcoming
+                { rewind.covers.value?.takeUnless { unread }?.at(position) ?: RepeatRewind.UNTOUCHED }
             },
             rewindRunning = { rewind.covers.value?.running == true },
             rewindKeepsOrange = words[index].position.let { position ->

@@ -251,6 +251,7 @@ internal fun MushafEnglishSheet(
             flashWordPositions = flashWordPositions,
             searchFocusActive = searchFocusActive,
             packsState = packsState,
+            rewinds = false,
         )
     }
     val leaf = remember(page.page, leafRuns, leafText) {

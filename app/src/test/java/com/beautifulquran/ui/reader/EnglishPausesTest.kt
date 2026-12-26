@@ -144,6 +144,9 @@ class EnglishPausesTest {
         assertEquals(listOf(AudibleSilence(6000, 6600)), quiet(RepeatRewind.Jump(4000, 7500, 8300), 6000 until 6600))
         // A pause early in a long held word is not it.
         assertTrue(quiet(RepeatRewind.Jump(4000, 7500, 8300), 4400 until 5000).isEmpty())
+        // A 140 ms word said again, then a stop (Hudhaify 3:114): not the breath before it.
+        assertTrue(quiet(RepeatRewind.Jump(7500, 9000, 9140), 9260 until 9400)
+            .none { RepeatRewind.atMark(7500, 9000, 9140, it.startMs..it.endMs) })
         // A silence longer than the usual reach is followed to its end.
         assertEquals(listOf(AudibleSilence(9000, 12400)), quiet(late, 9000 until 12400))
     }

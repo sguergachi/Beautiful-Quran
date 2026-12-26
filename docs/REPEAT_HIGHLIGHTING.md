@@ -669,6 +669,12 @@ too fast and abrupt, so it became this single continuous edge.)
   inside the held word or before the re-said word ends. Over 620 jumps by 15
   reciters this took the jumps with no rewind from 33 to 28; most of those 28
   have no breath before the repeat at all, and stay without one.
+- **A pause beside a short word is not at the mark** (`RepeatRewind.atMark`).
+  Those reaches (350 ms before, 300 ms after) can cross a whole short word. A
+  pause starting after the jump must lie nearer the jump than the end of the
+  word re-said (Hudhaify 3:114 says it in 140 ms, then stops); one ending more
+  than 120 ms before the jump must leave more of the held word before it than
+  after. Over the 620 jumps this drops that one plan and changes no other.
 - **The run is laid on what is heard.** Two things made it look out of step
   with the silence, by a different amount each time (reported on Al-Afasy 2:17
   and 2:23). The ink clock runs ahead of the voice on purpose
@@ -686,7 +692,9 @@ too fast and abrupt, so it became this single continuous edge.)
   forward wash up to the jump, so the rewind began over a word still washing
   in and the two fought there. When a word holds a rewind, its forward wash now
   ends as the voice stops (`RepeatRewindInk.heldWashMs`, read once as it
-  becomes active), and the rewind starts at that moment from its far end.
+  becomes active), and the rewind starts at that moment from its far end. A
+  tajweed-paced word's curve is cut with it (`TajweedPacing.Curve.cutTo`), not
+  shrunk: its letters keep their time and only the rest after them goes.
 - **It fills the silence the audio hears, end to end.** The run starts when
   the voice stops, never over a word still being said, and lands where the
   same silence ends: where the audio hears the voice come back, not the timed
@@ -755,8 +763,8 @@ too fast and abrupt, so it became this single continuous edge.)
   themselves (a paper gradient missed marks leaning out of the tile). The gloss and transliteration lines are left alone: the
   word-by-word translation stays readable through the rewind (an earlier cut
   faded it, whole and then with a moving edge). English-only
-  prose is skipped: it is in meaning order, where a rewind by Arabic position
-  would jump about. The shade reads the shared media clock
+  prose is skipped, in Scroll and on the English Mushaf leaf (`rewinds = false`):
+  it is in meaning order, where a rewind by Arabic position would jump about. The shade reads the shared media clock
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
@@ -777,6 +785,12 @@ too fast and abrupt, so it became this single continuous edge.)
   until they have, and the target keeps its old orange until the edge takes it
   (`Plan.targetInOrange`). After a further jump back
   inside one chain, words already re-said stay read ink (`Plan.recoated`).
+- **No black first letter in a repeat.** A wasl bloom or short-word lead brings
+  the next word's first letter in as black ink. Under words already read it
+  could not be seen; over words a rewind has washed back it can, so it is left
+  out for a word being re-said and for a next word read before
+  (`ayahWaslPrefixes`). A word turned Upcoming by a tap back wears its own
+  unread cover only, never the rewind's as well.
 - **The Mushaf** washes the rewind on each word's own layer, outside its paper
   ink, not with a paper rectangle: QCF tails and high marks leave their box, and
   the ink draws in place of anything inside it.

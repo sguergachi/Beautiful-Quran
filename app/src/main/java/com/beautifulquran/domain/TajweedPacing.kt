@@ -215,6 +215,27 @@ object TajweedPacing {
             )
         }
 
+        /**
+         * This curve for a wash cut to [share] of the hold (a word the voice
+         * will rewind from, inked by the time it falls silent). Its letters keep
+         * their time where the cut only takes the rest after them: shrunk with
+         * the window as well, they finished well before the voice.
+         */
+        fun cutTo(share: Float): Curve {
+            val settled = positions.indexOfFirst { it >= 1f }.let { if (it < 0) 1f else times[it] }
+            return cutAt(maxOf(share, settled))
+        }
+
+        private fun cutAt(span: Float): Curve {
+            if (span >= 1f || span <= 0f) return this
+            val kept = times.indices.filter { times[it] < span }
+            return Curve(
+                FloatArray(kept.size + 1) { i -> if (i < kept.size) times[kept[i]] / span else 1f },
+                FloatArray(kept.size + 1) { i -> if (i < kept.size) positions[kept[i]] else 1f },
+                letterCount, hasStrongHold, letterCurve?.cutAt(span),
+            )
+        }
+
         /** Letter position before the paper-cover feather extends the wash's travel. */
         fun atLetters(t: Float): Float = (letterCurve ?: this).at(t)
 

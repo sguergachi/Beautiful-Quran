@@ -450,6 +450,8 @@ internal fun MushafPageInkClocks(
     flashWordPositions: Set<Int>,
     searchFocusActive: Boolean,
     packsState: SnapshotStateMap<Pair<Int, Int>, AyahInkPack>,
+    /** False on the English leaf ([rememberInkMotions]). */
+    rewinds: Boolean = true,
 ) {
     val activeWordAyah by remember {
         derivedStateOf { activeWordState.value?.ayah }
@@ -529,6 +531,7 @@ internal fun MushafPageInkClocks(
                     // between two laps of the same verse.
                     wetInk = recitingActive,
                     initiallyRecessed = true,
+                    rewinds = rewinds,
                 )
                 MushafInkPackKind.SEARCH_FLASH -> rememberAyahInkPack(
                     ayah = ayah,

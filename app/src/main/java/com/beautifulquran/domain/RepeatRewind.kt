@@ -129,9 +129,11 @@ object RepeatRewind {
      */
     private const val PAUSE_AFTER_MS = 300L
 
+    /** A pause ending this close before the jump is at the mark, wherever it began. */
+    private const val MARK_SLACK_MS = 120L
+
     /** A gap this long between the timed words is a silence even with no audio analysis. */
     private const val TIMING_GAP_MS = 120L
-
 
     /** [breathOffMark]: how long the quiet must be, and how far from the jump it may lie. */
     const val OFF_MARK_BREATH_MS = 300L
@@ -248,7 +250,7 @@ object RepeatRewind {
      */
     private fun silence(here: Segment, next: Segment, jumpMs: Long, quiet: List<LongRange>): LongRange? {
         val pause = quiet
-            .filter { it.first < jumpMs + PAUSE_AFTER_MS && it.last > here.startMs && it.last >= jumpMs - PAUSE_REACH_MS }
+            .filter { it.last > here.startMs && atMark(here.startMs, jumpMs, next.endMs, it) }
             .minByOrNull { if (jumpMs in it) 0L else minOf(abs(it.first - jumpMs), abs(it.last - jumpMs)) }
         if (pause != null) {
             var start = pause.first
@@ -270,6 +272,21 @@ object RepeatRewind {
         }
         if (jumpMs - here.endMs >= TIMING_GAP_MS) return here.endMs..jumpMs
         return null
+    }
+
+    /**
+     * Whether [pause] is the silence before a jump timed at [jumpMs], and not
+     * the one before a short held word or after a short word said again:
+     * beginning past the mark, it is nearer the mark than the end of the word
+     * re-said (Hudhaify 3:114 stops after a 140 ms word: the run was 1 ms, at
+     * the word's end); ending clearly before it, more of the held word lies
+     * before the pause than after.
+     */
+    fun atMark(heldStartMs: Long, jumpMs: Long, targetEndMs: Long, pause: LongRange): Boolean = when {
+        pause.first >= jumpMs + PAUSE_AFTER_MS || pause.last < jumpMs - PAUSE_REACH_MS -> false
+        pause.first > jumpMs -> pause.first - jumpMs < targetEndMs - pause.first
+        jumpMs - pause.last > MARK_SLACK_MS -> jumpMs - pause.last < pause.first - heldStartMs
+        else -> true
     }
 
     /**

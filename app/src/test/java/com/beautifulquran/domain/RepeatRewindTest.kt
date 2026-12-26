@@ -224,6 +224,18 @@ class RepeatRewindTest {
     }
 
     @Test
+    fun `a pause beside a short word is not taken for the silence at the jump`() {
+        // Hudhaify 3:114: word 3 re-said in 140 ms with no breath, then a stop.
+        val brief = repeat.toMutableList().also { it[7] = seg(3, 7600, 7740) }.take(8)
+        assertTrue(RepeatRewind.plan(brief, quiet = listOf(7863L..7990L)).isEmpty())
+        // Word 7 held only 300 ms, the pause before it running just into it.
+        val clipped = repeat.toMutableList().also { it[5] = seg(6, 5000, 7300); it[6] = seg(7, 7300, 7600) }
+        assertTrue(RepeatRewind.plan(clipped, quiet = listOf(7000L..7350L)).isEmpty())
+        // Ghamdi 10:22: a quiet that ends at the mark is the one, though it began before the held word.
+        assertEquals(1, RepeatRewind.plan(clipped, quiet = listOf(7250L..7590L)).size)
+    }
+
+    @Test
     fun `a gap in the timings is a silence even before the audio is read`() {
         val gapped = repeat.toMutableList().also { it[6] = seg(7, 6000, 7000) }
         assertEquals(7000L, RepeatRewind.plan(gapped).single().startMs)
