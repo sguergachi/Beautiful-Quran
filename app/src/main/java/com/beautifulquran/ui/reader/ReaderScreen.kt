@@ -1986,7 +1986,7 @@ fun ReaderScreen(
         }
     }
     fun stepBackwardFromBar() {
-        if (backToPlayingSurah != null) return viewModel.player.previous()
+        if (backToPlayingSurah != null) return viewModel.fastBackwardElsewhere()
         val target = viewModel.fastBackward() ?: return
         if (mushafMode) mushafTransportTarget = target
     }

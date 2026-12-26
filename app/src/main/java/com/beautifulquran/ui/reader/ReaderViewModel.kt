@@ -1575,6 +1575,16 @@ class ReaderViewModel(
         player.setRepeatMode(mode)
     }
 
+    /** Back while the voice is in another chapter: restarts its verse, then steps to the one before. */
+    fun fastBackwardElsewhere() {
+        val ayah = player.liveNowPlaying?.ayah ?: return
+        when {
+            player.positionMs <= START_SEEK_GRACE_MS -> player.previous()
+            ayah == BASMALAH_PLAYLIST_AYAH -> player.seekToBasmalah()
+            else -> player.seekToAyah(ayah)
+        }
+    }
+
     /**
      * The bar's repeat while the voice is in another chapter: the sheet sets
      * verses of the chapter on the page, so the loaded one steps through its
