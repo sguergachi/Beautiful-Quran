@@ -1712,7 +1712,9 @@ one quiet rule per line.
   playing one (pulled into, or opened from Home), the cover's green pill naming
   the playing verse stands in the same place, centred between the reciter and
   the transport. Tapping it returns the page to the playing verse. Play, pause,
-  and the verse stay as they were. It goes once the page is on the voice again,
+  and the verse stay as they were. The transport is the playing chapter's from
+  every page: it shows that chapter's Pause or Play and acts on it, and a tap on
+  a word is what starts the chapter being read. The pill goes once the page is on the voice again,
   or playback ends (user's call, 2026-12-25, replacing an edge arrow). A pulled
   chapter lands before the bar opens for it. On a Mushaf leaf the
   pill takes the reciter's line under the transport, and the name returns after

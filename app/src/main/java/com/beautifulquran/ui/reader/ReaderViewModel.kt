@@ -1576,6 +1576,18 @@ class ReaderViewModel(
     }
 
     /**
+     * The bar's repeat while the voice is in another chapter: the sheet sets
+     * verses of the chapter on the page, so the loaded one steps through its
+     * modes as it does from Home.
+     */
+    fun cycleRepeatElsewhere() {
+        val state = playerState.value
+        val mode = BackToPlaying.nextRepeatMode(state.repeatMode, ranged = state.repeatRange != null)
+        player.clearRepeatRange()
+        player.setRepeatMode(mode)
+    }
+
+    /**
      * Loops ayahs [from]..[to]. If already playing inside that range, keep the
      * current position (do not seek back to the first ayah). Otherwise start
      * the surah from [from].

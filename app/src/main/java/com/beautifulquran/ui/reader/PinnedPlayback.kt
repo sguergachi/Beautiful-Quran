@@ -43,7 +43,7 @@ class PinnedPlaybackHost {
     var player by mutableStateOf<PlayerUiState?>(null)
     var reciterName by mutableStateOf("")
     var enabled by mutableStateOf(true)
-    var thisSurahLoaded by mutableStateOf(false)
+    var voiceLoaded by mutableStateOf(false)
     /** Draw-phase read. Assigning this must not publish the animated float. */
     var chromeAlpha: () -> Float = { 1f }
     var onPlayPause: () -> Unit = {}
@@ -136,7 +136,7 @@ internal fun PinnedChapterPlayback(
     ) {
         PlayerBar(
             state = state,
-            isThisSurahLoaded = host.thisSurahLoaded,
+            voiceLoaded = host.voiceLoaded,
             enabled = !host.closing && (onCover || host.enabled),
             chromeAlpha = { if (onCover) 1f else host.chromeAlpha() },
             reciterName = host.reciterName,

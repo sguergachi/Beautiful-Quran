@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.media3.common.Player
 import com.beautifulquran.ui.home.ReturnToAyahPill
 import kotlinx.coroutines.delay
 
@@ -38,6 +39,14 @@ internal object BackToPlaying {
      */
     fun target(playingSurahId: Int?, renderedSurahId: Int): Int? =
         playingSurahId?.takeIf { it != renderedSurahId }
+
+    /** The next repeat mode for a voice in another chapter: off, verse, chapter. A range ends. */
+    fun nextRepeatMode(mode: Int, ranged: Boolean): Int = when {
+        ranged -> Player.REPEAT_MODE_OFF
+        mode == Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+        mode == Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+        else -> Player.REPEAT_MODE_OFF
+    }
 
     /**
      * How long a chapter opened to be played has to take the voice before the

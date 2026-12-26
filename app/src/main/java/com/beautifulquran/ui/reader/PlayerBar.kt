@@ -121,7 +121,11 @@ internal val ChapterPlaybackBodyHeight = 108.dp
 @Composable
 fun PlayerBar(
     state: PlayerUiState,
-    isThisSurahLoaded: Boolean,
+    /**
+     * A verse is loaded, in this chapter or another: the bar is always the
+     * playing chapter's, so its transport works from every page.
+     */
+    voiceLoaded: Boolean,
     /**
      * When false, transport stays visible but does not compete with a
      * contextual guide's **Got it** action drawn over the same corner.
@@ -287,7 +291,7 @@ fun PlayerBar(
                         label = "Fast backward",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastBackward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(48.dp),
                     )
                     QuietButton(
@@ -296,8 +300,8 @@ fun PlayerBar(
                         modifier = Modifier.size(56.dp),
                     ) {
                         PlayPauseGlyph(
-                            playing = state.offersPause && isThisSurahLoaded,
-                            buffering = state.awaitingSound && isThisSurahLoaded,
+                            playing = state.offersPause && voiceLoaded,
+                            buffering = state.awaitingSound && voiceLoaded,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -306,7 +310,7 @@ fun PlayerBar(
                         label = "Fast forward",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastForward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(48.dp),
                     )
                     QuietButton(

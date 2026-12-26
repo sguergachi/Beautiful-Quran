@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,5 +29,15 @@ class BackToPlayingTest {
     fun nothingLoadedOffersNothing() {
         // Also autoplay's own turn: the finished chapter is no longer loaded.
         assertNull(BackToPlaying.target(playingSurahId = null, renderedSurahId = 3))
+    }
+
+    @Test
+    fun repeatStepsThroughItsModesForAVoiceElsewhere() {
+        val off = Player.REPEAT_MODE_OFF
+        assertEquals(Player.REPEAT_MODE_ONE, BackToPlaying.nextRepeatMode(off, ranged = false))
+        assertEquals(Player.REPEAT_MODE_ALL, BackToPlaying.nextRepeatMode(Player.REPEAT_MODE_ONE, ranged = false))
+        assertEquals(off, BackToPlaying.nextRepeatMode(Player.REPEAT_MODE_ALL, ranged = false))
+        // A range set on the playing chapter ends, rather than turning into a verse.
+        assertEquals(off, BackToPlaying.nextRepeatMode(off, ranged = true))
     }
 }

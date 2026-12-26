@@ -177,6 +177,8 @@ internal fun MushafReadingSheet(
     onInkLabClick: () -> Unit = {},
     playerState: PlayerUiState,
     isThisSurahLoaded: Boolean,
+    /** A verse is loaded, in this chapter or another: the transport is the playing chapter's. */
+    voiceLoaded: Boolean,
     enabled: Boolean,
     onOpenChapters: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -362,13 +364,13 @@ internal fun MushafReadingSheet(
                         label = "Previous",
                         tint = primary,
                         onClick = onFastBackward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(controlSize),
                     )
                     QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
                         PlayPauseGlyph(
-                            playing = playerState.offersPause && isThisSurahLoaded,
-                            buffering = playerState.awaitingSound && isThisSurahLoaded,
+                            playing = playerState.offersPause && voiceLoaded,
+                            buffering = playerState.awaitingSound && voiceLoaded,
                             tint = primary,
                         )
                     }
@@ -377,7 +379,7 @@ internal fun MushafReadingSheet(
                         label = "Next",
                         tint = primary,
                         onClick = onFastForward,
-                        enabled = enabled && isThisSurahLoaded,
+                        enabled = enabled && voiceLoaded,
                         modifier = Modifier.size(controlSize),
                     )
                     Box(

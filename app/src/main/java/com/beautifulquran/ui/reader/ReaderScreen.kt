@@ -1964,8 +1964,12 @@ fun ReaderScreen(
     } else {
         settings.ayahSelectorSide
     }
+    // The bar is always the playing chapter's. From any other page it acts on
+    // that voice and leaves the page alone; a tap on a word starts this one.
     fun playFromBar() {
-        if (isThisSurahPlaying) {
+        if (backToPlayingSurah != null) {
+            viewModel.player.togglePlayPause()
+        } else if (isThisSurahPlaying) {
             if (playerState.offersPause) {
                 viewModel.player.togglePlayPause()
             } else {
@@ -1982,13 +1986,19 @@ fun ReaderScreen(
         }
     }
     fun stepBackwardFromBar() {
+        if (backToPlayingSurah != null) return viewModel.player.previous()
         val target = viewModel.fastBackward() ?: return
         if (mushafMode) mushafTransportTarget = target
     }
     fun stepForwardFromBar() {
+        if (backToPlayingSurah != null) return viewModel.player.next()
         val target = viewModel.fastForward() ?: return
         if (mushafMode) mushafTransportTarget = target
     }
+    fun repeatFromBar() {
+        if (backToPlayingSurah != null) viewModel.cycleRepeatElsewhere() else showRepeatDialog = true
+    }
+    val voiceLoaded = playerState.nowPlaying != null
     val host = playbackHost
     if (host != null) {
         val pinHere = playbackPinned && !mushafMode && !gathering
@@ -2000,7 +2010,7 @@ fun ReaderScreen(
                 host.reciterName = uiState.currentReciter?.name.orEmpty()
             }
             if (host.enabled != !contextualGuideOpen) host.enabled = !contextualGuideOpen
-            if (host.thisSurahLoaded != isThisSurahPlaying) host.thisSurahLoaded = isThisSurahPlaying
+            if (host.voiceLoaded != voiceLoaded) host.voiceLoaded = voiceLoaded
             if (host.backToPlaying != offersBackToPlaying) host.backToPlaying = offersBackToPlaying
             SideEffect {
                 // The float is read when the bar draws, not while this sheet composes.
@@ -2008,7 +2018,7 @@ fun ReaderScreen(
                 host.onPlayPause = ::playFromBar
                 host.onFastBackward = ::stepBackwardFromBar
                 host.onFastForward = ::stepForwardFromBar
-                host.onRepeatClick = { showRepeatDialog = true }
+                host.onRepeatClick = ::repeatFromBar
                 host.onSpeed = viewModel::cycleSpeed
                 host.onReciterClick = onOpenSettings
                 host.onDismissError = viewModel.player::clearError
@@ -2355,14 +2365,14 @@ fun ReaderScreen(
                 } else {
                     PlayerBar(
                         state = playerState,
-                        isThisSurahLoaded = isThisSurahPlaying,
+                        voiceLoaded = voiceLoaded,
                         enabled = !contextualGuideOpen,
                         chromeAlpha = { chromeAlpha.value },
                         reciterName = uiState.currentReciter?.name.orEmpty(),
                         onPlayPause = ::playFromBar,
                         onFastBackward = ::stepBackwardFromBar,
                         onFastForward = ::stepForwardFromBar,
-                        onRepeatClick = { showRepeatDialog = true },
+                        onRepeatClick = ::repeatFromBar,
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
@@ -3145,6 +3155,7 @@ fun ReaderScreen(
                         playerState = playerState,
                         onDismissError = viewModel.player::clearError,
                         isThisSurahLoaded = isThisSurahPlaying,
+                        voiceLoaded = voiceLoaded,
                         enabled = !contextualGuideOpen,
                         onOpenChapters = onBack,
                         onOpenSettings = onOpenSettings,
@@ -3163,9 +3174,12 @@ fun ReaderScreen(
                         // carries still resumes, so pause and play in place
                         // stay a pair.
                         onPlayPause = {
-                            // The button's own test: another chapter's
-                            // sound leaves it showing Play.
-                            if (isThisSurahPlaying && playerState.offersPause) {
+                            // The button's own test. A voice in another
+                            // chapter than the one opened is the bar's to
+                            // pause and resume; the pill goes to it.
+                            if (backToPlayingSurah != null ||
+                                (isThisSurahPlaying && playerState.offersPause)
+                            ) {
                                 viewModel.player.togglePlayPause()
                             } else {
                                 dispatch(ReaderInteractionEvent.EnableFollow)
@@ -3193,7 +3207,7 @@ fun ReaderScreen(
                         },
                         onFastBackward = ::stepBackwardFromBar,
                         onFastForward = ::stepForwardFromBar,
-                        onRepeatClick = { showRepeatDialog = true },
+                        onRepeatClick = ::repeatFromBar,
                         onSpeed = viewModel::cycleSpeed,
                         // Where the reader is in the book, by leaf — so the
                         // rule answers while pages are turned as well as while
