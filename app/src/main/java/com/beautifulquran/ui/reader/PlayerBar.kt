@@ -141,12 +141,11 @@ fun PlayerBar(
     onInkLabClick: () -> Unit = {},
     /**
      * Cover controls in the reciter row, such as Close. The scrolling play
-     * bar puts no back-to-chapters arrow here (the reader's top bar has one).
-     * Its only arrow is [BackToPlayingArrow], back to the playing chapter.
-     * The caller aligns them. The transport underneath does not move.
+     * bar never puts a back arrow here. The caller aligns them. The
+     * transport underneath does not move.
      */
     edgeChrome: @Composable BoxScope.() -> Unit = {},
-    /** Cover context between the reciter and the transport. */
+    /** The pill back to the playing verse, between the reciter and the transport. */
     belowReciter: @Composable () -> Unit = {},
     /** Insets the name so [edgeChrome] does not paint through it. */
     edgePad: Dp = 0.dp,

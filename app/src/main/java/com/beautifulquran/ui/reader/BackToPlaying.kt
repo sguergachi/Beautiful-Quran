@@ -1,109 +1,133 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Icon
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.beautifulquran.playback.PlayerUiState
-import com.beautifulquran.ui.theme.QuietButton
-import com.beautifulquran.ui.theme.QuranTheme
-import com.beautifulquran.ui.theme.cachedAlpha
+import com.beautifulquran.ui.home.ReturnToAyahPill
+import com.beautifulquran.ui.theme.FloatingPaperControl
+import kotlinx.coroutines.delay
 
 /**
- * The play bar's back arrow, offered after the reader has been pulled away
- * from the chapter that is playing (the overscroll into the previous chapter,
- * or the footer into the next). Playback never stops for that turn, so the
- * arrow only takes the page back to the voice: it leaves play, pause and the
- * verse exactly as they are.
+ * The way back to the voice from any other chapter: the green pill naming the
+ * playing verse ([ReturnToAyahPill]), centred in the play bar between the
+ * reciter and the transport. It is the pill Home shows there, so it stands
+ * still while the paper turns between the cover and the reader. It only takes
+ * the page back: play, pause and the verse stay exactly as they are.
  *
- * Chosen by the user on 2026-12-25. Opening another chapter from Home while
- * something plays is not this: Home offers its own return pill on the cover.
+ * Chosen by the user on 2026-12-25, in place of a back arrow at the bar's edge
+ * that showed only after a pull out of the playing chapter.
  */
 internal object BackToPlaying {
     /**
-     * Whether a chapter turn should leave a way back: it starts from the
-     * chapter whose voice is loaded (playing or paused). Autoplay's own
-     * hand-off carries the voice along with the page, so it never does.
+     * The chapter the pill returns to, or null when there is none: nothing is
+     * loaded (autoplay's turn into the next chapter comes after the last verse
+     * has played out, so it is nothing too), or the page is on the voice.
      */
-    fun leavesVoiceBehind(
-        playingSurahId: Int?,
-        renderedSurahId: Int,
-        playbackHandOff: Boolean,
-    ): Boolean = !playbackHandOff && playingSurahId != null && playingSurahId == renderedSurahId
+    fun target(playingSurahId: Int?, renderedSurahId: Int): Int? =
+        playingSurahId?.takeIf { it != renderedSurahId }
 
     /**
-     * The chapter the arrow returns to, or null while it stays hidden: the
-     * reader has left a voice behind, a voice is still loaded, and the page
-     * is not already on it.
+     * How long a chapter opened to be played has to take the voice before the
+     * pill may speak for the one it is taking it from.
      */
-    fun target(
-        leftVoiceBehind: Boolean,
-        playingSurahId: Int?,
-        renderedSurahId: Int,
-    ): Int? = playingSurahId?.takeIf { leftVoiceBehind && it != renderedSurahId }
+    const val START_GRACE_MS = 1_500L
 }
 
 /**
- * Whether the arrow can stand in the reciter row now. A playback notice
- * takes the row's start edge for its dismiss mark, and the open Ink Lab takes
- * the whole row.
+ * Whether the pill is up. It goes the moment there is nowhere to go back to,
+ * but comes only once a chapter turn has landed, so the bar never grows under
+ * the flying title. A reader opened on another chapter has it from the first
+ * frame, carried over from the cover, unless it was opened to be played
+ * ([startsPlaying]).
  */
-internal fun backToPlayingDrawn(offered: Boolean, state: PlayerUiState, inkLabOpen: Boolean): Boolean =
-    offered && state.error == null && !inkLabOpen
-
-/** The start edge the arrow stands on: after the Ink Lab toggle when that is there. */
-private fun backToPlayingStart(inkLabAvailable: Boolean): Dp = if (inkLabAvailable) 44.dp else 4.dp
-
-/** How far the reciter's name keeps clear of the arrow, on both sides so it stays centred. */
 @Composable
-internal fun backToPlayingEdgePad(drawn: Boolean, inkLabAvailable: Boolean): State<Dp> =
-    animateDpAsState(
-        targetValue = if (drawn) backToPlayingStart(inkLabAvailable) + 44.dp else 0.dp,
-        animationSpec = tween(200),
-        label = "backToPlayingEdgePad",
-    )
+internal fun rememberBackToPlayingOffered(
+    away: Boolean,
+    chapterAdvancing: Boolean,
+    startsPlaying: Boolean,
+): Boolean {
+    var graceOver by remember { mutableStateOf(!startsPlaying) }
+    var offered by remember { mutableStateOf(away && !startsPlaying) }
+    LaunchedEffect(Unit) {
+        if (!graceOver) {
+            delay(BackToPlaying.START_GRACE_MS)
+            graceOver = true
+        }
+    }
+    LaunchedEffect(away, chapterAdvancing, graceOver) {
+        if (!away) offered = false else if (!chapterAdvancing && graceOver) offered = true
+    }
+    return offered && away
+}
 
-/** The arrow itself, for [PlayerBar]'s edge chrome. */
+/**
+ * The pill in the play bar's own column ([PlayerBar]'s `belowReciter`): the
+ * bar opens room for it and closes after it. It leaves with the words it had,
+ * so a voice that moves or ends does not rewrite it on the way out.
+ */
 @Composable
-internal fun BoxScope.BackToPlayingArrow(
-    drawn: Boolean,
-    inkLabAvailable: Boolean,
-    enabled: Boolean,
-    chromeAlpha: () -> Float,
+internal fun BackToPlayingRow(
+    visible: Boolean,
+    chapterLabel: String,
+    ayahLabel: String,
     onClick: () -> Unit,
 ) {
+    val held = heldWhile(visible, chapterLabel to ayahLabel)
     AnimatedVisibility(
-        visible = drawn,
-        enter = fadeIn(tween(200)) + slideInHorizontally(tween(200)) { -it / 3 },
-        exit = fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -it / 3 },
-        modifier = Modifier
-            .align(Alignment.CenterStart)
-            .padding(start = backToPlayingStart(inkLabAvailable))
-            .graphicsLayer { cachedAlpha(chromeAlpha()) },
+        visible = visible,
+        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+        exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
     ) {
-        QuietButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back to the playing chapter",
-                tint = QuranTheme.ink.furniture,
-                modifier = Modifier.size(20.dp),
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ReturnToAyahPill(
+                chapterLabel = held.first,
+                ayahLabel = held.second,
+                onClick = { if (visible) onClick() },
             )
         }
     }
+}
+
+/**
+ * The same way back on a Mushaf leaf, whose one-row transport has no room for
+ * it. It floats over the page, so it is a [ReturnPill] like the other floats.
+ */
+@Composable
+internal fun BackToPlayingFloat(
+    visible: Boolean,
+    chapterLabel: String,
+    ayahLabel: String,
+    onClick: () -> Unit,
+) {
+    val held = heldWhile(visible, chapterLabel to ayahLabel)
+    FloatingPaperControl(visible = visible) {
+        ReturnPill(
+            label = "Back to ${held.first}",
+            detail = held.second,
+            heading = ReturnPillHeading.Back,
+            contentDescription = "Back to ${held.first} · ${held.second}",
+            onClick = { if (visible) onClick() },
+        )
+    }
+}
+
+/** [value] while [live], then the last one it had. */
+@Composable
+private fun <T> heldWhile(live: Boolean, value: T): T {
+    val held = remember { mutableStateOf(value) }
+    if (live && held.value != value) held.value = value
+    return held.value
 }

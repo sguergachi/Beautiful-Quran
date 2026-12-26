@@ -4,10 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
@@ -33,7 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
-import com.beautifulquran.ui.home.ReturnToAyahPill
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.QuranTheme
 
@@ -68,7 +65,7 @@ class PinnedPlaybackHost {
     var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
     var onSelectReciter: (Reciter) -> Unit = {}
     var onViewAllReciters: () -> Unit = {}
-    /** The reader has turned away from the playing chapter ([BackToPlaying]). */
+    /** The reader's page is not on the playing chapter ([BackToPlaying]). */
     var backToPlaying by mutableStateOf(false)
     var onBackToPlaying: () -> Unit = {}
 
@@ -127,19 +124,11 @@ internal fun PinnedChapterPlayback(
         }
     }
     val showCoverChrome = onCover && host.coverSession
-    val coverEdgePad by animateDpAsState(
+    val edgePad by animateDpAsState(
         targetValue = if (showCoverChrome) 48.dp else 0.dp,
         animationSpec = tween(200),
         label = "playbackEdgePad",
     )
-    // Home's return pill speaks for the voice on the cover; the arrow is the reader's.
-    val backDrawn = backToPlayingDrawn(
-        offered = host.backToPlaying && !onCover,
-        state = state,
-        inkLabOpen = host.inkLabOpen,
-    )
-    val backEdgePad by backToPlayingEdgePad(backDrawn, host.inkLabAvailable)
-    val edgePad = maxOf(coverEdgePad, backEdgePad)
     Box(
         modifier
             .fillMaxWidth()
@@ -173,13 +162,6 @@ internal fun PinnedChapterPlayback(
             },
             edgePad = edgePad,
             edgeChrome = {
-                BackToPlayingArrow(
-                    drawn = backDrawn,
-                    inkLabAvailable = host.inkLabAvailable,
-                    enabled = !host.closing && host.enabled,
-                    chromeAlpha = host.chromeAlpha,
-                    onClick = { host.onBackToPlaying() },
-                )
                 AnimatedVisibility(
                     visible = showCoverChrome,
                     enter = fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 3 },
@@ -206,19 +188,19 @@ internal fun PinnedChapterPlayback(
                 }
             },
             belowReciter = {
-                AnimatedVisibility(
-                    visible = showCoverChrome,
-                    enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-                    exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
-                ) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        ReturnToAyahPill(
-                            chapterLabel = host.chapterLabel,
-                            ayahLabel = host.ayahLabel,
-                            onClick = host.onOpenNowPlaying,
-                        )
-                    }
-                }
+                // One pill for both sheets: it holds its place through a turn
+                // to another chapter, and leaves on the way to the playing one.
+                BackToPlayingRow(
+                    visible = showCoverChrome || (host.backToPlaying && !onCover),
+                    chapterLabel = host.chapterLabel,
+                    ayahLabel = host.ayahLabel,
+                    onClick = {
+                        when {
+                            onCover -> host.onOpenNowPlaying()
+                            host.enabled -> host.onBackToPlaying()
+                        }
+                    },
+                )
             },
         )
     }

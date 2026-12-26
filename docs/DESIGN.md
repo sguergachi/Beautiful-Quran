@@ -1708,12 +1708,15 @@ one quiet rule per line.
   cover ↔ reader turn keeps the chapter bar fixed above both sheets. Turning
   from the reader to Settings carries that same bar away with the reader sheet;
   it stays mounted throughout the turn. In the scrolling reader that bar never
-  carries a back-to-chapters arrow. Its one arrow appears only after the reader
-  has been pulled from the playing chapter into another (the overscroll into
-  the previous chapter, or the footer into the next): a quiet back arrow at the
-  reciter row's start edge returns the page to the playing chapter at the
-  playing verse. Play, pause, and the verse stay as they were. It goes once the page
-  is on the voice again, or playback ends (user's call, 2026-12-25). The scroll sheet's own back
+  carries a back arrow. Whenever the page is on any other chapter than the
+  playing one (pulled into, or opened from Home), the cover's green pill naming
+  the playing verse stands in the same place, centred between the reciter and
+  the transport. Tapping it returns the page to the playing verse. Play, pause,
+  and the verse stay as they were. It goes once the page is on the voice again,
+  or playback ends (user's call, 2026-12-25, replacing an edge arrow). A pulled
+  chapter lands before the bar opens for it. The Mushaf's one-row transport has
+  no room, so there it is a floating return pill, "Back to" and the verse, on the
+  leaf's foot (`BackToPlaying.kt`). The scroll sheet's own back
   control stays in the top bar throughout a swipe and travels with the sheet;
   recitation still recedes the top chrome. The reader's bottom clearance follows
   the pinned bar's measured body, including the return pill while that pill

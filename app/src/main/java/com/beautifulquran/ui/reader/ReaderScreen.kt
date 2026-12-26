@@ -288,7 +288,7 @@ fun ReaderScreen(
     /** Opens the previous chapter from a top-of-chapter overscroll pull. */
     onOpenPreviousChapter: (surahId: Int) -> Unit = {},
     /**
-     * The play bar's back arrow ([BackToPlaying]): reopens the playing chapter
+     * The pill back to the voice ([BackToPlaying]): reopens the playing chapter
      * at the playing verse. Playback itself is left alone.
      */
     onReturnToPlaying: (surahId: Int, ayah: Int) -> Unit = { _, _ -> },
@@ -780,11 +780,8 @@ fun ReaderScreen(
     // nothing of "this" surah is playing, so pause restarts instead of pausing.
     val renderedSurahId = uiState.content?.surah?.id ?: surahId
     val isThisSurahPlaying = playerState.nowPlaying?.surahId == renderedSurahId
-    // Set when a chapter turn leaves the playing chapter; the play bar then
-    // offers the way back (BackToPlaying). A fresh session starts clear.
-    var leftVoiceBehind by remember { mutableStateOf(false) }
+    // On any other chapter than the playing one, the way back to the voice.
     val backToPlayingSurah = BackToPlaying.target(
-        leftVoiceBehind = leftVoiceBehind,
         playingSurahId = playerState.nowPlaying?.surahId,
         renderedSurahId = renderedSurahId,
     )
@@ -793,6 +790,11 @@ fun ReaderScreen(
         if (backToPlayingSurah != voice.surahId) return
         onReturnToPlaying(voice.surahId, voice.ayah)
     }
+    val offersBackToPlaying = rememberBackToPlayingOffered(
+        away = backToPlayingSurah != null,
+        chapterAdvancing = chapterAdvancing,
+        startsPlaying = startPlaybackRequested,
+    )
     val playingNow = isThisSurahPlaying && playerState.isPlaying
     val parkedPlaceAyah = parkedPlace.ayahIn(renderedSurahId)
     val placeUnfurlAyah = placeUnfurlTarget.ayahIn(renderedSurahId)
@@ -1999,8 +2001,7 @@ fun ReaderScreen(
             }
             if (host.enabled != !contextualGuideOpen) host.enabled = !contextualGuideOpen
             if (host.thisSurahLoaded != isThisSurahPlaying) host.thisSurahLoaded = isThisSurahPlaying
-            val offerBack = backToPlayingSurah != null
-            if (host.backToPlaying != offerBack) host.backToPlaying = offerBack
+            if (host.backToPlaying != offersBackToPlaying) host.backToPlaying = offersBackToPlaying
             SideEffect {
                 // The float is read when the bar draws, not while this sheet composes.
                 host.chromeAlpha = { chromeAlpha.value }
@@ -2352,12 +2353,6 @@ fun ReaderScreen(
                             ),
                     )
                 } else {
-                    val backDrawn = backToPlayingDrawn(
-                        offered = backToPlayingSurah != null,
-                        state = playerState,
-                        inkLabOpen = false,
-                    )
-                    val backEdgePad by backToPlayingEdgePad(backDrawn, inkLabAvailable = false)
                     PlayerBar(
                         state = playerState,
                         isThisSurahLoaded = isThisSurahPlaying,
@@ -2371,14 +2366,12 @@ fun ReaderScreen(
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
-                        edgePad = backEdgePad,
-                        edgeChrome = {
-                            BackToPlayingArrow(
-                                drawn = backDrawn,
-                                inkLabAvailable = false,
-                                enabled = !contextualGuideOpen,
-                                chromeAlpha = { chromeAlpha.value },
-                                onClick = ::returnToPlaying,
+                        belowReciter = {
+                            BackToPlayingRow(
+                                visible = offersBackToPlaying && playbackHost != null,
+                                chapterLabel = playbackHost?.chapterLabel.orEmpty(),
+                                ayahLabel = playbackHost?.ayahLabel.orEmpty(),
+                                onClick = { if (!contextualGuideOpen) returnToPlaying() },
                             )
                         },
                     )
@@ -2518,14 +2511,6 @@ fun ReaderScreen(
             if (chapterAdvancing) return
             if (uiState.previousSurah?.id != prevId) return
             chapterAdvancing = true
-            if (BackToPlaying.leavesVoiceBehind(
-                    playingSurahId = playerState.nowPlaying?.surahId,
-                    renderedSurahId = renderedSurahId,
-                    playbackHandOff = false,
-                )
-            ) {
-                leftVoiceBehind = true
-            }
             scope.launch {
                 val pullAtRelease = previousChapterPull.coerceIn(0f, 1f)
                 val rubberAtRelease =
@@ -2606,14 +2591,6 @@ fun ReaderScreen(
             }
             // Pointer release and pre-fling may arrive before the next frame.
             chapterAdvancing = true
-            if (BackToPlaying.leavesVoiceBehind(
-                    playingSurahId = playerState.nowPlaying?.surahId,
-                    renderedSurahId = renderedSurahId,
-                    playbackHandOff = playOnArrival,
-                )
-            ) {
-                leftVoiceBehind = true
-            }
             scope.launch {
                 // Autoplay's hand-off owes the next chapter its start; if this
                 // coroutine ends before it has been given (the reader closed
@@ -3096,12 +3073,16 @@ fun ReaderScreen(
                     !followEnabled &&
                     labFocusEnabled &&
                     recitingActive
+            // The leaf's transport has no room for the pill, so there it stands
+            // on the leaf's foot, where the roundel stands on the playing chapter.
+            val showBackToPlaying = mushafMode && offersBackToPlaying && playbackHost != null &&
+                !rootReturnVisible && !gathering && editingAnnotationAyah == 0
             val showBackToStart = ChapterPlace.backToStartVisible(
                 offerSurahId = backToStartSurah,
                 renderedSurahId = renderedSurahId,
                 recitingActive = recitingActive,
-                slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
-                    editingAnnotationAyah != 0 || gathering,
+                slotTaken = showReturnToAyah || showBackToPlaying || rootReturnVisible ||
+                    ayahSelectorExpanded || editingAnnotationAyah != 0 || gathering,
             )
             val scrollBackSlotTaken = mushafMode || showReturnToAyah || rootReturnVisible ||
                 ayahSelectorExpanded || editingAnnotationAyah != 0 || gathering || showBackToStart
@@ -3292,6 +3273,12 @@ fun ReaderScreen(
                                     },
                                 )
                             }
+                            BackToPlayingFloat(
+                                visible = showBackToPlaying,
+                                chapterLabel = playbackHost?.chapterLabel.orEmpty(),
+                                ayahLabel = playbackHost?.ayahLabel.orEmpty(),
+                                onClick = { if (!contextualGuideOpen) returnToPlaying() },
+                            )
                             FloatingPaperControl(visible = showBackToStart) {
                                 BackToStartPill(
                                     onClick = ::goBackToStart,
