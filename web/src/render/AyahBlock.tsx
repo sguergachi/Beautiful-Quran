@@ -403,6 +403,8 @@ function AyahBlockInner({
           side={bookmarkSide}
           chromeAlpha={bookmarkChromeAlpha}
           interactive={bookmarkInteractive && !gathering}
+          disabled={gathering}
+          ariaLabel={gathering ? 'Bookmarked' : undefined}
           tabIndex={focused && !gathering ? 0 : -1}
           onToggle={() => onToggleBookmark(ayah.number)}
           onLongPress={bookmarked && onEditAnnotation ? () => onEditAnnotation(ayah.number) : undefined}

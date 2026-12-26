@@ -76,7 +76,7 @@ import { readerOpensOnTitle } from './readerOpening'
 import { scrollReadingAyah } from './readingPlace'
 import { isKeyboardControl, readerKeyboardAction, readerOwnsKeyboard } from './keyboardNavigation'
 import { MarkHoldOverlay } from '../../render/MarkHoldOverlay'
-import { ShareRibbon } from './ShareRibbon'
+import { GATHER_BAR_EXIT_MS, ShareRibbon } from './ShareRibbon'
 import { useLinger } from '../motion/useLinger'
 import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
@@ -181,9 +181,6 @@ const SurahHeaderOrnament = memo(function SurahHeaderOrnament({
     </>
   )
 })
-
-/** `share-ribbon-sink` in readerChrome.css. */
-const GATHER_BAR_EXIT_MS = 300
 
 export function ReaderScreen({
   stackLayer,
@@ -1469,6 +1466,7 @@ export function ReaderScreen({
       marks={railMarksForSurah}
       side={side}
       receded={receded || editingNote != null}
+      gathering={state.gathering}
       onJump={jumpToAyah}
       onExpandedChange={(expanded) => {
         setRailExpanded(expanded)

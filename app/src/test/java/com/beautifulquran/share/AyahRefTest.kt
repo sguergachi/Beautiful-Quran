@@ -20,6 +20,16 @@ class AyahRefTest {
     }
 
     @Test
+    fun `share is in Quran order while ordinals stay in tap order`() {
+        val a = AyahRef(2, 255)
+        val b = AyahRef(112, 1)
+        val c = AyahRef(2, 1)
+        val selection = listOf(a, b, c)
+        assertEquals(listOf(c, a, b), inQuranOrder(selection))
+        assertEquals(mapOf(a to 1, b to 2, c to 3), gatherOrdinals(selection))
+    }
+
+    @Test
     fun `toggle removes and renumbers`() {
         val a = AyahRef(2, 255)
         val b = AyahRef(112, 1)

@@ -9,12 +9,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
 
-/** Grow time for the player bar's favourite-reciter picker. */
-internal const val ReciterPickerOpenMs = 340
-
-/** Fold time; a little quicker than opening, as paper settles. */
-internal const val ReciterPickerCloseMs = 280
-
 /** How long a freshly chosen voice's nuqta shows before the picker folds. */
 internal const val ReciterPickerSettleMs = 260L
 
@@ -99,7 +93,7 @@ internal fun reciterPickerPullStep(offsetPx: Float, deltaPx: Float, maxPullPx: F
 
 /**
  * On release: a pull past [closeAtPx], or any pull flicked downward at
- * [flingPx] per second or faster, pops the picker closed. Anything less springs back.
+ * [flingPx] per second or faster, pops the picker closed. Anything less eases back.
  */
 internal fun reciterPickerPullCloses(
     offsetPx: Float,

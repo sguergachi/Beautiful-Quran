@@ -1,11 +1,6 @@
 package com.beautifulquran.ui.reader
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -35,12 +31,9 @@ import com.beautifulquran.data.AyahSelectorSide
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.VerseSoakRimInset
 import com.beautifulquran.ui.theme.quietClickable
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.sin
 import com.beautifulquran.ui.theme.oneSpace
 
 /*
@@ -51,8 +44,7 @@ import com.beautifulquran.ui.theme.oneSpace
  * Saved: the ruby strip down the block, stopping short of the next verse's tip.
  * Tap the margin to mark / unmark.
  *
- * Unfurl is a gravity drop with a traveling cloth wave, a soft overshoot, and
- * a settling flutter. Retract gathers the strip back into the tip.
+ * How the cloth falls and gathers is [RibbonCloth].
  */
 
 /** Matches the bookmark-side verse pad so the strip cannot cover English ﴿N﴾. */
@@ -62,25 +54,24 @@ internal const val BookmarkEdgeInsetDp = 8f    // from the block's outer edge
 internal const val BookmarkRibbonWidthDp = 11f
 internal const val BookmarkTopInsetDp = 24f    // align the tip with the verse's first ink line
 internal const val BookmarkNubLengthDp = 14f   // just the swallowtail tip peeking out
-/** Gather ordinal type — fits the reserved bookmark-gutter slot. */
+/** Gather ordinal type — fits its margin slot. */
 internal const val GatherOrdinalSp = 16f
 /** Fixed air from the gather soak's shader edge, not from the ayah box. */
 internal const val GatherOrdinalSoakMarginDp = 6f
 /** The shader's fixed rim plus [GatherOrdinalSoakMarginDp]. */
 internal val GatherOrdinalSoakInset = VerseSoakRimInset + GatherOrdinalSoakMarginDp.dp
-/** Remaining bookmark lane, so the ordinal never changes the verse measure. */
+/** As wide as the margin allows, so the ordinal never changes the verse measure. */
 internal val GatherOrdinalSlotWidth = BookmarkStripWidth - GatherOrdinalSoakInset
 private const val TOP_FOLD_DP = 3.5f    // soft fold over the page edge, matching web
 private const val BOTTOM_GAP_DP = 48f   // leave air above the next verse's tip
 private const val NOTCH_DP = 5.5f
-private const val WAVE_AMP_DP = 4.5f    // cloth sway while unfurling
-private const val SETTLE_AMP_DP = 3.2f  // final flutter amplitude
 private const val NUB_STROKE_DP = 1.25f // idle outline: affordance, not a mark
 private const val RIBBON_GAP_DP = 3f     // two physical ribbons, never one overpainted strip
 private const val VERSE_PLACE_EDGE_SHIFT_DP = 4f
 private const val PLACE_RIBBON_WIDTH_RATIO = 0.72f // passive marker, quieter than tappable ruby
-private const val OVERSHOOT = 0.06f     // tip past the resting length, then spring back
 private const val SOLID_ALPHA = 0.92f
+private const val INK_IN_DP = 24f       // cloth out before the outline is all ruby
+private const val CURVE_SPANS = 20      // smooth spans down each edge, however long
 private const val IDLE_NUB_ALPHA = 0.4f // quiet affordance when just the tail is showing
 
 /** Reader reserves green's screen-edge lane; Home keeps its original inset. */
@@ -97,15 +88,13 @@ internal fun placeRibbonInsetDp(reservePlaceLane: Boolean, edgeInsetDp: Float): 
 internal fun placeRibbonWidthDp(ribbonWidthDp: Float): Float =
     ribbonWidthDp * PLACE_RIBBON_WIDTH_RATIO
 
+/** How far the tail falls from the idle tip to its rest above the block's foot. */
+internal fun ribbonTravelDp(heightDp: Float, topInsetDp: Float, bottomGapDp: Float): Float =
+    (heightDp - bottomGapDp - topInsetDp - BookmarkNubLengthDp).coerceAtLeast(0f)
+
 /** A completion only consumes the animation generation it actually presented. */
 internal fun remainingUnfurlSignal(current: Int, consumed: Int): Int =
     if (current == consumed) 0 else current
-
-/** Gravity spill: slow peel, then accelerates, eases as length runs out. */
-private val UnfurlEasing = CubicBezierEasing(0.45f, 0.02f, 0.22f, 1f)
-
-/** Gathering roll-up: starts quick, then softens into the tip. */
-private val RetractEasing = CubicBezierEasing(0.55f, 0.05f, 0.35f, 1f)
 
 /**
  * The bookmark ribbon drawn inside a single [AyahBlock]. [side] is the edge
@@ -149,14 +138,21 @@ internal fun VerseBookmarkRibbon(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
-    // 0 = retracted tip, 1 = full ribbon. Driven by mark/unmark.
-    val unfurl = remember { Animatable(if (bookmarked) 1f else 0f) }
-    val placeUnfurl = remember { Animatable(if (placeMarked) 1f else 0f) }
-    // Cloth wave / settle flutter (signed; springs to 0).
-    val sway = remember { Animatable(0f) }
+    val rubyCloth = remember { RibbonCloth(down = bookmarked) }
+    val placeCloth = remember { RibbonCloth(down = placeMarked) }
+    val rubyPath = remember { Path() }
+    val placePath = remember { Path() }
+    // A tap is moving the ruby cloth; its own state change must not snap it.
     var animating by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var stripSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    // How far this block lets the tail fall below the idle tip, in dp.
+    val latestTravel by rememberUpdatedState {
+        with(density) {
+            ribbonTravelDp(stripSize.height.toDp().value, topInset.value, bottomGap.value)
+        }
+    }
     val latestOnToggle by rememberUpdatedState(onToggle)
     val latestOnLongClick by rememberUpdatedState(onLongClick)
     val latestChrome by rememberUpdatedState(chromeAlpha)
@@ -166,81 +162,39 @@ internal fun VerseBookmarkRibbon(
     // below runs the unfurl.
     LaunchedEffect(bookmarked) {
         if (animating) return@LaunchedEffect
-        if (bookmarked && unfurl.value < 0.999f) {
-            unfurl.snapTo(1f)
-            sway.snapTo(0f)
-        } else if (!bookmarked && unfurl.value > 0.001f) {
-            unfurl.snapTo(0f)
-            sway.snapTo(0f)
-        }
+        if (rubyCloth.moving || rubyCloth.down != bookmarked) rubyCloth.rest(bookmarked)
     }
     LaunchedEffect(placeMarked, placeUnfurlSignal) {
-        if (placeMarked && placeUnfurlSignal <= 0 && placeUnfurl.value < 0.999f) {
-            placeUnfurl.snapTo(1f)
-        } else if (!placeMarked && placeUnfurl.value > 0.001f) {
-            placeUnfurl.snapTo(0f)
-        }
+        if (!placeMarked || placeUnfurlSignal <= 0) placeCloth.rest(placeMarked)
     }
 
-    fun playUnfurl(blockHeightPx: Float) {
+    // Turns the cloth round from wherever it is, at the speed it has.
+    fun moveRuby(down: Boolean) {
         job?.cancel()
         animating = true
+        rubyCloth.release(down, latestTravel())
         job = scope.launch {
-            sway.snapTo(0f)
-            unfurl.snapTo(0f)
-            val durationMs = (280f + blockHeightPx * 0.55f).coerceIn(420f, 1400f).toInt()
-            launch {
-                unfurl.animateTo(1f + OVERSHOOT, tween(durationMs, easing = UnfurlEasing))
-                unfurl.animateTo(
-                    1f,
-                    spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
-                )
-            }
-            // One soft flutter after the tip lands — underdamped, then still.
-            delay((durationMs * 0.78f).toLong())
-            sway.snapTo(1f)
-            sway.animateTo(
-                0f,
-                spring(dampingRatio = 0.32f, stiffness = 220f),
-            )
-            animating = false
-        }
-    }
-
-    fun playRetract(blockHeightPx: Float) {
-        job?.cancel()
-        animating = true
-        job = scope.launch {
-            val durationMs = (220f + blockHeightPx * 0.4f).coerceIn(320f, 900f).toInt()
-            launch {
-                unfurl.animateTo(0f, tween(durationMs, easing = RetractEasing))
-            }
-            sway.snapTo(0.35f)
-            sway.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 280f))
+            rubyCloth.settle { latestTravel() }
             animating = false
         }
     }
 
     LaunchedEffect(unfurlSignal) {
         if (unfurlSignal <= 0 || !bookmarked) return@LaunchedEffect
-        // Let the returning Home sheet finish its first measure so duration
-        // and cloth travel use the ribbon's real full-page height.
+        // Let the returning Home sheet finish its first measure, so the cloth
+        // falls the ribbon's real full-page height.
         delay(16)
-        val height = stripSize.height.toFloat().coerceAtLeast(1f)
-        playUnfurl(height)
+        job?.cancel()
+        rubyCloth.rest(down = false)
+        moveRuby(down = true)
     }
 
     LaunchedEffect(placeUnfurlSignal, placeMarked) {
         if (placeUnfurlSignal <= 0 || !placeMarked) return@LaunchedEffect
-        placeUnfurl.snapTo(0f)
+        placeCloth.rest(down = false)
         delay(16)
-        val height = stripSize.height.toFloat().coerceAtLeast(1f)
-        val durationMs = (280f + height * 0.55f).coerceIn(420f, 1400f).toInt()
-        placeUnfurl.animateTo(1f + OVERSHOOT, tween(durationMs, easing = UnfurlEasing))
-        placeUnfurl.animateTo(
-            1f,
-            spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
-        )
+        placeCloth.release(down = true, travel = latestTravel())
+        placeCloth.settle { latestTravel() }
         latestOnPlaceUnfurlConsumed(placeUnfurlSignal)
     }
 
@@ -252,10 +206,7 @@ internal fun VerseBookmarkRibbon(
             if (!animateOnTap) {
                 job?.cancel()
                 animating = false
-                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    unfurl.snapTo(1f)
-                    sway.snapTo(0f)
-                }
+                rubyCloth.rest(down = true)
                 latestOnToggle()
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             } else {
@@ -263,8 +214,7 @@ internal fun VerseBookmarkRibbon(
                 animating = true
                 val nowMarked = latestOnToggle()
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                val h = stripSize.height.toFloat().coerceAtLeast(1f)
-                if (nowMarked) playUnfurl(h) else playRetract(h)
+                moveRuby(down = nowMarked)
             }
         }
     }
@@ -289,8 +239,6 @@ internal fun VerseBookmarkRibbon(
             val topFold = TOP_FOLD_DP.dp.toPx()
             val bottomGapPx = bottomGap.toPx()
             val notch = NOTCH_DP.dp.toPx()
-            val waveAmp = WAVE_AMP_DP.dp.toPx()
-            val settleAmp = SETTLE_AMP_DP.dp.toPx()
             val nubStroke = NUB_STROKE_DP.dp.toPx()
             // Resting full length stops short of the block bottom so consecutive
             // saved ribbons (and the next verse's idle tip) never kiss.
@@ -300,71 +248,72 @@ internal fun VerseBookmarkRibbon(
             fun ax(logicalX: Float): Float =
                 if (mirrored) size.width - logicalX else logicalX
 
-            val progress = unfurl.value.coerceAtLeast(0f)
-            val tipY = if (progress <= 0.001f) {
-                retractedTipY
+            val travelDp = ribbonTravelDp(h.toDp().value, topInset.value, bottomGap.value)
+            // The cloth moves outside snapshot state; its frame count is what
+            // redraws this canvas.
+            rubyCloth.frame
+            placeCloth.frame
+            val rubyPaid = rubyCloth.paidOut(travelDp)
+            // The outline fills with ruby over the first of the cloth, and
+            // empties as the last of it is gathered in. Never a step.
+            val inkRun = minOf(INK_IN_DP, travelDp * 0.5f).coerceAtLeast(1f)
+            val inked = if (!rubyCloth.moving) {
+                // At rest the mark alone decides, even with no room to fall.
+                if (rubyCloth.down) 1f else 0f
             } else {
-                val travel = (fullLen - retractedTipY).coerceAtLeast(1f)
-                (retractedTipY + travel * progress).coerceAtMost(fullLen * 1.08f)
-            }
-            val showingRibbon = progress > 0.02f || bookmarked
-            val alpha = chrome * when {
-                showingRibbon && progress > 0.5f -> SOLID_ALPHA
-                showingRibbon -> SOLID_ALPHA * (0.55f + 0.45f * progress.coerceIn(0f, 1f))
-                // The inactive outline uses the monochrome playback ink, faded
-                // to a quiet affordance. Ruby remains exclusive to saved bookmarks.
-                else -> IDLE_NUB_ALPHA
-            }
-
-            // Cloth wave while unfurling; settle flutter once the tip lands.
-            val wavePhase = progress * PI.toFloat() * 2.4f
-            val liveWave = if (animating && progress in 0.05f..0.98f) {
-                (1f - progress) * 0.85f + 0.15f
-            } else {
-                0f
-            }
-            val settle = sway.value
-
-            fun lateral(y: Float): Float {
-                val t = (y / h.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                val tipWeight = t * t
-                val cloth = sin(wavePhase - t * PI.toFloat() * 3.2f) * waveAmp * liveWave * tipWeight
-                val flutter = sin(t * PI.toFloat() * 2.5f + settle * 1.2f) *
-                    settleAmp * settle * tipWeight
-                return cloth + flutter
+                (rubyPaid / inkRun).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
             }
 
             // Always a swallowtail tip — idle "nub" is just that tip, short and
             // faded; a saved mark is the same shape grown to the block bottom.
-            fun ribbonPath(
-                bottom: Float,
-                clothMotion: Boolean,
-                inset: Float = edgeInsetPx,
-                width: Float = ribbonW,
-            ) = Path().apply {
+            // The edges are smooth curves, not a polyline whose corners would
+            // crawl down a long ribbon as it falls.
+            fun Path.ribbon(cloth: RibbonCloth, inset: Float, width: Float) {
+                rewind()
                 val top = topInsetPx + topFold
-                val bot = bottom.coerceAtLeast(topInsetPx + nubLen * 0.6f)
+                val bot = (retractedTipY + cloth.paidOut(travelDp).dp.toPx())
+                    .coerceAtLeast(topInsetPx + nubLen * 0.6f)
                 val span = (bot - top).coerceAtLeast(1f)
                 val notchDepth = minOf(notch, span * 0.45f)
-                val steps = (span / 3f).toInt().coerceIn(6, 64)
-                fun motion(y: Float) = if (clothMotion) lateral(y) else 0f
+                fun drift(y: Float) = cloth.drift((bot - y) / span).dp.toPx()
                 val outer = inset
                 val inner = inset + width
                 val center = inset + width / 2f
-                val outerTop = ax(outer + motion(top))
-                val innerTop = ax(inner + motion(top))
-                moveTo(outerTop, top)
-                quadraticTo(outerTop, top - topFold, ax(center), top - topFold)
-                quadraticTo(innerTop, top - topFold, innerTop, top)
-                for (i in 1..steps) {
-                    val y = top + span * (i / steps.toFloat())
-                    lineTo(ax(inner + motion(y)), y)
+                moveTo(ax(outer), top)
+                quadraticTo(ax(outer), top - topFold, ax(center), top - topFold)
+                quadraticTo(ax(inner), top - topFold, ax(inner), top)
+                if (!cloth.moving) {
+                    lineTo(ax(inner), bot)
+                    lineTo(ax(center), bot - notchDepth)
+                    lineTo(ax(outer), bot)
+                    close()
+                    return
                 }
-                lineTo(ax(center + motion(bot - notchDepth)), bot - notchDepth)
-                for (i in steps downTo 0) {
-                    val y = top + span * (i / steps.toFloat())
-                    lineTo(ax(outer + motion(y)), y)
+                val rise = span / CURVE_SPANS
+                fun edge(x: Float, from: Int, to: Int) {
+                    val turn = if (to > from) 1 else -1
+                    var y0 = top + rise * from
+                    var x0 = drift(y0)
+                    var i = from
+                    while (i != to) {
+                        i += turn
+                        val y1 = top + rise * i
+                        val x1 = drift(y1)
+                        // Through the true midpoint of each span, so the bend
+                        // carries on evenly from one span to the next.
+                        val mid = drift((y0 + y1) / 2f)
+                        quadraticTo(
+                            ax(x + 2f * mid - (x0 + x1) / 2f), (y0 + y1) / 2f,
+                            ax(x + x1), y1,
+                        )
+                        y0 = y1
+                        x0 = x1
+                    }
                 }
+                edge(inner, 0, CURVE_SPANS)
+                lineTo(ax(center + drift(bot - notchDepth)), bot - notchDepth)
+                lineTo(ax(outer + drift(bot)), bot)
+                edge(outer, CURVE_SPANS, 0)
                 close()
             }
             val bookmarkInset = bookmarkRibbonInsetDp(
@@ -372,10 +321,9 @@ internal fun VerseBookmarkRibbon(
                 edgeInsetDp = edgeInset.value,
                 ribbonWidthDp = ribbonWidth.value,
             ).dp.toPx()
-            val path = ribbonPath(tipY, clothMotion = true, inset = bookmarkInset)
+            rubyPath.ribbon(rubyCloth, bookmarkInset, ribbonW)
 
-            val placeProgress = placeUnfurl.value.coerceAtLeast(0f)
-            if (placeMarked && placeProgress > 0.001f) {
+            if (placeMarked && placeCloth.paidOut(travelDp) > 0.01f) {
                 val placeWidth = placeRibbonWidthDp(ribbonWidth.value).dp.toPx()
                 val fill = Brush.verticalGradient(
                     *oneSpace(
@@ -386,26 +334,22 @@ internal fun VerseBookmarkRibbon(
                     startY = topInsetPx,
                     endY = fullLen.coerceAtLeast(1f),
                 )
-                val placeTipY = (
-                    retractedTipY +
-                        (fullLen - retractedTipY) * placeProgress
-                    ).coerceAtMost(fullLen * 1.08f)
+                placePath.ribbon(
+                    cloth = placeCloth,
+                    inset = placeRibbonInsetDp(
+                        reservePlaceLane = reservePlaceLane,
+                        edgeInsetDp = edgeInset.value,
+                    ).dp.toPx(),
+                    width = placeWidth,
+                )
                 drawPath(
-                    path = ribbonPath(
-                        bottom = placeTipY,
-                        clothMotion = false,
-                        inset = placeRibbonInsetDp(
-                            reservePlaceLane = reservePlaceLane,
-                            edgeInsetDp = edgeInset.value,
-                        ).dp.toPx(),
-                        width = placeWidth,
-                    ),
+                    path = placePath,
                     brush = fill,
                     alpha = chrome * SOLID_ALPHA,
                 )
             }
 
-            if (showingRibbon) {
+            if (inked > 0f) {
                 val fill = Brush.verticalGradient(
                     *oneSpace(
                         0f to ruby,
@@ -413,16 +357,17 @@ internal fun VerseBookmarkRibbon(
                         1f to ruby.copy(alpha = 0.82f),
                     ),
                     startY = topInsetPx,
-                    endY = tipY.coerceAtLeast(1f),
+                    endY = (retractedTipY + rubyPaid.dp.toPx()).coerceAtLeast(1f),
                 )
-                drawPath(path, fill, alpha = alpha)
-            } else if (bookmarkTipVisible) {
+                drawPath(rubyPath, fill, alpha = chrome * SOLID_ALPHA * inked)
+            }
+            if (inked < 1f && bookmarkTipVisible) {
                 // An unmarked verse gets an empty ribbon silhouette. Ruby fill
                 // is reserved for the reader's saved marks.
                 drawPath(
-                    path = path,
+                    path = rubyPath,
                     color = playbackInk,
-                    alpha = alpha,
+                    alpha = chrome * IDLE_NUB_ALPHA * (1f - inked),
                     style = Stroke(
                         width = nubStroke,
                         cap = StrokeCap.Round,

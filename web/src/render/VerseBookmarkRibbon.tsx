@@ -89,6 +89,8 @@ type Props = {
   ariaLabel?: string
   /** Paint-only use inside a larger navigation target. */
   decorative?: boolean
+  /** Shown but not on offer: assistive tech reads it as unavailable. */
+  disabled?: boolean
   tabIndex?: number
 }
 
@@ -146,6 +148,7 @@ export function VerseBookmarkRibbon({
   bottomGap = BOTTOM_GAP,
   ariaLabel,
   decorative = false,
+  disabled,
   tabIndex,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -538,6 +541,7 @@ export function VerseBookmarkRibbon({
   }
   // A paint-only ribbon can sit inside the pill's single button.
   const Tag = decorative ? 'span' : 'button'
+  const unavailable = Boolean(disabled) || !interactive
 
   return (
     <Tag
@@ -545,7 +549,7 @@ export function VerseBookmarkRibbon({
         wrapRef.current = node
       }}
       type={decorative ? undefined : 'button'}
-      disabled={decorative ? undefined : !interactive}
+      disabled={decorative ? undefined : unavailable}
       className="verse-ribbon"
       data-side={side}
       data-on={marked || unfurl.current > 0.5 ? 'true' : 'false'}
@@ -555,10 +559,10 @@ export function VerseBookmarkRibbon({
       aria-label={
         decorative
           ? undefined
-          : (ariaLabel ?? (bookmarked ? (interactive ? 'Remove bookmark' : 'Bookmarked') : 'Bookmark verse'))
+          : (ariaLabel ?? (bookmarked ? (unavailable ? 'Bookmarked' : 'Remove bookmark') : 'Bookmark verse'))
       }
       aria-hidden={decorative || undefined}
-      aria-pressed={decorative || (!interactive && bookmarked) ? undefined : bookmarked}
+      aria-pressed={decorative || unavailable ? undefined : bookmarked}
       tabIndex={decorative ? -1 : tabIndex}
       onClick={onClick}
       onPointerDown={onLongPress ? (event) => {

@@ -1,10 +1,6 @@
 package com.beautifulquran.ui.reader
 
-import android.view.HapticFeedbackConstants
-import android.view.View
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
@@ -19,13 +15,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Velocity
+import com.beautifulquran.ui.theme.PaperPhysics
 
 /**
  * Pull-to-close for the raised reciter list. Once the list is at its top, a
  * further downward drag pulls the whole panel down on a rubber band
  * ([reciterPickerPullStep]). Released past the close line, or flicked down,
  * it folds at once and slides the rest of the way down behind the bar; otherwise it
- * springs back with a little overshoot. It never fades.
+ * eases back without passing its place. It never fades.
  *
  * [offset] is read in the draw phase only (the panel's translation), so the
  * drag never recomposes the list. The panel applies it as a draw-only
@@ -37,8 +34,12 @@ internal class ReciterPickerPull(
     private val maxPullPx: Float,
     private val closeAtPx: Float,
     private val flingPx: Float,
-    private val view: View,
-    private val onClose: () -> Unit,
+    /** Felt once as the pull crosses the line that would close it. */
+    private val tick: () -> Unit,
+    /** Told the speed the finger was closing it at (px/s), for the fold to carry on. */
+    private val onClose: (speed: Float) -> Unit,
+    /** 1 pulls down to close (the bar's picker), -1 pulls up (a header panel). */
+    private val direction: Float = 1f,
 ) : NestedScrollConnection {
     var offset by mutableFloatStateOf(0f)
         private set
@@ -47,14 +48,14 @@ internal class ReciterPickerPull(
     private fun moveTo(next: Float) {
         // One tick the moment the pull would close it, so the release is a choice.
         if (offset < closeAtPx && next >= closeAtPx) {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            tick()
         }
         offset = next
     }
 
     /**
      * The picker was raised again, perhaps mid-fold after a pull closed it:
-     * spring back to rest from wherever the pull left the panel and take pulls again.
+     * ease back to rest from wherever the pull left the panel and take pulls again.
      */
     suspend fun settle() {
         closing = false
@@ -62,44 +63,43 @@ internal class ReciterPickerPull(
         animate(
             initialValue = offset,
             targetValue = 0f,
-            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+            animationSpec = PaperPhysics.sheet(),
         ) { value, _ -> offset = value }
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         // Pushing back up gives the pull back before the list scrolls again.
-        if (source != NestedScrollSource.UserInput || available.y >= 0f || offset <= 0f) {
+        val y = available.y * direction
+        if (source != NestedScrollSource.UserInput || y >= 0f || offset <= 0f) {
             return Offset.Zero
         }
         val before = offset
-        moveTo(reciterPickerPullStep(offset, available.y, maxPullPx))
-        return Offset(0f, offset - before)
+        moveTo(reciterPickerPullStep(offset, y, maxPullPx))
+        return Offset(0f, (offset - before) * direction)
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         // Only a finger pulls the panel: a fling that reaches the top just stops.
-        if (closing || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
-        moveTo(reciterPickerPullStep(offset, available.y, maxPullPx))
+        val y = available.y * direction
+        if (closing || source != NestedScrollSource.UserInput || y <= 0f) return Offset.Zero
+        moveTo(reciterPickerPullStep(offset, y, maxPullPx))
         return Offset(0f, available.y)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (offset <= 0f) return Velocity.Zero
-        if (reciterPickerPullCloses(offset, available.y, closeAtPx, flingPx)) {
+        if (reciterPickerPullCloses(offset, available.y * direction, closeAtPx, flingPx)) {
             // Close on release: the button turns back to the name and up arrow
             // at once, and the fold's slide carries the panel down behind the
             // bar from wherever the finger left it.
             closing = true
-            onClose()
+            onClose((available.y * direction).coerceAtLeast(0f))
         } else {
             animate(
                 initialValue = offset,
                 targetValue = 0f,
-                initialVelocity = available.y,
-                animationSpec = spring(
-                    dampingRatio = 0.6f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                initialVelocity = available.y * direction,
+                animationSpec = PaperPhysics.sheet(),
             ) { value, _ -> offset = value }
         }
         return available
@@ -117,16 +117,28 @@ internal class ReciterPickerPull(
  * Put this on the screen root so it watches every touch on the way down.
  */
 fun Modifier.foldReciterPickerOnOutsideTouch(state: ReciterPickerState): Modifier =
+    foldOnOutsideTouch(
+        key = state,
+        onRootTop = { state.rootTopInWindow = it },
+        isOutside = { y -> state.open && state.rootTopInWindow + y < state.topInWindow },
+        fold = { state.open = false },
+    )
+
+/** The same fold for any raised or lowered panel. [isOutside] takes a y local to this element. */
+internal fun Modifier.foldOnOutsideTouch(
+    key: Any,
+    onRootTop: (Float) -> Unit,
+    isOutside: (y: Float) -> Boolean,
+    fold: () -> Unit,
+): Modifier =
     this
-        // Kept on the state, not a local: the touch loop below outlives recomposition.
-        .onGloballyPositioned { state.rootTopInWindow = it.positionInWindow().y }
-        .pointerInput(state) {
+        // Kept on the caller's state, not a local: the touch loop below outlives recomposition.
+        .onGloballyPositioned { onRootTop(it.positionInWindow().y) }
+        .pointerInput(key) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (!state.open || state.rootTopInWindow + down.position.y >= state.topInWindow) {
-                    return@awaitEachGesture
-                }
-                state.open = false
+                if (!isOutside(down.position.y)) return@awaitEachGesture
+                fold()
                 down.consume()
                 var dragged = false
                 while (true) {
