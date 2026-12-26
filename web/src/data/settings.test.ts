@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyReadingMode,
+  applyWordGloss,
   readingAppearanceKey,
   customizeSummary,
   showsWordTiles,
@@ -168,6 +169,30 @@ describe('customize reading settings', () => {
     })
     expect(applyReadingMode('arabic_english')).toEqual({
       readingMode: 'arabic_english',
+    })
+    expect(
+      applyReadingMode('arabic_english', { showWordGloss: false, showTranslation: false }),
+    ).toEqual({
+      readingMode: 'arabic_english',
+      showWordGloss: true,
+    })
+    expect(
+      applyReadingMode('arabic_english', { showWordGloss: false, showTranslation: true }),
+    ).toEqual({
+      readingMode: 'arabic_english',
+    })
+  })
+
+  it('returns Both to Arabic only when word-by-word is disabled', () => {
+    expect(applyWordGloss({ readingMode: 'arabic_english' }, false)).toEqual({
+      showWordGloss: false,
+      readingMode: 'arabic_only',
+    })
+    expect(applyWordGloss({ readingMode: 'arabic_english' }, true)).toEqual({
+      showWordGloss: true,
+    })
+    expect(applyWordGloss({ readingMode: 'arabic_only' }, false)).toEqual({
+      showWordGloss: false,
     })
   })
 

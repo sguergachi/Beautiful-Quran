@@ -25,8 +25,30 @@ export function applyReadingLayout(
   return { readingLayout: layout }
 }
 
-export function applyReadingMode(mode: ReadingMode): Partial<Settings> {
+export function applyReadingMode(
+  mode: ReadingMode,
+  settings?: Pick<Settings, 'showWordGloss' | 'showTranslation'>,
+): Partial<Settings> {
+  if (
+    mode === 'arabic_english' &&
+    settings &&
+    !settings.showWordGloss &&
+    !settings.showTranslation
+  ) {
+    return { readingMode: mode, showWordGloss: true }
+  }
   return { readingMode: mode }
+}
+
+/** Turning word-by-word off in Both returns View to Arabic only. */
+export function applyWordGloss(
+  settings: Pick<Settings, 'readingMode'>,
+  showWordGloss: boolean,
+): Partial<Settings> {
+  if (!showWordGloss && settings.readingMode === 'arabic_english') {
+    return { showWordGloss: false, readingMode: 'arabic_only' }
+  }
+  return { showWordGloss }
 }
 
 /** Which English the English Mushaf leaf may be set from (Android ENGLISH_LEAF_TEXTS). */

@@ -14,6 +14,7 @@ import type {
 import {
   applyReadingLayout,
   applyReadingMode,
+  applyWordGloss,
   MUSHAF_VIEW_MODES,
   showsEnglishLeafChrome,
   showsScrollChrome,
@@ -190,7 +191,7 @@ export function CustomizeScreen({
                 if (layout === 'mushaf' && !MUSHAF_VIEW_MODES.includes(v as ReadingMode)) {
                   return
                 }
-                appStore.updateSettings(applyReadingMode(v as ReadingMode))
+                appStore.updateSettings(applyReadingMode(v as ReadingMode, settings))
               }}
             />
           </section>
@@ -229,7 +230,9 @@ export function CustomizeScreen({
                     checked={settings.showWordGloss}
                     checkParams={checkParams}
                     paintToken={checkPaintToken}
-                    onChange={(checked) => appStore.updateSettings({ showWordGloss: checked })}
+                    onChange={(checked) =>
+                      appStore.updateSettings(applyWordGloss(settings, checked))
+                    }
                   />
                 </div>
               </CustomizeReveal>
