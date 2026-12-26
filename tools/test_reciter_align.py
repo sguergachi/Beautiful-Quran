@@ -14,7 +14,7 @@ from reciter_align import artifact  # noqa: E402
 from reciter_align.acoustics import Energy, SAMPLE_RATE  # noqa: E402
 from reciter_align import spelling  # noqa: E402
 from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
-from reciter_align.pipeline import _misspelt, _first_sounds  # noqa: E402
+from reciter_align.pipeline import _first_sounds, _held_starts, _misspelt, _spoken_forms  # noqa: E402
 from reciter_align.reorder import best_order, reorder, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
@@ -87,6 +87,9 @@ def test_letters_double_a_merged_first_letter():
 def test_spoken_forms_follow_the_verse():
     from reciter_align.text import spoken, unmerged
     assert letters(spoken("مِن", "نُّطۡفَةٖ")) == "م"  # the nun is the next word's merged letter
+    assert letters(spoken("جَآءَكُم", "مُّوسَىٰ")) == letters("جَآءَكُ")  # and so is a mim, or "qur-rabbi"
+    assert letters(spoken("قُل", "رَّبِّ")) == "ق"
+    assert spoken("هُدٗى", "لِّلۡمُتَّقِينَ") == "هُدٗى"  # a tanwin's seat is no letter of its own
     assert spoken("مِنۡ", "نُّطۡفَةٖ") == "مِنۡ"  # a written sukun: said, not merged
     assert spoken("إِن", "يُرِدۡنِ") == "إِن"  # nothing doubled to merge into
     assert letters(unmerged("مَّآ")) == "ما"  # a verse's first word is begun after a stop
@@ -373,6 +376,32 @@ def test_a_first_sound_counts_only_where_both_models_hear_it():
     late = [Placement(starts[0], starts[2] - 1, 0.0), Placement(starts[2], starts[2] + 5, 0.0)]
     assert _first_sounds(em, backend, pair, late, (em, backend))[1].start == starts[1]
     assert _first_sounds(em, backend, pair, late, (other, backend)) == late
+
+
+def test_a_last_letter_merges_only_into_the_word_said_next():
+    lahum, ma = [w for w in surah_words(50) if w.ayah == 35][:2]
+    route = _spoken_forms([lahum, lahum, ma], surah_words(50), surah_words(50, spoken_ends=False))
+    assert [consonants(w.text) for w in route] == ["لهم", "له", "م"]
+
+
+def test_a_held_first_letter_both_models_hear_is_no_question():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(30) if w.ayah == 54][16:18]  # "da'fan wa shaybatan", its waw held
+    em, starts = speak(backend, [(pair[0].text, 0.3), ("وَ", 0.2), (pair[1].text, 0.8)])
+    placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[2] + 5, 0.0)]
+    assert _held_starts(em, backend, em, backend, pair, placed) == {1}
+    deaf, _ = speak(backend, [(pair[0].text, 0.3), ("سَ", 0.2), (pair[1].text, 0.8)])
+    assert _held_starts(em, backend, deaf, backend, pair, placed) == set()
+
+
+def test_a_clip_is_placed_whole():
+    """Minshawi's 30:21 "baynakum mawadda", slow: the mim at the seam went to the wildcard."""
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(30) if w.ayah == 21]
+    em, starts = speak(backend, [(w.text, 1.6) for w in verse])
+    tokens = [backend.tokens(w.text) for w in verse]
+    placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, AlignConfig(whole=True))
+    assert [p.start for p in placed] == starts
 
 
 def test_a_verse_begins_with_the_first_letter_heard():

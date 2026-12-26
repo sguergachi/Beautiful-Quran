@@ -152,9 +152,10 @@ class Word:
     inserted: bool = False  # found in the audio, not in the canonical text
 
 
-def surah_words(surah: int, db_path: Path = DEFAULT_DB, merged: bool = True) -> list[Word]:
+def surah_words(surah: int, db_path: Path = DEFAULT_DB, merged: bool = True, spoken_ends: bool = True) -> list[Word]:
     """The surah's words in order. `merged=False` gives every word its bare letters,
-    without the idgham forms of `spoken` (what the route search runs on, see pipeline)."""
+    without the idgham forms of `spoken` (what the route search runs on, see pipeline).
+    `spoken_ends=False` keeps each last letter, as before a stop."""
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
         rows = db.execute(
@@ -176,7 +177,7 @@ def surah_words(surah: int, db_path: Path = DEFAULT_DB, merged: bool = True) -> 
             # the models reach back into the previous verse's last word, up to a second.
             w = unmerged(w)
         following = rows[i + 1][2] if i + 1 < len(rows) and rows[i + 1][0] == a else None
-        words.append(Word(a, p, spoken(w, following)))
+        words.append(Word(a, p, spoken(w, following) if spoken_ends else w))
     return words
 
 
@@ -185,16 +186,20 @@ def unmerged(word: str) -> str:
     return word.replace(SHADDA, "", 1) if starts_merged(word) else word
 
 
+_CLOSERS = frozenset("بتدذرعفلمنو")  # every letter the text leaves bare before a merged one
+
+
 def spoken(word: str, following: str | None) -> str:
     """The word as the models should hear it before `following` in the same verse.
 
-    A bare final nun (no sukun) before a word whose first letter carries a shadda
-    is fully merged into that letter (idgham: مِن نُّطۡفَةٖ is "min-nuṭfa", one long
-    nasal). That sound is the next word's doubled first letter, so this word stops
-    at its vowel; otherwise the models give the merged nasal to the nun here and
-    the next word starts after it, up to 0.8 s late.
+    A bare final consonant (no sukun) before a word whose first letter carries a
+    shadda is fully merged into that letter (idgham: مِن نُّطۡفَةٖ is "min-nuṭfa", one
+    long nasal; جَآءَكُم مُّوسَىٰ one long mim; قُل رَّبِّ "qur-rabbi"). That sound is the
+    next word's doubled first letter, so this word stops at its vowel; otherwise the
+    models give the merged sound to the letter here and the next word starts after
+    it, up to 0.8 s late.
     """
-    if following is None or not word.endswith("\u0646") or not starts_merged(following):
+    if following is None or word[-1] not in _CLOSERS or not starts_merged(following):
         return word
     return word[:-1]
 

@@ -31,6 +31,7 @@ class AlignConfig:
     lead_skip_cost: float = 2.0   # ...unless placing the words there instead costs at most this per skipped second
     first_lead_redo: bool = False  # also for the first window: a verse clip, where nothing but silence may lead
     first_lead_cost: float | None = None  # there, a flat price for it instead, whatever little speech was skipped
+    whole: bool = False  # one verse's clip: all its words at once, with no seam for a wildcard to swallow a held letter at
 
 
 @dataclass(frozen=True)
@@ -111,7 +112,7 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
         budget = max(1, int((t1 - t0) * per_frame))
         k, used = w, 0
         floor = w + config.tail_words + config.min_commit  # always enough text to commit something
-        while k < n and (k < floor or used + len(token_lists[k]) <= budget):
+        while k < n and (config.whole or k < floor or used + len(token_lists[k]) <= budget):
             used += len(token_lists[k])
             k += 1
         while True:
