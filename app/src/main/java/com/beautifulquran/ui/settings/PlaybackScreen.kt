@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.Settings
+import com.beautifulquran.data.VERSE_GAP_AUTO
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
 import com.beautifulquran.data.BrushCircleStyle
@@ -32,15 +33,23 @@ import com.beautifulquran.ui.theme.shippedCheckParams
 import com.beautifulquran.ui.theme.verticalFadingEdges
 
 /** The pauses Playback offers between verses, in seconds; 0 is none. */
-internal val VERSE_GAP_CHOICES = listOf(0, 1, 2, 3, 5)
+internal val VERSE_GAP_CHOICES = listOf(0, 1, 2, 3, 5, VERSE_GAP_AUTO)
 
-internal fun verseGapLabel(seconds: Int): String = if (seconds == 0) "None" else "$seconds s"
+internal fun verseGapLabel(seconds: Int): String = when (seconds) {
+    0 -> "None"
+    VERSE_GAP_AUTO -> "Auto"
+    else -> "$seconds s"
+}
 
 /** The Settings row's one-line account of this page: whether a finished
  * chapter hands on to the next, and any pause between verses. */
 internal fun playbackSummary(autoplayNextChapter: Boolean, verseGapSeconds: Int = 0): String {
     val chapters = if (autoplayNextChapter) "Plays on to the next chapter" else "Stops at the chapter's end"
-    return if (verseGapSeconds > 0) "$chapters · $verseGapSeconds s between verses" else chapters
+    return when {
+        verseGapSeconds == VERSE_GAP_AUTO -> "$chapters · time to read each verse"
+        verseGapSeconds > 0 -> "$chapters · $verseGapSeconds s between verses"
+        else -> chapters
+    }
 }
 
 /**
@@ -149,6 +158,8 @@ internal fun PlaybackOptions(
         paintToken = paintToken,
         label = ::verseGapLabel,
         onSelect = onSetVerseGap,
+        // Six choices: closer than the usual rung, to hold one line.
+        spacing = 16.dp,
     )
-    Caption("Silence after each verse, to repeat it or reflect.")
+    Caption("Silence after each verse, to repeat it or reflect. Auto allows time to read its translation.")
 }

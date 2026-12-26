@@ -10,5 +10,5 @@ export function wantsGapless5Transport(
   speed: number,
   verseGapMs = 0,
 ): boolean {
-  return preferred && speed === 1 && verseGapMs <= 0
+  return preferred && speed === 1 && verseGapMs === 0
 }

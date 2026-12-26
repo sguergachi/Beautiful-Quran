@@ -358,6 +358,15 @@ class MushafFollowTurnTest {
             ),
         )
         assertFalse(
+            "a pause holds the finished verse",
+            mushafTailTurnAllowed(
+                nextTimingPage = null,
+                followingPage = 59,
+                isFinalAyah = false,
+                holdsVerseEnd = true,
+            ),
+        )
+        assertFalse(
             mushafTailTurnAllowed(
                 nextTimingPage = null,
                 followingPage = 59,

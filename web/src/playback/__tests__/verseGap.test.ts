@@ -3,6 +3,7 @@ import type { Reciter, SurahContent } from '../../data/models'
 import type { AudioPrefetcher } from '../audioPrefetch'
 import { normalizeSettings } from '../../data/settings'
 import { playbackSummary, verseGapLabel } from '../../data/playbackPolicy'
+import { VERSE_GAP_AUTO } from '../../data/settings'
 import { wantsGapless5Transport } from '../gaplessPolicy'
 import { verseGapFollows } from '../verseGap'
 import { FakeAudio } from './fakeAudio'
@@ -62,7 +63,8 @@ describe('verse gap rules', () => {
     expect(normalizeSettings().verseGapSeconds).toBe(0)
     expect(normalizeSettings({ verseGapSeconds: 3 }).verseGapSeconds).toBe(3)
     expect(normalizeSettings({ verseGapSeconds: 60 }).verseGapSeconds).toBe(5)
-    expect(normalizeSettings({ verseGapSeconds: -1 }).verseGapSeconds).toBe(0)
+    expect(normalizeSettings({ verseGapSeconds: -2 }).verseGapSeconds).toBe(0)
+    expect(normalizeSettings({ verseGapSeconds: VERSE_GAP_AUTO }).verseGapSeconds).toBe(VERSE_GAP_AUTO)
     expect(normalizeSettings({ verseGapSeconds: 'x' as unknown as number }).verseGapSeconds).toBe(0)
   })
 
@@ -150,6 +152,18 @@ describe('PlayerController pause between verses', () => {
     expect(audio.paused).toBe(false)
   })
 
+  it('paces the automatic pause by the translation', async () => {
+    const content = chapter(1, 3)
+    content.ayahs[0].translation = Array(20).fill('word').join(' ')
+    const player = await playing(content, VERSE_GAP_AUTO)
+    await endClip()
+
+    await vi.advanceTimersByTimeAsync(5999)
+    expect(player.getState().nowPlaying?.ayah).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
+  })
+
   it('plays straight on without a gap when none is chosen', async () => {
     const player = await playing(chapter(1, 3), 0)
     await endClip()
@@ -182,6 +196,36 @@ describe('PlayerController pause between verses', () => {
     await player.play()
     expect(player.getState().nowPlaying?.ayah).toBe(2)
     expect(player.getState().isPlaying).toBe(true)
+  })
+
+  it('announces the next verse half a second before it is heard', async () => {
+    const player = await playing(chapter(1, 3), 2000)
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1499)
+    expect(player.getState().openingAyah).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.getState().openingAyah).toBe(2)
+    expect(player.getState().nowPlaying?.ayah).toBe(1)
+    // Held into the verse itself: a gap here would cover it again for a frame.
+    const seen: unknown[] = []
+    player.subscribe((s) => { if (s.nowPlaying?.ayah === 1) seen.push(s.openingAyah) })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
+    expect(seen.every((ayah) => ayah === 2)).toBe(true)
+  })
+
+  it('withdraws the next verse on a pause, and never announces one a repeat holds back', async () => {
+    const player = await playing(chapter(1, 3), 2000)
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1600)
+    player.pause()
+    expect(player.getState().openingAyah).toBeNull()
+
+    await player.play()
+    player.setRepeatMode('ayah')
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(player.getState().openingAyah).toBeNull()
   })
 
   it('takes the gap before each pass of a repeated verse', async () => {

@@ -167,6 +167,13 @@ class PlayerController(private val context: Context) {
         skipSilenceGaps = enabled
     }
 
+    /** Set by the service: each verse file is followed by a silence, so a
+     * repeat must play it out and turn back afterwards. */
+    var pausesBetweenVerses = false
+
+    /** Set by the service: the pause between verses now running, or last run out. */
+    internal var verseSilence: VerseSilence? = null
+
     private val openingPositionMs: Long
         get() = if (skipSilenceGaps) C.TIME_UNSET else 0L
 
@@ -644,6 +651,20 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    /** The item a repeat returns to after [endedIndex]'s pause, or null when
+     * that item does not close the range. */
+    internal fun wrapRepeatAfterPause(endedIndex: Int): Int? {
+        val range = repeatRange ?: return null
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0) return null
+        val lastIdx = playlistIndex(range.last).coerceAtMost(c.mediaItemCount - 1)
+        if (endedIndex != lastIdx) return null
+        val firstIdx = playlistIndex(range.first).coerceIn(0, c.mediaItemCount - 1)
+        beginPositionIntent()
+        recordRepeatWrap(c, lastIdx, firstIdx)
+        return firstIdx
+    }
+
     private fun playlistIndex(ayah: Int): Int =
         if (basmalahLeadIn) ayah else ayah - 1
 
@@ -682,7 +703,9 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                if (idx == lastIdx && c.currentPosition >= repeatBoundary(c)) {
+                // With a pause between verses the service turns back, after it.
+                val turnsAfterSilence = repeatTurnsAfterSilence(pausesBetweenVerses, listening = skipSilenceGaps)
+                if (idx == lastIdx && !turnsAfterSilence && c.currentPosition >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
                     recordRepeatWrap(c, lastIdx, firstIdx)

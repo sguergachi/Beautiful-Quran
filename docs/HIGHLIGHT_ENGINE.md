@@ -63,6 +63,9 @@ covered by `HighlightEngineTest`:
 - **Nothing is lit before the first word starts** — this covers the basmalah
   lead-in on the first ayah of a surah, where audio plays before word 1.
 - **Nothing is lit after the last word ends** (`positionMs >= last.endMs`).
+  With a pause between verses the reader still keeps the verse's words *read*
+  until the next is heard: `closingInfo(positionMs)` hands back the last
+  occurrence as a `finished` `ActiveWord`, which is Active for no word.
 - **Empty timings light nothing** (returns `null`).
 
 ## The core: `activeIndex` (binary search)

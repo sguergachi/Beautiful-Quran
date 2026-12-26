@@ -61,7 +61,9 @@ export function PlaybackScreen({
           }))}
           onChange={(v) => appStore.updateSettings({ verseGapSeconds: Number(v) })}
         />
-        <p className="settings-caption">Silence after each verse, to repeat it or reflect.</p>
+        <p className="settings-caption">
+          Silence after each verse, to repeat it or reflect. Auto allows time to read its translation.
+        </p>
       </section>
     </div>
   )
