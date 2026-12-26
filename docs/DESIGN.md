@@ -1714,9 +1714,9 @@ one quiet rule per line.
   the transport. Tapping it returns the page to the playing verse. Play, pause,
   and the verse stay as they were. It goes once the page is on the voice again,
   or playback ends (user's call, 2026-12-25, replacing an edge arrow). A pulled
-  chapter lands before the bar opens for it. The Mushaf's one-row transport has
-  no room, so there it is a floating return pill, "Back to" and the verse, on the
-  leaf's foot (`BackToPlaying.kt`). The scroll sheet's own back
+  chapter lands before the bar opens for it. On a Mushaf leaf the
+  pill takes the reciter's line under the transport, and the name returns after
+  it: nothing is set over the page (`BackToPlaying.kt`). The scroll sheet's own back
   control stays in the top bar throughout a swipe and travels with the sheet;
   recitation still recedes the top chrome. The reader's bottom clearance follows
   the pinned bar's measured body, including the return pill while that pill

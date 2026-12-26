@@ -3073,16 +3073,12 @@ fun ReaderScreen(
                     !followEnabled &&
                     labFocusEnabled &&
                     recitingActive
-            // The leaf's transport has no room for the pill, so there it stands
-            // on the leaf's foot, where the roundel stands on the playing chapter.
-            val showBackToPlaying = mushafMode && offersBackToPlaying && playbackHost != null &&
-                !rootReturnVisible && !gathering && editingAnnotationAyah == 0
             val showBackToStart = ChapterPlace.backToStartVisible(
                 offerSurahId = backToStartSurah,
                 renderedSurahId = renderedSurahId,
                 recitingActive = recitingActive,
-                slotTaken = showReturnToAyah || showBackToPlaying || rootReturnVisible ||
-                    ayahSelectorExpanded || editingAnnotationAyah != 0 || gathering,
+                slotTaken = showReturnToAyah || rootReturnVisible || ayahSelectorExpanded ||
+                    editingAnnotationAyah != 0 || gathering,
             )
             val scrollBackSlotTaken = mushafMode || showReturnToAyah || rootReturnVisible ||
                 ayahSelectorExpanded || editingAnnotationAyah != 0 || gathering || showBackToStart
@@ -3228,6 +3224,10 @@ fun ReaderScreen(
                         onScrubbing = { mushafScrubbing.value = it },
                         onLanding = { mushafDialLanding.value = it },
                         modifier = Modifier.weight(1f),
+                        backToPlaying = offersBackToPlaying && playbackHost != null,
+                        playingChapterLabel = playbackHost?.chapterLabel.orEmpty(),
+                        playingAyahLabel = playbackHost?.ayahLabel.orEmpty(),
+                        onBackToPlaying = ::returnToPlaying,
                         leafFooter = {
                             val catalog = mushafCatalog
                             val word = activeWordState.value
@@ -3273,12 +3273,6 @@ fun ReaderScreen(
                                     },
                                 )
                             }
-                            BackToPlayingFloat(
-                                visible = showBackToPlaying,
-                                chapterLabel = playbackHost?.chapterLabel.orEmpty(),
-                                ayahLabel = playbackHost?.ayahLabel.orEmpty(),
-                                onClick = { if (!contextualGuideOpen) returnToPlaying() },
-                            )
                             FloatingPaperControl(visible = showBackToStart) {
                                 BackToStartPill(
                                     onClick = ::goBackToStart,

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.beautifulquran.ui.home.ReturnToAyahPill
-import com.beautifulquran.ui.theme.FloatingPaperControl
 import kotlinx.coroutines.delay
 
 /**
@@ -102,23 +102,34 @@ internal fun BackToPlayingRow(
 }
 
 /**
- * The same way back on a Mushaf leaf, whose one-row transport has no room for
- * it. It floats over the page, so it is a [ReturnPill] like the other floats.
+ * The same pill on a Mushaf leaf. Nothing may be set over the page or taken
+ * from it, so the pill takes the reciter's line under the transport: [name]
+ * gives way while the voice is elsewhere and comes back after it.
  */
 @Composable
-internal fun BackToPlayingFloat(
+internal fun BoxScope.BackToPlayingOrName(
     visible: Boolean,
     chapterLabel: String,
     ayahLabel: String,
     onClick: () -> Unit,
+    name: @Composable () -> Unit,
 ) {
     val held = heldWhile(visible, chapterLabel to ayahLabel)
-    FloatingPaperControl(visible = visible) {
-        ReturnPill(
-            label = "Back to ${held.first}",
-            detail = held.second,
-            heading = ReturnPillHeading.Back,
-            contentDescription = "Back to ${held.first} · ${held.second}",
+    AnimatedVisibility(
+        visible = !visible,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(160)),
+        modifier = Modifier.align(Alignment.Center),
+    ) { name() }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(160)),
+        modifier = Modifier.align(Alignment.Center),
+    ) {
+        ReturnToAyahPill(
+            chapterLabel = held.first,
+            ayahLabel = held.second,
             onClick = { if (visible) onClick() },
         )
     }
