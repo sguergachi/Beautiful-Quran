@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.LightStatusBarIconsWhileShown
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.ui.reader.AyahBlock
+import com.beautifulquran.ui.reader.EnglishPauses
 import com.beautifulquran.ui.reader.ProvideHighlightTimeline
 import com.beautifulquran.ui.theme.ArabicWordStyle
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -135,6 +137,10 @@ fun TimingsLabScreen(
     // carry over and read as black-on-black. Restored to the reader's setting
     // when the Lab closes.
     LightStatusBarIconsWhileShown()
+
+    // The reciter's real pauses, worked out from the audio as the reader does.
+    val context = LocalContext.current
+    LaunchedEffect(ui.audioUrl) { ui.audioUrl?.let { EnglishPauses.request(context, it) } }
 
     Column(
         modifier = Modifier
