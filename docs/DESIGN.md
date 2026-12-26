@@ -1708,7 +1708,17 @@ one quiet rule per line.
   cover ↔ reader turn keeps the chapter bar fixed above both sheets. Turning
   from the reader to Settings carries that same bar away with the reader sheet;
   it stays mounted throughout the turn. In the scrolling reader that bar never
-  carries a back arrow. The scroll sheet's own back
+  carries a back arrow. Whenever the page is on any other chapter than the
+  playing one (pulled into, or opened from Home), the cover's green pill naming
+  the playing verse stands in the same place, centred between the reciter and
+  the transport. Tapping it returns the page to the playing verse. Play, pause,
+  and the verse stay as they were. The transport is the playing chapter's from
+  every page: it shows that chapter's Pause or Play and acts on it, and a tap on
+  a word is what starts the chapter being read. The pill goes once the page is on the voice again,
+  or playback ends (user's call, 2026-12-25, replacing an edge arrow). A pulled
+  chapter lands before the bar opens for it. On a Mushaf leaf the
+  pill takes the reciter's line under the transport, and the name returns after
+  it: nothing is set over the page (`BackToPlaying.kt`). The scroll sheet's own back
   control stays in the top bar throughout a swipe and travels with the sheet;
   recitation still recedes the top chrome. The reader's bottom clearance follows
   the pinned bar's measured body, including the return pill while that pill

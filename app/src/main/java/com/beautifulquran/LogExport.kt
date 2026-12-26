@@ -192,6 +192,7 @@ internal object LogExport {
                 "positionIntent=${playback.positionIntentId} revisions=${playback.positionEvents}",
             "output" to "deviceId=$route type=${routeType(context, route)}",
             "ink" to "lagWallMs=${InkEngine.outputLatencyOverrideMs} leadMs=${InkEngine.highlightLeadMs} " +
+                "routeLeadMs=${com.beautifulquran.domain.OutputLatency.routeLeadMs(com.beautifulquran.playback.AudioOutputRoutes.routedBluetooth)} " +
                 "scrollLeadMs=${InkEngine.scrollLeadMs} fadeLeadMs=${InkEngine.fadeLeadMs} ${InkEngine.tuning}",
             "systemFontScale" to context.resources.configuration.fontScale.toString(),
             "viewport" to "${context.resources.configuration.screenWidthDp}x${context.resources.configuration.screenHeightDp}dp " +

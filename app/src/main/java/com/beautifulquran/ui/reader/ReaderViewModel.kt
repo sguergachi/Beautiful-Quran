@@ -132,7 +132,8 @@ private data class BasmalahInk(val calligraphy: Float, val prose: Float)
 /** Reuses the immutable UI snapshot while the 33 ms poll stays in one word. */
 /**
  * The reader's ink calibration for [reciterId]: the Ink Lab output lag, plus the
- * word lead, the reciter's source-clock advance ([ReciterSync]) and, in English
+ * word lead, the reciter's source-clock advance ([ReciterSync]), the lead on
+ * every output but Bluetooth ([OutputLatency.routeLeadMs]) and, in English
  * reading, the English lead. The reader and the Timings Lab both take it from
  * here so the Lab previews exactly the ink the page draws.
  */
@@ -140,11 +141,13 @@ internal fun readerHighlightCalibration(
     reciterId: Int,
     readingMode: ReadingMode,
     smoothCorrections: Boolean = true,
+    bluetoothOutput: Boolean = com.beautifulquran.playback.AudioOutputRoutes.routedBluetooth,
 ): HighlightCalibration =
     HighlightCalibration(
         outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
         wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
-            ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+            ReciterSync.highlightAdvanceMs(reciterId) + OutputLatency.routeLeadMs(bluetoothOutput) +
+            englishInkLeadMs(readingMode),
         smoothCorrections = smoothCorrections,
     )
 
@@ -1306,7 +1309,7 @@ class ReaderViewModel(
         if (np.ayah == BASMALAH_PLAYLIST_AYAH) {
             return transportTarget(BASMALAH_PLAYLIST_AYAH).also { player.seekToBasmalah() }
         }
-        if (np.positionMs > START_SEEK_GRACE_MS) {
+        if (np.sinceEntryMs > START_SEEK_GRACE_MS) {
             return transportTarget(np.ayah).also { player.seekToAyah(np.ayah) }
         }
 
@@ -1494,6 +1497,35 @@ class ReaderViewModel(
         }
     }
 
+    /**
+     * Autoplay's hand-off while another chapter than [finished] is on the
+     * page: [next] starts with its basmalah and the page stays the reader's.
+     * Nothing is loaded into the reader, whose bar and pill already speak for
+     * a voice elsewhere, unless [next] is the very chapter being read.
+     */
+    fun playOnElsewhere(finished: Int, next: Int) {
+        viewModelScope.launch {
+            val surah = repository.surahs().firstOrNull { it.id == next } ?: return@launch
+            val reciter = currentReciter(repository.reciters())
+            // Something else was started while the names were read.
+            if (player.state.value.finishedSurahId != finished) return@launch
+            transportCursor.clear()
+            player.playSurah(
+                surahId = surah.id,
+                ayahCount = surah.ayahCount,
+                startAyah = 1,
+                reciter = reciter,
+                surahName = surah.nameTransliteration,
+                preserveRepeatRange = false,
+                startWithBasmalah = true,
+            )
+            settings.updateListeningPosition(surah.id, 1)
+        }
+    }
+
+    /** The chapter the reader is on, or is on its way to. */
+    val pageSurahId: Int get() = surahId
+
     /** Resume a loaded playlist from [ayah] and mark it as listened. */
     fun playLoadedFromAyah(ayah: Int) {
         transportCursor.clear()
@@ -1602,6 +1634,29 @@ class ReaderViewModel(
         player.setRepeatMode(mode)
     }
 
+    /** Back while the voice is in another chapter: restarts its verse, then steps to the one before. */
+    fun fastBackwardElsewhere() {
+        val ayah = player.liveNowPlaying?.ayah ?: return
+        val heardMs = ReaderTransportCursor.heardMs(player.positionMs, playerState.value.positionEvents)
+        when {
+            heardMs <= START_SEEK_GRACE_MS -> player.previous()
+            ayah == BASMALAH_PLAYLIST_AYAH -> player.seekToBasmalah()
+            else -> player.seekToAyah(ayah)
+        }
+    }
+
+    /**
+     * The bar's repeat while the voice is in another chapter: the sheet sets
+     * verses of the chapter on the page, so the loaded one steps through its
+     * modes as it does from Home.
+     */
+    fun cycleRepeatElsewhere() {
+        val state = playerState.value
+        val mode = BackToPlaying.nextRepeatMode(state.repeatMode, ranged = state.repeatRange != null)
+        player.clearRepeatRange()
+        player.setRepeatMode(mode)
+    }
+
     /**
      * Loops ayahs [from]..[to]. If already playing inside that range, keep the
      * current position (do not seek back to the first ayah). Otherwise start
@@ -1641,7 +1696,13 @@ class ReaderViewModel(
         private const val WORD_TAP_VOICE_WAIT_MAX_MS = 30_000L
         private const val TICK_MS = 33L
         private const val PAUSED_TICK_MS = 250L
-        private const val START_SEEK_GRACE_MS = 1_500L
+        /**
+         * Back restarts the verse once it has been heard this long, measured
+         * from where its voice began when known; sooner, Back goes to the
+         * previous verse. 1.5 s until 2026-12-25, when the user found Back
+         * still leaving the verse too readily and chose 1.3 s.
+         */
+        private const val START_SEEK_GRACE_MS = 1_300L
         /** Suppress 33 ms player-position jitter without a seconds-long drift. */
     }
 }
