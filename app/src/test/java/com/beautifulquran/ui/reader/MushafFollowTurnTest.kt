@@ -381,6 +381,21 @@ class MushafFollowTurnTest {
     }
 
     @Test
+    fun `autoplay leaves a leaf turned to by hand where it is`() {
+        fun leaves(finished: Int, opened: Int, following: Boolean, on: Set<Int>) =
+            mushafHandOffLeavesLeaf(finished, opened, following, on)
+        assertTrue(leaves(2, 3, following = false, on = setOf(18)))
+        // Following the voice, or still on the chapter that played out.
+        assertFalse(leaves(2, 3, following = true, on = setOf(18)))
+        assertFalse(leaves(2, 3, following = false, on = setOf(2, 3)))
+        // A chapter the reader opened, not one autoplay moved on to.
+        assertFalse(leaves(0, 3, following = false, on = setOf(18)))
+        assertFalse(leaves(2, 36, following = false, on = setOf(18)))
+        // A leaf that names no verse says nothing about what is being read.
+        assertFalse(leaves(2, 3, following = false, on = emptySet()))
+    }
+
+    @Test
     fun `a delayed turn cannot be inherited by another word or seek`() {
         val expected = ActiveWord(
             ayah = 77,

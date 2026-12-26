@@ -34,11 +34,28 @@ import kotlinx.coroutines.delay
 internal object BackToPlaying {
     /**
      * The chapter the pill returns to, or null when there is none: nothing is
-     * loaded (autoplay's turn into the next chapter comes after the last verse
-     * has played out, so it is nothing too), or the page is on the voice.
+     * loaded, or the page is on the voice.
      */
     fun target(playingSurahId: Int?, renderedSurahId: Int): Int? =
         playingSurahId?.takeIf { it != renderedSurahId }
+
+    /**
+     * The voice's chapter when it is another than the page's, held through
+     * autoplay's turn: between the last verse of [finishedSurahId] and the
+     * first of the next the player has nothing loaded, and without this the
+     * bar and its pill would leave and come back on every such turn.
+     */
+    fun voiceElsewhere(
+        playingSurahId: Int?,
+        finishedSurahId: Int?,
+        playsOn: Boolean,
+        renderedSurahId: Int,
+    ): Int? = target(
+        playingSurahId ?: finishedSurahId?.takeIf { playsOn && it < LAST_SURAH },
+        renderedSurahId,
+    )
+
+    private const val LAST_SURAH = 114
 
     /** The next repeat mode for a voice in another chapter: off, verse, chapter. A range ends. */
     fun nextRepeatMode(mode: Int, ranged: Boolean): Int = when {
@@ -85,7 +102,8 @@ internal fun rememberBackToPlayingOffered(
 /**
  * The pill in the play bar's own column ([PlayerBar]'s `belowReciter`): the
  * bar opens room for it and closes after it. It leaves with the words it had,
- * so a voice that moves or ends does not rewrite it on the way out.
+ * so a voice that moves or ends does not rewrite it on the way out, and it
+ * keeps them through autoplay's turn, when no verse is loaded to name.
  */
 @Composable
 internal fun BackToPlayingRow(
@@ -94,7 +112,7 @@ internal fun BackToPlayingRow(
     ayahLabel: String,
     onClick: () -> Unit,
 ) {
-    val held = heldWhile(visible, chapterLabel to ayahLabel)
+    val held = heldWhile(visible && chapterLabel.isNotEmpty(), chapterLabel to ayahLabel)
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(220)) + expandVertically(tween(240)),
@@ -123,7 +141,7 @@ internal fun BoxScope.BackToPlayingOrName(
     onClick: () -> Unit,
     name: @Composable () -> Unit,
 ) {
-    val held = heldWhile(visible, chapterLabel to ayahLabel)
+    val held = heldWhile(visible && chapterLabel.isNotEmpty(), chapterLabel to ayahLabel)
     AnimatedVisibility(
         visible = !visible,
         enter = fadeIn(tween(220)),

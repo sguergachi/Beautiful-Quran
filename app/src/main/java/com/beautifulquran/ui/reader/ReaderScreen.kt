@@ -781,8 +781,10 @@ fun ReaderScreen(
     val renderedSurahId = uiState.content?.surah?.id ?: surahId
     val isThisSurahPlaying = playerState.nowPlaying?.surahId == renderedSurahId
     // On any other chapter than the playing one, the way back to the voice.
-    val backToPlayingSurah = BackToPlaying.target(
+    val backToPlayingSurah = BackToPlaying.voiceElsewhere(
         playingSurahId = playerState.nowPlaying?.surahId,
+        finishedSurahId = playerState.finishedSurahId,
+        playsOn = settings.autoplayNextChapter,
         renderedSurahId = renderedSurahId,
     )
     fun returnToPlaying() {
@@ -1504,6 +1506,7 @@ fun ReaderScreen(
                 finishedSurahSeen == renderedSurahId
             ),
     )
+    val followPlaybackNow = rememberUpdatedState(followPlayback)
     var mushafChapterTurnLeaf by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(mushafOpeningPage) {
         val page = mushafOpeningPage ?: return@LaunchedEffect
@@ -1513,6 +1516,9 @@ fun ReaderScreen(
         // before the content can swap; whether the turn is still wanted is
         // asked again after the font wait, below.
         val chapterChanged = mushafMode && leavingSurahId.value != surahId
+        // So is the chapter that played out: the next one may already be heard
+        // by the time the fonts are in, and that forgets it.
+        val handedOnFrom = finishedSurahSeen
         withContext(Dispatchers.Default) {
             MushafQcfFonts.preload(
                 activityContext,
@@ -1526,7 +1532,17 @@ fun ReaderScreen(
                 targetLeafIndex = page,
                 followingVoice = followingVoiceNow.value,
             )
+        val staysPut = chapterChanged && !handOff && mushafHandOffLeavesLeaf(
+            finishedSurahId = handedOnFrom,
+            openedSurahId = surahId,
+            followingVoice = followPlaybackNow.value,
+            leafSurahIds = (
+                englishBook?.leaf(mushafPagerState.currentPage)?.verses
+                    ?: catalog.page(leafPage(mushafPagerState.currentPage))?.ayahKeys
+                ).orEmpty().mapTo(mutableSetOf()) { it.first },
+        )
         finishedSurahSeen = 0
+        if (staysPut) return@LaunchedEffect
         if (handOff) mushafChapterTurnLeaf = page else mushafPagerState.scrollToPage(page)
     }
     // Each layout hands the other the location under the reader. Without this,
@@ -1998,7 +2014,7 @@ fun ReaderScreen(
     fun repeatFromBar() {
         if (backToPlayingSurah != null) viewModel.cycleRepeatElsewhere() else showRepeatDialog = true
     }
-    val voiceLoaded = playerState.nowPlaying != null
+    val voiceLoaded = playerState.nowPlaying != null || backToPlayingSurah != null
     val host = playbackHost
     if (host != null) {
         val pinHere = playbackPinned && !mushafMode && !gathering

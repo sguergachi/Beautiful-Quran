@@ -27,8 +27,19 @@ class BackToPlayingTest {
 
     @Test
     fun nothingLoadedOffersNothing() {
-        // Also autoplay's own turn: the finished chapter is no longer loaded.
         assertNull(BackToPlaying.target(playingSurahId = null, renderedSurahId = 3))
+        // A chapter that played out with Play on off, or the book's last, is over.
+        assertNull(BackToPlaying.voiceElsewhere(null, finishedSurahId = 2, playsOn = false, renderedSurahId = 67))
+        assertNull(BackToPlaying.voiceElsewhere(null, finishedSurahId = 114, playsOn = true, renderedSurahId = 67))
+    }
+
+    @Test
+    fun theBarHoldsThroughAutoplaysTurnOnAnotherChapter() {
+        // Nothing is loaded between the last verse of 2 and the first of 3.
+        assertEquals(2, BackToPlaying.voiceElsewhere(null, finishedSurahId = 2, playsOn = true, renderedSurahId = 67))
+        assertEquals(3, BackToPlaying.voiceElsewhere(3, finishedSurahId = null, playsOn = true, renderedSurahId = 67))
+        // The page the voice was on turns by its own transition, as before.
+        assertNull(BackToPlaying.voiceElsewhere(null, finishedSurahId = 2, playsOn = true, renderedSurahId = 2))
     }
 
     @Test
