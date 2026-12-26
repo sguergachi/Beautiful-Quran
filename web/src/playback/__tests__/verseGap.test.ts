@@ -76,7 +76,7 @@ describe('verse gap rules', () => {
 
   it('holds the gap on the media-element path, not Gapless-5', () => {
     expect(wantsGapless5Transport(true, 1, 0)).toBe(true)
-    expect(wantsGapless5Transport(true, 1, 2000)).toBe(false)
+    expect(wantsGapless5Transport(true, 1, 2)).toBe(false)
   })
 })
 
@@ -112,14 +112,14 @@ describe('PlayerController pause between verses', () => {
     vi.restoreAllMocks()
   })
 
-  async function playing(content: SurahContent, gapMs: number, session?: { playbackState: string }) {
+  async function playing(content: SurahContent, gapSeconds: number, session?: { playbackState: string }) {
     const player = new PlayerController(
       instantPrefetcher(),
       true,
       (session ?? null) as unknown as MediaSession | null,
       () => audio.asAudio(),
     )
-    await player.setVerseGap(gapMs)
+    await player.setVerseGap(gapSeconds)
     player.loadSurah(content, reciter, 1, { quiet: true, warm: false })
     await player.play()
     return player
@@ -134,7 +134,7 @@ describe('PlayerController pause between verses', () => {
   }
 
   it('holds the finished verse in silence, still playing, then plays the next', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     expect(player.getState().nowPlaying?.ayah).toBe(1)
     await endClip()
 
@@ -171,20 +171,20 @@ describe('PlayerController pause between verses', () => {
   })
 
   it('takes no gap after the basmalah', async () => {
-    const player = await playing(chapter(2, 3), 2000)
+    const player = await playing(chapter(2, 3), 2)
     expect(player.getState().nowPlaying?.ayah).toBe(0)
     await endClip()
     expect(player.getState().nowPlaying?.ayah).toBe(1)
   })
 
   it('stops at the chapter end with no silence after the last verse', async () => {
-    const player = await playing(chapter(1, 1), 2000)
+    const player = await playing(chapter(1, 1), 2)
     await endClip()
     expect(player.getState().isPlaying).toBe(false)
   })
 
   it('stays paused when paused in the silence, and Play goes on to the next verse', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     await endClip()
     player.pause()
     expect(player.getState().isPlaying).toBe(false)
@@ -199,7 +199,7 @@ describe('PlayerController pause between verses', () => {
   })
 
   it('announces the next verse half a second before it is heard', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     await endClip()
     await vi.advanceTimersByTimeAsync(1499)
     expect(player.getState().openingAyah).toBeNull()
@@ -215,7 +215,7 @@ describe('PlayerController pause between verses', () => {
   })
 
   it('withdraws the next verse on a pause, and never announces one a repeat holds back', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     await endClip()
     await vi.advanceTimersByTimeAsync(1600)
     player.pause()
@@ -229,7 +229,7 @@ describe('PlayerController pause between verses', () => {
   })
 
   it('takes the gap before each pass of a repeated verse', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     player.setRepeatMode('ayah')
     await endClip()
     expect(player.getState().nowPlaying?.ayah).toBe(1)
@@ -240,7 +240,7 @@ describe('PlayerController pause between verses', () => {
   })
 
   it('plays on from a seek within the finished verse', async () => {
-    const player = await playing(chapter(1, 3), 2000)
+    const player = await playing(chapter(1, 3), 2)
     await endClip()
     player.seekMs(1000)
     await vi.advanceTimersByTimeAsync(0)
@@ -250,10 +250,19 @@ describe('PlayerController pause between verses', () => {
     expect(player.getState().nowPlaying?.ayah).toBe(1)
   })
 
+  it('takes back the next verse when a seek replays the finished one', async () => {
+    const player = await playing(chapter(1, 3), 2)
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(player.getState().openingAyah).toBe(2)
+    player.seekMs(1000)
+    expect(player.getState().openingAyah).toBeNull()
+  })
+
   it('keeps the lock screen on Pause through the silence', async () => {
     vi.stubGlobal('MediaMetadata', class { constructor(readonly track: unknown) {} })
     const session = { playbackState: 'none', metadata: null, setActionHandler: vi.fn() }
-    const player = await playing(chapter(1, 3), 2000, session)
+    const player = await playing(chapter(1, 3), 2, session)
     await endClip()
     expect(session.playbackState).toBe('playing')
     await vi.advanceTimersByTimeAsync(2000)

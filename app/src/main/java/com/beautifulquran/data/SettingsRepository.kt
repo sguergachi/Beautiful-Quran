@@ -170,6 +170,9 @@ data class Settings(
     /** Developer-only: which ink-brush circle to paint around selected enums. */
     val brushCircleStyle: BrushCircleStyle = BrushCircleStyle.BASELINE,
 ) {
+    /** Whether any pause is chosen, the automatic one included. */
+    val pausesBetweenVerses: Boolean get() = verseGapSeconds != 0
+
     /** Disabling developer mode also disables this experiment, retaining its preference. */
     val useAiEnglishAlignment: Boolean
         get() = developerModeEnabled && aiEnglishAlignmentEnabled

@@ -25,6 +25,7 @@ import {
   loadBookmarks,
   loadSettings,
   normalizeSettings,
+  pausesBetweenVerses,
   reciterChoice,
   saveBookmarks,
   saveSettings,
@@ -39,7 +40,6 @@ import {
   surahOpensWithBasmalahPreface,
 } from '../domain/Basmalah'
 import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
-import { verseGapFollows } from '../playback/verseGap'
 import { highlightTimeline } from '../playback/highlightTimeline'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import { voicePauses, type Loudness } from '../playback/voicePauses'
@@ -545,7 +545,7 @@ class AppStore {
         loadProgress: 1,
       })
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
-      void player.setVerseGap(this.state.settings.verseGapSeconds * 1000)
+      void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
       player.setPlaysOn(this.state.settings.autoplayNextChapter)
       player.setSpeed(this.state.settings.playbackSpeed)
@@ -699,7 +699,7 @@ class AppStore {
     saveSettings(settings)
     this.set({ settings })
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
-    if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds * 1000)
+    if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)
     if (patch.autoplayNextChapter != null) player.setPlaysOn(settings.autoplayNextChapter)
     if (patch.gapless5Playback != null) {
@@ -1623,12 +1623,8 @@ class AppStore {
         isPlaying: ps.isPlaying,
         ayahCount: this.state.content?.surah.ayahCount ?? 0,
         repeatRange: ps.repeatRange,
-        pausesAtVerseEnd: this.state.settings.verseGapSeconds !== 0,
-        pauseFollows: this.state.settings.verseGapSeconds !== 0 && verseGapFollows(
-          np.ayah,
-          np.ayah < (this.state.content?.surah.ayahCount ?? 0) || ps.repeatMode !== 'off' ||
-            this.state.settings.autoplayNextChapter,
-        ),
+        pausesAtVerseEnd: pausesBetweenVerses(this.state.settings),
+        pauseFollows: pausesBetweenVerses(this.state.settings) && player.verseGapApplies(),
         openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },

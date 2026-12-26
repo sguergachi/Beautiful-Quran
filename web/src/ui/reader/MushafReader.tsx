@@ -26,7 +26,7 @@ import {
   mushafTokenEndsAyah,
 } from '../../domain/mushafPage'
 import { formatAyahNumberMark, mushafHeadFigures } from '../../util/digits'
-import type { PageNumberScript } from '../../data/settings'
+import { pausesBetweenVerses, type PageNumberScript } from '../../data/settings'
 import { appStore, useAppSelector } from '../../store/appStore'
 import {
   CHAPTERS_PLACE,
@@ -241,7 +241,7 @@ export function MushafReader({
   const voiceWord = ink.activeWord
   useEffect(() => {
     if (!map || !followEnabled || voicePage == null || !voiceWord) return
-    const pauses = settings.verseGapSeconds !== 0
+    const pauses = pausesBetweenVerses(settings)
     if (!mushafLeadsTurn(map, voicePage, MUSHAF_PAGE_COUNT, activeSurahId, voiceWord, pauses)) return
     const timer = window.setTimeout(
       () => setLead({ from: voicePage, to: voicePage + 1 }),

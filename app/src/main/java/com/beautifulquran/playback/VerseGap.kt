@@ -51,15 +51,13 @@ internal fun verseGapMs(setting: Int, translationWords: Int): Long = when (setti
  * and not the very end of the queue unless the next chapter plays on.
  */
 internal fun verseGapFollows(
-    mediaId: String?,
+    endedAyah: Int?,
     hasNextItem: Boolean,
     repeating: Boolean,
     playsOnToNextChapter: Boolean,
     listening: Boolean,
 ): Boolean {
-    if (!listening) return false
-    val ended = mediaId?.let(PlayerController::parseMediaId) ?: return false
-    if (ended.ayah == BASMALAH_PLAYLIST_AYAH) return false
+    if (!listening || endedAyah == null || endedAyah == BASMALAH_PLAYLIST_AYAH) return false
     return hasNextItem || repeating || playsOnToNextChapter
 }
 
@@ -73,8 +71,8 @@ internal fun repeatTurnsAfterSilence(pausesBetweenVerses: Boolean, listening: Bo
 internal fun heldBetweenVerses(playWhenReady: Boolean, reason: Int): Boolean =
     !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
 
-/** The silence running after [mediaId], and when it is over ([SystemClock.elapsedRealtime]). */
-internal data class VerseSilence(val mediaId: String, val endsAtMs: Long)
+/** The silence running after [verse], and when it is over ([SystemClock.elapsedRealtime]). */
+internal data class VerseSilence(val verse: NowPlaying, val endsAtMs: Long)
 
 /**
  * The session's view of [exo] with the verse gap folded in. Every pause at a
@@ -89,10 +87,10 @@ internal class VerseGapPlayer(
     private val gapMs: (Player) -> Long,
     private val gapFollows: (Player) -> Boolean,
     /** Where a repeat goes back to from the item that ended, or null to carry on. */
-    private val wrapFrom: (endedIndex: Int) -> Int? = { null },
+    private val wrapFrom: (endedIndex: Int) -> Int?,
     /** The silence as it begins, or null once the listener has cut it short.
      * One that runs out is left standing: it names the verse it followed. */
-    private val onSilence: (VerseSilence?) -> Unit = {},
+    private val onSilence: (VerseSilence?) -> Unit,
 ) : ForwardingSimpleBasePlayer(exo) {
 
     private val handler = Handler(exo.applicationLooper)
@@ -157,7 +155,9 @@ internal class VerseGapPlayer(
             return
         }
         heldIndex = exo.currentMediaItemIndex
-        exo.currentMediaItem?.let { onSilence(VerseSilence(it.mediaId, SystemClock.elapsedRealtime() + ms)) }
+        exo.currentMediaItem?.mediaId?.let(PlayerController::parseMediaId)?.let {
+            onSilence(VerseSilence(it, SystemClock.elapsedRealtime() + ms))
+        }
         wakeLock.acquire(ms + WAKE_SLACK_MS)
         handler.removeCallbacks(resume)
         handler.postDelayed(resume, ms)

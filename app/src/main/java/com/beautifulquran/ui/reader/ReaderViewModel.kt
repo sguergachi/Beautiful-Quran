@@ -808,11 +808,10 @@ class ReaderViewModel(
      * words stay read, or they would fade back to unread as the silence begins. */
     private fun pauseFollows(item: HighlightItem): Boolean {
         val chosen = settings.settings.value
-        val state = player.state.value
-        return chosen.verseGapSeconds != 0 && verseGapFollows(
-            mediaId = PlayerController.mediaId(item.surah, item.ayah, item.reciter),
+        return chosen.pausesBetweenVerses && verseGapFollows(
+            endedAyah = item.ayah,
             hasNextItem = item.ayah < (_uiState.value.content?.surah?.ayahCount ?: 0),
-            repeating = state.repeatRange != null || state.repeatMode != Player.REPEAT_MODE_OFF,
+            repeating = player.state.value.repeatActive,
             playsOnToNextChapter = chosen.autoplayNextChapter,
             listening = player.skipSilenceGaps,
         )
@@ -850,8 +849,7 @@ class ReaderViewModel(
     val openingAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it }) { np, playback ->
         // Repeating one verse: what comes next is this verse again.
         if (player.state.value.repeatMode == Player.REPEAT_MODE_ONE) return@pollingWhileLoaded null
-        val silence = player.verseSilence
-            ?.takeIf { it.mediaId == PlayerController.mediaId(np.surahId, np.ayah, np.reciterId) }
+        val silence = player.verseSilence?.takeIf { it.verse == np }
             ?: return@pollingWhileLoaded null
         val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return@pollingWhileLoaded null
         FadeLead.ayahWithFadeLead(
@@ -950,7 +948,7 @@ class ReaderViewModel(
     private fun ayahWithLead(ayah: Int, leadMs: Long, playback: HighlightPlaybackSample): Int {
         // A pause between verses holds the page on the one just recited, so
         // its translation can be read out: nothing moves ahead of the voice.
-        if (settings.settings.value.verseGapSeconds != 0) return ayah
+        if (settings.settings.value.pausesBetweenVerses) return ayah
         val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return ayah
         // Prefer last word end so lead fires during the closing hold, not after
         // it in file-trailing silence (where activeWord is already null and the

@@ -173,9 +173,10 @@ class PlaybackService : MediaLibraryService() {
                 if (seconds == VERSE_GAP_AUTO && translationWords.isEmpty()) {
                     translationWords = app.repository.translationWordCounts()
                 }
-                player.pauseAtEndOfMediaItems = seconds != 0
+                val pauses = seconds != 0
+                player.pauseAtEndOfMediaItems = pauses
                 // A repeat now turns back after the silence, not before it.
-                app.player.pausesBetweenVerses = seconds != 0
+                app.player.pausesBetweenVerses = pauses
                 seamListener.update()
             }
         }
@@ -189,7 +190,7 @@ class PlaybackService : MediaLibraryService() {
             },
             gapFollows = { p ->
                 verseGapFollows(
-                    mediaId = p.currentMediaItem?.mediaId,
+                    endedAyah = p.currentMediaItem?.mediaId?.let(PlayerController::parseMediaId)?.ayah,
                     hasNextItem = p.hasNextMediaItem(),
                     repeating = p.repeatMode != Player.REPEAT_MODE_OFF ||
                         app.player.state.value.repeatRange != null,

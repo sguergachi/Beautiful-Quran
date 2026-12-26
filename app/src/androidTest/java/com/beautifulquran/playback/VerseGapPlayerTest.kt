@@ -50,7 +50,7 @@ class VerseGapPlayerTest {
             exo, context, gapMs = { GAP_MS }, gapFollows = { true }, wrapFrom = wrapFrom,
             onSilence = { silence = it },
         )
-        player.setMediaItems(listOf(clip("one"), clip("two")))
+        player.setMediaItems(listOf(clip(1), clip(2)))
         player.prepare()
         player.play()
     }
@@ -179,14 +179,17 @@ class VerseGapPlayerTest {
     }
 
     /** A quarter second of silence: 8 kHz mono PCM in a WAV header. */
-    private fun clip(name: String): MediaItem {
+    private fun clip(ayah: Int): MediaItem {
         val bytes = 4_000
         val wav = ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN)
             .put("RIFF".toByteArray()).putInt(36 + bytes).put("WAVEfmt ".toByteArray())
             .putInt(16).putShort(1).putShort(1).putInt(8_000).putInt(16_000).putShort(2).putShort(16)
             .put("data".toByteArray()).putInt(bytes)
-        val file = File(context.cacheDir, "gap-$name.wav").apply { writeBytes(wav.array()) }
-        return MediaItem.fromUri(Uri.fromFile(file))
+        val file = File(context.cacheDir, "gap-$ayah.wav").apply { writeBytes(wav.array()) }
+        return MediaItem.Builder()
+            .setMediaId(PlayerController.mediaId(1, ayah, 1))
+            .setUri(Uri.fromFile(file))
+            .build()
     }
 
     private companion object {

@@ -87,10 +87,8 @@ export function mushafLeadsTurn(
   }
   const next = map.pageWords(page + 1)
   // A verse that ends the page stays up through the pause after it.
-  if (pausesAtVerseEnd && !next?.some((row) => row.surah_id === surahId && row.ayah_number === word.ayah)) {
-    return false
-  }
-  return next?.some((row) => row.surah_id === surahId) ?? false
+  return next?.some((row) => row.surah_id === surahId &&
+    (!pausesAtVerseEnd || row.ayah_number === word.ayah)) ?? false
 }
 
 /** The juzʾ (1..30) a verse belongs to — Android `juzOf`. */
