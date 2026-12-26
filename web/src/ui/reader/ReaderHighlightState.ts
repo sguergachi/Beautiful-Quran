@@ -22,6 +22,10 @@ export interface ReaderHighlightInput {
   repeatRange: { first: number; last: number } | null
   /** A pause between verses: nothing moves ahead of the voice. */
   pausesAtVerseEnd?: boolean
+  /** That pause comes after this verse, whose words stay read until it is over. */
+  pauseFollows?: boolean
+  /** The verse a pause between verses is about to open ([PlayerState.openingAyah]). */
+  openingAyah?: number | null
   /** Seek-generation so replaying the same Active word restarts ink. */
   activation?: number
 }
@@ -29,6 +33,12 @@ export interface ReaderHighlightInput {
 export interface ReaderHighlightState {
   activeWord: ActiveWord | null
   activeAyah: number | null
+  /**
+   * The next verse, near the end of a pause between verses: its cover lifts
+   * ahead of its first word while [activeAyah], and with it the page, stays on
+   * the verse just recited (Android `ReaderViewModel.openingAyah`).
+   */
+  openingAyah: number | null
   activeBasmalah: boolean
 }
 
@@ -58,8 +68,9 @@ export function readerAyahInkPolicyActive(
   inkAyah: number | null | undefined,
   leadAyah: number | null | undefined,
   awaitingWordStart = false,
+  openingAyah: number | null = null,
 ): boolean {
-  return inkAyah === ayah || (!awaitingWordStart && leadAyah === ayah)
+  return inkAyah === ayah || (!awaitingWordStart && (leadAyah === ayah || openingAyah === ayah))
 }
 
 /**
@@ -108,7 +119,7 @@ export function readerHighlightState(
   let activeWord: ActiveWord | null = null
   if (!activeBasmalah && input.ayah > 0) {
     const queryMs = input.highlightPositionMs ?? input.positionMs
-    const info = prepared?.activeInfo(queryMs)
+    const info = prepared?.activeInfo(queryMs) ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
     if (info) {
       activeWord = {
         ayah: input.ayah,
@@ -125,7 +136,10 @@ export function readerHighlightState(
       }
     }
   }
-  return { activeWord, activeAyah, activeBasmalah }
+  const openingAyah = input.isPlaying && !activeBasmalah && input.openingAyah === input.ayah + 1
+    ? input.openingAyah
+    : null
+  return { activeWord, activeAyah, openingAyah, activeBasmalah }
 }
 
 /** Full visible identity; unlike the old abbreviated key, no metadata is lost. */
@@ -133,6 +147,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
   const word = state.activeWord
   return [
     state.activeAyah ?? '-',
+    state.openingAyah ?? '-',
     state.activeBasmalah,
     word?.ayah ?? '-',
     word?.wordPosition ?? '-',

@@ -47,7 +47,7 @@ import { PLAYBACK_MESSAGES, describePlaybackError } from './playbackErrors'
 import { RepeatBackGrace } from './repeatBackGrace'
 import { silentClipUrl } from './silence'
 import { VERSE_GAP_AUTO } from '../data/settings'
-import { verseGapDurationMs, verseGapFollows } from './verseGap'
+import { VERSE_OPENING_LEAD_MS, verseGapDurationMs, verseGapFollows } from './verseGap'
 
 export { wantsGapless5Transport } from './gaplessPolicy'
 
@@ -75,6 +75,8 @@ export interface PlayerState {
   error: string | null
   /** The chapter whose recitation has just played out; cleared once anything plays or loads. */
   finishedSurahId?: number | null
+  /** The next verse, once the silence before it is nearly over (Settings → Playback). */
+  openingAyah?: number | null
 }
 
 type Listener = (state: PlayerState) => void
@@ -201,7 +203,7 @@ export class PlayerController {
    * A pause in the silence clears [timer] but keeps the hold, so Play goes
    * straight on to the next verse rather than replaying the tail of this one.
    */
-  private verseGap: { timer: number | null } | null = null
+  private verseGap: { timer: number | null; openingTimer: number | null } | null = null
 
   constructor(
     prefetcher: AudioPrefetcher = new AudioPrefetcher(),
@@ -1029,6 +1031,10 @@ export class PlayerController {
       this.endVerseGap()
       if (!autoplay) this.patch({ isPlaying: false })
     }
+    // Kept into the verse it announced; a move anywhere else withdraws it.
+    if (this.state.openingAyah != null && this.playlist[i]?.ayah !== this.state.openingAyah) {
+      this.patch({ openingAyah: null })
+    }
     if (i < 0 || i >= this.playlist.length) {
       this.setBuffering(false)
       this.patch({ isPlaying: false })
@@ -1452,7 +1458,7 @@ export class PlayerController {
     this.stopTick()
     // Explicit — do not wait for the 'pause' event (none fires if play() never
     // started after an optimistic isPlaying).
-    this.patch({ isPlaying: false })
+    this.patch({ isPlaying: false, openingAyah: null })
   }
 
   async play() {
@@ -1829,25 +1835,33 @@ export class PlayerController {
     this.endVerseGap()
     this.stopTick()
     this.joins.cancelFades()
-    this.verseGap = { timer: null }
+    this.verseGap = { timer: null, openingTimer: null }
     if (this.transport.singleElement) this.holdSilence()
     else if (!this.active.paused) this.active.pause()
     this.setBuffering(false)
     // Re-assert: a clip's natural end pauses the element just before `ended`.
-    this.patch({ isPlaying: true, error: null })
+    this.patch({ isPlaying: true, error: null, openingAyah: null })
     this.mediaSession.setPlaying(true)
     const ayah = this.playlist[this.index]?.ayah
     const translation = this.content?.ayahs.find((a) => a.number === ayah)?.translation ?? ''
+    const gapMs = verseGapDurationMs(this.verseGapMs, translation)
     this.verseGap.timer = window.setTimeout(() => {
       if (!this.verseGap) return
       this.endVerseGap()
       void this.continueAfterVerse()
-    }, verseGapDurationMs(this.verseGapMs, translation))
+    }, gapMs)
+    this.verseGap.openingTimer = window.setTimeout(() => {
+      // Read now: the repeat may have been changed during the silence.
+      const next = this.state.repeatMode === 'ayah' ? null : this.peekNextIndex()
+      const opening = next == null ? null : this.playlist[next]?.ayah
+      if (ayah != null && opening === ayah + 1) this.patch({ openingAyah: opening })
+    }, Math.max(0, gapMs - VERSE_OPENING_LEAD_MS))
   }
 
   private clearVerseGapTimer() {
     if (this.verseGap?.timer != null) window.clearTimeout(this.verseGap.timer)
-    if (this.verseGap) this.verseGap.timer = null
+    if (this.verseGap?.openingTimer != null) window.clearTimeout(this.verseGap.openingTimer)
+    if (this.verseGap) this.verseGap.timer = this.verseGap.openingTimer = null
   }
 
   private endVerseGap() {

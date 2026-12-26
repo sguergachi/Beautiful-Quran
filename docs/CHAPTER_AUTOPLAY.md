@@ -99,10 +99,12 @@ translation: 300 ms a word (about 200 words a minute), at least 2 s, with no
 ceiling (`verseGapMs`). It counts the whole translation whether or not it is
 shown, and does not scale with playback speed.
 
-With any pause chosen the page **stays on the verse just recited** until the
-next one is heard: the reader's early handoff (ink and camera lead) is off, and
+With any pause chosen the page **stays on the verse just recited**, its words
+still inked (`PreparedTimings.closingInfo`), until the next one is heard: the reader's early handoff (ink and camera lead) is off, and
 a Mushaf leaf that ends on that verse does not turn early. A verse carried over
-to the next leaf still turns mid-verse.
+to the next leaf still turns mid-verse. Only the next verse's cover moves ahead
+of the voice in Scroll: it lifts over the last half second of the silence
+(`openingAyah`), so that verse's first word is not washing in under it.
 
 How (`playback/VerseGap.kt`): the service's ExoPlayer is set to
 `pauseAtEndOfMediaItems`, so it stops exactly at the end of every verse file,
@@ -118,6 +120,11 @@ files, their clocks and the word timings are untouched.
   silence is over. After a chapter's last verse the session reports ready, not
   ended, until the gap is done, so Play-on waits for it.
 - Pause in the gap stays paused; play, a seek or a new chapter go on at once.
+  Play there still turns a repeat back first, so the next verse is never heard.
+- The labs take no pause, so their repeat keeps turning at its own mark
+  (`repeatTurnsAfterSilence`).
+- Emptying the queue ends the gap: Media3 allows an empty queue only as idle or
+  ended.
   Any other pause (audio focus, headphones unplugged) ends the gap.
 - A partial wake lock covers the gap, since the player lets its own go while
   paused and the screen may be off.

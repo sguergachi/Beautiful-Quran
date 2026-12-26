@@ -12,6 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,9 +33,23 @@ class VerseGapPlayerTest {
         return result!!.getOrThrow()
     }
 
+    /** Every item the player moved to, in order. */
+    private val visited = mutableListOf<Int>()
+    private var silence: VerseSilence? = null
+
     private fun play(wrapFrom: (Int) -> Int? = { null }) = onMain {
-        exo = ExoPlayer.Builder(context).build().apply { pauseAtEndOfMediaItems = true }
-        player = VerseGapPlayer(exo, context, gapMs = { GAP_MS }, gapFollows = { true }, wrapFrom = wrapFrom)
+        exo = ExoPlayer.Builder(context).build().apply {
+            pauseAtEndOfMediaItems = true
+            addListener(object : Player.Listener {
+                override fun onPositionDiscontinuity(
+                    old: Player.PositionInfo, new: Player.PositionInfo, reason: Int,
+                ) { visited += new.mediaItemIndex }
+            })
+        }
+        player = VerseGapPlayer(
+            exo, context, gapMs = { GAP_MS }, gapFollows = { true }, wrapFrom = wrapFrom,
+            onSilence = { silence = it },
+        )
         player.setMediaItems(listOf(clip("one"), clip("two")))
         player.prepare()
         player.play()
@@ -87,6 +102,69 @@ class VerseGapPlayerTest {
         SystemClock.sleep(GAP_MS / 3)
         assertEquals(Triple(1, Player.STATE_READY, true), session())
         await("back at the first verse") { player.currentMediaItemIndex == 0 }
+    }
+
+    private fun awaitFirstSilence() = await("silence after the first verse") {
+        exo.currentMediaItemIndex == 0 && silence != null
+    }
+
+    /** The next verse must not be heard on the way back, not even for a moment. */
+    @Test
+    fun aRepeatPausedInItsSilenceTurnsBackOnPlay() {
+        var turned = false
+        play(wrapFrom = { ended -> if (ended == 0 && !turned) 0.also { turned = true } else null })
+        awaitFirstSilence()
+        onMain { player.pause() }
+        SystemClock.sleep(GAP_MS * 2)
+        assertEquals(Triple(0, Player.STATE_READY, false), session())
+        onMain { visited.clear(); player.play() }
+        await("the first verse again") { exo.isPlaying && exo.currentPosition in 1L..200L }
+        assertEquals(listOf(0), onMain { visited.toList() })
+    }
+
+    @Test
+    fun aRepeatOfTheLastVersePausedInItsSilenceTurnsBackOnPlay() {
+        var turned = false
+        play(wrapFrom = { ended -> if (ended == 1 && !turned) 1.also { turned = true } else null })
+        awaitLastSilence()
+        onMain { player.pause() }
+        onMain { visited.clear(); player.play() }
+        await("the last verse again") { exo.isPlaying && exo.currentPosition in 1L..200L }
+        assertEquals(listOf(1), onMain { visited.toList() })
+    }
+
+    @Test
+    fun emptyingTheQueueInTheLastSilenceEndsIt() {
+        play()
+        awaitLastSilence()
+        onMain { player.clearMediaItems() }
+        SystemClock.sleep(GAP_MS / 3)
+        assertEquals(Triple(0, Player.STATE_ENDED, true), session())
+        assertEquals(null, onMain { silence })
+    }
+
+    @Test
+    fun emptyingTheQueueInAnEarlierSilenceEndsIt() {
+        play()
+        awaitFirstSilence()
+        onMain { player.clearMediaItems() }
+        SystemClock.sleep(GAP_MS * 2)
+        assertEquals(Triple(0, Player.STATE_ENDED, true), session())
+        assertEquals(null, onMain { silence })
+    }
+
+    /** The reader lifts the next verse's cover on this clock. */
+    @Test
+    fun theSilenceSaysWhenItEndsAndIsWithdrawnByAPause() {
+        play()
+        awaitFirstSilence()
+        val endsAt = onMain { silence!!.endsAtMs }
+        await("the second verse") { exo.currentMediaItemIndex == 1 }
+        val late = SystemClock.elapsedRealtime() - endsAt
+        assertTrue("next verse came $late ms after the silence was due to end", late in -50L..500L)
+        awaitLastSilence()
+        onMain { player.pause() }
+        assertEquals(null, onMain { silence })
     }
 
     /** A quarter second of silence: 8 kHz mono PCM in a WAV header. */

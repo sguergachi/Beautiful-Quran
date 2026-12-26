@@ -198,6 +198,7 @@ class PlaybackService : MediaLibraryService() {
                 )
             },
             wrapFrom = app.player::wrapRepeatAfterPause,
+            onSilence = { app.player.verseSilence = it },
         )
         mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(sessionActivity)

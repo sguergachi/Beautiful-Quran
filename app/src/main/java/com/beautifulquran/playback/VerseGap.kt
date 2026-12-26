@@ -3,10 +3,12 @@ package com.beautifulquran.playback
 import android.content.Context
 import android.os.Handler
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import com.beautifulquran.data.VERSE_GAP_AUTO
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
@@ -60,10 +62,18 @@ internal fun verseGapFollows(
     return hasNextItem || repeating || playsOnToNextChapter
 }
 
+/** Whether a repeat turns back only once the silence is over. The labs take no
+ * silence, whatever the setting: their loop turns at its own mark. */
+internal fun repeatTurnsAfterSilence(pausesBetweenVerses: Boolean, listening: Boolean): Boolean =
+    pausesBetweenVerses && listening
+
 /** A player paused at an item's end by [ExoPlayer.setPauseAtEndOfMediaItems]
  * is in the verse gap, and reads as still playing. */
 internal fun heldBetweenVerses(playWhenReady: Boolean, reason: Int): Boolean =
     !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+
+/** The silence running after [mediaId], and when it is over ([SystemClock.elapsedRealtime]). */
+internal data class VerseSilence(val mediaId: String, val endsAtMs: Long)
 
 /**
  * The session's view of [exo] with the verse gap folded in. Every pause at a
@@ -79,6 +89,9 @@ internal class VerseGapPlayer(
     private val gapFollows: (Player) -> Boolean,
     /** Where a repeat goes back to from the item that ended, or null to carry on. */
     private val wrapFrom: (endedIndex: Int) -> Int? = { null },
+    /** The silence as it begins, or null once the listener has cut it short.
+     * One that runs out is left standing: it names the verse it followed. */
+    private val onSilence: (VerseSilence?) -> Unit = {},
 ) : ForwardingSimpleBasePlayer(exo) {
 
     private val handler = Handler(exo.applicationLooper)
@@ -89,12 +102,13 @@ internal class VerseGapPlayer(
         .apply { setReferenceCounted(false) }
     private val resume = Runnable { endGap(play = true) }
     /**
-     * The queue's last verse has ENDED underneath, but its silence is not over:
-     * let through, the next chapter would start at once and cut it short. Holds
-     * through a pause, so pausing there stays on the verse; a play, a seek or
-     * the silence running out lets the ending show.
+     * The item whose silence is not over, from its end until a play, a seek or
+     * the silence running out. It outlives a pause there: [exo] then stands at
+     * the verse's very end, where a play must still turn a repeat back, and
+     * must not show the queue's last verse as ENDED, or the next chapter would
+     * start at once and cut the silence short.
      */
-    private var holdsEnd = false
+    private var heldIndex: Int? = null
     /** How the play that the gap continues began, so holding it changes nothing. */
     private var playingReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
     /** Why [exo] last changed play intent; Player does not expose it. */
@@ -108,7 +122,7 @@ internal class VerseGapPlayer(
                     heldBetweenVerses(playWhenReady, reason) -> beginGap()
                     // Played or paused by anyone else: the gap is over.
                     else -> {
-                        if (playWhenReady) holdsEnd = false
+                        if (playWhenReady) heldIndex = null else onSilence(null)
                         cancelTimer()
                     }
                 }
@@ -116,6 +130,11 @@ internal class VerseGapPlayer(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_IDLE && inGap()) endGap(play = false)
+            }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                // The queue was emptied: there is no verse left to hold.
+                if (timeline.isEmpty && (heldIndex != null || inGap())) abandonGap()
             }
         })
     }
@@ -131,7 +150,8 @@ internal class VerseGapPlayer(
             handler.post(resume)
             return
         }
-        holdsEnd = true
+        heldIndex = exo.currentMediaItemIndex
+        exo.currentMediaItem?.let { onSilence(VerseSilence(it.mediaId, SystemClock.elapsedRealtime() + ms)) }
         wakeLock.acquire(ms + WAKE_SLACK_MS)
         handler.removeCallbacks(resume)
         handler.postDelayed(resume, ms)
@@ -146,21 +166,35 @@ internal class VerseGapPlayer(
      * as an ordinary pause so the session stops reporting play. */
     private fun endGap(play: Boolean) {
         cancelTimer()
-        if (play) holdsEnd = false
-        if (!inGap()) return
+        val ended = exo.currentMediaItemIndex
+        val held = heldIndex == ended
         if (play) {
-            wrapFrom(exo.currentMediaItemIndex)?.let(exo::seekToDefaultPosition)
-            exo.play()
-        } else {
-            exo.pause()
+            heldIndex = null
+            // Also from a pause in the silence, or the next verse is heard
+            // before the repeat turns back.
+            if (inGap() || held) wrapFrom(ended)?.let {
+                onSilence(null)
+                exo.seekToDefaultPosition(it)
+            }
         }
+        if (!inGap()) return
+        if (play) exo.play() else exo.pause()
+    }
+
+    /** The queue or the place in it is the listener's now: no repeat wrap on the way. */
+    private fun abandonGap() {
+        cancelTimer()
+        heldIndex = null
+        onSilence(null)
+        if (inGap()) exo.play()
     }
 
     override fun getState(): State {
         val state = super.getState()
         if (state.playWhenReady) playingReason = state.playWhenReadyChangeReason
         val inSilence = heldBetweenVerses(state.playWhenReady, state.playWhenReadyChangeReason)
-        val endHeld = holdsEnd && state.playbackState == Player.STATE_ENDED
+        // An empty queue may only read as ended.
+        val endHeld = heldIndex != null && state.playbackState == Player.STATE_ENDED && !state.timeline.isEmpty
         if (!inSilence && !endHeld) return state
         return state.buildUpon().apply {
             if (inSilence) setPlayWhenReady(true, playingReason)
@@ -170,6 +204,7 @@ internal class VerseGapPlayer(
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         // Pause in the silence stays paused; play goes on at once.
+        onSilence(null)
         endGap(play = playWhenReady)
         return super.handleSetPlayWhenReady(playWhenReady)
     }
@@ -177,10 +212,7 @@ internal class VerseGapPlayer(
     // A listener who moves while the silence holds is still listening: the
     // move plays on from where it lands.
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        // Where they went is theirs: no repeat wrap on the way.
-        cancelTimer()
-        holdsEnd = false
-        if (inGap()) exo.play()
+        abandonGap()
         return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
     }
 
@@ -189,14 +221,13 @@ internal class VerseGapPlayer(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<*> {
-        cancelTimer()
-        holdsEnd = false
-        if (inGap()) exo.play()
+        abandonGap()
         return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
     override fun handleStop(): ListenableFuture<*> {
-        holdsEnd = false
+        heldIndex = null
+        onSilence(null)
         endGap(play = false)
         return super.handleStop()
     }

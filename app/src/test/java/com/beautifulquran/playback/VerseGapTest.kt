@@ -40,6 +40,13 @@ class VerseGapTest {
     }
 
     @Test
+    fun theLabsLoopAtTheirOwnMarkWhateverThePause() {
+        assertTrue(repeatTurnsAfterSilence(pausesBetweenVerses = true, listening = true))
+        assertFalse(repeatTurnsAfterSilence(pausesBetweenVerses = true, listening = false))
+        assertFalse(repeatTurnsAfterSilence(pausesBetweenVerses = false, listening = true))
+    }
+
+    @Test
     fun aFixedPauseIsItsSecondsWhateverTheVerse() {
         assertEquals(0L, verseGapMs(0, translationWords = 40))
         assertEquals(3_000L, verseGapMs(3, translationWords = 40))

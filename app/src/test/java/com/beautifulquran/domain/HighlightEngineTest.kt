@@ -232,4 +232,15 @@ class HighlightEngineTest {
         assertEquals(withRepeat, prepared.segments)
         assertSame(prepared.activeInfo(3100), prepared.activeInfo(3900))
     }
+
+    @Test
+    fun `the closing word is handed out only once it has been said`() {
+        val prepared = HighlightEngine.PreparedTimings.prepare(withRepeat)
+        val end = withRepeat.last().endMs
+        assertNull(prepared.closingInfo(end - 1))
+        assertEquals(withRepeat.last().position, prepared.closingInfo(end)!!.position)
+        // The occurrence it was lit by, so holding it starts no new wash.
+        assertSame(prepared.activeInfo(end - 1), prepared.closingInfo(end + 60_000))
+        assertNull(HighlightEngine.PreparedTimings.prepare(emptyList()).closingInfo(1_000))
+    }
 }

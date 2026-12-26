@@ -59,6 +59,33 @@ describe('ReaderHighlightState', () => {
     expect(state.activeAyah).toBe(1)
   })
 
+  it('keeps the finished verse read until the pause after it is over', () => {
+    const at = (positionMs: number, pauseFollows: boolean) => readerHighlightState(
+      { ayah: 1, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 7, repeatRange: null, pauseFollows },
+      prepared([{ position: 1, startMs: 100, endMs: 400 }, { position: 2, startMs: 400, endMs: 800 }]),
+    ).activeWord?.wordPosition
+    expect([at(50, true), at(500, true), at(850, true), at(1_000, true)]).toEqual([undefined, 2, 2, 2])
+    expect(at(1_000, false)).toBeUndefined()
+  })
+
+  it('opens the next verse late in the pause without moving the page to it', () => {
+    const at = (openingAyah: number | null, isPlaying = true, ayah = 1) => readerHighlightState(
+      {
+        ayah, positionMs: 1_000, durationMs: 1_000, isPlaying, ayahCount: 7,
+        repeatRange: null, pausesAtVerseEnd: true, openingAyah,
+      },
+      prepared([{ position: 1, startMs: 0, endMs: 1_000 }]),
+    )
+    const opening = at(2)
+    expect([opening.activeAyah, opening.openingAyah]).toEqual([1, 2])
+    expect(readerHighlightKey(opening)).not.toBe(readerHighlightKey(at(null)))
+    expect([1, 2, 3].map((n) => readerAyahInkPolicyActive(n, 1, opening.activeAyah, false, opening.openingAyah)))
+      .toEqual([true, true, false])
+    // Not once paused, nor once that verse is the one being recited.
+    expect(at(2, false).openingAyah).toBeNull()
+    expect(at(2, true, 2).openingAyah).toBeNull()
+  })
+
   it('uses highlightPositionMs for word ink while fade lead stays on heard position', () => {
     const timings = prepared([
       { position: 1, startMs: 0, endMs: 200 },
@@ -125,6 +152,7 @@ describe('ReaderHighlightState', () => {
   it('distinguishes repeat-chain and duration changes', () => {
     const base = {
       activeAyah: 1,
+      openingAyah: null,
       activeBasmalah: false,
       activeWord: { ayah: 1, wordPosition: 2, durationMs: 100, isRepeat: true, highWater: 4, repeatStart: 2 },
     }

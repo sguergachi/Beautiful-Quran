@@ -22,6 +22,16 @@ class ReaderAyahInkPolicyTest {
     }
 
     @Test
+    fun `the end of a pause uncovers the next verse beside the one just recited`() {
+        assertEquals(listOf(7, 8), (6..9).filter {
+            readerAyahInkPolicyActive(it, null, 7, awaitingWordStart = false, openingAyah = 8)
+        })
+        assertEquals(listOf(4), (3..9).filter {
+            readerAyahInkPolicyActive(it, 4, 7, awaitingWordStart = true, openingAyah = 8)
+        })
+    }
+
+    @Test
     fun `fading surrounding verses leaves a tapped prefix fully inked`() {
         val tapped = ActiveWord(ayah = 7, wordPosition = 5, durationMs = 1_000,
             fromTap = true, tapStartPosition = 5)

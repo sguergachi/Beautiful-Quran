@@ -25,6 +25,12 @@ export function verseGapFollows(
   return continues
 }
 
+/**
+ * How long before the silence ends the next verse's cover begins to lift, so
+ * it is clear of the first word's wash (the reader's FADE_LEAD_MS).
+ */
+export const VERSE_OPENING_LEAD_MS = 500
+
 /** Unhurried silent reading, about 200 words a minute. */
 const AUTO_MS_PER_WORD = 300
 /** Even a two-word verse is given a breath. */

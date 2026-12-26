@@ -39,6 +39,7 @@ import {
   surahOpensWithBasmalahPreface,
 } from '../domain/Basmalah'
 import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
+import { verseGapFollows } from '../playback/verseGap'
 import { highlightTimeline } from '../playback/highlightTimeline'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import { voicePauses, type Loudness } from '../playback/voicePauses'
@@ -167,6 +168,8 @@ export interface AppState {
   /** Playback generation, available even before the first word of a restart. */
   inkActivation: number
   activeAyah: number | null
+  /** The next verse, uncovering near the end of a pause between verses. */
+  openingAyah: number | null
   activeBasmalah: boolean
   hasTimings: boolean
   rootViewer: RootViewerState | null
@@ -293,6 +296,7 @@ class AppStore {
     wordTapAwaitingVoice: false,
     inkActivation: 0,
     activeAyah: null,
+    openingAyah: null,
     activeBasmalah: false,
     hasTimings: false,
     rootViewer: null,
@@ -896,6 +900,7 @@ class AppStore {
       hasTimings: false,
       activeWord: null,
       activeAyah: null,
+      openingAyah: null,
       activeBasmalah: false,
       followEnabled: true,
       rootViewer: this.state.rootViewer,
@@ -1552,6 +1557,7 @@ class AppStore {
           ...this.state,
           activeWord: null,
           activeAyah: null,
+          openingAyah: null,
           activeBasmalah: false,
         }
         this.lastActiveKey = ''
@@ -1597,6 +1603,12 @@ class AppStore {
         ayahCount: this.state.content?.surah.ayahCount ?? 0,
         repeatRange: ps.repeatRange,
         pausesAtVerseEnd: this.state.settings.verseGapSeconds !== 0,
+        pauseFollows: this.state.settings.verseGapSeconds !== 0 && verseGapFollows(
+          np.ayah,
+          np.ayah < (this.state.content?.surah.ayahCount ?? 0) || ps.repeatMode !== 'off' ||
+            this.state.settings.autoplayNextChapter,
+        ),
+        openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },
       prepared ?? undefined,

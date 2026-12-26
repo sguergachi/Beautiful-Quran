@@ -198,6 +198,36 @@ describe('PlayerController pause between verses', () => {
     expect(player.getState().isPlaying).toBe(true)
   })
 
+  it('announces the next verse half a second before it is heard', async () => {
+    const player = await playing(chapter(1, 3), 2000)
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1499)
+    expect(player.getState().openingAyah).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.getState().openingAyah).toBe(2)
+    expect(player.getState().nowPlaying?.ayah).toBe(1)
+    // Held into the verse itself: a gap here would cover it again for a frame.
+    const seen: unknown[] = []
+    player.subscribe((s) => { if (s.nowPlaying?.ayah === 1) seen.push(s.openingAyah) })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.getState().nowPlaying?.ayah).toBe(2)
+    expect(seen.every((ayah) => ayah === 2)).toBe(true)
+  })
+
+  it('withdraws the next verse on a pause, and never announces one a repeat holds back', async () => {
+    const player = await playing(chapter(1, 3), 2000)
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1600)
+    player.pause()
+    expect(player.getState().openingAyah).toBeNull()
+
+    await player.play()
+    player.setRepeatMode('ayah')
+    await endClip()
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(player.getState().openingAyah).toBeNull()
+  })
+
   it('takes the gap before each pass of a repeated verse', async () => {
     const player = await playing(chapter(1, 3), 2000)
     player.setRepeatMode('ayah')

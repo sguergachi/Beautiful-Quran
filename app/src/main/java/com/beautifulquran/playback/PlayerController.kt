@@ -171,6 +171,9 @@ class PlayerController(private val context: Context) {
      * repeat must play it out and turn back afterwards. */
     var pausesBetweenVerses = false
 
+    /** Set by the service: the pause between verses now running, or last run out. */
+    internal var verseSilence: VerseSilence? = null
+
     private val openingPositionMs: Long
         get() = if (skipSilenceGaps) C.TIME_UNSET else 0L
 
@@ -701,7 +704,8 @@ class PlayerController(private val context: Context) {
                 }
 
                 // With a pause between verses the service turns back, after it.
-                if (idx == lastIdx && !pausesBetweenVerses && c.currentPosition >= repeatBoundary(c)) {
+                val turnsAfterSilence = repeatTurnsAfterSilence(pausesBetweenVerses, listening = skipSilenceGaps)
+                if (idx == lastIdx && !turnsAfterSilence && c.currentPosition >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
                     recordRepeatWrap(c, lastIdx, firstIdx)

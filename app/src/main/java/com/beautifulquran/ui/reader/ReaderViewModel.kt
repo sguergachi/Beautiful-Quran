@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -25,6 +26,7 @@ import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.HighlightEngineVersion
+import com.beautifulquran.domain.HighlightItem
 import com.beautifulquran.domain.HighlightSyncState
 import com.beautifulquran.domain.HighlightObservation
 import com.beautifulquran.domain.HighlightSession
@@ -49,6 +51,7 @@ import com.beautifulquran.playback.NowPlaying
 import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.playback.chapterAfter
+import com.beautifulquran.playback.verseGapFollows
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -771,7 +774,9 @@ class ReaderViewModel(
             val playback = it.playback
             activeWordPollCache.observed(
                 ayah = playback.item.ayah,
-                info = it.observation.visibleActive,
+                info = it.observation.visibleActive
+                    ?: it.timing.timings.closingInfo(it.observation.visiblePositionMs)
+                        ?.takeIf { _ -> pauseFollows(playback.item) },
                 positionMs = it.observation.visiblePositionMs,
                 segments = it.timing.timings.segments,
                 voiceMs = it.timing.voiceStartMs,
@@ -781,6 +786,20 @@ class ReaderViewModel(
         }
     }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), null)
+
+    /** A pause between verses comes after this one: until the next is heard its
+     * words stay read, or they would fade back to unread as the silence begins. */
+    private fun pauseFollows(item: HighlightItem): Boolean {
+        val chosen = settings.settings.value
+        val state = player.state.value
+        return chosen.verseGapSeconds != 0 && verseGapFollows(
+            mediaId = PlayerController.mediaId(item.surah, item.ayah, item.reciter),
+            hasNextItem = item.ayah < (_uiState.value.content?.surah?.ayahCount ?: 0),
+            repeating = state.repeatRange != null || state.repeatMode != Player.REPEAT_MODE_OFF,
+            playsOnToNextChapter = chosen.autoplayNextChapter,
+            listening = player.skipSilenceGaps,
+        )
+    }
 
     private val wordInk = WordInkPublication()
 
@@ -803,6 +822,28 @@ class ReaderViewModel(
      * Null while the chapter-opening basmalah lead-in is playing (no ayah yet). */
     val activeAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it.ayah }) { ayah, playback ->
         if (ayah == BASMALAH_PLAYLIST_AYAH) null else ayahWithFadeLead(ayah, playback)
+    }
+
+    /**
+     * The verse whose cover lifts before it is heard, near the end of a pause
+     * between verses; null outside one. [activeAyah] stays on the verse just
+     * recited all through the silence, so without this the next verse uncovers
+     * in the same frames as its first word washes in, and the wash is not seen.
+     */
+    val openingAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it }) { np, playback ->
+        val silence = player.verseSilence
+            ?.takeIf { it.mediaId == PlayerController.mediaId(np.surahId, np.ayah, np.reciterId) }
+            ?: return@pollingWhileLoaded null
+        val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return@pollingWhileLoaded null
+        FadeLead.ayahWithFadeLead(
+            ayah = np.ayah,
+            isPlaying = playback.isPlaying,
+            positionMs = SystemClock.elapsedRealtime(),
+            endMs = silence.endsAtMs,
+            leadMs = InkEngine.fadeLeadMs.toLong(),
+            ayahCount = ayahCount,
+            repeatRangeLast = player.state.value.repeatRange?.last,
+        ).takeIf { it != np.ayah }
     }
 
     /**
