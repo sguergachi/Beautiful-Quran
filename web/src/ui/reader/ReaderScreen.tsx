@@ -30,19 +30,11 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconClose,
-  IconFastForward,
-  IconFastRewind,
-  IconMoreVert,
-  IconPin,
-  IconPlay,
-  IconRepeat,
-  IconRepeatOne,
   IconSearch,
-  IconShare,
-  IconTune,
 } from '../icons/PlaybackIcons'
-import { openSettingsPage } from '../settings/openSettingsPage'
 import { PlayPauseGlyph } from './PlayPauseGlyph'
+import { ReaderMore } from './ReaderMore'
+import { RepeatGlyph, SkipGlyph, SpeedGlyph } from './TransportGlyphs'
 import { AyahSelectorRail, type AyahSelectorRailHandle } from './AyahSelectorRail'
 import { railMarks } from './ayahRailMarks'
 import { AyahRailTip } from './AyahRailTip'
@@ -207,6 +199,8 @@ export function ReaderScreen({
 }) {
   const state = useAppState()
   const [repeatOpen, setRepeatOpen] = useState(false)
+  const [skipBackTick, setSkipBackTick] = useState(0)
+  const [skipFwdTick, setSkipFwdTick] = useState(0)
   const retainedRepeat = useRef<RepeatChoice | null>(null)
   const inkTuning = getTuning()
   const content = state.content
@@ -262,8 +256,6 @@ export function ReaderScreen({
   const [returnPointUp, setReturnPointUp] = useState(false)
   const [activeExceedsViewport, setActiveExceedsViewport] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchIndex, setSearchIndex] = useState(0)
@@ -461,26 +453,6 @@ export function ReaderScreen({
     isBuffering: state.player.isBuffering,
   })
   const receded = recitingActive
-  // Android #996: the More panel folds when the header's chrome is taken —
-  // search, gather, the voice, or the sheet turning away.
-  useEffect(() => {
-    if (searchActive || state.gathering || recitingActive) setMoreOpen(false)
-  }, [searchActive, state.gathering, recitingActive])
-  useEffect(() => {
-    if (!moreOpen) return
-    const onDown = (event: PointerEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreOpen(false)
-    }
-    window.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [moreOpen])
   // A verse heard is also where its chapter was left.
   const heardAyah = recitingActive && state.player.isPlaying ? state.player.nowPlaying?.ayah : null
   useEffect(() => {
@@ -1724,86 +1696,15 @@ export function ReaderScreen({
             >
               <IconSearch />
             </button>
-            <div className="reader-more" ref={moreRef}>
-              <button
-                type="button"
-                className="settings-button icon-btn"
-                aria-label="More"
-                aria-haspopup="menu"
-                aria-expanded={moreOpen}
+            {content ? (
+              <ReaderMore
+                surahId={content.surah.id}
+                showShare={!mushaf}
+                anchor="below"
                 disabled={recitingActive}
-                onClick={() => setMoreOpen((open) => !open)}
-              >
-                <IconMoreVert />
-              </button>
-              {moreOpen && content ? (
-                <div className="reader-more-panel" role="menu" aria-label="More">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="reader-more-row"
-                    onClick={() => {
-                      appStore.togglePinnedSurah(content.surah.id)
-                      setMoreOpen(false)
-                    }}
-                  >
-                    <IconPin />
-                    <span>{state.settings.pinnedSurahIds.includes(content.surah.id) ? 'Unpin chapter' : 'Pin chapter'}</span>
-                  </button>
-                  {!mushaf ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="reader-more-row"
-                      onClick={() => {
-                        setMoreOpen(false)
-                        appStore.beginGather()
-                      }}
-                    >
-                      <IconShare />
-                      <span>Share verses</span>
-                    </button>
-                  ) : null}
-                  <div className="reader-more-rule" aria-hidden="true" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="reader-more-row"
-                    onClick={() => {
-                      setMoreOpen(false)
-                      openSettingsPage('customize')
-                    }}
-                  >
-                    <span className="reader-more-aa" aria-hidden="true">Aa</span>
-                    <span>Customize</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="reader-more-row"
-                    onClick={() => {
-                      setMoreOpen(false)
-                      openSettingsPage('playback')
-                    }}
-                  >
-                    <IconPlay />
-                    <span>Playback</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="reader-more-row"
-                    onClick={() => {
-                      setMoreOpen(false)
-                      openSettingsPage('main')
-                    }}
-                  >
-                    <IconTune />
-                    <span>All settings</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
+                forceClosed={searchActive || state.gathering || recitingActive}
+              />
+            ) : null}
           </div>
         )}
       </div>
@@ -2179,7 +2080,7 @@ export function ReaderScreen({
               </button>
             ) : null}
             <div className="player-transport">
-              {mushafLeafChrome ? <MushafTransportEnds reciting={recitingActive} /> : null}
+              {mushafLeafChrome ? <MushafTransportEnds reciting={recitingActive} surahId={content.surah.id} forceClosed={state.gathering} /> : null}
               <button
                 type="button"
                 className="ctrl repeat-control"
@@ -2190,16 +2091,16 @@ export function ReaderScreen({
                 aria-expanded={repeatOpen}
                 onClick={() => setRepeatOpen(true)}
               >
-                {repeatMode === 'ayah' || state.player.repeatRange?.first === state.player.repeatRange?.last && state.player.repeatRange != null ? <IconRepeatOne /> : <IconRepeat />}
+                <RepeatGlyph shown={repeatMode === 'off' ? 'off' : repeatMode === 'ayah' || (state.player.repeatRange != null && state.player.repeatRange.first === state.player.repeatRange.last) ? 'one' : 'many'} />
               </button>
               <button
                 type="button"
                 className="ctrl"
                 aria-label="Fast backward"
                 disabled={!thisSurahLoaded}
-                onClick={() => void appStore.fastBackward()}
+                onClick={() => { setSkipBackTick((tick) => tick + 1); void appStore.fastBackward() }}
               >
-                <IconFastRewind />
+                <SkipGlyph forward={false} tick={skipBackTick} />
               </button>
               <button
                 type="button"
@@ -2222,9 +2123,9 @@ export function ReaderScreen({
                 className="ctrl"
                 aria-label="Fast forward"
                 disabled={!thisSurahLoaded}
-                onClick={() => void appStore.fastForward()}
+                onClick={() => { setSkipFwdTick((tick) => tick + 1); void appStore.fastForward() }}
               >
-                <IconFastForward />
+                <SkipGlyph forward tick={skipFwdTick} />
               </button>
               <button
                 type="button"
@@ -2239,7 +2140,7 @@ export function ReaderScreen({
                   appStore.updateSettings({ playbackSpeed: next })
                 }}
               >
-                {state.settings.playbackSpeed}×
+                <SpeedGlyph label={`${state.settings.playbackSpeed}×`} speed={state.settings.playbackSpeed} />
               </button>
             </div>
           </div>

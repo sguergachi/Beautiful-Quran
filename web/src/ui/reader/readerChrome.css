@@ -7,6 +7,15 @@
 .reader-more {
   position: relative;
 }
+.reader-more[data-anchor='above'] .reader-more-panel {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom right;
+}
+.reader-more[data-receded] {
+  opacity: 0.017;
+  pointer-events: none;
+}
 .reader-more-panel {
   position: absolute;
   top: calc(100% + 6px);
@@ -65,6 +74,12 @@
   .reader-more-panel {
     animation: none;
   }
+}
+
+/* Morphing transport marks (TransportGlyphs): canvas, centred by the button. */
+.transport-glyph {
+  display: block;
+  margin: auto;
 }
 
 /* —— Play/Pause morph (Android TransportMorphs, #996). The bars close

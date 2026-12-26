@@ -163,6 +163,30 @@
   left: 18px;
 }
 
+/* More at the transport's end edge, the panel rising from it (ReaderMore). */
+.mushaf-more {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  margin-top: -20px;
+}
+.mushaf-more-button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mushaf-more-button svg {
+  width: 20px;
+  height: 20px;
+}
+
 .mushaf-transport-end--end {
   right: 18px;
 }
