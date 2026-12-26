@@ -28,6 +28,7 @@ import { PaperSwitch } from '../kit/PaperSwitch'
 import type { BrushCheckParams } from '../kit/brushCheck'
 import type { BrushCircleParams } from '../kit/brushMark'
 import { ThemeSwatches } from './themeSwatches'
+import { dissolveToTheme } from '../theme/themeDissolve'
 import { ReadingPreview } from './ReadingPreview'
 
 const VIEW_OPTIONS = [
@@ -140,7 +141,7 @@ export function CustomizeScreen({
                 trailing: <ThemeSwatches mode={opt.value} />,
               }))}
               onChange={(v) =>
-                appStore.updateSettings({ themeMode: v as ThemeMode })
+                dissolveToTheme(v, () => appStore.updateSettings({ themeMode: v as ThemeMode }))
               }
             />
           </section>

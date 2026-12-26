@@ -3,8 +3,8 @@
  *
  * Idle: a playback-ink outlined tip at 0.4 — always on touch / phone widths
  * (Android), revealed by hover on a desktop pointer. Saved: the same ruby strip grown nearly the full
- * verse height. Click unfurls with a cloth wave + overshoot; unmark
- * gathers back into the tip.
+ * verse height. Click drops it straight, faster the longer it is
+ * (Android `RibbonCloth`); unmark gathers back into the tip.
  */
 import {
   useEffect,
@@ -14,7 +14,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { animate, type AnimationPlaybackControls } from 'motion'
-import { RETRACT, UNFURL } from '../ui/motion/easing'
+import { RETRACT } from '../ui/motion/easing'
 import { paperSelectHaptic } from '../ui/kit/paperHaptics'
 
 // Android VerseBookmarkRibbon.kt geometry (dp = px).
@@ -23,9 +23,16 @@ const RIBBON_WIDTH = 11
 const NUB_LENGTH = 14
 const BOTTOM_GAP = 48
 const NOTCH = 5.5
-const WAVE_AMP = 4.5
-const SETTLE_AMP = 3.2
-const OVERSHOOT = 0.06
+/**
+ * Android `RibbonCloth` (#996): a ribbon falls straight, faster the longer
+ * it is, leaning at most once and slightly on a long drop, with a small
+ * give at landing. No side-to-side sway and no overshoot.
+ */
+const FALL_EASE = [0.5, 0, 0.75, 0.6] as const
+/** Fall time by cloth length: distance grows faster than time, so long falls are faster. */
+function fallDurationMs(h: number): number {
+  return Math.min(640, Math.max(300, 240 + Math.sqrt(Math.max(1, h)) * 15))
+}
 const SOLID_ALPHA = 0.92
 /** Quiet affordance when just the tail is showing. */
 const IDLE_NUB_ALPHA = 0.4
@@ -149,7 +156,8 @@ export function VerseBookmarkRibbon({
   const placeUnfurl = useRef(placeMarked ? 1 : 0)
   const greenInkRef = useRef({ r: 31, g: 107, b: 74, a: 1 })
   const longPressed = useRef(false)
-  const sway = useRef(0)
+  /** Small give as the fall lands (RibbonCloth), 0 at rest. */
+  const give = useRef(0)
   const animating = useRef(false)
   const controlsRef = useRef<AnimationPlaybackControls[]>([])
   const ribbonInkRef = useRef({ r: 179, g: 18, b: 47, a: 1 })
@@ -197,7 +205,7 @@ export function VerseBookmarkRibbon({
     const retractedTipY = topInset + NUB_LENGTH
     const fullLen = Math.max(retractedTipY, h - bottomGap)
 
-    const progress = Math.max(0, unfurl.current)
+    const progress = Math.max(0, unfurl.current + give.current)
     const tipY =
       progress <= 0.001
         ? retractedTipY
@@ -220,27 +228,14 @@ export function VerseBookmarkRibbon({
     // Nothing to paint — skip path work so idle verses stay blank.
     if (alpha <= 0.001 && placeProgress <= 0.001) return
 
-    const wavePhase = progress * Math.PI * 2.4
-    const liveWave =
-      animating.current && progress > 0.05 && progress < 0.98
-        ? (1 - progress) * 0.85 + 0.15
-        : 0
-    const settle = sway.current
+    // RibbonCloth: straight down. A long drop leans once, slightly, as the
+    // air catches it — peaking mid-fall and gone by landing — never a sway.
+    const leanAmp = animating.current ? (fullLen > 300 ? 1.5 : 0.4) : 0
+    const lean = Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * leanAmp
 
     const lateral = (y: number) => {
       const t = Math.min(1, Math.max(0, y / Math.max(1, h)))
-      const tipWeight = t * t
-      const cloth =
-        Math.sin(wavePhase - t * Math.PI * 3.2) *
-        WAVE_AMP *
-        liveWave *
-        tipWeight
-      const flutter =
-        Math.sin(t * Math.PI * 2.5 + settle * 1.2) *
-        SETTLE_AMP *
-        settle *
-        tipWeight
-      return cloth + flutter
+      return lean * t * t
     }
 
     const top = topInset + TOP_FOLD
@@ -380,7 +375,7 @@ export function VerseBookmarkRibbon({
     if (userDriven.current) return
     if (animating.current) return
     unfurl.current = marked ? 1 : 0
-    sway.current = 0
+    give.current = 0
     draw()
   }, [marked, draw])
 
@@ -404,30 +399,20 @@ export function VerseBookmarkRibbon({
     placeUnfurl.current = 0
     draw()
     const h = wrapRef.current?.clientHeight ?? 120
-    const durationMs = Math.min(1400, Math.max(420, 280 + h * 0.55))
-    let settle: AnimationPlaybackControls | null = null
-    const travel = animate(0, 1 + OVERSHOOT, {
-      duration: durationMs / 1000,
-      ease: [...UNFURL] as [number, number, number, number],
+    const travel = animate(0, 1, {
+      duration: fallDurationMs(h) / 1000,
+      ease: [...FALL_EASE] as [number, number, number, number],
       onUpdate: (v) => {
         placeUnfurl.current = v
         draw()
       },
       onComplete: () => {
-        settle = animate(1 + OVERSHOOT, 1, {
-          type: 'spring',
-          stiffness: 180,
-          damping: 14,
-          onUpdate: (v) => {
-            placeUnfurl.current = v
-            draw()
-          },
-        })
+        placeUnfurl.current = 1
+        draw()
       },
     })
     return () => {
       travel.stop()
-      settle?.stop()
     }
   }, [placeMarked, placeUnfurlSignal, reservePlaceLane, draw])
 
@@ -448,74 +433,56 @@ export function VerseBookmarkRibbon({
       const wrap = wrapRef.current
       const h = wrap?.clientHeight ?? 120
       const durationMs = toMarked
-        ? Math.min(1400, Math.max(420, 280 + h * 0.55))
-        : Math.min(900, Math.max(320, 220 + h * 0.4))
+        ? fallDurationMs(h)
+        : Math.min(520, Math.max(260, 200 + Math.sqrt(Math.max(1, h)) * 11))
 
       if (toMarked) {
         unfurl.current = 0
-        sway.current = 0
+        give.current = 0
       }
 
       const from = unfurl.current
-      const overshootTarget = toMarked ? 1 + OVERSHOOT : 0
-      const ease = [...(toMarked ? UNFURL : RETRACT)] as [
+      const target = toMarked ? 1 : 0
+      const ease = [...(toMarked ? FALL_EASE : RETRACT)] as [
         number,
         number,
         number,
         number,
       ]
-      let flutterArmed = false
 
       const travel = animate(0, 1, {
         duration: durationMs / 1000,
         ease,
         onUpdate: (t) => {
-          unfurl.current = from + (overshootTarget - from) * t
-          if (toMarked && t >= 0.78 && !flutterArmed) {
-            flutterArmed = true
-            sway.current = 1
-          }
-          if (!toMarked && t < 0.2) {
-            sway.current = 0.35 * (1 - t / 0.2)
-          }
+          unfurl.current = from + (target - from) * t
           draw()
         },
         onComplete: () => {
           if (!toMarked) {
             unfurl.current = 0
-            sway.current = 0
+            give.current = 0
             animating.current = false
             userDriven.current = false
             draw()
             return
           }
-          unfurl.current = 1 + OVERSHOOT
-          const settleUnfurl = animate(unfurl.current, 1, {
-            type: 'spring',
-            stiffness: 180,
-            damping: 14,
+          // A small give as the cloth lands, then still (RibbonCloth).
+          unfurl.current = 1
+          const giveAnim = animate(0, 1, {
+            duration: 0.09,
+            ease: 'easeOut',
             onUpdate: (v) => {
-              unfurl.current = v
-              draw()
-            },
-          })
-          const settleSway = animate(sway.current, 0, {
-            type: 'spring',
-            stiffness: 220,
-            damping: 18,
-            onUpdate: (v) => {
-              sway.current = v
+              give.current = Math.sin(v * Math.PI) * 0.01
               draw()
             },
             onComplete: () => {
-              unfurl.current = 1
-              sway.current = 0
+              give.current = 0
               animating.current = false
               userDriven.current = false
               draw()
             },
           })
-          controlsRef.current = [settleUnfurl, settleSway]
+          controlsRef.current = [giveAnim]
         },
       })
       controlsRef.current = [travel]
@@ -541,7 +508,7 @@ export function VerseBookmarkRibbon({
     if (!animateOnTap) {
       stopControls()
       unfurl.current = 1
-      sway.current = 0
+      give.current = 0
       animating.current = false
       userDriven.current = false
       draw()

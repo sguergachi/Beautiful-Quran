@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  IconBuffering,
   IconClose,
   IconFastForward,
   IconFastRewind,
-  IconPause,
-  IconPlay,
   IconRepeat,
   IconRepeatOne,
 } from '../icons/PlaybackIcons'
+import { PlayPauseGlyph } from '../reader/PlayPauseGlyph'
 import { appStore, useAppSelector, shallowEqual } from '../../store/appStore'
 import { nextRepeatMode, nextSpeed, speedLabel } from './floatingPlaybackPolicy'
 
@@ -153,7 +151,7 @@ export function FloatingPlayback({
           // Android lets the tap through while buffering: it cancels the wait.
           onClick={() => void appStore.playPause()}
         >
-          {waiting ? <IconBuffering /> : s.isPlaying ? <IconPause /> : <IconPlay />}
+          <PlayPauseGlyph playing={s.isPlaying || waiting} buffering={waiting} />
         </button>
         <button
           type="button"

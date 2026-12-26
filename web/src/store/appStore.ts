@@ -593,6 +593,13 @@ class AppStore {
     this.set({ gathering: false, gatherSelection: [], shareError: null })
   }
 
+  /** More panel's Share verses (Android #996): gather with nothing chosen yet. */
+  beginGather() {
+    if (this.state.gathering) return
+    player.pause()
+    this.set({ gathering: true, gatherSelection: [], shareError: null })
+  }
+
   private enterGather(ref: AyahRef) {
     player.pause()
     this.set({
