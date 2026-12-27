@@ -29,7 +29,7 @@ from reciter_align import artifact as alignment_artifact  # noqa: E402
 
 SPF = index_tool.SAMPLES_PER_FRAME
 SEAM_TOLERANCE_MS = 150
-JOINED_MS = 90  # sounds this close share one seam: no quiet lies between them
+JOINED_MS = 120  # sounds this close share one seam: no quiet lies between them
 
 
 def decode(data, fmt):

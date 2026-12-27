@@ -12929,7 +12929,7 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "2a9503465f3943046640f7b01dc7e86e1d8b5526a4a16eb90b2d559673330f36",
+      "corpusPayloadSha256": "0958a087d8322ddfb5fbf9629684ef86350c2c48a1cb157e44c17ec21cbc8c81",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact recording streamed by two models tuned on recitation (tools/reciter_align: Muaalem v3.2 phoneme CTC, quran-phoneme-w2v-bert beside it, MMS-300m only where they disagree); replaces the MMS-300m alignment.",

@@ -416,6 +416,20 @@ def plan_cuts(surah, pcm, units, frames, tanwin=frozenset()):
     return cuts
 
 
+def opens_exactly(data, offsets, pcm, first, warm, wanted):
+    """Whether a slice cut at `wanted` decodes from its first heard sample as the whole recording does.
+
+    One warm-up frame is nearly always enough. Ajmi 12:1 is not: its warm-up frame reads back almost to
+    the start of the reservoir frame before it and comes out wrong (8 ms, -38 dB)."""
+    head = bytearray(data[offsets[first]:offsets[min(wanted + 2, len(offsets) - 1)]])
+    silence_lead(head, offsets[warm] - offsets[first])
+    raw = subprocess.run(["ffmpeg", "-v", "quiet", "-f", "mp3", "-i", "-", "-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"],
+                         input=bytes(head), check=True, capture_output=True).stdout
+    heard = np.frombuffer(raw, dtype=np.int16)[(wanted - first) * SAMPLES_PER_FRAME:][:SAMPLES_PER_FRAME]
+    at = wanted * SAMPLES_PER_FRAME
+    return len(heard) > 0 and np.array_equal(heard, pcm[at:at + len(heard)])
+
+
 def index_surah(surah, source_dir, record):
     path = source_dir / f"{surah:03d}.mp3"
     offsets, begin, payload = scan_frames(path)
@@ -443,8 +457,8 @@ def index_surah(surah, source_dir, record):
 
     out = {}
     spans = assign_passes(units)
-    for key, (wanted, last) in plan_cuts(surah, pcm, units, frames,
-                                          tanwin_endings(surah)).items():
+    cuts = plan_cuts(surah, pcm, units, frames, tanwin_endings(surah))
+    for key, (wanted, last) in cuts.items():
         wanted = min(wanted, frames - 1)
         warm, first = first_of(wanted)
         if len(set(rates[first:last])) > 1:
@@ -470,6 +484,13 @@ def index_surah(surah, source_dir, record):
                     raise SystemExit(f"{path}: {key} cannot be cut without mixing bitrates "
                                      f"{sorted({BITRATES_K[r] for r in rates[first:last]})}")
                 last = end
+        if not opens_exactly(data, offsets, pcm, first, warm, wanted):
+            taken = max((end for _, end in cuts.values() if end <= wanted), default=0)
+            wanted = next((w for w in (wanted - 1, wanted - 2)
+                           if w >= taken and opens_exactly(data, offsets, pcm, first_of(w)[1], first_of(w)[0], w)), None)
+            if wanted is None:
+                raise SystemExit(f"{path}: {key} has no cut that decodes as the recording does")
+            warm, first = first_of(wanted)
         if wanted * SAMPLES_PER_FRAME < skip:
             raise SystemExit(f"{path}: {key} would begin {skip - wanted * SAMPLES_PER_FRAME} samples before "
                              "the recording (its gapless skip)")
