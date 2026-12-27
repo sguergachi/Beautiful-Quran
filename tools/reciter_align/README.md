@@ -123,6 +123,9 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   (Ash-Shuraym 38:84) stays unheard.
 * At a stop the text is read as it is said there: no long vowel on the pronoun hu/hi, a ta marbuta
   as a h, no tanwin; a waw written for a long a is a long a (salah).
+* A merged letter that the first model hears only as it lets go starts where the second hears it held
+  ("qawmum-min", Hani 49:11: 1.1 s), if that model has the word before's own letter too and the voice
+  does not stop between.
 * `said_again` looks last at words said twice where the letters of both models tell which: the step
   back can then move a word earlier or later, or fall on the other of two equal words. One-letter
   words prove nothing here and are left alone.

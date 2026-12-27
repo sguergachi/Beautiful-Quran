@@ -234,6 +234,35 @@ def _heard_only_by_check(emissions, backend, check_emissions, check, route, plac
     return out
 
 
+def _merged_from_the_check(backend, check_emissions, check, route, placements, earlier, energy):
+    """Of the words the second model starts `earlier`, those written to open on a letter merged from the word before,
+    which it hears held from there to our start, where the first model hears it only as it lets go
+    ("qawmum-min", 49:11: Hani holds the m a second). The letter must come after the word before is through,
+    and the voice must not stop: a closing m, then "min" after a breath, is no merger."""
+    other = check_emissions[:, :check.star].argmax(axis=1)
+    out = []
+    for i, d in earlier.items():
+        if d > -0.3 or i == 0 or route[i].ayah != route[i - 1].ayah or placements[i - 1] is None:
+            continue  # it hears every word some 0.05 s sooner; less than this is no held letter
+        text, before = route[i].text, route[i - 1].text
+        if not starts_merged(text):
+            continue
+        its = next(iter(check.tokens(text)), None)
+        said = list(check.tokens(before))
+        at = placements[i].start * backend.stride_s
+        a, b = round((at + d) / check.stride_s), round(at / check.stride_s)
+        if not its or {int(k) for k in other[a:b]} - {check.blank} != {its}:
+            continue
+        # The word before has had its own last letter by then.
+        lo = max(0, round((placements[i - 1].start * backend.stride_s - 0.2) / check.stride_s))
+        heard = [int(k) for t, k in enumerate(other[lo:a + 3], lo) if k != check.blank and (t == lo or other[t - 1] != k)]
+        if heard.count(its) <= said.count(its) or said[-1:] != [its] and said[-1:] != heard[-2:-1]:
+            continue
+        if energy is None or energy.quietest(at + d, at) > energy.level(max(0.0, at + d - 2), at) - JOINED_DB:
+            out.append(i)
+    return out
+
+
 @lru_cache(maxsize=8)  # a voice's clips ask for the same surah up to 286 times
 def _surah_words(surah, db_path, spoken_ends=True):
     return tuple(surah_words(surah, db_path, spoken_ends=spoken_ends))
@@ -527,6 +556,16 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
         record["check"] = {"model": check.name, **crosscheck.summary(diffs),
                            "discordant": [{"word": row_of[i], "diffMs": None if d is None else round(d * 1000)}
                                           for i, d in flagged if i in row_of]}
+        if primary.spells and check.spells:
+            sooner = {i: d for i, d in flagged if d is not None and d < 0 and i in row_of and i not in heard_start}
+            for i in _merged_from_the_check(primary, check_emissions, check, route, placements, sooner, energy):
+                start_ms = round((placements[i].start * stride + sooner[i] + 0.06) * 1000)
+                if start_ms > spans[i - 1][0]:
+                    row, prev = rows[row_of[i]], rows[row_of[i] - 1]
+                    adjusted.append({"word": row_of[i], "fromMs": row[2], "toMs": start_ms, "by": [check.name]})
+                    row[2] = start_ms
+                    prev[3] = min(prev[3], max(prev[2] + 1, start_ms))
+                    heard_start.add(i)
         big = {i: d for i, d in flagged if d is not None and abs(d) > BIG_DISAGREEMENT_S and i in row_of
                and i not in heard_start}
         if primary.spells and check.spells:

@@ -16,7 +16,7 @@ from reciter_align import spelling  # noqa: E402
 from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
 from reciter_align.acoustics import Energy  # noqa: E402
 from reciter_align.pipeline import (_at_the_breath, _first_sounds, _heard_only_by_check, _held_starts,  # noqa: E402
-                                    _misspelt, _spoken_forms, _without_false_starts)
+                                    _merged_from_the_check, _misspelt, _spoken_forms, _without_false_starts)
 from reciter_align.reorder import best_order, reorder, said_again, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
@@ -656,6 +656,23 @@ def test_what_only_the_second_model_hears():
     later = {1: (theirs[1] - starts[2]) * STRIDE}
     assert _heard_only_by_check(em, backend, other, backend, pair, placed, later) == [1]
     assert _heard_only_by_check(em, backend, em, backend, pair, placed, later) == []
+
+
+def test_a_merged_letter_the_first_model_hears_only_as_it_ends():
+    """49:11 "qawmum-min": Hani holds the m a second; only the second model has it from its start."""
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(49) if w.ayah == 11][5:7]
+    em, starts = speak(backend, [(pair[0].text, 0.2), (pair[1].text, 1.2)])
+    placed = [Placement(starts[0], starts[0] + 8, 0.0), Placement(starts[1], starts[1] + 8, 0.0)]
+    other, theirs = speak(backend, [(pair[0].text, 0.2), ("مَ", 0.2), (pair[1].text, 1.0)])
+    sooner = {1: (theirs[1] - starts[1]) * STRIDE}
+    assert _merged_from_the_check(backend, other, backend, pair, placed, sooner, None) == [1]
+    # One m only is the end of "qawm"; the word before a stop keeps it.
+    once, _ = speak(backend, [(pair[0].text, 0.2), (pair[1].text, 1.2)])
+    assert _merged_from_the_check(backend, once, backend, pair, placed, sooner, None) == []
+    # And a pause between is a stop, whatever is heard.
+    quiet = Energy(np.concatenate([np.full(int(16000 * (theirs[1] * STRIDE + 0.1)), 0.1), np.zeros(16000 * 3)]).astype(np.float32))
+    assert _merged_from_the_check(backend, other, backend, pair, placed, sooner, quiet) == []
 
 
 def test_a_verse_begins_with_the_first_letter_heard():
