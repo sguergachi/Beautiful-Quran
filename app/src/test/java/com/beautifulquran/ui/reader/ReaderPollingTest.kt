@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.HighlightEngine
+import com.beautifulquran.domain.ReciterSync
 import com.beautifulquran.playback.NowPlaying
 import com.beautifulquran.playback.PlaybackPositionEvents
 import com.beautifulquran.playback.PlayerUiState
@@ -185,9 +186,12 @@ class ReaderPollingTest {
         try {
             InkEngine.highlightLeadMs = 240
             val lead = closingInkLeadMs(ReadingMode.ARABIC_ENGLISH, reciterId = 1)
-            assertEquals(readerHighlightCalibration(1, ReadingMode.ARABIC_ENGLISH).wordLeadMs, lead)
+            assertEquals(
+                readerHighlightCalibration(1, ReadingMode.ARABIC_ENGLISH).wordLeadMs - ReciterSync.highlightAdvanceMs(1),
+                lead,
+            )
             assertEquals(true, lead >= 240L)
-            // Hani's 100 ms source-clock advance moves his ink onto his voice, not ahead of it.
+            // A reciter's own advance (Alafasy 50 ms, Hani 150) moves the ink onto the voice, not ahead of it.
             assertEquals(lead, closingInkLeadMs(ReadingMode.ARABIC_ENGLISH, reciterId = 7))
             assertEquals(0L, closingInkLeadMs(ReadingMode.ENGLISH_ONLY, reciterId = 1))
         } finally {

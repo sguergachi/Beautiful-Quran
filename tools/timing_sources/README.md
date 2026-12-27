@@ -16,11 +16,16 @@ A voice that already ships may also be re-timed whole (`pinned_corpus_replacemen
 then covers each changed row's old and new payload, no row may be lost, and the entry pins the
 alignment artifact and names the models that heard it. It matches nothing but that exact change.
 
-Ash-Shuraym, Al-Shatri, AbdulBaset's and Minshawi's Mujawwads, Al-Husary's Muallim and
-Al-Tablawi are such voices. They came in on quran-align's one-pass clock and are now our own
-alignment of the same clips, repeats included (`shuraym-`, `shatri-`, `abdul-basit-mujawwad-`,
-`minshawi-mujawwad-`, `husary-muallim-`, `tablawi-alignment.json.gz`), by the two phoneme models
-in `tools/reciter_align` with MMS-300m as arbiter. Their older entries here stay as history.
+Twelve EveryAyah voices are our own alignment of the exact clips streamed, repeats included, by the
+two phoneme models in `tools/reciter_align` with MMS-300m as arbiter. Ash-Shuraym, Al-Shatri,
+Abdul Basit's and Minshawi's Mujawwads, Al-Husary's Muallim and Al-Tablawi came in on quran-align's
+one-pass clock (`shuraym-`, `shatri-`, `abdul-basit-mujawwad-`, `minshawi-mujawwad-`,
+`husary-muallim-`, `tablawi-alignment.json.gz`); their older entries here stay as history.
+Alafasy, As-Sudais, Hani Ar-Rifai and the Murattals of Al-Husary, Abdul Basit and Minshawi were on
+Quran.com's times, which the app downloaded and may not bundle (`alafasy-`, `sudais-`, `hani-`,
+`husary-`, `abdul-basit-`, `minshawi-alignment.json.gz`). No Quran.com number is in any of these
+files, and `test_build_db.py` checks that each of the twelve ships exactly as its artifact says.
+
 Yasser Al-Dosari uses Qur'anic Universal Audio over the same whole-surah source,
 rebased by `yasser-everyayah-clock.json` onto the first MPEG frame physically
 present in each streamed clip. Every source occurrence inside that clip stays

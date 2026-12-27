@@ -19,13 +19,14 @@ Sources (all fetched over HTTPS, cached in tools/.cache):
   * tools/audio_onsets — generated voice onsets from the streamed everyayah MP3s
                         (only the compact committed measurements are consumed).
 
-  * Quran.com recitation timings — repeat topology, normalized and verified by
-                        the offline pipeline before an app release.
+  * tools/timing_sources — our own alignments (tools/reciter_align) of every other
+                        voice's recordings, repeats included.
 
 Output: data/quran.db (the canonical asset consumed by Android and web builds).
 A normal rebuild excludes Quran.com-derived word/QCF fields and preserves the
-asset's reviewed independent timing rows. QF repeats live in the runtime cache.
-``--qf-snapshots`` builds their reviewed canonical data privately;
+asset's audio onsets; every voice's timing rows are rebuilt from committed sources.
+No Quran.com timings are bundled. ``--qf-snapshots`` builds, privately, the reviewed
+copies that app versions from before quran-v81.db download;
 ``--refresh-qdc-timings`` reproduces legacy inputs for a private corpus audit.
 
 The word segmentation canon is the space-split of the Uthmani text; the WBW
@@ -128,9 +129,16 @@ from range_reciters import BY_ID as RANGE_BY_ID, RANGE_RECITERS  # noqa: E402
 
 # EveryAyah voices whose word times are our own alignment of the exact clips streamed
 # (tools/reciter_align `join`, then load_clip_alignment_timings). Maher has no published
-# word times at all; the other six had only quran-align's, which says every verse once and
-# so never showed a repeat. id -> (slug, display name, style, committed artifact).
+# word times at all; six had only quran-align's, which says every verse once and so never
+# showed a repeat; and six had Quran.com's, which may not be bundled and were downloaded by
+# the app at run time. id -> (slug, display name, style, committed artifact).
 CLIP_ALIGNED_RECITERS = {
+    1: ("Alafasy_128kbps", "Mishary Rashid Alafasy", "Murattal", "alafasy-alignment.json.gz"),
+    2: ("Husary_64kbps", "Mahmoud Khalil Al-Husary", "Murattal", "husary-alignment.json.gz"),
+    3: ("Abdul_Basit_Murattal_64kbps", "AbdulBaset AbdulSamad", "Murattal", "abdul-basit-alignment.json.gz"),
+    4: ("Minshawy_Murattal_128kbps", "Mohamed Siddiq El-Minshawi", "Murattal", "minshawi-alignment.json.gz"),
+    5: ("Abdurrahmaan_As-Sudais_192kbps", "Abdurrahman As-Sudais", "Murattal", "sudais-alignment.json.gz"),
+    7: ("Hani_Rifai_192kbps", "Hani Ar-Rifai", "Murattal", "hani-alignment.json.gz"),
     6: ("Saood_ash-Shuraym_128kbps", "Saud Ash-Shuraym", "Murattal", "shuraym-alignment.json.gz"),
     14: ("Abu_Bakr_Ash-Shaatree_128kbps", "Abu Bakr Al-Shatri", "Murattal", "shatri-alignment.json.gz"),
     16: ("Abdul_Basit_Mujawwad_128kbps", "AbdulBaset AbdulSamad", "Mujawwad",
@@ -144,12 +152,6 @@ CLIP_ALIGNED_RECITERS = {
 # Rebuilt from committed artifacts on every full build, never kept from a preserved DB.
 OWN_ALIGNMENT_IDS = (*(r.reciter_id for r in RANGE_RECITERS), *CLIP_ALIGNED_RECITERS)
 RECITERS = sorted([
-    (1, "Alafasy_128kbps", "Mishary Rashid Alafasy", "Murattal"),
-    (2, "Husary_64kbps", "Mahmoud Khalil Al-Husary", "Murattal"),
-    (3, "Abdul_Basit_Murattal_64kbps", "AbdulBaset AbdulSamad", "Murattal"),
-    (4, "Minshawy_Murattal_128kbps", "Mohamed Siddiq El-Minshawi", "Murattal"),
-    (5, "Abdurrahmaan_As-Sudais_192kbps", "Abdurrahman As-Sudais", "Murattal"),
-    (7, "Hani_Rifai_192kbps", "Hani Ar-Rifai", "Murattal"),
     (YASSER_RECITER_ID, YASSER_SLUG, "Yasser Al-Dosari", "Murattal"),
     *((r.reciter_id, r.slug, r.name, "Murattal") for r in RANGE_RECITERS),
     *((rid, slug, name, style) for rid, (slug, name, style, _) in CLIP_ALIGNED_RECITERS.items()),
@@ -195,6 +197,8 @@ BASMALAH_WORDS = 4  # words in bismillah, prefixed to audio of every first ayah
 # timings from quran.com instead. The audio is the same everyayah recording we stream, so
 # the per-verse windows line up; we rebase each verse's gapless-file offsets to
 # ayah-relative ms. Map: our reciter id -> quran.com recitation id.
+# None of this is bundled: the voices ship with our own alignment (CLIP_ALIGNED_RECITERS).
+# It feeds the private copies that earlier app versions still download, and comparisons.
 QDC_URL = (
     "https://api.quran.com/api/qdc/audio/reciters/{rid}"
     "/audio_files?chapter_number={ch}&segments=true"
@@ -234,7 +238,9 @@ QF_SOURCE_SHA256 = {
 # Pin the latest accepted private generation so refreshes retain earlier runtime repairs.
 QF_TIMING_BASELINE_SHA256 = "1d4fc496babe533ad28f5a8f46fd328e0b24588f25d85427949d18ddd530f673"
 QF_VERDICTS_FILE = ROOT / "tools/timing_verdicts/qf-source-transition.json"
+# What the asset said while six voices came from the app's runtime cache (up to quran-v80).
 QF_RUNTIME_DELIVERY = "authenticated Content Sync runtime cache; no bundled QF timings"
+QF_DELIVERY = "none: no Quran.com timings are bundled or downloaded"
 
 
 def load_qf_timings(snapshots_dir, qf_id):
@@ -2104,17 +2110,19 @@ def append_new_reciter_timings(
     word_text,
     audio_durations,
     include_yasser_qua=True,
+    own_ids=OWN_ALIGNMENT_IDS,
 ):
     """Yasser from QUA and every own-aligned voice, rebuilt over whatever rows they had.
 
-    `include_yasser_qua=False` (the quran-align audit build) leaves every row as it came.
+    `include_yasser_qua=False` (the quran-align audit build) leaves every row as it came, and a
+    private Quran.com build passes `own_ids` without that source's voices.
     """
     # Yasser's source is deterministic and inexpensive to rebase, so rebuild
     # it even when an earlier source-clock import exists in the preserved DB.
     # Our own alignments are committed in this repo and rebuilt the same way.
     if not include_yasser_qua:
         return timing_rows
-    rebuilt = (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)
+    rebuilt = (YASSER_RECITER_ID, *own_ids)
     timing_rows = [row for row in timing_rows if row[0] not in rebuilt]
     for rid, slug, _name, _style in RECITERS:
         if rid not in rebuilt:
@@ -3482,14 +3490,11 @@ def load_reviewed_timing_baseline(path=OUT):
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         provenance = dict(db.execute("SELECT key,value FROM data_provenance"))
-        runtime = provenance.get("qdc_delivery") == QF_RUNTIME_DELIVERY
-        if not runtime and not provenance.get("timings", "").startswith("QDC-derived repeat timings"):
+        if provenance.get("qdc_delivery") not in (QF_DELIVERY, QF_RUNTIME_DELIVERY):
             return None
         timing_rows = list(db.execute(
             "SELECT reciter_id,surah_id,ayah_number,segments FROM timings"
         ))
-        if runtime and any(row[0] in QDC_REPEAT_RECITERS for row in timing_rows):
-            raise SystemExit("runtime timing asset must not contain the QF repeat corpus")
         audio_onsets = {
             (rid, surah, ayah): onset
             for rid, surah, ayah, onset in db.execute(
@@ -3503,11 +3508,11 @@ def load_reviewed_timing_baseline(path=OUT):
         db.close()
 
 
-def declared_reciter_rows(timing_rows, runtime_reciter_ids=()):
+def declared_reciter_rows(timing_rows):
     """Materialize the declared catalog and derive highlight support."""
     timed_ids = {row[0] for row in timing_rows}
     return [
-        (rid, slug, name, style, int(rid in timed_ids or rid in runtime_reciter_ids))
+        (rid, slug, name, style, int(rid in timed_ids))
         for rid, slug, name, style in RECITERS
     ]
 
@@ -3589,7 +3594,7 @@ def apply_authenticated_verdicts(timing_rows, onsets, baseline_path):
     )
 
     slug_by_id = {rid: slug for rid, slug, _, _ in RECITERS}
-    own_aligned = {slug_by_id[rid] for rid in OWN_ALIGNMENT_IDS}
+    own_aligned = {slug_by_id[rid] for rid in OWN_ALIGNMENT_IDS if rid not in QDC_REPEAT_RECITERS}
     baseline = {key: row for key, row in read_timing_rows(baseline_path).items() if key[0] not in own_aligned}
     id_by_slug = {slug: rid for rid, slug in slug_by_id.items()}
     # Independent voices added after the baseline have nothing here to compare with, and
@@ -4015,19 +4020,21 @@ def main(argv=None):
 
     if not args.skip_timings:
         print("[timing sources] adding complete highlighted reciters")
+        own_ids = [rid for rid in OWN_ALIGNMENT_IDS if not (include_qdc_timings and rid in QDC_REPEAT_RECITERS)]
         timing_rows = append_new_reciter_timings(
             timing_rows,
             word_counts,
             word_text,
             audio_durations,
             include_yasser_qua=not args.quran_align_only,
+            own_ids=own_ids,
         )
         # Our own clip alignments stream EveryAyah files like the baseline voices, so they carry
         # those files' measured onsets too (a preserved baseline only holds its own voices'), and
         # as there no word starts before the file's first sustained voice: the aligner's first
         # frame can sit a few ms ahead of it (Maher 6:74, 27 ms).
         clip_onsets = {key: onset for key, onset in load_audio_onsets().items()
-                       if key[0] in CLIP_ALIGNED_RECITERS}
+                       if key[0] in CLIP_ALIGNED_RECITERS and key[0] in own_ids}
         audio_onsets.update(clip_onsets)
         for i, (rid, surah, ayah, raw) in enumerate(timing_rows):
             onset = clip_onsets.get((rid, surah, ayah))
@@ -4042,11 +4049,7 @@ def main(argv=None):
             timing_rows, audio_onsets, args.timing_baseline
         )
 
-    runtime_reciter_ids = (
-        QDC_REPEAT_RECITERS if reviewed_baseline is not None and
-        not any(row[0] in QDC_REPEAT_RECITERS for row in timing_rows) else ()
-    )
-    reciter_rows = declared_reciter_rows(timing_rows, runtime_reciter_ids)
+    reciter_rows = declared_reciter_rows(timing_rows)
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
         output.unlink()
@@ -4082,15 +4085,17 @@ def main(argv=None):
                 [
                     (
                         "timings",
-                        "QDC-derived repeat timings over everyayah recordings; "
-                        "bundled app-release dataset",
+                        "our own alignments of the recordings streamed (tools/reciter_align); "
+                        "Yasser Al-Dosari from Qur'anic Universal Audio v3",
                     ),
-                    (
-                        "qdc_delivery",
-                        "bundled; updated through app releases",
-                    ),
+                    ("qdc_delivery", QF_DELIVERY),
                 ]
-                if reviewed_baseline is not None or include_qdc_timings
+                if reviewed_baseline is not None
+                else [
+                    ("timings", "QDC-derived repeat timings; private audit build, not for release"),
+                    ("qdc_delivery", "private audit build"),
+                ]
+                if include_qdc_timings
                 else [
                     (
                         "timings",
@@ -4107,11 +4112,6 @@ def main(argv=None):
             "QF authenticated Content Sync; canonical EveryAyah clock; private runtime cache",))
         db.execute("UPDATE data_provenance SET value=? WHERE key='qdc_delivery'", (
             "runtime Content Sync; no build-time bundle",))
-    elif runtime_reciter_ids:
-        db.execute("UPDATE data_provenance SET value=? WHERE key='timings'", (
-            "independent reciters bundled; six QF voices from reviewed authenticated "
-            "Content Sync runtime cache",))
-        db.execute("UPDATE data_provenance SET value=? WHERE key='qdc_delivery'", (QF_RUNTIME_DELIVERY,))
     write_morphology(db, morph_rows, roots_rows, occ_rows)
     db.execute("CREATE INDEX idx_words_ayah ON words(surah_id, ayah_number)")
     db.execute("CREATE INDEX idx_timings ON timings(reciter_id, surah_id)")
