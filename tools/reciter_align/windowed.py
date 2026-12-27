@@ -99,6 +99,16 @@ def _speech_runs(emissions, blank, star, lo, hi, min_prob=0.5):
     return count
 
 
+def _said_later(emissions, star, tokens, placement, end):
+    """Whether the last word is laid where its first letter is not heard, and heard whole after that: the
+    closing wildcard took it (Husary 89:21 "dakkan dakka", the second laid over the first's end)."""
+    best = np.delete(emissions[placement.start:end], star, axis=1).argmax(axis=1)  # the star is the last column
+    if not tokens or best[0] == tokens[0]:
+        return False
+    after = iter(best[placement.end - placement.start:])
+    return all(any(t == tok for t in after) for tok in tokens)
+
+
 def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfig()):
     """Placements for every word of a route (None for a word with no tokens)."""
     n, frames = len(token_lists), len(emissions)
@@ -137,6 +147,12 @@ def align_route(emissions, blank, star, token_lists, stride_s, config=AlignConfi
                         skipped_s = (first.start - resume) * stride_s
                         if direct_total >= total - (config.lead_skip_cost * skipped_s if flat is None else flat):
                             placed = direct
+                    except (ValueError, RuntimeError):
+                        pass
+                if config.whole and k >= n and placed[-1] and _said_later(emissions, star, token_lists[-1], placed[-1], t1):
+                    try:
+                        placed, total = place_words(emissions, blank, star, token_lists[w:k], t0, t1,
+                                                    config.word_stars, trail_star=False)
                     except (ValueError, RuntimeError):
                         pass
                 break

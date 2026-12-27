@@ -15,7 +15,8 @@ from reciter_align.acoustics import Energy, SAMPLE_RATE  # noqa: E402
 from reciter_align import spelling  # noqa: E402
 from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
 from reciter_align.acoustics import Energy  # noqa: E402
-from reciter_align.pipeline import _at_the_breath, _first_sounds, _held_starts, _misspelt, _spoken_forms  # noqa: E402
+from reciter_align.pipeline import (_at_the_breath, _first_sounds, _heard_only_by_check, _held_starts,  # noqa: E402
+                                    _misspelt, _spoken_forms, _without_false_starts)
 from reciter_align.reorder import best_order, reorder, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
@@ -493,6 +494,110 @@ def test_a_clip_is_placed_whole():
         em, starts = speak(backend, [(w.text, gap) for w in verse])
         placed = align_route(em, backend.blank, backend.star, tokens, STRIDE, AlignConfig(whole=True))
         assert [p.start for p in placed] == starts, gap
+
+
+def test_the_last_word_is_not_left_to_the_wildcard():
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(89) if w.ayah == 21]  # "... dakkan dakka": the first's k is heard twice
+    em, starts = speak(backend, [(w.text, 0.4) for w in verse[:-1]] + [("كَن", 0.4), (verse[-1].text, 0.9)])
+    placed = align_route(em, backend.blank, backend.star, [backend.tokens(w.text) for w in verse], STRIDE,
+                         AlignConfig(whole=True))
+    assert placed[-1].start == starts[-1]
+
+
+def test_a_letter_said_as_the_next_is_not_listened_for():
+    assert consonants("لِلنَّاسِ") == "لنس" and consonants("أَرَدتُّمۡ") == "ءرتم"
+    assert consonants("لِلَّهِ") == "لله" and consonants("تَأۡمُرُوٓنِّيٓ") == "تءمروني"
+
+
+def test_a_false_start_is_a_first_try_both_models_hear():
+    backend = SpellingBackend()
+    tabaan = [w for w in surah_words(40) if w.ayah == 47][11]
+    part = replace(tabaan, text="تَبَ", kind="fragment", inserted=True)
+    for said, kept in (([(tabaan.text, 0.3)], [tabaan]), ([("تَبَ", 0.3), (tabaan.text, 0.4)], [part, tabaan])):
+        em, starts = speak(backend, said)
+        placed = ([Placement(starts[0], starts[0] + 4, 0.0), Placement(starts[0] + 4, starts[0] + 20, 0.0)]
+                  if len(said) == 1 else [Placement(t, t + 9, 0.0) for t in starts])
+        assert _without_false_starts([part, tabaan], placed, [(em, backend)] * 2) == kept
+
+
+def test_the_t_that_closes_the_word_before_opens_no_word():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(2) if w.ayah == 144][7:9]  # "qiblatan tarda"
+    em, starts = speak(backend, [("قِبلَ", 0.3), ("تَ", 0.2), ("نَ", 0.2), (pair[1].text, 0.6)])
+    placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[3] + 8, 0.0)]
+    assert _first_sounds(em, backend, pair, placed)[1].start == starts[3]
+
+
+def test_a_stop_sign_read_through_is_no_stop():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(10) if w.ayah == 23][14:16]  # "anfusikum mata'a", one held mim
+    em, starts = speak(backend, [("ءَنفُسِكُ", 0.3), ("مَ", 0.2), ("تَعَ", 0.8)])
+    late = [Placement(starts[0], starts[1] + 4, 0.0), Placement(starts[1] + 12, starts[2] + 8, 0.0)]
+    audio = np.random.default_rng(1).normal(0, 0.1, round(len(em) * STRIDE * 16000)).astype(np.float32)
+    assert _first_sounds(em, backend, pair, late, energy=Energy(audio))[1].start == starts[1]
+    audio[round((starts[1] + 5) * STRIDE * 16000):round((starts[1] + 12) * STRIDE * 16000)] *= 1e-3
+    assert _first_sounds(em, backend, pair, late, energy=Energy(audio))[1].start == late[1].start
+
+
+def test_a_ta_marbuta_heard_ends_its_word():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(54) if w.ayah == 2][2:4]  # "ayatan yu'ridu", the ya held; aya has one too
+    em, starts = speak(backend, [("ءَيَ", 0.2), ("تَ", 0.1), ("يُ", 0.2), (pair[1].text, 0.6)])
+    late = [Placement(starts[0], starts[2] + 1, 0.0), Placement(starts[3], starts[3] + 9, 0.0)]
+    assert _first_sounds(em, backend, pair, late)[1].start == starts[2]
+
+
+def test_the_first_of_two_same_letters_is_the_word_befores():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(53) if w.ayah == 4][-2:]  # "wahyuy-yuha", the ya held
+    em, starts = speak(backend, [("وَحيُ", 0.3), ("يُ", 0.2), (pair[1].text, 0.6)])
+    late = [Placement(starts[0], starts[1] + 1, 0.0), Placement(starts[2], starts[2] + 9, 0.0)]
+    assert _first_sounds(em, backend, pair, late)[1].start == starts[1]
+
+
+def test_a_first_letter_only_the_second_model_makes_out():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(25) if w.ayah == 74][8:10]  # "qurrata a'yunin", its hamza
+    em, starts = speak(backend, [("قُرَ", 0.3), ("تَ", 0.1), ("عيُنِ", 0.4)])
+    other, theirs = speak(backend, [("قُرَ", 0.3), ("تَ", 0.1), ("ءَ", 0.1), ("عيُنِ", 0.2)])
+    placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[2] + 9, 0.0)]
+    got = _first_sounds(em, backend, pair, placed, (other, backend))[1].start
+    assert abs(got - theirs[2] - 0.06 / STRIDE) <= 1, (got, theirs)
+
+
+def test_a_waw_that_merges_opens_the_next_word():
+    from reciter_align.text import spoken
+    words = {(w.ayah, w.pos): w.text for w in surah_words(38, spoken_ends=False)}
+    assert consonants(spoken(words[3, 7], words[3, 8])) == "فند"  # "fanadaw-walata"
+    assert spoken("كَفَرُواْ", "وَصَدُّواْ") == "كَفَرُواْ"
+
+
+def test_a_merged_nasal_is_one_sound_whichever_letter_each_model_makes_of_it():
+    backend = SpellingBackend()
+    pair = [w for w in surah_words(17) if w.ayah == 20][:2]  # "kullan-numiddu"
+    em, starts = speak(backend, [(pair[0].text, 0.2), ("مَ", 0.2), (pair[1].text, 0.4)])
+    other, _ = speak(backend, [(pair[0].text, 0.2), ("نَ", 0.2), (pair[1].text, 0.4)])
+    placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[2], starts[2] + 8, 0.0)]
+    assert _first_sounds(em, backend, pair, placed, (other, backend))[1].start == starts[1]
+
+
+def test_what_only_the_second_model_hears():
+    backend = SpellingBackend()
+    # The verse's first letter, silence to the first model (As-Sudais 86:3).
+    word = [w for w in surah_words(86) if w.ayah == 3][:1]
+    em, starts = speak(backend, [("جمُ", 0.7)])
+    other, theirs = speak(backend, [("نَ", 0.3), ("جمُ", 0.3)])
+    got = _first_sounds(em, backend, word, [Placement(starts[0], starts[0] + 8, 0.0)], (other, backend))
+    assert abs(got[0].start - theirs[0] - 0.06 / STRIDE) <= 1, (got, theirs)
+    # A held r the first model made other letters of (As-Sudais 2:43).
+    pair = [w for w in surah_words(2) if w.ayah == 43][-2:]  # "ma'a r-raki'in"
+    em, starts = speak(backend, [(pair[0].text, 0.2), ("ظَلَ", 0.2), (pair[1].text, 0.4)])
+    other, theirs = speak(backend, [(pair[0].text, 0.2), ("رَ", 0.2), (pair[1].text, 0.4)])
+    placed = [Placement(starts[0], starts[0] + 4, 0.0), Placement(starts[2], starts[2] + 8, 0.0)]
+    later = {1: (theirs[1] - starts[2]) * STRIDE}
+    assert _heard_only_by_check(em, backend, other, backend, pair, placed, later) == [1]
+    assert _heard_only_by_check(em, backend, em, backend, pair, placed, later) == []
 
 
 def test_a_verse_begins_with_the_first_letter_heard():
