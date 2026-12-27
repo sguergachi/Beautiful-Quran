@@ -194,6 +194,84 @@ def _first_sounds(emissions, backend, route, placements, check=None, energy=None
     return out
 
 
+def _closes_on(word, letter, backend):
+    """Whether `word`, said with a stop after it, ends on `letter`, and the Mushaf lets a reciter stop there."""
+    end = word[-5:]
+    # Joined on, "subhanahu" closes on a long u; at a stop, on its h.
+    last = backend.vocab.get("\u0647") if set("\u0629\u06e5\u06e6") & set(end) else next(
+        iter(list(backend.tokens(word))[-1:]), None)
+    return letter is not None and letter == last and any(c in end for c in STOPS)
+
+
+def _stopped(energy, lo, hi, level, likely):
+    """Whether the voice stops from `lo` to `hi`. A held m, l or w can hum 23 dB under the voice for more than a
+    second (Minshawi's Mujawwad 2:209 "zalaltum-min"), and a room can ring as loud after a stop: only where a stop is
+    `likely` is that quiet enough, elsewhere it takes a long silence."""
+    return hi - lo >= STOP_S and (
+        likely and energy.quietest(lo, hi, STOP_S) < level - STOP_DB
+        or hi - lo >= LONG_STOP_S and energy.quietest(lo, hi, LONG_STOP_S / 2) < level - LONG_STOP_DB)
+
+
+def _after_the_stop(emissions, backend, placements, route, energy, check=None):
+    """Placements in which no word starts before a stop that comes ahead of its own first sound.
+
+    A reciter who stops on the letter the next word opens with says it twice, either side of the breath:
+    "al-jannah. hum" (2:82), "umama. minhum" (7:168). The path may take the first for both, and the
+    word would light through the pause. Where the voice stops between two hearings of the letter, the word
+    starts at the later. Where neither model has the letter again and the word's second one comes next
+    ("subhanah. huwa", Minshawi's Mujawwad 39:4), it starts where the voice comes back."""
+    if not backend.spells or energy is None:
+        return placements
+    stride, best = backend.stride_s, emissions[:, :backend.star].argmax(axis=1)
+    models = [(best, backend, 0.0)]
+    if check and check[1].spells:
+        models.append((check[0][:, :check[1].star].argmax(axis=1), check[1], 0.06))
+    # Between the two sounds of a doubled b, t, d... the voice is shut off, for as long as the reciter likes.
+    said_long = {backend.vocab.get(c) for c in MERGES + "\u0647"}
+    out, before = list(placements), None
+    for i, p in enumerate(placements):
+        if p is None or before is None:
+            before = i if p is not None else before
+            continue
+        said, end = list(backend.tokens(route[i].text)), len(best)
+        first = next(iter(said), None)
+        t = p.start
+        while t < end and best[t] == backend.blank and t - p.start < 3:
+            t += 1
+        if t < end and best[t] != first:
+            t = p.start
+            while t > 0 and best[t] == backend.blank and p.start - t < 3:
+                t -= 1
+        if first is not None and t < end and best[t] == first:
+            while t < end and best[t] == first:
+                t += 1
+            after = t
+            while t < end and best[t] == backend.blank:
+                t += 1
+            following = next((q.start for q in placements[i + 1:] if q is not None), end)
+            if t < end and t <= following:  # what is said after the next word has begun is not this one's
+                lo, hi = after * stride, t * stride  # silent from here to the next letter heard
+                level = energy.level(max(0.0, lo - 3), min(end * stride, hi + 3))
+                closes = _closes_on(route[before].text, first, backend)
+                likely = closes and (first in said_long or hi - lo >= LONG_STOP_S)
+                again = None
+                for letters, model, lag in models:
+                    its = next(iter(model.tokens(route[i].text)), None)
+                    a, b = round((lo - lag + STOP_S) / model.stride_s), round((hi - lag) / model.stride_s) + 1
+                    heard = next((k for k in range(max(1, a), min(len(letters), b))
+                                  if letters[k] == its and letters[k - 1] != its), None)
+                    if heard is not None and _stopped(energy, lo, heard * model.stride_s + lag, level, likely):
+                        again = round((heard * model.stride_s + lag) / stride)
+                        break
+                if again is None and closes and said[1:2] == [best[t]] and _stopped(energy, lo, hi, level, False):
+                    again = min(t - 1, max(after, round(energy.onset(hi, lo, level) / stride)))
+                if again is not None and p.start < again < following:
+                    out[i] = replace(p, start=again, end=max(p.end, again + 1))
+                    out[before] = replace(out[before], end=max(out[before].end, after))
+        before = i
+    return out
+
+
 def _held_starts(emissions, backend, check_emissions, check, route, placements, later):
     """Of the words the second model starts `later` (index -> seconds), those that only hold their
     first letter meanwhile: both models hear it at our start, and up to theirs nothing else."""
@@ -238,17 +316,21 @@ def _merged_from_the_check(backend, check_emissions, check, route, placements, e
     """Of the words the second model starts `earlier`, those written to open on a letter merged from the word before,
     which it hears held from there to our start, where the first model hears it only as it lets go
     ("qawmum-min", 49:11: Hani holds the m a second). The letter must come after the word before is through,
-    and the voice must not stop: a closing m, then "min" after a breath, is no merger."""
+    and the voice must not stop: a closing m, then "min" after a breath, is no merger.
+
+    Nothing marks a tanwin merged into a waw or ya. That counts only where the word before closes on the same
+    letter ("lahwuw-wa zina", Hani 57:20), so that its own hearing and the merged one can be told apart."""
     other = check_emissions[:, :check.star].argmax(axis=1)
     out = []
     for i, d in earlier.items():
         if d > -0.3 or i == 0 or route[i].ayah != route[i - 1].ayah or placements[i - 1] is None:
             continue  # it hears every word some 0.05 s sooner; less than this is no held letter
         text, before = route[i].text, route[i - 1].text
-        if not starts_merged(text):
-            continue
         its = next(iter(check.tokens(text)), None)
         said = list(check.tokens(before))
+        if not starts_merged(text) and not (its in {check.vocab.get("\u0648"), check.vocab.get("\u064a")}
+                                            and said[-1:] == [its] and any(c in before[-5:] for c in TANWIN)):
+            continue
         at = placements[i].start * backend.stride_s
         a, b = round((at + d) / check.stride_s), round(at / check.stride_s)
         if not its or {int(k) for k in other[a:b]} - {check.blank} != {its}:
@@ -293,6 +375,8 @@ def _spoken_forms(route, forms, whole, by_sound=False):
     return out
 
 
+STOP_S, STOP_DB = 0.2, 20.0  # the voice this long, this far under the voice around it: a stop
+LONG_STOP_S, LONG_STOP_DB = 0.8, 35.0  # a breath, whatever the letters either side
 JOINED_DB = 16.0  # a stretch no quieter than this under the voice around it is read on, without a stop
 BREATH_DB = 6.0  # how much quieter another gap must be than the one at the step back to be the breath,
 BREATH_S = 0.2   # and how much longer, when they are about as quiet
@@ -476,6 +560,8 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
 
     path, placements = placements, _first_sounds(
         emissions, primary, route, placements, None if check is None else (check_emissions, check), energy)
+    placements = _after_the_stop(emissions, primary, placements, route, energy,
+                                 None if check is None else (check_emissions, check))
     # Heard outright, where the path had a choice: no question for the third model ("may yasha'",
     # whose long merged ya the others start the word after).
     heard_start = {i for i, (a, b) in enumerate(zip(path, placements)) if a and a.start != b.start}
@@ -584,6 +670,7 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
                     if first <= i <= last:
                         runs_of[i] = first
             third_emissions = third.emissions(audio)
+            primary_best = emissions[:, :primary.star].argmax(axis=1)
             third_starts, _ = crosscheck.run_starts(third, third_emissions, route, placements, stride, edges,
                                                     only=set(runs_of.values()))
             for i, d in sorted(big.items()):
@@ -594,6 +681,14 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
                     # primary, given the doubled letter, is the one that reaches its onset.
                     continue
                 primary_s = spans[i][0] / 1000
+                if d < 0 and i and primary.spells and check.spells:
+                    # Eight seconds of breath lie between (Minshawi's Mujawwad 11:27): the others take a letter before it.
+                    said = list(primary.tokens(route[i].text))
+                    first, start = next(iter(said), None), placements[i].start
+                    level = energy.level(max(0.0, primary_s + d - 3), primary_s + 3)
+                    if set(said) & set(primary_best[start:start + round(0.5 / stride)].tolist()) and _stopped(
+                            energy, primary_s + d, primary_s, level, _closes_on(route[i - 1].text, first, primary)):
+                        continue
                 verdict = crosscheck.arbitrate(primary_s, primary_s + d, third_starts[i])
                 if verdict and verdict[0] == "check":
                     lo = spans[i - 1][0] / 1000 if i else 0.0

@@ -15,8 +15,8 @@ from reciter_align.acoustics import Energy, SAMPLE_RATE  # noqa: E402
 from reciter_align import spelling  # noqa: E402
 from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
 from reciter_align.acoustics import Energy  # noqa: E402
-from reciter_align.pipeline import (_at_the_breath, _first_sounds, _heard_only_by_check, _held_starts,  # noqa: E402
-                                    _merged_from_the_check, _misspelt, _spoken_forms, _without_false_starts)
+from reciter_align.pipeline import (_after_the_stop, _at_the_breath, _first_sounds, _heard_only_by_check,  # noqa: E402
+                                    _held_starts, _merged_from_the_check, _misspelt, _spoken_forms, _without_false_starts)
 from reciter_align.reorder import best_order, reorder, said_again, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
@@ -598,6 +598,34 @@ def test_a_stop_sign_read_through_is_no_stop():
     assert _first_sounds(em, backend, pair, late, energy=Energy(audio))[1].start == late[1].start
 
 
+def test_a_word_does_not_light_through_the_stop_before_it():
+    backend = SpellingBackend()
+
+    def case(surah, ayah, position, closing, gap, quiet, said_again=True):
+        """(start before the stop, start after it, what the rule gives)"""
+        pair = [w for w in surah_words(surah) if w.ayah == ayah][position - 2:position]
+        text = pair[1].text
+        script = [(pair[0].text, 0.4), (closing + "َ", 0.1), (text if said_again else consonants(text)[1:] + "َ", gap)]
+        em, starts = speak(backend, script)
+        audio = np.random.default_rng(1).normal(0, 0.1, round(len(em) * STRIDE * 16000)).astype(np.float32)
+        audio[round((starts[1] + 3) * STRIDE * 16000):round((starts[2] - 1) * STRIDE * 16000)] *= quiet
+        placed = [Placement(starts[0], starts[1], 0.0), Placement(starts[1], starts[2] + 5, 0.0)]
+        return starts[1], starts[2], _after_the_stop(em, backend, placed, pair, Energy(audio))[1].start
+
+    before, after, got = case(2, 82, 8, "ه", 0.5, 0.05)  # "al-jannah. hum", Alafasy
+    assert got == after
+    before, after, got = case(39, 4, 13, "ه", 2.8, 1e-3, said_again=False)  # "subhanah. huwa", the h only once
+    assert before < after - 5 <= got < after
+    # One letter held, humming on through the nose (Minshawi's Mujawwad 2:209), no sign to stop at.
+    before, after, got = case(2, 209, 3, "م", 1.4, 0.08)
+    assert got == before
+    before, after, got = case(2, 82, 8, "ه", 0.5, 0.5)  # no stop to hear
+    assert got == before
+    # The two sounds of a doubled t, with the voice shut off between (28:77 "ad-dunya" likewise).
+    before, after, got = case(11, 27, 14, "ت", 0.6, 0.01)
+    assert got == before
+
+
 def test_a_ta_marbuta_heard_ends_its_word():
     backend = SpellingBackend()
     pair = [w for w in surah_words(54) if w.ayah == 2][2:4]  # "ayatan yu'ridu", the ya held; aya has one too
@@ -673,6 +701,14 @@ def test_a_merged_letter_the_first_model_hears_only_as_it_ends():
     # And a pause between is a stop, whatever is heard.
     quiet = Energy(np.concatenate([np.full(int(16000 * (theirs[1] * STRIDE + 0.1)), 0.1), np.zeros(16000 * 3)]).astype(np.float32))
     assert _merged_from_the_check(backend, other, backend, pair, placed, sooner, quiet) == []
+    # A tanwin into a waw is not written: only after a word that closes on a waw of its own ("lahwun wa zina").
+    for ayah, first, merged in ((20, 5, True), (20, 4, False)):  # the other is "la'ibun wa lahw"
+        pair = [w for w in surah_words(57) if w.ayah == ayah][first:first + 2]
+        em, starts = speak(backend, [(pair[0].text, 0.2), (pair[1].text, 1.2)])
+        placed = [Placement(starts[0], starts[0] + 8, 0.0), Placement(starts[1], starts[1] + 8, 0.0)]
+        other, theirs = speak(backend, [(pair[0].text, 0.2), ("وَ", 0.2), (pair[1].text, 1.0)])
+        sooner = {1: (theirs[1] - starts[1]) * STRIDE}
+        assert _merged_from_the_check(backend, other, backend, pair, placed, sooner, None) == ([1] if merged else [])
 
 
 def test_a_verse_begins_with_the_first_letter_heard():

@@ -123,9 +123,15 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   (Ash-Shuraym 38:84) stays unheard.
 * At a stop the text is read as it is said there: no long vowel on the pronoun hu/hi, a ta marbuta
   as a h, no tanwin; a waw written for a long a is a long a (salah).
+* A word does not start before a stop that comes ahead of it. Who stops on the letter the next word
+  opens with says it twice, either side of the breath ("al-jannah. hum", 2:82), and the path may take
+  the first for both; the word would light through the pause. Where the Mushaf has a sign to stop at and
+  the word before closes on that letter, 0.2 s at 20 dB under the voice is a stop. Elsewhere it takes
+  0.8 s at 35 dB: a merged m can hum on 23 dB down for over a second.
 * A merged letter that the first model hears only as it lets go starts where the second hears it held
   ("qawmum-min", Hani 49:11: 1.1 s), if that model has the word before's own letter too and the voice
-  does not stop between.
+  does not stop between. A tanwin into a waw or ya is not written; it counts where the word before
+  closes on that letter itself ("lahwuw-wa zina", Hani 57:20).
 * `said_again` looks last at words said twice where the letters of both models tell which: the step
   back can then move a word earlier or later, or fall on the other of two equal words. One-letter
   words prove nothing here and are left alone.
