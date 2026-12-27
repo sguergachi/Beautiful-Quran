@@ -375,8 +375,7 @@ recording duration share the same take; changing the sequence needs a new one.
 - **Tarjīʿ.** Held, pulsing notes make the active word's glimmer shimmer.
   Nightfall and Royal green only (Paper has no glint colour). Good moments:
   the close of 1:7 (Hani and Alafasy), Hani 2:16's closer, Hani 4:145.
-- Good repeat verses, from the live data: Alafasy 2:14, 55:48, 80:37, 79:26,
-  83:17; Hani 2:16, 55:26 (the whole verse twice), 55:27, 95:6, 67:22.
+- Good repeat verses: Alafasy 2:14, 28:9, 4:141, 9:50; Hani 2:16, 55:26 (the whole verse twice), 55:27, 95:6, 67:22.
 
 ## The timeline
 
