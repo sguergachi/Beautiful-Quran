@@ -910,6 +910,13 @@ def test_slices_go_back_on_the_recordings_clock_with_their_whole_voice():
     first, second = record["runs"]
     assert abs(first["offsetMs"] - 5000) <= 20 and abs(second["onsetMs"] - 6000) <= 20, record["runs"]
 
+    # Read with hardly a pause, the quietest tenth is his own softer voice (Abbad's an-Najm): a vowel
+    # held 8 dB down is still voice.
+    audio = np.concatenate([tone(2), tone(2, -18), tone(0.3, -40), tone(6), tone(8), hush(0.2)])
+    record = on_recording(2, audio, {1: heard(1, (400, 1200), (1400, 2200)), 2: heard(2, (300, 1500))},
+                          {1: 0, 2: round(4.2 * rate)}, [])
+    assert abs(record["runs"][0]["offsetMs"] - 4000) <= 20, record["runs"]
+
 
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

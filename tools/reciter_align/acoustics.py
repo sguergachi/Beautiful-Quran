@@ -20,6 +20,7 @@ class EnergyConfig:
     hop_s: float = 0.010
     floor_margin_db: float = 6.0     # sound must exceed the surah's quiet floor by this much...
     level_drop_db: float = 24.0      # ...and be within this of the verse's own loudness
+    quiet_drop_db: float = float("-inf")  # and nothing within this of that loudness is quiet, whatever the floor
     hold_s: float = 0.040            # quiet must last this long to count as an edge
     max_tail_s: float = 1.5          # an offset is never searched this far past the aligned word
     max_lead_s: float = 0.5          # nor an onset this far before it
@@ -50,7 +51,8 @@ class Energy:
         return float(np.convolve(stretch, np.full(n, 1 / n), "valid").min())
 
     def _quiet(self, level: float) -> float:
-        return max(self.floor + self.cfg.floor_margin_db, level - self.cfg.level_drop_db)
+        return max(min(self.floor + self.cfg.floor_margin_db, level - self.cfg.quiet_drop_db),
+                   level - self.cfg.level_drop_db)
 
     def offset(self, spike_end_s: float, limit_s: float, level: float) -> float:
         """First time at/after the aligned word's last token that sound stays below threshold."""

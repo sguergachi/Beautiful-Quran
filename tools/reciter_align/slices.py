@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from . import artifact
-from .acoustics import Energy
+from .acoustics import Energy, EnergyConfig
 from .backends import SAMPLE_RATE, decode_audio
 from .clips import CLIP_PAD_S, GAP_S
 
@@ -97,7 +97,9 @@ def on_recording(surah: int, audio: np.ndarray, records: dict[int, dict], origin
             runs.append(run)
     out["runs"] = runs
 
-    energy = Energy(audio)
+    # A surah read with hardly a pause has no quiet tenth to take its floor from: an-Najm's was 3 dB under
+    # Abbad's held "tamannaaa" (53:24), which was then cut 1.2 s short.
+    energy = Energy(audio, EnergyConfig(quiet_drop_db=14.0))
     others = sorted((o["onsetMs"], o["offsetMs"]) for o in out["openings"])
     for i, run in enumerate(runs):
         start, end = words[run["first"]][2] / 1000, words[run["last"]][3] / 1000
