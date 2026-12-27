@@ -10,7 +10,7 @@ import re
 import numpy as np
 
 from . import crosscheck, spelling
-from .reorder import reorder, said_again, with_neighbours
+from .reorder import WHOLE_VERSES, heard_by_one, reorder, said_again, whole_words, with_neighbours
 from .acoustics import Energy
 from .backends import decode_audio
 from .route import RouteConfig, block_gain, inserted_blocks, resolve_route
@@ -25,6 +25,10 @@ SHORT_MS = 40      # a word squeezed into less than this is listed for review
 def _ms(frames, stride_s):
     return int(round(frames * stride_s * 1000))
 
+
+# How far round its verse a clip may go. Al-Ajmi reads on for up to eight short verses, then takes them
+# all again (50:15 holds 15 to 22), and may begin a clip well before its verse (LEAD_WORDS of clips.py).
+VERSES_BEFORE, VERSES_AFTER = 14, 10
 
 HELD_S = 2.0  # the longest gap in one held letter: the letter again after this is said again
 
@@ -536,9 +540,17 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
             route = reorder(route, both, left_over=True)
         route = said_again(route, both, lambda words: _spoken_forms(
             words, _surah_words(surah, db_path), _surah_words(surah, db_path, False), by_sound=True))
-        if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
+        heard = any(m["kind"] == "heard" for m in _misspelt(route, {}, both))
+        if heard:
             near = range(min(ayahs) - 1, max(ayahs) + 2)
-            route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])
+            route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near], ayahs)
+        if heard or any(w.inserted for w in route):
+            near = range(min(ayahs) - VERSES_BEFORE, max(ayahs) + VERSES_AFTER + 1)
+            route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near], ayahs, WHOLE_VERSES)
+        if third is not None and len(ayahs) == 1:
+            route = heard_by_one(route, both, [w for w in spoken_words if w.ayah in ayahs],
+                                 lambda: (third.emissions(audio), third))
+        route = whole_words(route, both)
 
     def placed(route):
         route = _spoken_forms(route, _surah_words(surah, db_path), _surah_words(surah, db_path, False),

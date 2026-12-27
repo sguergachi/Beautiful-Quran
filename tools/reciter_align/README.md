@@ -138,7 +138,16 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
 * The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
 * A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
   over, the neighbouring verses' words are offered too; words said there are no one's repeat, and
-  the build drops them because they lie outside their own verse's clip.
+  the build drops them because they lie outside their own verse's clip. Al-Ajmi reads on for up to
+  eight verses and then takes them all again (50:15 to 22), which the search told as a tangle of
+  false repeats; so where a clip goes back at all, 14 verses before it and 10 after are offered as
+  well, for a gain only whole verses can make.
+* The second model can write nothing through a repeat (Noreen Siddique 28:80, ten words). Where the
+  first alone hears one plainly, the third decides (`heard_by_one`): 21 of 24 such in seven voices
+  were said. A word said to its end and then again is a repeat, not a word broken off (`whole_words`).
+* Range reciters (`tools/range_reciters.py`) are heard slice by slice too: `slices.py`. A verse's end
+  is followed to where the voice really stops (`Energy.voice_end`); As-Sawaigh's 19:1 had been cut
+  before the last letter of kaf-ha-ya-'ayn-sad, 2.7 s of it.
 
 `batch.py` runs all this in stages for a whole voice.
 

@@ -24,6 +24,9 @@ except ImportError:  # the same loops, slowly: enough for the tests
 JUMP = 12.0       # log-likelihood a step back must earn with each model, as RouteConfig.min_support
 MIN_BETTER = 6.0  # what a new order must gain over the route, both models together
 MAX_WORSE = 6.0   # and how much of that one model may give up
+# What words of verses further off than the next must gain with each model: whole verses said, never a
+# few letters that pass for a word somewhere.
+WHOLE_VERSES = 40.0
 
 
 @njit(cache=True)
@@ -266,17 +269,20 @@ def said_again(route, heard_by, spoken):
     return route
 
 
-def with_neighbours(route, heard_by, around):
+def with_neighbours(route, heard_by, around, ayahs=None, min_better=MIN_BETTER):
     """`route`, or the clip told with words of the verses either side, if that explains it better.
 
     A reciter may go on past the verse and come back to it in the same clip (Ash-Shuraym 81:17 runs
     into 81:18, then says 81:17 again) or take up the end of the one before. The verse's own words
     are then all the route could offer for them, and it offers false repeats. `around` is the words
-    of the verse and its neighbours in order; every word of the verse itself must still be said."""
-    own = {w.ayah for w in route if w.kind == "verse"}
-    if len(own) != 1 or any(w.kind != "verse" for w in route):
-        return route
+    of the verse and its neighbours in order; every word of the verse itself must still be said. `ayahs`
+    says which verse the clip is of, where the route already holds words of another (Al-Ajmi 70:10
+    reads 10, then 6 to 10: the route had a stretch before verse 10 and missed its first reading)."""
+    own = set(ayahs or {w.ayah for w in route if w.kind == "verse"})
     place = {(w.ayah, w.pos): i for i, w in enumerate(around)}
+    whole = [w for w in route if w.kind != "fragment"]  # a broken-off word earns the route nothing here
+    if len(own) != 1 or any(w.kind != "verse" or (w.ayah, w.pos) not in place for w in whole):
+        return route
 
     def explained(words):
         at = [place[(w.ayah, w.pos)] for w in words]
@@ -285,8 +291,8 @@ def with_neighbours(route, heard_by, around):
                          - JUMP * breaks for e, b in heard_by])
 
     needed = {(w.ayah, w.pos) for w in around if w.ayah in own}
-    floor = explained(route)
-    best, kept = floor + MIN_BETTER, route
+    floor = explained(whole)
+    best, kept = floor + min_better, route
     for emissions, backend in heard_by:
         order = best_order(emissions, backend.blank, [backend.tokens(w.text) for w in around], anywhere=True)
         words, said = [], set()
@@ -294,9 +300,70 @@ def with_neighbours(route, heard_by, around):
             key = (around[i].ayah, around[i].pos)
             words.append(replace(around[i], inserted=around[i].ayah not in own or key in said))
             said.add(key)
-        if not needed <= said or not said - needed:
-            continue
+        if not needed <= said or (not said - needed and min_better <= MIN_BETTER):
+            continue  # the verse's own words alone are `reorder`'s, but for a clip that opens in mid-verse
         score = explained(words)
-        if (score > floor + MIN_BETTER).all() and score.sum() > best.sum():
+        if (score > floor + min_better).all() and score.sum() > best.sum():
             best, kept = score, words
     return kept
+
+
+ONE_EAR = 24.0  # what a repeat only the first model hears must gain with it, before the third is asked
+
+
+def heard_by_one(route, heard_by, words, third_ear):
+    """`route`, or the order the first model alone hears, if the third model bears it out.
+
+    The second (quran-phoneme-w2v-bert) can fall silent through a whole repeat, or skip to where the
+    reading goes on: Noreen Siddique 28:80 says ten words again and it writes four letters. Its veto
+    then keeps out what is plainly said. `words` are the verse's own, `third_ear()` the third model's
+    (emissions, backend), asked for only where it matters. The whole order is tried first, then the
+    order less any one of its steps back."""
+    own = {(w.ayah, w.pos): i for i, w in enumerate(words)}
+    whole = [w for w in route if w.kind != "fragment"]
+    if len({w.ayah for w in words}) != 1 or any((w.ayah, w.pos) not in own for w in whole):
+        return route
+
+    def gain(order, emissions, backend):
+        def explained(indices):
+            letters = [t for t in (backend.tokens(words[i].text) for i in indices) if t]
+            return _trellis(emissions, backend.blank, letters, np.inf)[2]
+        return explained(order) - explained(now)
+
+    now = [own[w.ayah, w.pos] for w in whole]
+    (first, primary), (second, check) = heard_by
+    order = best_order(first, primary.blank, [primary.tokens(w.text) for w in words])
+    if not order or len(order) <= len(now) or set(order) != set(range(len(words))):
+        return route
+    if gain(order, first, primary) < ONE_EAR or gain(order, second, check) > 0:
+        return route
+    cuts = [i for i in range(1, len(order)) if order[i] <= order[i - 1]]
+    tried = [order]
+    for cut in cuts:  # less this step back: straight on from the word before the one gone back to
+        head = order[:cut]
+        while head and head[-1] >= order[cut]:
+            head.pop()
+        if head and head[-1] == order[cut] - 1 and len(head) + len(order) - cut > len(now):
+            tried.append(head + order[cut:])
+    for indices in tried:
+        if gain(indices, first, primary) >= ONE_EAR and gain(indices, *third_ear()) > 0:
+            said, out = set(), []
+            for i in indices:
+                out.append(replace(words[i], inserted=i in said))
+                said.add(i)
+            return out
+    return route
+
+
+def whole_words(route, heard_by):
+    """`route`, its broken-off words made whole where both models hear them so: a word said to its end,
+    then said again, is a repeat (Al-Muaiqly 34:16 "jannatayni, jannatayni")."""
+    for i, w in enumerate(route[:-1]):
+        after = route[i + 1]
+        if w.kind != "fragment" or after.kind != "verse":
+            continue
+        said = [*route[:i], after, replace(after, inserted=True), *route[i + 2:]]
+        # Both are one restart: `_explained` prices only the whole word's.
+        if (_explained(said, heard_by) + JUMP > _explained(route, heard_by)).all():
+            route = said
+    return route

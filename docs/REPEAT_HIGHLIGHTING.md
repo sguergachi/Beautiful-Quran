@@ -160,8 +160,9 @@ that clip is retained, including the full or partial re-says found in 163 clips.
 Every other bundled voice carries our own alignment of the audio it streams, so its repeats
 come from listening, not from anyone's data. Six of them (`CLIP_ALIGNED_RECITERS`: Ash-Shuraym,
 Al-Shatri, both Mujawwads, the Muallim and Al-Tablawi) shipped one-pass quran-align rows until
-December 2026 and never showed a repeat. They are heard by two phoneme models trained on
-recitation; a repeat ships only when both support it. See
+December 2026 and never showed a repeat. All are heard by two phoneme models trained on
+recitation. A repeat ships when both support it, or when the first hears it plainly, the second
+writes nothing there, and a third bears the first out. See
 [tools/reciter_align](../tools/reciter_align/README.md#phoneme-models---model-muaalem---check-hafs).
 
 ## How a repeat is detected

@@ -23,6 +23,8 @@ class EnergyConfig:
     hold_s: float = 0.040            # quiet must last this long to count as an edge
     max_tail_s: float = 1.5          # an offset is never searched this far past the aligned word
     max_lead_s: float = 0.5          # nor an onset this far before it
+    held_s: float = 6.0              # how far past its last word a verse's voice is followed (voice_end)
+    breath_s: float = 0.6            # and the longest quiet it is followed across
 
 
 class Energy:
@@ -73,3 +75,19 @@ class Energy:
                 return i * hop
             i -= 1
         return limit
+
+    def voice_end(self, spike_end_s: float, limit_s: float, level: float) -> float:
+        """Where the voice that says the aligned word falls silent for good, before `limit_s` (the next sound's start).
+
+        The phoneme models end a word at its last letter's first sound, and a verse often closes on a
+        vowel held for seconds with a dip in it ("zakariyya", Tawfeek 19:7: 1.6 s past the word, with
+        22 dB down in between), where `offset` stops at the dip. Nothing else is said before
+        `limit_s`, so every sound up to a real breath is this word's: a verse cut there keeps it."""
+        hop = self.cfg.hop_s
+        a, b = int(spike_end_s / hop), min(int(min(limit_s, spike_end_s + self.cfg.held_s) / hop), len(self.db))
+        loud = np.flatnonzero(self.db[a:b] >= self._quiet(level))
+        if not len(loud):
+            return min(spike_end_s, limit_s)
+        steps = np.flatnonzero(np.diff(loud, prepend=0) > self.cfg.breath_s / hop)
+        last = loud[steps[0] - 1] if len(steps) and steps[0] else (loud[-1] if not len(steps) else 0)
+        return min((a + int(last) + 1) * hop, limit_s)

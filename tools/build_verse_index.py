@@ -62,6 +62,7 @@ TOUCH_MS = 40          # a gap this small is "touching": the two verses share on
 SNAP_MS = 40           # search +-SNAP_MS around a shared boundary for the quietest frame
 HOP_MS = 2             # energy resolution of that search
 LEAD_CAP_MS = 150      # at most this much silence before a verse
+MODEL_FRAME_MS = 40    # the aligner's time step
 TAIL_CAP_MS = 250      # at most this much room after a verse (lets a madd decay)
 
 # MPEG-1 Layer III bitrates (kbps) by header index; each frame names its own.
@@ -449,7 +450,10 @@ def index_surah(surah, source_dir, record):
             # The words this slice holds: its block of passes (assign_passes), which may hold a
             # neighbour's reading ahead of its own and leave one of its own to a neighbour.
             _lo, _hi, block_first, block_last = spans[key]
-            words_from, words_to = frame_of(block_first), -(-ms_to_samples(block_last) // SAMPLES_PER_FRAME)
+            # An aligned edge is good to one frame of the models (MODEL_FRAME_MS), and frames this small
+            # hold next to no sound, so that much of them may lie inside it.
+            words_from = -(-ms_to_samples(block_first + MODEL_FRAME_MS) // SAMPLES_PER_FRAME)
+            words_to = frame_of(block_last - MODEL_FRAME_MS)
             start = next((w for w in range(wanted, words_from + 1)
                           if len(set(rates[first_of(w)[1]:last])) == 1), None)
             if start is not None:
