@@ -1537,11 +1537,8 @@ internal fun rememberInkMotions(
     verse: Ayah? = null,
     /** English prose waits for each predecessor's residual before blooming. */
     sequentialSweeps: Boolean,
-    /**
-     * The ink is drawn in Arabic word order, so a jump back can rewind it.
-     * English prose is in meaning order: a rewind by Arabic position would jump about.
-     */
-    rewinds: Boolean = !sequentialSweeps,
+    /** The rewind wash before a repeat, in every view ([rememberAyahRewind]). */
+    rewind: RepeatRewindInk,
     /** Layered gloss fades word ink with [animatedInkAlpha]; shaped modes dim
      * opaque glyphs with paper covers, so they never run that clock. */
     animateLyricInk: Boolean,
@@ -1556,14 +1553,9 @@ internal fun rememberInkMotions(
     }
     val glintInk = LocalQuranAccents.current.glintInk
     val traceInk = LocalQuranAccents.current.greenInk
-    val rewind = rememberRepeatRewind(
-        verse = verse,
-        live = rewinds && activeWord != null && inks.any { it.state == InkEngine.State.Active },
-        activeWord = activeWord,
-    )
     // A word the voice is about to rewind from finishes its wash as the voice
     // stops, so the rewind starts from its far end with nothing still washing in.
-    val heldMs = if (!rewinds) null else rewind.heldWashMs(verse, activeWord)?.let { held ->
+    val heldMs = rewind.heldWashMs(verse, activeWord)?.let { held ->
         // No floor: RepeatRewind leaves a cut-short word its time before the edge sets off.
         (held / playbackSpeed).toInt().coerceAtLeast(1)
     }
@@ -1573,7 +1565,7 @@ internal fun rememberInkMotions(
     // The letters keep their time in a window the rewind cuts short.
     fun TajweedPacing.Curve.untilRewind(cut: Int?, whole: Int?): TajweedPacing.Curve =
         if (cut == null || whole == null || whole <= 0 || cut >= whole) this else cutTo(cut.toFloat() / whole)
-    val openingHold = if (!rewinds) null else rewind.openingHold(verse, activeWord)
+    val openingHold = rewind.openingHold(verse, activeWord)
     val motions = ArrayList<InkMotion>(inks.size)
     var predecessor: State<Float>? = null
     inks.forEachIndexed { index, ink ->
@@ -2268,7 +2260,10 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
         } else {
             null
         }
-        if (paperInk != null && motion.paperInkLive) {
+        // Wholly washed back by the rewind, a word is the page's own unread
+        // letters: ink still wet showed bolder than its neighbours through the cover.
+        val washedBack = baseReveal && motion.rewindOverInk && motion.rewindInk <= 0f
+        if (paperInk != null && motion.paperInkLive && !washedBack) {
             val frame = motion.paperInkFrame(paperInk)
             val repeatTint = if (frame.repeatTint > 0f) {
                 ShapedWordBloom.ColorReveal(
@@ -2305,7 +2300,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
         } else if (firstLive >= 0 && index > firstLive && index <= firstLive + PAPER_INK_WARM_AHEAD) {
             add(ShapedWordBloom.PaperInkWarm(range))
         }
-        if (paperInk != null && motion.paperInkLive) {
+        if (paperInk != null && motion.paperInkLive && !washedBack) {
             return@forEachIndexed
         }
         if (reveal != null) add(reveal)
@@ -3669,6 +3664,7 @@ fun AyahBlock(
     val motions = rememberInkMotions(
         words = ayah.words,
         inks = wash.inks,
+        rewind = rememberAyahRewind(ayah, wash, activeWord, english?.glossLetters),
         // English without its verse clock yet (a verse's first frame): the plain
         // eased window, holding at a real pause (EnglishRevealTiming).
         activeSweepMs = when {

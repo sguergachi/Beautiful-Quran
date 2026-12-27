@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.structuralEqualityPolicy
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.domain.EnglishTypography
+import com.beautifulquran.domain.RepeatRewind
 
 /**
  * English Scroll's single owner of where its ink is (docs/ENGLISH_PACING.md).
@@ -32,6 +34,8 @@ internal class EnglishScrollPerformance(
     val clock: EnglishScrollClock?,
     /** The word to treat as active: the gloss being inked, else the voiced word. */
     val activeWord: ActiveWord?,
+    /** Letters printed for each word position: what a rewind's edge has to cross. */
+    val glossLetters: Map<Int, Float>,
 )
 
 /** How long past its levelled end a gloss's window stays open (about 3σ of smoothing). */
@@ -59,7 +63,13 @@ internal fun englishClockActiveWord(voiced: ActiveWord, ayah: Ayah, index: Int, 
 
 @Composable
 internal fun rememberEnglishScrollPerformance(ayah: Ayah, voiced: ActiveWord?): EnglishScrollPerformance {
-    val clock = rememberEnglishScrollClock(ayah)
+    val glosses = remember(ayah) {
+        EnglishTypography.lyricize(ayah.words.map { it.translation }, ayah.words.map { it.arabic })
+    }
+    val glossLetters = remember(ayah, glosses) {
+        ayah.words.indices.associate { ayah.words[it].position to glosses[it].count(Char::isLetter).toFloat() }
+    }
+    val clock = rememberEnglishScrollClock(ayah, glosses, glossLetters)
     val timeline = LocalHighlightTimeline.current
     val current = rememberUpdatedState(voiced)
     // Read every frame, but only a change of inked gloss recomposes.
@@ -90,7 +100,7 @@ internal fun rememberEnglishScrollPerformance(ayah: Ayah, voiced: ActiveWord?): 
         else remember(voiced, at, window, inked) {
             englishClockActiveWord(voiced, ayah, at, window).copy(finished = inked)
         }
-    return EnglishScrollPerformance(clock, active)
+    return EnglishScrollPerformance(clock, active, glossLetters)
 }
 
 /**
@@ -98,7 +108,11 @@ internal fun rememberEnglishScrollPerformance(ayah: Ayah, voiced: ActiveWord?): 
  * Rebuilt only when its timings, pauses or tuning change, never per frame.
  */
 @Composable
-private fun rememberEnglishScrollClock(ayah: Ayah): EnglishScrollClock? {
+private fun rememberEnglishScrollClock(
+    ayah: Ayah,
+    glosses: List<String>,
+    glossLetters: Map<Int, Float>,
+): EnglishScrollClock? {
     val timeline = LocalHighlightTimeline.current
     val timings by remember(ayah.surahId, ayah.number) {
         derivedStateOf(referentialEqualityPolicy()) {
@@ -107,16 +121,21 @@ private fun rememberEnglishScrollClock(ayah: Ayah): EnglishScrollClock? {
         }
     }
     val tuning = InkEngine.tuning
-    val glosses = remember(ayah) {
-        EnglishTypography.lyricize(ayah.words.map { it.translation }, ayah.words.map { it.arabic })
-    }
     // The reciter's heard pauses, fixed once this verse's voice begins (EnglishPauses).
     val pauses = EnglishPauses.aheadFor(ayah.surahId, ayah.number)
-    return remember(ayah, timings, glosses, pauses, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs,
+    // A word the voice will rewind from is inked by the time the voice falls,
+    // shallow breath or deep, so the rewind sets off from its far end.
+    val rewind = remember(timeline, glossLetters) { RepeatRewindInk(timeline, RewindPlanCache(), glossLetters) }
+    val held by remember(rewind, ayah) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            rewind.plans(ayah)?.let { (segments, plans) -> RepeatRewind.heldToBreath(segments, plans) }
+        }
+    }
+    return remember(ayah, timings, held, glosses, pauses, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs,
         tuning.englishTajweedTempo, tuning.tajweedPacing,
         tuning.holdMadd, tuning.holdGhunnah, tuning.holdWaqf, tuning.holdConnect,
         tuning.cruiseCap, tuning.waqfShare, tuning.waqfLengthScale, tuning.holdCreep, tuning.waslByVoice) {
-        val segments = timings?.segments ?: return@remember null
+        val segments = held ?: timings?.segments ?: return@remember null
         val words = ayah.words
         val translations = words.map { it.translation }
         val arabic = words.map { it.arabic }

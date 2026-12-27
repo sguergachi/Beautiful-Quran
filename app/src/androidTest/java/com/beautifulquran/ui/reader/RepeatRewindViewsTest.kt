@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +29,12 @@ import com.beautifulquran.MainActivity
 import com.beautifulquran.QuranApp
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.domain.EnglishVerseAlignments
+import com.beautifulquran.domain.EnglishVerseRun
 import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightItem
@@ -38,6 +42,8 @@ import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.HighlightSync
 import com.beautifulquran.domain.HighlightTimingContext
 import com.beautifulquran.domain.MushafCatalog
+import com.beautifulquran.domain.MushafPage
+import com.beautifulquran.domain.quranWordKey
 import com.beautifulquran.ui.theme.BeautifulQuranTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -52,7 +58,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
- * The rewind wash as each Arabic view draws it, in every theme: 2:17 plays
+ * The rewind wash as each view draws it, Arabic and English, in every theme: 2:17 plays
  * through a repeat on a clock of its own (no player, no network voice). By the
  * voice's return the words said again must have lost their ink, and got it back
  * as they are re-said. The frames are kept under the app's files as
@@ -65,24 +71,37 @@ class RepeatRewindViewsTest {
 
     // Al-Minshawi's 2:17: word 12 is held to 15,500, silence, then 6–12 again.
     private val reciter = 4
-    private val held = 12
-    private val target = 6
+    // Kept here: a device without the network has no timings for him.
+    private val segments = listOf(
+        1 to 1200, 2 to 2240, 3 to 3120, 4 to 3760, 5 to 4880, 6 to 6200, 7 to 8880, 8 to 11040, 9 to 11480, 10 to 12600,
+        11 to 13200, 12 to 14080, 6 to 17160, 7 to 19960, 8 to 22160, 9 to 22600, 10 to 23640, 11 to 24280, 12 to 25120,
+        13 to 26400, 14 to 27800, 15 to 28240, 16 to 29320, 17 to 29960, 18 to 31360,
+    ).zipWithNext { (position, at), (_, next) -> Segment(position, at.toLong(), next.toLong()) }
+    /** Word translations come from the network too. */
+    private val glosses = listOf(
+        "Their example", "(is) like (the) example", "(of) the one who", "kindled", "a fire", "then when", "it illuminated",
+        "what", "(was) around him", "took away", "Allah", "their light", "and left them", "in", "darkness[es]", "(so) not", "(do) they see",
+    )
     private val quiet = AudibleSilence(15_500, 17_500)
 
-    private enum class View { TILES, ARABIC, MUSHAF }
+    private enum class View { TILES, ARABIC, MUSHAF, ENGLISH, ENGLISH_PAGE }
 
     @Test
-    fun everyArabicViewWashesTheWordsBackBeforeTheyAreSaidAgain() {
-        val content = runBlocking { app.repository.surahContent(2, 17) }
+    fun everyViewWashesTheWordsBackBeforeTheyAreSaidAgain() {
+        val content = runBlocking { app.repository.surahContent(2, 17) }.let { surah ->
+            surah.copy(ayahs = surah.ayahs.map { verse ->
+                if (verse.number != 17) verse
+                else verse.copy(words = verse.words.map { it.copy(translation = glosses[it.position - 1]) })
+            })
+        }
         val catalog = runBlocking { app.repository.mushafCatalog() }
-        val segments = runBlocking { app.repository.timings(reciter, 2) }.getValue(17)
-        val jump = segments.zipWithNext().first { (a, b) -> a.position == held && b.position == target }.second.startMs
-        assertTrue("the repeat has moved to $jump", jump in 14_500L..17_500L)
         val activity = instrumentation.startActivitySync(
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as ComponentActivity
         val failures = ArrayList<String>()
-        for (view in View.entries) {
+        // `-e views ENGLISH,ENGLISH_PAGE` plays only those: every view in every theme takes two minutes.
+        val asked = InstrumentationRegistry.getArguments().getString("views")?.split(',')?.map(View::valueOf) ?: View.entries
+        for (view in asked) {
             if (view == View.MUSHAF && catalog.isEmpty()) continue // The page words come from the network.
             for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.ROYAL_GREEN)) {
                 val ink = play(activity, view, theme, content, catalog, segments)
@@ -151,7 +170,7 @@ class RepeatRewindViewsTest {
                             done.countDown()
                         }
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 48.dp)) {
-                            Verse(view, content, catalog, word)
+                            Verse(view, content, catalog, word, segments)
                         }
                     } }
                 }
@@ -175,7 +194,7 @@ class RepeatRewindViewsTest {
     }
 
     @Composable
-    private fun Verse(view: View, content: SurahContent, catalog: MushafCatalog, word: androidx.compose.runtime.State<ActiveWord?>) {
+    private fun Verse(view: View, content: SurahContent, catalog: MushafCatalog, word: androidx.compose.runtime.State<ActiveWord?>, segments: List<Segment>) {
         if (view == View.MUSHAF) {
             val page = remember { requireNotNull(catalog.page(catalog.pageOf(2, 17))) }
             val playback = remember { mutableStateOf(MushafPlayback(17, reciting = true, playingHere = true, isPlaying = true, playingAyah = 17)) }
@@ -187,10 +206,33 @@ class RepeatRewindViewsTest {
                 flashAyah = null, flashWordPosition = null, flashWordPositions = emptySet(), searchFocusActive = false,
                 onWordClick = {}, onWordLongClick = {}, onAyahClick = {}, onBasmalahClick = {}, unit = 6.dp,
             )
+        } else if (view == View.ENGLISH_PAGE) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val verse = content.ayahs.first { it.number == 17 }
+                val playback = remember { mutableStateOf(MushafPlayback(17, reciting = true, playingHere = true, isPlaying = true, playingAyah = 17)) }
+                MushafEnglishSheet(
+                    page = remember { MushafPage(4, emptyList(), emptyList()) },
+                    leafText = remember { mapOf(quranWordKey(2, 17, 1) to verse.translation) },
+                    content = content, basmalahWash = remember { MutableStateFlow(null) }, surahsById = mapOf(2 to content.surah),
+                    liveInk = true, pageOwnsVoice = true, waitingForVoice = false, pageHasActiveWord = true, activeWordState = word,
+                    // No deep pause known: the shallow breath is the hard case for the English front.
+                    washClock = remember { MutableStateFlow(EnglishWashClock(2, 17, GENERATION, FIRST_MS, segments.first().startMs, segments, reciter)) },
+                    playback = playback, playbackSpeed = 1f, flashAyah = null, flashWordPosition = null,
+                    flashWordPositions = emptySet(), searchFocusActive = false, verseNumberScript = VerseNumberScript.ARABIC,
+                    wellPx = constraints.maxHeight * 0.6f, measurePx = constraints.maxWidth * 0.86f,
+                    leafRuns = remember { listOf(EnglishVerseRun(2, 17, 0, verse.translation.length)) }, leafTokens = emptyMap(),
+                    alignments = remember { EnglishVerseAlignments(content) },
+                    onVerseSeek = { _, _, _ -> }, onVerseLongPress = { _, _, _ -> }, onBasmalahClick = {},
+                )
+            }
         } else {
             AyahBlock(
                 ayah = content.ayahs.first { it.number == 17 },
-                readingMode = if (view == View.TILES) ReadingMode.ARABIC_ENGLISH else ReadingMode.ARABIC_ONLY,
+                readingMode = when (view) {
+                    View.TILES -> ReadingMode.ARABIC_ENGLISH
+                    View.ENGLISH -> ReadingMode.ENGLISH_ONLY
+                    else -> ReadingMode.ARABIC_ONLY
+                },
                 activeWord = word.value, playbackSpeed = 1f, isActiveAyah = true, dimmed = false, fontScale = 1f,
                 showGloss = true, showTransliteration = false, showTranslation = false, onWordClick = null, onAyahClick = {},
             )

@@ -27,6 +27,8 @@ internal data class AyahInkPack(
     val searchBackgroundAlpha: State<Float>,
     /** A motionless mushaf ayah that still waits beneath the page recess. */
     val wholeAyahRecess: Boolean = false,
+    /** The rewind before a repeat, for text not in Arabic word order ([englishRewindShares]); null when nothing plays. */
+    val rewind: State<RewindCovers?>? = null,
 )
 
 internal fun ayahRecessCoverTarget(dimmed: Boolean, enteringFromRecess: Boolean): Float =
@@ -391,6 +393,20 @@ internal fun rememberAyahWordWash(
     )
 }
 
+/** The rewind wash for the verse [wash] belongs to, live only while the voice is in it. */
+@Composable
+internal fun rememberAyahRewind(
+    ayah: Ayah,
+    wash: AyahWordWash,
+    activeWord: ActiveWord?,
+    printedLetters: Map<Int, Float>? = null,
+): RepeatRewindInk = rememberRepeatRewind(
+    verse = ayah,
+    live = activeWord != null && wash.inks.any { it.state == InkEngine.State.Active },
+    activeWord = activeWord,
+    printedLetters = printedLetters,
+)
+
 /**
  * The motion owner [AyahBlock] already uses: tajweed pacing, wasl handoff,
  * letter sweep, orange repeat. Mushaf lines must call this — never a second
@@ -411,8 +427,6 @@ internal fun rememberAyahInkPack(
     wetInk: Boolean = true,
     /** Mushaf selection enters from the paper cover already on the ayah. */
     initiallyRecessed: Boolean = false,
-    /** False on the English leaf, whose words are not in Arabic order ([rememberInkMotions]). */
-    rewinds: Boolean = true,
 ): AyahInkPack {
     // The Recording detector reads pulse lines worked out for the verse under
     // the voice only; without `active` the page's glimmer never pulsed.
@@ -424,9 +438,11 @@ internal fun rememberAyahInkPack(
         isActiveAyah = isActiveAyah,
         dimmed = dimmed,
     )
+    val rewind = rememberAyahRewind(ayah, wash, activeWord)
     val motions = rememberInkMotions(
         words = ayah.words,
         inks = wash.inks,
+        rewind = rewind,
         // Short words bloom at the reciter's letter pace, borrowing from the
         // word before (InkEngine.visualSweepMs); wasl and Paper's lead-in stay
         // on the voiced sweepMs.
@@ -448,7 +464,6 @@ internal fun rememberAyahInkPack(
         playbackSpeed = playbackSpeed,
         verse = ayah,
         sequentialSweeps = false,
-        rewinds = rewinds,
         animateLyricInk = false,
         wetInk = wetInk,
     )
@@ -471,6 +486,7 @@ internal fun rememberAyahInkPack(
     )
     return AyahInkPack(
         motions = motions,
+        rewind = rewind.covers,
         recessCover = recessCover,
         markAlpha = rememberAyahMarkAlpha(focused = !dimmed && !enteringFromRecess.value),
         searchHitWash = rememberSearchHitWash(

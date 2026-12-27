@@ -762,12 +762,25 @@ too fast and abrupt, so it became this single continuous edge.)
   after the shader); in the Arabic + gloss tiles, a fade of the glyphs
   themselves (a paper gradient missed marks leaning out of the tile). The gloss and transliteration lines are left alone: the
   word-by-word translation stays readable through the rewind (an earlier cut
-  faded it, whole and then with a moving edge). English-only
-  prose is skipped, in Scroll and on the English Mushaf leaf (`rewinds = false`):
-  it is in meaning order, where a rewind by Arabic position would jump about. The shade reads the shared media clock
+  faded it, whole and then with a moving edge). The shade reads the shared media clock
   (`LocalHighlightTimeline`) only for the playing verse and only while a plan
   exists, and its frame value compares equal outside a rewind, so idle verses
   never redraw for it. Pausing playback freezes it.
+- **English reading text** (the owner's call, 2026-12-27: every view).
+  English-only Scroll prints its glosses in Arabic word order, so it takes the
+  Arabic line's rewind as is; the edge crosses each gloss by its own printed
+  letters. The English Mushaf page is a sentence in meaning order, where a
+  rewind by Arabic position jumps about (why it was skipped at first), so there
+  the edge runs back **along the printed line** over exactly the words about to
+  be said again (`englishRewindRun`, `RepeatRewind.travel`), stepping over any
+  between them that are not. It gets home as the voice returns, at the first of
+  those words in print, which is not always the first one said. Then each word
+  is unread until its orange, on the orange's own geometry
+  (`englishRewoundUnderCoat`).
+  The English holds read only deep pauses, so in a shallow breath its ink ran on
+  under the rewind: both English clocks now take the held word as ending where
+  the voice falls (`RepeatRewind.heldToBreath`), and a front still inside a word
+  turns round there.
 - **Ink Lab → Repeat:** Rewind wash (on), Rewind edge (0.6), Rewind from words back (1), Rewind lands after ms (0), Rewind breath
   peak (0.35).
 - **Travelling or settled.** While the edge travels (`RepeatRewind.running`) it
@@ -795,8 +808,8 @@ too fast and abrupt, so it became this single continuous edge.)
   ink, not with a paper rectangle: QCF tails and high marks leave their box, and
   the ink draws in place of anything inside it.
 - **Seeing it in every view:** `RepeatRewindViewsTest` (instrumented) plays 2:17's
-  repeat on its own clock through the tiles, Arabic-only Scroll and the Mushaf leaf
-  in three themes, checks that the ink leaves and returns, and keeps the frames
+  repeat on its own clock through the tiles, Arabic-only Scroll, the Mushaf leaf,
+  English-only Scroll and the English Mushaf page in three themes (`-e views` picks some), checks that the ink leaves and returns, and keeps the frames
   under the app's `files/rewind/`. No player or network voice is needed.
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows

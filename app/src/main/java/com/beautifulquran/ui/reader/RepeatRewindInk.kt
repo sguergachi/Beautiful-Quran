@@ -17,18 +17,23 @@ import com.beautifulquran.domain.RepeatRewind
  * draw is never invalidated by it.
  */
 internal class RewindCovers(
-    private val to: Int,
+    val to: Int,
     private val shades: FloatArray,
     /** The edge is still travelling ([RepeatRewind.running]). */
     val running: Boolean,
     /** The word the voice returns to, while the edge travels and it still wears an earlier repeat's orange. */
     val orangeTarget: Int = 0,
+    /** How far the edge has come ([RepeatRewind.travel]), for text not in Arabic word order. */
+    val travel: Float = 1f,
 ) {
+    /** The furthest word: the edge sets off from its end. */
+    val from: Int get() = to + shades.lastIndex
+
     fun at(position: Int): Float = shades.getOrElse(position - to) { RepeatRewind.UNTOUCHED }
 
     override fun equals(other: Any?): Boolean =
         other is RewindCovers && other.to == to && other.running == running &&
-            other.orangeTarget == orangeTarget && other.shades.contentEquals(shades)
+            other.orangeTarget == orangeTarget && other.travel == travel && other.shades.contentEquals(shades)
 
     override fun hashCode(): Int = 31 * to + shades.contentHashCode()
 }
@@ -46,10 +51,12 @@ internal class RewindPlanCache {
         quiet: List<LongRange>,
         settings: RepeatRewind.Settings,
         verse: Ayah,
+        /** Each word's printed letters where they are not the Arabic's (its gloss, in English Scroll). */
+        printedLetters: Map<Int, Float>? = null,
     ): List<RepeatRewind.Plan> {
         if (segments !== this.segments || quiet != this.quiet || settings != this.settings || verse !== this.verse) {
             // Each word's letters: the edge crosses a long word for longer, at one speed.
-            val letters = verse.words.associate { w -> w.position to w.arabic.count(Char::isLetter).toFloat() }
+            val letters = printedLetters ?: verse.words.associate { w -> w.position to w.arabic.count(Char::isLetter).toFloat() }
             plans = RepeatRewind.plan(segments, quiet, settings) { letters[it] ?: 1f }
             this.segments = segments
             this.quiet = quiet
@@ -77,6 +84,7 @@ private fun log(message: String) {
 internal class RepeatRewindInk(
     private val timeline: HighlightTimeline,
     private val cache: RewindPlanCache,
+    private val printedLetters: Map<Int, Float>? = null,
 ) {
     lateinit var covers: State<RewindCovers?>
         internal set
@@ -99,6 +107,7 @@ internal class RepeatRewindInk(
                 leadMs = state.calibration.wordLeadMs,
             ),
             v,
+            printedLetters,
         )
     }
 
@@ -138,18 +147,23 @@ internal class RepeatRewindInk(
 }
 
 /**
- * The rewind wash for [verse]. [live] is whether the voice is in this verse
- * and it is drawn in Arabic word order; anything else never reads the frame
- * clock, so only the playing verse pays for it.
+ * The rewind wash for [verse]. [live] is whether the voice is in this verse;
+ * any other never reads the frame clock, so only the playing verse pays for it.
  */
 @Composable
-internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean, activeWord: ActiveWord?): RepeatRewindInk {
+internal fun rememberRepeatRewind(
+    verse: Ayah?,
+    live: Boolean,
+    activeWord: ActiveWord?,
+    /** See [RewindPlanCache.get]. */
+    printedLetters: Map<Int, Float>? = null,
+): RepeatRewindInk {
     val timeline = LocalHighlightTimeline.current
     val liveState = rememberUpdatedState(live)
     val verseState = rememberUpdatedState(verse)
     val composedStart = rememberUpdatedState(activeWord?.startMs)
-    return remember(timeline) {
-        RepeatRewindInk(timeline, RewindPlanCache()).also { ink ->
+    return remember(timeline, printedLetters) {
+        RepeatRewindInk(timeline, RewindPlanCache(), printedLetters).also { ink ->
             ink.covers = derivedStateOf {
                 val v = verseState.value
                 if (!liveState.value || v == null) return@derivedStateOf null
@@ -171,7 +185,8 @@ internal fun rememberRepeatRewind(verse: Ayah?, live: Boolean, activeWord: Activ
                     // repeat's, not the fresh coat: the rewind still lies over it.
                     val behind = composedStart.value?.let { it < plan.jumpMs } == true
                     val running = behind || RepeatRewind.running(plans, occurrence, frame.inkMs)
-                    RewindCovers(plan.to, shades, running, if (running && plan.targetInOrange) plan.to else 0)
+                    RewindCovers(plan.to, shades, running, if (running && plan.targetInOrange) plan.to else 0,
+                        RepeatRewind.travel(plans, occurrence, frame.inkMs))
                 }
             }
         }

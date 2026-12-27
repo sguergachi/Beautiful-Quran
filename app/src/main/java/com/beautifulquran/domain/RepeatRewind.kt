@@ -386,6 +386,28 @@ object RepeatRewind {
         return 0f
     }
 
+    /**
+     * How far the edge has come over the whole run (0..1), for text that is not
+     * in Arabic word order and so lays its own path; 1 once it is home.
+     */
+    fun travel(plans: List<Plan>, occurrence: Int?, inkMs: Long): Float {
+        val plan = planAt(plans, occurrence, inkMs) ?: return 0f
+        return if (inRun(plan, occurrence, inkMs)) ease(runTime(plan, inkMs), plan.easeIn) else 1f
+    }
+
+    /**
+     * [segments] with every word a rewind sets off from ending as the voice
+     * falls, so ink timed by them has finished that word by then.
+     */
+    fun heldToBreath(segments: List<Segment>, plans: List<Plan>): List<Segment> {
+        if (plans.isEmpty()) return segments
+        val ends = plans.associate { it.preIndex to it.startMs }
+        return segments.mapIndexed { i, s ->
+            val end = ends[i]?.coerceAtLeast(s.startMs + 1) ?: return@mapIndexed s
+            if (end < s.endMs) s.copy(endMs = end) else s
+        }
+    }
+
     /** The edge is still travelling: the silence, then the target's opening until it lands. */
     private fun inRun(plan: Plan, occurrence: Int?, inkMs: Long): Boolean =
         occurrence == plan.preIndex || (occurrence == plan.jumpIndex && inkMs < plan.landMs)
