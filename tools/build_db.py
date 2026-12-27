@@ -2479,6 +2479,53 @@ def restore_flattened_resay(
     ]
 
 
+def retime_late_tail(segs, source_tail, starts, requires_audio_verdict=False):
+    """Move a verse's closing words back onto the voice they were timed after.
+
+    Quran.com's timings sometimes drift late toward a verse's end, so its last
+    word is timed only in the reverb after the voice has stopped and the ink
+    sits on the word before while the reciter says it (Hani 109:6 دِينِ: said
+    2390-3630 ms, timed 3780-4135). Topology cannot show it; the audio can:
+    tools/find_late_tails.py forces the stored sequence through both acoustic
+    models over every delivered row and generates these entries where both
+    put the closing words well before their timing, and the last word starts
+    no earlier than the models hear the voice end.
+
+    ``source_tail`` is the exact closing run it was verified against, from the
+    first moved occurrence to the row's end; ``starts`` its corrected starts.
+    The word before the run gives up the gap, each moved word ends where the
+    next starts, and the last keeps its end (not pinned: the finalizer clips
+    it to the file later, Hani 31:27). Positions, order and every other
+    boundary are unchanged. Absolute times: any source or clock drift that
+    moves the run fails the build rather than carry the verdict elsewhere.
+    """
+    if not requires_audio_verdict:
+        raise ValueError("retime_late_tail requires an audio verdict")
+    tail = [list(seg) for seg in source_tail]
+    n = len(tail)
+    if n == 0 or len(starts) != n:
+        raise ValueError("retime_late_tail needs one corrected start per tail occurrence")
+    # The last end is kept, and the timing finalizer clips it to the file only
+    # after corrections run, so it is the one value the guard does not pin.
+    current = [list(seg) for seg in segs[-n:]] if n < len(segs) else None
+    if current is None or [s[:2] for s in current] != [s[:2] for s in tail] or current[:-1] != tail[:-1]:
+        raise ValueError(f"retime_late_tail source tail is now {segs[-n:]}, not the verified {tail}")
+    tail[-1][2] = current[-1][2]
+    before = segs[-n - 1]
+    starts = [int(start) for start in starts]
+    if not (before[1] < starts[0] and all(a < b for a, b in zip(starts, starts[1:]))
+            and starts[-1] < tail[-1][2]):
+        raise ValueError("retime_late_tail starts must stay ordered inside the row")
+    if any(new >= old[1] for new, old in zip(starts, tail)):
+        raise ValueError("retime_late_tail only moves late starts earlier")
+    ends = starts[1:] + [tail[-1][2]]
+    return [
+        *[list(seg) for seg in segs[:-n - 1]],
+        [before[0], before[1], starts[0]],
+        *[[seg[0], start, end] for seg, start, end in zip(tail, starts, ends)],
+    ]
+
+
 def apply_timing_corrections(
     timing_rows,
     corrections_dir=CORRECTIONS_DIR,
@@ -2549,6 +2596,11 @@ def apply_timing_corrections(
                 elif op == "discard_unspoken_rewind_onset":
                     by_key[key] = discard_unspoken_rewind_onset(
                         by_key[key], edit["sourceWindow"], bool(edit.get("requiresAudioVerdict"))
+                    )
+                elif op == "retime_late_tail":
+                    by_key[key] = retime_late_tail(
+                        by_key[key], edit["sourceTail"], edit["starts"],
+                        bool(edit.get("requiresAudioVerdict")),
                     )
                 elif op == "merge_verified_word_split":
                     by_key[key] = merge_verified_word_split(

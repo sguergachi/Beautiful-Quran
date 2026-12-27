@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Segment } from '../../../data/models'
 import { PreparedTimings } from '../../../domain/HighlightEngine'
+import * as InkEngine from '../InkEngine'
 import {
   readerAyahInkPolicyActive,
   readerHighlightKey,
   readerHighlightState,
-  readerInkAyah, streamWaitEngages } from '../ReaderHighlightState'
+  readerInkAyah,
+  streamWaitEngages,
+  StreamWaitRelease,
+} from '../ReaderHighlightState'
 
 function prepared(segments: Segment[]) {
   return PreparedTimings.prepare(segments)
@@ -46,6 +50,58 @@ describe('ReaderHighlightState', () => {
     expect(state.activeAyah).toBe(2)
     expect(state.activeWord?.ayah).toBe(1)
     expect(readerInkAyah(state.activeWord, 1)).toBe(1)
+  })
+
+  it('stays on the recited verse through a pause between verses', () => {
+    const state = readerHighlightState(
+      {
+        ayah: 1, positionMs: 1_000, durationMs: 1_000, isPlaying: true, ayahCount: 7,
+        repeatRange: null, pausesAtVerseEnd: true,
+      },
+      prepared([{ position: 1, startMs: 0, endMs: 1_000 }]),
+    )
+    expect(state.activeAyah).toBe(1)
+  })
+
+  it('keeps the finished verse read until the pause after it is over', () => {
+    const at = (positionMs: number, pauseFollows: boolean) => readerHighlightState(
+      { ayah: 1, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 7, repeatRange: null, pauseFollows },
+      prepared([{ position: 1, startMs: 100, endMs: 400 }, { position: 2, startMs: 400, endMs: 800 }]),
+    ).activeWord?.wordPosition
+    expect([at(50, true), at(500, true), at(850, true), at(1_000, true)]).toEqual([undefined, 2, 2, 2])
+    expect(at(1_000, false)).toBeUndefined()
+  })
+
+  it('dries the closing word and its repeat once the verse is over', () => {
+    const at = (positionMs: number) => readerHighlightState(
+      { ayah: 1, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 7, repeatRange: null, pauseFollows: true },
+      prepared([
+        { position: 1, startMs: 0, endMs: 300 }, { position: 2, startMs: 300, endMs: 500 },
+        { position: 1, startMs: 500, endMs: 600 }, { position: 2, startMs: 600, endMs: 800 },
+      ]),
+    )
+    const ink = (positionMs: number) => [1, 2].map((p) => InkEngine.word(p, at(positionMs).activeWord, true, false))
+    expect(ink(700).map((w) => [w.state, w.repeat])).toEqual([['Recited', true], ['Active', true]])
+    expect(ink(900).map((w) => [w.state, w.repeat])).toEqual([['Recited', false], ['Recited', false]])
+    expect(readerHighlightKey(at(700))).not.toBe(readerHighlightKey(at(900)))
+  })
+
+  it('opens the next verse late in the pause without moving the page to it', () => {
+    const at = (openingAyah: number | null, isPlaying = true, ayah = 1) => readerHighlightState(
+      {
+        ayah, positionMs: 1_000, durationMs: 1_000, isPlaying, ayahCount: 7,
+        repeatRange: null, pausesAtVerseEnd: true, openingAyah,
+      },
+      prepared([{ position: 1, startMs: 0, endMs: 1_000 }]),
+    )
+    const opening = at(2)
+    expect([opening.activeAyah, opening.openingAyah]).toEqual([1, 2])
+    expect(readerHighlightKey(opening)).not.toBe(readerHighlightKey(at(null)))
+    expect([1, 2, 3].map((n) => readerAyahInkPolicyActive(n, 1, opening.activeAyah, false, opening.openingAyah)))
+      .toEqual([true, true, false])
+    // Not once paused, nor once that verse is the one being recited.
+    expect(at(2, false).openingAyah).toBeNull()
+    expect(at(2, true, 2).openingAyah).toBeNull()
   })
 
   it('uses highlightPositionMs for word ink while fade lead stays on heard position', () => {
@@ -114,6 +170,7 @@ describe('ReaderHighlightState', () => {
   it('distinguishes repeat-chain and duration changes', () => {
     const base = {
       activeAyah: 1,
+      openingAyah: null,
       activeBasmalah: false,
       activeWord: { ayah: 1, wordPosition: 2, durationMs: 100, isRepeat: true, highWater: 4, repeatStart: 2 },
     }
@@ -131,5 +188,28 @@ describe('stream wait and word taps', () => {
     expect(streamWaitEngages(true, false)).toBe(true)
     expect(streamWaitEngages(true, true)).toBe(false)
     expect(streamWaitEngages(false, false)).toBe(false)
+  })
+})
+
+describe('StreamWaitRelease', () => {
+  it('wakes with the voice after a seek or a single download, and holds a starving stream', () => {
+    const wait = new StreamWaitRelease()
+    expect(wait.holdMs(0)).toBe(0)
+    // Back, then Back again: two seeks, never a hold.
+    wait.engaged(1_000)
+    expect(wait.holdMs(1_070)).toBe(0)
+    wait.engaged(3_000)
+    expect(wait.holdMs(3_070)).toBe(0)
+    // One download, then another right after it.
+    wait.engaged(5_000)
+    expect(wait.holdMs(7_000)).toBe(0)
+    wait.engaged(9_000)
+    expect(wait.holdMs(11_000)).toBe(700)
+    // A seek straight after a stall is still a seek.
+    wait.engaged(12_000)
+    expect(wait.holdMs(12_070)).toBe(0)
+    // Long after, a stall is a fresh one.
+    wait.engaged(60_000)
+    expect(wait.holdMs(62_000)).toBe(0)
   })
 })

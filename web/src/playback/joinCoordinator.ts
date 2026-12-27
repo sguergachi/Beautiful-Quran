@@ -1,4 +1,4 @@
-import { AudioBoundaryAnalyzer, crossedAudibleEnd, type AudibleBounds } from './audioBounds'
+import { AudioBoundaryAnalyzer, type AudibleBounds } from './audioBounds'
 import { audioFadeGain, type AudioFadeDirection } from './audioFade'
 import type { AudioPrefetcher } from './audioPrefetch'
 import type { MediaElementTransport } from './mediaElementTransport'
@@ -73,21 +73,6 @@ export class JoinCoordinator {
 
   boundsFor(item: PlaylistItem | undefined): AudibleBounds | null {
     return item ? this.audibleBounds.get(item.url) ?? null : null
-  }
-
-  crossedAudibleEnd(item: PlaylistItem | undefined): boolean {
-    return crossedAudibleEnd(
-      this.transport.active.currentTime,
-      this.transport.active.duration,
-      this.boundsFor(item),
-    )
-  }
-
-  seekToAudibleStart(item: PlaylistItem | undefined): void {
-    const startS = this.boundsFor(item)?.startS
-    if (startS != null && startS > 0 && this.transport.active.currentTime < startS) {
-      this.transport.active.currentTime = startS
-    }
   }
 
   fade(

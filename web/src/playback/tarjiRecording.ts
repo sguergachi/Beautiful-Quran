@@ -314,6 +314,7 @@ export function analyzeRecording(
     mad = median(noise.map((v) => Math.abs(v - noiseMedian)))
   const floor = Math.max(
     0.006,
+    knobs.minVolume,
     noise.length >= 25 && mad > 0 ? noiseMedian + 6 * mad : 0,
   )
   const ar = region(n),
@@ -482,7 +483,7 @@ export function analyzeRecording(
       const peak = Math.max(...group.map((f) => track.gain[f.hop]))
       return { id, score: peak >= (reciterId === 7 ? 0.3 : 0) ? score : -1 }
     })
-    .filter((e) => e.score >= 0.5)
+    .filter((e) => e.score >= knobs.minDrama)
     .sort((a, b) => b.score - a.score)
   const kept = new Set(
     scores.slice(0, reciterId === 7 ? 2 : scores.length).map((e) => e.id),

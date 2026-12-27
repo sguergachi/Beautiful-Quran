@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
  *      centred: opening, basmalah,  72  opening to basmalah
  *      NEXT, pill, title, player    12  voices within one verse
  *  38  right rule — Arabic, the
- *      settings mark, Arabic folio
+ *      More mark, Arabic folio
  * ```
  *
  * Three vertical rules and nothing else. The margins are equal because the
@@ -61,11 +61,11 @@ object ScrollGrid {
     /**
      * Where the top bar's icons put their ink, measured on device: the back
      * arrow from the left edge (4 dp bar inset + 12 dp of its 48 dp button +
-     * the glyph's side bearing), the settings mark from the right (its button
+     * the glyph's side bearing), the More mark from the right (its button
      * already nudged 4 dp outward). The Scroll reader shifts each group by the
      * difference so its ink stands on the text rules.
      */
-    val TOP_BAR_START_INK: Dp = 20.6.dp
+    val TOP_BAR_START_INK: Dp = 19.9.dp
     val TOP_BAR_END_INK: Dp = 22.1.dp
 
     // ── Verse ─────────────────────────────────────────────────────────────

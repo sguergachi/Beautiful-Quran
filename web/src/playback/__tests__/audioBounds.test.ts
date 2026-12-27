@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  crossedAudibleEnd,
   detectAudibleBounds,
   type DecodedAudioLike,
 } from '../audioBounds'
@@ -48,13 +47,5 @@ describe('detectAudibleBounds', () => {
       startS: 0,
       endS: 0.5,
     })
-  })
-
-  it('advances only after a measured end with meaningful file padding', () => {
-    const bounds = { startS: 0.2, endS: 4.7 }
-    expect(crossedAudibleEnd(4.69, 5, bounds)).toBe(false)
-    expect(crossedAudibleEnd(4.7, 5, bounds)).toBe(true)
-    expect(crossedAudibleEnd(4.98, 5, { startS: 0, endS: 4.98 })).toBe(false)
-    expect(crossedAudibleEnd(5, 5, null)).toBe(false)
   })
 })

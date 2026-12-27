@@ -5,6 +5,7 @@ import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.domain.RepeatRewind
 import org.junit.Assert.assertEquals
@@ -91,6 +92,14 @@ class EnglishPausesTest {
         EnglishPauses.pin(1, 3, 7, 1L, url, positionMs = 600, voiceStartMs = 0, nextWordMs = 1000)
         assertEquals(listOf(AudibleSilence(16760, 17560)), EnglishPauses.aheadFor(3, 7))
         assertTrue(EnglishPauses.pinnedFor(3, 7).isEmpty())
+    }
+
+    @Test
+    fun `a marked stop is looked for where the next word is first said`() {
+        val words = listOf("رَبِّنَاۗ", "وَمَا", "يَذَّكَّرُ").mapIndexed { i, w -> Word(i + 1, w, "", "") }
+        val said = listOf(Segment(1, 0, 900), Segment(2, 900, 1500), Segment(1, 1500, 2400), Segment(2, 2400, 3000), Segment(3, 3000, 4000))
+        assertEquals(listOf(900L), EnglishPauses.stopBoundaries(words, said))
+        assertTrue(EnglishPauses.stopBoundaries(words, emptyList()).isEmpty())
     }
 
     @Test

@@ -20,6 +20,12 @@ export interface ReaderHighlightInput {
   isPlaying: boolean
   ayahCount: number
   repeatRange: { first: number; last: number } | null
+  /** A pause between verses: nothing moves ahead of the voice. */
+  pausesAtVerseEnd?: boolean
+  /** That pause comes after this verse, whose words stay read until it is over. */
+  pauseFollows?: boolean
+  /** The verse a pause between verses is about to open ([PlayerState.openingAyah]). */
+  openingAyah?: number | null
   /** Seek-generation so replaying the same Active word restarts ink. */
   activation?: number
 }
@@ -27,6 +33,12 @@ export interface ReaderHighlightInput {
 export interface ReaderHighlightState {
   activeWord: ActiveWord | null
   activeAyah: number | null
+  /**
+   * The next verse, near the end of a pause between verses: its cover lifts
+   * ahead of its first word while [activeAyah], and with it the page, stays on
+   * the verse just recited (Android `ReaderViewModel.openingAyah`).
+   */
+  openingAyah: number | null
   activeBasmalah: boolean
 }
 
@@ -56,18 +68,51 @@ export function readerAyahInkPolicyActive(
   inkAyah: number | null | undefined,
   leadAyah: number | null | undefined,
   awaitingWordStart = false,
+  openingAyah: number | null = null,
 ): boolean {
-  return inkAyah === ayah || (!awaitingWordStart && leadAyah === ayah)
+  return inkAyah === ayah || (!awaitingWordStart && (leadAyah === ayah || openingAyah === ayah))
 }
 
 /**
- * How long the buffer must carry the voice before the page wakes from the
- * stream wait (the `data-stream-wait` cover in the screen). A starving
- * stream alternates brief ready windows with buffering; waking on the first
- * would strobe the page bright between download bursts instead of holding
- * the one simultaneous fade.
+ * How long the page stays under the stream-wait cover (`data-stream-wait`)
+ * once the buffer carries the voice again. Port of Android `StreamWaitRelease`:
+ * the hold is for a starving stream, whose brief ready windows would strobe the
+ * page between download bursts. Every seek buffers for a moment too, and
+ * holding after those hid the opening word's ink on Back and on each replay.
  */
-export const STREAM_WAIT_RELEASE_HOLD_MS = 700
+export class StreamWaitRelease {
+  static readonly RELEASE_HOLD_MS = 700
+  /** A cached seek is ready again well inside this; a download is not. */
+  static readonly SEEK_DIP_MS = 300
+  /** A stall this soon after the last one ended is the same stream running dry. */
+  static readonly STARVING_WINDOW_MS = 10_000
+
+  private engagedAt: number | null = null
+  private lastStallEndedAt: number | null = null
+  private starving = false
+
+  /** Buffering put the page under the cover. */
+  engaged(nowMs: number): void {
+    if (this.engagedAt != null) return
+    this.engagedAt = nowMs
+    this.starving = this.lastStallEndedAt != null &&
+      nowMs - this.lastStallEndedAt < StreamWaitRelease.STARVING_WINDOW_MS
+  }
+
+  /** A word tap took the cover off; its own download is no stall. */
+  dropped(): void {
+    this.engagedAt = null
+  }
+
+  /** The buffer carries the voice again: the hold before the page wakes. */
+  holdMs(nowMs: number): number {
+    if (this.engagedAt == null) return 0
+    const stalled = nowMs - this.engagedAt >= StreamWaitRelease.SEEK_DIP_MS
+    this.engagedAt = null
+    if (stalled) this.lastStallEndedAt = nowMs
+    return stalled && this.starving ? StreamWaitRelease.RELEASE_HOLD_MS : 0
+  }
+}
 
 /**
  * Whether buffering puts the page under the stream-wait cover. A word tap's
@@ -92,6 +137,7 @@ export function readerHighlightState(
     !activeBasmalah &&
     activeAyah != null &&
     input.isPlaying &&
+    !input.pausesAtVerseEnd &&
     input.durationMs > 0 &&
     activeAyah < input.ayahCount
   ) {
@@ -105,7 +151,8 @@ export function readerHighlightState(
   let activeWord: ActiveWord | null = null
   if (!activeBasmalah && input.ayah > 0) {
     const queryMs = input.highlightPositionMs ?? input.positionMs
-    const info = prepared?.activeInfo(queryMs)
+    const lit = prepared?.activeInfo(queryMs)
+    const info = lit ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
     if (info) {
       activeWord = {
         ayah: input.ayah,
@@ -119,10 +166,14 @@ export function readerHighlightState(
         nextWordPosition: info.nextPosition ?? null,
         nextDurationMs: info.nextHoldMs ?? null,
         activation: input.activation ?? 0,
+        ...(lit ? null : { finished: true }),
       }
     }
   }
-  return { activeWord, activeAyah, activeBasmalah }
+  const openingAyah = input.isPlaying && !activeBasmalah && input.openingAyah === input.ayah + 1
+    ? input.openingAyah
+    : null
+  return { activeWord, activeAyah, openingAyah, activeBasmalah }
 }
 
 /** Full visible identity; unlike the old abbreviated key, no metadata is lost. */
@@ -130,6 +181,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
   const word = state.activeWord
   return [
     state.activeAyah ?? '-',
+    state.openingAyah ?? '-',
     state.activeBasmalah,
     word?.ayah ?? '-',
     word?.wordPosition ?? '-',
@@ -137,6 +189,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
     word?.startMs ?? '-',
     word?.spokenMs ?? '-',
     word?.isRepeat ?? '-',
+    word?.finished ?? false,
     word?.highWater ?? '-',
     word?.repeatStart ?? '-',
     word?.activation ?? 0,

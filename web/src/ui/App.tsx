@@ -11,6 +11,8 @@ import {
   type StackLayer,
 } from './paper/stack'
 import { HomeScreen } from './home/HomeScreen'
+import { useLinger } from './motion/useLinger'
+import { GATHER_BAR_EXIT_MS } from './reader/ShareRibbon'
 import { BookmarksScreen } from './bookmarks/BookmarksScreen'
 import { ReaderChapterHost } from './reader/ReaderChapterHost'
 import { SettingsScreen } from './settings/SettingsScreen'
@@ -112,7 +114,10 @@ export function App() {
   const skipReader = (fromStack.current <= COVER_LAYER && stack === SETTINGS_LAYER) ||
     (fromStack.current === SETTINGS_LAYER && stack <= COVER_LAYER)
   const hasReader = hasReaderOpen(state.content, state.sheet)
-  const playbackPinned = useAppSelector((s) =>
+  // The gather bar slides away over the reader's own player; the pinned one
+  // would cover it, so it waits until the slide is done.
+  const gatherBarOnPage = useLinger(useAppSelector((s) => s.gathering), GATHER_BAR_EXIT_MS)
+  const pinnable = useAppSelector((s) =>
     showPinnedChapterBar({
       hasReader: hasReaderOpen(s.content, s.sheet),
       mushaf: s.settings.readingLayout === 'mushaf',
@@ -121,6 +126,7 @@ export function App() {
       coverSession: s.playbackSession,
     }),
   )
+  const playbackPinned = pinnable && !gatherBarOnPage
   const spread = useBookSpread(state.settings.pagePresentation)
   // Facing leaves: Mushaf layout in a spread, once a chapter is open.
   const leaves =

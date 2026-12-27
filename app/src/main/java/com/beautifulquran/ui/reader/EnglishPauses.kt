@@ -2,6 +2,8 @@ package com.beautifulquran.ui.reader
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
+import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.playback.QuietLevels
@@ -98,6 +100,19 @@ internal object EnglishPauses {
 
     /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
     fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
+
+    /**
+     * Where the words after a marked stop ([marksStop]) are first timed to begin:
+     * a reciter's pause there can be shallow, so it is looked for there. Pure.
+     */
+    fun stopBoundaries(words: List<Word>, segments: List<Segment>): List<Long> {
+        var highWater = Int.MIN_VALUE
+        val firstStart = HashMap<Int, Long>()
+        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
+        return words.zipWithNext().mapNotNull { (word, next) ->
+            if (marksStop(word.arabic)) firstStart[next.position] else null
+        }
+    }
 
     /**
      * A verse's loudness, median-filtered, in dB relative to its 95th

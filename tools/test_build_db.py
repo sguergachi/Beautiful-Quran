@@ -63,6 +63,7 @@ from build_db import (  # noqa: E402
     rebase_timing_repair,
     reject_reintroduced_orphans,
     restore_flattened_resay,
+    retime_late_tail,
     suspicious_pacing,
     trim_to_next_start,
 )
@@ -266,6 +267,10 @@ def run_pipeline(case, segs):
         if case.get("correction_op") == "discard_unspoken_rewind_onset":
             return discard_unspoken_rewind_onset(
                 segs, case["source_window"], bool(case.get("requires_audio_verdict"))
+            )
+        if case.get("correction_op") == "retime_late_tail":
+            return retime_late_tail(
+                segs, case["source_tail"], case["starts"], bool(case.get("requires_audio_verdict"))
             )
         if case.get("correction_op") == "restore_flattened_resay":
             return restore_flattened_resay(

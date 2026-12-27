@@ -7,16 +7,22 @@ import {
   type TarjiTrack,
   type TarjiSample,
 } from './tarji'
+import type { Loudness } from './voicePauses'
+
+interface VerseAnalysis {
+  loudness?: Loudness
+  track?: TarjiTrack
+}
 
 /** The detector and ink use the same per-verse media clock. Decoded PCM is
  * transferred to a worker and released; only bounded 50 Hz features survive.
  * Unavailable audio/CORS/worker support leaves still wet ink, never fake pulses.
  */
 class TarjiSignal {
-  private cache = new Map<string, TarjiTrack>()
+  private cache = new Map<string, VerseAnalysis>()
   private pending = new Map<string, Promise<void>>()
   private worker: Worker | null = null
-  private jobs = new Map<number, (track?: TarjiTrack) => void>()
+  private jobs = new Map<number, (result: VerseAnalysis) => void>()
   private serial = 0
   private chain = Promise.resolve()
   private wanted = new Set<string>()
@@ -54,6 +60,10 @@ class TarjiSignal {
   get sourceKey(): string {
     return this.key
   }
+  /** The playing verse's loudness, once worked out. */
+  get loudness(): Loudness | undefined {
+    return this.cache.get(this.key)?.loudness
+  }
   get eventLedger(): TarjiEventLedger {
     return this.ledger
   }
@@ -62,7 +72,7 @@ class TarjiSignal {
   }
   sample(leadMs = 0): TarjiSample {
     return this.playing
-      ? sampleTarji(this.cache.get(this.key), this.mediaMs + leadMs)
+      ? sampleTarji(this.cache.get(this.key)?.track, this.mediaMs + leadMs)
       : QUIET_TARJI
   }
   retain(urls: string[], reciterId: number): void {
@@ -79,7 +89,7 @@ class TarjiSignal {
     )
       return Promise.resolve()
     const key = `${reciterId}|${url}`
-    if (this.cache.has(key)) return Promise.resolve()
+    if (this.cache.get(key)?.track) return Promise.resolve()
     const prior = this.pending.get(key)
     if (prior) return prior
     const task = this.chain
@@ -112,15 +122,14 @@ class TarjiSignal {
             for (let i = 0; i < pcm.length; i++)
               pcm[i] += channel[i] / audio.numberOfChannels
           }
-          const track = await this.analyze(pcm, reciterId)
-          if (track) {
-            this.cache.set(key, track)
+          await this.analyze(pcm, reciterId, (result) => {
+            this.cache.set(key, { ...this.cache.get(key), ...result })
             while (this.cache.size > 12) {
               const oldest = [...this.cache.keys()].find((k) => k !== this.key)
               if (!oldest) break
               this.cache.delete(oldest)
             }
-          }
+          })
         } catch {
           /* Analysis cannot prevent or delay playback. Retry on a later visit. */
         }
@@ -132,15 +141,22 @@ class TarjiSignal {
     this.pending.set(key, task)
     return task
   }
+  /** Loudness arrives first, then the track; done at the track or a failure. */
   private analyze(
     pcm: Float32Array,
     reciterId: number,
-  ): Promise<TarjiTrack | undefined> {
+    onResult: (result: VerseAnalysis) => void,
+  ): Promise<void> {
     this.worker ??= this.createWorker()
     const worker = this.worker
     return new Promise((resolve) => {
       const id = ++this.serial
-      this.jobs.set(id, resolve)
+      this.jobs.set(id, (result) => {
+        if (result.loudness || result.track) onResult(result)
+        if (result.loudness) return
+        this.jobs.delete(id)
+        resolve()
+      })
       worker.postMessage(
         { id, pcm, reciterId, knobs: reciterTarjiKnobs(reciterId) },
         [pcm.buffer],
@@ -152,13 +168,13 @@ class TarjiSignal {
       type: 'module',
     })
     worker.onmessage = (
-      event: MessageEvent<{ id: number; track?: TarjiTrack }>,
+      event: MessageEvent<VerseAnalysis & { id: number }>,
     ) => {
-      this.jobs.get(event.data.id)?.(event.data.track)
-      this.jobs.delete(event.data.id)
+      const { id, loudness, track } = event.data
+      this.jobs.get(id)?.(loudness ? { loudness } : { track })
     }
     worker.onerror = () => {
-      for (const resolve of this.jobs.values()) resolve()
+      for (const finish of this.jobs.values()) finish({})
       this.jobs.clear()
       worker.terminate()
       this.worker = null

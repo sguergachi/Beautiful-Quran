@@ -3,7 +3,6 @@ import {
   _resetDatabaseForTests,
   fetchBytes,
   fetchBytesAsync,
-  fetchBytesSync,
   LOCAL_WASM_CANDIDATES,
   resolveWasmAsset,
 } from './database'
@@ -86,73 +85,19 @@ describe('fetchBytesAsync', () => {
   })
 })
 
-describe('fetchBytesSync', () => {
-  it('reads via synchronous XHR', () => {
-    const payload = new Uint8Array([5, 6, 7]).buffer
-    class FakeXHR {
-      status = 200
-      response: ArrayBuffer | null = payload
-      responseType = ''
-      open = vi.fn()
-      send = vi.fn()
-    }
-    vi.stubGlobal('XMLHttpRequest', FakeXHR as unknown as typeof XMLHttpRequest)
-    const buf = fetchBytesSync('/quran.db')
-    expect(new Uint8Array(buf)).toEqual(new Uint8Array([5, 6, 7]))
-  })
-
-  it('throws when the sync response is empty', () => {
-    class FakeXHR {
-      status = 200
-      response: ArrayBuffer | null = new ArrayBuffer(0)
-      responseType = ''
-      open = vi.fn()
-      send = vi.fn()
-    }
-    vi.stubGlobal('XMLHttpRequest', FakeXHR as unknown as typeof XMLHttpRequest)
-    expect(() => fetchBytesSync('/empty.db')).toThrow(/empty/)
-  })
-})
-
 describe('fetchBytes', () => {
-  it('falls back to sync XHR when async fetch fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('network down')
-      }),
-    )
-    const payload = new Uint8Array([1, 1, 1]).buffer
-    class FakeXHR {
-      status = 200
-      response: ArrayBuffer | null = payload
-      responseType = ''
-      open = vi.fn()
-      send = vi.fn()
-    }
-    vi.stubGlobal('XMLHttpRequest', FakeXHR as unknown as typeof XMLHttpRequest)
-
+  it('tries once more when the connection drops', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 1, 1])))
+    vi.stubGlobal('fetch', fetchMock)
     const buf = await fetchBytes('/quran.db')
     expect(new Uint8Array(buf)).toEqual(new Uint8Array([1, 1, 1]))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('surfaces both errors when async and sync fail', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('async boom')
-      }),
-    )
-    class FakeXHR {
-      status = 500
-      response: ArrayBuffer | null = null
-      responseType = ''
-      open = vi.fn()
-      send = vi.fn()
-    }
-    vi.stubGlobal('XMLHttpRequest', FakeXHR as unknown as typeof XMLHttpRequest)
-
-    await expect(fetchBytes('/quran.db')).rejects.toThrow(/async boom/)
-    await expect(fetchBytes('/quran.db')).rejects.toThrow(/sync/i)
+  it('surfaces the second failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('still down') }))
+    await expect(fetchBytes('/quran.db')).rejects.toThrow(/still down/)
   })
 })

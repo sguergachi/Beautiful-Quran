@@ -382,7 +382,7 @@ private fun PaperInkStudyPage(app: QuranApp, study: PaperInkStudy) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (state.isPlaying) "Pause" else "Play", Modifier.quietClickable {
+                Text(if (state.offersPause) "Pause" else "Play", Modifier.quietClickable {
                     preview.value = InkPreview.Voice
                     app.player.togglePlayPause()
                 }.padding(vertical = 12.dp))

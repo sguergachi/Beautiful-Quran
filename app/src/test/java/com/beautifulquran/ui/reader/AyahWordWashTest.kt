@@ -46,7 +46,7 @@ class AyahWordWashTest {
     )
 
     @Test
-    fun `a short next word borrows the active word's tail`() {
+    fun `a short next word borrows the active word's tail`() = withHighlightLead(0) {
         assertEquals(InkEngine.ShortWordLead(202, 0.28652483f, 0.091225594f), leadFor())
         assertEquals(InkEngine.ShortWordLead(135, 0.28723404f, 0.09170327f), leadFor(speed = 1.5f))
     }

@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   analyzeTarji,
   reciterTarjiKnobs,
   sampleTarji,
+  TARJI_DEFAULTS,
   TarjiEventLedger,
   TarjiWordGate,
+  type TarjiKnobs,
 } from '../tarji'
 
 function voice(
@@ -108,6 +111,42 @@ describe('Android recording-mode admission', () => {
     expect(dramaScore(1800, 3000, 1, 2, 7)).toBe(0)
     expect(dramaScore(100, 100, 1, 1)).toBeLessThan(0.5)
   })
+})
+
+/** An exported Tarjīʿ Lab capture, its samples fed as Android feeds them and its lead-in first. */
+function capture(name: string) {
+  const json = JSON.parse(readFileSync(
+    new URL(`../../../../app/src/test/resources/tarji/${name}_tuned.json`, import.meta.url), 'utf8'))
+  const lead = Buffer.from(json.leadInPcmB64, 'base64')
+  const bytes = Buffer.concat([lead, Buffer.from(json.pcmB64, 'base64')])
+  const pcm = Float32Array.from({ length: bytes.length / 2 }, (_, i) => bytes.readInt16LE(i * 2) / 32768)
+  return {
+    json,
+    lit: (knobs: TarjiKnobs) =>
+      analyzeRecording(pcm, knobs, json.reciterId).event.slice(lead.length / 320).filter((e) => e >= 0).length,
+  }
+}
+describe('shipped reciter tunings', () => {
+  it.each([
+    ['minshawi_5_2_w14', 4], ['hani_2_14_w16', 7], ['tawfeek_114_2_w2', 20], ['abbad_3_7_w36', 24],
+  ])('%s is the exported one', (name, reciterId) => {
+    const { json } = capture(name)
+    expect(json.reciterId).toBe(reciterId)
+    expect(reciterTarjiKnobs(reciterId)).toEqual({
+      minHz: json.knobs.minTremoloHz, maxHz: json.knobs.maxTremoloHz, holdMinMs: json.knobs.holdMinMs,
+      minDepth: json.knobs.minTremoloDepth, periodicity: json.knobs.minPeriodicity,
+      minVolume: json.knobs.minVolume ?? 0, minDrama: json.knobs.minDrama ?? 0.53,
+      pitchDrift: json.knobs.maxPitchDrift, attackMs: json.knobs.attackMs, releaseMs: json.knobs.releaseMs,
+      brightness: json.knobs.glintBrightness,
+    })
+  })
+  it('Minshawi keeps plain what stock settings glint on', () => {
+    const { lit } = capture('minshawi_5_2_w14')
+    expect(lit(TARJI_DEFAULTS)).toBeGreaterThanOrEqual(30)
+    expect(lit(reciterTarjiKnobs(4))).toBe(0)
+  })
+  it.each([['tawfeek_114_2_w2', 20], ['abbad_3_7_w36', 24]] as const)(
+    '%s still pulses', (name, id) => expect(capture(name).lit(reciterTarjiKnobs(id))).toBeGreaterThanOrEqual(30))
 })
 
 it('matches unchanged Android recording decisions on AM, FM and matched stills', () => {

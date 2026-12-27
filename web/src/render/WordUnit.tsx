@@ -18,7 +18,7 @@ import {
   type InkWord,
 } from '../ui/reader/InkEngine'
 import {
-  secondaryAlpha,
+  wordFadeAlpha,
   TRANSLITERATION_COLOR_ALPHA,
 } from '../ui/reader/WordHighlight'
 import {
@@ -61,8 +61,8 @@ interface Props {
  *
  * Arabic glyphs no longer dim via parent opacity (that made overlapping Hafs
  * marks look dirty). Gloss/translit own their Upcoming floor here. During
- * Active they track the sweep via `secondaryAlpha` (Android
- * WordHighlight.secondaryAlpha) — never popping to full the instant Active starts.
+ * a wash (their own, or the carry-in the word before lends them) they follow
+ * the gloss's own fade — never popping to full the instant Active starts.
  *
  * English lyric mode still uses parent `.word-ink` opacity for Upcoming, so
  * children must not compound that dim when `englishMode` is true.
@@ -74,8 +74,8 @@ function paintSecondary(
   sweepProgress: number | null,
   englishMode: boolean,
 ) {
-  if (ink.state === InkState.Active && !ink.repeat && sweepProgress != null) {
-    const alpha = secondaryAlpha(ink.state, ink.repeat, sweepProgress)
+  if (!ink.repeat && sweepProgress != null) {
+    const alpha = wordFadeAlpha(sweepProgress)
     if (gloss) gloss.style.opacity = String(alpha)
     if (translit)
       translit.style.opacity = String(TRANSLITERATION_COLOR_ALPHA * alpha)
@@ -393,7 +393,7 @@ export function WordUnit({
       </span>
       {/* Gloss/translit are siblings of the glyph stack (not nested under the
           wash mask). Arabic path: they own Upcoming dim. English path: parent
-          `.word-ink` owns it. During Active both track secondaryAlpha. */}
+          `.word-ink` owns it. During a wash both follow the gloss's fade. */}
       {!englishMode && showGloss && word.translation ? (
         <span className="word-gloss-flash">
           <span

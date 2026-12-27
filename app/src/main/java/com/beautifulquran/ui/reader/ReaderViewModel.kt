@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -25,6 +26,7 @@ import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.HighlightEngineVersion
+import com.beautifulquran.domain.HighlightItem
 import com.beautifulquran.domain.HighlightSyncState
 import com.beautifulquran.domain.HighlightObservation
 import com.beautifulquran.domain.HighlightSession
@@ -49,6 +51,7 @@ import com.beautifulquran.playback.NowPlaying
 import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.playback.chapterAfter
+import com.beautifulquran.playback.verseGapFollows
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,6 +91,10 @@ data class ActiveWord(
      * hold across the gap to the next word. Tajweed pacing distributes the
      * letters over this share of [durationMs] and rests for the remainder. */
     val spokenMs: Long = durationMs,
+    /** On a verse's last word, how far the ink clock leads the voice: [durationMs]
+     * and [spokenMs] run this much past the timing, so the word is held until the
+     * voice ends rather than the ink. 0 on every other word. */
+    val inkLeadMs: Long = 0L,
     /** Next timing owner, including a repeat backtrack; null at ayah end. */
     val nextWordPosition: Int? = null,
     /** [nextWordPosition]'s karaoke hold at 1x, for a short next word's ink lead-in. */
@@ -115,6 +122,13 @@ data class ActiveWord(
     /** Media3's generation, retained when a tap pins [activation] for the wash. */
     val playbackActivation: Long = activation,
     val reciterId: Int? = null,
+    /**
+     * The verse is over and its pause is running ([PreparedTimings.closingInfo]):
+     * this word is kept only to say where the page is. Every word is read, none
+     * is Active, so the wet glint and a repeat's orange dry as they do when the
+     * voice moves on to another word.
+     */
+    val finished: Boolean = false,
 )
 
 /**
@@ -128,7 +142,8 @@ private data class BasmalahInk(val calligraphy: Float, val prose: Float)
 /** Reuses the immutable UI snapshot while the 33 ms poll stays in one word. */
 /**
  * The reader's ink calibration for [reciterId]: the Ink Lab output lag, plus the
- * word lead, the reciter's source-clock advance ([ReciterSync]) and, in English
+ * word lead, the reciter's source-clock advance ([ReciterSync]), the lead on
+ * every output but Bluetooth ([OutputLatency.routeLeadMs]) and, in English
  * reading, the English lead. The reader and the Timings Lab both take it from
  * here so the Lab previews exactly the ink the page draws.
  */
@@ -136,13 +151,35 @@ internal fun readerHighlightCalibration(
     reciterId: Int,
     readingMode: ReadingMode,
     smoothCorrections: Boolean = true,
+    bluetoothOutput: Boolean = com.beautifulquran.playback.AudioOutputRoutes.routedBluetooth,
 ): HighlightCalibration =
     HighlightCalibration(
         outputLagWallMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L,
         wordLeadMs = InkEngine.highlightLeadMs.toLong().coerceAtLeast(0L) +
-            ReciterSync.highlightAdvanceMs(reciterId) + englishInkLeadMs(readingMode),
+            ReciterSync.highlightAdvanceMs(reciterId) + OutputLatency.routeLeadMs(bluetoothOutput) +
+            englishInkLeadMs(readingMode),
         smoothCorrections = smoothCorrections,
     )
+
+/**
+ * How much longer than its timing a verse's last word is held, so it ends with
+ * the voice ([ActiveWord.inkLeadMs]): everything [readerHighlightCalibration]
+ * runs ahead by, but for the reciter's clock advance, which is a correction and
+ * not a lead. English keeps its own verse clock.
+ */
+internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int): Long =
+    if (readingMode == ReadingMode.ENGLISH_ONLY || !InkEngine.tuning.waqfByVoice) 0L
+    else (readerHighlightCalibration(reciterId, readingMode).wordLeadMs - ReciterSync.highlightAdvanceMs(reciterId))
+        .coerceAtLeast(0L)
+
+/** The word lit at [observation], a verse's last held through [leadMs] ([closingInkLeadMs]).
+ * Shared by the reader and the Timings Lab, so an end mark is judged on the page's own ink. */
+internal fun litWithLead(
+    observation: HighlightObservation,
+    timings: HighlightEngine.PreparedTimings,
+    leadMs: Long,
+): HighlightEngine.ActiveInfo? =
+    observation.visibleActive ?: timings.activeInfo(observation.visiblePositionMs, leadMs)
 
 /** English reading (Scroll or leaf) runs its ink [InkEngine.Tuning.englishLeadMs] ahead of the voice. */
 internal fun englishInkLeadMs(readingMode: ReadingMode): Long =
@@ -181,6 +218,9 @@ internal class ActiveWordPollCache {
         voiceMs: Long,
         activation: Long,
         reciterId: Int? = null,
+        inkLeadMs: Long = 0L,
+        /** [info] is the verse's last word, already said ([ActiveWord.finished]). */
+        finished: Boolean = false,
     ): ActiveWord? {
         val washStart = info?.let { openingWashStartMs(it.startMs, it.position, segments, positionMs, voiceMs) }
         return activeWord(
@@ -189,6 +229,8 @@ internal class ActiveWordPollCache {
             activation = activation,
             washStartMs = washStart ?: Long.MIN_VALUE,
             reciterId = reciterId,
+            inkLeadMs = inkLeadMs,
+            finished = finished,
         )
     }
 
@@ -199,6 +241,9 @@ internal class ActiveWordPollCache {
         /** Voice time for this word's wash. [Long.MIN_VALUE] keeps [info]'s start. */
         washStartMs: Long = Long.MIN_VALUE,
         reciterId: Int? = null,
+        /** How far the ink clock runs ahead of the voice ([ActiveWord.inkLeadMs]). */
+        inkLeadMs: Long = 0L,
+        finished: Boolean = false,
     ): ActiveWord? {
         if (info == null) {
             this.info = null
@@ -211,17 +256,22 @@ internal class ActiveWordPollCache {
             ayah == this.ayah &&
             activation == this.activation &&
             startMs == this.washStartMs &&
-            cached != null && cached.reciterId == reciterId
+            cached != null && cached.reciterId == reciterId && cached.finished == finished &&
+            (info.nextPosition != null || cached.inkLeadMs == inkLeadMs)
         ) {
             return cached
         }
-        val durationMs = (info.holdEndMs - startMs).coerceAtLeast(0L)
+        // Words before the last end where the next begins, as far ahead of the
+        // voice as they started; the last has only the voice to end with.
+        val lead = if (info.nextPosition == null) inkLeadMs else 0L
+        val durationMs = (info.holdEndMs + lead - startMs).coerceAtLeast(0L)
         return ActiveWord(
             ayah = ayah,
             wordPosition = info.position,
             startMs = startMs,
             durationMs = durationMs,
-            spokenMs = (info.endMs - startMs).coerceIn(0L, durationMs),
+            spokenMs = (info.endMs + lead - startMs).coerceIn(0L, durationMs),
+            inkLeadMs = lead,
             nextWordPosition = info.nextPosition,
             nextDurationMs = info.nextHoldMs,
             isRepeat = info.isRepeat,
@@ -229,6 +279,7 @@ internal class ActiveWordPollCache {
             repeatStart = info.repeatStart,
             activation = activation,
             reciterId = reciterId,
+            finished = finished,
         ).also {
             this.info = info
             this.ayah = ayah
@@ -693,10 +744,7 @@ class ReaderViewModel(
 
     private var jumpsBackCache: Pair<List<Segment>, List<com.beautifulquran.domain.RepeatRewind.Jump>>? = null
 
-    /**
-     * Where the words after a marked stop (EnglishPauses.marksStop) are timed to
-     * begin: a reciter's pause there can be shallow, so it is looked for there.
-     */
+    /** [EnglishPauses.stopBoundaries] of the verse on the page. */
     private fun stopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         // Fixed per verse and timing table; the poll asks every frame.
         stopBoundaryCache?.let { (key, value) -> if (key.first == surahId && key.second == ayah && key.third === segments) return value }
@@ -710,12 +758,7 @@ class ReaderViewModel(
     private fun computeStopBoundaries(surahId: Int, ayah: Int, segments: List<Segment>): List<Long> {
         val words = _uiState.value.content?.takeIf { it.surah.id == surahId }
             ?.ayahs?.firstOrNull { it.number == ayah }?.words ?: return emptyList()
-        var highWater = Int.MIN_VALUE
-        val firstStart = HashMap<Int, Long>()
-        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
-        return words.zipWithNext().mapNotNull { (word, next) ->
-            if (EnglishPauses.marksStop(word.arabic)) firstStart[next.position] else null
-        }
+        return EnglishPauses.stopBoundaries(words, segments)
     }
 
     private data class HighlightPoll(
@@ -770,18 +813,38 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
+            val lead = closingInkLeadMs(settings.settings.value.readingMode, playback.item.reciter)
+            // Lit while the voice says it; through a pause, kept as read.
+            val lit = litWithLead(it.observation, it.timing.timings, lead)
             activeWordPollCache.observed(
                 ayah = playback.item.ayah,
-                info = it.observation.visibleActive,
+                info = lit
+                    ?: it.timing.timings.closingInfo(it.observation.visiblePositionMs)
+                        ?.takeIf { _ -> pauseFollows(playback.item) },
+                finished = lit == null,
                 positionMs = it.observation.visiblePositionMs,
                 segments = it.timing.timings.segments,
                 voiceMs = it.timing.voiceStartMs,
                 activation = playback.inkGeneration,
                 reciterId = playback.item.reciter,
+                inkLeadMs = lead,
             )
         }
     }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), null)
+
+    /** A pause between verses comes after this one: until the next is heard its
+     * words stay read, or they would fade back to unread as the silence begins. */
+    private fun pauseFollows(item: HighlightItem): Boolean {
+        val chosen = settings.settings.value
+        return chosen.pausesBetweenVerses && verseGapFollows(
+            endedAyah = item.ayah,
+            hasNextItem = item.ayah < (_uiState.value.content?.surah?.ayahCount ?: 0),
+            repeating = player.state.value.repeatActive,
+            playsOnToNextChapter = chosen.autoplayNextChapter,
+            listening = player.skipSilenceGaps,
+        )
+    }
 
     private val wordInk = WordInkPublication()
 
@@ -804,6 +867,29 @@ class ReaderViewModel(
      * Null while the chapter-opening basmalah lead-in is playing (no ayah yet). */
     val activeAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it.ayah }) { ayah, playback ->
         if (ayah == BASMALAH_PLAYLIST_AYAH) null else ayahWithFadeLead(ayah, playback)
+    }
+
+    /**
+     * The verse whose cover lifts before it is heard, near the end of a pause
+     * between verses; null outside one. [activeAyah] stays on the verse just
+     * recited all through the silence, so without this the next verse uncovers
+     * in the same frames as its first word washes in, and the wash is not seen.
+     */
+    val openingAyah: StateFlow<Int?> = pollingWhileLoaded(key = { it }) { np, playback ->
+        // Repeating one verse: what comes next is this verse again.
+        if (player.state.value.repeatMode == Player.REPEAT_MODE_ONE) return@pollingWhileLoaded null
+        val silence = player.verseSilence?.takeIf { it.verse == np }
+            ?: return@pollingWhileLoaded null
+        val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return@pollingWhileLoaded null
+        FadeLead.ayahWithFadeLead(
+            ayah = np.ayah,
+            isPlaying = playback.isPlaying,
+            positionMs = SystemClock.elapsedRealtime(),
+            endMs = silence.endsAtMs,
+            leadMs = InkEngine.fadeLeadMs.toLong(),
+            ayahCount = ayahCount,
+            repeatRangeLast = player.state.value.repeatRange?.last,
+        ).takeIf { it != np.ayah }
     }
 
     /**
@@ -889,6 +975,9 @@ class ReaderViewModel(
         ayahWithLead(ayah, InkEngine.fadeLeadMs.toLong(), playback)
 
     private fun ayahWithLead(ayah: Int, leadMs: Long, playback: HighlightPlaybackSample): Int {
+        // A pause between verses holds the page on the one just recited, so
+        // its translation can be read out: nothing moves ahead of the voice.
+        if (settings.settings.value.pausesBetweenVerses) return ayah
         val ayahCount = _uiState.value.content?.surah?.ayahCount ?: return ayah
         // Prefer last word end so lead fires during the closing hold, not after
         // it in file-trailing silence (where activeWord is already null and the
@@ -1280,7 +1369,7 @@ class ReaderViewModel(
         if (np.ayah == BASMALAH_PLAYLIST_AYAH) {
             return transportTarget(BASMALAH_PLAYLIST_AYAH).also { player.seekToBasmalah() }
         }
-        if (np.positionMs > START_SEEK_GRACE_MS) {
+        if (np.sinceEntryMs > START_SEEK_GRACE_MS) {
             return transportTarget(np.ayah).also { player.seekToAyah(np.ayah) }
         }
 
@@ -1468,6 +1557,35 @@ class ReaderViewModel(
         }
     }
 
+    /**
+     * Autoplay's hand-off while another chapter than [finished] is on the
+     * page: [next] starts with its basmalah and the page stays the reader's.
+     * Nothing is loaded into the reader, whose bar and pill already speak for
+     * a voice elsewhere, unless [next] is the very chapter being read.
+     */
+    fun playOnElsewhere(finished: Int, next: Int) {
+        viewModelScope.launch {
+            val surah = repository.surahs().firstOrNull { it.id == next } ?: return@launch
+            val reciter = currentReciter(repository.reciters())
+            // Something else was started while the names were read.
+            if (player.state.value.finishedSurahId != finished) return@launch
+            transportCursor.clear()
+            player.playSurah(
+                surahId = surah.id,
+                ayahCount = surah.ayahCount,
+                startAyah = 1,
+                reciter = reciter,
+                surahName = surah.nameTransliteration,
+                preserveRepeatRange = false,
+                startWithBasmalah = true,
+            )
+            settings.updateListeningPosition(surah.id, 1)
+        }
+    }
+
+    /** The chapter the reader is on, or is on its way to. */
+    val pageSurahId: Int get() = surahId
+
     /** Resume a loaded playlist from [ayah] and mark it as listened. */
     fun playLoadedFromAyah(ayah: Int) {
         transportCursor.clear()
@@ -1576,6 +1694,29 @@ class ReaderViewModel(
         player.setRepeatMode(mode)
     }
 
+    /** Back while the voice is in another chapter: restarts its verse, then steps to the one before. */
+    fun fastBackwardElsewhere() {
+        val ayah = player.liveNowPlaying?.ayah ?: return
+        val heardMs = ReaderTransportCursor.heardMs(player.positionMs, playerState.value.positionEvents)
+        when {
+            heardMs <= START_SEEK_GRACE_MS -> player.previous()
+            ayah == BASMALAH_PLAYLIST_AYAH -> player.seekToBasmalah()
+            else -> player.seekToAyah(ayah)
+        }
+    }
+
+    /**
+     * The bar's repeat while the voice is in another chapter: the sheet sets
+     * verses of the chapter on the page, so the loaded one steps through its
+     * modes as it does from Home.
+     */
+    fun cycleRepeatElsewhere() {
+        val state = playerState.value
+        val mode = BackToPlaying.nextRepeatMode(state.repeatMode, ranged = state.repeatRange != null)
+        player.clearRepeatRange()
+        player.setRepeatMode(mode)
+    }
+
     /**
      * Loops ayahs [from]..[to]. If already playing inside that range, keep the
      * current position (do not seek back to the first ayah). Otherwise start
@@ -1615,7 +1756,13 @@ class ReaderViewModel(
         private const val WORD_TAP_VOICE_WAIT_MAX_MS = 30_000L
         private const val TICK_MS = 33L
         private const val PAUSED_TICK_MS = 250L
-        private const val START_SEEK_GRACE_MS = 1_500L
+        /**
+         * Back restarts the verse once it has been heard this long, measured
+         * from where its voice began when known; sooner, Back goes to the
+         * previous verse. 1.5 s until 2026-12-25, when the user found Back
+         * still leaving the verse too readily and chose 1.3 s.
+         */
+        private const val START_SEEK_GRACE_MS = 1_300L
         /** Suppress 33 ms player-position jitter without a seconds-long drift. */
     }
 }

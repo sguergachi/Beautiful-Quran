@@ -153,6 +153,21 @@ class InkEngineTest {
         assertEquals(InkEngine.CHROME_RECEDE_MS, tuning.recessMs)
     }
 
+    @Test
+    fun `a finished verse is read through its pause, with nothing still live`() {
+        // The reciter closed the verse by re-saying words 3 and 4.
+        val closing = active(4, isRepeat = true, highWater = 4, repeatStart = 3)
+        val words = 1..4
+        assertEquals(InkEngine.State.Active, InkEngine.wordState(4, closing, isActiveAyah = true, dimmed = false))
+        assertEquals(listOf(3, 4), words.filter { InkEngine.inRepeatChain(it, closing) })
+
+        val finished = closing.copy(finished = true)
+        for (position in words) {
+            assertEquals(InkEngine.State.Recited, InkEngine.wordState(position, finished, isActiveAyah = true, dimmed = false))
+            assertFalse(InkEngine.inRepeatChain(position, finished))
+        }
+    }
+
     private fun active(
         wordPosition: Int,
         durationMs: Long = 600,
@@ -595,7 +610,7 @@ class InkEngineTest {
     // --- sweepMs ---
 
     @Test
-    fun `sweep follows the word duration corrected for speed`() {
+    fun `sweep follows the word duration corrected for speed`() = withHighlightLead(0) {
         assertEquals(600, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 1f))
         assertEquals(300, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 2f))
         assertEquals(1200, InkEngine.sweepMs(active(1, durationMs = 600), playbackSpeed = 0.5f))
@@ -628,7 +643,7 @@ class InkEngineTest {
     }
 
     @Test
-    fun `a short word borrows its bloom from the word before, not past its own end`() {
+    fun `a short word borrows its bloom from the word before, not past its own end`() = withHighlightLead(0) {
         // 3:8 Alafasy: بَعۡدَ (579 ms) hands to إِذۡ (503 ms). The tempo floor
         // asks 754 ms for إِذۡ; up to 35 % of بَعۡدَ is lent instead of trailing.
         val lead = requireNotNull(InkEngine.shortWordLead(
@@ -699,8 +714,23 @@ class InkEngineTest {
         )
         assertEquals(
             InkEngine.tuning.maxSweepMs,
-            InkEngine.sweepMs(active(1, durationMs = 60_000), playbackSpeed = 1f),
+            InkEngine.sweepMs(active(1, durationMs = 60_000).copy(nextWordPosition = 2), playbackSpeed = 1f),
         )
+    }
+
+    @Test
+    fun `a verse's last word is inked for as long as it is held`() {
+        val closer = active(1, durationMs = 11_000)
+        assertEquals(11_000, InkEngine.sweepMs(closer, playbackSpeed = 1f))
+        assertEquals(22_000, InkEngine.sweepMs(closer, playbackSpeed = .5f))
+        assertEquals(11_000, InkEngine.tempoSweepMs(11_000, "إِذۡ", paced = false))
+        val shipped = InkEngine.tuning
+        try {
+            InkEngine.tuning = shipped.copy(waqfByVoice = false)
+            assertEquals(shipped.maxSweepMs, InkEngine.sweepMs(closer, playbackSpeed = 1f))
+        } finally {
+            InkEngine.tuning = shipped
+        }
     }
 
     @Test
@@ -728,6 +758,8 @@ class InkEngineTest {
     fun `highlight lead raises the short-hold sweep floor`() {
         val savedLead = InkEngine.highlightLeadMs
         try {
+            // As shipped: 260 ms of its own and the 240 ms lead.
+            assertEquals(500, InkEngine.minSweepFloorMs())
             InkEngine.highlightLeadMs = 0
             assertEquals(
                 InkEngine.tuning.minSweepMs,

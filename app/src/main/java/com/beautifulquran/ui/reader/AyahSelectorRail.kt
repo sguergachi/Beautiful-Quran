@@ -6,10 +6,8 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -54,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.data.AyahSelectorSide
@@ -65,6 +64,7 @@ import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.setManagedColor
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuranTypeProfile
 import com.beautifulquran.ui.theme.SerifFontFamily
 import com.beautifulquran.ui.theme.typeScale
@@ -223,10 +223,7 @@ private suspend fun settleDialWheel(
     val target = anim.value.roundToInt().coerceIn(1, ayahCount)
     anim.animateTo(
         targetValue = target.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = PaperPhysics.sheet(),
         initialVelocity = if (flung) 0f else velocity,
     ) {
         setPosition(value)
@@ -242,6 +239,9 @@ private suspend fun settleDialWheel(
  * larger than the rows were originally, never crowd the rows around them.
  */
 internal val AyahRailTickSpacing = 17.dp
+
+/** While gathering, the strip stops short of the ordinals in the margin. */
+internal val AyahRailGatherHitWidth = 14.dp
 
 /** Gradient stops in the feather where the rail's clean paper melts into the page. */
 private const val WashFeatherSteps = 10
@@ -274,6 +274,8 @@ internal fun AyahSelectorRail(
      * animated [chromeAlpha] (which would recompose the rail on every fade
      * frame). The gesture handler still consults [chromeAlpha] at touch time. */
     interactive: Boolean,
+    /** Width of the collapsed tap strip, in from the screen edge. */
+    collapsedHitWidth: Dp = 44.dp,
     onJumpToAyah: (Int) -> Unit,
     onExpandedChange: (Boolean) -> Unit,
     /** Root-space center of the collapsed stack for contextual education. */
@@ -329,7 +331,7 @@ internal fun AyahSelectorRail(
         // Collapse stays anchored on the committed ayah — dialPosition is not
         // touched, so the wheel fades out where the reader left it instead of
         // snapping back to the pre-jump scroll position.
-        expansion.animateTo(0f, spring(dampingRatio = 1f, stiffness = 200f))
+        expansion.animateTo(0f, PaperPhysics.sheetFraction)
         commitProgress.snapTo(0f)
         releaseJob = null
     }
@@ -834,7 +836,7 @@ internal fun AyahSelectorRail(
                     .then(
                         if (expanded) Modifier.fillMaxHeight() else Modifier.height(collapsedHitHeight),
                     )
-                    .width(if (expanded) 92.dp else 44.dp)
+                    .width(if (expanded) 92.dp else collapsedHitWidth)
                     .pointerInput(ayahCount) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -874,7 +876,7 @@ internal fun AyahSelectorRail(
                                 scope.launch {
                                     expansion.animateTo(
                                         1f,
-                                        spring(dampingRatio = 0.85f, stiffness = 340f),
+                                        PaperPhysics.sheetFraction,
                                     )
                                 }
                                 if (activation == CollapsedRailActivation.TAP) {

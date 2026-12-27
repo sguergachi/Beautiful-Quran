@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { PageNumberScript, Settings } from '../../data/settings'
-import { showsPreviewAnnotation, showsPreviewWordGloss } from '../../data/customizePolicy'
+import { showsPreviewAnnotation, showsWordTiles } from '../../data/customizePolicy'
 import { runtimeMushafCache } from '../../data/runtimeMushaf'
 import { QuranRepository } from '../../data/repository'
 import { formatAyahNumberMark, mushafHeadFigures } from '../../util/digits'
@@ -101,7 +101,7 @@ export function ReadingPreview({ settings }: { settings: Settings }) {
             <ScrollBody
               mode={readingMode}
               arabicMarks={arabicMarks}
-              showGloss={showsPreviewWordGloss(readingMode, showWordGloss)}
+              showGloss={showsWordTiles(readingMode, showWordGloss)}
               showTransliteration={showTransliteration}
               showTranslation={showTranslation}
               showNote={showsPreviewAnnotation(readingLayout, annotationsEnabled)}
@@ -170,7 +170,7 @@ function ScrollBody({
           {SAMPLE_ARABIC_1}{' '}{mark(SAMPLE_AYAH_1, arabicMarks)}
         </p>
       )}
-      {bilingual && showTransliteration ? (
+      {showGloss && showTransliteration ? (
         <p className="reading-preview__translit" dir="ltr">{SAMPLE_TRANSLIT}</p>
       ) : null}
       {bilingual && showTranslation ? <p className="reading-preview__english">{SAMPLE_ENGLISH}</p> : null}

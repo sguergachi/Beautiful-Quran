@@ -38,6 +38,7 @@ jobs:
           python3 tools/test_verified_word_split.py
           python3 tools/test_word_split_evidence.py
           python3 tools/test_find_flattened_resays.py
+          python3 tools/test_find_late_tails.py
           python3 tools/test_qf_timing_parity.py
           python3 tools/test_qf_timing_build.py
           python3 tools/test_sync_qf_timings.py

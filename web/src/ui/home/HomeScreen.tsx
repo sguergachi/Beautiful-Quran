@@ -15,7 +15,9 @@ import { FloatingPlayback } from './FloatingPlayback'
 import { SearchDials } from './SearchDials'
 import { PinChapterTip } from './PinChapterTip'
 import { usePinChapterLesson } from './usePinChapterLesson'
-import { chapterOpenAyah, shouldDismissSearchOnScroll } from './continuePlace'
+import { chapterOpen } from '../reader/chapterPlace'
+import { chapterPlace } from '../../data/chapterPlaces'
+import { shouldDismissSearchOnScroll } from './continuePlace'
 import { readChapterListScroll, writeChapterListScroll } from './chapterListScroll'
 import { chapterRowKey, pinnedChapterLists, reflowDeltas } from './pinnedChapters'
 import {
@@ -409,9 +411,17 @@ export function HomeScreen({
   }
   const openChapter = (surahId: number) => {
     pinLesson.close()
-    const ayah = chapterOpenAyah({ surahId, ayahTarget: ayahTarget ?? null, lastSurah, lastAyah })
-    if (ayah != null) appStore.openReading(surahId, ayah)
-    else appStore.openSurah(surahId)
+    // Without a typed verse the chapter opens where it was last left.
+    const { ayah, restored } = chapterOpen({
+      surahId,
+      ayahCount: state.surahs.find((s) => s.id === surahId)?.ayahCount ?? 0,
+      explicitAyah: ayahTarget ?? null,
+      rememberedAyah: chapterPlace(surahId),
+      lastSurah,
+      lastAyah,
+    })
+    const intent = restored ? 'restored' : ayah != null ? 'reading' : 'chapter'
+    appStore.openSurah(surahId, ayah ?? 1, undefined, undefined, [], intent)
   }
   const chapterRow = (s: (typeof filtered)[number]) => {
     const onBand = bandIds.has(s.id)
@@ -670,6 +680,9 @@ export function HomeScreen({
         sheetRef={sheetRef}
         scrollerRef={scrollerRef}
         layoutKey={`${filtered.length}|${pinnedSurahIds.join(',')}|${showFloat}`}
+        pinned={continueSurah != null && pinnedSurahIds.includes(continueSurah.id)}
+        drying={dryingKey != null && dryingKey === placeKey}
+        onToggle={() => continueSurah && togglePinned(continueSurah.id)}
         onFloatChange={onContinueFloat}
         onPrepare={() => continueSurah && prepareChapter(continueSurah.id)}
         onOpen={() => continueSurah && appStore.openReading(continueSurah.id, lastAyah)}

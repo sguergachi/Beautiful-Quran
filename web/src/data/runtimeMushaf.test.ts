@@ -225,6 +225,9 @@ describe('RuntimeMushafCache', () => {
     )
 
     await cache.restore()
+    // The cover does not wait for a refresh that is only due.
+    expect(cache.status().phase).toBe('refreshing')
+    await cache.refresh()
 
     expect(calls[0]).toContain('sync_token=boot-token')
     expect(calls.some((url) => url.includes('bootstrap=true'))).toBe(true)
@@ -271,6 +274,9 @@ describe('RuntimeMushafCache', () => {
     )
 
     await cache.restore()
+    // The cover does not wait for a refresh that is only due.
+    expect(cache.status().phase).toBe('refreshing')
+    await cache.refresh()
 
     expect(cache.word(5, 1, 1)?.translation_en).toBe('O')
     expect(cache.status().phase).toBe('error')
@@ -295,6 +301,9 @@ describe('RuntimeMushafCache', () => {
     )
 
     await cache.restore()
+    // The cover does not wait for a refresh that is only due.
+    expect(cache.status().phase).toBe('refreshing')
+    await cache.refresh()
 
     expect(first.store.value).toBeNull()
     expect(cache.word(5, 1, 1)).toBeNull()

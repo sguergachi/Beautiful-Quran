@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -349,6 +350,8 @@ fun <T> InkCircledChoiceRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            // The first word stands on the text rule; only its circle overhangs.
+            .offset(x = -ChoicePad)
             .inkBrushCircleMark(circle, selectedIndex),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -361,11 +364,14 @@ fun <T> InkCircledChoiceRow(
                 onSelect = { onSelect(entry) },
                 modifier = Modifier
                     .inkBrushCircleTarget(circle, index)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = ChoicePad),
             )
         }
     }
 }
+
+/** Air each side of a choice, inside its circle. */
+private val ChoicePad = 4.dp
 
 /**
  * The same vocabulary stacked vertically, for choices whose labels are too long

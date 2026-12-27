@@ -220,6 +220,34 @@ The model is therefore a **gated hint**, built from four parts:
   are adjacent and the wash feather blurs most of the difference, so flipping it
   page-wide is a pacing change that wants its own review. The basmalah preface
   (`BasmalahWash`) opts in, where that one park is over half the clip.
+  This fixed share now paces only the basmalah preface, and closers with
+  **Waqf by voice** switched off.
+- **Waqf by voice** (`Tuning.waqfByVoice`, Ink Lab → Tajweed, default on). How
+  long a reciter holds a closing word is theirs to choose, so a share of the
+  word cannot say it: Al-Husary's 5 s `لِّلۡمُتَكَبِّرِينَ` (39:60) was fully inked
+  over 3 s before his voice ended. Instead the letters before the stop are inked
+  at the **beat the reciter keeps in the rest of the verse**
+  (`TajweedPacing.beatMs`: the median time per count over its other words, a
+  sākin letter taking a full count), and the hold is **whatever is left of their
+  voice** (`closerHoldShare`). It lands on the letter the stop lengthens: the
+  madd before the closer, or the alif of a closing fatḥatān (`كُفُورٗا`), silent
+  in connected speech. The voice's length is the silence gate's
+  (`HighlightWashWindow.voicedMs`). With under three usable words in the verse
+  the word's own counts share out its time, the hold counting 4.
+
+  Checked against phoneme CTC on 410 closers that end in a madd and a
+  consonant (six reciters, 95 random verses and 39:60): the moment the closing
+  letter is half inked, against when it is heard.
+
+  | | median | median error | 90th percentile |
+  |---|---|---|---|
+  | fixed share | 561 ms early | 561 ms | 1168 ms |
+  | by voice | 50 ms early | 98 ms | 193 ms |
+
+  Every other word ends where the next begins, as far ahead of the voice as it
+  started (`highlightLeadMs`), but the last word has only the voice to end with,
+  so it is held that much longer (`ActiveWord.inkLeadMs`, `closingQuiet`).
+  English reading keeps its own clock and the fixed share.
 - **Wasl connect (nūn rules).** When the **previous** word ends in nūn sākinah
   or tanwīn and **this** word starts with idghām (`يرملون`), iqlāb (`ب`), or
   ikhfāʾ (the fifteen letters), the nūn is absorbed under wasl and the
@@ -371,7 +399,14 @@ word nothing of its own is the word itself, not an echo. A paced word stops
 the gate at its spoken end, since its letter curve already rests through the
 timed gap. A verse whose audio is not analysed yet also keeps the
 timed clock. Ink Lab → Tajweed → **Silence gate** (default on) compares.
-Android only: the web reader has no audio pause detection.
+
+**On web** a browser cannot run the native engine, so the loudness comes from
+the PCM the tarjīʿ worker has already decoded (`voicePauses.ts`, 13 ms hops,
+the same rules; `silence-parity.txt` holds both to the same answers). The gate
+is `WashClock`. Each word captures its pauses when it starts, so nothing needs
+pinning, and English words keep the timed clock. On 220 verses of five reciters
+it found 461 of the 472 pauses the native engine found, with median edges
+within 7 ms.
 
 ### Join by voice — a written join is drawn only if it is heard
 
@@ -398,6 +433,7 @@ Shuraym and Hani (`native/quiet` levels, the app's pause rules):
 Until the verse's audio is analysed, the written join stands. Ink Lab →
 Tajweed → **Join by voice** (default on) compares. Joins across verse
 boundaries are still never drawn.
+Web follows the same rule (`WaslByVoice.ts`), for Arabic ink only.
 
 ## Integration — what changed where (Android, implemented)
 
@@ -410,6 +446,7 @@ boundaries are still never drawn.
   **Tajweed** tab: the `tajweedPacing` master toggle, `holdMadd` /
   `holdGhunnah` / `holdWaqf` / `holdConnect`, and the `cruiseCap`,
   `waqfShare`, `waqfLengthScale`, `holdCreep` and `pacedFeather` sliders.
+  `closingVoice` gives a closing word its `TajweedPacing.Voice`.
 - **`ActiveWord`** — carries `spokenMs` (segment end − start) alongside the
   karaoke-hold `durationMs`, so the curve can rest after the voice stops.
 - **Renderer** — `AyahBlock` computes the active word's curve next to
@@ -475,9 +512,7 @@ Known approximations, accepted for v1:
 - Counts assume uniform tempo within a word; real reciters also glide.
 - Widths are uniform per letter event (see the width-fractions section).
 - Cross-word nūn rules (idghām / iqlāb / ikhfāʾ) are implemented same-ayah;
-  cross-ayah wasl and iẓhār are not. Madd ʿāriḍ at waqf still force-weights
-  the final letter by default; `Hold.maddAaridWaqf` detects the madd letter and
-  is on only for the basmalah preface. Hamzat wasl is
+  cross-ayah wasl and iẓhār are not. Hamzat wasl is
   always treated as elided (true mid-flow, slightly early at an utterance
   start).
 - Word-level `startMs`/`endMs` are themselves ±73 ms — letter pacing inherits

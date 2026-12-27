@@ -24,7 +24,7 @@ describe('MediaSessionBridge', () => {
     expect(createMetadata).not.toHaveBeenCalled()
   })
 
-  it('binds the four transport actions once', () => {
+  it('binds the four transport actions and takes the skip buttons away', () => {
     const handlers = new Map<string, () => void>()
     const session = {
       metadata: null,
@@ -40,7 +40,7 @@ describe('MediaSessionBridge', () => {
       vi.fn(),
     )
 
-    expect(session.setActionHandler).toHaveBeenCalledTimes(4)
+    expect(session.setActionHandler).toHaveBeenCalledTimes(6)
     handlers.get('play')?.()
     handlers.get('pause')?.()
     handlers.get('previoustrack')?.()
@@ -72,6 +72,6 @@ describe('MediaSessionBridge', () => {
 
     expect(createMetadata).toHaveBeenCalledWith(track)
     expect(session.metadata).toBe(track)
-    expect(session.setActionHandler).toHaveBeenCalledTimes(4)
+    expect(session.setActionHandler).toHaveBeenCalledTimes(6)
   })
 })

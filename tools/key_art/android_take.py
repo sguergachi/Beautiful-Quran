@@ -100,14 +100,14 @@ def main():
         adb("shell", "cmd", "overlay", "disable", "com.android.internal.systemui.navbar.gestural", check=False)
         adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset")
     elif cmd in ("theme", "textsize"):
-        # playing hides the reader chrome: pause, reopen, wait for Settings
+        # playing hides the reader chrome: pause, reopen, wait for More
         adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE", check=False)
         open_reader(); time.sleep(3)
         for _ in range(5):
-            if find("Settings"):
+            if find("More"):
                 break
             time.sleep(1.5)
-        tap_label("Settings"); tap_label("Customize")
+        tap_label("More"); tap_label("All settings"); tap_label("Customize")
         if cmd == "theme":
             tap_label(sys.argv[2])
         else:
@@ -141,10 +141,10 @@ def main():
         adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PAUSE", check=False)
         open_reader(); time.sleep(3)
         for _ in range(5):
-            if find("Settings"):
+            if find("More"):
                 break
             time.sleep(1.5)
-        tap_label("Settings"); tap_label("Customize")
+        tap_label("More"); tap_label("All settings"); tap_label("Customize")
         tap_label(theme); tap_label(layout)
         for _ in range(3):                       # VIEW sits below the fold
             hits = sorted((b for t, d, b in nodes() if t == view), key=lambda b: b[1])

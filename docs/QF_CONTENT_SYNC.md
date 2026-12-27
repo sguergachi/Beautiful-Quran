@@ -92,7 +92,9 @@ identity.
    reader entry, or manual refresh starts a new bounded episode. A successful
    first fill keeps the entrance cover over the empty Mushaf; a failed fill
    releases the app so offline scrolling and settings remain usable while the
-   next retry or connectivity event repairs the leaf.
+   next retry or connectivity event repairs the leaf. Only that first fill (or
+   an expired cache) holds the cover: a refresh that is merely due runs behind
+   the open book.
 6. At day seven, QF-derived reader fields are withheld until a successful sync.
    Non-Content-Sync supplement rows are also removed from persistent storage.
 7. A rejected sync checkpoint (HTTP 400, 404, or 410) discards no readable data immediately: the client
@@ -237,6 +239,14 @@ timing clock/coverage, and exports immutable view payloads. `--publish` uploads
 the payloads before accepting exact-source manifests. Keep the work directory
 outside the checkout with mode 0700 and the maintenance key file at mode 0600.
 The key permits only timing maintenance; QF credentials stay in Cloudflare.
+
+`--publish` uploads with a Cloudflare API token saved once at
+`~/.config/beautiful-quran/cloudflare-api-token` (mode 0600, beside the
+maintenance key; `--cloudflare-token-file` or `CLOUDFLARE_API_TOKEN` override
+it). Create it from the **Edit Cloudflare Workers** template: a read-only token
+lists KV but fails on the bulk put. Wrangler's OAuth login is not used because it
+expires and cannot refresh without a browser. The command checks the token before
+the build, so a missing one fails in seconds.
 
 ```bash
 python3 tools/sync_qf_timings.py \

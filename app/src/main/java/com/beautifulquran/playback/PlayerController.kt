@@ -55,6 +55,8 @@ data class PlayerUiState(
     val isConnected: Boolean = false,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Asked to play, whether or not sound has arrived. */
+    val playRequested: Boolean = false,
     val nowPlaying: NowPlaying? = null,
     /** The chapter whose last ayah has just played out; null while anything is loaded to play. */
     val finishedSurahId: Int? = null,
@@ -66,7 +68,13 @@ data class PlayerUiState(
     val positionEvents: PlaybackPositionEvents = PlaybackPositionEvents(),
     /** Requested place, independent of MediaController's duplicate seek callbacks. */
     val positionIntentId: Long = 0L,
-)
+) {
+    /** Playing, but the sound is still on its way. */
+    val awaitingSound: Boolean get() = isBuffering && playRequested
+
+    /** What Play/Pause shows, and so what a tap on it does. */
+    val offersPause: Boolean get() = isPlaying || awaitingSound
+}
 
 /** Only a deliberate seek, automatic repeat, or playlist replacement starts
  * a new ink performance. Source corrections never do. */
@@ -141,7 +149,10 @@ class PlayerController(private val context: Context) {
     private var timelineEmpty = true
 
     val positionMs: Long
-        get() = controller?.currentPosition ?: 0L
+        get() {
+            FollowedPosition.player.read()
+            return controller?.currentPosition ?: 0L
+        }
 
     /** The loaded chapter restart: its basmalah clip when present, otherwise ayah 1. */
     val chapterOpeningAyah: Int
@@ -158,6 +169,13 @@ class PlayerController(private val context: Context) {
     fun setSkipSilenceGaps(enabled: Boolean) {
         skipSilenceGaps = enabled
     }
+
+    /** Set by the service: each verse file is followed by a silence, so a
+     * repeat must play it out and turn back afterwards. */
+    var pausesBetweenVerses = false
+
+    /** Set by the service: the pause between verses now running, or last run out. */
+    internal var verseSilence: VerseSilence? = null
 
     private val openingPositionMs: Long
         get() = if (skipSilenceGaps) C.TIME_UNSET else 0L
@@ -336,6 +354,7 @@ class PlayerController(private val context: Context) {
         _state.value = _state.value.copy(
             isPlaying = playing,
             isBuffering = player.playbackState == Player.STATE_BUFFERING,
+            playRequested = player.playWhenReady,
             nowPlaying = if (ended && !forcePlaying) {
                 null
             } else {
@@ -396,8 +415,7 @@ class PlayerController(private val context: Context) {
     private fun loopRangeIfNeeded(player: Player): Boolean {
         val range = repeatRange ?: return false
         if (player.mediaItemCount == 0) return false
-        val lastIdx = playlistIndex(range.last).coerceAtMost(player.mediaItemCount - 1)
-        val firstIdx = playlistIndex(range.first).coerceIn(0, player.mediaItemCount - 1)
+        val (firstIdx, lastIdx) = repeatIndices(player, range)
         val idx = player.currentMediaItemIndex
         val endedAtRangeEnd = player.playbackState == Player.STATE_ENDED && idx >= lastIdx
         if (idx > lastIdx || endedAtRangeEnd) {
@@ -535,7 +553,9 @@ class PlayerController(private val context: Context) {
     }
 
     fun togglePlayPause() = withController { c ->
-        if (c.isPlaying) c.pause() else c.play()
+        // A stall mid-verse still shows Pause ([PlayerUiState.offersPause]), so it must pause.
+        val awaitingSound = c.playbackState == Player.STATE_BUFFERING && c.playWhenReady
+        if (c.isPlaying || awaitingSound) c.pause() else c.play()
     }
 
     /** Clear play intent even while buffering, so one-shot clips cannot resume later. */
@@ -633,8 +653,27 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    /** The item a repeat returns to after [endedIndex]'s pause, or null when
+     * that item does not close the range. */
+    internal fun wrapRepeatAfterPause(endedIndex: Int): Int? {
+        val range = repeatRange ?: return null
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0) return null
+        val (firstIdx, lastIdx) = repeatIndices(c, range)
+        if (endedIndex != lastIdx) return null
+        beginPositionIntent()
+        recordRepeatWrap(c, lastIdx, firstIdx)
+        return firstIdx
+    }
+
     private fun playlistIndex(ayah: Int): Int =
         if (basmalahLeadIn) ayah else ayah - 1
+
+    /** The first and last playlist items of [range] in [player]'s queue, which
+     * must not be empty. */
+    private fun repeatIndices(player: Player, range: IntRange): Pair<Int, Int> =
+        playlistIndex(range.first).coerceIn(0, player.mediaItemCount - 1) to
+            playlistIndex(range.last).coerceAtMost(player.mediaItemCount - 1)
 
     private fun recordRepeatWrap(player: Player, lastIndex: Int, firstIndex: Int) {
         val last = parseMediaId(player.getMediaItemAt(lastIndex).mediaId) ?: return
@@ -653,8 +692,7 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                val firstIdx = playlistIndex(range.first).coerceIn(0, c.mediaItemCount - 1)
-                val lastIdx = playlistIndex(range.last).coerceAtMost(c.mediaItemCount - 1)
+                val (firstIdx, lastIdx) = repeatIndices(c, range)
                 val idx = c.currentMediaItemIndex
                 if (!c.isPlaying) {
                     delay(REPEAT_BOUNDARY_PAUSED_POLL_MS)
@@ -671,7 +709,9 @@ class PlayerController(private val context: Context) {
                     continue
                 }
 
-                if (idx == lastIdx && c.currentPosition >= repeatBoundary(c)) {
+                // With a pause between verses the service turns back, after it.
+                val turnsAfterSilence = repeatTurnsAfterSilence(pausesBetweenVerses, listening = skipSilenceGaps)
+                if (idx == lastIdx && !turnsAfterSilence && positionMs >= repeatBoundary(c)) {
                     endedLoopHandledIndex = idx
                     beginPositionIntent()
                     recordRepeatWrap(c, lastIdx, firstIdx)

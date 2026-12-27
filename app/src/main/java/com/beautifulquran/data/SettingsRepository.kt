@@ -110,6 +110,9 @@ enum class BrushCircleStyle {
 /** The longest pause between verses Playback offers. */
 const val MAX_VERSE_GAP_SECONDS = 5
 
+/** The pause between verses that lasts as long as the translation takes to read. */
+const val VERSE_GAP_AUTO = -1
+
 data class Settings(
     val reciterId: Int = 1,
     val favoriteReciterIds: Set<Int> = DEFAULT_FAVORITE_RECITER_IDS,
@@ -117,7 +120,8 @@ data class Settings(
     val pinnedSurahIds: List<Int> = emptyList(),
     /** When a chapter ends, carry on to the next one down the Chapters page. */
     val autoplayNextChapter: Boolean = false,
-    /** Silence after each verse before the next begins, in seconds; 0 is none. */
+    /** Silence after each verse before the next begins, in seconds; 0 is none,
+     * [VERSE_GAP_AUTO] paces it by the translation. */
     val verseGapSeconds: Int = 0,
     /** Repeating a whole chapter opens with the basmalah only the first time round. */
     val skipRepeatedBasmalah: Boolean = true,
@@ -166,6 +170,9 @@ data class Settings(
     /** Developer-only: which ink-brush circle to paint around selected enums. */
     val brushCircleStyle: BrushCircleStyle = BrushCircleStyle.BASELINE,
 ) {
+    /** Whether any pause is chosen, the automatic one included. */
+    val pausesBetweenVerses: Boolean get() = verseGapSeconds != 0
+
     /** Disabling developer mode also disables this experiment, retaining its preference. */
     val useAiEnglishAlignment: Boolean
         get() = developerModeEnabled && aiEnglishAlignmentEnabled
@@ -238,7 +245,7 @@ class SettingsRepository(context: Context) {
             prefs.getStringSet("pinnedSurahIds", null),
         ),
         autoplayNextChapter = prefs.getBoolean("autoplayNextChapter", false),
-        verseGapSeconds = prefs.getInt("verseGapSeconds", 0).coerceIn(0, MAX_VERSE_GAP_SECONDS),
+        verseGapSeconds = prefs.getInt("verseGapSeconds", 0).coerceIn(VERSE_GAP_AUTO, MAX_VERSE_GAP_SECONDS),
         skipRepeatedBasmalah = prefs.getBoolean("skipRepeatedBasmalah", true),
         fontScale = prefs.getFloat("fontScale", 1f),
         readingMode = prefs.enum("readingMode", ReadingMode.ARABIC_ENGLISH),
@@ -461,6 +468,12 @@ class SettingsRepository(context: Context) {
         }
     }
 }
+
+/** Pins a chapter at the foot of the band, or unpins it. */
+fun Settings.togglePinned(surahId: Int): Settings = copy(
+    pinnedSurahIds =
+        if (surahId in pinnedSurahIds) pinnedSurahIds - surahId else pinnedSurahIds + surahId,
+)
 
 /**
  * Pins in the order they were made. Installs from before pins had an order

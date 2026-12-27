@@ -358,6 +358,15 @@ class MushafFollowTurnTest {
             ),
         )
         assertFalse(
+            "a pause holds the finished verse",
+            mushafTailTurnAllowed(
+                nextTimingPage = null,
+                followingPage = 59,
+                isFinalAyah = false,
+                holdsVerseEnd = true,
+            ),
+        )
+        assertFalse(
             mushafTailTurnAllowed(
                 nextTimingPage = null,
                 followingPage = 59,
@@ -378,6 +387,21 @@ class MushafFollowTurnTest {
         assertFalse(mushafChapterHandOffTurns(603, 0, followingVoice = true))
         assertFalse(mushafChapterHandOffTurns(5, 5, followingVoice = true))
         assertFalse(mushafChapterHandOffTurns(0, 1, followingVoice = false))
+    }
+
+    @Test
+    fun `autoplay leaves a leaf turned to by hand where it is`() {
+        fun leaves(finished: Int, opened: Int, following: Boolean, on: Set<Int>) =
+            mushafHandOffLeavesLeaf(finished, opened, following, on)
+        assertTrue(leaves(2, 3, following = false, on = setOf(18)))
+        // Following the voice, or still on the chapter that played out.
+        assertFalse(leaves(2, 3, following = true, on = setOf(18)))
+        assertFalse(leaves(2, 3, following = false, on = setOf(2, 3)))
+        // A chapter the reader opened, not one autoplay moved on to.
+        assertFalse(leaves(0, 3, following = false, on = setOf(18)))
+        assertFalse(leaves(2, 36, following = false, on = setOf(18)))
+        // A leaf that names no verse says nothing about what is being read.
+        assertFalse(leaves(2, 3, following = false, on = emptySet()))
     }
 
     @Test

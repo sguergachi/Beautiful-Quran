@@ -257,6 +257,10 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
    through provider outages, with withdrawal/revocation purging the appropriate
    content. Recitation audio uses a 1 GB listening LRU in cacheDir; explicit
    downloads are kept in filesDir. See `docs/QF_CONTENT_SYNC.md`.
+   Publishing runtime timings (`tools/sync_qf_timings.py --publish`) reads the
+   saved Cloudflare token at `~/.config/beautiful-quran/cloudflare-api-token`
+   (0600). Never ask the user for it again while that file works. If the file is
+   missing or the upload is refused, ask once and save the new token there.
 7. **Ink / karaoke fidelity is non-negotiable (Android + web).** The signature
    product moment is the soft directional ink wash: each word reveals with a
    **visible faded leading edge** (smootherstep `letterFadeIn` /
@@ -344,6 +348,7 @@ close a `Timings patch — …` GitHub issue, **do this checklist in order**:
 | Restore invents a flush same-word pair (gap < 300 ms) | `collapse_invented_flush_repeats` in `apply_timing_repairs` | `pipeline: "invented_flush_restore"` case |
 | qdc has 1..n+1 because QAC glued ما (وَمَالِيَ) | `fold_qdc_fused_ma` in `adjust_qdc_segments` | `pipeline: "adjust_qdc_segments"` case |
 | CTC repeat-vs-split / restore / drop quality | regenerate `tools/timing_repairs/` (`~/qasr`) | generator tests + rebuild |
+| A verse's closing words timed after the voice (last word only in the reverb, ink stuck on the word before) | `tools/find_late_tails.py` dual-model audit → generated `retime_late_tail` | `pipeline: "timing_correction"` case + `tools/test_find_late_tails.py` |
 | Single boundary steal, no structural signal | weighted source-conflict validation + surgical `kind: "boundary"` repair | `pipeline: "boundary_repair"` case |
 | Whole ayah starts early because its MP3 has encoded silence | regenerate the reciter with `tools/detect_audio_onsets.py` | `pipeline: "leading_silence_offset"` case |
 | Missing positions, unsafe clock, or marks outside the MP3 | fix the source/class; `finalize_timing_rows` completes, falls back, or withholds | completion/physics checks in `tools/test_build_db.py` |

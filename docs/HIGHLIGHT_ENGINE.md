@@ -63,6 +63,14 @@ covered by `HighlightEngineTest`:
 - **Nothing is lit before the first word starts** — this covers the basmalah
   lead-in on the first ayah of a surah, where audio plays before word 1.
 - **Nothing is lit after the last word ends** (`positionMs >= last.endMs`).
+  The reader reads this rule on the *voice*: its ink clock runs ahead, so it
+  asks `activeInfo(positionMs, leadMs)`, which keeps the last word lit for that
+  lead (`closingInkLeadMs`, `litWithLead`). The Timings Lab uses the same, and
+  pins the verse's own pauses (`EnglishPauses`) as the reader does, so the
+  word stops inking with the voice there too.
+  With a pause between verses the reader still keeps the verse's words *read*
+  until the next is heard: `closingInfo(positionMs)` hands back the last
+  occurrence as a `finished` `ActiveWord`, which is Active for no word.
 - **Empty timings light nothing** (returns `null`).
 
 ## The core: `activeIndex` (binary search)
@@ -183,6 +191,15 @@ size. Authoritative Media3/browser revisions distinguish clock corrections from
 new ink performances. Frame projection uses media time before manual output
 lag, word-only lead, opening ramp, and clamping. Media3 already corrects its
 position for presentation, so no Bluetooth preset is subtracted again.
+
+The sample is only as fresh as the player's own position. With dynamic
+scheduling the player sleeps half an audio buffer at a time (about 250 ms on
+the emulator), and the session re-anchors the controller to that stale value
+every 3 s and after each seek, which made the ink late by a different amount on
+each play. `FollowedPosition` keeps the player on its ordinary 10 ms schedule
+while anything reads the position, and lets it sleep when nothing does.
+`VerseGapPlayer`, the session's view of the player, adds the time since the
+player last looked, so a stalled player thread cannot leave a stale anchor.
 See [OUTPUT_LATENCY.md](OUTPUT_LATENCY.md).
 
 Arabic, repeat, and wasl motion capture media windows instead of starting

@@ -35,6 +35,13 @@ export class PreparedTimings {
     return idx == null ? null : this.infoAtOccurrence(idx)
   }
 
+  /** The closing word once it has been said, else null: keeps a finished verse
+   * inked through a pause before the next (Android `closingInfo`). */
+  closingInfo(positionMs: number): ActiveInfo | null {
+    const last = this.segments.length - 1
+    return last >= 0 && positionMs >= this.segments[last]!.endMs ? this.infoAtOccurrence(last) : null
+  }
+
   activeOccurrence(positionMs: number): number | null { return activeIndex(this.segments, positionMs) }
 
   infoAtOccurrence(idx: number): ActiveInfo {
