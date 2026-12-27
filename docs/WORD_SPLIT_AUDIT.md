@@ -42,10 +42,14 @@ merges in a row need joint inference before generation.
 
 ## Reproduce the corpus search
 
+Since `quran-v81.db` the release database holds every voice as delivered: pass it
+to `inventory` as it is. `capture` is only for the views older app versions
+download.
+
 Use private local scratch. Raw runtime packs and the combined database must
 not be committed. `capture` preserves independent bundled rows and fetches all
 six reviewed QF timing views, validating identities, revisions and coverage.
-An ordinary release database alone is incomplete because it excludes these
+A release database before v81 is incomplete because it excludes these
 runtime voices; the auditor rejects that omission.
 
 ```bash

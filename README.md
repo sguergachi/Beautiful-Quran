@@ -114,14 +114,11 @@ verifies that it is signed with the upload certificate expected by Google Play.
 In a linked Git worktree it also checks the primary checkout for
 `release.keystore`; set `RELEASE_KEYSTORE_FILE` to use a key stored elsewhere.
 
-`tools/build_db.py` prepares Quran text, morphology, and independent timing
-corpora for the committed asset. Six repeat-aware voices use authenticated
-Quran Foundation Content Sync through the app's Worker; the canonical Python
-pipeline normalizes their audio clock and gates every change with acoustic
-evidence before a runtime timing view is published. Neither those timing rows
-nor QF word gloss, transliteration, QCF, or page-layout values are bundled.
-Timings are cached atomically and remain usable offline after the first download,
-including during provider outages. CI (GitHub Actions) runs unit tests on
+`tools/build_db.py` prepares Quran text, morphology, and the word timings of
+every voice for the committed asset. The timings are ours: aligned from the
+recordings the app streams (`tools/reciter_align`), repeats included, except
+Yasser Al-Dosari's, from Qur'anic Universal Audio. No Quran.com timing is bundled or downloaded, and QF word gloss,
+transliteration, QCF, and page-layout values are never bundled. CI (GitHub Actions) runs unit tests on
 every push; on `master`
 it also assembles the release APK and publishes it to the rolling latest release.
 
@@ -223,12 +220,11 @@ If host Vulkan is broken on your machine, you can still fall back with
 | Uthmani text + Saheeh Intl. translation | [quran-json](https://github.com/risan/quran-json) (Tanzil / Al Quran Cloud) | free with attribution |
 | Word-by-word gloss + transliteration + QCF layout (runtime cache only) | Quran Foundation authenticated Content API | governed by QF Developer Terms |
 | Root / lemma / morphology | [Quranic Arabic Corpus](http://corpus.quran.com) v0.4 | free with attribution + link |
-| Word timing clock/fallback | [cpfair/quran-align](https://github.com/cpfair/quran-align) | CC-BY 4.0 |
+| Word timings, repeats included | our own alignment of each recording ([tools/reciter_align](tools/reciter_align/README.md)) | with Quran Muaalem v3.2 and quran-phoneme-w2v-bert (MIT), XLSR-53 Arabic (Apache 2.0), MMS (CC-BY-NC 4.0) |
 | Yasser Al-Dosari word timings | [Qur'anic Universal Audio](https://github.com/Wider-Community/quranic-universal-audio) | CC-BY 4.0 |
-| Repeat topology (runtime cache only) | Quran Foundation authenticated Content Sync, normalized and acoustically reviewed | governed by QF Developer Terms |
 | Recitation audio | [everyayah.com](https://everyayah.com) | free; rights remain with reciters |
 | Arabic typeface | KFGQPC HAFS Uthmanic Script, King Fahd Complex | redistribution permission/official license confirmation pending |
 
-The [authenticated timing transition](docs/QF_TIMING_PARITY.md) records the
-source comparison and full canonical regression review. See
+The [authenticated timing transition](docs/QF_TIMING_PARITY.md) records the timings
+older app versions still download. See
 [QF_CONTENT_SYNC.md](docs/QF_CONTENT_SYNC.md) for cache and maintenance details.

@@ -6,7 +6,6 @@ import {
   type RuntimeCacheFailure,
   type RuntimeCacheStatus,
 } from '../../data/runtimeMushaf'
-import { QF_TIMING_RECITERS, runtimeTimingsCache } from '../../data/runtimeTimings'
 import {
   MUSHAF_GLYPH_WIDENS,
   type MushafGlyphWiden,
@@ -406,23 +405,20 @@ function NavRow({ label, note, onClick }: { label: string; note: string; onClick
   )
 }
 
-const TIMING_PROVIDER_IDS = Object.keys(QF_TIMING_RECITERS).map(Number)
-
-/** Android `MushafRuntimeCacheStatus`: the QF cache and reviewed timings. */
+/** Android `MushafRuntimeCacheStatus`: the QF word and page cache. */
 function RuntimeCacheStatus({ active }: { active: boolean }) {
   const [, setClock] = useState(0)
   useEffect(() => {
     if (!active) return
     const tick = () => setClock((value) => value + 1)
-    const unsubscribes = [runtimeMushafCache?.subscribeDiagnostics(tick), runtimeTimingsCache.subscribe(tick)]
+    const unsubscribe = runtimeMushafCache?.subscribeDiagnostics(tick)
     const interval = window.setInterval(tick, 60_000)
     return () => {
-      unsubscribes.forEach((unsubscribe) => unsubscribe?.())
+      unsubscribe?.()
       window.clearInterval(interval)
     }
   }, [active])
   const status: RuntimeCacheStatus | null = runtimeMushafCache?.status() ?? null
-  const checked = TIMING_PROVIDER_IDS.filter((id) => runtimeTimingsCache.resource(id) != null).length
   const refreshing = status?.phase === 'refreshing'
   return (
     <>
@@ -434,23 +430,15 @@ function RuntimeCacheStatus({ active }: { active: boolean }) {
       ))}
       {status ? (
         <>
-          <p className="settings-caption">
-            Recitation timings · {checked} of {TIMING_PROVIDER_IDS.length} providers checked
-          </p>
           <button
             type="button"
             className="settings-dev-link"
             disabled={refreshing}
-            onClick={() => {
-              void runtimeMushafCache?.refresh()
-              void runtimeTimingsCache.refreshLoaded()
-            }}
+            onClick={() => void runtimeMushafCache?.refresh()}
           >
             {refreshing ? 'Updating Quran cache…' : 'Force Quran cache update'}
           </button>
-          <p className="settings-caption">
-            Refreshes authenticated Content Sync and reviewed recitation timings.
-          </p>
+          <p className="settings-caption">Refreshes authenticated Content Sync.</p>
         </>
       ) : null}
     </>

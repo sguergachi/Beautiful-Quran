@@ -9,7 +9,7 @@ spec in `specs/`.
 ```bash
 cd tools/promo_studio
 python3 studio.py emu boot            # the capture emulator (6 cores, see below)
-python3 studio.py emu install         # app-release.apk; first launch downloads timings
+python3 studio.py emu install         # app-release.apk; first launch downloads the Quran pages
 python3 studio.py serve               # editor at http://127.0.0.1:8765/
 ```
 
@@ -370,9 +370,8 @@ recording duration share the same take; changing the sequence needs a new one.
 ## What the app shows off
 
 - **Repeats.** When a reciter repeats words, the repeated pass inks in orange
-  (`timeline.py` and the editor's Repeats track show when). They need the
-  runtime timings the app downloads on first launch: after `emu install`,
-  give it that launch online.
+  (`timeline.py` and the editor's Repeats track show when). Word
+  times come with the app.
 - **Tarjīʿ.** Held, pulsing notes make the active word's glimmer shimmer.
   Nightfall and Royal green only (Paper has no glint colour). Good moments:
   the close of 1:7 (Hani and Alafasy), Hani 2:16's closer, Hani 4:145.

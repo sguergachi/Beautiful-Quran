@@ -251,13 +251,14 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
    paper stack in `MainActivity`). Do not introduce a framework to solve a
    problem the existing hand-rolled piece already solves.
 6. **Offline-first, no accounts or analytics.** Clients contain no API keys.
-   Authenticated QF word/QCF content and six reviewed timing resources use the
-   narrow Worker and separate device caches; normalization stays in the Python
-   pipeline. QF credentials remain server-side. Timing copies stay available
-   through provider outages, with withdrawal/revocation purging the appropriate
-   content. Recitation audio uses a 1 GB listening LRU in cacheDir; explicit
+   Authenticated QF word/QCF content uses the narrow Worker and a device cache;
+   QF credentials remain server-side. Every voice's word timings are bundled and
+   ours: never put a Quran.com timing in `data/quran.db`, a source file or an
+   override (its license forbids shipping them), only use it to compare. The
+   Worker's six timing resources stay up for app versions installed before the
+   switch. Recitation audio uses a 1 GB listening LRU in cacheDir; explicit
    downloads are kept in filesDir. See `docs/QF_CONTENT_SYNC.md`.
-   Publishing runtime timings (`tools/sync_qf_timings.py --publish`) reads the
+   Publishing timings to those older versions (`tools/sync_qf_timings.py --publish`) reads the
    saved Cloudflare token at `~/.config/beautiful-quran/cloudflare-api-token`
    (0600). Never ask the user for it again while that file works. If the file is
    missing or the upload is refused, ask once and save the new token there.

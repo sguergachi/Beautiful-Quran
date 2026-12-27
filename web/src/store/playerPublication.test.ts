@@ -5,11 +5,9 @@ import type { PlayerState } from '../playback/player'
 import { InkState, word as inkWord } from '../ui/reader/InkEngine'
 import { streamWaitEngages } from '../ui/reader/ReaderHighlightState'
 
-let publish!: (id: number | null) => void
 let publishPlayer!: (state: PlayerState) => void
 let app: typeof import('./appStore').appStore
 const corpora = new Map<string, Map<number, Segment[]>>()
-const revokeWords = vi.fn(async () => undefined)
 const playback: PlayerState = {
   nowPlaying: { surahId: 2, ayah: 1, reciterId: 1 },
   isPlaying: true, isBuffering: false, positionMs: 45, durationMs: 100, repeatRange: null, speed: 1, repeatMode: 'off', error: null,
@@ -17,12 +15,6 @@ const playback: PlayerState = {
 const firstPass: Segment[] = [
   { position: 1, startMs: 10, endMs: 20 },
   { position: 2, startMs: 20, endMs: 80 },
-]
-const repeat: Segment[] = [
-  { position: 1, startMs: 10, endMs: 20 },
-  { position: 2, startMs: 20, endMs: 30 },
-  { position: 1, startMs: 40, endMs: 50 },
-  { position: 2, startMs: 50, endMs: 80 },
 ]
 
 type TimingState = {
@@ -35,15 +27,8 @@ function timingState() { return app as unknown as TimingState }
 
 beforeAll(async () => {
   vi.stubGlobal('window', { addEventListener: vi.fn(), setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() })
-  vi.doMock('../data/runtimeTimings', () => ({
-    QF_TIMING_RECITERS: { 1: [7, 'Alafasy_128kbps'], 2: [6, 'Husary_64kbps'] },
-    runtimeTimingsCache: {
-      subscribe: (listener: typeof publish) => { publish = listener },
-      refreshLoaded: vi.fn(), revoke: vi.fn(async () => undefined),
-    },
-  }))
   vi.doMock('../data/runtimeMushaf', () => ({ runtimeMushafCache: {
-    subscribe: vi.fn(), subscribeDiagnostics: vi.fn(), revoke: revokeWords,
+    subscribe: vi.fn(), subscribeDiagnostics: vi.fn(),
   } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),
@@ -63,7 +48,7 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
-  for (const name of ['../data/runtimeTimings', '../data/runtimeMushaf', '../data/repository', '../playback/player']) {
+  for (const name of ['../data/runtimeMushaf', '../data/repository', '../playback/player']) {
     vi.doUnmock(name)
   }
   vi.unstubAllGlobals()
@@ -71,7 +56,6 @@ afterAll(() => {
 })
 
 beforeEach(() => {
-  revokeWords.mockClear()
   corpora.clear()
   corpora.set('1:1', new Map([[1, firstPass]]))
   corpora.set('1:2', new Map([[1, firstPass]]))
@@ -92,7 +76,7 @@ beforeEach(() => {
   timingState().forcedHighlight = null
 })
 
-describe('live timing publication', () => {
+describe('player publication', () => {
   it('publishes edited repeat bounds and speed without publishing position ticks', () => {
     const initial: PlayerState = {
       ...playback, isPlaying: false, speed: 1, repeatMode: 'range',
@@ -112,37 +96,6 @@ describe('live timing publication', () => {
       publishPlayer({ ...app.getSnapshot().player, speed: 1.25 })
       expect(emitted).toHaveBeenCalledTimes(2)
     } finally { unsubscribe() }
-  })
-
-  it('replaces active prepared timings and basmalah without restarting chapter audio', () => {
-    corpora.set('1:2', new Map([[1, repeat]]))
-    publish(1)
-    expect(timingState().prepared.get(1)?.segments).toEqual(repeat)
-    expect(app.state.activeWord?.isRepeat).toBe(true)
-    expect(timingState().timingSegments.get(0)).toEqual(firstPass)
-    expect(app.state.hasTimings).toBe(true)
-  })
-
-  it('clears active ink, cached preparations, and pending old clock marks on revocation', () => {
-    corpora.clear()
-    timingState().forcedHighlight = { ayah: 1, seekMs: 40 }
-    publish(null)
-    expect(revokeWords).toHaveBeenCalledTimes(1)
-    expect(timingState().prepared.size).toBe(0)
-    expect(timingState().timingSegments.size).toBe(0)
-    expect(timingState().forcedHighlight).toBeNull()
-    expect(app.state.activeWord).toBeNull()
-    expect(app.state.hasTimings).toBe(false)
-  })
-
-  it('does not rebuild active preparations or emit for an unrelated reciter', () => {
-    const prepared = timingState().prepared
-    const emitted = vi.fn()
-    const unsubscribe = app.subscribe(emitted)
-    publish(2)
-    expect(timingState().prepared).toBe(prepared)
-    expect(emitted).not.toHaveBeenCalled()
-    unsubscribe()
   })
 })
 

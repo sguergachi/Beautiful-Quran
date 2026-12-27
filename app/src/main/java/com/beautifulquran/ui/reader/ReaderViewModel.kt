@@ -8,10 +8,6 @@ import com.beautifulquran.data.BookmarkRepository
 import com.beautifulquran.data.AnnotationRepository
 import com.beautifulquran.data.EducationMoment
 import com.beautifulquran.data.QuranRepository
-import com.beautifulquran.data.RuntimeTimingRead
-import com.beautifulquran.data.readStableTimingGeneration
-import com.beautifulquran.data.readStableTimingSelection
-import com.beautifulquran.data.observeTimingGeneration
 import com.beautifulquran.DevProfiling
 import com.beautifulquran.data.EnglishBookCache
 import com.beautifulquran.data.englishBookContentKey
@@ -64,11 +60,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
@@ -171,6 +165,15 @@ internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int): Long =
     if (readingMode == ReadingMode.ENGLISH_ONLY || !InkEngine.tuning.waqfByVoice) 0L
     else (readerHighlightCalibration(reciterId, readingMode).wordLeadMs - ReciterSync.highlightAdvanceMs(reciterId))
         .coerceAtLeast(0L)
+
+/** A reciter choice overtaking a suspended chapter read must replace both the voice and its marks. */
+internal suspend fun <T> readStableTimingSelection(reciterId: () -> Int, read: suspend (Int) -> T): Pair<Int, T> {
+    while (true) {
+        val selected = reciterId()
+        val rows = read(selected)
+        if (selected == reciterId()) return selected to rows
+    }
+}
 
 /** The word lit at [observation], a verse's last held through [leadMs] ([closingInkLeadMs]).
  * Shared by the reader and the Timings Lab, so an end mark is judged on the page's own ink. */
@@ -358,7 +361,6 @@ data class PreparedSurah(
      */
     val originGeneration: Long = 0L,
     /** Accepted runtime timing generation, independently of navigation. */
-    val timingGeneration: Long = 0L,
 )
 
 /** Reading-session state temporarily displaced by an in-page surface such as
@@ -590,7 +592,6 @@ class ReaderViewModel(
     private var preparedTimings: Map<Int, HighlightEngine.PreparedTimings> = emptyMap()
     private val transportCursor = ReaderTransportCursor()
     private var loadJob: Job? = null
-    private var installedTimingGeneration = 0L
     private val timingPublication = MutableStateFlow(ReaderTimingPublication())
     private val timingPublicationRevision: Long get() = timingPublication.value.revision
 
@@ -613,12 +614,12 @@ class ReaderViewModel(
     private suspend fun timingsWithBasmalahLeadIn(
         reciterId: Int,
         surahId: Int,
-    ): RuntimeTimingRead = readStableTimingGeneration({ repository.runtimeTimingGeneration(reciterId) }) {
+    ): Map<Int, List<Segment>> {
         val loaded = repository.timings(reciterId, surahId)
         val basmalah = if (surahOpensWithBasmalahPreface(surahId)) {
             repository.timings(reciterId, SURAH_FATIHA)[1]
         } else null
-        if (basmalah == null) loaded else loaded + (BASMALAH_PLAYLIST_AYAH to basmalah)
+        return if (basmalah == null) loaded else loaded + (BASMALAH_PLAYLIST_AYAH to basmalah)
     }
 
     private suspend fun reloadCurrentTimings() {
@@ -626,15 +627,10 @@ class ReaderViewModel(
         val id = sessions.surahId.takeIf { it != 0 } ?: return
         val reciter = _uiState.value.currentReciter ?: return
         wordInk.clear()
-        if (!repository.timingProviderAvailable(reciter.id)) {
-            installTimings(emptyMap(), reciter.id)
-            _uiState.value = _uiState.value.copy(hasTimings = false)
-        }
         val refreshed = timingsWithBasmalahLeadIn(reciter.id, id)
         if (!sessions.isCurrent(gen, id) || _uiState.value.currentReciter?.id != reciter.id) return
-        installTimings(refreshed.segments, reciter.id)
-        installedTimingGeneration = refreshed.generation
-        _uiState.value = _uiState.value.copy(hasTimings = refreshed.segments.isNotEmpty())
+        installTimings(refreshed, reciter.id)
+        _uiState.value = _uiState.value.copy(hasTimings = refreshed.isNotEmpty())
     }
 
     /** One schedule supplies every highlight/follow consumer with the same clock read. */
@@ -1045,17 +1041,9 @@ class ReaderViewModel(
                 .drop(1)
                 .collect { onReciterChanged() }
         }
-        // Lab edits and accepted runtime generations replace prepared timings together.
+        // A Timings Lab edit replaces the prepared timings.
         viewModelScope.launch {
-            merge(*listOfNotNull(
-                repository.timingOverridesChanged?.drop(1)?.map { Unit },
-                repository.runtimeTimingsChanged
-                    ?.observeTimingGeneration(_uiState.map { it.currentReciter?.id })
-                    ?.filter { (_, generation) -> generation != installedTimingGeneration }
-                    ?.map { Unit },
-            ).toTypedArray()).collect {
-                reloadCurrentTimings()
-            }
+            repository.timingOverridesChanged?.drop(1)?.collect { reloadCurrentTimings() }
         }
         // Word glosses and QCF layout arrive as one atomic runtime snapshot.
         viewModelScope.launch {
@@ -1168,22 +1156,19 @@ class ReaderViewModel(
             previousSurah = previousSurah,
             reciters = reciters,
             reciter = reciter,
-            timings = loadedTimings.segments,
+            timings = loadedTimings,
             originGeneration = originGeneration,
-            timingGeneration = loadedTimings.generation,
         ))
     }
 
     private suspend fun freshenPreparedTimings(prepared: PreparedSurah): PreparedSurah {
-        if (prepared.reciter.id == currentReciter(prepared.reciters).id &&
-            prepared.timingGeneration == repository.runtimeTimingGeneration(prepared.reciter.id)) return prepared
+        if (prepared.reciter.id == currentReciter(prepared.reciters).id) return prepared
         val (reciterId, current) = readStableTimingSelection({ currentReciter(prepared.reciters).id }) {
             timingsWithBasmalahLeadIn(it, prepared.content.surah.id)
         }
         return prepared.copy(
             reciter = prepared.reciters.first { it.id == reciterId },
-            timings = current.segments,
-            timingGeneration = current.generation,
+            timings = current,
         )
     }
 
@@ -1211,7 +1196,6 @@ class ReaderViewModel(
         longAyahMidpointConsumed = 0
         transportCursor.clear()
         installTimings(prepared.timings, prepared.reciter.id)
-        installedTimingGeneration = prepared.timingGeneration
         _uiState.value = ReaderUiState(
             content = prepared.content,
             nextSurah = prepared.nextSurah,
@@ -1245,8 +1229,7 @@ class ReaderViewModel(
         }
         val reciter = reciters.first { it.id == reciterId }
         if (!sessions.isCurrent(gen, id)) return
-        installTimings(refreshed.segments, reciter.id)
-        installedTimingGeneration = refreshed.generation
+        installTimings(refreshed, reciter.id)
         _uiState.value = _uiState.value.copy(
             currentReciter = reciter,
             hasTimings = timings.isNotEmpty(),

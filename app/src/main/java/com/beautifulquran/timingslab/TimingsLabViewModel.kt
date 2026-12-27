@@ -7,7 +7,6 @@ import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.SettingsRepository
-import com.beautifulquran.data.observeTimingGeneration
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
@@ -34,7 +33,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -161,35 +159,6 @@ class TimingsLabViewModel(
             overrides.overrides.collect { map ->
                 _ui.value = _ui.value.copy(overrideCount = map.size)
             }
-        }
-        viewModelScope.launch {
-            repository.runtimeTimingsChanged
-                ?.observeTimingGeneration(_ui.map { it.reciter?.id })?.collect { (reciterId, _) ->
-                    val before = _ui.value
-                    val reciter = before.reciter ?: return@collect
-                    if (reciterId != reciter.id) return@collect
-                    val defaults = repository.defaultTimings(reciter.id, before.surahId)[before.ayah].orEmpty()
-                    val current = repository.timings(reciter.id, before.surahId)[before.ayah].orEmpty()
-                    val latest = _ui.value
-                    if (latest.reciter?.id != reciter.id || latest.surahId != before.surahId || latest.ayah != before.ayah) return@collect
-                    val passes = if (edited && current.isNotEmpty()) latest.passes else current
-                    val selectedPosition = latest.selectedPass?.let { latest.passes.getOrNull(it)?.position }
-                    _ui.value = latest.copy(
-                        defaultPasses = defaults,
-                        passes = passes,
-                        selectedPass = passes.indexOfFirst { it.position == selectedPosition }.takeIf { it >= 0 },
-                    )
-                    if (current.isEmpty()) {
-                        auditionJob?.cancel()
-                        saveJob?.cancel()
-                        recordMarks.clear()
-                        recordBackup = emptyList()
-                        recordPlaybackSeen = false
-                        _ui.value = _ui.value.copy(mode = LabMode.LISTEN, recordedMarks = 0)
-                        _activeWord.value = null
-                        edited = false
-                    }
-                }
         }
     }
 
