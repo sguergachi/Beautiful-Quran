@@ -25,6 +25,8 @@ peer repeats. The Alafasy 28:9 audit reproduces the visible chain jump from word
 
 As of `quran-v81.db` every voice's repeats are bundled and heard by our own
 aligner (`tools/reciter_align`); see [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md#our-own-timings-replace-them).
+From `quran-v82.db` the last seven that a general speech model (MMS) had timed are heard by the same two
+recitation-tuned models as the rest.
 What follows describes the six QF voices from `quran-v66.db` to `v80`, whose
 views older app versions still download.
 

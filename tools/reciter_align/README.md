@@ -147,7 +147,10 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   were said. A word said to its end and then again is a repeat, not a word broken off (`whole_words`).
 * Range reciters (`tools/range_reciters.py`) are heard slice by slice too: `slices.py`. A verse's end
   is followed to where the voice really stops (`Energy.voice_end`); As-Sawaigh's 19:1 had been cut
-  before the last letter of kaf-ha-ya-'ayn-sad, 2.7 s of it.
+  before the last letter of kaf-ha-ya-'ayn-sad, 2.7 s of it. A surah read with hardly a pause has no
+  quiet to measure from, so nothing within 14 dB of his own loudness is taken for silence (Abbad 53:24
+  "tamannaaa"). The "amin" after al-Fatiha stays outside 1:7. Two verses said in one breath meet within
+  250 ms of the next one's first word, so a held last vowel stays in its own verse (Al-Ghamdi 80:1).
 
 `batch.py` runs all this in stages for a whole voice.
 
