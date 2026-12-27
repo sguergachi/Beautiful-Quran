@@ -40,6 +40,13 @@ class Energy:
         a, b = int(start_s / self.cfg.hop_s), max(int(end_s / self.cfg.hop_s), int(start_s / self.cfg.hop_s) + 1)
         return float(np.percentile(self.db[a:b], 90))
 
+    def quietest(self, start_s: float, end_s: float, for_s: float = 0.1) -> float:
+        """Mean dB of the quietest `for_s` in the stretch (all of it, if it is shorter)."""
+        a = min(max(0, int(start_s / self.cfg.hop_s)), len(self.db) - 1)
+        stretch = self.db[a:max(a + 1, int(end_s / self.cfg.hop_s))]
+        n = min(len(stretch), round(for_s / self.cfg.hop_s))
+        return float(np.convolve(stretch, np.full(n, 1 / n), "valid").min())
+
     def _quiet(self, level: float) -> float:
         return max(self.floor + self.cfg.floor_margin_db, level - self.cfg.level_drop_db)
 

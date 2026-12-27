@@ -14,7 +14,8 @@ from reciter_align import artifact  # noqa: E402
 from reciter_align.acoustics import Energy, SAMPLE_RATE  # noqa: E402
 from reciter_align import spelling  # noqa: E402
 from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
-from reciter_align.pipeline import _first_sounds, _held_starts, _misspelt, _spoken_forms  # noqa: E402
+from reciter_align.acoustics import Energy  # noqa: E402
+from reciter_align.pipeline import _at_the_breath, _first_sounds, _held_starts, _misspelt, _spoken_forms  # noqa: E402
 from reciter_align.reorder import best_order, reorder, with_neighbours  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
@@ -420,6 +421,26 @@ def test_a_held_first_letter_both_models_hear_is_no_question():
     assert _held_starts(em, backend, em, backend, pair, placed, {1: 4.0}) == set()  # stopped on, not held
     deaf, _ = speak(backend, [(pair[0].text, 0.3), ("سَ", 0.2), (pair[1].text, 0.8)])
     assert _held_starts(em, backend, deaf, backend, pair, placed, later) == set()
+
+
+def test_a_step_back_falls_at_the_breath():
+    backend = SpellingBackend()
+    verse = {w.pos: w for w in surah_words(3, merged=False) if w.ayah == 55}  # "alladhina kafaru" is 11-12 and 17-18
+    tokens = lambda ayah, pos: backend.tokens(verse[pos].text) if pos in verse else None
+    wanted = {17: [*range(1, 19), *range(13, 31)], 15: [*range(1, 17), *range(11, 31)]}
+    for breath, (order, other) in {18: (wanted[17], wanted[15]), 16: (wanted[15], wanted[17])}.items():
+        said = [Word(55, q, verse[q].text, inserted=q in other[:i]) for i, q in enumerate(other)]
+        em, starts = speak(backend, [(w.text, 3.0 if i == breath else 0.3) for i, w in enumerate(said)])
+        placed = align_route(em, backend.blank, backend.star, [backend.tokens(w.text) for w in said], STRIDE)
+        got = _at_the_breath(said, placed, tokens, STRIDE)
+        assert [w.pos for w in got] == order, (breath, [w.pos for w in got])
+        assert [w.inserted for w in got] == [q in order[:i] for i, q in enumerate(order)]
+        assert _at_the_breath(got, placed, tokens, STRIDE) is got
+        # The longer gap is a held sound, the shorter one silence: silence is the breath.
+        audio = np.random.default_rng(1).normal(0, 0.1, round(len(em) * STRIDE * 16000)).astype(np.float32)
+        real = 16 if breath == 18 else 18
+        audio[round(placed[real - 1].end * STRIDE * 16000):round(placed[real].start * STRIDE * 16000)] *= 1e-3
+        assert [w.pos for w in _at_the_breath(got, placed, tokens, STRIDE, Energy(audio))] == other
 
 
 def test_the_letter_before_a_word_is_not_its_start():

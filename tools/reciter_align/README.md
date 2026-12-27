@@ -113,6 +113,8 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   stop), but only if both models hear it there. A verse's first word needs one hearing. Where the
   second model starts a word later and only that held letter is heard in between, the third model
   is not asked.
+* Where a phrase stands twice in a verse, the words around a step back can be told two ways that score
+  the same. The step goes where the reciter breathes: the quieter gap, or the longer of two alike.
 * A final nun before a ya or waw ("an yakhafa", said "ay-yakhafa") is not listened for; the text
   puts no shadda there.
 * A model can go silent near the edge of a 20 s chunk. Where one hears eight letters or more and

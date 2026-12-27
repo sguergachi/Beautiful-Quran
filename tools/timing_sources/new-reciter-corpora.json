@@ -3415,12 +3415,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "16d2e90dc714223fa82ae077bddff0f937f3b9d129a93305a35335b9cab0eaf2",
+      "corpusPayloadSha256": "25c946457eff6db6868896947576071da10485cce051c41717c0855872c9b12e",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/shuraym-alignment.json.gz",
-        "artifactSha256": "2de42c3a2a765b29c69392c83712ec2c575beab4cf94d0cb14e3d7dfd505cc1c",
+        "artifactSha256": "e8226ea60ce7ee177592307e40ea7e5f5e4252a43c045d24a9d630b8b9090423",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",
@@ -3891,12 +3891,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "c1206ce3002919458b97459812b275d57b51d547c7e2ae6c455d4af95938004e",
+      "corpusPayloadSha256": "421b34c03e857daf8cbb283829a8a8cf6fa8ba5debcf832cae3a2f387b3c3b40",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/shatri-alignment.json.gz",
-        "artifactSha256": "42e07a679021ff04289e5e71d91fdf31b0ad8c040fdc23d92e1bac98915828c1",
+        "artifactSha256": "3ffc3abcc4881d07a4cada73f8d4dfb2e52953ab5fde83ff48dcc59d4398cfb2",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",
@@ -4367,12 +4367,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "66ccdeb09fba32c27b484a8485d4bee1b8dedd715fdf4836d8c84c3cc2e1a7c0",
+      "corpusPayloadSha256": "d9de6d2508398eccf8d94f399aba2cb7a272f7c95485269068d6ce62133c6f43",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/abdul-basit-mujawwad-alignment.json.gz",
-        "artifactSha256": "7bb0d4d71d5d36e698aedf7d71979b6affcac0da9176d93e460a89c0c558990b",
+        "artifactSha256": "81e6fd9f48b714b09fb8eb232783c32d9aa0c04edbed813691d5569e5a1b91a5",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",
@@ -4843,12 +4843,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "8b5e4d536f132634018dbb3cd0273c40ff9df9d770ae4d6bb2d3563b4b7d8e11",
+      "corpusPayloadSha256": "56cdb3fd3be43e7434bb083f740e6e99765274a6c1150bb92602e057c1ba85c7",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/husary-muallim-alignment.json.gz",
-        "artifactSha256": "8d3da592f66e50c253eabcbf19b5ae4cd8b137fed7995e2c003fc6553c72d5b9",
+        "artifactSha256": "76d30cda0800314b8bd61c45f850a8bc89c6febf4bdadd56c9ff8a3db0991663",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",
@@ -5319,12 +5319,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "d3ec47dc8d5d8ae0c66085e35c77ebe9aaecd976a78ebe8700588fad5f4fbdec",
+      "corpusPayloadSha256": "7e2563666096af825b6631ec899b886b82fe25bceb2eaf2c1cdecd54d3f947f4",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/minshawi-mujawwad-alignment.json.gz",
-        "artifactSha256": "72103cefeb561929a2b2622a8e83672d2f68e4260dc60fdefd0d7df6376ec63e",
+        "artifactSha256": "271e75c39748ff4107403bc7ff0efd14da7ea21eecdebe4aaa6206f4684607bf",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",
@@ -5795,12 +5795,12 @@
       "verdict": "accept",
       "expectedRows": 6236,
       "changedRows": 6236,
-      "corpusPayloadSha256": "b6170bfd5146f59d6891ffed9e1f28db50aa4d5a9318214779d5db62897fc8a3",
+      "corpusPayloadSha256": "c08a649b5b2f210dfe449b1abfb3590793d5538b9cf5283eace9b7f681b4cdd0",
       "evidence": {
         "kind": "pinned_corpus_replacement",
         "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
         "artifact": "tools/timing_sources/tablawi-alignment.json.gz",
-        "artifactSha256": "491b0779e3eaa8b5c5fb45417a288e018fc11e93c5cdc5d6cf8bca3369705170",
+        "artifactSha256": "67daa07c3511e669aa717c87787af04630531607cac1187f79525a9a37e9ded8",
         "models": [
           "obadx/muaalem-model-v3_2@01a1ef9f",
           "uabbas79/quran-phoneme-w2v-bert@23896669",

@@ -165,6 +165,72 @@ def _spoken_forms(route, forms, whole, by_sound=False):
     return out
 
 
+BREATH_DB = 6.0  # how much quieter another gap must be than the one at the step back to be the breath,
+BREATH_S = 0.2   # and how much longer, when they are about as quiet
+
+
+def _at_the_breath(route, placements, tokens, stride_s, energy=None):
+    """`route` with each step back put at the clearest pause the words allow.
+
+    Where a phrase stands twice in the verse, words said at a step back are as well one copy as the
+    other: Husary's 3:55 "... fawqa lladhina kafaru [3.7 s] ila yawmi" goes on to words 17-18 and back
+    to 13, though 11-12 and on reads the same and scores the same. He breathes before going back.
+    A long gap can be a letter held (Alafasy 22:62, 1.2 s), so the quieter one wins first.
+    `tokens(ayah, pos)` is the word's letters, None past the verse's end."""
+    out = list(route)
+
+    def pause(i):  # before word i
+        a, b = placements[i - 1], placements[i]
+        if not a or not b:
+            return 0.0, 0.0
+        lo, hi = a.end * stride_s, max(a.end + 1, b.start) * stride_s
+        return energy.quietest(lo, hi) if energy else 0.0, hi - lo
+
+    def clearer(one, other):
+        louder = one[0] - other[0]
+        return louder < -BREATH_DB or louder <= BREATH_DB and one[1] > other[1] + BREATH_S
+
+    for i in range(1, len(out)):
+        last, word = out[i - 1], out[i]
+        if last.kind != "verse" or word.kind != "verse" or not word.ayah == last.ayah != 0 or word.pos > last.pos:
+            continue
+        same = lambda p, q: tokens(word.ayah, p) is not None and tokens(word.ayah, p) == tokens(word.ayah, q)
+        shifts = {0: pause(i)}
+        k = 0  # the words after it, as the ones that follow `last`
+        while (i + k < len(out) and (out[i + k].ayah, out[i + k].pos) == (word.ayah, word.pos + k)
+               and same(word.pos + k, last.pos + 1 + k)):
+            k += 1
+            if i + k < len(out) and (out[i + k].ayah, out[i + k].pos) == (word.ayah, word.pos + k):
+                shifts[k] = pause(i + k)
+        k = 0  # the words before it, as the ones that lead up to `word`
+        while (i - 1 - k > 0 and (out[i - 1 - k].ayah, out[i - 1 - k].pos) == (word.ayah, last.pos - k)
+               and same(last.pos - k, word.pos - 1 - k)):
+            k += 1
+            if (out[i - 1 - k].ayah, out[i - 1 - k].pos) == (word.ayah, last.pos - k):
+                shifts[-k] = pause(i - k)
+        best = 0
+        for k in shifts:
+            if clearer(shifts[k], shifts[best]):
+                best = k
+        if not best:
+            continue
+        moved = list(out)
+        for j in range(best):
+            moved[i + j] = replace(out[i + j], pos=last.pos + 1 + j)
+        for j in range(-best):
+            moved[i - 1 - j] = replace(out[i - 1 - j], pos=word.pos - 1 - j)
+        if {(w.ayah, w.pos) for w in moved} == {(w.ayah, w.pos) for w in out}:  # no word goes unsaid
+            out = moved
+    if out == list(route):
+        return route
+    said, own = set(), {w.ayah for w in route if not w.inserted}
+    for i, w in enumerate(out):
+        if w.kind == "verse" and w.ayah in own:
+            out[i] = replace(w, inserted=(w.ayah, w.pos) in said)
+            said.add((w.ayah, w.pos))
+    return out
+
+
 def _misspelt(route, row_of, heard_by):
     """Letters both models heard and no word of the route has, and words neither heard."""
     first, second = ([(kind, at * b.stride_s if kind == "heard" else at, n)
@@ -241,10 +307,19 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
             near = range(min(ayahs) - 1, max(ayahs) + 2)
             route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])
 
-    route = _spoken_forms(route, _surah_words(surah, db_path), _surah_words(surah, db_path, False),
-                          by_sound=primary.spells)
-    placements = align_route(emissions, primary.blank, primary.star, [primary.tokens(w.text) for w in route],
-                             stride, replace(align_cfg, whole=ayahs is not None))
+    def placed(route):
+        route = _spoken_forms(route, _surah_words(surah, db_path), _surah_words(surah, db_path, False),
+                              by_sound=primary.spells)
+        return route, align_route(emissions, primary.blank, primary.star, [primary.tokens(w.text) for w in route],
+                                  stride, replace(align_cfg, whole=ayahs is not None))
+
+    energy = Energy(audio)
+    route, placements = placed(route)
+    if ayahs is not None and primary.spells:
+        letters_of = {(w.ayah, w.pos): primary.tokens(w.text) for w in spoken_words}
+        breathed = _at_the_breath(route, placements, lambda a, p: letters_of.get((a, p)), stride, energy)
+        if breathed is not route:
+            route, placements = placed(breathed)
 
     path, placements = placements, _first_sounds(
         emissions, primary, route, placements, None if check is None else (check_emissions, check))
@@ -261,7 +336,6 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
         else:
             spans.append((previous, previous, 0.0))
 
-    energy = Energy(audio)
     edges = {}
     for first, last in crosscheck.verse_runs(route):
         start_s, end_s = spans[first][0] / 1000, spans[last][1] / 1000
