@@ -5,10 +5,12 @@ from __future__ import annotations
 from functools import lru_cache
 from dataclasses import replace
 
+import re
+
 import numpy as np
 
 from . import crosscheck, spelling
-from .reorder import reorder, with_neighbours
+from .reorder import reorder, said_again, with_neighbours
 from .acoustics import Energy
 from .backends import decode_audio
 from .route import RouteConfig, block_gain, inserted_blocks, resolve_route
@@ -120,12 +122,22 @@ def _first_sounds(emissions, backend, route, placements, check=None, energy=None
                         return t + 1
             return placements[before].end
 
+        closes = None if before is None or starts_merged(route[i].text) else next(
+            iter(list(second.tokens(route[before].text))[-1:] if second else []), None)
+
+        def misheard(t):  # "qablahum wa la" (Hani 55:56): the first took the m for a w, the second has the m there, then the w
+            if closes is None or closes == first:
+                return False
+            at = t * backend.stride_s
+            near = other[max(0, round((at - 0.18) / second.stride_s)):round((at + 0.32) / second.stride_s)].tolist()
+            return closes in near and first in near and first not in near[:near.index(closes)]
+
         start = t = p.start
         # What opens the verse has no word before it to be mistaken for, and one hearing is enough.
         opens = before is None
         while t > floor(first) and best[t - 1] in (backend.blank, first) and start - t < held:
             t -= 1
-            if best[t] == first and (opens or both_hear(t, first)):
+            if best[t] == first and (opens or both_hear(t, first) and not misheard(t)):
                 start = t
         if first in nasals and starts_merged(route[i].text) and before is not None:
             # A merged nasal, long and through the nose, is an m to one model and an n to the other.
@@ -227,12 +239,15 @@ def _surah_words(surah, db_path, spoken_ends=True):
     return tuple(surah_words(surah, db_path, spoken_ends=spoken_ends))
 
 
+_STOPPED_T = re.compile("\u0629(?=[^\u0621-\u064a]*$)")
+
+
 def _spoken_forms(route, forms, whole, by_sound=False):
     """The route's words as said in it: a last letter merges only into the word that is said next.
 
     A reciter who stops after "lahum" and says it again (Al-Shatri 50:35) has said its mim. `by_sound`,
     for a model that hears what is said: a nun is not heard before a ya or waw ("an yakhafa" is
-    "ay-yakhafa"), though the text puts no shadda on those."""
+    "ay-yakhafa"), though the text puts no shadda on those, and "lahu" stopped on is "lah"."""
     forms, whole = ({(w.ayah, w.pos): w.text for w in words} for words in (forms, whole))
     out = []
     for w, after in zip(route, [*route[1:], None]):
@@ -241,6 +256,9 @@ def _spoken_forms(route, forms, whole, by_sound=False):
             text = (forms if on else whole)[(w.ayah, w.pos)]
             if by_sound and on and text.endswith("\u0646") and after.text.lstrip("\u06de ")[:1] in ("\u064a", "\u0648"):
                 text = text[:-1]
+            if by_sound and not on:
+                # At a stop the long u or i of "lahu" is not said, and the ta marbuta of "al-jannah" is a ha.
+                text = _STOPPED_T.sub("\u0647", text.rstrip("\u06e5\u06e6"))
             w = replace(w, text=text)
         out.append(w)
     return out
@@ -403,6 +421,8 @@ def align_surah(surah, audio_path, primary, check=None, third=None, db_path=DEFA
         route = reorder(route, both)
         if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
             route = reorder(route, both, left_over=True)
+        route = said_again(route, both, lambda words: _spoken_forms(
+            words, _surah_words(surah, db_path), _surah_words(surah, db_path, False), by_sound=True))
         if any(m["kind"] == "heard" for m in _misspelt(route, {}, both)):
             near = range(min(ayahs) - 1, max(ayahs) + 2)
             route = with_neighbours(route, both, [w for w in spoken_words if w.ayah in near])

@@ -121,6 +121,11 @@ last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word
   the other none, `batch.py` has the silent one hear that span again. In seven voices that was 23
   verses: 12 got their words back, 10 spans were silence the first model made letters of, and one
   (Ash-Shuraym 38:84) stays unheard.
+* At a stop the text is read as it is said there: no long vowel on the pronoun hu/hi, a ta marbuta
+  as a h, no tanwin; a waw written for a long a is a long a (salah).
+* `said_again` looks last at words said twice where the letters of both models tell which: the step
+  back can then move a word earlier or later, or fall on the other of two equal words. One-letter
+  words prove nothing here and are left alone.
 * The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
 * A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
   over, the neighbouring verses' words are offered too; words said there are no one's repeat, and

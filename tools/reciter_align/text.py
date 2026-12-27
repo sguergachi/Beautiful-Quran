@@ -122,6 +122,8 @@ def consonants(word: str) -> str:
             sound = "\u0645"
         elif letter in "\u0622\u0627\u0671\u0649\u0629\u0640" or not "\u0621" <= letter <= "\u064a":
             continue
+        elif letter == "\u0648" and "\u0670" in marks and not set(marks) & _VOWELLED - {"\u0670"}:
+            continue  # "as-salah", "az-zakah", "ar-riba": a waw written for a long a
         elif not marks and following and SHADDA in following[1]:
             continue  # said as the letter after it, whether its lam's ("ar-rahman", "lit-taghin") or its own ("'abattum")
         else:
