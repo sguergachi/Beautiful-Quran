@@ -61,6 +61,7 @@ ONSETS_DIR = Path(__file__).resolve().parent / "audio_onsets"
 TOUCH_MS = 40          # a gap this small is "touching": the two verses share one cut
 SNAP_MS = 40           # search +-SNAP_MS around a shared boundary for the quietest frame
 HOP_MS = 2             # energy resolution of that search
+SEAM_BACK_MS = 250     # verses said in one breath: how far before the next word their seam may lie
 LEAD_CAP_MS = 150      # at most this much silence before a verse
 MODEL_FRAME_MS = 40    # the aligner's time step
 TAIL_CAP_MS = 250      # at most this much room after a verse (lets a madd decay)
@@ -377,6 +378,10 @@ def plan_cuts(surah, pcm, units, frames, tanwin=frozenset()):
                 # have been cut 56 ms into "u").
                 after_last = -(-ms_to_samples(seq[i][5] + 30) // F)
                 before_next = ms_to_samples(seq[i + 1][4] - 30) // F
+                # The aligned word ends at its last letter's first sound: a vowel or nasal held from there
+                # into the next verse is still this verse's (Ghamdi 80:1 tawallaaa, 1.7 s of it; Tawfeek
+                # 23:10 al-warithuuun), so the seam is looked for only just before the next word.
+                after_last = max(after_last, before_next - _frames_ms(SEAM_BACK_MS))
                 if seq[i][3] in tanwin:
                     after_last = max(after_last, min(-(-ms_to_samples(seq[i][5] + TANWIN_TAIL_MS) // F),
                                                      before_next))

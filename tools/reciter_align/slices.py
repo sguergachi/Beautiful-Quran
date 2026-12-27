@@ -61,7 +61,7 @@ def join_slices(surah: int, source: Path, clips: list[tuple[int, int, int]], out
         {"kind": "clips", "rate": SAMPLE_RATE, "gapSamples": len(gap), "clips": laid, "sha256": ""}))
 
 
-def on_recording(audio: np.ndarray, records: dict[int, dict], origins: dict[int, int], openings: list[dict]) -> dict:
+def on_recording(surah: int, audio: np.ndarray, records: dict[int, dict], origins: dict[int, int], openings: list[dict]) -> dict:
     """One surah record on the recording's clock from its slices' own (`records` by ayah).
 
     `openings` (istiadha, basmala) lie outside every slice and stay as the first alignment has them."""
@@ -110,7 +110,9 @@ def on_recording(audio: np.ndarray, records: dict[int, dict], origins: dict[int,
         level = energy.level(words[run["first"]][2] / 1000, end)
         after = min([runs[i + 1]["onsetMs"] / 1000 if i + 1 < len(runs) else len(audio) / SAMPLE_RATE]
                     + [on / 1000 for on, _ in others if on / 1000 >= end])
-        run["offsetMs"] = round(max(energy.voice_end(end, after, level), min(end, after)) * 1000)
+        # After al-Fatiha's last word comes "amin" (Al-Ajmi, Al-Ghamdi), which is no part of the verse.
+        follow = energy.offset if (surah, run["ayah"]) == (1, 7) else energy.voice_end
+        run["offsetMs"] = round(max(follow(end, after, level), min(end, after)) * 1000)
     return out
 
 
@@ -126,7 +128,7 @@ def _pack(job):
     surah, source, joined, work, openings, out = job
     origins = dict(json.loads((joined / f"{surah:03d}.origins.json").read_text()))
     records = {a: json.loads((work / "clips" / f"{surah:03d}{a:03d}.json").read_text()) for a in origins}
-    artifact.save_surah(out, surah, on_recording(decode_audio(source), records, origins, openings))
+    artifact.save_surah(out, surah, on_recording(surah, decode_audio(source), records, origins, openings))
 
 
 def main():

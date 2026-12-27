@@ -839,7 +839,7 @@ def test_a_verse_ending_in_tanwin_keeps_its_nasal_at_a_run_together_seam():
     pcm = np.full(ms_to_samples(6000), 3000, dtype=np.int16)
     pcm[ms_to_samples(2560):ms_to_samples(2640)] = 800
     pcm[ms_to_samples(2760):ms_to_samples(2840)] = 1500
-    units = [(0, 3600, "verse", "82:13", 100, 2500), (3400, 5900, "verse", "82:14", 3500, 5800)]
+    units = [(0, 2900, "verse", "82:13", 100, 2500), (2800, 5900, "verse", "82:14", 2880, 5800)]
     frames = len(pcm) // SAMPLES_PER_FRAME
 
     def seam_ms(tanwin):
@@ -847,6 +847,11 @@ def test_a_verse_ending_in_tanwin_keeps_its_nasal_at_a_run_together_seam():
         return end * SAMPLES_PER_FRAME * 1000 / RATE
     assert 2500 < seam_ms(frozenset()) < 2660, seam_ms(frozenset())  # without: cut in the nasal
     assert 2700 < seam_ms({"82:13"}) < 2860, seam_ms({"82:13"})      # with: cut at the joint
+    # A last vowel held for a second into the next verse is this verse's to its end, dip and all (Ghamdi
+    # 80:1 tawallaaa, cut 1.7 s early).
+    held = [(0, 3390, "verse", "82:13", 100, 2500), (3400, 5900, "verse", "82:14", 3900, 5800)]
+    end = plan_cuts(82, pcm, held, frames)["82:13"][1] * SAMPLES_PER_FRAME * 1000 / RATE
+    assert 3600 < end < 3900, end
     # Where the next verse's first word follows at once (Tawfeek 4:62 tawfiqan ula'ika), the n is
     # carried onto it: the nasal is kept only up to that word's attack, never cut into it.
     units[1] = (2400, 5900, "verse", "82:14", 2520, 5800)
@@ -899,7 +904,7 @@ def test_slices_go_back_on_the_recordings_clock_with_their_whole_voice():
                 "runs": [{"ayah": ayah, "first": 0, "last": len(spans) - 1, "onsetMs": 0, "offsetMs": 0}],
                 "review": {"inserted": [], "unexplainedSpeech": [], "weakWords": []}}
 
-    record = on_recording(audio, {1: heard(1, (400, 1200), (1400, 2200)), 2: heard(2, (300, 1500))},
+    record = on_recording(2, audio, {1: heard(1, (400, 1200), (1400, 2200)), 2: heard(2, (300, 1500))},
                           {1: round(0.8 * rate), 2: round(5.9 * rate)}, [])
     assert [w[:4] for w in record["words"]] == [[1, 1, 1000, 1800], [1, 2, 2000, 2800], [2, 1, 6000, 7200]]
     first, second = record["runs"]
