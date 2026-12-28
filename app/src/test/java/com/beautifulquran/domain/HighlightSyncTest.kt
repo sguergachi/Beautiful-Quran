@@ -276,12 +276,15 @@ class HighlightSyncTest {
     }
 
     @Test
-    fun `lag and lead cancel before the zero clamp and lag scales exactly once`() {
-        val state = HighlightSync.sample(null, sample(50, 0, speed = 2f), timing,
-            HighlightCalibration(outputLagWallMs = 90, wordLeadMs = 200))
-        assertEquals(0L, frame(state, 0).heardMs)
-        assertEquals(70L, frame(state, 0).inkMs)
-        assertEquals(170L, frame(state, 50).inkMs)
+    fun `lag and lead cancel and lag scales exactly once`() {
+        val calibration = HighlightCalibration(outputLagWallMs = 90, wordLeadMs = 200)
+        val state = HighlightSync.sample(null, sample(500, 0, speed = 2f), timing, calibration)
+        assertEquals(320L, frame(state, 0).heardMs)
+        assertEquals(520L, frame(state, 0).inkMs)
+        assertEquals(620L, frame(state, 50).inkMs)
+        // Before the voice is heard at all, the ink waits at the verse's start.
+        val opening = HighlightSync.sample(null, sample(50, 0, speed = 2f), timing, calibration)
+        assertEquals(0L, frame(opening, 0).inkMs)
     }
 
     @Test

@@ -77,7 +77,15 @@ after the first segment starts it **ramps** from 0 to full lead over the first
 `leadMs` of voiced audio so engagement stays continuous with silence. A hard
 `+lead` cliff at the gate was larger than `HighlightClock`'s post-handoff settle
 step and froze the clock through short word 1 (both words lit when settle ended
-on word 2). Neither lag nor lead is baked into `HighlightEngine`.
+on word 2). A voice that begins with its file (start 0) ramps the same way: given
+the whole lead at once, some 800 short first words were passed before the first
+frame and appeared inked with no wash (Al-Dosari 37:5). The ramp runs the ink at
+twice the voice, which still inks a first word in half its time, so the lead
+builds up only gently until that word has had `openingFadeMs` (Ink Lab → Highlight
+→ **First word fade**, 400 ms) or all of its own time. With no word before
+to lead it in, that word also opens past the unseen start of its wash
+(`InkEngine.unseenShare`, as after a rewind), so light shows from the first sound.
+Neither lag nor lead is baked into `HighlightEngine`.
 
 **Reciter calibration.** `ReciterSync` adds a 200 ms word-only lead for Yasser
 Al-Dosari, whose source-aligned wash was ear-verified that far behind the voice,

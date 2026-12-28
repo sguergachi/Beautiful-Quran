@@ -604,6 +604,13 @@ fun InkLabPanel(
                             "How early each word's wash starts vs the timing table. " +
                                 "1200 = ink runs 1.2s ahead of HighlightEngine startMs.",
                         )
+                        TuningSlider("First word fade ms", t.openingFadeMs, 0f..1000f, integer = true) {
+                            InkEngine.tuning = t.copy(openingFadeMs = it)
+                        }
+                        LabCaption(
+                            "How long a verse's first word takes to ink. Never longer than " +
+                                "the reciter gives it, never shorter than half that.",
+                        )
                         val override = InkEngine.outputLatencyOverrideMs
                         TuningToggle("Manual output lag", override != null) { on ->
                             InkEngine.outputLatencyOverrideMs =
@@ -784,6 +791,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    englishSmoothMs = ${f(t.englishSmoothMs)},")
         appendLine("    englishEaseMs = ${f(t.englishEaseMs)},")
         appendLine("    englishLeadMs = ${f(t.englishLeadMs)},")
+        appendLine("    openingFadeMs = ${f(t.openingFadeMs)},")
         appendLine("    englishConductor = ${t.englishConductor},")
         appendLine("    englishInertiaMs = ${f(t.englishInertiaMs)},")
         appendLine("    pacedFeather = ${f(t.pacedFeather)},")

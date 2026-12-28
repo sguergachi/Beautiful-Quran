@@ -299,9 +299,9 @@ class HighlightReplayTest {
             )
             val table = trace.timings.single { it.digest == event.timingDigest }
             val context = HighlightTimingContext(event.timingRevision, tables.getValue(table.digest), table.voiceStartMs)
-            val knobs = HighlightCalibration(event.lagWallMs, event.wordLeadMs, event.smoothCorrections)
+            val knobs = HighlightCalibration(event.lagWallMs, event.wordLeadMs, event.smoothCorrections, event.openingFadeMs)
             if (event.baselineRearm) baseline.acceptNextSample()
-            val v1 = baseline.sample(input.item, knobs.inkMs(input.positionMs, input.speed, context.voiceStartMs))
+            val v1 = baseline.sample(input.item, knobs.inkMs(input.positionMs, input.speed, context))
             assertEquals(event.baselineMs, v1)
             assertEquals(event.baselineWord, context.timings.activeInfo(v1)?.position)
             assertEquals(event.baselineOccurrenceStartMs, context.timings.activeInfo(v1)?.startMs)

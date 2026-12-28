@@ -87,7 +87,11 @@ describe('OutputLatency', () => {
     expect(highlightMs(210, 0, lead, gate)).toBe(210)
     expect(highlightMs(260, 0, lead, gate)).toBe(310)
     expect(highlightMs(324, 0, lead, gate)).toBe(438)
-    expect(highlightMs(260, 0, lead, 0)).toBe(374)
+    expect(highlightMs(260, 0, lead)).toBe(374)
+    // A voice that begins with its file ramps too, so a short first word is seen.
+    expect(highlightMs(0, 0, 540, 0)).toBe(0)
+    expect(highlightMs(240, 0, 540, 0)).toBe(480)
+    expect(highlightMs(600, 0, 540, 0)).toBe(1_140)
   })
 
   it('ramped lead plus settle lights word 1 after media-item handoff', () => {

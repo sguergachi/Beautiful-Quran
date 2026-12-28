@@ -39,6 +39,11 @@ data class HighlightTimingContext(
     val voiceStartMs: Long,
 ) {
     init { require(revision >= 0L && voiceStartMs >= 0L) }
+
+    /** How long the first word has the ink, from the voice to the next word. */
+    val openingWordMs: Long =
+        if (timings.segments.isEmpty()) 0L
+        else (timings.infoAtOccurrence(0).holdEndMs - voiceStartMs).coerceAtLeast(0L)
 }
 
 /** Wall-time output correction and media-time word lead have different units. */
@@ -47,15 +52,18 @@ data class HighlightCalibration(
     val wordLeadMs: Long = 0L,
     /** Slew small clock corrections instead of re-anchoring to each poll; see [HighlightSync.sample]. */
     val smoothCorrections: Boolean = true,
+    /** Wall time a verse's first word is given to ink before the lead builds up ([OutputLatency.highlightMs]). */
+    val openingFadeMs: Long = 0L,
 ) {
-    init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L) }
+    init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L && openingFadeMs >= 0L) }
 
     fun heardMs(mediaMs: Long, speed: Float): Long =
         OutputLatency.heardMs(mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed))
 
-    fun inkMs(mediaMs: Long, speed: Float, voiceStartMs: Long): Long =
+    fun inkMs(mediaMs: Long, speed: Float, timing: HighlightTimingContext): Long =
         OutputLatency.highlightMs(
-            mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed), wordLeadMs, voiceStartMs,
+            mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed), wordLeadMs, timing.voiceStartMs,
+            timing.openingWordMs, (openingFadeMs * speed).toLong(),
         )
 }
 
@@ -229,7 +237,7 @@ object HighlightSync {
         val mediaMs = (state.projectionBaseMs + elapsedMs).toLong()
         val inkMs = maxOf(
             state.retainedInkMs,
-            state.calibration.inkMs(mediaMs, sample.speed, state.timing.voiceStartMs),
+            state.calibration.inkMs(mediaMs, sample.speed, state.timing),
         )
         val prepared = state.timing.timings
         val segments = prepared.segments

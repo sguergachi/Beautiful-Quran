@@ -1627,7 +1627,13 @@ internal fun rememberInkMotions(
             activation = wordActivation,
             // Only the active word opens a window (transition ignores it otherwise):
             // building one reads the verse's pause pin, which no other word needs.
-            window = if (isActive) mediaWashWindow(verse, activeWord, sweepMs, playbackSpeed, paced = entryPacing != null) else null,
+            window = if (isActive) mediaWashWindow(
+                verse, activeWord, sweepMs, playbackSpeed, paced = entryPacing != null,
+                // No word before it covers a verse's first word's slow, unseen start.
+                holdUntilMs = activeWord?.startMs?.takeIf {
+                    index == 0 && englishClock == null && activeRevealStart <= 0f
+                },
+            ) else null,
             provisional = activeWord?.fromTap == true,
             pacing = sweepPacing,
             revealStart = activeRevealStart.takeIf { isActive } ?: 0f,

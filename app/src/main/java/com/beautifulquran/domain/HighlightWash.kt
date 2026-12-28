@@ -31,7 +31,8 @@ data class HighlightWashWindow(
     /**
      * When set, the ink waits until here to begin (a rewind is still crossing
      * the word), whatever the pauses say, and then has at least half the
-     * word's length for a soft wash.
+     * word's length for a soft wash. A verse's first word sets it to
+     * [startMs]: nothing to wait for, only [openShare] to skip.
      */
     val holdUntilMs: Long? = null,
     /** The share of the wash already run when ink held by [holdUntilMs] begins: its slow, unseen start. */

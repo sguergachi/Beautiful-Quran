@@ -138,4 +138,12 @@ class HighlightWashTest {
         // Only a word a rewind has just crossed.
         org.junit.Assert.assertEquals(0f, plain.copy(holdUntilMs = null, openShare = .35f).progressAt(1_000L), 0f)
     }
+
+    @Test
+    fun `a verse's first word shows ink from its start and still takes its whole length`() {
+        val window = HighlightWashWindow(1, 1, 0L, startMs = 0L, durationMs = 488L, holdUntilMs = 0L, openShare = .35f)
+        org.junit.Assert.assertEquals(.35f, window.progressAt(0L), .001f)
+        org.junit.Assert.assertEquals(.675f, window.progressAt(244L), .001f)
+        org.junit.Assert.assertEquals(1f, window.progressAt(488L), .001f)
+    }
 }

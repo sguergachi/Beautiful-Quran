@@ -173,6 +173,7 @@ internal fun readerHighlightCalibration(
             ReciterSync.highlightAdvanceMs(reciterId) + OutputLatency.routeLeadMs(bluetoothOutput) +
             englishInkLeadMs(readingMode),
         smoothCorrections = smoothCorrections,
+        openingFadeMs = InkEngine.tuning.openingFadeMs.toLong().coerceAtLeast(0L),
     )
 
 /**

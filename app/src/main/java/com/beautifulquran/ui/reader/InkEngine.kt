@@ -211,6 +211,10 @@ object InkEngine {
          *  reading. A reader takes in the meaning as the word is heard; ink that
          *  only finishes as the Arabic word ends reads as behind. */
         val englishLeadMs: Float = 200f,
+        /** How long a verse's first word takes to ink (ms), when the reciter
+         *  gives it that long. It has no word before it to lead in from, and
+         *  the highlight lead would run through it in half its time. */
+        val openingFadeMs: Float = 400f,
         /** Re-time each English Mushaf verse so its light bridges the stalls
          *  between words ([EnglishConductor]). Off reads the plan as is. */
         val englishConductor: Boolean = true,
@@ -701,8 +705,8 @@ object InkEngine {
      * The share of a word's wash that runs before any ink can be seen: the
      * edge's soft toe is still under [UNSEEN_TOE] of itself into the word, and
      * [sweepEasing] is slowest there, so a third of the word's time goes by. The
-     * word before covers for it; a word after a rewind has none, and read as
-     * starting late, so it opens here.
+     * word before covers for it; a word after a rewind, or first in its verse,
+     * has none, and read as starting late, so it opens here.
      */
     fun unseenShare(paced: Boolean): Float {
         val feather = if (paced) pacedFeather() else tuning.washFeather
