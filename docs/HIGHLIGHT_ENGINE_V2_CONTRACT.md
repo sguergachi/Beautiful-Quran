@@ -151,7 +151,8 @@ for service-player positions, action/renderer events and sharing instructions.
 
 Both external files are declared Gradle inputs. Export the second using
 `audit_reader_sync.py --v2-output`, supplying the frozen English corpus,
-ownership TSV, and all six reviewed `--runtime-pack` inputs. Packs and complete
+ownership TSV (and, to audit the views older app versions download, all six
+reviewed `--runtime-pack` inputs). Packs and complete
 local traces stay outside Git. Ordinary CI uses sanitized shared fixtures and
 seeded sequences, requiring neither network nor provider content.
 

@@ -102,7 +102,9 @@ class MushafStore implements RuntimeMushafStore {
       request.onsuccess = () => {
         resolve(request.result)
         // A separate name cannot be blocked by an old tab holding v1 open.
-        for (const name of ['beautiful-quran-qf-mushaf-v1', 'beautiful-quran-qf-mushaf-v2']) {
+        for (const name of ['beautiful-quran-qf-mushaf-v1', 'beautiful-quran-qf-mushaf-v2',
+          // Word times ship with the site now; earlier builds downloaded six voices' here.
+          'beautiful-quran-qf-timings-v1']) {
           const stale = indexedDB.deleteDatabase(name)
           stale.onerror = () => undefined
         }

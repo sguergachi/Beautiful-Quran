@@ -73,7 +73,6 @@ import com.beautifulquran.R
 import com.beautifulquran.data.BrushCircleStyle
 import com.beautifulquran.data.RuntimeCachePhase
 import com.beautifulquran.data.RuntimeMushafCache
-import com.beautifulquran.data.RuntimeTimingCache
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.ui.theme.forCaps
@@ -370,7 +369,7 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     val app = context.applicationContext as QuranApp
-    MushafRuntimeCacheStatus(app.runtimeMushaf, app.runtimeTimings)
+    MushafRuntimeCacheStatus(app.runtimeMushaf)
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
@@ -1229,7 +1228,7 @@ internal val ThemeMode.label: String
 // ── Quiet typographic helpers ──────────────────────────────────────────────
 
 @Composable
-private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: RuntimeTimingCache) {
+private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?) {
     Text(
         text = "Quran Foundation word & QCF cache",
         style = MaterialTheme.typography.bodyLarge,
@@ -1241,7 +1240,6 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
         return
     }
     val diagnostics by cache.diagnostics.collectAsStateWithLifecycle()
-    val timingStatus by timings.status.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -1267,8 +1265,6 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
         Caption("Updated ${cacheAge(it, now)} · seven-day limit ${cacheCountdown(status.expiresAtMs, now)}")
     }
     status.lastError?.let { Caption("Last error · $it") }
-    Caption("Recitation timings · ${timingStatus.settledReciters} of ${timingStatus.totalReciters} providers checked")
-    timingStatus.lastError?.let { Caption("Timing refresh · $it") }
     Text(
         text = if (status.phase == RuntimeCachePhase.REFRESHING) {
             "Updating Quran cache…"
@@ -1282,19 +1278,14 @@ private fun MushafRuntimeCacheStatus(cache: RuntimeMushafCache?, timings: Runtim
             .quietClickable(
                 enabled = status.phase != RuntimeCachePhase.REFRESHING,
                 role = Role.Button,
-                onClick = {
-                    cache.refresh()
-                    timings.refresh()
-                },
+                onClick = { cache.refresh() },
             )
             .padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.primary.copy(
             alpha = if (status.phase == RuntimeCachePhase.REFRESHING) 0.4f else 1f,
         ),
     )
-    Caption(
-        "Refreshes authenticated Content Sync and reviewed recitation timings.",
-    )
+    Caption("Refreshes authenticated Content Sync.")
 }
 
 private fun cacheAge(atMs: Long, nowMs: Long): String {

@@ -37,7 +37,7 @@ Android / web
         -> five fixed by-verse transliteration supplements
   -> atomic device cache + opaque sync checkpoint
 
-private timing backend
+private timing backend (for app versions before quran-v81.db; the current app bundles its own timings)
   -> authenticated Content Sync: chapter_recitations:2,3,5,6,7,9
   -> maintained raw snapshots (private KV)
   -> Python canonical normalization + per-row acoustic verdicts
@@ -46,7 +46,7 @@ private timing backend
   -> GET /api/timings/<appReciterId> -> separate atomic device timing cache
 
 offline build
-  -> canonical Quran text + independent reviewed timing corpora
+  -> canonical Quran text + our own word timings for every voice
   -> bundled quran.db (no QF reader fields or timing rows)
 ```
 
@@ -174,7 +174,11 @@ succeeds.
 - [ ] Retain architecture and redacted operational evidence needed for a QF
   compliance audit; report any suspected API security incident within 24 hours.
 
-## Runtime repeat timing
+## Runtime repeat timing (older app versions)
+
+The current Android and web apps bundle our own timings for all voices and never
+call `/api/timings`. This section, the backend and `tools/sync_qf_timings.py`
+serve versions installed before that switch, and can be retired with them.
 
 App IDs `1,2,3,4,5,7` correspond to QF chapter-recitation IDs `7,6,2,9,3,5`.
 Each device downloads a complete reciter through `/api/timings/<appReciterId>`.
@@ -219,9 +223,8 @@ Throttling and edge blocks return a temporary failure. Sync checkpoint errors
 retain HTTP 400/404 and `410 resync_required` so word/QCF clients can recover by bootstrapping;
 snapshot and supplement failures do not trigger that recovery.
 
-Release assets exclude all 37,411 QF timing rows. The seven independent voices'
-43,648 rows are unchanged, with exact hashes in
-`data/qf-timing-transition.json`. The original v65 database remains a private
+Release assets exclude all 37,411 QF timing rows;
+`data/qf-timing-transition.json` pins their digest and that of the corpus shipped. The original v65 database remains a private
 review reference. It is never uploaded as a runtime resource or release asset.
 
 The normalized runtime packs retain 312 complete rows from that legacy-derived

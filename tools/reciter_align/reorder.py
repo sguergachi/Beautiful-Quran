@@ -13,6 +13,8 @@ from dataclasses import replace
 
 import numpy as np
 
+from . import spelling
+
 try:
     from numba import njit
 except ImportError:  # the same loops, slowly: enough for the tests
@@ -142,6 +144,126 @@ def reorder(route, heard_by, left_over=False):
                 (score > floor - MAX_WORSE).all() or left_over and score.sum() > floor.sum() + 2 * JUMP):
             best, kept = score, words
     return kept
+
+
+def _letters(emissions, backend):
+    return np.array([token for token, _ in spelling.heard(emissions, backend.blank, backend.star)])
+
+
+def _read_through(cost, tokens, ear):
+    """`cost` of having heard the first i letters of `ear`, for every i, once `tokens` are said as well."""
+    steps = np.arange(len(cost))
+    for token in tokens:
+        row = cost + 1  # written, not heard
+        row[1:] = np.minimum(row[1:], cost[:-1] + spelling.SWAP * (ear != token))
+        cost = np.minimum.accumulate(row - steps) + steps  # heard, not written
+    return cost
+
+
+def _near_steps(route):
+    """`route` with the word on one side of a step back left out, or told as the one that belongs to the
+    other side: "al-jannah" is not "al-jannati hum" (Alafasy 7:42), and "ay-ya musa" said on from
+    the start of a phrase is not "inni", the word that follows it (Husary 28:30)."""
+    verse = {w.pos: w for w in route if w.kind == "verse"}
+    first = set()
+    for i, w in enumerate(route):  # where each word of the verse is first said
+        if w.kind == "verse" and w.pos not in first:
+            first.add(w.pos)
+            verse[w.pos] = replace(w, inserted=False)
+
+    def told(words):
+        said, out = set(), []
+        for w in words:
+            out.append(replace(w, inserted=w.pos in said) if w.kind == "verse" else w)
+            said.add(w.pos)
+        return out if first <= {w.pos for w in words if w.kind == "verse"} else None
+
+    for i in range(1, len(route)):
+        last, word = route[i - 1], route[i]
+        if last.kind != "verse" or word.kind != "verse" or word.pos > last.pos:
+            continue
+        options = [[*route[:i - 1], *route[i:]]]
+        if word.pos > 1:
+            options.append([*route[:i - 1], verse[word.pos - 1], *route[i:]])
+        if last.pos + 1 in verse:
+            options.append([*route[:i], verse[last.pos + 1], *route[i + 1:]])
+        yield from filter(None, map(told, options))
+
+
+def said_again(route, heard_by, spoken):
+    """`route` with the word or two that were said twice where `reorder` found the price of a step too high.
+
+    One word said again has few letters to pay for the step with, and one model of the two may have
+    caught only its tail (Alafasy 9:50 "wa yatawallaw", the second time w-l-w to one of them). Here the
+    letters themselves decide: each model's, against the words'. With the word in the route twice, both
+    must miss fewer, or one so many fewer that the other may miss one or two more; and the sound itself,
+    the step's price paid, must be explained no worse. A step already there may begin a word earlier,
+    or come a word sooner.
+    `spoken(route)` gives the words as they are said one after the other."""
+    if len({w.ayah for w in route}) != 1 or not route[0].ayah:
+        return route
+    ears = [(backend, _letters(emissions, backend)) for emissions, backend in heard_by]
+
+    def missed(words):
+        return np.array([_read_through(np.arange(len(ear) + 1.0), [t for w in words for t in b.tokens(w.text)], ear)[-1]
+                         for b, ear in ears])
+
+    for _ in range(4):  # of these there are one or two in a verse
+        said = spoken(route)
+        now, gains = missed(said), {}
+        if now.min() < 1 or now.sum() < 2:
+            break
+        for (b, ear), least in zip(ears, now):
+            tokens = [b.tokens(w.text) for w in said]
+            ahead = [np.arange(len(ear) + 1.0)]
+            for t in tokens:
+                ahead.append(_read_through(ahead[-1], t, ear))
+            behind = [np.arange(len(ear) + 1.0)]
+            for t in tokens[::-1]:
+                behind.append(_read_through(behind[-1], t[::-1], ear[::-1]))
+            behind = [x[::-1] for x in behind[::-1]]
+            for i, word in enumerate(route):
+                if word.kind != "verse":
+                    continue
+                for k in (1, 2, 3):  # said again after word i: the words up to it
+                    block = route[i - k + 1:i + 1] if i - k + 1 >= 0 else []
+                    if any(w.kind != "verse" or w.pos != word.pos - k + 1 + j for j, w in enumerate(block)) or not block:
+                        break
+                    letters = [t for w in range(i - k + 1, i + 1) for t in tokens[w]]
+                    if len(letters) < 2:
+                        continue  # one letter twice is one letter held ("li-qawmil-la", Husary 23:44)
+                    cost = (_read_through(ahead[i + 1], letters, ear) + behind[i + 1]).min()
+                    gains.setdefault((i, tuple(block)), []).append(least - cost)
+                if i and route[i - 1].kind == "verse" and 1 < word.pos <= route[i - 1].pos:  # the step back, a word earlier
+                    block = next(w for w in route if w.kind == "verse" and w.pos == word.pos - 1)
+                    cost = (_read_through(ahead[i], b.tokens(block.text), ear) + behind[i]).min()
+                    gains.setdefault((i - 1, (block,)), []).append(least - cost)
+
+        found = None
+        floor = _explained(said, heard_by).sum()
+        for words in _near_steps(route):
+            told = spoken(words)
+            gain = now - missed(told)
+            if not (gain >= 0).all() or gain.sum() < 1:
+                continue
+            better = _explained(told, heard_by).sum() - floor
+            if better > 0 and (found is None or (gain.sum(), better) > found[0]):
+                found = (gain.sum(), better), words
+        for (i, block), gain in sorted(gains.items(), key=lambda g: -sum(g[1]))[:8]:
+            if sum(gain) < 0:  # the words' own forms here: as said in their new place, they may fit better
+                break
+            words = [*route[:i + 1], *(replace(w, inserted=True) for w in block), *route[i + 1:]]
+            told = spoken(words)
+            gain = now - missed(told)
+            if not (gain >= 1).all() and not (gain.sum() >= 4 and gain.min() >= -2):
+                continue
+            better = _explained(told, heard_by).sum() - floor
+            if better >= -1 and (found is None or (gain.sum(), better) > found[0]):
+                found = (gain.sum(), better), words
+        if not found:
+            break
+        route = found[1]
+    return route
 
 
 def with_neighbours(route, heard_by, around):

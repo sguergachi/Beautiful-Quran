@@ -11,8 +11,8 @@ class ReaderHighlightCalibrationTest {
 
     @Test
     fun `every reciter's ink leads 100 ms more off Bluetooth`() {
-        // Alafasy has no advance of his own; Hani 100 ms, Yasser 200 ms.
-        for ((reciterId, own) in listOf(1 to 0L, 7 to 100L, 9 to 200L, 20 to 100L, 23 to 100L)) {
+        // Alafasy's own advance is 50 ms, Hani's 150 ms, Yasser's 200 ms.
+        for ((reciterId, own) in listOf(1 to 50L, 7 to 150L, 9 to 200L, 20 to 100L, 23 to 100L)) {
             assertEquals(own + 100L, lead(reciterId, bluetooth = false))
             assertEquals(own, lead(reciterId, bluetooth = true))
         }

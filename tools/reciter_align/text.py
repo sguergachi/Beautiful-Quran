@@ -122,8 +122,10 @@ def consonants(word: str) -> str:
             sound = "\u0645"
         elif letter in "\u0622\u0627\u0671\u0649\u0629\u0640" or not "\u0621" <= letter <= "\u064a":
             continue
-        elif letter == "\u0644" and i and units[i - 1][0] == "\u0671" and following and SHADDA in following[1]:
-            continue
+        elif letter == "\u0648" and "\u0670" in marks and not set(marks) & _VOWELLED - {"\u0670"}:
+            continue  # "as-salah", "az-zakah", "ar-riba": a waw written for a long a
+        elif not marks and following and SHADDA in following[1]:
+            continue  # said as the letter after it, whether its lam's ("ar-rahman", "lit-taghin") or its own ("'abattum")
         else:
             sound = letter
         out.append(sound)
@@ -199,6 +201,9 @@ def spoken(word: str, following: str | None) -> str:
     models give the merged sound to the letter here and the next word starts after
     it, up to 0.8 s late.
     """
+    if following is not None and word.endswith("\u0648\u0627\u0652") and unmerged(following) != following:
+        # "fanadaw-walata": only a waw with no vowel of its own (never a long u) merges into the next.
+        return word[:-3] if following.lstrip("\u06de ").startswith("\u0648") else word
     if following is None or word[-1] not in _CLOSERS or not starts_merged(following):
         return word
     return word[:-1]

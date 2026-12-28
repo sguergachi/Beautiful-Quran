@@ -4,7 +4,7 @@ Capture emulators are read-only instances of the pool's golden AVD
 (scripts/emu.sh), cold-booted with a native 1440×3200 framebuffer and six cores, on
 ports from 5650 up (the pool uses 5600-5606). Several can run at once, so
 several takes can record in parallel; each needs the app installed and its
-recitation timings downloaded once ("prepare"), because a read-only instance
+Quran page data downloaded once ("prepare"), because a read-only instance
 starts from the golden data every boot.
 
 Audio stays -no-audio: capture taps the emulator's PCM stream, so nothing
@@ -276,7 +276,7 @@ def _boot_fresh(port, cores, rep=None):
 
 def prepare(serial, apk=DEFAULT_APK, rep=None):
     """Install the app, compile it ahead of time, and wait for its first
-    online launch to download the recitation timings (repeats need them)."""
+    online launch to download the Quran page data (word timings come with the app)."""
     if port_of(serial) < CAPTURE_BASE:
         raise ValueError("test-pool emulators are managed by scripts/emu.sh; start a capture emulator")
     if not os.path.exists(apk):
@@ -288,7 +288,7 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
     record_install(serial, apk, rep)
     rep and rep.stage("compile", "Compiling the app ahead of time (smooth playback)", 0.35)
     adb(serial, "shell", "cmd", "package", "compile", "-m", "speed", "-f", APP, timeout=600)
-    rep and rep.stage("timings", "First launch: downloading recitation timings", 0.6)
+    rep and rep.stage("pages", "First launch: downloading Quran page data", 0.6)
     adb(serial, "shell", "am", "start", "-n", f"{APP}/.MainActivity")
     t0 = time.monotonic()
     seen_cover = False
@@ -296,13 +296,10 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
         time.sleep(2)
         adb(serial, "shell", "uiautomator", "dump", "/sdcard/ui.xml", timeout=20)
         xml = adb(serial, "shell", "cat", "/sdcard/ui.xml", timeout=10)
-        m = re.search(r"Downloading recitation timings[^\"]*?(\d+) of (\d+)", xml)
-        if m:
+        if "Quran pages" in xml:
             seen_cover = True
-            done, total = int(m.group(1)), int(m.group(2))
-            rep and rep.progress(0.6 + 0.38 * done / max(1, total), f"timings {done} of {total}")
         elif "exact phrase" in xml or "Al-Fatihah" in xml:      # home, past the cover
-            rep and rep.progress(1.0, "app ready" + ("" if seen_cover else " (timings already present)"))
+            rep and rep.progress(1.0, "app ready" + ("" if seen_cover else " (page data already present)"))
             return serial
     raise RuntimeError("the app did not finish its first launch within 4 minutes")
 
