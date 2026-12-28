@@ -1227,7 +1227,9 @@ not the app's.
   Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
   opens its chapters**; on this leaf only the nuqta chooses the voice (its
   target runs over the 16 dp gap to the name). The right edge holds only the
-  green 20 dp chevron, the same on every voice, centred on its lines;
+  green 20 dp chevron, the same on every voice, centred on its lines: **down
+  to open the chapters, up to fold them** (a sideways chevron read as a way to
+  another page);
   every line keeps 12 dp clear of it. Rejected on the way: a muted 12 sp line
   with a small chevron (tucked away); Download all under the star, after the
   chevron, or alone at the right edge (each read as the row's headline

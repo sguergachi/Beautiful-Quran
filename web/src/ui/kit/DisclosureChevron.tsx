@@ -1,12 +1,16 @@
 type Props = {
   expanded: boolean
   pointsLeftWhenCollapsed?: boolean
+  /** A row that opens in place below itself: down to open, up to fold. */
+  unfolds?: boolean
   className?: string
 }
 
 /** Disclosure cue: sideways toward hidden content, down when it is visible. */
-export function DisclosureChevron({ expanded, pointsLeftWhenCollapsed = false, className }: Props) {
-  const path = expanded
+export function DisclosureChevron({ expanded, pointsLeftWhenCollapsed = false, unfolds = false, className }: Props) {
+  const path = unfolds && expanded
+    ? 'm7 14 5-5 5 5'
+    : unfolds || expanded
     ? 'm7 10 5 5 5-5'
     : pointsLeftWhenCollapsed ? 'm14 7-5 5 5 5' : 'm10 7 5 5-5 5'
 
