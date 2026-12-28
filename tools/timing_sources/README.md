@@ -4,7 +4,7 @@ These manifests are the narrow admission path for a **new** highlighted voice.
 They do not approve edits to any timing row that already ships. The timing
 delta gate accepts a corpus only when:
 
-- every delta for that reciter is an added row;
+- every delta for that reciter is an added row (or the entry is a replacement, below);
 - the row count and the hash of every `(key, payloadHash)` pair match exactly;
 - the source archive URL and SHA-256 are pinned; and
 - any missing upstream row has durable acoustic evidence here.
@@ -12,7 +12,15 @@ delta gate accepts a corpus only when:
 This keeps ordinary corrections behind the stricter per-row dual-model verdict
 gate while making a reviewed 6,236-row open dataset practical to import.
 
-The five quran-align voices use the release's EveryAyah-matched per-ayah clock.
+A voice that already ships may also be re-timed whole (`pinned_corpus_replacement`): the hash
+then covers each changed row's old and new payload, no row may be lost, and the entry pins the
+alignment artifact and names the models that heard it. It matches nothing but that exact change.
+
+Ash-Shuraym, Al-Shatri, AbdulBaset's and Minshawi's Mujawwads, Al-Husary's Muallim and
+Al-Tablawi are such voices. They came in on quran-align's one-pass clock and are now our own
+alignment of the same clips, repeats included (`shuraym-`, `shatri-`, `abdul-basit-mujawwad-`,
+`minshawi-mujawwad-`, `husary-muallim-`, `tablawi-alignment.json.gz`), by the two phoneme models
+in `tools/reciter_align` with MMS-300m as arbiter. Their older entries here stay as history.
 Yasser Al-Dosari uses Qur'anic Universal Audio over the same whole-surah source,
 rebased by `yasser-everyayah-clock.json` onto the first MPEG frame physically
 present in each streamed clip. Every source occurrence inside that clip stays

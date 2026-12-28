@@ -136,17 +136,28 @@ ear-verified (Mishary 2:14, Hani 2:16); **verify the rest before enabling.**
 | Mishary Alafasy (murattal) | 7 | ✅ enabled, ear-verified |
 | Hani ar-Rifai | 5 | ✅ enabled, ear-verified |
 | Al-Husary (murattal) | 6 | ✅ enabled (not ear-verified) |
-| Al-Husary — **Muallim** (teaching) | 12 | voice ships; qdc repeats not yet imported |
+| Al-Husary — **Muallim** (teaching) | 12 | yes, unused: our own alignment (below) |
 | AbdulBaset (murattal) | 2 | ✅ enabled (not ear-verified) |
 | Minshawi (murattal) | 9 | ✅ enabled (not ear-verified) |
-| Minshawi (mujawwad) | 8 | voice ships; dense qdc repeats not yet imported |
+| Minshawi (mujawwad) | 8 | yes, unused: our own alignment |
+| Al-Shatri | 4 | yes, unused: our own alignment |
 | As-Sudais | 3 | ✅ enabled (not ear-verified) |
-| Ash-Shuraym | 10 | no (one-pass) |
-| AbdulBaset (mujawwad) | 1 | voice ships; qdc is one-pass |
+| Ash-Shuraym | 10 | no (one-pass): our own alignment |
+| AbdulBaset (mujawwad) | 1 | no (one-pass): our own alignment |
+| Al-Tablawi | 11 | no (one-pass): our own alignment |
 
 Yasser Al-Dosari is separate from this qdc table: his QUA v3 whole-surah clock
 is byte-matched onto the exact EveryAyah clip. Every occurrence physically in
 that clip is retained, including the full or partial re-says found in 163 clips.
+
+### Voices we hear ourselves
+
+Every other bundled voice carries our own alignment of the audio it streams, so its repeats
+come from listening, not from anyone's data. Six of them (`CLIP_ALIGNED_RECITERS`: Ash-Shuraym,
+Al-Shatri, both Mujawwads, the Muallim and Al-Tablawi) shipped one-pass quran-align rows until
+December 2026 and never showed a repeat. They are heard by two phoneme models trained on
+recitation; a repeat ships only when both support it. See
+[tools/reciter_align](../tools/reciter_align/README.md#phoneme-models---model-muaalem---check-hafs).
 
 ## How a repeat is detected
 

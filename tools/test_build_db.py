@@ -11,6 +11,7 @@ See ``tools/timing_patch_cases/README.md``.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -25,9 +26,11 @@ sys.path.insert(0, str(TOOLS))
 from build_db import (  # noqa: E402
     AUDIO_ONSETS_DIR,
     QCF_V2_FIRST_CODEPOINT,
-    QURAN_ALIGN_ADDITIONS,
+    CLIP_ALIGNED_RECITERS,
+    OWN_ALIGNMENT_IDS,
     QDC_REPEAT_RECITERS,
     RECITERS,
+    YASSER_RECITER_ID,
     adjust_qdc_segments,
     apply_boundary_repair,
     apply_clocked_timing_repair,
@@ -400,20 +403,23 @@ def check_audio_onset_pipeline():
         patch.object(
             onset_detector,
             "fetch_prefix",
-            side_effect=[(xing, 999_999), (xing, 999_999)],
+            side_effect=[(xing, 999_999)] * 3,
         ) as fetch,
         patch.object(
             onset_detector,
             "analyze_prefix",
-            side_effect=[onset_detector.IncompletePrefix("EOF"), 6_636],
-        ),
+            side_effect=[*[onset_detector.IncompletePrefix("EOF")] * 2, 9_946],
+        ) as analyze,
     ):
-        retry = onset_detector.detect_onset("Hani_Rifai_192kbps", (5, 109))
-    retry_ok = retry == (6_636, 2_612) and [
+        retry = onset_detector.detect_onset("Minshawy_Mujawwad_192kbps", (7, 13))
+    retry_ok = retry == (9_946, 2_612) and [
+        call.args[1] for call in analyze.call_args_list
+    ] == [8, 8, 20] and [
         call.args[1] for call in fetch.call_args_list
     ] == [
         onset_detector.INITIAL_RANGE_BYTES,
         onset_detector.RETRY_RANGE_BYTES,
+        onset_detector.LONG_RANGE_BYTES,
     ]
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -667,7 +673,7 @@ def audit_bundled_db(database_path=ROOT / "data/quran.db"):
         # 2:25 and 7:5 ship since the Sudais re-clock gave them a file clock;
         # the other four still fail its accuracy bar (audit-held-rows.json).
         5: {(2, 198), (2, 223), (13, 37), (73, 4)},
-        6: {(12, 50), (12, 75), (12, 76), (91, 15)},
+        6: set(),  # 12:50, 12:75, 12:76 and 91:15 ship since we hear this voice ourselves
         7: set(),
         9: set(),
         14: set(),
@@ -703,14 +709,7 @@ def audit_bundled_db(database_path=ROOT / "data/quran.db"):
         # A range-sliced reciter has no audio to scan: its ceilings are the cut lengths in the
         # verse index, so there is no detector to pin (the durations are still checked below).
         derived = "source" in payload["detector"]
-        exact &= derived or payload["detector"] == {
-            "noiseDb": onset_detector.NOISE_DB,
-            "sustainedMs": onset_detector.SUSTAINED_MS,
-            "minimumOffsetMs": onset_detector.MIN_OFFSET_MS,
-            "analysisMs": onset_detector.ANALYSIS_SECONDS * 1000,
-            "initialRangeBytes": onset_detector.INITIAL_RANGE_BYTES,
-            "retryRangeBytes": onset_detector.RETRY_RANGE_BYTES,
-        }
+        exact &= derived or payload["detector"] == onset_detector.detector_metadata(payload["offsets"])
         # Every scanned ayah carries the duration ceiling the build gates on,
         # and no shipped row spans more time than its own recording holds.
         exact &= len(payload["durations"]) == payload["scannedAyahs"]
@@ -1052,31 +1051,37 @@ def check_qua_clip_occurrences():
 
 
 def check_source_locked_reciter_completion():
-    """A partial quran-align import is replaced, while audit Yasser stays pure."""
+    """A full build replaces every own-aligned voice whole; the audit build touches none."""
     word_counts = {(1, 1): 4, (32, 24): 10}
-    complete = [[1, 0, 100], [2, 100, 200], [3, 200, 300], [4, 300, 400]]
-    timing_rows = [
-        (rid, surah, ayah, json.dumps(complete))
-        for rid in QURAN_ALIGN_ADDITIONS - {18}
-        for surah, ayah in word_counts
-    ]
-    yasser = (9, 1, 1, "yasser-quran-align")
-    timing_rows.extend([yasser, (18, 1, 1, json.dumps(complete))])
-    aligned = {(18, 1, 1): complete}
+    aligned = {key: [[1, 5, 100]] for key in word_counts}
+    kept = (1, 1, 1, "runtime voice")
+    timing_rows = [kept, (YASSER_RECITER_ID, 1, 1, "stale"), *((rid, 1, 1, "stale") for rid in CLIP_ALIGNED_RECITERS)]
     with (
         patch("build_db.fetch", return_value=Path("unused")),
         patch("build_db.verify_source"),
-        patch("build_db.alignment_reference", return_value=aligned),
+        patch("build_db.load_qua_timings", return_value=aligned),
+        patch("build_db.load_range_timings", return_value=aligned),
+        patch("build_db.load_clip_alignment_timings", return_value=aligned),
     ):
-        completed = append_new_reciter_timings(
-            timing_rows,
-            word_counts,
-            {},
-            {},
-            include_yasser_qua=False,
-        )
-    minshawy_keys = {(surah, ayah) for rid, surah, ayah, _ in completed if rid == 18}
-    return yasser in completed and minshawy_keys == set(word_counts)
+        audit = append_new_reciter_timings(timing_rows, word_counts, {}, {}, include_yasser_qua=False)
+        full = append_new_reciter_timings(timing_rows, word_counts, {}, {})
+    rebuilt = {rid: {row[1:3] for row in full if row[0] == rid} for rid in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)}
+    return (audit == timing_rows and kept in full and not any(row[3] == "stale" for row in full)
+            and all(keys == set(word_counts) for keys in rebuilt.values()))
+
+
+def check_replaced_corpora_name_their_artifact():
+    """A re-timed voice's approval is for the alignment file committed beside it."""
+    entries = [
+        entry["evidence"]
+        for path in sorted(TIMING_SOURCES_DIR.glob("*-corpora.json"))
+        for entry in load_corpus_bootstraps(path)
+        if entry["evidence"]["kind"] == "pinned_corpus_replacement"
+    ]
+    return bool(entries) and all(
+        hashlib.sha256((ROOT / entry["artifact"]).read_bytes()).hexdigest() == entry["artifactSha256"]
+        for entry in entries
+    )
 
 
 def main():
@@ -1134,6 +1139,7 @@ def main():
     alignment_payload_ok = check_alignment_payload_parse()
     qua_clip_ok = check_qua_clip_occurrences()
     source_locked_ok = check_source_locked_reciter_completion()
+    replaced_ok = check_replaced_corpora_name_their_artifact()
     database_ok = audit_bundled_db()
     reciter_catalog_ok = check_reciter_catalog()
     qcf_runs_ok = check_qcf_v2_page_runs()
@@ -1154,6 +1160,7 @@ def main():
         f"  {'ok  ' if source_locked_ok else 'FAIL'} "
         "source-locked reciter completion"
     )
+    print(f"  {'ok  ' if replaced_ok else 'FAIL'} re-timed voices name their alignment file")
     print(f"  {'ok  ' if database_ok else 'FAIL'} bundled timing database invariants")
     print(f"  {'ok  ' if reciter_catalog_ok else 'FAIL'} declared reciter catalog")
     print(f"  {'ok  ' if qcf_runs_ok else 'FAIL'} public DB excludes QCF V2 fields")
@@ -1175,6 +1182,8 @@ def main():
         failures.append(("QUA clip occurrences", "clip clock selection failed", None))
     if not source_locked_ok:
         failures.append(("source-locked reciters", "partial corpus was not completed", None))
+    if not replaced_ok:
+        failures.append(("re-timed voices", "an approval is for another alignment file", None))
     if not database_ok:
         failures.append(("bundled database", "timing audit failed", None))
     if not reciter_catalog_ok:
@@ -1198,7 +1207,7 @@ def main():
                 for line in str(detail).splitlines():
                     print(f"    {line}")
         return 1
-    print(f"all {len(cases) + 14} cases pass ({CASES_DIR.relative_to(Path.cwd())})")
+    print(f"all {len(cases) + 15} cases pass ({CASES_DIR.relative_to(Path.cwd())})")
     return 0
 
 

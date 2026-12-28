@@ -91,6 +91,43 @@ audio, no models).
   whose start differs by more than 200 ms. Disagreements are listed for review,
   never averaged.
 
+## Phoneme models (`--model muaalem --check hafs`)
+
+Two models trained on recitation itself spell what is said, held letters and all, where the letter
+models above lose a Mujawwad's stretched words. Both are MIT; `MuaalemSkeleton.revision` pins the
+last MIT-licensed upload of its weights. Quran Muaalem v3.2 is the primary (word starts within
+10-50 ms of the sound after a pause); uabbas79's hears each word about 0.1 s sooner and is the check.
+
+* They set their own bars for the route search (`Backend.route`): two letters unexplained are
+  enough to look into, a repeated phrase may end anywhere near and run to 20 words.
+* A long sound comes out as its letter again and again; `one_per_hold` makes it one.
+* `reorder.py` then reads the whole verse in one pass where any word may be followed by an earlier
+  one, and replaces the route if both models together score that order clearly better. Al-Shatri: 31
+  verses of 6,236 changed, nearly all restarts inside long verses that the search had run together.
+  Where both heard letters that no word of the route explains, one model may lose by the new order
+  if the other gains clearly more (Ash-Shuraym 44:37).
+* `spelling.py` then compares every letter heard with the words written down. What both models
+  heard and the record lacks, or the reverse, is listed in `review.misspelt`: empty is the goal.
+* A word starts at the first hearing of its first letter where that letter is held or merged from
+  the word before ("lay-yadkhul"), or at the hamza of its hamzat wasl when one is said (after a
+  stop), but only if both models hear it there. A verse's first word needs one hearing. Where the
+  second model starts a word later and only that held letter is heard in between, the third model
+  is not asked.
+* Where a phrase stands twice in a verse, the words around a step back can be told two ways that score
+  the same. The step goes where the reciter breathes: the quieter gap, or the longer of two alike.
+* A final nun before a ya or waw ("an yakhafa", said "ay-yakhafa") is not listened for; the text
+  puts no shadda there.
+* A model can go silent near the edge of a 20 s chunk. Where one hears eight letters or more and
+  the other none, `batch.py` has the silent one hear that span again. In seven voices that was 23
+  verses: 12 got their words back, 10 spans were silence the first model made letters of, and one
+  (Ash-Shuraym 38:84) stays unheard.
+* The letters some surahs open with are spelled by their names (`letter_names`), as they are said.
+* A clip can run into the next verse and come back (Ash-Shuraym 81:17). When letters are left
+  over, the neighbouring verses' words are offered too; words said there are no one's repeat, and
+  the build drops them because they lie outside their own verse's clip.
+
+`batch.py` runs all this in stages for a whole voice.
+
 ## The record
 
 Per surah (`artifact.py`): `words` `[ayah, pos, startMs, endMs, meanLogProb]`
@@ -118,7 +155,7 @@ run `offsetMs` for audio edges.
   as a doubled letter and drops the bare nun before it. Without that the word
   started after its ghunna, up to 0.8 s late. The check and arbiter models hear
   it late too, so the arbiter never moves such a word's start. Idgham into ي/و
-  (no shadda written) is unchanged.
+  (no shadda written) is left as it is for these models.
 * `ctc_forced_aligner`'s native Viterbi crashes, or silently corrupts memory, on
   windows barely longer than their text (fuzzed: up to ~1.3 frames per token).
   `viterbi.forced_align` sends anything under 2 frames per token to the numpy path.

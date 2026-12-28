@@ -18,9 +18,12 @@ describe('ReciterSync', () => {
     for (const id of [21, 22, 23, 24, 25, 26]) expect(highlightAdvanceMs(id)).toBe(100)
   })
 
+  it('runs the voices re-timed by the phoneme aligner 50 ms ahead', () => {
+    for (const id of [6, 14, 16, 17, 18, 19]) expect(highlightAdvanceMs(id)).toBe(50)
+  })
+
   it('leaves other reciters on their source clock', () => {
     expect(highlightAdvanceMs(1)).toBe(0)
-    expect(highlightAdvanceMs(19)).toBe(0)
     expect(highlightAdvanceMs(27)).toBe(0)
   })
 })

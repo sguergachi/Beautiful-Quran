@@ -3409,6 +3409,2862 @@
           }
         ]
       }
+    },
+    {
+      "reciter": "Saood_ash-Shuraym_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "25c946457eff6db6868896947576071da10485cce051c41717c0855872c9b12e",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/shuraym-alignment.json.gz",
+        "artifactSha256": "e8226ea60ce7ee177592307e40ea7e5f5e4252a43c045d24a9d630b8b9090423",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/001001.mp3",
+            "sha256": "c543f54a791b454c7ebc3ee70e944ab1302969af071c60d5277b3c2e0b95cb18"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/002001.mp3",
+            "sha256": "edb7de58f90cd10c93dfa2b5dee361b38ea79a542d3a1a5fd0409f3ab9cd7f72"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/003001.mp3",
+            "sha256": "895d979d63d6626959e8983c741924368b1b4e97ed8e7052153c278093e5b90e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/004001.mp3",
+            "sha256": "e139d7fa4eecb4a03975ac31141fcd3f966db87688b21f48e38d0e4ba86bdac9"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/005001.mp3",
+            "sha256": "7a59bee34435215bb313c3681a3fbab6c169de98364e3dc4d64d0a2057d92722"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/006001.mp3",
+            "sha256": "245c280cedd97e05d4829d5a1e176986a3e27221855f35f9f02d24a1f7d5a066"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/007001.mp3",
+            "sha256": "cc0fc43d0dee69eaa9ded96301aef6609e57c0f4ca1d25ceb88b27af6d12837e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/008001.mp3",
+            "sha256": "17179f21a954985d8bf3b56cd0fa4dfe06370ea32fb54319d60ba634ba12772e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/009001.mp3",
+            "sha256": "cb06cfec279ecf604f6f274743b596033b4b00ca3586c36d6cc5c528ee1eecac"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/010001.mp3",
+            "sha256": "7dd86f3d9117963bd9f0689b7696ba43a1c0d746c42b73938ef516bc247de95a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/011001.mp3",
+            "sha256": "8c6cc84084d3dfc1df75d826cec1c50db2276b8d38ae2bcce782549d32907607"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/012001.mp3",
+            "sha256": "a7447559d2b16d960c924f70e19b555b18289976da4bdf2189e6b407b0ff9439"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/013001.mp3",
+            "sha256": "6875278b8ea122e4e1da4b31a8bd59311967c5004444ab6703798e01191bcdc6"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/014001.mp3",
+            "sha256": "d646cbaea959843dee408fc6f70e6d68f7d1a49f24ba771fcdac8bd9aff523b3"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/015001.mp3",
+            "sha256": "8cddd3de0d82d2e18a7effd1336d6ac9380d5e3bf1672d1834b472d8bbf81a6c"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/016001.mp3",
+            "sha256": "72359ef9c0974759bd290750b3eead09d47715e3342d94864f9479c5dbec7048"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/017001.mp3",
+            "sha256": "1c54b3fca4cad2d18dcc63686b6e5c44eeb8f53a06e0c8802bd516416298bfb6"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/018001.mp3",
+            "sha256": "ba815e11bfac55ed7a229aeaffe2835b4521f6045a750b1e43a33d7b3c227769"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/019001.mp3",
+            "sha256": "324d4d3f0baadef326e0e012a16cbfeb8c3f13480ed75cc9abc3111c5d0ad820"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/020001.mp3",
+            "sha256": "afebe0977da0b940c468bc5e4a16d11d28bb5747731527c0cf5dfa17c62e6e38"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/021001.mp3",
+            "sha256": "68dd7e67d95e504f1e1bd221f70e0f7a041480ea494a66926febc57b3b4d29f6"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/022001.mp3",
+            "sha256": "af6fdcdfff5e14696b4fab7a61fae366698d40ac2d5fbe609f9c04fbef16f12f"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/023001.mp3",
+            "sha256": "35a0db5afbd268a3249945a8fb0a991219e064d572972636710067b4d72dec06"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/024001.mp3",
+            "sha256": "2b615ae6c26bff8b2029e9fabb185987f29a296ef4cb0912e2c0b0bde053da81"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/025001.mp3",
+            "sha256": "fcb26e3297eebdb3b36b793495ca319a9e048aeaa4749aba20afc530669e08f8"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/026001.mp3",
+            "sha256": "dd2bd2b29774ab9b875462b07bae1b9fe5883bd116c5dd8ed7fbf9145b00a639"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/027001.mp3",
+            "sha256": "7fb78c5a9a9bacb78b332cd5409b2f824270a4f89c1251dbd1add6ecd87efda2"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/028001.mp3",
+            "sha256": "f6ee7532b1b3f256911c9887e46da87dcee409f92b0fa7d286c155b3f14e4fa7"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/029001.mp3",
+            "sha256": "0d46bdb2da589e383c35a74ccad4cf2618b92f4f60f1c178fbbb081c05ecd696"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/030001.mp3",
+            "sha256": "291e389c48cc6c2fd990a6f15a542ff4edab79f215640bb874999352ffa8415a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/031001.mp3",
+            "sha256": "d5c08773b3d118b24d2855cb5283899f244f1ae32610239b6126a4e2214b8b13"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/032001.mp3",
+            "sha256": "7b5edd0663804a9f598ee1eb944ff0248a2dd7a5a64cd9b44255ca998b023f44"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/033001.mp3",
+            "sha256": "c1b8ea78216dc0777a8317860276083f47d8698fe2b8ed058d899341624f1b9e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/034001.mp3",
+            "sha256": "85bcacfef6f96eef1a5b885801668dc984c1573224d34b8e6bab254e74705e90"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/035001.mp3",
+            "sha256": "9ae20b81d3206407b603ab2b37c711bd4a072354fab9bc079c3b879a7d269dca"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/036001.mp3",
+            "sha256": "cbaea68391c417c1c8549e40d7a27f5685f40fcf949f84b0e1f68e15fafa982b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/037001.mp3",
+            "sha256": "f265a77e946105804d5c329085a0a9ce9fdd0fcca9e52e692485b7f19f3c64a1"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/038001.mp3",
+            "sha256": "4a3c268a38d85bdc763f98db9025e774d30844785bb27924901b2b4de90dd41d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/039001.mp3",
+            "sha256": "315310465eb4f175a5a88be823a921b7bee29aba873626a8fb3a45da1e5cec2b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/040001.mp3",
+            "sha256": "e6f734c0fc56e1b47fe426fac7043e6796a6161de01f3e7a28bfd7732684a3a7"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/041001.mp3",
+            "sha256": "e31787dae801383693bf29c8edbfdae921a113cbdc191ec30c9c5aa89223843a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/042001.mp3",
+            "sha256": "be1c24f1c12cf939f3e9ea76c247a0f3b8c439d687392a14a82c596e4e496e29"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/043001.mp3",
+            "sha256": "7cfac52c560dabdf70c6971f0842ff846ce600d7fad9f3887dd82c90caa7b17d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/044001.mp3",
+            "sha256": "e2d2bfd1333faf0ab556e4d9d85355cb95d307a4bd663f469bfd20bba503b28e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/045001.mp3",
+            "sha256": "0bb4a8ef665e457e23890aabd2b5e59df374f4321dad5c0e5b9bfcdd18067bec"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/046001.mp3",
+            "sha256": "3681fc9127a7f1b2dd769ef03d15000f3c833e9c887f438b5718717462291f02"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/047001.mp3",
+            "sha256": "5124377cc06f703d9a68c85cd80c733ac90ec25ff7a75d747b1a370038894551"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/048001.mp3",
+            "sha256": "ceb131f61956f08dd979c97e6c2a14bfd103a3aa20db60a1c03ad432c40cf8c9"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/049001.mp3",
+            "sha256": "2e7d61d7f1691422534fa47f77aaf229d412a52190df331057e3292d04403273"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/050001.mp3",
+            "sha256": "9d292f745e70e4dd2d42f43a496731efcc8cac088e928d97e356e6d68e65278a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/051001.mp3",
+            "sha256": "b7e532d152c29a8409c6e7ab6446fec962f79eab49d755ddc0ce9c97b3f8d9bd"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/052001.mp3",
+            "sha256": "d55dbde66fb2963c7be4e21781da5be326deabb7f7d3dacdb13d9dce60d3d482"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/053001.mp3",
+            "sha256": "f8d3243ce90c93dc68f881f91528e59bd829e64d5d04f29f632a8b63f64cf9b9"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/054001.mp3",
+            "sha256": "0cf55c5bac1323a05b5e08889628623fbb08567c96e48189b2c055dd0f275059"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/055001.mp3",
+            "sha256": "e420deeaa8d40615505ce426cc23b8d06203c14b1be563d5e81b261b685aae56"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/056001.mp3",
+            "sha256": "f6b25ff086f546343a4b84d06255de02970b860a89e024117246da60120c756a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/057001.mp3",
+            "sha256": "0b708988ede0a01afe1d791a7c9580992c149acbd5dc9af8eb8abf16b72d7d08"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/058001.mp3",
+            "sha256": "4916ce4d6e179f8f4b9ff4b3efa938d7fe904cf673e9647e7ac1a7c6cde3ed0b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/059001.mp3",
+            "sha256": "ef86ee120c3b50543f4a484e2078e6f52e5634839b4a0e709eab3534266a505d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/060001.mp3",
+            "sha256": "9c9cd5d59e0548847c5f7572b40824f17048d1352a64acb405aa0593c7a901d2"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/061001.mp3",
+            "sha256": "70830d2c88dac643b03fefc5004047a0d903ac29ba4f24fa9e1e628695dfb21b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/062001.mp3",
+            "sha256": "229f4fe807348b823a45554983e85c5472a65beeb03fba45cb21aaab677f7168"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/063001.mp3",
+            "sha256": "b30a7b8bc1a3dfa528cb753dd929b643d693aff4b2249d5decb687b22c877324"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/064001.mp3",
+            "sha256": "a68fbcb8cc9711d38763081b7a19f81142e04f2ca7b45dea5a93c6c8ce8b873e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/065001.mp3",
+            "sha256": "89b1cea8735bdb73518a36c3d9a78271533e85157b31ef29338914a4729b3898"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/066001.mp3",
+            "sha256": "8ee9f8733dd3b5a86cd953086f63105be80d39cee04bb4732e825e3d17d8a0ec"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/067001.mp3",
+            "sha256": "9161012e398a2175e41af0ac6a23f009a0c90c8dfeb2a1c6839dec24796a3b33"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/068001.mp3",
+            "sha256": "b2687a28db2460834af7eadb5041440775aaa3cf819fe0a756e3bec12cb42530"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/069001.mp3",
+            "sha256": "51e0154f886442c42a04507bf2d4b682984cf2db676cc6e820e8ba60f0b6cf7e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/070001.mp3",
+            "sha256": "e31157299d8343057e2c357671ab8a538e9c17fb271d8ae2f26e70763ecde31c"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/071001.mp3",
+            "sha256": "85bd26d262250c285275953d3c28888a90b16246d505af92a122854f583e0b26"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/072001.mp3",
+            "sha256": "0611b74ff8a876d7c34b12c0e483fb5284f38766b12a772eaab49d70817aa119"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/073001.mp3",
+            "sha256": "c4471e6403aa7af4c50844ceedf59dd3fa09c5abaa440a8552d6fb808dfd9ee2"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/074001.mp3",
+            "sha256": "4e4f150860761d87f42e5cb18716f430a6b99b7b54f86f47d178a6fc590f9966"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/075001.mp3",
+            "sha256": "68307a12b75ac18337907f64cff419affb628918d5425f37a16a6806a43c1c44"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/076001.mp3",
+            "sha256": "24b6ccb83f0c4b214f4a9c5784739d5b19ba29b2c1e1aba34e6447996487ddfc"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/077001.mp3",
+            "sha256": "e39985eb49f813fba6df23ff79dd073a1ab001282bdd8e37fbfa5e58c38da35e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/078001.mp3",
+            "sha256": "c3d268bcef795010b5ae398c818d20dfff1d08c303b2f6c09e0b9e3df516490d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/079001.mp3",
+            "sha256": "d2ea447987535489cdbe858b04870b797e913b61ffbb418ba3a76c6910bff568"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/080001.mp3",
+            "sha256": "bcd32417c3a07ecac18a21839950dd8788267f72e02b6ba233ecfdafe44e884b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/081001.mp3",
+            "sha256": "04de082b0a3be8c95ad919753c1d194d40764cf48a485748911bd1dd62bb6e9b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/082001.mp3",
+            "sha256": "a60b24cb434ce534456db1ef2844587c1a9820a573636c9b54c9246596ab8803"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/083001.mp3",
+            "sha256": "47e567d224948abb7e87917a60204bb39c91123e072c754c5e070a42d61e21b1"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/084001.mp3",
+            "sha256": "6b45e8b29f3156053a5144937bb25a3cef931a3d4d74e3a3afa8f55099763a3e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/085001.mp3",
+            "sha256": "6cc0450566de62998208d455356856a4fb0f07ca6ed6d03b5c7224c317bc532c"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/086001.mp3",
+            "sha256": "edffae200068072bbe723ca9f0a7531b3ad2c63d32ddbf9583834a84adb9a5d7"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/087001.mp3",
+            "sha256": "aa17f5bdbbdc3baa059c26004a403513b302dcc3eefbf1f07b5445b436a64541"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/088001.mp3",
+            "sha256": "79ec09892953216c09b16941b9c247d534a600307d521837282ea619ec26326d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/089001.mp3",
+            "sha256": "cfcfad93accbfd6e6153435cdbbaf4fe579975f2a0721880dc0c45b6c62cc362"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/090001.mp3",
+            "sha256": "8e8fb45a5567e37376bbb982c147de04c32dcfac2f430bd5c89d0ebd414d46e4"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/091001.mp3",
+            "sha256": "b90faef8d0eaaf1a4a95700c6eeac58be3f68415a9de4110437183e516b249e0"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/092001.mp3",
+            "sha256": "cf119a31d05c1bfe029fa136e5f1463f850846484ed83ec18186640a015b4205"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/093001.mp3",
+            "sha256": "7751cce6e926184d76cfcaa672efeb20e7fbcd2c44746da1f2574ebd50df7b53"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/094001.mp3",
+            "sha256": "a69b994b710333e8de71bf75dbbadd5b246254e96a61ecc509a4b07bfcdb5c2a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/095001.mp3",
+            "sha256": "3fabe10ccb80f6721fe1483792589a906531139bc00001f78c36bab33d4ae3e3"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/096001.mp3",
+            "sha256": "12b0c629cc92d4b5f184951ed87ce7e35b4f648c00cce9374a135a64a37398c4"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/097001.mp3",
+            "sha256": "5f5198f76c7cb3ffbeabffc77c52bf57779912aa2df63541b22b1d66c53add0e"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/098001.mp3",
+            "sha256": "114285ea4d1edfa0efc89409c61bcd26f5eaf0f2a5296a2c51eda7af42b58123"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/099001.mp3",
+            "sha256": "bc7623e75af2bec3e0af9291daa54d36fd592dc8662783effc87786477deff73"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/100001.mp3",
+            "sha256": "eccb6c3071bf2af5c5faab0f2f3925b1273c17e226647623f5c8f691f475662b"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/101001.mp3",
+            "sha256": "dad80e913b3dec8fd433fc32abcf085c362ecc8554df28b8aee3d9ca9ae9f13a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/102001.mp3",
+            "sha256": "584ed79ab8391607f94be4b8c008c7f32d600d6f4ebd0ef2c2251b78965f61cb"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/103001.mp3",
+            "sha256": "d59088da69e504e2b723142d213068c0aba2646bd4e4c6a8e8fbb20c513ac327"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/104001.mp3",
+            "sha256": "15f9f3cd9d0d192dfdf6f6e8b9f38ce8028838353a37b9269ef9ced794e3a365"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/105001.mp3",
+            "sha256": "ffe03322bbd292c24d2ac49e6d7efc02ab5862c46d3147b075595709ca206885"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/106001.mp3",
+            "sha256": "76f619bcf85049a057e38c824272ce9a6fb464abde940afaa830a93f28e680fe"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/107001.mp3",
+            "sha256": "5e5b0428cabd9532a4093e73f949532d02453f4c3938c838d383301cb89fc675"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/108001.mp3",
+            "sha256": "3750d4bf1510495e60638586761f51404902367e2c93c4625ad82a08401d803a"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/109001.mp3",
+            "sha256": "78b8c64fe2aa5ef6f2d26079a765d4fc2f5687b730a1f0804a8367eafca2071d"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/110001.mp3",
+            "sha256": "30496027a0f6b506995764f9e2a5e8030fbc5078cfecb64a04a6f7d4c58aa78c"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/111001.mp3",
+            "sha256": "efaa81f115b69b2725a2219984997f60c38d5ce2efa6791c23feea9741c490e5"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/112001.mp3",
+            "sha256": "4e1ae948d0aa551ef1d97caf50ec17f35246264a907e48debec2fefbc0c404ec"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/113001.mp3",
+            "sha256": "24e88759311de65a24d476273dae170e2daf04f125c3d55fd1d3ca420bbeb8ec"
+          },
+          {
+            "url": "https://everyayah.com/data/Saood_ash-Shuraym_128kbps/114001.mp3",
+            "sha256": "505680f9337afdc49b9f72b34bc3245bdf27a05c67c3c0f77b68f156f73993da"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Abu_Bakr_Ash-Shaatree_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "421b34c03e857daf8cbb283829a8a8cf6fa8ba5debcf832cae3a2f387b3c3b40",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/shatri-alignment.json.gz",
+        "artifactSha256": "3ffc3abcc4881d07a4cada73f8d4dfb2e52953ab5fde83ff48dcc59d4398cfb2",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/001001.mp3",
+            "sha256": "b72b1275a8db14537557f668735b70a7280c1f7ec83532d159de978e8a3e7023"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/002001.mp3",
+            "sha256": "800ee6e51c14ec744d63013ef9a56acbb6459dd0778a239db6f8341308f0b7d1"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/003001.mp3",
+            "sha256": "37cdfdee920f66b1e508f3e28934b1ed24304062c5601176e263987429554992"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/004001.mp3",
+            "sha256": "d70ed77b1a3f78de9530f58c1b59cfb2bcb5d35c91e2397400b69b1692aec220"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/005001.mp3",
+            "sha256": "3898cb391c63febfb46b27876e6cf4420b6e7f160621aa693e4001a4693f13ad"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/006001.mp3",
+            "sha256": "c95c896e98b9437b3c2830800b1c4df50601d14ea1ff87f38d386c0f7f96b4f0"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/007001.mp3",
+            "sha256": "86b7ba34806e250eae4ace207ce04d514df1bfbc23b76a0768a3604ec3d2f969"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/008001.mp3",
+            "sha256": "2cdfc5f0d2ac110f3fd16314e4537fccf546fd4893eb756ec270c44cd7707ecf"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/009001.mp3",
+            "sha256": "ba9210470282f2bbd5de4da34d43962e39ed1848a80cd1401def079fd9b6f598"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/010001.mp3",
+            "sha256": "dcfb5b2884c11618dcf18d1a624611481554b554b5d9f690b54563b03b1ec352"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/011001.mp3",
+            "sha256": "902bc0290482fd31ccd21ca6758b7d0915913609ecc675624cc317df00dc0ac6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/012001.mp3",
+            "sha256": "351bd8aa6d97b3146f23cfcb931746a6bbb76c4fb1e5fe38955e69af2cc74a78"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/013001.mp3",
+            "sha256": "6b4fd9e9158ac256cac0c191ed49a1ee4c71169a351d42919a3c5fb838f3305d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/014001.mp3",
+            "sha256": "fda7f8488f7ae7beab74f1cfe16cdc6ef180b62b0972331602f83c73aa4d2557"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/015001.mp3",
+            "sha256": "7d18007d0b31e7df38b74131fbb4cd76469d76bd27fd1c60588e24e96ab9b40d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/016001.mp3",
+            "sha256": "c96f434f522deaa6c9087a9add4325e54043ebfbd4c93f59af222da6e0afbcdc"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/017001.mp3",
+            "sha256": "1934729e7ff4baf6df22845d88bb687680699738dafed120ccce18bfa2f6737f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/018001.mp3",
+            "sha256": "9c7907a296f698d8ad16cb1059015f389158e82fb6c8ec96f9d8826a016f4a5d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/019001.mp3",
+            "sha256": "7ff9598285305ed14a8ca38006bf3549682ef60dbbac0f15ed09f48339ef9f87"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/020001.mp3",
+            "sha256": "732d8c930235af864eb7fd5b593cd1e2e12b80b3b9757b71265641f8a1d47111"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/021001.mp3",
+            "sha256": "9e440198b6dc054c4c587ffac21a7a4c2f68c3e15c57a5bf2e4685ae4a642728"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/022001.mp3",
+            "sha256": "0cbf92f378a12ad6d49280691d29f888e94190bbc5907dd7606c5da1ea9706ac"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/023001.mp3",
+            "sha256": "8b050f4d9eb2fb2c8b4f4c09207aaae6f2e04fc3d63d2561cba5d45ebb5fdaa2"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/024001.mp3",
+            "sha256": "eb8a5b670cf24003ec69568211a2bdade9eebe7349b420c8ffae37502809bb4a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/025001.mp3",
+            "sha256": "1679414975bcf89eb0c4a43e11a55a517c513d43c24bf5d02a41f6144b515550"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/026001.mp3",
+            "sha256": "bf81a54bd695de01aab52848b574f7943dfead9dff56790fc35ebaf70dd527ab"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/027001.mp3",
+            "sha256": "33e977991aecd41d470e6f07dc6fd0d0435202b6cf885ee89daf1a88d018bd39"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/028001.mp3",
+            "sha256": "d45a0ef6210491cdb415e56041eef89de7441cca1ba25f535cecadacee597fe5"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/029001.mp3",
+            "sha256": "056a9542d1336b51776a98c4b6ba3960341532f8d129eed7a6b68539524f5e35"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/030001.mp3",
+            "sha256": "cc8d18f8eb04e462d3035d5209aa50d5f421bc498269406fc6595af9af4364a0"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/031001.mp3",
+            "sha256": "8a71704d218d04ca58c3a360818f926913e553819d6d76618b444b8b69f21291"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/032001.mp3",
+            "sha256": "08f38a082bc59dc050f7595bfd16f47c556edec744c073fc7980f455b443afca"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/033001.mp3",
+            "sha256": "fc5fa491e60759b0664f8c902ee3a57d1700c8d2dd77d293460ed17b251fc12f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/034001.mp3",
+            "sha256": "0cb65ed072cc0463d54c52a7f2ba6bf7d6e370d19d5b0a68f0b34585a757ab75"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/035001.mp3",
+            "sha256": "6ac95ed9877876c4dda847d235ab4946d803b565f8604ddd2b24a7040d584f30"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/036001.mp3",
+            "sha256": "0f306fa28599187290b88ebe209c55d97e17e92dee51c67f052d808446f5d678"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/037001.mp3",
+            "sha256": "3b68527dc5d8e8aea56aca08c4a21810e3a685f15395c6911a79c89277531a50"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/038001.mp3",
+            "sha256": "e403c539f47652dcf827379ffb8c74f90b3fa6dd62d196858fb0f19d001a7667"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/039001.mp3",
+            "sha256": "ec71ffc4b8c9d5e0bc24dc3e3fb068834680410518a76331fc57376212f6cafd"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/040001.mp3",
+            "sha256": "2d32b9999623fa3fd1fccce0eb1abe2259661090189b83865acbc0200d7afb9e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/041001.mp3",
+            "sha256": "7dd548fd911096a6623409b96dabd0ed5372d5376df7c735952f48a2ea22e0b8"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/042001.mp3",
+            "sha256": "249502fda22440c6106299520f11c33ccb5dcb22aa1f62a77fbf18271ec07789"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/043001.mp3",
+            "sha256": "4751b0c70786c819764c04de9289da560f60c5d0f6c1b2612e05bb5e253ad5f6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/044001.mp3",
+            "sha256": "b860e8621c0712eb4da5f656401c7cf7e1fe0999c5affe5ba7f9c9a31f9cd964"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/045001.mp3",
+            "sha256": "6c1e6f4e95075607745d62924255b5710f2082b4791ef5204a35ff299903703f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/046001.mp3",
+            "sha256": "00a2ec1088df8140f0e08477efc992d391cfc7c6999222848ccca732438d8ea1"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/047001.mp3",
+            "sha256": "783a2bcf8bd9fbb467322c54bc4423042ac01987e85a2782fc0e5fa92d465d77"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/048001.mp3",
+            "sha256": "627f586845791b0abae13cebe5674dee07861ebe1c8891957401c519ef6720fe"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/049001.mp3",
+            "sha256": "15eb53fdfd376718190b2aef201242079a5ade1fe8ab885c10f2a0d9adc80907"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/050001.mp3",
+            "sha256": "394bce7c836b17092e1c097325938cda9ebe3254ae0dc9518ec505fffdae18eb"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/051001.mp3",
+            "sha256": "1228457225a36476683680c581e091bcdab28adb6e2680918d21a62a4283e21d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/052001.mp3",
+            "sha256": "661cb36f720029a352089bed1fdad02bf9dfc52df5197950f7a85ecb2346c9a8"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/053001.mp3",
+            "sha256": "7370e4897b88c8d6fd11d3feda9f8c0a6589c949cc3d5f62f97d5845a6f73653"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/054001.mp3",
+            "sha256": "b2a51cec1d995a7edaf3a6ede5227de3cc4c0ef2d1d161cbe679e6b7f27c9821"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/055001.mp3",
+            "sha256": "3770766b4084b6c047aff981348d9b88f57c36e1f906e0b03cfaaf662eb33fd9"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/056001.mp3",
+            "sha256": "5d83938713affd6c1147036750322aef3715617e1ddb898f32b700d9b44cb53f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/057001.mp3",
+            "sha256": "2f2f6073df7d8227e9a2a10b99b12f478d488d864c4cc1534c38ea99e4fbfa52"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/058001.mp3",
+            "sha256": "e1967c0e8f19a908cd13746e19c1f8c7aeff5c97fcba4c9deca690c5f4684e90"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/059001.mp3",
+            "sha256": "bf7c09b461dd3bdebb40815f6dfa4c9b3c99e8680669be2476572ef707c0f259"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/060001.mp3",
+            "sha256": "af27aa30eba5198dc38af4dd48b8055468af4696ecc5cc889aba4a92ed5cf68f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/061001.mp3",
+            "sha256": "b7212588bf9682e0342d9d38ba06eefb617a7754b63a5d8d3b0203ab343898f9"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/062001.mp3",
+            "sha256": "9eb6bbfbfec2d77c2ca103353aab14d4c1d1f3a7967f4beb6ac6637c243c44f8"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/063001.mp3",
+            "sha256": "2fe0c41ca24524a0633062f44f5a8d70499c5b241d00cb80f77b3d5ce15a137f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/064001.mp3",
+            "sha256": "0ad7fb315e7cadb1bae625c3ac273856beaaeac5c713f9efbc0f1ff15d63690b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/065001.mp3",
+            "sha256": "fe01be3d4e81cf3e602a214635b2fcd96fd817560f710249369ec8f760a1da0c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/066001.mp3",
+            "sha256": "bcd59688b1b0da76c91dd4074f7c9674413879cdb49d4ab0a4020546f07c070e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/067001.mp3",
+            "sha256": "955b76d3f76f1bebcd7ed02580df264c23237e05f8af99f52bfa3657cfa3b6b4"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/068001.mp3",
+            "sha256": "b7829d877e21dd3240c5887360fb9636e5f30e8ed8467005bbacbe6d8164ce7b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/069001.mp3",
+            "sha256": "0c3b2818c3a13a99ad10f57c4980b9d016977c3ea58620c238c3b30b3965b83e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/070001.mp3",
+            "sha256": "28f317394af8a851975e50a7bbe3f967b9989f621938c461bda3a5811a8511e7"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/071001.mp3",
+            "sha256": "e7b0a29351003342c70c29a338c006310821f0ee58e97c1ff48c2a0d198b0a25"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/072001.mp3",
+            "sha256": "01038b4d794c02b1bf7aa261bb300725bae3604d8029bc0b0b9e1477b17fe402"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/073001.mp3",
+            "sha256": "26ff5abbfd290695c1a4ca16dd027f0f83cf774215ea13714b7e8d69e60522a1"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/074001.mp3",
+            "sha256": "5ab546af17dcf85d97f51205feac7ed002640fd35bb5259c5df89f4293a26535"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/075001.mp3",
+            "sha256": "2b49b6b5de3dbe7a6350100427e5e0b0772a10ce0693471f63c8e359b507c5eb"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/076001.mp3",
+            "sha256": "47b080991039ba502ea805b378ac96fac09623d9d39d209dedcf436d5e29fc68"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/077001.mp3",
+            "sha256": "860873212a1dfa4919ac292fbc743d51932f0d9f29f2c5931f8133e7dbc888fa"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/078001.mp3",
+            "sha256": "93e529a0023255ac8f6144072f2c686d8185ccd6de6f67acc305e54bcf9f5d90"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/079001.mp3",
+            "sha256": "3845c8929ce26100557e5e8a247cd4fb509b1eaf235603db0c2c89605d6d1307"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/080001.mp3",
+            "sha256": "4c9339daee1acb55164d90d90b8ac850f9be32857cf75b5e4bcba9c8afbbf9b3"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/081001.mp3",
+            "sha256": "69a809fafef92096e2666c9e2b8296f11eb2848df598b59389afe6bb42fcd9b6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/082001.mp3",
+            "sha256": "ba83fb2d3042ea1f81b1803ad71f4a7c2e2ee436bb106c1b602af59e984a490d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/083001.mp3",
+            "sha256": "8adb23ff0ec7c9d602ec64b4702325c65e0d18e9d8865c6b9c6515ab38113165"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/084001.mp3",
+            "sha256": "c5bd074ddda19bc0263dd8d3c588dcc6a8331872f51822e24d13203e87054209"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/085001.mp3",
+            "sha256": "c41d9c0563ff58608b9dabe1153911fdad1a4ae18077a8904b7300cab32f9472"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/086001.mp3",
+            "sha256": "5520d11baab818fd4bca11b127468f92286efbacb110f587a7dc9da54b2b4179"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/087001.mp3",
+            "sha256": "fbb851a1da6de71fa1ce702d12499968479f76f67135353782a3afe2bf00b5b1"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/088001.mp3",
+            "sha256": "d6ad8d2c0694716518719c7bdd080ec61d69eb29b36493c34a1e01d92b779818"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/089001.mp3",
+            "sha256": "0bc46af65b80823e82cea6c0b9655f8c31cc1582021a4450ddbd79e92f74d12f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/090001.mp3",
+            "sha256": "df0ce83bb84d0a621a96bc9fdcabbe848d4651965cfcd99eb3f9157b6e6ee4c5"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/091001.mp3",
+            "sha256": "5c5a86019f56f8e7f33c0c7a81586ac356c83cb48ef947a773b116be268c4fd7"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/092001.mp3",
+            "sha256": "e843aa85c49cd4afdd427171e502874adfef55a0fef2abc4b06f8eb4a1516ce4"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/093001.mp3",
+            "sha256": "cc361ac27a2eee7cefafe73a8f1d23d412026a702ef46ff6f52f16d11850cf02"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/094001.mp3",
+            "sha256": "a96d3001763318a3ac759dd4fa1acfbb4a4a881ca606b70c1237680b9db39c75"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/095001.mp3",
+            "sha256": "365cffd1efd641f098e241e5cc61458f1b56cda5a5f629ddc7b1ec6189a39d53"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/096001.mp3",
+            "sha256": "a1c49b2cec57f04802ea7962092f90dd2de553599f5ce965be56d50a1be82c95"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/097001.mp3",
+            "sha256": "aa850f737a8fe1a9425a9226dbc900b3348e60db0c87a330f596da1b14f9ebab"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/098001.mp3",
+            "sha256": "de261b12caa4a446b22316ba870feab7b68dd86c8a3bc1e33f77ec43d2ffa197"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/099001.mp3",
+            "sha256": "498cfe4e976528a65c8f72448657839fea730afac3b0ce38c322db827331d0f5"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/100001.mp3",
+            "sha256": "d55ffaf8df5b2f063d7dd9f78de90e43a5b670d68f03efcf083afcfa761aea38"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/101001.mp3",
+            "sha256": "9d861b610e178035152b006d3cd05e5e54f8d9991c40f9ad8967da35a98eddab"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/102001.mp3",
+            "sha256": "b5f45be27a74155ad4415ed022bee1429f0061a92d4de65bfb98246e8a400b12"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/103001.mp3",
+            "sha256": "88b80c46c147f8a6bbf8d8bdc441f0824bae0f895117cf98d2fd0d995aa3e196"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/104001.mp3",
+            "sha256": "e83972cf876ae9b9827052f89c743ebbecd26f6d9c1dde9beb6853313143a6b1"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/105001.mp3",
+            "sha256": "8831bb6ba3dfe31a8567c8707f1513b68c910977352fabed3264a6182740cd2a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/106001.mp3",
+            "sha256": "6c0f228d6ea39d13b98dd74049a4e9a1cafcdcca360d168b037a58046dba07cb"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/107001.mp3",
+            "sha256": "b07ba9b45edbcac065f1913023b1dbb76c9bb4033c9ef75c3f30ae1eff8c4c13"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/108001.mp3",
+            "sha256": "b21f21042e048ea3b92fc41300799a81ee46b43254ddb9ffa395964d29113da6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/109001.mp3",
+            "sha256": "16cbd45ca4bc5d48d5ebde9880d2235775a834af123c995e6b82d59953250d53"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/110001.mp3",
+            "sha256": "3c05009f9a1e94b8c771ff2c3845bc58999e0706a0d353104410a9da9f0d5537"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/111001.mp3",
+            "sha256": "c2425741486afd7c08c196e7dd86a411b55772af4a0670a4aec101b13e782c0f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/112001.mp3",
+            "sha256": "ec2773620bfaee02041bfef5626c17b574be84f36d8311a8de1e21ef5e71b257"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/113001.mp3",
+            "sha256": "f64ab5ab738ac1429f4965924baf062d4531e105bf667981883c00e66decf3cb"
+          },
+          {
+            "url": "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/114001.mp3",
+            "sha256": "48d79a69a8c1b849ce6e384d2dc6b7a6a759d382ff2457563fa93b20ff968ab0"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Abdul_Basit_Mujawwad_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "d9de6d2508398eccf8d94f399aba2cb7a272f7c95485269068d6ce62133c6f43",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/abdul-basit-mujawwad-alignment.json.gz",
+        "artifactSha256": "81e6fd9f48b714b09fb8eb232783c32d9aa0c04edbed813691d5569e5a1b91a5",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/001001.mp3",
+            "sha256": "b2b17139f208d68e699fce8c81eec1f572241540d92e20e1daac2b95ed29b471"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/002001.mp3",
+            "sha256": "ea5f6168364e29ead3890875dec16cb8c3e7eb65bc97f82d2159d78d17abbb3d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/003001.mp3",
+            "sha256": "dc4e87750693d12d967793393491af1d1203eb44a90d43e749afc9c73604f59b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/004001.mp3",
+            "sha256": "ab5b86d2887bd4cb39ef86a03b87c5923859938581338725d53e79412fee9211"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/005001.mp3",
+            "sha256": "78f11a1c8621f652c8204947415880828ad34ca91675ddad249ad37ae7ec7b1e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/006001.mp3",
+            "sha256": "bfbc7ca206fd2919f08cb9885ecae9eaca0f407304a08877fb1d980a9eeb4626"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/007001.mp3",
+            "sha256": "4933f12231888910a337b1d01801e4a7211dbf51f96c7a759e63b7c8f357a258"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/008001.mp3",
+            "sha256": "176c89b77b12587b410070c6dd484dcd48211236cc5cb3483f52fabeecda5d25"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/009001.mp3",
+            "sha256": "87589a3b46274c512f2f1cef75235ced5e71f38cbad7385ce87d01ab03273d8f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/010001.mp3",
+            "sha256": "4a1bcfb24451d265c66ae96eff7ebd15acb5e7326f7398b29c1926530edad5ab"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/011001.mp3",
+            "sha256": "bc7b648a4d2e56efc97eff7f5b657724d05b45d3d1c569c70dd77de6053d067e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/012001.mp3",
+            "sha256": "254c30c7bbfe9b61f7aa5a3e000c378b081b0b0f61722a256fa312480c8ea4e9"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/013001.mp3",
+            "sha256": "ae89a61fd92eec987b8147ea54eb6253a13d87b1ab18b9c145a80c9a6dc39c63"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/014001.mp3",
+            "sha256": "34611b53463eea1283f06f00c374463d4187f34b8d8f821372ad2234438b057f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/015001.mp3",
+            "sha256": "1d47e420273719ab3743b07ec740f84ead7bb0a838b28f33d842935ae68f7abd"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/016001.mp3",
+            "sha256": "eefd3e6b43c3194e028559bfb7aa0e8932f0a20f4f845197b51aa4459c117a52"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/017001.mp3",
+            "sha256": "db04eb41e20c78e48c37f42ab7d3f542e8d73031b4ab2a6f96892796ffc4fe1f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/018001.mp3",
+            "sha256": "3a7b40c3745ec693599585d6e4b3786cbbfeb39e0977fc2b57600199563f50be"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/019001.mp3",
+            "sha256": "b534737294ce094701b2b1a16592751e8ba30c0551d3cba09a83b99ae04c0263"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/020001.mp3",
+            "sha256": "2ded5c03f740fca9d685b45ba1d7647a26e5944f27ea25101c7a240b9b98c04e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/021001.mp3",
+            "sha256": "9cc5dbba5436aa8e186d0c4b5585908cd6f967db404398bd3c9f1e1d0c5b8c5b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/022001.mp3",
+            "sha256": "e13c363e86023bdb2ac07bf7e5b5abcd8db5607d26c5ed39007a6183c8669061"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/023001.mp3",
+            "sha256": "aa3e30137c2609b7f0fff5c2a356ff799c409dcd54497b691447c8c5c98eee21"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/024001.mp3",
+            "sha256": "63d1b19294ccc64980f3e03b4dd5ce6129c8cfa971a0be3b493fa5cdda19846c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/025001.mp3",
+            "sha256": "de7ed7a7e3529028bc3e00286a0847c407af6ed368985350e73e8a77552629cc"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/026001.mp3",
+            "sha256": "1ac6d74d3021470671c8c3aa088fa2d4bd7176d0ebdea93fb9d90ccfbc6c4e67"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/027001.mp3",
+            "sha256": "e1beb54b2dd219ed9d3a684a4bba3e156a87acceb87d1141c773a1d5707a91f3"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/028001.mp3",
+            "sha256": "d9abbfc66f286ef94a14f3c127a870772506ad0f485662ed1335b0350b173515"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/029001.mp3",
+            "sha256": "23d821e82e55a1f3b90d5c63f88c2bfe9b66c209721bc26beb0cc89fe84c5049"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/030001.mp3",
+            "sha256": "56a7dfd7da99d06eed0f7f802b3425f0e95fe4b3fd4290fec6aea2c336f234f3"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/031001.mp3",
+            "sha256": "9ccc57b521c3a1a428f2c11333f98da9e1c69b8ac80150ca0b37671390b95c9f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/032001.mp3",
+            "sha256": "b1dcd62d954bc0eff9f8e72e71b7439d8a1b96b47030c1101ccb5c12626c39ca"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/033001.mp3",
+            "sha256": "77706e02b13b061fe5e3d0fab62ba2be0c4766fe5d91f44bdea44d83dac64a6f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/034001.mp3",
+            "sha256": "b92c04aee18526f6804d3225dfa007897627c49e5ef2ab7e7e00f04233997ff8"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/035001.mp3",
+            "sha256": "60355599e2610322eef9ab76f55fc40aed02390daef03b54b3e0371d7324430f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/036001.mp3",
+            "sha256": "d3aefa32ca90938e21de794532fe2b5849ceb5d881d29140f15501f7828bef46"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/037001.mp3",
+            "sha256": "49dc0856af102b3d93dc6bfb080916b0945379a9ea76664f4f646c1876c81be9"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/038001.mp3",
+            "sha256": "cb69b81626ee81da70e8abda3ac837c4b0f62e05e63a479c73d44d78e5726a6b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/039001.mp3",
+            "sha256": "8d0c673745334fa9de17e94b6c0db7c3cec253c8a99554bbdc892c0d77cf6174"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/040001.mp3",
+            "sha256": "b620ccdee82be4ba4c10652a6996848845369a229cd9aa6e8768c9faf347e989"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/041001.mp3",
+            "sha256": "1e1208f908142c8a223ffdf1baff857f9bde6302ac00f4ed66f39fa5c4bab48a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/042001.mp3",
+            "sha256": "7422f897fd12d0572adbee899d88a54a1dc10802e1b4d57cfca811a5a7b855e5"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/043001.mp3",
+            "sha256": "ea5f013012d6cbd99c138196f8d1fe6dc0938e6fb2be3e5c1ce18d63b6e3774c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/044001.mp3",
+            "sha256": "3096a2b284a5a16bcb1bc7fd804333da5a100bc47f9708449f37607edef7861e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/045001.mp3",
+            "sha256": "f141b66790a562868adad7db04947073fa193d4ffad0299289415c8b0c13202c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/046001.mp3",
+            "sha256": "2bc7533346b471cc0362d0133889df7ec86a6c68d05a28227b9ec496b8ded302"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/047001.mp3",
+            "sha256": "1f6a015e3e43034da27dd287862b3d6f85cc94fce89e95f74cc6433095e56b29"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/048001.mp3",
+            "sha256": "b677f06e4d325243b98d488ca4f3710ed1da6339dce90163a356de709d460983"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/049001.mp3",
+            "sha256": "2afb35b96ccaae7b162e953ef734e578c4e1dcfbe25ac9e879535906189a77ef"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/050001.mp3",
+            "sha256": "09678bd85f301996309bf6da68d1f685b4606f7b4e92758c777cc8af21d29294"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/051001.mp3",
+            "sha256": "961da19c74dbaa889ed26c874fbde67613220dc05fa73d72393f8bb90fc31a81"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/052001.mp3",
+            "sha256": "e6b94bf28f61c666442923f2c761720b4b533cc5311d6de3ba012b79af4c71e6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/053001.mp3",
+            "sha256": "2f3a9992255011b560634e333e246351a5e9b21512c6a1ed1585461ae4966731"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/054001.mp3",
+            "sha256": "d7756ed6578e987827ecfb7b38f1bd0b000ed7b2f4c3a27909fef68f6ae901ea"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/055001.mp3",
+            "sha256": "204257a3939ed3663385fa8fc8a475938970b75a071dd26480c5ebb98e15bd16"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/056001.mp3",
+            "sha256": "ba8e705d79662e60015be40e958fc4da2b6887e48d38369564d3b2e34f0d7317"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/057001.mp3",
+            "sha256": "af8e5bd35c648f2983cd994be7a66f434f9a2b7d02f71eff875c28f88db8e371"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/058001.mp3",
+            "sha256": "b395fbf127f1cd6edab436dfb72b5a0ec0a02c0e52d57ed044dc35da56a0cda6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/059001.mp3",
+            "sha256": "d4a9d0051d9714dba20d794273a650611abdd10745536b328f1b9d166afcd097"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/060001.mp3",
+            "sha256": "1747a0c71ff710e7f7c879c285c4d9e3773eca0817a89838039efceab4ef231c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/061001.mp3",
+            "sha256": "3fc258922de7d1eea12066a64d5c1fe068c416bdfe6250eef68b83d5ee928438"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/062001.mp3",
+            "sha256": "dddf3419589f5fe3b3148e457c209e3a3fcb1f333e0d8ebd8a305fb89049015f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/063001.mp3",
+            "sha256": "9c17104bacb62130663a23f9e8842110338651a9824db581bf50da9356355d92"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/064001.mp3",
+            "sha256": "21b1e6916f906e6cb30f3a2ca1776a711cce8f9228ca2e1ddb404ddaf806a347"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/065001.mp3",
+            "sha256": "e80d83cffbadbe5f8a40420a24ec39f1f6f323f54a6910cb11ea16ee02cd6162"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/066001.mp3",
+            "sha256": "88235c08b7998c5e5b38407ba1bda011bbf1ad6779d0d9b6930d821629ce04ee"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/067001.mp3",
+            "sha256": "bccc549376308b2da497f3ebedf1ec6d6e8191c0cee7fc9333e1b161928addff"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/068001.mp3",
+            "sha256": "bb76389f8add9a0991d6a46678c5ad6f56b365f9ba8f36c4d077bf61622f7fcd"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/069001.mp3",
+            "sha256": "c3d439904347e20946445a74fd2de49c6e3933270da657050bdc0d78bc01d26c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/070001.mp3",
+            "sha256": "74a7d8af85681dc1f6ee20fd312f9614f8c87b99c74a36cc311ecf7eba32509c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/071001.mp3",
+            "sha256": "253936330dda866b89f8d75e357c73a76860f2106fe4dea7f0520eae1076c142"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/072001.mp3",
+            "sha256": "14a732e79e7626b2092ab2b755be84a0d8e2c98401b35ddffd85e02bd57edbfd"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/073001.mp3",
+            "sha256": "4c4a32db67ed656aec6f01f7fc19ead0935fe5b89b21949e0e0da6da9779e8bf"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/074001.mp3",
+            "sha256": "916f1afe1e7f48db570697187fcb1cfc00bbe4d35437e3a7177eab8c91ba832a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/075001.mp3",
+            "sha256": "24339794c0f91f470c8a4f15a741fdf38a5f259b0879bb58dc808550157d3b28"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/076001.mp3",
+            "sha256": "7f60bda16a214561df9508886046e006642e8edaf1dafb56008ad5cf3746e9a4"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/077001.mp3",
+            "sha256": "7392a0fe43431a128e7efa6fa93acb762c7a9dbf5fababb3cbd4759d87135205"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/078001.mp3",
+            "sha256": "b8f7cc8be4484db58dc05a5919d942260a56379b9ad3ed29966fdab757d85a06"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/079001.mp3",
+            "sha256": "de45ee94e8ef4a4c87a7a03c741c9e859c0ee08119c830c2f0d8a604f391c66e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/080001.mp3",
+            "sha256": "6299f73bf3878bda338ad150a860e06933e02be3f3210e417afbac82afe38dc2"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/081001.mp3",
+            "sha256": "dc233dfd1ec71b48af6b21a9f95d989928e09faecf77918ec5b8764adea66a3a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/082001.mp3",
+            "sha256": "985f2a1d9d6d3af0556d15cc4a41ab0ed18922a6a5094681876e4909bb577e58"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/083001.mp3",
+            "sha256": "ca3fbbdcc1c8a50beb8395aee7af2522b1b1d87db1818bfbda8d6250ba26f69d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/084001.mp3",
+            "sha256": "817f45cb06fa10610e0b66602afe501ad664032d3fafe7927812ea89e2ba27ad"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/085001.mp3",
+            "sha256": "10f3731246bbfb94b196393709e4d46d6eb2219f9524cf661c83e372ee1cf3d6"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/086001.mp3",
+            "sha256": "2ceae6f999a344b189b3ef137a45df15c96edb064943fbc54452239cb3885996"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/087001.mp3",
+            "sha256": "fa048717ca13ce2cad0310cbadfd94428b4c10e376542e4d55ef7c8dda783516"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/088001.mp3",
+            "sha256": "99fd97cc36ddd416a21a5b6aaac25a29cabe257808d885c461d4e688e0a3de74"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/089001.mp3",
+            "sha256": "b19c1abe67da1df14e52d90ddf7d7de9cd9f428c50ea13339bd3afb8d126fb5a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/090001.mp3",
+            "sha256": "8a08abedab2467a32ef5b103031900d04696b6749dda7440514c1a5e362538ad"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/091001.mp3",
+            "sha256": "5ed357f3d65f81a9df83cfe5b29738f5ab0dc41f1b253d43621df899c32d45ee"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/092001.mp3",
+            "sha256": "4457919f0c460b4d9927652ee99a3dd82efe29e1e7b3412db3680d63836496b9"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/093001.mp3",
+            "sha256": "c051406dfd14dc89763ebaeda11ec23d2cc856c5a23ef66de0f9cf66c47af38b"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/094001.mp3",
+            "sha256": "752343ab3278edcd7ace860158c3a8af375af95abeb931ed1ceec7010b4d0182"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/095001.mp3",
+            "sha256": "a001e7305c2ef4892306547ec33ea871097a05125aa0fa12ce6c0b463cb661eb"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/096001.mp3",
+            "sha256": "87ec304f7c2c5fcd23deb3a86eec0cf62a95845dc18744dd7a5d4ba10074b138"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/097001.mp3",
+            "sha256": "6cfa6e1f0921265d7c8a3ff67065b602e9534b703efe7c31414a290b92553b29"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/098001.mp3",
+            "sha256": "fb1b22576869dd699533c3ab8bdf571ac563adcc6f18c643b7a01149c1e4725e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/099001.mp3",
+            "sha256": "e337b8f06728547a1027ca0b44db50e7ac18fe936144c845c17828b101cc5fef"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/100001.mp3",
+            "sha256": "c19c0148681fc40824c026ad16ecc6c735fa76f97608de91871d84028012a96c"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/101001.mp3",
+            "sha256": "6035fd4743bc5766d554a804dbfa9dc251e482ff01f3a2d8b1683d64d7b06c39"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/102001.mp3",
+            "sha256": "074e15fc5b608887f65bf137bdea4c29e73fe0a2adfe0d591c365b7372054cf0"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/103001.mp3",
+            "sha256": "89861e6f37a10be1037feef6f109a1990905ad957c500b3e016beddebb702b5d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/104001.mp3",
+            "sha256": "e5b9654b1e766ecb0d941b662a4938f37d3c43a7a139e692bda2ec45ba04178f"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/105001.mp3",
+            "sha256": "3e28a3df896fe8195e1a70b86037e8bda611d232cbcfdd98c9236c550e9251f4"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/106001.mp3",
+            "sha256": "7b40c1b94fbd7ff4ec434dea170dad0e3ea314d342971a254b05769b5b146f4e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/107001.mp3",
+            "sha256": "980d6400bec59ce4944c2d9f0874fc8fef298f1e938c0324af52546e1a289d1a"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/108001.mp3",
+            "sha256": "8def8c4709eecc1452015d1eeb86d8c2caab1099aac1f3f757dc1d9cfa2f0eb5"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/109001.mp3",
+            "sha256": "9af01c860ef47084131cc241141dfc2ed479dc321b97372462c0302e88e16076"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/110001.mp3",
+            "sha256": "f5d7180ccb3477d56b324746f8b1b50e2f78f84ee6721a38e04072140763472d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/111001.mp3",
+            "sha256": "76116a2e03bcd7e67d42c068d12a40896520c2360ede2642a6924adf7a248b4e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/112001.mp3",
+            "sha256": "1d6652cbe0af016aa23e5f2ed3ac4e644f65205dac8ca0781c2c6b5e7f8b066e"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/113001.mp3",
+            "sha256": "12a77afa4db3b48600a727280745d7f4ca41c757370008ba6c8309340846422d"
+          },
+          {
+            "url": "https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/114001.mp3",
+            "sha256": "ba182094c5f30a80dd3bbaceebfeda38db3467d61c8e836ade42fb5a97c4554d"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Husary_Muallim_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "56cdb3fd3be43e7434bb083f740e6e99765274a6c1150bb92602e057c1ba85c7",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/husary-muallim-alignment.json.gz",
+        "artifactSha256": "76d30cda0800314b8bd61c45f850a8bc89c6febf4bdadd56c9ff8a3db0991663",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/001001.mp3",
+            "sha256": "f4dff7d7b3624f4ad760f147425d6b63381d12852e258717641f9b605944dcb6"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/002001.mp3",
+            "sha256": "0842e483356639714c3804ea4bcf76065b3cd7579de3e95b30830533af6b679b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/003001.mp3",
+            "sha256": "1c4f55bf02e89fe4a6bb47a29299688f26e733fc0d4c783b76173e0e452259ba"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/004001.mp3",
+            "sha256": "deaa3ea87d88a0ea898aeb9838404ca687314ad7eab127b7a063a93ddc1cbf53"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/005001.mp3",
+            "sha256": "4a5bd0a76ca9a15cacabc60cd0fe824d29e94b51b8b173285b275fa50474ccfe"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/006001.mp3",
+            "sha256": "731ec48bde14d4da95798d3566b5e7077c5a3b57b1a02163bae754e9528d009f"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/007001.mp3",
+            "sha256": "ae36412d25be05f25a9ebe0e5cc2b34843e8ec13e0efb56ce61d45789ab1afee"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/008001.mp3",
+            "sha256": "c719696c807d9c245c2b5e65bf7ae5b458a21dbea27af34686dad56916e4181d"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/009001.mp3",
+            "sha256": "437cbc2cb7bede9b3dc55068a416b36a6a061bb539fd0c3c0dee246cb6b66cd6"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/010001.mp3",
+            "sha256": "14a89469b6511a82c54d9f6e537e784363be56ec947ebccee75a58c48776e24f"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/011001.mp3",
+            "sha256": "7d8f3cd3c47773368d521b960ad3db81997571b0bdeeb3bed8818877e2cf1209"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/012001.mp3",
+            "sha256": "e9b1870bf1533a483441b8deb4073d91de8c87aac86959431e3e08f62217da9d"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/013001.mp3",
+            "sha256": "a56cf158945f4779abf7d49cb06f3b5c715b07bf765fbc3106a8066613c066e4"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/014001.mp3",
+            "sha256": "b4b53e00840069402602d7c745a3161b3c7ef5579bb3bcfcd526d88f7f639814"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/015001.mp3",
+            "sha256": "7691f1b43f46cb6189a4fd8fa05c675a1809e932661b46f61904670cec2d87a5"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/016001.mp3",
+            "sha256": "b47884deb196825d000a76dcc11422fc7815e820d8771d817c653222d416ba14"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/017001.mp3",
+            "sha256": "bf7313f1288d7825fc8616478ddf29c7a6efe9f734c75066b4574c9cc13f6bd5"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/018001.mp3",
+            "sha256": "c34c8f03687240496a7cac1f32ce9c90c23a6c3b719ecb505e92d3e315ec96a2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/019001.mp3",
+            "sha256": "fd27d6b8bf153d18d3e389e05232e785e8c5bc4d2e940a031754dca0bf05bd47"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/020001.mp3",
+            "sha256": "48f4a9ab5c47245982ba856cd43d447c46042a55b6ac3378c500912415adf684"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/021001.mp3",
+            "sha256": "50169f0ac01a3d01c4abbe6ab05480a5479019a04c210e2f4a9f6765ba09e173"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/022001.mp3",
+            "sha256": "d127fbcd3b8e730574a67a9e6b6d1599e9bcf3469f7d4f9448452194dac5ecf2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/023001.mp3",
+            "sha256": "003cd52d69da6263c65f7b8aa769bf484298a1cff4377c36134257df7fb3317d"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/024001.mp3",
+            "sha256": "01accfe8cdec211f0f312524a3781483bb9966a978e156873e55e16f525ec65a"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/025001.mp3",
+            "sha256": "4ee36df33c49d5fac7f45f6143326bec4e8a709030ee41f281a043ed1dc2e128"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/026001.mp3",
+            "sha256": "27ef131bc129e3638662c853ad230154a803d78a1252a4c9ff89d3f872194389"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/027001.mp3",
+            "sha256": "54519e43027609ae7c5c701324ac8465633d970f7aff59b3d6ab2f25c858fefe"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/028001.mp3",
+            "sha256": "413f082485935eb1f3fc8aeeaea9ad1f7674aa754a2ecaaf653683dd3ea8a3e7"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/029001.mp3",
+            "sha256": "8acf961b221b02341240d1b8174ff15fcd5457193e66b089279183a9ccb247f2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/030001.mp3",
+            "sha256": "e1b38febe34c51999e4684d841288f372219e2ad5e952bf86629d0887f8be04e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/031001.mp3",
+            "sha256": "3672cbee0bb16a9b552c7d0a16b3491ee4ab0ea9d50fc3054a75c4c72e0facd4"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/032001.mp3",
+            "sha256": "fd7a174034004f55297e4de2e2a521a4a6a60ff205bd7fcfc8029b62f561bc4b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/033001.mp3",
+            "sha256": "3f6b5512b2ed66087bcce88fd96865afcaed25078dc7fff7b59f7ae64902265f"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/034001.mp3",
+            "sha256": "1866632aaf82f6cbfc7e0350a4e4ac74c722137be7119da24fff1b26dfd5d8bc"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/035001.mp3",
+            "sha256": "d699b0226115a72a8d5a12621e90dcfd1a2740f13e4a59fcb7207a0067c99288"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/036001.mp3",
+            "sha256": "b7395f07e82e2dd00225cc9badb717aecc8623fd0287a92414a98a7506ca3fb3"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/037001.mp3",
+            "sha256": "5fa52ce088ac7436d46c5589380085cbdc289b8acd04b3052f9d6a637f6220e7"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/038001.mp3",
+            "sha256": "54da88006a2ef3640301d2f5b5d6d8231814f0e1aeb6cdd8a93388762d121f70"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/039001.mp3",
+            "sha256": "71a6fd96096b6fa4f29ad945a91f5d844019b362084e43ef656cac05c59bb1c5"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/040001.mp3",
+            "sha256": "9657d8694dc3d9abc8ac77eb086fd284e032d5ad6c312b2787dc048934394385"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/041001.mp3",
+            "sha256": "3959649bfe39b03b0b50e8684ba3f76d22d371e4ad19957ee2c1786c5f8d2236"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/042001.mp3",
+            "sha256": "39499a1f776dc555064784cdea76b757596783418f3b06ba72fc03f72cc9b208"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/043001.mp3",
+            "sha256": "fc3f8d64faf39bee6473575d23d852a16c8241242ffcceab60f9106fbabde265"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/044001.mp3",
+            "sha256": "ddc004caf3bf9741548a41fe593c167b5c336452cf59ac2a68d2f7b856f1af71"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/045001.mp3",
+            "sha256": "47cd8052e8c64c0c135c620a724a416ba4e15b373dc1432512ec1cac09de2ddc"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/046001.mp3",
+            "sha256": "4fbe54271d0d8f8c0383658998323b9dcd3f92a4ebe7037c445fa21d343cba72"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/047001.mp3",
+            "sha256": "3482c9bb48b101cc5d98936643e186005a2e383f0dd4cfff848d2497ebd167b3"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/048001.mp3",
+            "sha256": "4c76f4f7d9e7262388b7cdfe14c648e5deb8fa7cfbf00fc0f8b82230231ce9f9"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/049001.mp3",
+            "sha256": "615a20ee203ef64b8ec4da66132bbfa3ef95ff66d2c9cc8f7c1cfff680d51b8b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/050001.mp3",
+            "sha256": "fa42a0d15bc164ff88e8265f978c9c8408d5447bf7bec26e14489e35201e9129"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/051001.mp3",
+            "sha256": "4aa8b8f664414673fd11b66e38dc482ae0ff2fba1052fe7bac3828dbc7260553"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/052001.mp3",
+            "sha256": "63af90171312abd148aff1c66d9116042a2075f5d7ec48037077b91d5df683b2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/053001.mp3",
+            "sha256": "c8a5344167cc088b8071965499a4624bfbd7e867c34590291b1b6e869f8cd54b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/054001.mp3",
+            "sha256": "970f7ef1fe22c4998e596ac90d17b20faef1ca58c9064d904a47cdedbd815f70"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/055001.mp3",
+            "sha256": "10f8ba2607a63f997f278e3f1ce0a5fd39ab8a9eb9df00d9dacd33499d44692e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/056001.mp3",
+            "sha256": "e123a13e62383005b393a6f6abe91198ffa5a3332d529b62b82cf65f7f47c269"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/057001.mp3",
+            "sha256": "cbaf4fbfdcccd8f5697eb73d6d788054fc56fc89197bcd008c2da35f33688f1b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/058001.mp3",
+            "sha256": "80143b676a990b1f933c683ed5424427617238158ceb2ca96353472bc4b7ab9c"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/059001.mp3",
+            "sha256": "f278ff648b1ca716d62933ee23ecd789173d65bcdd5c690166f6ae79d9565755"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/060001.mp3",
+            "sha256": "d5cb398203317f5322408489042fd4c92a9e1b7a2787fccf94f09b95ac60f557"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/061001.mp3",
+            "sha256": "902732a8a6632d0c0cdce9d3b0640b7cfa197aa6ceee6813f38a95f460ce838a"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/062001.mp3",
+            "sha256": "c37ae267727085d741a914969cee22aa416270e414cb326c0d85cd9cf430b315"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/063001.mp3",
+            "sha256": "155c9683e15b4267c84616e8b4daf5d066935be0039067ab85ad8698774d8b86"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/064001.mp3",
+            "sha256": "51c9f9c49e7bdce18e30ccc6c7c5e6a68c4ff391dd0f61dc6766807acd44c987"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/065001.mp3",
+            "sha256": "0efbb1cc071847887be1f4cc2b7177b9cfdea0a67dda3a42e1cea6bc7a043d3b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/066001.mp3",
+            "sha256": "39357ab3706df5ebd7255fa4428626212bdf6b5d6428d359cd2cb21aad208357"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/067001.mp3",
+            "sha256": "96e6c170037b61b45d336c4fdb034605ba0d88bdc78273708b1a163864121aa2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/068001.mp3",
+            "sha256": "3f1be9ac4ddeebc4b8aeffc3925e03d8e9ba8f0e071236d616df1ddd6ee95386"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/069001.mp3",
+            "sha256": "4ba7cf72a7854e176006c2e2a8c18ff6ed90894c765b6ceaf047114297d2f989"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/070001.mp3",
+            "sha256": "838432d2d79c405707095c1ca8d2bc46935fbbbce0c72c68f84679be67d0acad"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/071001.mp3",
+            "sha256": "bdd06ae061b1c24063e4a6ee1ebdee80f53186f9bdb005550ea3c857341112fe"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/072001.mp3",
+            "sha256": "195e2112feaf55e644e99441d6797a6b0459195769b357fe5c8029fd65369821"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/073001.mp3",
+            "sha256": "6f8c0635ce32beb72ba4d31c38c8ea0eaf066edf33c7ffb8cc7696f11ba29b7f"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/074001.mp3",
+            "sha256": "b001d6390f52d9536d799b50f6f304ad476baf5911fda288f7be6e2a84394d3c"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/075001.mp3",
+            "sha256": "c5e79fd343ac91b0c3be58873e991b20d033edace88776f78599ec1a5ab2a449"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/076001.mp3",
+            "sha256": "b8e7eb406d1a2bbf1a6b2c36be8cd195851d8923259be8ce2cf51bbafeb0daa1"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/077001.mp3",
+            "sha256": "ddbe1c53fcfe6ce70f40769ff25bfe2117cd1984c7b1b48b13dbf1fb0466ad07"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/078001.mp3",
+            "sha256": "48a51ad8951e9d796e88537aff59861de4c9ca32e6093c52219f3933f9cc167e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/079001.mp3",
+            "sha256": "f5d845a94dee83057dbb388d2f69db2e1ad612af299989d35739d2018676ec5a"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/080001.mp3",
+            "sha256": "0e0caaa4720976b1c23657d59d357f35a25c04da66b685d4dd5f912d738b2c2d"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/081001.mp3",
+            "sha256": "b54eeea03799493b957e7cf475747253e3242a88dcaaea948e9454c19db3fb61"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/082001.mp3",
+            "sha256": "990722946879d25ce6b945d796c7127bdac90e506fab486153b398dc1834a9d4"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/083001.mp3",
+            "sha256": "e97b163876693f3fbc1b0777c5c1e590ee3491a015443ab96864f64cd0b5bf5d"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/084001.mp3",
+            "sha256": "d262f09d983be4c41960305979ad594a1b7f0c15c059aa3f383b67b750e4ebc7"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/085001.mp3",
+            "sha256": "29b381b16f1bef13bc59964fda9cbbd7820682362b3d5d60fe2f8a3cbbdfd3c9"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/086001.mp3",
+            "sha256": "55d7f328b6f29465ee1992200e7bfb0efbedfc99b1a237af5b104c364d8617e5"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/087001.mp3",
+            "sha256": "759617873784fdc07e21d922e0ecbbdd2ae6fca8461c486ac34fb138bfd31596"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/088001.mp3",
+            "sha256": "1b062213a62ba6664cd1cc2c5bb1fad7c4e96280e7148451ec7bcb9989029dc2"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/089001.mp3",
+            "sha256": "27539e2ad7616dbc4080a43b35d0a93de7f3dc6d5553a8864d1a480ee0af7082"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/090001.mp3",
+            "sha256": "8e2601f736b57e76ae508c81906b77cedef072bf739c0066a3fb13ade2df7210"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/091001.mp3",
+            "sha256": "0948b5a9cce43d7d5e0facc8f506094181491f82965bc5f995783822d6a81033"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/092001.mp3",
+            "sha256": "83d173cea877a42c6e929b46a1c69131cd61553af2890388b1f04d5e7fdf32e5"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/093001.mp3",
+            "sha256": "979bad7e30f9da6e0357828029ba20bb89441672b5e0536838ee058793dcde88"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/094001.mp3",
+            "sha256": "ae41dd7ab8bed70cbae1db054a80e6dba2b2f9b8f133663f3d50926cb7d9e469"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/095001.mp3",
+            "sha256": "0852d9b63867c83e21716b2805e52c87a4d57405ba734a49a9de0e7c78dc6c58"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/096001.mp3",
+            "sha256": "f5fc69e281620b847e2b4b4f2a5e93e6e1ea3364c3017e6f9e5cf5ef8d5468b3"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/097001.mp3",
+            "sha256": "b7bf65456d8fad50f7059314d43d03743d4555e7c9e4e59c3011052d35874657"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/098001.mp3",
+            "sha256": "fbfe05727511f6b8df3b4c7386ea7f53debffd04b30f278edb7a29f3684f295e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/099001.mp3",
+            "sha256": "4a07519356148d15aa1f0ad5d5d72b6342c7cc238474b591bca947f545db14f7"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/100001.mp3",
+            "sha256": "2d2d1251c4b3bcf9774be93af74e56b08ed43a8d0579e918b793d29a19c3956e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/101001.mp3",
+            "sha256": "7937bfbe05589343b1f2cbb56fa77f90fd7d654f4ea65173cead51a087655668"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/102001.mp3",
+            "sha256": "a355ccb9f7ffeae941bc561f41bad448f5d1885fe89e4f9d64fbfec9794b0320"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/103001.mp3",
+            "sha256": "0ed2bbb802e7f99a7d31442521e5478bcdc23f2803a4382793b905a9747f95eb"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/104001.mp3",
+            "sha256": "efef3f1cce041b0b95b752da811a5cd3ee3e963b361ca4796617b63b725013bc"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/105001.mp3",
+            "sha256": "92c9981d6e5838a3e1f5de1d7ba79a114bcc5b47780c5965d28d14714cae95f3"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/106001.mp3",
+            "sha256": "8b75720590c0ecfaab2ff64fb29bbe1628c5bd4adb4e9ba34168eef822046f1b"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/107001.mp3",
+            "sha256": "33637fe3d96515cb8598583bdc12a88a7e6bde1944da586d1148e5e91f7abb3e"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/108001.mp3",
+            "sha256": "5f443b93f78bf438f90e8dd49a4a9f16b64af5df955ea5cf0e9adb331e05a053"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/109001.mp3",
+            "sha256": "5d4e6f82d0bb1c2a16a647900e5f30a3675a3563c6b011f2535c8cb27e9e2f27"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/110001.mp3",
+            "sha256": "a292eab2b1e88c4cdcaaa12e5b0864b7285abf5f1ed07684ce1a27acc83b9045"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/111001.mp3",
+            "sha256": "ac8ecd4d039a0b9336717433f2daf2ccca5fd255ff21a0dd9a8af6cc0e66d5d9"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/112001.mp3",
+            "sha256": "0b16ecd06a0fc6542000fa22943cf71d248ad085606abdae93ff30ae9b887a93"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/113001.mp3",
+            "sha256": "b4b381cd16a87dda3f45f923e6388e6e44787a10bfc6992c19389be147991d81"
+          },
+          {
+            "url": "https://everyayah.com/data/Husary_Muallim_128kbps/114001.mp3",
+            "sha256": "9dd08d9b862257f7a41b516a9208e34e3456b9e90ca142127555c2dd9620969b"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Minshawy_Mujawwad_192kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "7e2563666096af825b6631ec899b886b82fe25bceb2eaf2c1cdecd54d3f947f4",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/minshawi-mujawwad-alignment.json.gz",
+        "artifactSha256": "271e75c39748ff4107403bc7ff0efd14da7ea21eecdebe4aaa6206f4684607bf",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/001001.mp3",
+            "sha256": "492d2f3f21b87f74970d970b2059399ba07c95736df4aa20a3638a1805d0798b"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/002001.mp3",
+            "sha256": "4437c0cbfcb339f9e662db681eec99728863e37e5a558606007c047ba663a124"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/003001.mp3",
+            "sha256": "1f8c67cd90d751a3f0a706623bedfbb307eb1d277497b352e51954ae680d4d98"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/004001.mp3",
+            "sha256": "f88556032a8801b839e9c7136b870f6b4a77b10bafa3710bbe4f7d35cc229a08"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/005001.mp3",
+            "sha256": "a10fe1395c45732230451ad0d60f3d0b537c47e81e886176145c6a3723e5723f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/006001.mp3",
+            "sha256": "86732f15e439047f4bc015ff147cf4f9d1e8b74a1194ad8a9f1bd776f3edc064"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/007001.mp3",
+            "sha256": "04c0ea4130e08857773a941ecbe0ffa2d12463dd0c3ee6ae4c58dc8d7d1ade16"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/008001.mp3",
+            "sha256": "e7db28be928c72ba66480d34357949012c33a311cc18941d11063cd22f13d720"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/009001.mp3",
+            "sha256": "8769f672825499572c4ac97e0d642a85fc33b8f8a8c5b3268c98497dd742b03f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/010001.mp3",
+            "sha256": "975fe9a03bd62ef61ad66c9bfee82c6ef583a0c0e9a7f255dfed35b8ce234898"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/011001.mp3",
+            "sha256": "74592bab67cdb6e67356ef05265ccbf25d69abbba2ab1cbc2b4c3091bb4fa584"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/012001.mp3",
+            "sha256": "b964c6aab5e8ae32b434da54bba4a9a5e527fde674e895240ccb970eddb6bd59"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/013001.mp3",
+            "sha256": "18099554a9fb992887efa44dcda53d085fa8ec49f1ca62b2917caf732d548ecc"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/014001.mp3",
+            "sha256": "69b32826aaf0d00548b7e3af4869363f4d615954cbbcbaa7c880980f7ec51543"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/015001.mp3",
+            "sha256": "36b5878ff644787c57b759b4df543be308678914f75036b03613c3bfc803500f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/016001.mp3",
+            "sha256": "e713b3197fbe6141a38c5c57d6a5967b252959183e568336d327cd3e1022b473"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/017001.mp3",
+            "sha256": "085c13ba258bc4c37a7ae7a125eb2c413abc2cefb1f6af2162f76651a21c1e89"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/018001.mp3",
+            "sha256": "4e8aefd00c6607332a016b61b07543930a54ad15804c2178b2828abf52cf27ed"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/019001.mp3",
+            "sha256": "833f65866ea603a0f7854cb8ee9e57af4858428a04c9ae4eb1e22257e1d011dd"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/020001.mp3",
+            "sha256": "e9f4bfd8f59e315907923defe2581c86d5040ee8f79eee0dd01b8bd3cdfabde6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/021001.mp3",
+            "sha256": "b79504b086bccc6965a5682780759d8b91cdde566dd9115cbc4bf6d7a6501809"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/022001.mp3",
+            "sha256": "5e786e5c143bb660c3e43005b53299a5fa533b645f45b96cdd13c413ade6ef4e"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/023001.mp3",
+            "sha256": "2d5d0de1e73faee35be008835756409534d5612600cd4d87d00e346b08398cc8"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/024001.mp3",
+            "sha256": "20c856d1ec6aca9ff825cbf3268c70aacf9445c32a8d143f5483cc8e1592688f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/025001.mp3",
+            "sha256": "a9b4baba614ef281f4a32059b93b01b279ad51e6252a0315dc87c9b282e1a935"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/026001.mp3",
+            "sha256": "e2882f95c10fb13a603f3373a716102e3b307929b5dd1716ff4f3c7596883791"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/027001.mp3",
+            "sha256": "56676cfd5f2b979cb7260aedee6036e06f7fa3f8be5125386a33f2512119b370"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/028001.mp3",
+            "sha256": "6945c7cd02d826cc0a7149c9637c16fb5a23eb14a5beb093527c85553bbef6a6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/029001.mp3",
+            "sha256": "d2f99d04a6e6d9fa487fe1979cda0866053d5042fc4e6bb172de3975f92d5c84"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/030001.mp3",
+            "sha256": "b549b64ca63d25dd88645a9ea883f75588c57a488b159090e539532382e1a1fd"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/031001.mp3",
+            "sha256": "74a96c99ee6379a1746cf1fcd5f660a5b13e22874e7d2ba2eaddbc9cd12487f3"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/032001.mp3",
+            "sha256": "249b6066a595242097ed14992023e361cf648777db4af8c35bf14dd5ff0a8c60"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/033001.mp3",
+            "sha256": "bc9e9c007d02f1fa94ffd543a3c6d6f6cc47b4094ed26069aa151d80a10f1069"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/034001.mp3",
+            "sha256": "66a4f917bb2e140660e64621b0fb67715da55f4d57caac87f487e1c564d39846"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/035001.mp3",
+            "sha256": "4eff3739d27faf8cd24093f31f2d9e58863171cb8e3a197a056127c33203d3e8"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/036001.mp3",
+            "sha256": "475b0248c05dec404bc75b4f35cbd317f7fcf9c58a07eb15cc569f8a5fbb31af"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/037001.mp3",
+            "sha256": "3437af398e79ceb912f44e1a828beb6149f83655065f99aabdec0153caafb961"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/038001.mp3",
+            "sha256": "ce97222805b329ef0a20641346748e982d50a446c6ca18bf61b5c6997b3bb809"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/039001.mp3",
+            "sha256": "e6e0722b4c835532f04ba2bb333644a35b54695556526573d477bd1575e86126"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/040001.mp3",
+            "sha256": "adedd6329ee4a44e71605fecafd7b87fd88cf808bfc8d04e37bb7f268424acf3"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/041001.mp3",
+            "sha256": "13675d2db0faf4810624f886acf3ca1073d19f0d0911254fb6674b15c896d1ce"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/042001.mp3",
+            "sha256": "30f43cfc6608d8b4a8632b568ac3c7df4d13956bca6e74692dc79982787d4b4f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/043001.mp3",
+            "sha256": "22691daace31da2537313aded8798541b57250fe82a51f366bdaa5193bdc1a59"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/044001.mp3",
+            "sha256": "fad5adf379577408332090e9279e794871dd4519384fb9d2bad0bcbff847ea8a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/045001.mp3",
+            "sha256": "cf02ed5827f59ab913e4b7549f27689c386be621e71b2bc3239cf38791339402"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/046001.mp3",
+            "sha256": "bedfcc39deb6f1e83f3b051f9a9303562ab304b6be90491d4fdc5b39d66141e6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/047001.mp3",
+            "sha256": "7551acaf93d069d4b68e6bf39b13e34e69f232007b9693e2f62353cce8cea88c"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/048001.mp3",
+            "sha256": "3c1582a23b9c479228108e58c77996fead2573a507f10d48e96e6676ef750f18"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/049001.mp3",
+            "sha256": "fba0c02e654f2142ccf562f5414327cfd38dca72b589707e4dfe72d80253a91e"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/050001.mp3",
+            "sha256": "cf4dd2db034609813866748a89de9b997a83b3c2451a9cbe1a11e790d8cd5b42"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/051001.mp3",
+            "sha256": "8beebe890e8ec21423bfaca9acd425ffca628efd75f739f565a7a3f4b89893dd"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/052001.mp3",
+            "sha256": "cf96a4e2e737ef4f05e9bdda921ae3a63733f79773f8cff2c95224a307dea658"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/053001.mp3",
+            "sha256": "c12b286ce2ede3e5924460a29668f537434ca9e40bef6d0734736610ccf62776"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/054001.mp3",
+            "sha256": "2aec5c823f590a4cb700c2ff762a186db3d13e9f1fbd89b3d50dafccc394cccb"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/055001.mp3",
+            "sha256": "59520cecc8c3fa681d58e86a7268adbbbdc15178c01ab7e69649f701f5afcf76"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/056001.mp3",
+            "sha256": "30b446050f2fd9d591e060ef4dabeec5bc7307be65e81734f9f39653b03a562a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/057001.mp3",
+            "sha256": "401feb42adc98733052cb960bf51757c2c763885a42b683bc454d99c9ed98620"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/058001.mp3",
+            "sha256": "04ee4902fd1dc9cbcf96f7c1be27d14e99ef8474aa6090131a360a57c856b92d"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/059001.mp3",
+            "sha256": "6a194ef4ea557c72a69f11e6707bb5d2444f9e902a5a62002306ab0f78c39bdf"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/060001.mp3",
+            "sha256": "47833fada21f4bb9e848800391b16a8dd0308e80d98a7fd37e6bada44c93a07c"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/061001.mp3",
+            "sha256": "e6ab47507133d97430d9b676071d7a61f6856d0750042583358299ca96e0ed0f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/062001.mp3",
+            "sha256": "8758b127c83c9f4ca4d176d7e58ca09afea26c6dd475bf55e2d6f0085714ffa8"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/063001.mp3",
+            "sha256": "638452980134a4ba6fc31fa5d9cc242a909cb9f5163199ea97cdcf8f2657d6ff"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/064001.mp3",
+            "sha256": "27b13da87ebeeb343c50803534f7f26969d1c2acfa627afd3234d0df1584a9ff"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/065001.mp3",
+            "sha256": "413c65628362c52c65896091810599560d0ff6e0db6158e32bacfd94da615147"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/066001.mp3",
+            "sha256": "df7997c4c40b9acfb33af91175f5d4f819566e5ad026613975db74c659df19bf"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/067001.mp3",
+            "sha256": "70d5370a66eac4e0557dfc855ed2254777346fc621ab95d95a4881665ad28389"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/068001.mp3",
+            "sha256": "75440f595d5bb26e02752f24dfef0c833a2f3a034c3431e94b80c299a4c86d64"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/069001.mp3",
+            "sha256": "9808b0151a539a1c35ad33891d0c532185f8226fea1e06b0ca9d03ca1dd20d61"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/070001.mp3",
+            "sha256": "0dbc76d5e885521981079e68165b07c2a4e05db6f718774d53942f04f63d1a27"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/071001.mp3",
+            "sha256": "09659d6625541a536fdb2d93494221afb9c6c43fd2344af286cb31001fc0195b"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/072001.mp3",
+            "sha256": "679a42b51126570b937f3da9dfa8a02a95d9ca3a848d1606bb8a7e8e906cdf44"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/073001.mp3",
+            "sha256": "6ef14de27071024bf52dab735e9eca62426beeb0dc9806faa7a58ea81e354cd9"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/074001.mp3",
+            "sha256": "2b370689c7dd44eeda75cab3a83f7b8a1c9df117a8c7e8eaaab0601954a89f41"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/075001.mp3",
+            "sha256": "71b84a6672f3b5b9b72b68358c366a2f8ffce16eb4c35edd155000b94f8d06ee"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/076001.mp3",
+            "sha256": "b4ac926afea8607454739349933cdab8597863f21a14e84734581ac31a1d62bf"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/077001.mp3",
+            "sha256": "7f866931ba97fecc9f18e4a354ec72b3287562889b527c0747ff2555938d5afa"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/078001.mp3",
+            "sha256": "2b41dd87f7cde3bdde3f182bc49104c1928bf1633456554c32f550396b509f96"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/079001.mp3",
+            "sha256": "2a7ec5b0765867ccdc8157397ea48cd97a71c01564b2e12f683707766ff18e08"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/080001.mp3",
+            "sha256": "77b1dd70f42f72eb501dd44757d7d5b917500d1d438a584688d9166f14f22d6d"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/081001.mp3",
+            "sha256": "45bae27a6eb49b1c7a1f965dfcba6f9999feb3597ad1dc096e0a5ec16d72b701"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/082001.mp3",
+            "sha256": "293c363dbfe8314db7e4c5efd97924281e75626dc63cf910dc04a2576803fabe"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/083001.mp3",
+            "sha256": "c452fb712f7d6793b6f9c0f1c5a9a07275245f9961f6428f819bd4bd648b4c06"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/084001.mp3",
+            "sha256": "59ddf35762a5b133bada6bf81424284b071cc39ba001961043ec39f3341feb29"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/085001.mp3",
+            "sha256": "7b439a64de6ded2545430c7e4237c9fcb3a8a52f1ed878a57b74a5686516f21a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/086001.mp3",
+            "sha256": "d7099e20080e1f86c7044eba43489f1c0caf3a3da6a4e97be8ef0ae1323b721b"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/087001.mp3",
+            "sha256": "32fd05a3b58fa0dba8fb4099f0696627cca6a6f36733c4f0fb8addbceef075b6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/088001.mp3",
+            "sha256": "059c5b16a4035ff92612214b8220e97c684f81aff2549bbd3cb2be96dc6b6e55"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/089001.mp3",
+            "sha256": "9319594b0f303ec43ea3d2248d76f308d824b53f78dad6eacf244a9b97be6895"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/090001.mp3",
+            "sha256": "ca238d82017fbea689e1199ee8559d7ae1bd68055cf68f1c0b87f6a96a4fd884"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/091001.mp3",
+            "sha256": "c100a5deb4ae574bb7c86182ba5a68844876c25e02ccb610f294b0fbe6eeb193"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/092001.mp3",
+            "sha256": "11f866a0810313f8b87c02c641041da6feddd67e37430a401bffa84ce145870d"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/093001.mp3",
+            "sha256": "201b42f973b3e279c919c358bc7abd1cbe92c47ba9b1201e15705be2f5372ef6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/094001.mp3",
+            "sha256": "6b631197ec4bd4ef507ceea273e4e3887cecf1cb1aa3dc13dfe6ef20fd0ea704"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/095001.mp3",
+            "sha256": "3aaa475543d87218edba4be02ce4609ff3d3005a6632d2969befb5986b5d776a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/096001.mp3",
+            "sha256": "7cb18602bfe2fd72e207f9d9311f97341689dc928e03fdf0306c7a956e0f42ca"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/097001.mp3",
+            "sha256": "2ec71ff5aca54cb5da450ad2102cedaad31c930e16012b0c95bc5f39a486dbf1"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/098001.mp3",
+            "sha256": "b599bbf27a928161b42c3e38b352397aaf581301edeb4d9f2d5a39aec4acdb3c"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/099001.mp3",
+            "sha256": "9e1bb258d753274ef1902d8483989d1fc94d0953d8a665b554cb6d631f0e8d6a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/100001.mp3",
+            "sha256": "e88e9888621fdff78d679cf12a0aa92c3548608201194e35218997dedd57fa83"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/101001.mp3",
+            "sha256": "07f1c9e3e6389c0159394225515982d92ab8a3e0e013618093861220df020aa9"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/102001.mp3",
+            "sha256": "407e046221e3f7c885bd4f7c13247f660963f7a13391e31c868ba5ba350a0c24"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/103001.mp3",
+            "sha256": "3f14c0b7dfc4acc029d64464144e95badb9577432cf50b71a38e3605c851a0d6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/104001.mp3",
+            "sha256": "4d95bd99ba2257a1ada01e1546e1312fa6347ed3e39efd831b96c09b0d041ff6"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/105001.mp3",
+            "sha256": "8f102cee156705f10334f72a0b95cabe5ae5f5c1de84151779a235f4de0cf47f"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/106001.mp3",
+            "sha256": "92ae76550eac5bed153327466c594c64a5f8ebbcb485668d4caf081631f8073a"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/107001.mp3",
+            "sha256": "d31922f63c61e115f36d1e7dc868ce3f9c6a296d612ea93345c11eef16c2c7ec"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/108001.mp3",
+            "sha256": "fffd7bfd90221e5b8b4ed3181718d0af77ebd3f6442787c9a7fa5f742d700202"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/109001.mp3",
+            "sha256": "04d7a8a06f94519aad056e7d89cc591f7f365c1c7e3fb55032b617cd347f0524"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/110001.mp3",
+            "sha256": "114b83c89e30db1d090f73eee35a84940b74586760781dee91901c3081df6e93"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/111001.mp3",
+            "sha256": "46b8066350ed7004f4b4f049d9d98c08f0121a5bba3ef5b7a3ec666c2b5e57d2"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/112001.mp3",
+            "sha256": "305ce8f66f622966338ff97e1a038700829f899c230b30668095a6e5f77a5724"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/113001.mp3",
+            "sha256": "d66e5fe65a32b712f500803e0d0de7234f5affccabdd10a7708d944b22693942"
+          },
+          {
+            "url": "https://everyayah.com/data/Minshawy_Mujawwad_192kbps/114001.mp3",
+            "sha256": "af974b263073b91e06ad4fc573d27ff17d092393bdfadab1cfd2d8f74d0edc44"
+          }
+        ]
+      }
+    },
+    {
+      "reciter": "Mohammad_al_Tablaway_128kbps",
+      "verdict": "accept",
+      "expectedRows": 6236,
+      "changedRows": 6236,
+      "corpusPayloadSha256": "c08a649b5b2f210dfe449b1abfb3590793d5538b9cf5283eace9b7f681b4cdd0",
+      "evidence": {
+        "kind": "pinned_corpus_replacement",
+        "summary": "Every verse heard again in the exact EveryAyah clips streamed, repeats included (tools/reciter_align: Muaalem v3.2 phoneme CTC, each repeat supported by quran-phoneme-w2v-bert too, MMS-300m arbiter); replaces quran-align's one-pass times.",
+        "artifact": "tools/timing_sources/tablawi-alignment.json.gz",
+        "artifactSha256": "67daa07c3511e669aa717c87787af04630531607cac1187f79525a9a37e9ded8",
+        "models": [
+          "obadx/muaalem-model-v3_2@01a1ef9f",
+          "uabbas79/quran-phoneme-w2v-bert@23896669",
+          "MahmoudAshraf/mms-300m-1130-forced-aligner"
+        ],
+        "sources": [
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/001001.mp3",
+            "sha256": "f14f0a17059a7e4e5fdcad2d0723333ff2a02a614c30c758db8ede61183fc3cf"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/002001.mp3",
+            "sha256": "1a6d3064aa78d49b39f27331bfd131868c2ee13a324b879deed13946efa5d168"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/003001.mp3",
+            "sha256": "c37b76e5de2b7fe91bdc15e8fec964d937100e352c79f525cb4394da6680da28"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/004001.mp3",
+            "sha256": "c660e4bc2d050821f2723154ccb32656bbc1af1cfd680dd6907809548e9be4b1"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/005001.mp3",
+            "sha256": "2e3e6b83a4090e84d5a327fa053fa0bfbc06a1dfb964ec9a1088e397b38771cb"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/006001.mp3",
+            "sha256": "e766c069397379ca90b9f6f695d079504fd95b0b4ba5a80d273aaf2bf5c4aa7a"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/007001.mp3",
+            "sha256": "c56362185d3cc18ee5ae19144d5c0fa2c38e2de680c11d1e74d84c7a2eb3c70a"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/008001.mp3",
+            "sha256": "a14c5ee27aee9cf414ddf1c3ac7feab16beac417425a0f18837a7365c979a36e"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/009001.mp3",
+            "sha256": "268a0cb0a8b525af6de8aaff68f833dfe8c48dd6f723ea4217c60a1f2ff6a12d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/010001.mp3",
+            "sha256": "34586d86816546939f9ddcb9e123a80a893319075c2a29573f25092dc03987b8"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/011001.mp3",
+            "sha256": "8caf7ea3c13d7f4f2e9b2e17d65675f4ffe254e47811aea3e3a110db510ac182"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/012001.mp3",
+            "sha256": "50aa28f72053820cc2126f0dd99b62f88712eef9112fec19598c96e294f65519"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/013001.mp3",
+            "sha256": "b6509697aa6727218b71c9de82140c0b12c6e7018e8ad2c2a133b87bd3e33e17"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/014001.mp3",
+            "sha256": "ec66cc6d67d0c5d1117b8eda68f8c0a2b65085c6ae84a15925b9f280fb79b536"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/015001.mp3",
+            "sha256": "addea3858675d394de0b1a036555a275c352a1804ee1d6ea86b6a0a78bcfa3f0"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/016001.mp3",
+            "sha256": "09d872196e8691ff028a52095a995aedd5050f74dd5ac2effaaadb26ae98c01e"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/017001.mp3",
+            "sha256": "1f5c3ada1cffd587e93633e4fb510e91d5b191b290910c39ea5bf3d3200139a2"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/018001.mp3",
+            "sha256": "612014a941b08c54bf1fe2bd376e21e4c82be565b233c7b05d26e284eb28d36b"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/019001.mp3",
+            "sha256": "271a105b4d6a8f29a5a4274850a20b8042db0abfca4e37476f717745935c44c6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/020001.mp3",
+            "sha256": "319e766313f640d6921e6ce9f91b0d0999f745c8de7602ec159d96cf971eaa12"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/021001.mp3",
+            "sha256": "f213c1428eef24ebe2ad43a0f9e3fd59b1a18bff0cf4d01d6d2c28b1a77146d3"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/022001.mp3",
+            "sha256": "117803318a3cc7de280f8fdad53da98b7fe760796bb541b159bfc94b601811fa"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/023001.mp3",
+            "sha256": "f8e64ae7e9a2a60d5db7cf2df0d185fd94630ca915e76c23b148d9b67f07a201"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/024001.mp3",
+            "sha256": "7118403a35d6b8a6dda37f8e157fb0c9f1350b588f526d1492c25fe92656ca6e"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/025001.mp3",
+            "sha256": "5fdb66e00bdcd4513d7e5aab3267d7860e79c45a02bcfa231773f4f665e8b293"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/026001.mp3",
+            "sha256": "e9baefd8a3221fed5873052274fd6f83789032974f0c70e678e6675fbaa4e608"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/027001.mp3",
+            "sha256": "5631c8b4c10ebf89fcafe14cfb4fa8523f497faad2eabf0f9f4325ecfd061302"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/028001.mp3",
+            "sha256": "3775e657cae15754d453a743b0fc9c0ec56f952260aa8815cd6577b965d3243d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/029001.mp3",
+            "sha256": "5faf39855ee15b585031af639bb6b09b925e2584dfdf3e1e50687d3d9bb282b3"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/030001.mp3",
+            "sha256": "be51fd365b45a5dea29cb7e34ae20aec5f0c8d2ef0653a521b8269d8ae11baac"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/031001.mp3",
+            "sha256": "8a87fe1efc62be432548875af6d15f0b52ad065acbe96d858f85aa2ee1911da3"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/032001.mp3",
+            "sha256": "1ed00138aa8d9bb7d9272f7a684e88f76a10104c0876d125252d23a60982a000"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/033001.mp3",
+            "sha256": "90be79bf6ec36bcae8cde520b688b6cc69779df26d789974898cde199d9bf5c1"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/034001.mp3",
+            "sha256": "083350579813a19fabeea742e2b2c8427ffb62c2302e855674afffa70f049af4"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/035001.mp3",
+            "sha256": "849a3a554dddf472289cce526015d051a7a47641ff40f5d492bb6938e4e0f02c"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/036001.mp3",
+            "sha256": "6de443e082c664154add887ce38fd1e10c59892893daafd2112625ee626708ae"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/037001.mp3",
+            "sha256": "20c63acdb9b25033abfcff7cdb178410bcf9799b09d17c790cbb0b0716f74ead"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/038001.mp3",
+            "sha256": "ffd59cdba19128e71d16bea3a75a57439eac9136d9a1428acc6c38a315f58b80"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/039001.mp3",
+            "sha256": "2ec14a2521f1d7828c73fe7a802af4421a2b9878b1191ca657710df7bdcf5380"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/040001.mp3",
+            "sha256": "5a5978c89a9d86effce6f170891db49ae37a1bb58996895bf8fbaaf62fef9f9c"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/041001.mp3",
+            "sha256": "8833954468c4f7d1fecd40be1c28c9ed9b0d21ece9d7ccb30bea282d9c823872"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/042001.mp3",
+            "sha256": "98f2256187f44c71a88d75f6c162c862165aafca4b2097d5ffea6a5c82363db2"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/043001.mp3",
+            "sha256": "8f1dd3854efe6cf4d304a9e230fc85284cbe7544fb831ec41db9f28a5b5f540e"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/044001.mp3",
+            "sha256": "36aebb8e9cfd96812ae63c618c3cf2a7403f80ca20a621b2cc464dad08a8fedc"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/045001.mp3",
+            "sha256": "823012fd51a34ef290da9cb90733bc6f9d22494adcdd9bd3c4e8ae1fae217779"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/046001.mp3",
+            "sha256": "f58e1d82c576e0daa17d7c1f1cd289cf3ad837c66e9a8aab621c7f557228a544"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/047001.mp3",
+            "sha256": "e36d7bb313e29855df049e7e27b6f8de57732bbc41268ae1128e6a5671418648"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/048001.mp3",
+            "sha256": "c4f7853477da41f1d55f12b83bd73e565dc8e588d9562b97029d3a1e74b0eb59"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/049001.mp3",
+            "sha256": "f29c0647ea03dffc46be382c593eebae2dd799a533fa35742491c17a67df8bbf"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/050001.mp3",
+            "sha256": "c9d706b7fe7b180391bf021704479049b5b0cdf28cc7223eed3ad70ee7a731c3"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/051001.mp3",
+            "sha256": "ce8a783fe902223e463871a0e10877c8df69e47ed88bd2c4b88fa6eb2005eea4"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/052001.mp3",
+            "sha256": "3a0394175a10eda6cec458564056d550b890eb7483c2c34defb6b2f33e3c0c62"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/053001.mp3",
+            "sha256": "4d701f74d9934c9975515acd97f7f8b3d93a18ab440c33fda5b75cc8d19f607d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/054001.mp3",
+            "sha256": "39e24e02f278c68e6bcc4b0d02017d9ea525029e6c6b7429abdc71577a31f831"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/055001.mp3",
+            "sha256": "d55969cfaa0f5d68a6b80b1e31320e79dc838a2ab64b300ec1b07a1dfe7b9100"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/056001.mp3",
+            "sha256": "b78ac86af0366c1a2eafafccdfbbf9cdad3864c7d71409bc249f818b4241d1e6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/057001.mp3",
+            "sha256": "d1fe5c9a9b05ac7f8760ba0af9d57c56cc67316ed86b11509b26d6a590223552"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/058001.mp3",
+            "sha256": "cdd7adcde784eb15f49f5083c6b9daef53a9040700c4f69d940a64769e2f4bb2"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/059001.mp3",
+            "sha256": "84d04e264ed4d052945b2b8c41357e34a84246dfaf0e0ed5f095d18415146aa0"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/060001.mp3",
+            "sha256": "6e9e29be316a233cca3721b2218eb298a718f41ff03f3ec36cac61ca623f16f6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/061001.mp3",
+            "sha256": "d0d7b4ae0eafa3494076ae1f1c3cfb08b0d61ff20dc1ab8db5040d121ee71972"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/062001.mp3",
+            "sha256": "0fe66d787a8f8e5d9bd9cea9262631c25fc2557e1021df3e56d203b2a8b79c8f"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/063001.mp3",
+            "sha256": "7a45f6e4b486f310493a6e4ab27015abf3461579c47937dd918579e84d6f36a1"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/064001.mp3",
+            "sha256": "a31a7baee4f6778961a45375e8790856a8ae0c2d191acac35240d2cd3abea8ae"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/065001.mp3",
+            "sha256": "43b7a19f51edc508638da3a5ae1261ed0d1057bddac37898017032c947bbaef9"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/066001.mp3",
+            "sha256": "c38386122980ac299d81a7c2201ae6279b3e6f119f7587cb2542c058bd918df8"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/067001.mp3",
+            "sha256": "af207ba28408fc872354bd214fa2b349b03d728dc767505087ded8042051d48f"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/068001.mp3",
+            "sha256": "8affe1eea0304259fa09b5b47081ca18b459e381275c5124765c7bca4857e4e6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/069001.mp3",
+            "sha256": "2d98a335f982bf653a444feaf4413d36a7b7140752cf68a7bc9ebbc4c26eb955"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/070001.mp3",
+            "sha256": "ba1e43b454c2841056efae21a71c9e5860e0368896e3f04861d13130e1287768"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/071001.mp3",
+            "sha256": "ba03dbcea475c2261293a1b364e1333f1c913dd2ae79651f5642894bea060cd9"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/072001.mp3",
+            "sha256": "c324d096456266169ff774566803a2a7546985bda2bb5d2c1df55403c247e6c1"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/073001.mp3",
+            "sha256": "e0d8a8c89794054bf3a5b31c0ab8185effbd33c826819149ae95c18ada7b4e10"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/074001.mp3",
+            "sha256": "0171ebd0dcbec8c2b6ad231550d277340afd0427702e656cc3ae629813a9ec33"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/075001.mp3",
+            "sha256": "8a8655c03a27446da51f50c472a3da230a3fb3105c0929f86bb4ba091d62ad97"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/076001.mp3",
+            "sha256": "01b0f648f780eae01cb0689ca1041e0d8732cd8da9a026c007eacfe0a1ce103c"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/077001.mp3",
+            "sha256": "2b1ad283e546a5985eee332b11363051578098c1582059b01c640ff58f0d461a"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/078001.mp3",
+            "sha256": "3b44d78f69b0bd33ef39e52677e8ac982346ab9ea8af5711665f0726f07ad7fa"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/079001.mp3",
+            "sha256": "282078d4e67f59167638ff997cfeb341a49ee448702bd0f2cca2e5182cb6a0c5"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/080001.mp3",
+            "sha256": "1410410e11f445e81b6cb9a9e8356c400828fe274ee2a954053a64aef08ed161"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/081001.mp3",
+            "sha256": "3b78a5b534a6d5dba09504cfbba7a21bcc782373521f89a7e9ea6b96b36066e9"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/082001.mp3",
+            "sha256": "8ca0dd10545c136730d4e2ba8a4f6487e4b11cb6062e459cc11a0733a6591ab4"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/083001.mp3",
+            "sha256": "bd486db94423918bd33315a7360b1a3f210389e1e5f7dee5defdaec24a169697"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/084001.mp3",
+            "sha256": "0ce8b8efe8d8c305ce8cfc3ebd7eab246020030b0f15e8a4ab8832521ad7ab1c"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/085001.mp3",
+            "sha256": "b745d764fc9129569048ac6d83dd5c3262a8b27aae91bfab919f1f1ab5c00c4e"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/086001.mp3",
+            "sha256": "f8b33ba5fb58557548beda4947bdd37a63fc9d47d94dfc9e15637d9f8aa9b5c4"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/087001.mp3",
+            "sha256": "b74986f7fcb0a6c8cdeff1eaede7aaeaf07ea2cd2df44def2b32c6524a994bff"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/088001.mp3",
+            "sha256": "4ef17b814a431a51cd9599f1eab0bd690f7341ea1253c1b9201d12110492afe5"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/089001.mp3",
+            "sha256": "641e366ca470b85327c63f0d6e69364ff3cc9e57d3e226c24e549c8d1cc9e560"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/090001.mp3",
+            "sha256": "a44753b5d68b8b2116ded462df99e00ab9efbdc9038408d7d4c210f1b421faad"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/091001.mp3",
+            "sha256": "9389bd9f8ca318fd59a20751c29678892071b7a87ae9875e8a39ea89f828b989"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/092001.mp3",
+            "sha256": "6f85048539865145d491964acd4785b55b12c5369356fb26d5f565c806561373"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/093001.mp3",
+            "sha256": "ba153cd7ab17154483e37ee5151172db6806eb8f745b211254206eb2bdf8d51b"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/094001.mp3",
+            "sha256": "4c53a5bbad76d1a8823461c0f235abb0e8e47dd5a213bd0af616e3b97ac0d32d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/095001.mp3",
+            "sha256": "3476232b07b61b6d5650b7798168d4feab200b1632d2b31bab8f9d6e4f46f427"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/096001.mp3",
+            "sha256": "d624371df08426e3a577377a58e9356d07ac10db4ff59be0054c9b3d962f5901"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/097001.mp3",
+            "sha256": "8eb4ccd84e26e78c329b0e7797c25b0c5a34512b4a1e1736c24085c372b60719"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/098001.mp3",
+            "sha256": "9793484e0dddfd1ca9a3cd3ff457dc958eca5b678bf54e3960d3700e3604e308"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/099001.mp3",
+            "sha256": "4606f2c6012002864fb64a6cda7ef7f8bbbb5a8da22690f146a8945b302fd4b1"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/100001.mp3",
+            "sha256": "0f3939678e98d8df0190943a3796a1d4b9e8e5996bb1de13271c498a92633365"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/101001.mp3",
+            "sha256": "b11a62bfbef5cc0c00dccdd8141c68f52a5e49370aafc32c2359dcb827d741ed"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/102001.mp3",
+            "sha256": "8c8590691dd04fbbc80ddc19b5e6a6481fb1c9fce109c9a3f23b3c5cc600e357"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/103001.mp3",
+            "sha256": "fb7e522322491f3578023e88c06c09f93b9f7a2aac1f9813aef3047932ca7cc6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/104001.mp3",
+            "sha256": "bc87990a30d9776f939989bfdf6c54c4513724df776d507dac3b383fc33d799d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/105001.mp3",
+            "sha256": "0fdd5ed6e1277ac78a0d30c03b9e1e464f00a29a65b7c4811fab3ef099db88ae"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/106001.mp3",
+            "sha256": "28a16e29699e085e25b3df884c3ccafa2fec6e45ec151ef46810ba2b43feef47"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/107001.mp3",
+            "sha256": "9cccef7910133b2f7725a00e9586c4afd9475fcff21dca20126fc145cd37512d"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/108001.mp3",
+            "sha256": "4a1d39543d5214c9b35f9eacd84cfa40ab23b3e19fcba80215cc51b92712365f"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/109001.mp3",
+            "sha256": "ad9ffbd76a75b89ec0c58cccf3f0c1ecf8989a4a722a185c76ccaaddcd6fbabc"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/110001.mp3",
+            "sha256": "e296d796a0dac2ccbd108ff20c5edc88eb8ac9ab39cdccd9b717fdc5e209b5e6"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/111001.mp3",
+            "sha256": "22f2190f794518f1f6c7bda6d1e72fc463938b609ab9b65b5f3ad21bb056a6c9"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/112001.mp3",
+            "sha256": "efc95c0ae14971c292cba451a2011aad81e27711b85307b82bb8394c6d3e7992"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/113001.mp3",
+            "sha256": "a3a214d801b9fb49fd198a0ee0c26c0ed8594ef9dc401f591c32ea85e60f5ce4"
+          },
+          {
+            "url": "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps/114001.mp3",
+            "sha256": "2390399e3a2de98d6998b02fa597345caf44a0c736342b802721a836be6f096a"
+          }
+        ]
+      }
     }
   ]
 }

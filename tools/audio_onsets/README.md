@@ -23,7 +23,8 @@ python3 tools/detect_audio_onsets.py --reciter Alafasy_128kbps
 ```
 
 The scanner analyzes up to the opening eight seconds of each MP3. It starts
-with a 96 KiB range and retries ambiguous prefixes with 256 KiB; a silence end
+with a 96 KiB range and retries ambiguous prefixes with 256 KiB, then once more with
+512 KiB and twenty seconds for the few files that open on more silence than that; a silence end
 at the decoded byte-range boundary is rejected as ffmpeg's end-of-input flush,
 not mistaken for voice. Silence must sustain for 80 ms to register, and only
 voice onsets of at least 250 ms are recorded. It requires `ffmpeg`;
