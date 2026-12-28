@@ -3411,6 +3411,26 @@ button.ayah-mark {
   transition: opacity var(--chrome-recede-ms) var(--recede-ease), color 180ms ease;
 }
 
+/* Skip targets reach 12px outward past their 48px slot, glyphs anchored on
+ * the slot's centre; the negative outer margins absorb the reach into the
+ * gap, so the row's width and every other glyph stay put. */
+.player-bar .ctrl.skip {
+  width: 60px;
+  box-sizing: border-box;
+}
+
+.player-bar .ctrl.skip-back {
+  justify-content: flex-end;
+  padding-right: 12px;
+  margin-left: -12px;
+}
+
+.player-bar .ctrl.skip-fwd {
+  justify-content: flex-start;
+  padding-left: 12px;
+  margin-right: -12px;
+}
+
 .player-bar .ctrl.speed {
   font-size: 15px;
   font-weight: 600;
@@ -5567,6 +5587,8 @@ button.ayah-mark {
 
 .root-chapter-disclosure {
   display: block;
+  /* The row sets its text on a baseline; a drawn mark centres instead. */
+  align-self: center;
   flex: 0 0 20px;
   color: var(--accent);
 }
@@ -6021,6 +6043,19 @@ button.ayah-mark {
   /* Android PlayerBar `compact`: 4dp between controls on a narrow screen. */
   .player-transport {
     gap: 4px;
+  }
+
+  /* On a narrow screen the skips absorb only the 4px gap beside them. */
+  .player-bar .ctrl.skip {
+    width: 52px;
+  }
+
+  .player-bar .ctrl.skip-back {
+    margin-left: -4px;
+  }
+
+  .player-bar .ctrl.skip-fwd {
+    margin-right: -4px;
   }
 
   .reader-top-title {
@@ -7569,6 +7604,20 @@ html[data-entrance='true'] body {
 .app-shell[data-spread='true'] .player-bar .ctrl {
   width: max(48px, calc(48px * var(--furn)));
   height: max(48px, calc(48px * var(--furn)));
+}
+
+.app-shell[data-spread='true'] .player-bar .ctrl.skip {
+  width: calc(60px * var(--furn));
+}
+
+.app-shell[data-spread='true'] .player-bar .ctrl.skip-back {
+  padding-right: calc(12px * var(--furn));
+  margin-left: calc(-12px * var(--furn));
+}
+
+.app-shell[data-spread='true'] .player-bar .ctrl.skip-fwd {
+  padding-left: calc(12px * var(--furn));
+  margin-right: calc(-12px * var(--furn));
 }
 
 .app-shell[data-spread='true'] .player-bar .ctrl.speed {

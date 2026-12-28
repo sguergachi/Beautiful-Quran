@@ -1,8 +1,12 @@
 package com.beautifulquran.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.TextStyle
@@ -33,10 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -314,7 +320,7 @@ internal fun RecitersPage(
                         )
                     }
                 }
-                val toggle = {
+                val toggle: () -> Unit = {
                     if (catalogLoaded) {
                         pending = null
                         expandedReciterIds = if (expanded) {
@@ -327,6 +333,7 @@ internal fun RecitersPage(
                 item(key = "reciter-$reciterId") {
                     val reciter = reciterRow.reciter
                     val lineStyle = MaterialTheme.typography.labelMedium.lining()
+                    val fold by rememberUpdatedState(toggle)
                     Column {
                         if (index > 0) Spacer(Modifier.height(12.dp))
                         ReciterChoiceRow(
@@ -336,50 +343,6 @@ internal fun RecitersPage(
                             favorite = reciterId in favoriteReciterIds,
                             onToggleFavorite = { onToggleFavorite(reciter) },
                             detail = reciterAudioLine(reciter),
-                            // Closed, a voice is its name, its facts and its gauge:
-                            // what of it is kept, then its verbs, is a line that
-                            // opens with its chapters, as their header.
-                            footer = if (!expanded) null else ({
-                                val subject = "chapters of ${reciter.name}"
-                                when {
-                                    pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
-                                        fact = deletePrompt(reciterRow.bytes),
-                                        verbs = listOf(
-                                            LineVerb("Keep", fetch = true, description = "Keep $subject") {
-                                                pending = null
-                                            },
-                                            LineVerb("Delete", fetch = false, description = "Delete $subject") {
-                                                delete(Pending.DeleteReciter(reciterId)) {
-                                                    RecitationDownloads.clearReciter(context, reciter)
-                                                }
-                                            },
-                                        ),
-                                        style = lineStyle,
-                                        factColor = QuranTheme.ink.muted,
-                                    )
-                                    else -> FactVerbsLine(
-                                        fact = voiceLineFact(reciterRow, liveLabel, voiceLabels),
-                                        verbs = if (reconciling) {
-                                            listOf(LineVerb.Settling)
-                                        } else {
-                                            voiceLabels.map { label ->
-                                                LineVerb(
-                                                    text = voiceVerbText(
-                                                        label = label,
-                                                        nothingKept = reciterRow.bytes <= 0L,
-                                                        total = reciterRow.chapters.size,
-                                                    ),
-                                                    fetch = chapterActionIsFetch(label),
-                                                    enabled = deleting == null,
-                                                    description = "$label $subject",
-                                                ) { onVoiceAction(label) }
-                                            }
-                                        },
-                                        style = lineStyle,
-                                        factColor = QuranTheme.ink.body,
-                                    )
-                                }
-                            }),
                             // The right edge is the chevron's alone, on every voice.
                             trailing = { DisclosureChevron(expanded = expanded) },
                             onOpen = toggle,
@@ -387,7 +350,66 @@ internal fun RecitersPage(
                         )
                         // The voice's gauge, from its names' column to the edge,
                         // as each chapter has its own.
-                        Box(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                        Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                            // Closed, a voice is its name, its facts and its gauge.
+                            // Opening unrolls what of it is kept, and its verbs, above
+                            // the gauge and pushes the gauge down: the line is then
+                            // the header its chapters are shelved under.
+                            AnimatedVisibility(
+                                visible = expanded,
+                                enter = expandVertically(tween(220), expandFrom = Alignment.Bottom),
+                                exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom),
+                            ) {
+                                // A tap on the line's fact folds the voice, as one
+                                // on its name does: the verbs keep their own taps,
+                                // and TalkBack hears the name's action only.
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .pointerInput(Unit) { detectTapGestures { fold() } }
+                                        .padding(top = 16.dp, bottom = 12.dp),
+                                ) {
+                                    val subject = "chapters of ${reciter.name}"
+                                    when {
+                                        pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
+                                            fact = deletePrompt(reciterRow.bytes),
+                                            verbs = listOf(
+                                                LineVerb("Keep", fetch = true, description = "Keep $subject") {
+                                                    pending = null
+                                                },
+                                                LineVerb("Delete", fetch = false, description = "Delete $subject") {
+                                                    delete(Pending.DeleteReciter(reciterId)) {
+                                                        RecitationDownloads.clearReciter(context, reciter)
+                                                    }
+                                                },
+                                            ),
+                                            style = lineStyle,
+                                            factColor = QuranTheme.ink.muted,
+                                        )
+                                        else -> FactVerbsLine(
+                                            fact = voiceLineFact(reciterRow, liveLabel, voiceLabels),
+                                            verbs = if (reconciling) {
+                                                listOf(LineVerb.Settling)
+                                            } else {
+                                                voiceLabels.map { label ->
+                                                    LineVerb(
+                                                        text = voiceVerbText(
+                                                            label = label,
+                                                            nothingKept = reciterRow.bytes <= 0L,
+                                                            total = reciterRow.chapters.size,
+                                                        ),
+                                                        fetch = chapterActionIsFetch(label),
+                                                        enabled = deleting == null,
+                                                        description = "$label $subject",
+                                                    ) { onVoiceAction(label) }
+                                                }
+                                            },
+                                            style = lineStyle,
+                                            factColor = QuranTheme.ink.body,
+                                        )
+                                    }
+                                }
+                            }
                             DownloadGauge(progress = chaptersProgressFraction(reciterRow))
                         }
                     }

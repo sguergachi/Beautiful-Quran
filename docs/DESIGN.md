@@ -1205,8 +1205,8 @@ not the app's.
   all rows share one height (the star's 48 dp target overhangs the text block).
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
   (18 dp gold glyph), never at the right edge: the edge is the voice's
-  disclosure chevron. While open, a third line in the names' column is
-  the voice's download line (see below). The player's picker shows no facts and stays one
+  disclosure chevron. While open, the voice's download line stands above
+  its gauge (see below). The player's picker shows no facts and stays one
   line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
@@ -1227,7 +1227,9 @@ not the app's.
   Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
   opens its chapters**; on this leaf only the nuqta chooses the voice (its
   target runs over the 16 dp gap to the name). The right edge holds only the
-  green 20 dp chevron, the same on every voice, centred on its lines;
+  green 20 dp chevron, the same on every voice, centred on its lines: **down
+  to open the chapters, up to fold them** (a sideways chevron read as a way to
+  another page);
   every line keeps 12 dp clear of it. Rejected on the way: a muted 12 sp line
   with a small chevron (tucked away); Download all under the star, after the
   chevron, or alone at the right edge (each read as the row's headline
@@ -1236,7 +1238,11 @@ not the app's.
   only its name, its facts and its gauge — the list is for choosing, and a
   download line under every voice crowded it (#952, a dozen green "Download
   all 114 chapters" in a row); the line opens with the chapters, as their
-  header, and a closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
+  header: it unrolls **above the voice's gauge** (220 ms) and pushes the gauge
+  down, 24 dp clear of the facts and 12 dp above the gauge, so line and gauge
+  read as a table's column header with the chapters shelved under it.
+  Rejected: the line tight under the facts, where it read as one more fact of
+  the voice, and the line under the gauge. A closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
   column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
   (72 %) to the share kept — of every verse for a voice, of the chapter's
   verses for a chapter — so voices compare at a glance. Every fact line holds
@@ -2259,7 +2265,10 @@ breathing room, so no extra spacer sits between translation and metadata.
 
 Results remain in Quranic order and can be searched by reference, chapter
 name, or verse text. Tapping a chapter header folds or unfolds its complete
-section. The shared disclosure chevron points down to open and up to fold;
+section. The shared disclosure chevron points down to open and up to fold, as
+on every section that opens in place (Android's expand convention: Reciters,
+root-viewer chapters, the Style Kit too); only a row that leads to another page
+points right;
 its fixed trailing column keeps every chapter row aligned, with the Arabic
 name ending on the neighboring rule. A chapter initially shows
 five marked verses; its green inline disclosure reveals the remainder, while

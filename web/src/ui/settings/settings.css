@@ -192,8 +192,8 @@
   margin-top: 28px;
 }
 
-/* Each voice is three lines (name, facts, download line), then its gauge,
-   then its chapters while open. */
+/* Each voice is two lines (name, facts), then its gauge; open, its download
+   line stands above the gauge and its chapters below. */
 .reciters-list .paper-choice-item + .paper-choice-item {
   margin-top: 12px;
 }
@@ -202,9 +202,42 @@
   padding-bottom: 0;
 }
 
-/* The download line hangs in the names' column (nuqta + 16px gap). */
-.paper-choice-footer {
-  padding: 0 0 0.5rem calc(1.4375rem + 16px);
+/* The download line unrolls above the voice's gauge, pushing it down
+   (Android AnimatedVisibility): the row grows from nothing and the line stays
+   anchored to its foot. */
+.download-voice-head {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 200ms ease, visibility 0s 200ms;
+}
+
+.download-voice-head[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 220ms ease;
+}
+
+.download-voice-head > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  /* Clip above only, where the line unrolls from: a verb's 44px target and
+     its focus ring reach past the line at the foot and the left. */
+  clip-path: inset(0 -6px -8px -6px);
+}
+
+.download-voice-head > div > div {
+  flex-shrink: 0;
+  padding: 24px 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-voice-head,
+  .download-voice-head[data-open] {
+    transition: none;
+  }
 }
 
 /* A voice's lines on the left; the right edge is its chevron's alone,
@@ -216,8 +249,7 @@
   column-gap: 12px;
 }
 
-.paper-choice-item--open > .paper-choice-row,
-.paper-choice-item--open > .paper-choice-footer {
+.paper-choice-item--open > .paper-choice-row {
   grid-column: 1;
 }
 
@@ -233,10 +265,6 @@
   background: none;
   color: var(--accent);
   cursor: pointer;
-}
-
-.paper-choice-item--open:has(> .paper-choice-footer) > .paper-choice-chevron {
-  grid-row: 1 / span 2;
 }
 
 .paper-choice-item--open > .paper-choice-below {
