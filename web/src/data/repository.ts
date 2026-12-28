@@ -47,8 +47,13 @@ let searchConceptPromise: Promise<SearchConcept[]> | null = null
 const surahContentCache = new Map<number, SurahContent>()
 /** Per-reciter+surah timing segments (raw); PreparedTimings are built lazily. */
 const timingsCache = new Map<string, Map<number, Segment[]>>()
-type TimingCorpus = Record<string, Record<string, number[][]>>
+/** Surah → ayah → segments; `joins` lists the verses he runs into the next, as "surah:ayah" or
+ * "surah:ayah:met:end": the sound the two meet on, in ms of the first one's file (Android VerseJoins.Join). */
+type TimingCorpus = Record<string, Record<string, number[][]>> & { joins?: string[] }
 const timingCorpora = new Map<number, TimingCorpus>()
+/** [metMs]: from the first moment of the sound the two verses meet on to the end of the first one's file. */
+export interface VerseJoin { metMs: [number, number] | null }
+const verseJoins = new Map<number, Map<string, VerseJoin>>()
 const timingCorpusLoads = new Map<number, Promise<void>>()
 
 export async function ensureReady(
@@ -263,6 +268,10 @@ export function ensureTimings(reciterId: number): Promise<void> {
         throw new Error(`Timing corpus ${reciterId} is invalid`)
       }
       timingCorpora.set(reciterId, corpus)
+      verseJoins.set(reciterId, new Map((corpus.joins ?? []).map((join) => {
+        const [surah, ayah, met, end] = join.split(':')
+        return [`${surah}:${ayah}`, { metMs: end ? [Number(met), Number(end)] : null }]
+      })))
       for (const key of timingsCache.keys()) {
         if (key.startsWith(`${reciterId}:`)) timingsCache.delete(key)
       }
@@ -273,6 +282,11 @@ export function ensureTimings(reciterId: number): Promise<void> {
     })
   timingCorpusLoads.set(reciterId, load)
   return load
+}
+
+/** How [reciterId] carries the end of this verse into the next, or null where he stops (Android VerseJoins). */
+export function verseJoin(reciterId: number, surahId: number, ayah: number): VerseJoin | null {
+  return verseJoins.get(reciterId)?.get(`${surahId}:${ayah}`) ?? null
 }
 
 export function timings(reciterId: number, surahId: number): Map<number, Segment[]> {
@@ -611,6 +625,7 @@ export const QuranRepository = {
   preloadAllSurahContent,
   ensureTimings,
   timings,
+  verseJoin,
   parseSegments,
   wordMorphology,
   rootSummary,

@@ -15,6 +15,7 @@ import androidx.media3.session.SessionToken
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.VerseJoins
 import com.beautifulquran.domain.parseAudibleSilence
 import com.beautifulquran.domain.silenceKey
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +50,12 @@ data class PlaybackPositionEvents(
     val reason: Int = Player.DISCONTINUITY_REASON_INTERNAL,
     val itemChanged: Boolean = false,
     val positionMs: Long = 0L,
-)
+    /** The [inkId] that began by the voice playing on from one file into the next,
+     * not by a seek: a verse he joins keeps its ink across that change. */
+    val playedOnInkId: Long? = null,
+) {
+    val playedOn: Boolean get() = playedOnInkId == inkId
+}
 
 data class PlayerUiState(
     val isConnected: Boolean = false,
@@ -93,6 +99,7 @@ internal fun PlaybackPositionEvents.afterDiscontinuity(
     reason = reason,
     itemChanged = itemChanged,
     positionMs = positionMs,
+    playedOnInkId = if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION && itemChanged) inkId + 1L else playedOnInkId,
 )
 
 /**
@@ -203,6 +210,21 @@ class PlayerController(private val context: Context) {
         runCatching {
             context.assets.open("silence/$reciterId.txt").bufferedReader().use { it.readText() }
         }.map(::parseAudibleSilence).getOrDefault(emptyMap())
+
+    /** Each reciter's verse ends that run into the next verse ([VerseJoins]). */
+    private val joinsByReciter = HashMap<Int, Map<Int, VerseJoins.Join>>()
+
+    /** How [reciterId] runs this verse into the next, or null where he stops. */
+    internal fun verseJoin(reciterId: Int, surahId: Int, ayah: Int): VerseJoins.Join? {
+        val table = synchronized(joinsByReciter) {
+            joinsByReciter.getOrPut(reciterId) {
+                runCatching {
+                    context.assets.open("joins/$reciterId.txt").bufferedReader().use { it.readText() }
+                }.map(VerseJoins::parse).getOrDefault(emptyMap())
+            }
+        }
+        return table[silenceKey(surahId, ayah)]
+    }
 
     /**
      * [NowPlaying] parsed straight from the controller's current media item.

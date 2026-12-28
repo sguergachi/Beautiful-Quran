@@ -28,6 +28,7 @@ import com.beautifulquran.domain.HighlightObservation
 import com.beautifulquran.domain.HighlightSession
 import com.beautifulquran.domain.HighlightTimingContext
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.VerseJoins
 import com.beautifulquran.domain.firstWordHighlightMs
 import com.beautifulquran.domain.isHizbStop
 import com.beautifulquran.domain.openingWashStartMs
@@ -123,7 +124,26 @@ data class ActiveWord(
      * voice moves on to another word.
      */
     val finished: Boolean = false,
+    /**
+     * On the verse's last word, its Arabic when the reciter joins it to the next
+     * verse and that verse plays on at once ([VerseJoins.runsOn]); null at a stop
+     * and on every other word. The word is then no waqf, and the next verse's
+     * first letter may bloom over its tail ([VerseArrival]).
+     */
+    val runsOnFrom: String? = null,
+    /**
+     * With [runsOnFrom], the last of this verse's file: the held sound the two
+     * words meet on ([VerseJoins.Join.metMs]), which is the next verse's first
+     * letter being said. This word ends where it begins ([finished] from there
+     * on) and that letter is inked over it. Null where it is too short to see.
+     */
+    val meetingMs: LongRange? = null,
+    /** This performance began by the voice playing on from the verse before ([HighlightPlaybackSample.playedOn]). */
+    val playedOn: Boolean = false,
 )
+
+/** The verse's last word as the voice carries it on: its Arabic, and the sound tajweed holds into the next verse ([VerseJoins.Join.metMs]). */
+internal data class RunsOn(val from: String, val metMs: LongRange? = null)
 
 /**
  * One tick of the basmalah lead-in's wash, read for both renderings of it: the
@@ -224,8 +244,16 @@ internal class ActiveWordPollCache {
         inkLeadMs: Long = 0L,
         /** [info] is the verse's last word, already said ([ActiveWord.finished]). */
         finished: Boolean = false,
+        playedOn: Boolean = false,
+        /** How the last word runs into the next verse, asked for only on that word. */
+        runsOn: () -> RunsOn? = { null },
     ): ActiveWord? {
         val washStart = info?.let { openingWashStartMs(it.startMs, it.position, segments, positionMs, voiceMs) }
+        val on = if (info != null && info.nextPosition == null && !finished) runsOn() else null
+        // Ink leads the voice to the file's end as everywhere, so the letter has the lead too.
+        val meeting = on?.metMs?.let { it.first..it.last + inkLeadMs }?.takeIf {
+            it.first > (washStart ?: info!!.startMs) && it.last - it.first >= InkEngine.MIN_MEETING_MS
+        }
         return activeWord(
             ayah = ayah,
             info = if (washStart == null) null else info,
@@ -233,7 +261,10 @@ internal class ActiveWordPollCache {
             washStartMs = washStart ?: Long.MIN_VALUE,
             reciterId = reciterId,
             inkLeadMs = inkLeadMs,
-            finished = finished,
+            finished = finished || meeting != null && positionMs >= meeting.first,
+            runsOnFrom = on?.from,
+            meetingMs = meeting,
+            playedOn = playedOn,
         )
     }
 
@@ -247,6 +278,9 @@ internal class ActiveWordPollCache {
         /** How far the ink clock runs ahead of the voice ([ActiveWord.inkLeadMs]). */
         inkLeadMs: Long = 0L,
         finished: Boolean = false,
+        runsOnFrom: String? = null,
+        meetingMs: LongRange? = null,
+        playedOn: Boolean = false,
     ): ActiveWord? {
         if (info == null) {
             this.info = null
@@ -260,14 +294,16 @@ internal class ActiveWordPollCache {
             activation == this.activation &&
             startMs == this.washStartMs &&
             cached != null && cached.reciterId == reciterId && cached.finished == finished &&
-            (info.nextPosition != null || cached.inkLeadMs == inkLeadMs)
+            cached.runsOnFrom == runsOnFrom && cached.meetingMs == meetingMs &&
+            (info.nextPosition != null || meetingMs != null || cached.inkLeadMs == inkLeadMs)
         ) {
             return cached
         }
         // Words before the last end where the next begins, as far ahead of the
-        // voice as they started; the last has only the voice to end with.
-        val lead = if (info.nextPosition == null) inkLeadMs else 0L
-        val durationMs = (info.holdEndMs + lead - startMs).coerceAtLeast(0L)
+        // voice as they started; the last has only the voice to end with, unless
+        // the next verse's first letter begins in this file.
+        val lead = if (info.nextPosition == null && meetingMs == null) inkLeadMs else 0L
+        val durationMs = (minOf(info.holdEndMs + lead, meetingMs?.first ?: Long.MAX_VALUE) - startMs).coerceAtLeast(0L)
         return ActiveWord(
             ayah = ayah,
             wordPosition = info.position,
@@ -283,6 +319,9 @@ internal class ActiveWordPollCache {
             activation = activation,
             reciterId = reciterId,
             finished = finished,
+            runsOnFrom = runsOnFrom,
+            meetingMs = meetingMs,
+            playedOn = playedOn,
         ).also {
             this.info = info
             this.ayah = ayah
@@ -821,12 +860,34 @@ class ReaderViewModel(
                 segments = it.timing.timings.segments,
                 voiceMs = it.timing.voiceStartMs,
                 activation = playback.inkGeneration,
+                playedOn = playback.playedOn,
                 reciterId = playback.item.reciter,
                 inkLeadMs = lead,
+                runsOn = { runsOn(playback.item) },
             )
         }
     }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), null)
+
+    /** The last word of [item]'s verse, if the voice carries it into the next verse ([ActiveWord.runsOnFrom]). */
+    private fun runsOn(item: HighlightItem): RunsOn? {
+        if (!InkEngine.tuning.waslByVoice) return null
+        val content = _uiState.value.content?.takeIf { it.surah.id == item.surah } ?: return null
+        val state = player.state.value
+        val join = player.verseJoin(item.reciter, item.surah, item.ayah)
+        val runsOn = VerseJoins.runsOn(
+            joined = join != null,
+            ayah = item.ayah,
+            ayahCount = content.surah.ayahCount,
+            pausesBetweenVerses = settings.settings.value.pausesBetweenVerses,
+            repeatsVerse = state.repeatMode == Player.REPEAT_MODE_ONE,
+            repeatRangeLast = state.repeatRange?.last,
+        )
+        if (!runsOn) return null
+        val from = content.ayahs.firstOrNull { it.number == item.ayah }?.words?.lastOrNull()?.arabic ?: return null
+        val into = content.ayahs.firstOrNull { it.number == item.ayah + 1 }?.words?.firstOrNull()?.arabic
+        return InkEngine.runsOn(from, into, join)
+    }
 
     /** A pause between verses comes after this one: until the next is heard its
      * words stay read, or they would fade back to unread as the silence begins. */

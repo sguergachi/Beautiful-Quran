@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ensureTimings, parseSegments, timings } from './repository'
+import { ensureTimings, parseSegments, timings, verseJoin } from './repository'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -47,6 +47,17 @@ describe('lazy timing corpora', () => {
       { position: 2, startMs: 40, endMs: 500 },
     ])
     expect(timings(99_901, 3).size).toBe(0)
+  })
+
+  it('knows the verses a reciter runs into the next, for him alone', async () => {
+    const corpus = (joins?: string[]) => new Response(JSON.stringify({ 19: { 5: [[1, 0, 300]] }, ...(joins ? { joins } : null) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(corpus(['19:5:17109:18129', '51:35'])).mockResolvedValueOnce(corpus()))
+    expect(verseJoin(99_903, 19, 5)).toBeNull()
+    await ensureTimings(99_903)
+    await ensureTimings(99_904)
+    expect([verseJoin(99_903, 19, 5), verseJoin(99_903, 51, 35), verseJoin(99_903, 19, 6), verseJoin(99_904, 19, 5)])
+      .toEqual([{ metMs: [17_109, 18_129] }, { metMs: null }, null, null])
+    expect(timings(99_903, 19).size).toBe(1)
   })
 
   it('rejects a missing corpus and permits a later retry', async () => {

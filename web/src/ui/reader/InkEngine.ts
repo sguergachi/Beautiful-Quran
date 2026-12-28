@@ -302,6 +302,13 @@ export function paces(arabic: string, isAyahFinal: boolean, prevArabic?: string)
 }
 
 /** Android InkEngine.pacing: capture the tuned curve once at Active entry. */
+/** The held sound a next verse's first letter is already said in (Android `InkEngine.MEETING_BLOOM_MS` and after). */
+export const MEETING_BLOOM_MS = 480
+export const MIN_MEETING_MS = 220
+export const HELD_LETTER_FEATHER = 0.2
+export const heldLetterProgress = (prefixFraction: number) =>
+  Math.min(1, (prefixFraction + HELD_LETTER_FEATHER) / (1 + HELD_LETTER_FEATHER))
+
 export function pacing(arabic: string, word: ActiveWord, isAyahFinal: boolean, prevArabic?: string, feather?: number): PacingCurve | null {
   const t = getTuning()
   if (!t.tajweedPacing) return null

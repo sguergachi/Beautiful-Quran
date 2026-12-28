@@ -49,6 +49,8 @@ data class TimingsLabUiState(
     val reciter: Reciter? = null,
     /** The full ayah row — rendered by the reader's own AyahBlock. */
     val ayahData: Ayah? = null,
+    /** The next verse's first word, which the reciter may run this one into; null at the chapter's end. */
+    val nextArabic: String? = null,
     /** Working copy of this ayah's marks, always sorted by startMs. The live
      * preview runs HighlightEngine straight over this list, so edits are
      * visible before they persist. */
@@ -234,6 +236,12 @@ class TimingsLabViewModel(
             activation = sample.inkGeneration,
             reciterId = reciterId,
             inkLeadMs = lead,
+            // Inked as the page inks it: a closing word he joins on is no stop.
+            runsOn = {
+                player.verseJoin(reciterId, st.surahId, st.ayah)?.takeIf { InkEngine.tuning.waslByVoice }?.let { join ->
+                    st.ayahData?.words?.lastOrNull()?.arabic?.let { InkEngine.runsOn(it, st.nextArabic, join) }
+                }
+            },
         )
     }
 
@@ -334,6 +342,7 @@ class TimingsLabViewModel(
                 ayahCount = content.surah.ayahCount,
                 reciter = reciter,
                 ayahData = ayahRow,
+                nextArabic = content.ayahs.firstOrNull { it.number == ayahRow.number + 1 }?.words?.firstOrNull()?.arabic,
                 passes = segs,
                 defaultPasses = defaults,
                 isOverridden = overrides.get(key) != null,

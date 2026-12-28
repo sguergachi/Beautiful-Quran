@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import initSqlJs from 'sql.js'
@@ -16,6 +16,9 @@ const assets = [
 const quranSource = resolve(webRoot, '..', 'data', 'quran.db')
 const quranDestination = resolve(webRoot, 'public', 'quran.db')
 const timingsDestination = resolve(webRoot, 'public', 'timings')
+// Verse ends each reciter runs through (tools/build_verse_joins.py): shipped inside his timing corpus.
+const joinsSource = resolve(webRoot, '..', 'app', 'src', 'main', 'assets', 'joins')
+const joinFiles = (await readdir(joinsSource).catch(() => [])).filter((name) => /^\d+\.txt$/.test(name)).sort()
 
 // Splitting the 35 MB database takes a couple of seconds and runs before
 // every dev server, build and Pages build. Its result depends only on the
@@ -34,6 +37,7 @@ async function fingerprint(path) {
 const inputs = [
   fileURLToPath(import.meta.url),
   quranSource,
+  ...joinFiles.map((name) => resolve(joinsSource, name)),
   ...assets.map((asset) => resolve(webRoot, '..', 'data', asset.name)),
 ]
 const stamp = JSON.stringify(Object.fromEntries(
@@ -68,6 +72,13 @@ for (const [reciterId, surahId, ayahNumber, segments] of timingRows) {
   surah[ayahNumber] = JSON.parse(segments)
   corpus[surahId] = surah
   corpora.set(reciterId, corpus)
+}
+
+for (const name of joinFiles) {
+  const corpus = corpora.get(Number.parseInt(name, 10))
+  if (!corpus) continue
+  corpus.joins = (await readFile(resolve(joinsSource, name), 'utf8')).split('\n')
+    .filter((line) => /^\d+ \d+( \d+ \d+)?$/.test(line)).map((line) => line.replaceAll(' ', ':'))
 }
 
 const highlightedReciters = canonical.exec(
