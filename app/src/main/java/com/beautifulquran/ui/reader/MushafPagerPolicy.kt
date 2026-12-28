@@ -373,6 +373,15 @@ internal fun mushafWaitingLeafReleased(
     fromTap: Boolean,
 ): Boolean = waitingPage != 0 && voicePage == waitingPage && !fromTap
 
+/**
+ * The place a tapped leaf's hold is judged by. An acknowledged tap has reached
+ * its own word, even when the ink's lead carried the first poll past it: a short
+ * word at the foot of a leaf is never named, only the word overleaf, and the
+ * hold would keep that leaf until the reader turned it by hand.
+ */
+internal fun mushafTapLandingWord(word: ActiveWord): ActiveWord =
+    word.tapStartPosition?.let { word.copy(wordPosition = it) } ?: word
+
 /** A font wait cannot finish a turn inherited by another verse, seek, or repeat. */
 internal fun mushafSamePlayback(ayah: Int?, inkId: Long, current: MushafPlayback): Boolean =
     current.playingAyah == ayah && current.inkId == inkId

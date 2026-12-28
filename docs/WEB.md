@@ -175,7 +175,8 @@ keep the active target anchored without clearing `followEnabled`.
 
 **Word tap → start there:** tapping a word calls `playFromWord` /
 `seekToWordAndPlay` with that word's timing `startMs` (no basmalah preface),
-matching Android `onWordClick` → `playFromWord`.
+matching Android `onWordClick` → `playFromWord`, except that Android enters
+80 ms earlier (`wordEntryMs`) to cover what its decoder loses after a seek.
 
 **Rail jump → Play starts there:** committing an ayah on the selector rail
 (Android `requestedJumpAyah`) updates the session `openAyah` anchor, seeks the

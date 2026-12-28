@@ -45,6 +45,15 @@ class MushafTapHoldTest {
     }
 
     @Test
+    fun `a short last word releases its leaf though the ink first names the word overleaf`() {
+        fun leaf(word: ActiveWord) = mushafWordLeafNumber(book, 24, mushafTapLandingWord(word), 353, 5, ends)
+        val overleaf = ActiveWord(ayah = 29, wordPosition = 4, durationMs = 500)
+        assertTrue(mushafWaitingLeafReleased(1, leaf(overleaf.copy(tapStartPosition = 3)), fromTap = false))
+        // Without a tap's own acknowledgement the word overleaf is no arrival.
+        assertFalse(mushafWaitingLeafReleased(1, leaf(overleaf), fromTap = false))
+    }
+
+    @Test
     fun `a tap seed on the carried leaf still waits for the real poll`() {
         val word = ActiveWord(ayah = 29, wordPosition = 4, durationMs = 500, fromTap = true)
         val leaf = mushafWordLeafNumber(book, 24, word, 353, 5, ends)

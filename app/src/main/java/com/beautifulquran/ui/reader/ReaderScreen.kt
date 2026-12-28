@@ -3352,8 +3352,9 @@ fun ReaderScreen(
                     ) {
                         val held = mushafTappedPage ?: return@LaunchedEffect
                         val catalog = mushafReady.catalog
-                        snapshotFlow { activeWordState.value }.collect { word ->
-                            if (word == null || word.fromTap) return@collect
+                        snapshotFlow { activeWordState.value }.collect { active ->
+                            if (active == null || active.fromTap) return@collect
+                            val word = mushafTapLandingWord(active)
                             val on = catalog.readingPageOf(
                                 mushafSurahId,
                                 word.ayah,

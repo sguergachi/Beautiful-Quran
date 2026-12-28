@@ -1393,7 +1393,7 @@ class ReaderViewModel(
                         positionIntentId = player.state.value.positionIntentId,
                         reciterId = _uiState.value.currentReciter?.id,
                     )?.let { seek -> publishWordSeekInk(seek.seed, seek.positionIntentId) }
-                    player.seekToWord(action.ayah, action.positionMs)
+                    player.seekToWord(action.ayah, wordEntryMs(action.positionMs))
                 }
             }
             is FastForwardPolicy.Action.SeekToAyah -> {
@@ -1426,7 +1426,8 @@ class ReaderViewModel(
     }
 
     private fun transportTarget(ayah: Int, positionMs: Long = 0L): ReaderInteraction.MushafPlayTarget {
-        transportCursor.seek(ayah, positionMs, playerState.value.positionEvents.clockId)
+        // The cursor recognises its landing by the exact position the player is sent to.
+        transportCursor.seek(ayah, wordEntryMs(positionMs), playerState.value.positionEvents.clockId)
         return ReaderInteraction.MushafPlayTarget(
             surahId, ayah.coerceAtLeast(1),
             if (positionMs == 0L) null else preparedTimings[ayah]?.activeInfo(positionMs)?.position,
@@ -1580,6 +1581,7 @@ class ReaderViewModel(
         return segments.filter { it.position <= word }.maxByOrNull { it.position }?.startMs
     }
 
+    /** Plays from the word whose voice begins at [positionMs] ([wordEntryMs]). */
     fun playFromWord(ayah: Int, positionMs: Long) {
         val reciter = _uiState.value.currentReciter ?: return
         transportCursor.clear()
@@ -1589,7 +1591,7 @@ class ReaderViewModel(
         val keepRepeat = playerState.value.repeatRange?.let { ayah in it } == true
         // Always restart ink: tap-to-play must re-run the wash even when the
         // same word stays Active or the seek is shorter than the jitter hold.
-        val seekMs = positionMs.coerceAtLeast(0L)
+        val seekMs = wordEntryMs(positionMs)
         highlightSession.acceptNextSample()
         if (np != null && np.surahId == surahId && np.reciterId == reciter.id) {
             if (!keepRepeat) player.clearRepeatRange()
