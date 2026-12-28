@@ -40,9 +40,14 @@ data class HighlightTimingContext(
 ) {
     init { require(revision >= 0L && voiceStartMs >= 0L) }
 
-    /** How long the first word has the ink, from the voice to the next word. */
+    /**
+     * How long the first word has the ink, from the voice to the next word. 0
+     * when no word follows: its window is stretched by the lead it reaches
+     * ([HighlightCalibration.closingLeadMs]), so it is not rushed, and held
+     * back it would still be inking when the file ends (103:1 at double speed).
+     */
     val openingWordMs: Long =
-        if (timings.segments.isEmpty()) 0L
+        if (timings.segments.size < 2) 0L
         else (timings.infoAtOccurrence(0).holdEndMs - voiceStartMs).coerceAtLeast(0L)
 }
 
