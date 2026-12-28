@@ -228,9 +228,12 @@ internal val SkipOutwardTap = 12.dp
 
 /**
  * Back or Forward. Each tap runs the arrowheads round once; quick taps add up.
- * [outwardTap] widens the hit box on the side away from Play — left for Back,
- * right for Forward — while the arrowheads stay where the plain slot put them,
- * so Play and the glyphs never move. Callers using it pass height only.
+ * [outwardTap] widens the hit box past [slotWidth] on the side away from Play —
+ * left for Back, right for Forward. The arrowheads stay centred on the plain
+ * [slotWidth] slot, so the caller must absorb [outwardTap] on the outer side
+ * (a gap shrunk by the same amount, or solved slack in the row) or every
+ * neighbour shifts outward by it. Callers using it pass height only in
+ * [modifier]; the width comes from [slotWidth] + [outwardTap] here.
  */
 @Composable
 internal fun SkipButton(
@@ -241,6 +244,7 @@ internal fun SkipButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     outwardTap: Dp = 0.dp,
+    slotWidth: Dp = 48.dp,
 ) {
     var goal by remember { mutableFloatStateOf(0f) }
     val phase by animateFloatAsState(goal, PaperPhysics.turn(0.0005f), label = "skip")
@@ -251,7 +255,7 @@ internal fun SkipButton(
             onClick()
         },
         enabled = enabled,
-        modifier = if (outwardTap > 0.dp) modifier.width(48.dp + outwardTap) else modifier,
+        modifier = if (outwardTap > 0.dp) modifier.width(slotWidth + outwardTap) else modifier,
     ) {
         Canvas(
             Modifier

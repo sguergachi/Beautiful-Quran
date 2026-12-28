@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -256,12 +257,13 @@ fun PlayerBar(
                     edgeChrome()
                 }
                 belowReciter()
+                // The skips' outward reach is absorbed by the outer gaps, so
+                // the row's width and every glyph's place stay as they were.
+                val gap = if (compact) 4.dp else 12.dp
+                val skipTap = minOf(SkipOutwardTap, gap)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(
-                        if (compact) 4.dp else 12.dp,
-                        Alignment.CenterHorizontally,
-                    ),
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .widthIn(max = 680.dp)
                         .fillMaxWidth()
@@ -286,6 +288,7 @@ fun PlayerBar(
                             lit = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Spacer(Modifier.width(gap - skipTap))
                     SkipButton(
                         forward = false,
                         label = "Fast backward",
@@ -293,8 +296,9 @@ fun PlayerBar(
                         onClick = onFastBackward,
                         enabled = enabled && voiceLoaded,
                         modifier = Modifier.height(48.dp),
-                        outwardTap = SkipOutwardTap,
+                        outwardTap = skipTap,
                     )
+                    Spacer(Modifier.width(gap))
                     QuietButton(
                         onClick = onPlayPause,
                         enabled = enabled,
@@ -306,6 +310,7 @@ fun PlayerBar(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Spacer(Modifier.width(gap))
                     SkipButton(
                         forward = true,
                         label = "Fast forward",
@@ -313,8 +318,9 @@ fun PlayerBar(
                         onClick = onFastForward,
                         enabled = enabled && voiceLoaded,
                         modifier = Modifier.height(48.dp),
-                        outwardTap = SkipOutwardTap,
+                        outwardTap = skipTap,
                     )
+                    Spacer(Modifier.width(gap - skipTap))
                     QuietButton(
                         onClick = onSpeed,
                         enabled = enabled,
