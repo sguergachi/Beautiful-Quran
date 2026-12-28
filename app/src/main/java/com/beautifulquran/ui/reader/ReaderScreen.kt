@@ -256,6 +256,9 @@ fun ReaderScreen(
     /** True when [startAyah] is the verse this chapter was last left on rather
      *  than one asked for, so the reader offers "Back to start" (ChapterPlace). */
     startAyahRestored: Boolean = false,
+    /** True when the open asks for the recitation rather than for [startAyah]
+     *  itself (the play bar, Continue), so the page goes with the voice. */
+    startFollowsVoice: Boolean = false,
     /** True when [startAyah] came from an autoplay intent, not a bare focus selection. */
     startPlaybackRequested: Boolean = false,
     /** Positive = word hit; zero = translator-only [startSearchText] hit. */
@@ -665,10 +668,11 @@ fun ReaderScreen(
             ReaderInteraction.initialState(
                 requestedAyah = startAyah.takeUnless { didInitialScroll },
                 isThisSurahPlaying = playerState.nowPlaying?.surahId == surahId,
-                isPlaying = playerState.isPlaying,
+                isPlaying = playerState.isPlaying || playerState.awaitingSound,
                 playbackAyah = playerState.nowPlaying?.ayah,
                 playbackRequested = startPlaybackRequested,
                 restoredPlace = startAyahRestored,
+                followsVoice = startFollowsVoice,
             ),
         )
     }

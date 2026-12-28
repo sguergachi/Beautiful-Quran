@@ -256,6 +256,9 @@ fun HomeScreen(
     /** Search hits carry a word position, or zero plus [searchText] when the
      * visible match is a translator addition with no Quran-word position. */
     onOpenSurah: (surahId: Int, ayah: Int?, wordPosition: Int?, searchText: String?) -> Unit,
+    /** Opens where the listening is (play bar, Continue): with the voice if it
+     *  is reciting, else at the verse it was last heard on. */
+    onOpenListening: (surahId: Int, ayah: Int) -> Unit,
     onOpenSearchHit: (hit: WordSearchHit, query: String) -> Unit = { hit, query ->
         onOpenSurah(hit.surahId, hit.ayahNumber, hit.position, query)
     },
@@ -574,7 +577,7 @@ fun HomeScreen(
             host.onOpenNowPlaying = open@{
                 val target = floatingPlayback ?: return@open
                 focusManager.clearFocus()
-                onOpenSurah(target.surah.id, target.ayah, null, null)
+                onOpenListening(target.surah.id, target.ayah)
             }
             host.onClose = viewModel::dismissFloatingPlayback
         }
@@ -1380,7 +1383,7 @@ fun HomeScreen(
                                 target = target,
                                 onClick = {
                                     focusManager.clearFocus()
-                                    onOpenSurah(target.surah.id, target.ayah, null, null)
+                                    onOpenListening(target.surah.id, target.ayah)
                                 },
                                 pinned = target.surah.id in pinnedIds,
                                 // The pill is no row to carry the wet ink to a
@@ -1400,7 +1403,7 @@ fun HomeScreen(
                     onOpenNowPlaying = {
                         val target = floatingPlayback ?: return@FloatingPlaybackControl
                         focusManager.clearFocus()
-                        onOpenSurah(target.surah.id, target.ayah, null, null)
+                        onOpenListening(target.surah.id, target.ayah)
                     },
                     onReciterClick = onOpenSettings,
                     onDismissError = viewModel::clearPlaybackError,
@@ -1465,7 +1468,7 @@ fun HomeScreen(
                             target = target,
                             onClick = {
                                 focusManager.clearFocus()
-                                onOpenSurah(target.surah.id, target.ayah, null, null)
+                                onOpenListening(target.surah.id, target.ayah)
                             },
                             docked = settled,
                         )

@@ -168,7 +168,6 @@ export function MushafReader({
   /** [side] is the page of a spread the word stands on. */
   onHoldWord: (surahId: number, ayah: number, position: number, side?: 'recto' | 'verso') => void
 }) {
-  const targetAyah = followedAyah(activeAyah, openAyah)
   // A chapter or verse just opened starts at its own leaf. After that the
   // leaf is the hand's, or the voice's while follow is on (Android
   // `MushafPager`): a hand-turned leaf stays where it was turned.
@@ -180,6 +179,10 @@ export function MushafReader({
     setManualPage(null)
   }
   const followEnabled = useAppSelector((state) => state.followEnabled)
+  // A verse opened away from the voice is the leaf's place until it is turned.
+  const targetAyah = !followEnabled && manualPage == null
+    ? Math.max(1, openAyah)
+    : followedAyah(activeAyah, openAyah)
   const [ready, setReady] = useState(() => runtimeMushafCache?.layoutReady() ?? false)
   const settings = useAppSelector((state) => state.settings)
   const spread = useBookSpread(settings.pagePresentation)
