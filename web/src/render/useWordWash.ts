@@ -78,7 +78,9 @@ export function useWordWash({
   secondary.current = paintGloss
   const key = motion?.key ?? String(word.position)
   const group = key.slice(0, key.lastIndexOf(':') + 1)
-  const nextKey = `${group}${word.position + 1}`,
+  // A closing word the reciter joins to the next verse lends to that verse's first word.
+  const runsOn = motion?.timing?.runsOnInto
+  const nextKey = runsOn ? `${group.split(':', 1)[0]}:${runsOn.ayah}:1` : `${group}${word.position + 1}`,
     priorKey = `${group}${word.position - 1}`
   const latched = useRef({
     eligible: false,
@@ -185,9 +187,14 @@ export function useWordWash({
     const wordEndMs = startMs == null ? 0 : startMs + timing!.durationMs
     const inherited = registry.junction?.key === key && registry.junction.boundaryMs === startMs
       ? registry.junction : null
-    const stoppedBefore = inherited?.stopped ??
-      (startMs != null && motion?.previousArabic != null && highlightTimeline.stopped(motion.previousArabic, startMs))
-    const stoppedAfter = startMs != null && motion?.nextArabic != null && highlightTimeline.stopped(word.arabic, wordEndMs)
+    const joinedFrom = registry.arrival?.key === key ? registry.arrival.arabic : undefined
+    registry.arrival = runsOn && !english ? { key: nextKey, arabic: word.arabic } : null
+    const previousArabic = joinedFrom ?? motion?.previousArabic
+    const nextArabic = runsOn?.arabic ?? motion?.nextArabic
+    const isAyahFinal = (motion?.isAyahFinal ?? false) && !runsOn
+    const stoppedBefore = joinedFrom == null && (inherited?.stopped ??
+      (startMs != null && previousArabic != null && highlightTimeline.stopped(previousArabic, startMs)))
+    const stoppedAfter = !runsOn && startMs != null && nextArabic != null && highlightTimeline.stopped(word.arabic, wordEndMs)
     registry.junction = { key: nextKey, boundaryMs: wordEndMs, stopped: stoppedAfter }
     // A short word led in during its predecessor's tail already has its bloom time.
     const leadShare = registry.led.get(key) ?? 0
@@ -199,8 +206,8 @@ export function useWordWash({
         ? pacing(
             word.arabic,
             motion.timing,
-            motion.isAyahFinal,
-            stoppedBefore ? undefined : motion.previousArabic,
+            isAyahFinal,
+            stoppedBefore ? undefined : previousArabic,
             from > 0 ? tuning.washFeather : undefined,
           )
         : null
@@ -227,8 +234,8 @@ export function useWordWash({
       tuning.tajweedPacing &&
       tuning.holdConnect &&
       !stoppedAfter &&
-      motion?.nextArabic
-        ? connection(word.arabic, motion.nextArabic)
+      nextArabic
+        ? connection(word.arabic, nextArabic)
         : null
     const start = waslPrefixStart(duration, tuning.waslPrefixMs)
     const completion = waslPrefixCompletion(

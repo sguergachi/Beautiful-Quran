@@ -959,6 +959,12 @@ object InkEngine {
         return TajweedPacing.connection(prevArabic, arabic)
     }
 
+    /** [connection] across a verse end: from the closing word the reciter joined on, to [verse]'s first. */
+    internal fun verseConnection(arrival: VerseArrival, verse: com.beautifulquran.data.model.Ayah): TajweedPacing.Connection? {
+        val from = arrival.word.runsOnFrom ?: return null
+        return connection(from, verse.words.firstOrNull()?.arabic ?: return null)
+    }
+
     /**
      * Feather width for a tajweed-paced wash. Paced words keep the whole-word
      * breath by default: the hold reads as the bloom *stopping*, so sharpening

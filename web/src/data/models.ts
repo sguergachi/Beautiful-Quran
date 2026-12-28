@@ -140,4 +140,7 @@ export interface ActiveWord {
   /** The verse is over and its pause is running: every word is read, none Active
    * (Android `ActiveWord.finished`). */
   finished?: boolean
+  /** On a verse's last word, the next verse's first when the reciter joins the two
+   * and that verse plays on at once (Android `ActiveWord.runsOnFrom`). */
+  runsOnInto?: { ayah: number; arabic: string }
 }

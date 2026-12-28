@@ -234,6 +234,12 @@ class TimingsLabViewModel(
             activation = sample.inkGeneration,
             reciterId = reciterId,
             inkLeadMs = lead,
+            // Inked as the page inks it: a closing word he joins on is no stop.
+            runsOnFrom = {
+                st.ayahData?.words?.lastOrNull()?.arabic?.takeIf {
+                    InkEngine.tuning.waslByVoice && player.joinsNextVerse(reciterId, st.surahId, st.ayah)
+                }
+            },
         )
     }
 

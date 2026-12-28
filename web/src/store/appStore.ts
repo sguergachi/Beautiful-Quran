@@ -50,7 +50,7 @@ import {
   midpointMs,
   nextConsumedAyah,
 } from '../domain/FastForwardPolicy'
-import { getHighlightLeadMs } from '../ui/reader/InkEngine'
+import { getHighlightLeadMs, getTuning } from '../ui/reader/InkEngine'
 import { player, type PlayerState } from '../playback/player'
 import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
@@ -1542,6 +1542,17 @@ class AppStore {
     return this.pausesFor.pauses
   }
 
+  /** The next verse's first word, if the reciter joins this verse to it and nothing breaks the join
+   * (Android `VerseJoins.runsOn`): a pause between verses, a repeat turning back here, the chapter's end. */
+  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): { ayah: number; arabic: string } | null {
+    const content = this.state.content
+    if (!content || ps.repeatMode === 'ayah' || (ps.repeatMode === 'range' && ps.repeatRange?.last === ayah) ||
+      pausesBetweenVerses(this.state.settings) || !getTuning().waslByVoice ||
+      !QuranRepository.joinsNextVerse(reciterId, content.surah.id, ayah)) return null
+    const arabic = content.ayahs.find((a) => a.number === ayah + 1)?.words[0]?.arabic
+    return arabic ? { ayah: ayah + 1, arabic } : null
+  }
+
   private recomputeActive(ps: PlayerState) {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
@@ -1600,6 +1611,7 @@ class AppStore {
         repeatRange: ps.repeatRange,
         pausesAtVerseEnd: pausesBetweenVerses(this.state.settings),
         pauseFollows: pausesBetweenVerses(this.state.settings) && player.verseGapApplies(),
+        runsOnInto: this.runsOnInto(np.reciterId, np.ayah, ps),
         openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },

@@ -47,8 +47,10 @@ let searchConceptPromise: Promise<SearchConcept[]> | null = null
 const surahContentCache = new Map<number, SurahContent>()
 /** Per-reciter+surah timing segments (raw); PreparedTimings are built lazily. */
 const timingsCache = new Map<string, Map<number, Segment[]>>()
-type TimingCorpus = Record<string, Record<string, number[][]>>
+/** Surah → ayah → segments; `joins` lists the verses he runs into the next, as "surah:ayah". */
+type TimingCorpus = Record<string, Record<string, number[][]>> & { joins?: string[] }
 const timingCorpora = new Map<number, TimingCorpus>()
+const verseJoins = new Map<number, Set<string>>()
 const timingCorpusLoads = new Map<number, Promise<void>>()
 
 export async function ensureReady(
@@ -263,6 +265,7 @@ export function ensureTimings(reciterId: number): Promise<void> {
         throw new Error(`Timing corpus ${reciterId} is invalid`)
       }
       timingCorpora.set(reciterId, corpus)
+      verseJoins.set(reciterId, new Set(corpus.joins))
       for (const key of timingsCache.keys()) {
         if (key.startsWith(`${reciterId}:`)) timingsCache.delete(key)
       }
@@ -273,6 +276,11 @@ export function ensureTimings(reciterId: number): Promise<void> {
     })
   timingCorpusLoads.set(reciterId, load)
   return load
+}
+
+/** Whether [reciterId] carries the end of this verse into the next without a stop (Android VerseJoins). */
+export function joinsNextVerse(reciterId: number, surahId: number, ayah: number): boolean {
+  return verseJoins.get(reciterId)?.has(`${surahId}:${ayah}`) ?? false
 }
 
 export function timings(reciterId: number, surahId: number): Map<number, Segment[]> {
@@ -611,6 +619,7 @@ export const QuranRepository = {
   preloadAllSurahContent,
   ensureTimings,
   timings,
+  joinsNextVerse,
   parseSegments,
   wordMorphology,
   rootSummary,

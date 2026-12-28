@@ -8,6 +8,7 @@ import { streamWaitEngages } from '../ui/reader/ReaderHighlightState'
 let publishPlayer!: (state: PlayerState) => void
 let app: typeof import('./appStore').appStore
 const corpora = new Map<string, Map<number, Segment[]>>()
+const joined = new Set<string>()
 const playback: PlayerState = {
   nowPlaying: { surahId: 2, ayah: 1, reciterId: 1 },
   isPlaying: true, isBuffering: false, positionMs: 45, durationMs: 100, repeatRange: null, speed: 1, repeatMode: 'off', error: null,
@@ -32,6 +33,7 @@ beforeAll(async () => {
   } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),
+    joinsNextVerse: (id: number, surah: number, ayah: number) => joined.has(`${id}:${surah}:${ayah}`),
   } }))
   vi.doMock('../playback/player', () => ({ player: {
     getState: () => playback,
@@ -57,6 +59,7 @@ afterAll(() => {
 
 beforeEach(() => {
   corpora.clear()
+  joined.clear()
   corpora.set('1:1', new Map([[1, firstPass]]))
   corpora.set('1:2', new Map([[1, firstPass]]))
   app.state = {
@@ -135,5 +138,31 @@ describe('midpoint fast forward', () => {
     expect(app.state.wordTapAwaitingVoice).toBe(true)
     at({ isBuffering: false, positionMs: 20_050 })
     expect(app.state.wordTapAwaitingVoice).toBe(false)
+  })
+})
+
+describe('a verse the reciter joins to the next', () => {
+  const words = (...arabic: string[]) => arabic.map((text, i) => ({ position: i + 1, arabic: text, transliteration: '', translation: '' }))
+  let revision = 1_000
+  const closing = (state: Partial<PlayerState> = {}) => {
+    // Later than anything the tests above published: an older revision is ignored.
+    publishPlayer({ ...playback, positionMs: 1_000, durationMs: 3_000, ...state, clockRevision: ++revision, inkGeneration: 1_000 })
+    return app.state.activeWord
+  }
+
+  it('runs its closing word into the next, unless a repeat turns back there', () => {
+    timingState().timingSegments = new Map([[1, [{ position: 1, startMs: 0, endMs: 500 }, { position: 2, startMs: 500, endMs: 3_000 }]]])
+    timingState().prepared = new Map()
+    app.state = { ...app.state, content: { surah: { ...app.state.content!.surah, ayahCount: 2 }, ayahs: [
+      { surahId: 2, number: 1, page: 1, text: '', translation: '', words: words('لَّدُنكَ', 'وَلِيّٗا') },
+      { surahId: 2, number: 2, page: 1, text: '', translation: '', words: words('يَرِثُنِي') },
+    ] } }
+    expect(closing()?.wordPosition).toBe(2)
+    expect(closing()?.runsOnInto).toBeUndefined()
+    joined.add('1:2:1')
+    expect(closing()?.runsOnInto).toEqual({ ayah: 2, arabic: 'يَرِثُنِي' })
+    expect(closing({ repeatMode: 'ayah' })?.runsOnInto).toBeUndefined()
+    expect(closing({ repeatMode: 'range', repeatRange: { first: 1, last: 1 } })?.runsOnInto).toBeUndefined()
+    expect(closing({ repeatMode: 'range', repeatRange: { first: 1, last: 2 } })?.runsOnInto?.ayah).toBe(2)
   })
 })

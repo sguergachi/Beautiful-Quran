@@ -24,6 +24,8 @@ export interface ReaderHighlightInput {
   pausesAtVerseEnd?: boolean
   /** That pause comes after this verse, whose words stay read until it is over. */
   pauseFollows?: boolean
+  /** The next verse's first word, when the reciter joins this verse to it and it plays on at once. */
+  runsOnInto?: { ayah: number; arabic: string } | null
   /** The verse a pause between verses is about to open ([PlayerState.openingAyah]). */
   openingAyah?: number | null
   /** Seek-generation so replaying the same Active word restarts ink. */
@@ -167,6 +169,7 @@ export function readerHighlightState(
         nextDurationMs: info.nextHoldMs ?? null,
         activation: input.activation ?? 0,
         ...(lit ? null : { finished: true }),
+        ...(lit && info.nextPosition == null && input.runsOnInto ? { runsOnInto: input.runsOnInto } : null),
       }
     }
   }
@@ -190,6 +193,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
     word?.spokenMs ?? '-',
     word?.isRepeat ?? '-',
     word?.finished ?? false,
+    word?.runsOnInto?.ayah ?? '-',
     word?.highWater ?? '-',
     word?.repeatStart ?? '-',
     word?.activation ?? 0,

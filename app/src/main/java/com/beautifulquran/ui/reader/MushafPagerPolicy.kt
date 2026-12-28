@@ -271,6 +271,8 @@ internal fun mushafInkPackKind(
      * glow recedes instead of vanishing with a pack that has no motions.
      */
     drying: Boolean = false,
+    /** The reciter is joining the verse before to this one ([VerseArrival]): its first letter blooms ahead of its first word. */
+    arriving: Boolean = false,
 ): MushafInkPackKind = when {
     pageOwnsVoice && basmalahActive -> MushafInkPackKind.UPCOMING
     // Own the wash wherever the word is, not only once Media3 or the
@@ -278,7 +280,7 @@ internal fun mushafInkPackKind(
     // is released when play starts — both used to swap this pack to
     // STATIC and kill the letter fade mid-run.
     (pageOwnsVoice || waitingForVoice || pageHasActiveWord) &&
-        activeWordAyah == ayah ->
+        (activeWordAyah == ayah || arriving) ->
         MushafInkPackKind.ACTIVE_WORD
     hasSearchFlash -> MushafInkPackKind.SEARCH_FLASH
     hasSearchFocus -> MushafInkPackKind.SEARCH_BACKGROUND

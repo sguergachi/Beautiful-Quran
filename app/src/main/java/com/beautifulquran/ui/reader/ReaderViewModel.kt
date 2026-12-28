@@ -28,6 +28,7 @@ import com.beautifulquran.domain.HighlightObservation
 import com.beautifulquran.domain.HighlightSession
 import com.beautifulquran.domain.HighlightTimingContext
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.VerseJoins
 import com.beautifulquran.domain.firstWordHighlightMs
 import com.beautifulquran.domain.isHizbStop
 import com.beautifulquran.domain.openingWashStartMs
@@ -123,6 +124,13 @@ data class ActiveWord(
      * voice moves on to another word.
      */
     val finished: Boolean = false,
+    /**
+     * On the verse's last word, its Arabic when the reciter joins it to the next
+     * verse and that verse plays on at once ([VerseJoins.runsOn]); null at a stop
+     * and on every other word. The word is then no waqf, and the next verse's
+     * first letter may bloom over its tail ([VerseArrival]).
+     */
+    val runsOnFrom: String? = null,
 )
 
 /**
@@ -224,6 +232,8 @@ internal class ActiveWordPollCache {
         inkLeadMs: Long = 0L,
         /** [info] is the verse's last word, already said ([ActiveWord.finished]). */
         finished: Boolean = false,
+        /** The last word's [ActiveWord.runsOnFrom], asked for only on that word. */
+        runsOnFrom: () -> String? = { null },
     ): ActiveWord? {
         val washStart = info?.let { openingWashStartMs(it.startMs, it.position, segments, positionMs, voiceMs) }
         return activeWord(
@@ -234,6 +244,7 @@ internal class ActiveWordPollCache {
             reciterId = reciterId,
             inkLeadMs = inkLeadMs,
             finished = finished,
+            runsOnFrom = if (info != null && info.nextPosition == null && !finished) runsOnFrom() else null,
         )
     }
 
@@ -247,6 +258,7 @@ internal class ActiveWordPollCache {
         /** How far the ink clock runs ahead of the voice ([ActiveWord.inkLeadMs]). */
         inkLeadMs: Long = 0L,
         finished: Boolean = false,
+        runsOnFrom: String? = null,
     ): ActiveWord? {
         if (info == null) {
             this.info = null
@@ -260,6 +272,7 @@ internal class ActiveWordPollCache {
             activation == this.activation &&
             startMs == this.washStartMs &&
             cached != null && cached.reciterId == reciterId && cached.finished == finished &&
+            cached.runsOnFrom == runsOnFrom &&
             (info.nextPosition != null || cached.inkLeadMs == inkLeadMs)
         ) {
             return cached
@@ -283,6 +296,7 @@ internal class ActiveWordPollCache {
             activation = activation,
             reciterId = reciterId,
             finished = finished,
+            runsOnFrom = runsOnFrom,
         ).also {
             this.info = info
             this.ayah = ayah
@@ -823,10 +837,28 @@ class ReaderViewModel(
                 activation = playback.inkGeneration,
                 reciterId = playback.item.reciter,
                 inkLeadMs = lead,
+                runsOnFrom = { runsOnFrom(playback.item) },
             )
         }
     }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), null)
+
+    /** The last word of [item]'s verse, if the voice carries it into the next verse ([ActiveWord.runsOnFrom]). */
+    private fun runsOnFrom(item: HighlightItem): String? {
+        if (!InkEngine.tuning.waslByVoice) return null
+        val content = _uiState.value.content?.takeIf { it.surah.id == item.surah } ?: return null
+        val state = player.state.value
+        val runsOn = VerseJoins.runsOn(
+            joined = player.joinsNextVerse(item.reciter, item.surah, item.ayah),
+            ayah = item.ayah,
+            ayahCount = content.surah.ayahCount,
+            pausesBetweenVerses = settings.settings.value.pausesBetweenVerses,
+            repeatsVerse = state.repeatMode == Player.REPEAT_MODE_ONE,
+            repeatRangeLast = state.repeatRange?.last,
+        )
+        if (!runsOn) return null
+        return content.ayahs.firstOrNull { it.number == item.ayah }?.words?.lastOrNull()?.arabic
+    }
 
     /** A pause between verses comes after this one: until the next is heard its
      * words stay read, or they would fade back to unread as the silence begins. */

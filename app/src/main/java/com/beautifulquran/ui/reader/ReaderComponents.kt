@@ -880,6 +880,9 @@ internal fun rememberWaslProgress(
     activeWord: ActiveWord? = null,
     playbackSpeed: Float = 1f,
     verse: Ayah? = null,
+    /** The verse [connection] leads into, when it crosses a verse end: once that verse's file
+     * plays, the bloom stands where it got to until its first word takes over. */
+    intoVerse: Int? = null,
 ): WaslProgress {
     val timeline = LocalHighlightTimeline.current
     val entryWindow = remember(identity, activation, activeWord?.startMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
@@ -906,11 +909,16 @@ internal fun rememberWaslProgress(
             )
         } ?: 0f
     }
-    val progress = remember(identity, activation, entryWindow, provisional) {
+    val progress = remember(identity, activation, entryWindow, provisional, intoVerse) {
         derivedStateOf {
             entryConnection?.at(
-                if (provisional || entryWindow == null) 0f else timeline.frame()?.takeIf { entryWindow.matches(it) }
-                    ?.let { entryWindow.progress(it) } ?: 0f,
+                if (provisional || entryWindow == null) 0f else timeline.frame()?.let {
+                    when {
+                        entryWindow.matches(it) -> entryWindow.progress(it)
+                        intoVerse != null && it.item.surah == entryWindow.surah && it.item.ayah == intoVerse -> 1f
+                        else -> 0f
+                    }
+                } ?: 0f,
                 entryPrefixStart, entryCompletion,
             ) ?: 0f
         }
@@ -3403,6 +3411,9 @@ fun AyahBlock(
     showTransliteration: Boolean,
     showTranslation: Boolean,
     verseNumberScript: VerseNumberScript = VerseNumberScript.ARABIC,
+    /** The reader's active word while it is the closing word of the verse before this one
+     * and the reciter joins the two ([ActiveWord.runsOnFrom]); else null. */
+    closingWord: ActiveWord? = null,
     searchQuery: String? = null,
     /** Word positions the in-surah search marks in this verse ([InSurahSearch]). */
     searchMarks: Set<Int> = emptySet(),
@@ -3529,6 +3540,8 @@ fun AyahBlock(
         isActiveAyah = isActiveAyah,
         dimmed = dimmed,
         shortWordLeads = readingMode != ReadingMode.ENGLISH_ONLY,
+        // Joined Arabic letters: the English has none to carry over.
+        arrival = if (readingMode == ReadingMode.ENGLISH_ONLY) null else rememberVerseArrival(ayah, closingWord, activeWord),
     )
 
     // One motion owner for every renderer; no text branch creates its own

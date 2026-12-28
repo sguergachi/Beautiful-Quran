@@ -15,6 +15,7 @@ import androidx.media3.session.SessionToken
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.VerseJoins
 import com.beautifulquran.domain.parseAudibleSilence
 import com.beautifulquran.domain.silenceKey
 import kotlinx.coroutines.CoroutineScope
@@ -203,6 +204,20 @@ class PlayerController(private val context: Context) {
         runCatching {
             context.assets.open("silence/$reciterId.txt").bufferedReader().use { it.readText() }
         }.map(::parseAudibleSilence).getOrDefault(emptyMap())
+
+    /** Each reciter's verse ends that run into the next verse ([VerseJoins]). */
+    private val joinsByReciter = HashMap<Int, Set<Int>>()
+
+    internal fun joinsNextVerse(reciterId: Int, surahId: Int, ayah: Int): Boolean {
+        val table = synchronized(joinsByReciter) {
+            joinsByReciter.getOrPut(reciterId) {
+                runCatching {
+                    context.assets.open("joins/$reciterId.txt").bufferedReader().use { it.readText() }
+                }.map(VerseJoins::parse).getOrDefault(emptySet())
+            }
+        }
+        return silenceKey(surahId, ayah) in table
+    }
 
     /**
      * [NowPlaying] parsed straight from the controller's current media item.

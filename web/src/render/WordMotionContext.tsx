@@ -13,6 +13,8 @@ export class WordMotionRegistry {
   led = new Map<string, number>()
   /** Whether the reciter stopped before the next word, as the word before it drew it. */
   junction: { key: string; boundaryMs: number; stopped: boolean } | null = null
+  /** The word a closing word runs into, in the next verse, and that closing word: its first word enters joined. */
+  arrival: { key: string; arabic: string } | null = null
   private activation: number | undefined
   enter(activation: number): void {
     if (this.activation !== undefined && this.activation !== activation) {
@@ -22,6 +24,7 @@ export class WordMotionRegistry {
       this.progress.clear()
       this.led.clear()
       this.junction = null
+      this.arrival = null
     }
     this.activation = activation
   }

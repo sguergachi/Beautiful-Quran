@@ -68,6 +68,8 @@ internal fun activeWordPacing(
     stoppedBefore: Boolean = false,
     /** What is heard of the verse's closing word ([closingVoice]). */
     voice: TajweedPacing.Voice? = null,
+    /** The last word of the verse before, when the reciter joined this verse to it. */
+    joinedFrom: String? = null,
 ): TajweedPacing.Curve? =
     activeWord?.let { aw ->
         val idx = words.indexOfFirst { it.position == aw.wordPosition }
@@ -75,9 +77,11 @@ internal fun activeWordPacing(
             InkEngine.pacing(
                 arabic = word.arabic,
                 activeWord = aw,
-                isAyahFinal = word.position == words.lastOrNull()?.position,
+                // Joined to the next verse it is a word like any other, not a stop.
+                isAyahFinal = word.position == words.lastOrNull()?.position && aw.runsOnFrom == null,
                 // No wasl entry hold on a word the reciter started afresh.
-                prevArabic = words.getOrNull(idx - 1)?.arabic?.takeUnless { stoppedBefore },
+                prevArabic = (words.getOrNull(idx - 1)?.arabic ?: joinedFrom.takeIf { idx == 0 })
+                    ?.takeUnless { stoppedBefore },
                 voice = voice,
             )
         }
@@ -207,6 +211,60 @@ internal fun ayahWaslPrefixes(
 }
 
 /**
+ * The voice coming into a verse from the one before without a stop
+ * ([ActiveWord.runsOnFrom]). For the verse coming up, [word] is the word before
+ * its first: during it the verse's opening letter blooms where tajweed joins
+ * the two, and its first word then washes on from there, exactly as at a
+ * junction inside a verse.
+ */
+internal data class VerseArrival(val surahId: Int, val ayah: Int, val word: ActiveWord) {
+    /** The verse left, as the wash windows know it: by its number alone. */
+    val from: Ayah = Ayah(surahId = surahId, number = ayah - 1, text = "", translation = "", words = emptyList())
+
+    /** Whether [first], the verse's own active word, is this arrival's: played on into, not tapped or sought. */
+    fun leadsInto(first: ActiveWord): Boolean = first.wordPosition == 1 && !first.isRepeat && !first.fromTap && first.tapStartPosition == null &&
+        first.playbackActivation == word.playbackActivation && first.reciterId == word.reciterId
+}
+
+/**
+ * The arrival a verse draws by this frame: from the closing word of the verse
+ * before ([closing]), through the moment between the two files when neither
+ * verse has a word ([between]), to the end of the verse's own first word.
+ */
+internal fun verseArrival(
+    held: VerseArrival?,
+    surahId: Int,
+    ayah: Int,
+    closing: ActiveWord?,
+    activeWord: ActiveWord?,
+    between: () -> Boolean,
+): VerseArrival? = when {
+    closing?.runsOnFrom != null && closing.ayah == ayah - 1 && activeWord == null ->
+        held?.takeIf { it.word == closing } ?: VerseArrival(surahId, ayah, closing)
+    held == null -> null
+    activeWord != null -> held.takeIf { it.leadsInto(activeWord) }
+    else -> held.takeIf { between() }
+}
+
+/** [verseArrival] for [ayah], given the reader's active word when it is the closing word of the verse before. */
+@Composable
+internal fun rememberVerseArrival(ayah: Ayah, closing: ActiveWord?, activeWord: ActiveWord?): VerseArrival? {
+    val timeline = LocalHighlightTimeline.current
+    // Plain memory: every change of its inputs already recomposes the caller.
+    val held = remember(ayah.surahId, ayah.number) { arrayOfNulls<VerseArrival>(1) }
+    val between = remember(timeline, ayah.surahId, ayah.number) {
+        derivedStateOf {
+            timeline.sample.value?.sample?.item?.let {
+                it.surah == ayah.surahId && (it.ayah == ayah.number || it.ayah == ayah.number - 1)
+            } == true
+        }
+    }
+    val arrival = verseArrival(held[0], ayah.surahId, ayah.number, closing, activeWord) { between.value }
+    SideEffect { held[0] = arrival }
+    return arrival
+}
+
+/**
  * The one owner of the active word's wash clocks for an ayah ([AyahWordWash]).
  * Not restartable (it returns a value), so its reads stay in the caller's
  * recompose scope, and its remembers and SideEffect keep their order.
@@ -220,6 +278,8 @@ internal fun rememberAyahWordWash(
     isActiveAyah: Boolean,
     dimmed: Boolean,
     shortWordLeads: Boolean = true,
+    /** The voice running into this verse from the one before ([rememberVerseArrival]), or null. */
+    arrival: VerseArrival? = null,
 ): AyahWordWash {
     // The letter fade paces itself to how long the reciter dwells on the
     // word, corrected for the chosen playback speed.
@@ -241,9 +301,13 @@ internal fun rememberAyahWordWash(
         )
     }
     val activeIndex = inks.indexOfFirst { it.state == InkEngine.State.Active }
+    // The word before this verse's first, in the verse before: while it is said
+    // it stands in for this verse's active word, and lends to the first.
+    val arriving = arrival?.takeIf { activeIndex < 0 && inks.firstOrNull()?.state == InkEngine.State.Upcoming }
+    val arrived = arrival?.takeIf { activeIndex == 0 }
     val previousActive = remember { ActiveWordEntry(activeIndex, activation) }
-    val carriedIncoming = remember(activeIndex, activation) {
-        carriedFromPrevious(previousActive, activeIndex, activation, activeWord)
+    val carriedIncoming = remember(activeIndex, activation, arrived != null) {
+        arrived != null || carriedFromPrevious(previousActive, activeIndex, activation, activeWord)
     }
     // A join the text writes is drawn only if the reciter made it: a silence
     // across the junction is a stop (WaslByVoice). Settled once per word, so a
@@ -266,18 +330,19 @@ internal fun rememberAyahWordWash(
                 ?.timing?.timings?.segments
         }
     }
-    val voice = if (activeWord == null || activeIndex != ayah.words.lastIndex) null else
+    val voice = if (activeWord == null || activeIndex != ayah.words.lastIndex || activeWord.runsOnFrom != null) null else
         remember(ayah, activeWord, sweepMs, playbackSpeed, segments, EnglishPauses.pinned.value) {
             closingVoice(ayah, activeWord, sweepMs, playbackSpeed, segments)
         }
-    val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped, voice = voice)
+    val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped, voice = voice,
+        joinedFrom = arrived?.word?.runsOnFrom)
     val incomingConnection = if (activeIndex > 0 && !incomingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex - 1].arabic,
             arabic = ayah.words[activeIndex].arabic,
         )
     } else {
-        null
+        arrived?.let { InkEngine.verseConnection(it, ayah) }
     }
     val outgoingConnection = if (activeIndex in 0 until ayah.words.lastIndex && !outgoingStopped) {
         InkEngine.connection(
@@ -285,16 +350,19 @@ internal fun rememberAyahWordWash(
             arabic = ayah.words[activeIndex + 1].arabic,
         )
     } else {
-        null
+        arriving?.let { InkEngine.verseConnection(it, ayah) }
     }
+    val lender = arriving?.word ?: activeWord
     val outgoingProgress = rememberWaslProgress(
         connection = outgoingConnection,
-        sweepMs = sweepMs,
-        identity = activeWord?.wordPosition,
-        activation = activation,
-        activeWord = activeWord,
+        sweepMs = if (arriving != null) InkEngine.sweepMs(arriving.word, playbackSpeed) else sweepMs,
+        // Of another verse: a one-word verse's word must not pass for this one's first.
+        identity = if (arriving != null) -arriving.word.wordPosition else activeWord?.wordPosition,
+        activation = lender?.activation ?: 0L,
+        activeWord = lender,
         playbackSpeed = playbackSpeed,
-        verse = ayah,
+        verse = arriving?.from ?: ayah,
+        intoVerse = arriving?.ayah,
     )
     // A short next word borrows its bloom time from this word's tail rather
     // than trailing past its own end (InkEngine.shortWordLead).
@@ -401,6 +469,7 @@ internal fun rememberAyahInkPack(
     wetInk: Boolean = true,
     /** Mushaf selection enters from the paper cover already on the ayah. */
     initiallyRecessed: Boolean = false,
+    arrival: VerseArrival? = null,
 ): AyahInkPack {
     // The Recording detector reads pulse lines worked out for the verse under
     // the voice only; without `active` the page's glimmer never pulsed.
@@ -411,6 +480,7 @@ internal fun rememberAyahInkPack(
         playbackSpeed = playbackSpeed,
         isActiveAyah = isActiveAyah,
         dimmed = dimmed,
+        arrival = arrival,
     )
     val motions = rememberInkMotions(
         words = ayah.words,
