@@ -223,7 +223,9 @@
   flex-direction: column;
   justify-content: flex-end;
   min-height: 0;
-  overflow: hidden;
+  /* Clip above only, where the line unrolls from: a verb's 44px target and
+     its focus ring reach past the line at the foot and the left. */
+  clip-path: inset(0 -6px -8px -6px);
 }
 
 .download-voice-head > div > div {
