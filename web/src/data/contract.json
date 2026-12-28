@@ -1,0 +1,74 @@
+{
+  "generatedBy": "tools/generate_web_contract.py — do not hand-edit; run the generator",
+  "settings": {
+    "shared": [
+      "annotationsEnabled",
+      "autoplayNextChapter",
+      "ayahSelectorSide",
+      "brushCircleStyle",
+      "developerMode",
+      "educationGuidesEnabled",
+      "englishLeafText",
+      "favoriteReciterIds",
+      "fontScale",
+      "lastAyah",
+      "lastSurah",
+      "pageNumberScript",
+      "pinnedSurahIds",
+      "readingLayout",
+      "readingMode",
+      "reciterId",
+      "showTranslation",
+      "showTransliteration",
+      "showWordGloss",
+      "skipRepeatedBasmalah",
+      "soundEffectsEnabled",
+      "themeMode",
+      "verseGapSeconds",
+      "verseNumberScript"
+    ],
+    "androidOnly": [
+      "aiEnglishAlignmentEnabled",
+      "bookTypeface",
+      "fpsOverlayEnabled",
+      "highFrameRateInk",
+      "mushafBannerStyle",
+      "scrollArabicFace",
+      "smoothInkClock"
+    ],
+    "webOnly": [
+      "gapless5Playback",
+      "mushafGlyphWiden",
+      "pagePresentation",
+      "playbackSpeed"
+    ],
+    "renames": {
+      "developerModeEnabled": "developerMode"
+    }
+  },
+  "models": {
+    "shared": [
+      "Ayah",
+      "Reciter",
+      "RootLemmaSummary",
+      "RootOccurrence",
+      "RootSummary",
+      "Segment",
+      "Surah",
+      "SurahContent",
+      "Word",
+      "WordMorphology"
+    ],
+    "androidOnly": [
+      "BookmarkedAyah",
+      "DictionaryEntry",
+      "DictionarySenseGroup",
+      "EnglishAlignmentRecord",
+      "LexiconEntry"
+    ],
+    "webOnly": [
+      "ActiveWord",
+      "RunsOnInto"
+    ]
+  }
+}
