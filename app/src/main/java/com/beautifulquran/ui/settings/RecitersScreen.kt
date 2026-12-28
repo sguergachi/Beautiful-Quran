@@ -336,50 +336,6 @@ internal fun RecitersPage(
                             favorite = reciterId in favoriteReciterIds,
                             onToggleFavorite = { onToggleFavorite(reciter) },
                             detail = reciterAudioLine(reciter),
-                            // Closed, a voice is its name, its facts and its gauge:
-                            // what of it is kept, then its verbs, is a line that
-                            // opens with its chapters, as their header.
-                            footer = if (!expanded) null else ({
-                                val subject = "chapters of ${reciter.name}"
-                                when {
-                                    pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
-                                        fact = deletePrompt(reciterRow.bytes),
-                                        verbs = listOf(
-                                            LineVerb("Keep", fetch = true, description = "Keep $subject") {
-                                                pending = null
-                                            },
-                                            LineVerb("Delete", fetch = false, description = "Delete $subject") {
-                                                delete(Pending.DeleteReciter(reciterId)) {
-                                                    RecitationDownloads.clearReciter(context, reciter)
-                                                }
-                                            },
-                                        ),
-                                        style = lineStyle,
-                                        factColor = QuranTheme.ink.muted,
-                                    )
-                                    else -> FactVerbsLine(
-                                        fact = voiceLineFact(reciterRow, liveLabel, voiceLabels),
-                                        verbs = if (reconciling) {
-                                            listOf(LineVerb.Settling)
-                                        } else {
-                                            voiceLabels.map { label ->
-                                                LineVerb(
-                                                    text = voiceVerbText(
-                                                        label = label,
-                                                        nothingKept = reciterRow.bytes <= 0L,
-                                                        total = reciterRow.chapters.size,
-                                                    ),
-                                                    fetch = chapterActionIsFetch(label),
-                                                    enabled = deleting == null,
-                                                    description = "$label $subject",
-                                                ) { onVoiceAction(label) }
-                                            }
-                                        },
-                                        style = lineStyle,
-                                        factColor = QuranTheme.ink.body,
-                                    )
-                                }
-                            }),
                             // The right edge is the chevron's alone, on every voice.
                             trailing = { DisclosureChevron(expanded = expanded) },
                             onOpen = toggle,
@@ -387,8 +343,55 @@ internal fun RecitersPage(
                         )
                         // The voice's gauge, from its names' column to the edge,
                         // as each chapter has its own.
-                        Box(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                        Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
                             DownloadGauge(progress = chaptersProgressFraction(reciterRow))
+                            // Closed, a voice is its name, its facts and its gauge:
+                            // what of it is kept, then its verbs, is a line under the
+                            // gauge that opens with its chapters, as their header,
+                            // with air under it before the first of them.
+                            if (expanded) {
+                                Box(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+                                    val subject = "chapters of ${reciter.name}"
+                                    when {
+                                        pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
+                                            fact = deletePrompt(reciterRow.bytes),
+                                            verbs = listOf(
+                                                LineVerb("Keep", fetch = true, description = "Keep $subject") {
+                                                    pending = null
+                                                },
+                                                LineVerb("Delete", fetch = false, description = "Delete $subject") {
+                                                    delete(Pending.DeleteReciter(reciterId)) {
+                                                        RecitationDownloads.clearReciter(context, reciter)
+                                                    }
+                                                },
+                                            ),
+                                            style = lineStyle,
+                                            factColor = QuranTheme.ink.muted,
+                                        )
+                                        else -> FactVerbsLine(
+                                            fact = voiceLineFact(reciterRow, liveLabel, voiceLabels),
+                                            verbs = if (reconciling) {
+                                                listOf(LineVerb.Settling)
+                                            } else {
+                                                voiceLabels.map { label ->
+                                                    LineVerb(
+                                                        text = voiceVerbText(
+                                                            label = label,
+                                                            nothingKept = reciterRow.bytes <= 0L,
+                                                            total = reciterRow.chapters.size,
+                                                        ),
+                                                        fetch = chapterActionIsFetch(label),
+                                                        enabled = deleting == null,
+                                                        description = "$label $subject",
+                                                    ) { onVoiceAction(label) }
+                                                }
+                                            },
+                                            style = lineStyle,
+                                            factColor = QuranTheme.ink.body,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -1205,8 +1205,8 @@ not the app's.
   all rows share one height (the star's 48 dp target overhangs the text block).
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
   (18 dp gold glyph), never at the right edge: the edge is the voice's
-  disclosure chevron. While open, a third line in the names' column is
-  the voice's download line (see below). The player's picker shows no facts and stays one
+  disclosure chevron. While open, the voice's download line stands under
+  its gauge (see below). The player's picker shows no facts and stays one
   line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
@@ -1236,7 +1236,10 @@ not the app's.
   only its name, its facts and its gauge — the list is for choosing, and a
   download line under every voice crowded it (#952, a dozen green "Download
   all 114 chapters" in a row); the line opens with the chapters, as their
-  header, and a closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
+  header: **under the voice's gauge**, 8 dp below it and 16 dp clear of the
+  first chapter. Rejected: the line between the facts and the gauge, where it
+  read as one more fact of the voice and left the chapters crowding the
+  gauge. A closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
   column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
   (72 %) to the share kept — of every verse for a voice, of the chapter's
   verses for a chapter — so voices compare at a glance. Every fact line holds

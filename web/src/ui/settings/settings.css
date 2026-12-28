@@ -192,8 +192,8 @@
   margin-top: 28px;
 }
 
-/* Each voice is three lines (name, facts, download line), then its gauge,
-   then its chapters while open. */
+/* Each voice is two lines (name, facts), then its gauge, then its download
+   line and chapters while open. */
 .reciters-list .paper-choice-item + .paper-choice-item {
   margin-top: 12px;
 }
@@ -202,9 +202,10 @@
   padding-bottom: 0;
 }
 
-/* The download line hangs in the names' column (nuqta + 16px gap). */
-.paper-choice-footer {
-  padding: 0 0 0.5rem calc(1.4375rem + 16px);
+/* The download line opens under the voice's gauge, with air before the
+   first chapter. */
+.download-voice-head {
+  padding: 8px 0 16px;
 }
 
 /* A voice's lines on the left; the right edge is its chevron's alone,
@@ -216,8 +217,7 @@
   column-gap: 12px;
 }
 
-.paper-choice-item--open > .paper-choice-row,
-.paper-choice-item--open > .paper-choice-footer {
+.paper-choice-item--open > .paper-choice-row {
   grid-column: 1;
 }
 
@@ -233,10 +233,6 @@
   background: none;
   color: var(--accent);
   cursor: pointer;
-}
-
-.paper-choice-item--open:has(> .paper-choice-footer) > .paper-choice-chevron {
-  grid-row: 1 / span 2;
 }
 
 .paper-choice-item--open > .paper-choice-below {

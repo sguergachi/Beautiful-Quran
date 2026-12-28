@@ -47,7 +47,7 @@ export function RecitersScreen({
   surahs,
   onBack,
   ...choices
-}: Omit<ReciterChoicesProps, 'footer' | 'below' | 'open'> & { surahs: Surah[]; onBack: () => void }) {
+}: Omit<ReciterChoicesProps, 'below' | 'open'> & { surahs: Surah[]; onBack: () => void }) {
   const { reciters } = choices
   const progress = useSyncExternalStore(recitationDownloads.subscribe, recitationDownloads.getProgress)
   const [usage, setUsage] = useState<RecitationUsage | null>(null)
@@ -146,13 +146,11 @@ export function RecitersScreen({
     return { row, bytes, labels, run }
   }
 
-  // A voice's download line (Android ReciterChoiceRow footer): what of it is
-  // kept, then its verbs. Closed, a voice is its name, its facts and its
-  // gauge; the line opens with its chapters, as their header. A tap on the
-  // fact closes them as a tap on the name does (that button is the one
-  // assistive tech hears).
-  const footer = (reciter: Reciter) => {
-    if (!loaded || !expanded.has(reciter.id)) return null
+  // A voice's download line: what of it is kept, then its verbs. Closed, a
+  // voice is its name, its facts and its gauge; the line opens under the gauge
+  // with its chapters, as their header. A tap on the fact closes them as a tap
+  // on the name does (that button is the one assistive tech hears).
+  const voiceLine = (reciter: Reciter) => {
     const subject = `chapters of ${reciter.name}`
     const onFact = () => toggle(reciter.id)
     const { row, bytes, labels, run } = voice(reciter)
@@ -192,7 +190,7 @@ export function RecitersScreen({
   }
 
   // Under the voice, from its names' column to the edge: its gauge, as each
-  // chapter has its own, then its chapters while open.
+  // chapter has its own, then its line and chapters while open.
   const below = (reciter: Reciter) => {
     const { row } = voice(reciter)
     const reciterId = reciter.id
@@ -201,6 +199,7 @@ export function RecitersScreen({
         <Gauge fill={loaded ? chaptersProgressFraction(row) : null} />
         {loaded && expanded.has(reciterId) ? (
           <div className="download-chapters">
+            <div className="download-voice-head">{voiceLine(reciter)}</div>
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}
@@ -257,7 +256,6 @@ export function RecitersScreen({
         <ReciterChoices
           {...choices}
           reciters={[...reciters].sort((a, b) => a.name.localeCompare(b.name))}
-          footer={footer}
           below={below}
           open={open}
         />
