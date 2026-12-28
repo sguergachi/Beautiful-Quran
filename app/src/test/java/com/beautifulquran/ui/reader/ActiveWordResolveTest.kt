@@ -84,14 +84,15 @@ class ActiveWordResolveTest {
         assertEquals(5, shown.tapStartPosition)
     }
 
+    /** Al-Dosari 19:5: مِن is 13,010-13,140, so the ink's lead is past it at the first poll. */
+    private val min = word(position = 11, activation = 8, fromTap = true).copy(startMs = 13_010)
+    private val ladunka = word(position = 12, activation = 8).copy(startMs = 13_140)
+
     @Test
     fun `a word shorter than the ink lead hands on to the next word at once`() {
-        // Al-Dosari 19:5: مِن is 13,010–13,140, and the ink's first poll is already 240 ms on.
-        val seed = word(position = 11, activation = 8, fromTap = true).copy(startMs = 13_010)
-        val next = word(position = 12, activation = 8).copy(startMs = 13_140)
-        val tap = WordTapInk(seed).onPoll(next)
+        val tap = WordTapInk(min).onPoll(ladunka)
         assertFalse(tap.pending)
-        val shown = tap.resolve(next)!!
+        val shown = tap.resolve(ladunka)!!
         assertEquals(12, shown.wordPosition)
         assertEquals(11, shown.tapStartPosition)
         for (position in 1..11) {
@@ -101,24 +102,37 @@ class ActiveWordResolveTest {
     }
 
     @Test
-    fun `the session's own acknowledgement keeps a tap that landed past its short word`() {
-        val seed = word(position = 11, activation = 8, fromTap = true).copy(startMs = 13_010)
-        val next = word(position = 12, activation = 8).copy(startMs = 13_140)
-        val tap = WordTapInk(seed, positionIntentId = 3).onPoll(next)
-        val again = next.copy(activation = 9, playbackActivation = 9)
-        assertEquals(11, tap.onPoll(again).resolve(again)?.tapStartPosition)
+    fun `the session's own acknowledgement keeps a short word's tap on either side of its end`() {
+        fun again(word: ActiveWord) = word.copy(activation = 9, playbackActivation = 9, fromTap = false, tapStartPosition = null)
+        val named = min.copy(fromTap = false, tapStartPosition = null)
+        for (first in listOf(named, ladunka)) for (second in listOf(named, ladunka)) {
+            val tap = WordTapInk(min, positionIntentId = 3).onPoll(first)
+            assertEquals(11, tap.resolve(again(second))?.tapStartPosition)
+        }
         // Another landing in a later generation is another performance.
         val elsewhere = word(position = 14, activation = 9).copy(startMs = 16_000)
-        assertEquals(null, tap.onPoll(elsewhere).resolve(elsewhere)?.tapStartPosition)
+        assertNull(WordTapInk(min, positionIntentId = 3).onPoll(ladunka).resolve(elsewhere)?.tapStartPosition)
     }
 
     @Test
     fun `neither the old place nor an earlier word releases a tap`() {
         val seed = word(position = 5, activation = 8, fromTap = true).copy(startMs = 3_000)
-        // Tapping back while word 12 plays: its last polls carry the generation before the seek.
-        assertSame(seed, WordTapInk(seed).resolve(word(position = 12, activation = 7).copy(startMs = 9_000)))
+        // Tapping back while word 12 plays: the last seek's late callback can even
+        // reach this tap's generation, still at the old word.
+        for (generation in 7L..8L) {
+            assertSame(seed, WordTapInk(seed).resolve(word(position = 12, activation = generation).copy(startMs = 9_000)))
+        }
         // The entry lies a little before the word ([wordEntryMs]), inside the word before it.
         assertSame(seed, WordTapInk(seed).resolve(word(position = 4, activation = 8).copy(startMs = 2_500)))
+    }
+
+    @Test
+    fun `every shipped lead is inside the landing window`() {
+        for (reciter in 1..26) for (mode in com.beautifulquran.data.ReadingMode.entries) {
+            val lead = readerHighlightCalibration(reciter, mode, bluetoothOutput = false).wordLeadMs
+            val last = ladunka.copy(startMs = min.startMs + lead)
+            assertFalse("reciter $reciter $mode lead $lead", WordTapInk(min).onPoll(last).pending)
+        }
     }
 
     @Test
