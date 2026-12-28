@@ -11,6 +11,8 @@ internal data class WordTapInk(
     val positionIntentId: Long? = null,
     /** The furthest word this tap's own performance has been heard at, once acknowledged. */
     val latest: ActiveWord? = null,
+    /** The word the seek landed on: the tapped one, or the next when the ink had already passed it. */
+    private val landing: ActiveWord? = seed,
 ) {
     /** Stale polls cannot release a tap; later words retain its prefix within this request. */
     fun onPoll(polled: ActiveWord?): WordTapInk {
@@ -18,10 +20,19 @@ internal data class WordTapInk(
         if (polled == null) return this
         val sameVerse = polled.ayah == target.ayah && polled.reciterId == target.reciterId
         if (pending) {
-            return if (sameVerse && polled.wordPosition == target.wordPosition &&
-                polled.playbackActivation >= target.playbackActivation
-            ) {
-                copy(seed = target.copy(playbackActivation = polled.playbackActivation), pending = false, latest = polled)
+            // The ink runs ahead of the voice, so its first poll after the seek can
+            // already be past a word shorter than that lead. Waiting for a poll to
+            // name the tapped word then never ended: the ink sat on it for the
+            // whole confirmation timeout and skipped the words after it. A later
+            // word of the tap's own generation proves the landing just as well.
+            val landed = polled.wordPosition == target.wordPosition || polled.startMs > target.startMs
+            return if (sameVerse && landed && polled.playbackActivation >= target.playbackActivation) {
+                copy(
+                    seed = target.copy(playbackActivation = polled.playbackActivation),
+                    pending = false,
+                    latest = polled,
+                    landing = if (polled.wordPosition == target.wordPosition) target else polled,
+                )
             } else this
         }
         if (!sameVerse) return WordTapInk()
@@ -31,7 +42,7 @@ internal data class WordTapInk(
         // the media generation. Only the same landing may rebase this origin.
         return if (positionIntentId != null &&
             polled.playbackActivation > target.playbackActivation &&
-            polled.wordPosition == target.wordPosition && polled.startMs == target.startMs
+            polled.wordPosition == landing?.wordPosition && polled.startMs == landing.startMs
         ) copy(seed = target.copy(playbackActivation = polled.playbackActivation), latest = polled)
             else WordTapInk()
     }
@@ -61,6 +72,19 @@ internal data class WordTapInk(
         )
     }
 }
+
+/**
+ * Where playback enters for a word whose voice begins at [startMs].
+ *
+ * A seek does not sound at once. The MP3 decoder starts without the frames
+ * before it: the first ~30 ms come out silent or ramping up (~60 ms at
+ * 22 kHz), and the sample it starts on is up to another ~35 ms late. Entering
+ * exactly at a word's start therefore cost it its first letter, and a short
+ * joined word (Al-Dosari's 130 ms *mil-ladunka*, 19:5) half its sound.
+ */
+internal fun wordEntryMs(startMs: Long): Long = (startMs - WORD_ENTRY_LEAD_MS).coerceAtLeast(0L)
+
+internal const val WORD_ENTRY_LEAD_MS = 80L
 
 /**
  * Publishes a word tap synchronously, before its player command can enable page dimming.
