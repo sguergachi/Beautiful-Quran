@@ -147,9 +147,10 @@ export function RecitersScreen({
   }
 
   // A voice's download line: what of it is kept, then its verbs. Closed, a
-  // voice is its name, its facts and its gauge; the line opens under the gauge
-  // with its chapters, as their header. A tap on the fact closes them as a tap
-  // on the name does (that button is the one assistive tech hears).
+  // voice is its name, its facts and its gauge; the line unrolls above the
+  // gauge and pushes it down, as the header its chapters are shelved under. A
+  // tap on the fact closes them as a tap on the name does (that button is the
+  // one assistive tech hears).
   const voiceLine = (reciter: Reciter) => {
     const subject = `chapters of ${reciter.name}`
     const onFact = () => toggle(reciter.id)
@@ -189,17 +190,22 @@ export function RecitersScreen({
     )
   }
 
-  // Under the voice, from its names' column to the edge: its gauge, as each
-  // chapter has its own, then its line and chapters while open.
+  // Under the voice, from its names' column to the edge: its line while open,
+  // its gauge, as each chapter has its own, then its chapters while open.
   const below = (reciter: Reciter) => {
     const { row } = voice(reciter)
     const reciterId = reciter.id
     return (
       <>
+        {/* Kept in the page while closed (hidden) so it can roll up. */}
+        <div className="download-voice-head" data-open={(loaded && expanded.has(reciterId)) || undefined}>
+          <div>
+            <div>{loaded ? voiceLine(reciter) : null}</div>
+          </div>
+        </div>
         <Gauge fill={loaded ? chaptersProgressFraction(row) : null} />
         {loaded && expanded.has(reciterId) ? (
           <div className="download-chapters">
-            <div className="download-voice-head">{voiceLine(reciter)}</div>
             {row.chapters.map((chapter) => (
               <ChapterRow
                 key={chapter.surah.id}

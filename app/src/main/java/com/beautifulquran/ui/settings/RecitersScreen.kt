@@ -1,7 +1,10 @@
 package com.beautifulquran.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.TextUnit
@@ -344,13 +347,16 @@ internal fun RecitersPage(
                         // The voice's gauge, from its names' column to the edge,
                         // as each chapter has its own.
                         Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
-                            DownloadGauge(progress = chaptersProgressFraction(reciterRow))
-                            // Closed, a voice is its name, its facts and its gauge:
-                            // what of it is kept, then its verbs, is a line under the
-                            // gauge that opens with its chapters, as their header,
-                            // with air under it before the first of them.
-                            if (expanded) {
-                                Box(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+                            // Closed, a voice is its name, its facts and its gauge.
+                            // Opening unrolls what of it is kept, and its verbs, above
+                            // the gauge and pushes the gauge down: the line is then
+                            // the header its chapters are shelved under.
+                            AnimatedVisibility(
+                                visible = expanded,
+                                enter = expandVertically(tween(220), expandFrom = Alignment.Bottom),
+                                exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom),
+                            ) {
+                                Box(Modifier.padding(top = 16.dp, bottom = 12.dp)) {
                                     val subject = "chapters of ${reciter.name}"
                                     when {
                                         pending == Pending.DeleteReciter(reciterId) -> FactVerbsLine(
@@ -392,6 +398,7 @@ internal fun RecitersPage(
                                     }
                                 }
                             }
+                            DownloadGauge(progress = chaptersProgressFraction(reciterRow))
                         }
                     }
                 }
