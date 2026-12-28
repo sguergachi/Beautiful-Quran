@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ensureTimings, joinsNextVerse, parseSegments, timings } from './repository'
+import { ensureTimings, parseSegments, timings, verseJoin } from './repository'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -51,12 +51,12 @@ describe('lazy timing corpora', () => {
 
   it('knows the verses a reciter runs into the next, for him alone', async () => {
     const corpus = (joins?: string[]) => new Response(JSON.stringify({ 19: { 5: [[1, 0, 300]] }, ...(joins ? { joins } : null) }))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(corpus(['19:5'])).mockResolvedValueOnce(corpus()))
-    expect(joinsNextVerse(99_903, 19, 5)).toBe(false)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(corpus(['19:5:17109:18129', '51:35'])).mockResolvedValueOnce(corpus()))
+    expect(verseJoin(99_903, 19, 5)).toBeNull()
     await ensureTimings(99_903)
     await ensureTimings(99_904)
-    expect([joinsNextVerse(99_903, 19, 5), joinsNextVerse(99_903, 19, 6), joinsNextVerse(99_904, 19, 5)])
-      .toEqual([true, false, false])
+    expect([verseJoin(99_903, 19, 5), verseJoin(99_903, 51, 35), verseJoin(99_903, 19, 6), verseJoin(99_904, 19, 5)])
+      .toEqual([{ metMs: [17_109, 18_129] }, { metMs: null }, null, null])
     expect(timings(99_903, 19).size).toBe(1)
   })
 

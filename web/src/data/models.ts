@@ -118,6 +118,10 @@ export interface RootLemmaSummary {
   gloss: string
 }
 
+/** The next verse's first word, which the reciter runs a verse's last word into. [meetingMs] is the held
+ * sound they meet on at the end of this verse's file, already that word's first letter (Android `meetingMs`). */
+export interface RunsOnInto { ayah: number; arabic: string; meetingMs?: [number, number] }
+
 /** The word currently being recited — mirrors Android `ActiveWord`. */
 export interface ActiveWord {
   ayah: number
@@ -142,5 +146,5 @@ export interface ActiveWord {
   finished?: boolean
   /** On a verse's last word, the next verse's first when the reciter joins the two
    * and that verse plays on at once (Android `ActiveWord.runsOnFrom`). */
-  runsOnInto?: { ayah: number; arabic: string }
+  runsOnInto?: RunsOnInto
 }

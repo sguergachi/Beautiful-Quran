@@ -169,6 +169,10 @@ internal fun ayahWaslPrefixes(
     leadWindow: State<Float>,
     /** [InkEngine.ShortWordLead.share] of the lead that brought the active word in, or 0. */
     incomingLeadShare: Float = 0f,
+    /** The voice holds the lent letter where it is lent ([ActiveWord.meetingMs]): it is wholly inked there. */
+    held: Boolean = false,
+    /** How much of that ink the active word came in with: it stays while the word's own wash passes over it. */
+    incomingHeld: Float = 0f,
 ): List<WaslPrefix?> = (0 until wordCount).map { index ->
     when {
         // Preserve the outgoing bloom's reached edge only across a natural
@@ -179,6 +183,7 @@ internal fun ayahWaslPrefixes(
                 endProgress = activeRevealStart,
                 feather = mainFeather,
                 letterEndProgress = waslWashProgress(incomingHandoff, incomingConnection.prefixFraction),
+                heldEndProgress = waslWashProgress(incomingHeld, InkEngine.heldLetterProgress(incomingConnection.prefixFraction)),
             )
         index == activeIndex + 1 && outgoingConnection != null ->
             WaslPrefix(
@@ -189,6 +194,7 @@ internal fun ayahWaslPrefixes(
                 ),
                 feather = mainFeather,
                 letterEndProgress = outgoingConnection.prefixFraction,
+                heldEndProgress = if (held) InkEngine.heldLetterProgress(outgoingConnection.prefixFraction) else 0f,
             )
         index == activeIndex && incomingLeadReach > 0f ->
             WaslPrefix(
@@ -220,6 +226,11 @@ internal fun ayahWaslPrefixes(
 internal data class VerseArrival(val surahId: Int, val ayah: Int, val word: ActiveWord) {
     /** The verse left, as the wash windows know it: by its number alone. */
     val from: Ayah = Ayah(surahId = surahId, number = ayah - 1, text = "", translation = "", words = emptyList())
+
+    /** The word whose window the letter is lent over: the last word, or the held sound after it ([ActiveWord.meetingMs]). */
+    val lender: ActiveWord = word.meetingMs?.let {
+        word.copy(startMs = it.first, durationMs = it.last - it.first, spokenMs = it.last - it.first)
+    } ?: word
 
     /** Whether [first], the verse's own active word, is this arrival's: played on into, not tapped or sought. */
     fun leadsInto(first: ActiveWord): Boolean = first.wordPosition == 1 && !first.isRepeat && !first.fromTap && first.tapStartPosition == null &&
@@ -335,7 +346,8 @@ internal fun rememberAyahWordWash(
             closingVoice(ayah, activeWord, sweepMs, playbackSpeed, segments)
         }
     val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped, voice = voice,
-        joinedFrom = arrived?.word?.runsOnFrom)
+        // Its opening letter was already held, and inked, at the end of the verse before.
+        joinedFrom = arrived?.word?.takeIf { it.meetingMs == null }?.runsOnFrom)
     val incomingConnection = if (activeIndex > 0 && !incomingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex - 1].arabic,
@@ -352,10 +364,10 @@ internal fun rememberAyahWordWash(
     } else {
         arriving?.let { InkEngine.verseConnection(it, ayah) }
     }
-    val lender = arriving?.word ?: activeWord
+    val lender = arriving?.lender ?: activeWord
     val outgoingProgress = rememberWaslProgress(
         connection = outgoingConnection,
-        sweepMs = if (arriving != null) InkEngine.sweepMs(arriving.word, playbackSpeed) else sweepMs,
+        sweepMs = if (arriving != null) InkEngine.sweepMs(lender, playbackSpeed) else sweepMs,
         // Of another verse: a one-word verse's word must not pass for this one's first.
         identity = if (arriving != null) -arriving.word.wordPosition else activeWord?.wordPosition,
         activation = lender?.activation ?: 0L,
@@ -363,6 +375,7 @@ internal fun rememberAyahWordWash(
         playbackSpeed = playbackSpeed,
         verse = arriving?.from ?: ayah,
         intoVerse = arriving?.ayah,
+        meeting = arriving?.word?.meetingMs != null,
     )
     // A short next word borrows its bloom time from this word's tail rather
     // than trailing past its own end (InkEngine.shortWordLead).
@@ -390,6 +403,9 @@ internal fun rememberAyahWordWash(
     val incomingHandoff = if (carriedIncoming) previousActive.outgoingHandoff else 0f
     // Captured at entry: the SideEffect below overwrites the entry with this
     // word's own outgoing lead after the first frame.
+    val incomingHeld = remember(activeIndex, activation, arrived != null) {
+        if (arrived?.word?.meetingMs != null) incomingHandoff else 0f
+    }
     val incomingLeadReach = remember(activeIndex, activation) {
         if (carriedIncoming && incomingConnection == null) previousActive.outgoingLeadReach else 0f
     }
@@ -433,6 +449,8 @@ internal fun rememberAyahWordWash(
         outgoingWindow = outgoingProgress.value,
         leadWindow = leadWindow,
         incomingLeadShare = incomingLeadShare,
+        held = arriving?.word?.meetingMs != null,
+        incomingHeld = incomingHeld,
     )
     return AyahWordWash(
         sweepMs = sweepMs,

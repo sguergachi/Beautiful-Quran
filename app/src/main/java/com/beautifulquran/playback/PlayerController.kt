@@ -206,17 +206,18 @@ class PlayerController(private val context: Context) {
         }.map(::parseAudibleSilence).getOrDefault(emptyMap())
 
     /** Each reciter's verse ends that run into the next verse ([VerseJoins]). */
-    private val joinsByReciter = HashMap<Int, Set<Int>>()
+    private val joinsByReciter = HashMap<Int, Map<Int, VerseJoins.Join>>()
 
-    internal fun joinsNextVerse(reciterId: Int, surahId: Int, ayah: Int): Boolean {
+    /** How [reciterId] runs this verse into the next, or null where he stops. */
+    internal fun verseJoin(reciterId: Int, surahId: Int, ayah: Int): VerseJoins.Join? {
         val table = synchronized(joinsByReciter) {
             joinsByReciter.getOrPut(reciterId) {
                 runCatching {
                     context.assets.open("joins/$reciterId.txt").bufferedReader().use { it.readText() }
-                }.map(VerseJoins::parse).getOrDefault(emptySet())
+                }.map(VerseJoins::parse).getOrDefault(emptyMap())
             }
         }
-        return silenceKey(surahId, ayah) in table
+        return table[silenceKey(surahId, ayah)]
     }
 
     /**

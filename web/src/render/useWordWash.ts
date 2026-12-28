@@ -13,7 +13,9 @@ import {
   glossFade,
   glossFadeInverse,
   glossMinWordMs,
+  heldLetterProgress,
   InkState,
+  MEETING_BLOOM_MS,
   pacing,
   leadAt,
   nextSweepMs,
@@ -23,9 +25,10 @@ import {
   type InkWord,
 } from '../ui/reader/InkEngine'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { highlightTimeline, mediaGlossProgress, mediaWashProgress } from '../playback/highlightTimeline'
+import { highlightTimeline, mediaGlossProgress, mediaMeetingProgress, mediaWashProgress } from '../playback/highlightTimeline'
 import {
   applyMask,
+  applyPaperCover,
   cachedPaperCoverMask,
   cachedWashMask,
   clearPaperCover,
@@ -91,13 +94,13 @@ export function useWordWash({
   useLayoutEffect(() => {
     const el = target.current
     if (!el) return
-    const paint = (progress: number, feather: number, gloss: number) => {
+    const paint = (progress: number, feather: number, gloss: number, held: number) => {
       if (state.current.state !== InkState.Upcoming || state.current.repeat)
         return
       if (english) return // Meaning text follows its own strictly ordered wash.
       el.style.transition = 'none'
       el.style.opacity = '1'
-      applyMask(
+      applyPaperCover(
         el,
         cachedPaperCoverMask(
           progress,
@@ -105,6 +108,7 @@ export function useWordWash({
           true,
           feather,
         ),
+        held,
       )
       secondary.current?.(gloss)
     }
@@ -131,6 +135,22 @@ export function useWordWash({
         applyMask(el, 'none')
         el.style.removeProperty('opacity')
       } else clearPaperCover(el)
+    }
+    // Before a repeat turns aside below: a last word said again is where he joins the next verse.
+    const meetingMs = ink.state === InkState.Active && !english ? runsOn?.meetingMs : undefined
+    const met = meetingMs ? connection(word.arabic, runsOn!.arabic) : null
+    if (meetingMs && met) {
+      registry.enter(activation)
+      const wallMs = (meetingMs[1] - meetingMs[0]) / tarjiSignal.speed
+      const window = highlightTimeline.window(meetingMs[0], wallMs)
+      const { washFeather } = getTuning()
+      registry.meet(nextKey, () => {
+        const at = window && mediaMeetingProgress(window, highlightTimeline.frame())
+        return at == null ? null : connectionProgress(at, 0, wallMs / MEETING_BLOOM_MS)
+      }, {
+        wash: (met.prefixFraction + Math.min(met.prefixFraction + 0.25, 0.55)) / (1 + washFeather),
+        letter: heldLetterProgress(met.prefixFraction),
+      }, washFeather)
     }
     if (ink.repeat && ink.state === InkState.Active) {
       latched.current = {
@@ -188,7 +208,8 @@ export function useWordWash({
     const inherited = registry.junction?.key === key && registry.junction.boundaryMs === startMs
       ? registry.junction : null
     const joinedFrom = registry.arrival?.key === key ? registry.arrival.arabic : undefined
-    registry.arrival = runsOn && !english ? { key: nextKey, arabic: word.arabic } : null
+    // Met at the end of this file, its opening letter needs no second hold in the next.
+    registry.arrival = runsOn && !met && !english ? { key: nextKey, arabic: word.arabic } : null
     const previousArabic = joinedFrom ?? motion?.previousArabic
     const nextArabic = runsOn?.arabic ?? motion?.nextArabic
     const isAyahFinal = (motion?.isAyahFinal ?? false) && !runsOn
@@ -222,6 +243,9 @@ export function useWordWash({
     }
     // A wasl entry retains the donor's feather; changing it at handoff shifts
     // the already-visible prefix. The new sweep continues from that edge.
+    registry.part(key)
+    const held = registry.held.get(key) ?? 0
+    registry.held.delete(key)
     registry.prefixes.delete(key)
     const feather =
       from > 0
@@ -234,6 +258,7 @@ export function useWordWash({
       tuning.tajweedPacing &&
       tuning.holdConnect &&
       !stoppedAfter &&
+      !met &&
       nextArabic
         ? connection(word.arabic, nextArabic)
         : null
@@ -299,9 +324,10 @@ export function useWordWash({
       } else {
         el.style.transition = 'none'
         el.style.opacity = '1'
-        applyMask(
+        applyPaperCover(
           el,
           cachedPaperCoverMask(progress, tuning.upcomingAlpha, true, feather),
+          held,
         )
       }
     }

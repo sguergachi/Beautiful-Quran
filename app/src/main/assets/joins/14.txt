@@ -1,8 +1,8 @@
-# Abu Bakr Al-Shatri. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah
+# Abu Bakr Al-Shatri. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah [met end, ms]
 2 219
-11 118
-18 23
-20 106
+11 118 14007 14027
+18 23 6631 6791
+20 106 4065 4205
 23 1
 30 4
 37 137
@@ -10,7 +10,7 @@
 55 3
 56 49
 56 66
-74 21
+74 21 1495 1515
 75 26
 77 16
 95 1

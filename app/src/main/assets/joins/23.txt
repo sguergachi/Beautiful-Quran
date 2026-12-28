@@ -1,4 +1,4 @@
-# Ahmed Al-Ajmi. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah
+# Ahmed Al-Ajmi. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah [met end, ms]
 # clips: 9f671f0bf5c24a7f
 5 2
 8 25
@@ -7,7 +7,7 @@
 14 15
 14 18
 15 37
-20 33
+20 33 2499 3239
 22 14
 22 64
 24 38
@@ -23,16 +23,16 @@
 50 2
 50 7
 55 3
-70 6
+70 6 4961 5381
 74 40
 74 41
 75 26
-80 27
+80 27 3032 3552
 81 17
 82 15
 84 7
-89 16
-100 4
-106 1
+89 16 11775 12355
+100 4 2084 3004
+106 1 1786 1906
 107 4
 107 6

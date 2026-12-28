@@ -454,6 +454,20 @@ drops, going straight into the next word. One model must hear that, the other
 must not hear a stop, and the pause between them must be 250 ms at most. In
 doubt it is left out and the ink stops as before.
 
+**The held letter.** When the nūn rule applies, the sound the two verses meet on
+is a held one, and most of it lies in the *first* verse's file: 19:5 closes on a
+whole second of the next verse's yāʾ (El-Minshawi's mujawwad joins, a median
+0.6 s). The table gives that span, `surah ayah met end` in ms of the verse's own
+clip. The closing word ends where it begins (`ActiveWord.meetingMs`; `finished`
+from there on, so its glint and a repeat's orange let go), and the next verse's
+first letter is inked over it, in `MEETING_BLOOM_MS`. The ordinary bloom cannot
+do that: its feather is nearly two words wide, so a completed one leaves the
+letter at 0.4 ink. The letter has a coat of its own (`WaslPrefix.heldProgress`,
+`HELD_LETTER_FEATHER`) that stands through the handoff while the word's wash
+passes over it. The word then takes no second entry hold. `VerseMeetingInkTest`
+reads this off the drawn lines, scroll and page, dark and paper. Inside a verse
+the hold is already the next word's own time, so nothing changes there.
+
 **At playback** (`VerseJoins.runsOn`) a listed verse runs on only if the next one
 follows at once: not with a pause between verses, not when a repeat turns back
 there, not at the chapter's end. `ActiveWord.runsOnFrom` then marks the closing

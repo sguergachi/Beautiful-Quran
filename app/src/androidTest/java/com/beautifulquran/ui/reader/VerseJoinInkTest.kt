@@ -64,7 +64,7 @@ class VerseJoinInkTest {
             word.value = cache.observed(
                 ayah = verse.number, info = contexts[file].timings.activeInfo(local + LEAD_MS, LEAD_MS), positionMs = local + LEAD_MS,
                 segments = segments, voiceMs = segments.first().startMs, activation = 1L, reciterId = RECITER, inkLeadMs = LEAD_MS,
-                runsOnFrom = { verse.words.last().arabic.takeIf { joins && next == 0 } },
+                runsOn = { RunsOn(verse.words.last().arabic).takeIf { joins && next == 0 } },
             )
         }
     }

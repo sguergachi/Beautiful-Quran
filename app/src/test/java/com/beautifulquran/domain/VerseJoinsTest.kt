@@ -17,8 +17,8 @@ class VerseJoinsTest {
     @Test
     fun `a table is one verse per line`() {
         assertEquals(
-            setOf(silenceKey(19, 5), silenceKey(51, 3)),
-            VerseJoins.parse("# As-Sawaigh. surah ayah\n19 5\n\n51 3\n51 x\n4 5 6\n"),
+            mapOf(silenceKey(19, 5) to VerseJoins.Join(17_110L..18_129L), silenceKey(51, 3) to VerseJoins.Join(null)),
+            VerseJoins.parse("# As-Sawaigh. surah ayah\n19 5 17110 18129\n\n51 3\n51 x\n4 5 6\n4 5 x 6\n"),
         )
     }
 

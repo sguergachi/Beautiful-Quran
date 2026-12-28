@@ -78,7 +78,7 @@ for (const name of joinFiles) {
   const corpus = corpora.get(Number.parseInt(name, 10))
   if (!corpus) continue
   corpus.joins = (await readFile(resolve(joinsSource, name), 'utf8')).split('\n')
-    .filter((line) => /^\d+ \d+$/.test(line)).map((line) => line.replace(' ', ':'))
+    .filter((line) => /^\d+ \d+( \d+ \d+)?$/.test(line)).map((line) => line.replaceAll(' ', ':'))
 }
 
 const highlightedReciters = canonical.exec(

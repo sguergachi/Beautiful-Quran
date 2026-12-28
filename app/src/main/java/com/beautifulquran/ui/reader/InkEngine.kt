@@ -965,6 +965,33 @@ object InkEngine {
         return connection(from, verse.words.firstOrNull()?.arabic ?: return null)
     }
 
+    /** How a verse's last word [from] runs [into] the next verse's first over [join]: only a sound tajweed
+     * holds between the two is the next letter's, so only then is it timed ([RunsOn.metMs]). */
+    internal fun runsOn(from: String, into: String?, join: com.beautifulquran.domain.VerseJoins.Join?): RunsOn =
+        RunsOn(from, join?.metMs?.takeIf { into != null && connection(from, into) != null })
+
+    /**
+     * How long the next verse's first letter takes to bloom over the held sound
+     * it is met on ([ActiveWord.meetingMs]): the length of a two-count ghunnah.
+     * Its ink then stands until the voice opens the letter in the next file.
+     */
+    const val MEETING_BLOOM_MS = 480
+
+    /**
+     * Soft edge of that letter's own ink, in word widths. The wash's edge
+     * ([Tuning.washFeather]) is nearly two words wide: over a whole word it is a
+     * breath, but a first letter it stops at is left a third inked (0.30 to 0.40
+     * of 19:6's yāʾ, on screen), which is no answer to a letter held a second.
+     */
+    const val HELD_LETTER_FEATHER = 0.2f
+
+    /** Wash progress at which a first letter of [prefixFraction] is wholly inked, with [HELD_LETTER_FEATHER] ahead of it. */
+    fun heldLetterProgress(prefixFraction: Float): Float =
+        ((prefixFraction + HELD_LETTER_FEATHER) / (1f + HELD_LETTER_FEATHER)).coerceIn(0f, 1f)
+
+    /** A shorter meeting is drawn as any junction's tail is ([Tuning.waslPrefixMs]). */
+    const val MIN_MEETING_MS = 220L
+
     /**
      * Feather width for a tajweed-paced wash. Paced words keep the whole-word
      * breath by default: the hold reads as the bloom *stopping*, so sharpening

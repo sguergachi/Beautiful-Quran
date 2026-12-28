@@ -8,7 +8,7 @@
  * Home / Bookmarks / Settings do not re-render on every karaoke boundary.
  */
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import type { ActiveWord, Reciter, Surah, SurahContent, Segment, Word } from '../data/models'
+import type { ActiveWord, Reciter, RunsOnInto, Surah, SurahContent, Segment, Word } from '../data/models'
 import { dictionaryEntry, type DictionaryEntry } from '../data/dictionary'
 import { lexiconEntry, type LexiconEntry } from '../data/lexicon'
 import { QuranRepository } from '../data/repository'
@@ -50,7 +50,8 @@ import {
   midpointMs,
   nextConsumedAyah,
 } from '../domain/FastForwardPolicy'
-import { getHighlightLeadMs, getTuning } from '../ui/reader/InkEngine'
+import { getHighlightLeadMs, getTuning, MIN_MEETING_MS } from '../ui/reader/InkEngine'
+import { connection } from '../domain/tajweedPacing'
 import { player, type PlayerState } from '../playback/player'
 import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
@@ -1544,13 +1545,20 @@ class AppStore {
 
   /** The next verse's first word, if the reciter joins this verse to it and nothing breaks the join
    * (Android `VerseJoins.runsOn`): a pause between verses, a repeat turning back here, the chapter's end. */
-  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): { ayah: number; arabic: string } | null {
+  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): RunsOnInto | null {
     const content = this.state.content
+    const join = content && QuranRepository.verseJoin(reciterId, content.surah.id, ayah)
     if (!content || ps.repeatMode === 'ayah' || (ps.repeatMode === 'range' && ps.repeatRange?.last === ayah) ||
       pausesBetweenVerses(this.state.settings) || !getTuning().waslByVoice ||
-      !QuranRepository.joinsNextVerse(reciterId, content.surah.id, ayah)) return null
+      !join) return null
     const arabic = content.ayahs.find((a) => a.number === ayah + 1)?.words[0]?.arabic
-    return arabic ? { ayah: ayah + 1, arabic } : null
+    if (!arabic) return null
+    // Only a sound tajweed holds between the two is the next word's letter. Ink leads the voice to the file's end.
+    const from = content.ayahs.find((a) => a.number === ayah)?.words.at(-1)?.arabic
+    const end = (join.metMs?.[1] ?? 0) + getHighlightLeadMs()
+    const held = join.metMs && from && end - join.metMs[0] >= MIN_MEETING_MS &&
+      getTuning().tajweedPacing && getTuning().holdConnect && connection(from, arabic)
+    return { ayah: ayah + 1, arabic, ...(held ? { meetingMs: [join.metMs![0], end] as [number, number] } : null) }
   }
 
   private recomputeActive(ps: PlayerState) {

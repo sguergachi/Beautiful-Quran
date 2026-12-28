@@ -17,16 +17,27 @@ package com.beautifulquran.domain
  * (tools/build_verse_joins.py, assets/joins/<reciter>.txt).
  */
 internal object VerseJoins {
-    /** One reciter's table: `surah ayah` per line, the verse that runs into the next. Malformed lines are skipped. */
-    fun parse(text: String): Set<Int> {
-        val out = HashSet<Int>()
+    /**
+     * One verse end he does not stop at. [metMs] is the sound the two verses
+     * meet on, as far as it is in this verse's own file, from its first moment
+     * to the file's last: As-Sawaigh's 19:5 closes on a whole second of 19:6's
+     * yāʾ. Null where that sound falls in the next file.
+     */
+    data class Join(val metMs: LongRange?)
+
+    /** One reciter's table: `surah ayah [met end]`, in ms, per line, the verse that runs into the next. Malformed lines are skipped. */
+    fun parse(text: String): Map<Int, Join> {
+        val out = HashMap<Int, Join>()
         for (line in text.lineSequence()) {
             if (line.isEmpty() || line[0] == '#') continue
             val parts = line.split(' ')
-            if (parts.size != 2) continue
+            if (parts.size != 2 && parts.size != 4) continue
             val surah = parts[0].toIntOrNull() ?: continue
             val ayah = parts[1].toIntOrNull() ?: continue
-            out += silenceKey(surah, ayah)
+            val met = if (parts.size == 2) null else {
+                (parts[2].toLongOrNull() ?: continue)..(parts[3].toLongOrNull() ?: continue)
+            }
+            out[silenceKey(surah, ayah)] = Join(met)
         }
         return out
     }

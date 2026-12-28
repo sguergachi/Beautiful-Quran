@@ -6,11 +6,14 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.TajweedPacing
+import com.beautifulquran.domain.VerseJoins
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** As-Sawaigh says 19:5's last word again and joins it: "waliyyay-yarithunī". */
@@ -113,7 +116,7 @@ class VerseArrivalTest {
         var answer: String? = waliyya
         fun at(ms: Long) = cache.observed(
             ayah = 5, info = timings.activeInfo(ms), positionMs = ms, segments = segments, voiceMs = 0, activation = 1,
-            runsOnFrom = { asked++; answer },
+            runsOn = { asked++; answer?.let { RunsOn(it) } },
         )
         assertNull(at(500)!!.runsOnFrom)
         assertEquals(0, asked)
@@ -123,6 +126,48 @@ class VerseArrivalTest {
         // Verse repeat switched on mid-word: he turns back here.
         answer = null
         assertNull(at(2_100)!!.runsOnFrom)
+    }
+
+    /** 19:5's last word said again, and its file's last second: the yāʾ of 19:6, held. */
+    @Test
+    fun `the last word ends where the next verse's letter begins to be said`() {
+        val segments = listOf(Segment(1, 12_320, 14_240), Segment(2, 14_240, 16_240), Segment(2, 16_240, 17_866))
+        val timings = HighlightEngine.PreparedTimings.prepare(segments)
+        fun at(ms: Long, met: LongRange?, cache: ActiveWordPollCache = ActiveWordPollCache(), lead: Long = 240) = cache.observed(
+            ayah = 5, info = timings.activeInfo(ms, lead), positionMs = ms, segments = segments, voiceMs = 0,
+            activation = 1, inkLeadMs = lead, runsOn = { RunsOn(waliyya, met) },
+        )!!
+        val cache = ActiveWordPollCache()
+        val said = at(16_300, 17_110L..18_129L, cache)
+        assertEquals(870L, said.durationMs)
+        assertEquals(870L, said.spokenMs)
+        assertEquals(17_110L..18_369L, said.meetingMs)
+        assertFalse(said.finished)
+        assertSame(said, at(17_000, 17_110L..18_129L, cache))
+        val held = at(17_110, 17_110L..18_129L, cache)
+        assertTrue("read, and its orange let go, while the next letter is said", held.finished)
+        assertEquals(waliyya, held.runsOnFrom)
+        assertEquals(said.meetingMs, held.meetingMs)
+        // Nothing held long enough to see: the word keeps the voice to its end.
+        val short = at(16_300, 18_120L..18_129L, lead = 0)
+        assertNull(short.meetingMs)
+        assertEquals(17_866L - 16_240, short.durationMs)
+    }
+
+    @Test
+    fun `the letter is lent over the held sound, not over the word before it`() {
+        val met = closing.copy(durationMs = 800, meetingMs = 3_800L..5_000L)
+        val lender = requireNotNull(step(null, closing = met)).lender
+        assertEquals(3_800L to 1_200L, lender.startMs to lender.durationMs)
+        assertSame(closing, requireNotNull(step(null, closing = closing)).lender)
+    }
+
+    @Test
+    fun `only a sound tajweed holds is the next letter's`() {
+        val join = VerseJoins.Join(17_110L..18_129L)
+        assertEquals(RunsOn(waliyya, join.metMs), InkEngine.runsOn(waliyya, yarithuni, join))
+        assertEquals(RunsOn("ٱلۡعَٰلَمِينَ"), InkEngine.runsOn("ٱلۡعَٰلَمِينَ", "ٱلرَّحۡمَٰنِ", join))
+        assertEquals(RunsOn(waliyya), InkEngine.runsOn(waliyya, null, join))
     }
 
     @Test

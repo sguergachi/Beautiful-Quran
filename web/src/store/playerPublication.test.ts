@@ -8,7 +8,7 @@ import { streamWaitEngages } from '../ui/reader/ReaderHighlightState'
 let publishPlayer!: (state: PlayerState) => void
 let app: typeof import('./appStore').appStore
 const corpora = new Map<string, Map<number, Segment[]>>()
-const joined = new Set<string>()
+const joined = new Map<string, { metMs: [number, number] | null }>()
 const playback: PlayerState = {
   nowPlaying: { surahId: 2, ayah: 1, reciterId: 1 },
   isPlaying: true, isBuffering: false, positionMs: 45, durationMs: 100, repeatRange: null, speed: 1, repeatMode: 'off', error: null,
@@ -33,7 +33,7 @@ beforeAll(async () => {
   } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),
-    joinsNextVerse: (id: number, surah: number, ayah: number) => joined.has(`${id}:${surah}:${ayah}`),
+    verseJoin: (id: number, surah: number, ayah: number) => joined.get(`${id}:${surah}:${ayah}`) ?? null,
   } }))
   vi.doMock('../playback/player', () => ({ player: {
     getState: () => playback,
@@ -159,10 +159,18 @@ describe('a verse the reciter joins to the next', () => {
     ] } }
     expect(closing()?.wordPosition).toBe(2)
     expect(closing()?.runsOnInto).toBeUndefined()
-    joined.add('1:2:1')
+    joined.set('1:2:1', { metMs: null })
     expect(closing()?.runsOnInto).toEqual({ ayah: 2, arabic: 'يَرِثُنِي' })
     expect(closing({ repeatMode: 'ayah' })?.runsOnInto).toBeUndefined()
     expect(closing({ repeatMode: 'range', repeatRange: { first: 1, last: 1 } })?.runsOnInto).toBeUndefined()
     expect(closing({ repeatMode: 'range', repeatRange: { first: 1, last: 2 } })?.runsOnInto?.ayah).toBe(2)
+    // 2:2's yāʾ is said for the last 0.8 s of this file: the word is over where it begins.
+    joined.set('1:2:1', { metMs: [2_200, 3_000] })
+    const said = closing()
+    expect(said?.runsOnInto?.meetingMs?.[0]).toBe(2_200)
+    expect(said?.runsOnInto?.meetingMs?.[1]).toBeGreaterThanOrEqual(3_000)
+    expect([said?.durationMs, said?.spokenMs, said?.finished]).toEqual([1_700, 1_700, undefined])
+    const held = closing({ positionMs: 2_500 })
+    expect([held?.wordPosition, held?.finished, held?.runsOnInto?.ayah]).toEqual([2, true, 2])
   })
 })

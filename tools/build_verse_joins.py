@@ -19,6 +19,11 @@ Where they disagree it is left out: the ink then stops there, as it always has.
 A last word that ends on a long vowel or a sukun is said alike either way, and is
 never listed.
 
+The verse's file rarely ends where its last word does: the letter the two verses
+meet on is often held on this side of the cut (19:5's file closes on a whole
+second of the next verse's ya). Each line also says when that sound begins and
+when the clip ends, in ms of the verse's own clip, unless it falls in the next one.
+
     # JOINED: reciter_align's joined verse clips (`join`, or `slices join`)
     python3 tools/build_verse_joins.py hear --joined JOINED --out heard/20.json   # GPU, 90 s
     python3 tools/build_verse_joins.py table --heard heard                                     # -> assets/joins
@@ -78,26 +83,45 @@ def heard(closing, opening, tail, head):
     """"join", "stop", "?" (too little heard) or "-" (said alike either way) between two verses' words.
 
     [tail] and [head] are one model's spelling of the sounds before and after the cut."""
+    return junction(closing, opening, tail, head)[0]
+
+
+def junction(closing, opening, tail, head):
+    """[heard], and for a join how many of [tail]'s sounds come before the one the two verses meet on."""
     letter = last_letter(closing)
     if not letter:
-        return "-"
+        return "-", None
+    kept = [i for i, c in enumerate(tail) if not UNHEARD.match(c)]
     tail, head = UNHEARD.sub("", tail), UNHEARD.sub("", head)
     if len(tail) < 2 or len(head) < 2:
-        return "?"
+        return "?", None
     # Before hamzat wasl the word meets what follows it: the article's lam, or a tanwin's nun.
     after = first_letter(opening) or ("ن" if has_tanwin(closing) else "[لنسشءا]")
     between = f"[|نں۾{first_letter(opening)}{'ۥۦ' if letter == 'ه' else ''}]"
+    vowel = f"[{SHORT}]" + ("[ۥۦ]*" if letter == "ه" else "")
     spelled = f"{tail}|{head}"
-    for m in re.finditer(rf"{letter}\|?[{SHORT}]{between}*?{after}", spelled):
+    for m in re.finditer(rf"{letter}\|?{vowel}(?P<met>){between}*?{after}", spelled):
         if "|" in spelled[m.start():m.end() + 3]:
-            return "join"
-    return "stop"
+            return "join", kept[m.start("met")] if m.start("met") < len(tail) else None
+    return "stop", None
 
 
 def joined(closing, opening, pause_ms, spelled):
     """Whether the verse is listed: [spelled] holds each model's (tail, head)."""
     said = sorted(heard(closing, opening, *s) for s in spelled)
     return said in (["join", "join"], ["?", "join"]) and pause_ms <= MAX_PAUSE_MS
+
+
+def met_ms(closing, opening, clip_ms, spelled, times):
+    """When, in the verse's own clip of [clip_ms], the sound the two verses meet on begins; None once it is past
+    the cut. [times] holds each model's ms of its tail's sounds, counted back from the cut."""
+    met = []
+    for (tail, head), at in zip(spelled, times):
+        said, sound = junction(closing, opening, tail, head)
+        if said == "join":
+            met.append(0 if sound is None else at[sound])
+    ms = round(sum(met) / len(met) / 10) * 10
+    return None if ms >= 0 else max(0, clip_ms + ms)
 
 
 def quiet_edges_ms(pcm):
@@ -116,7 +140,7 @@ def quiet_edges_ms(pcm):
 
 
 def junctions(joined_dir, surah):
-    """(ayah, pause ms, tail+head samples) at each verse end of [surah]."""
+    """(ayah, pause ms, clip ms, tail+head samples) at each verse end of [surah]."""
     clips = json.loads((joined_dir / f"{surah:03d}.clips.json").read_text())["clips"]
     origins = joined_dir / f"{surah:03d}.origins.json"  # where a range reciter's clips lie in his recording
     origins = dict(json.loads(origins.read_text())) if origins.exists() else None
@@ -131,11 +155,11 @@ def junctions(joined_dir, surah):
         tail, head = audio[at:at + n][-tail_n:], audio[next_at:next_at + next_n][:head_n]
         window = np.concatenate([np.zeros(tail_n - len(tail), np.int16), tail, head,
                                  np.zeros(head_n - len(head), np.int16)])
-        yield a, edges[a][1] + between + edges[b][0], window.astype(np.float32) / 32768
+        yield a, edges[a][1] + between + edges[b][0], n * 1000 // RATE, window.astype(np.float32) / 32768
 
 
 class Speller:
-    """Both models' spelling of a batch of junctions, cut where the verses meet."""
+    """Both models' spelling of a batch of junctions, cut where the verses meet, and when each sound before it began."""
 
     def __init__(self):
         import torch
@@ -185,25 +209,32 @@ class Speller:
 
     @staticmethod
     def _spell(row, letters):
-        sides, last = ["", ""], -1
+        sides, times, last, cut = ["", ""], [], -1, round(TAIL_S / FRAME_S)
         for i, p in enumerate(row):
             if p != last and p != 0:
-                sides[int(i >= TAIL_S / FRAME_S)] += letters[int(p)]
+                sides[int(i >= cut)] += letters[int(p)]
+                if i < cut:
+                    times += [round((i - cut) * FRAME_S * 1000)] * len(letters[int(p)])
             last = p
-        return sides
+        return *sides, times
 
 
 def hear(args):
     speller, rows, held = Speller(), [], []
 
     def flush():
-        for (surah, ayah, pause, _), spelled in zip(held, speller([h[3] for h in held])):
-            rows.append([surah, ayah, pause, *spelled])
+        for (surah, ayah, pause, clip, _), spelled in zip(held, speller([h[-1] for h in held])):
+            rows.append([surah, ayah, pause, clip, *spelled])
         held.clear()
 
+    only = args.listed and set(listed_verses(args.listed))
     for surah in args.surah or range(1, 115):
-        for ayah, pause, window in junctions(args.joined, surah):
-            held.append((surah, ayah, pause, window))
+        if only and not any(s == surah for s, _ in only):
+            continue
+        for ayah, pause, clip, window in junctions(args.joined, surah):
+            if only and (surah, ayah) not in only:
+                continue
+            held.append((surah, ayah, pause, clip, window))
             if len(held) == 64:
                 flush()
     if held:
@@ -211,6 +242,12 @@ def hear(args):
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
     print(f"{args.out}: {len(rows)} verse ends")
+
+
+def listed_verses(path):
+    """{(surah, ayah): (met, end) or ()} of a committed table."""
+    rows = (tuple(map(int, line.split())) for line in path.read_text().splitlines() if not line.startswith("#"))
+    return {row[:2]: row[2:] for row in rows}
 
 
 def verse_edges(con):
@@ -228,13 +265,17 @@ def table(args):
     args.out.mkdir(parents=True, exist_ok=True)
     for path in sorted(args.heard.glob("*.json"), key=lambda p: int(p.stem)):
         rows = json.loads(path.read_text())
-        listed = [(s, a) for s, a, pause, *spelled in rows
-                  if joined(edges[s, a][1], edges[s, a + 1][0], pause, spelled)]
-        lines = [f"# {names[int(path.stem)]}. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah"]
+        listed = []
+        for s, a, pause, clip, *heard_by in rows:
+            words, spelled = (edges[s, a][1], edges[s, a + 1][0]), [h[:2] for h in heard_by]
+            if joined(*words, pause, spelled):
+                ms = met_ms(*words, clip, spelled, [h[2] for h in heard_by])
+                listed.append(f"{s} {a}" if ms is None else f"{s} {a} {ms} {clip}")
+        lines = [f"# {names[int(path.stem)]}. Verses run into the next, heard by tools/build_verse_joins.py. surah ayah [met end, ms]"]
         stamp = clips_stamp(con, int(path.stem), verses)
         if stamp:
             lines.append(f"# clips: {stamp}")
-        (args.out / f"{path.stem}.txt").write_text("\n".join(lines + [f"{s} {a}" for s, a in listed]) + "\n")
+        (args.out / f"{path.stem}.txt").write_text("\n".join(lines + listed) + "\n")
         print(f"{path.stem:>3} {names[int(path.stem)]}: {len(listed)} of {len(rows)}")
 
 
@@ -244,6 +285,7 @@ def main():
     h = commands.add_parser("hear")
     h.add_argument("--joined", type=Path, required=True)
     h.add_argument("--surah", type=int, action="append")
+    h.add_argument("--listed", type=Path, help="hear again only the verse ends this table lists")
     h.add_argument("--out", type=Path, required=True)
     h.set_defaults(run=hear)
     t = commands.add_parser("table")
