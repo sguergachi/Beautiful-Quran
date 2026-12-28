@@ -10,7 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -221,7 +223,15 @@ internal fun skipShapes(phase: Float): List<List<Corner>> {
         .filter { it[1].x - it[0].x > 0.05f }
 }
 
-/** Back or Forward. Each tap runs the arrowheads round once; quick taps add up. */
+/** How far a play bar's skip targets reach outward, past their 48 dp slot. */
+internal val SkipOutwardTap = 12.dp
+
+/**
+ * Back or Forward. Each tap runs the arrowheads round once; quick taps add up.
+ * [outwardTap] widens the hit box on the side away from Play — left for Back,
+ * right for Forward — while the arrowheads stay where the plain slot put them,
+ * so Play and the glyphs never move. Callers using it pass height only.
+ */
 @Composable
 internal fun SkipButton(
     forward: Boolean,
@@ -230,6 +240,7 @@ internal fun SkipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    outwardTap: Dp = 0.dp,
 ) {
     var goal by remember { mutableFloatStateOf(0f) }
     val phase by animateFloatAsState(goal, PaperPhysics.turn(0.0005f), label = "skip")
@@ -240,11 +251,12 @@ internal fun SkipButton(
             onClick()
         },
         enabled = enabled,
-        modifier = modifier,
+        modifier = if (outwardTap > 0.dp) modifier.width(48.dp + outwardTap) else modifier,
     ) {
         Canvas(
             Modifier
                 .size(24.dp)
+                .offset(x = if (forward) -outwardTap / 2 else outwardTap / 2)
                 .semantics { contentDescription = label },
         ) {
             ink.rewind()

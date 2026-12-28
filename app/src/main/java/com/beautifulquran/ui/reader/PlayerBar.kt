@@ -292,7 +292,8 @@ fun PlayerBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastBackward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.height(48.dp),
+                        outwardTap = SkipOutwardTap,
                     )
                     QuietButton(
                         onClick = onPlayPause,
@@ -311,7 +312,8 @@ fun PlayerBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastForward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.height(48.dp),
+                        outwardTap = SkipOutwardTap,
                     )
                     QuietButton(
                         onClick = onSpeed,
