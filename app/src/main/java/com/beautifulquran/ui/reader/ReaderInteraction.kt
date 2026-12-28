@@ -66,6 +66,13 @@ object ReaderInteraction {
      * Neither is a [restoredPlace] (the verse the chapter was last left on,
      * see ChapterPlace): the reader asked for no verse, so opening there must
      * not move the paused playback.
+     *
+     * While the chapter is being *recited*, the same verse is shown without
+     * touching the voice: follow starts off, as if the reader had scrolled
+     * there, and the return pill leads back. With follow left on, the page ran
+     * to the voice and the verse asked for was never seen. [followsVoice] marks
+     * an open that asks for the recitation itself (the play bar, Continue): its
+     * verse may already be one behind, so it can't be told by its number.
      */
     fun initialState(
         requestedAyah: Int?,
@@ -74,11 +81,17 @@ object ReaderInteraction {
         playbackAyah: Int?,
         playbackRequested: Boolean = false,
         restoredPlace: Boolean = false,
+        followsVoice: Boolean = false,
     ): ReaderInteractionState {
         val target = requestedAyah?.takeIf {
-            it > 0 && isThisSurahPlaying && !isPlaying &&
+            it > 0 && isThisSurahPlaying &&
                 !playbackRequested && !restoredPlace && it != playbackAyah
         } ?: return ReaderInteractionState()
+        if (isPlaying) {
+            // Verse 1 under its basmalah (ayah 0) is where the voice already is.
+            val withVoice = followsVoice || (target == 1 && playbackAyah == 0)
+            return ReaderInteractionState(followEnabled = withVoice)
+        }
         return reduce(
             ReaderInteractionState(),
             ReaderInteractionEvent.JumpRequested(target, resumeFollowIfPlaying = false),

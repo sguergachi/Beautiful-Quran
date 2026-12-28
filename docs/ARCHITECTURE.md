@@ -476,7 +476,11 @@ ReaderFocusController ── holds the LazyListState; the sole writer to it
 - Opening a bookmark (or another explicit verse target) inside the same paused
   playlist is a manual jump: the held verse yields focus, the playlist seeks
   to the chosen verse without playing, and the transport can then resume from
-  that selection. A word tap supersedes any pending verse jump and its
+  that selection. While that chapter is being recited, the same open shows the
+  verse with follow off and leaves the voice where it is, as if the reader had
+  scrolled there; the return pill leads back. Opens that ask for the recitation
+  (`startFollowsVoice`: the play bar, Continue, the chapter-return pill) go with
+  the voice instead. A word tap supersedes any pending verse jump and its
   seek-to-zero effect before seeking to the word; a delayed jump effect checks
   that it still owns the request. Scroll, Arabic mushaf, and English leaf word
   seeks share this interaction rule.
