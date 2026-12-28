@@ -100,12 +100,15 @@ class VerseMeetingInkTest {
             val local = if (file == 1) ms - FILE_MS else ms
             val (verse, segments) = if (file == 1) sixth else fifth
             val sync = HighlightSync.sample(null,
-                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local, 0L, isPlaying = true, inkGeneration = 1L),
+                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local, 0L, isPlaying = true, inkGeneration = 1L + file, playedOn = file == 1),
                 contexts[file], HighlightCalibration(wordLeadMs = LEAD_MS))
             timeline.update(sync)
+            // The reader's own clock: a verse's first word waits for its voice, unled, so for
+            // a moment after the files change no verse has a word at all.
+            val inkMs = HighlightSync.frame(sync, 0L).inkMs
             word.value = cache.observed(
-                ayah = verse.number, info = contexts[file].timings.activeInfo(local + LEAD_MS, LEAD_MS), positionMs = local + LEAD_MS,
-                segments = segments, voiceMs = segments.first().startMs, activation = 1L, reciterId = RECITER, inkLeadMs = LEAD_MS,
+                ayah = verse.number, info = contexts[file].timings.activeInfo(inkMs, LEAD_MS), positionMs = inkMs,
+                segments = segments, voiceMs = segments.first().startMs, activation = 1L + file, playedOn = file == 1, reciterId = RECITER, inkLeadMs = LEAD_MS,
                 runsOn = { InkEngine.runsOn(verse.words.last().arabic, sixth.first.words.first().arabic, join).takeIf { file == 0 } },
             )
         }
@@ -223,7 +226,7 @@ class VerseMeetingInkTest {
         const val START_MS = 16_300L
         const val END_MS = 20_620L
         const val STEP_MS = 20L
-        const val SHOT_MS = 120L
+        const val SHOT_MS = 60L
         /** Columns of bare paper that part two words. */
         const val GAP = 14
     }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.TajweedPacing
 
 /** Shared ink clocks for one ayah — used by [AyahBlock] and mushaf lines. */
@@ -234,7 +235,22 @@ internal data class VerseArrival(val surahId: Int, val ayah: Int, val word: Acti
 
     /** Whether [first], the verse's own active word, is this arrival's: played on into, not tapped or sought. */
     fun leadsInto(first: ActiveWord): Boolean = first.wordPosition == 1 && !first.isRepeat && !first.fromTap && first.tapStartPosition == null &&
-        first.playbackActivation == word.playbackActivation && first.reciterId == word.reciterId
+        carries(first.playbackActivation, first.playedOn) && first.reciterId == word.reciterId
+
+    /**
+     * Whether the verse is still the one the voice was carried into, in ink
+     * generation [generation]. Each file is a generation of its own, the change
+     * from one to the next counting as one ([PlaybackPositionEvents]), so the
+     * join lives on in the next one only if the voice got there by itself.
+     */
+    fun carries(generation: Long, playedOn: Boolean): Boolean = playedOn && generation == word.playbackActivation + 1L
+
+    /** [carries] for a clock reading of either file, while neither verse has a word. */
+    fun carries(at: HighlightPlaybackSample): Boolean = at.item.surah == surahId && when (at.item.ayah) {
+        ayah - 1 -> at.inkGeneration == word.playbackActivation
+        ayah -> carries(at.inkGeneration, at.playedOn)
+        else -> false
+    }
 }
 
 /**
@@ -265,9 +281,7 @@ internal fun rememberVerseArrival(ayah: Ayah, closing: ActiveWord?, activeWord: 
     val held = remember(ayah.surahId, ayah.number) { arrayOfNulls<VerseArrival>(1) }
     val between = remember(timeline, ayah.surahId, ayah.number) {
         derivedStateOf {
-            timeline.sample.value?.sample?.item?.let {
-                it.surah == ayah.surahId && (it.ayah == ayah.number || it.ayah == ayah.number - 1)
-            } == true
+            timeline.sample.value?.sample?.let { held[0]?.carries(it) } == true
         }
     }
     val arrival = verseArrival(held[0], ayah.surahId, ayah.number, closing, activeWord) { between.value }

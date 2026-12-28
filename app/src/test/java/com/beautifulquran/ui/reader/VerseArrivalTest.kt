@@ -7,6 +7,8 @@ import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.VerseJoins
+import com.beautifulquran.domain.HighlightItem
+import com.beautifulquran.domain.HighlightPlaybackSample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -27,8 +29,9 @@ class VerseArrivalTest {
         activation = 4, playbackActivation = 4, reciterId = 20, runsOnFrom = waliyya,
     )
     private val first = ActiveWord(
+        // The player starts a new ink generation with every file.
         ayah = 6, wordPosition = 1, startMs = 0, durationMs = 1_200, spokenMs = 1_200,
-        activation = 4, playbackActivation = 4, reciterId = 20,
+        activation = 5, playbackActivation = 5, reciterId = 20, playedOn = true,
     )
 
     private fun step(held: VerseArrival?, closing: ActiveWord? = null, active: ActiveWord? = null, between: Boolean = true) =
@@ -52,9 +55,23 @@ class VerseArrivalTest {
         assertNull(step(null, closing = closing.copy(ayah = 4)))
         val held = step(null, closing = closing)
         assertNull("the voice left", step(held, between = false))
-        assertNull("a seek to the word", step(held, active = first.copy(playbackActivation = 5)))
+        assertNull("a seek to the word", step(held, active = first.copy(playedOn = false)))
+        assertNull("the verse again, later", step(held, active = first.copy(playbackActivation = 6)))
         assertNull("a tap", step(held, active = first.copy(fromTap = true)))
         assertNull("another reciter", step(held, active = first.copy(reciterId = 1)))
+    }
+
+    @Test
+    fun `the moment between two files is held only while the voice plays through it`() {
+        val held = requireNotNull(step(null, closing = closing))
+        fun at(ayah: Int, generation: Long, playedOn: Boolean = false, surah: Int = 19) =
+            held.carries(HighlightPlaybackSample(HighlightItem(surah, ayah, 20), 0, 0, isPlaying = true, inkGeneration = generation, playedOn = playedOn))
+        assertTrue("the end of the verse left", at(5, 4))
+        assertTrue("the next file, before its voice", at(6, 5, playedOn = true))
+        assertFalse("sought to", at(6, 5))
+        assertFalse("sought back in the verse left", at(5, 5))
+        assertFalse(at(7, 5, playedOn = true))
+        assertFalse(at(6, 5, playedOn = true, surah = 20))
     }
 
     @Test

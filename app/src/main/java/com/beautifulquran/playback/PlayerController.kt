@@ -50,7 +50,12 @@ data class PlaybackPositionEvents(
     val reason: Int = Player.DISCONTINUITY_REASON_INTERNAL,
     val itemChanged: Boolean = false,
     val positionMs: Long = 0L,
-)
+    /** The [inkId] that began by the voice playing on from one file into the next,
+     * not by a seek: a verse he joins keeps its ink across that change. */
+    val playedOnInkId: Long? = null,
+) {
+    val playedOn: Boolean get() = playedOnInkId == inkId
+}
 
 data class PlayerUiState(
     val isConnected: Boolean = false,
@@ -94,6 +99,7 @@ internal fun PlaybackPositionEvents.afterDiscontinuity(
     reason = reason,
     itemChanged = itemChanged,
     positionMs = positionMs,
+    playedOnInkId = if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION && itemChanged) inkId + 1L else playedOnInkId,
 )
 
 /**

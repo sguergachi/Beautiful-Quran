@@ -468,6 +468,14 @@ passes over it. The word then takes no second entry hold. `VerseMeetingInkTest`
 reads this off the drawn lines, scroll and page, dark and paper. Inside a verse
 the hold is already the next word's own time, so nothing changes there.
 
+**Across the change of file.** The player gives every file a new ink generation
+(`PlaybackPositionEvents.inkId`), as it does a seek, so a changed number alone
+does not end a join. `playedOn` says the voice got there by playing on; only then,
+and only in the very next generation, does the next verse keep the ink it was
+lent (`VerseArrival.carries`). Between the files no verse has an active word for
+up to half a second, and the lent letter must stand through that too. A test that
+feeds both files one generation, or leads the first word in, shows neither.
+
 **At playback** (`VerseJoins.runsOn`) a listed verse runs on only if the next one
 follows at once: not with a pause between verses, not when a repeat turns back
 there, not at the chapter's end. `ActiveWord.runsOnFrom` then marks the closing

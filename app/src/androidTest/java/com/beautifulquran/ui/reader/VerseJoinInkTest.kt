@@ -59,11 +59,11 @@ class VerseJoinInkTest {
             file = next
             val (verse, segments) = files[file]
             timeline.update(HighlightSync.sample(null,
-                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local, 0L, isPlaying = true, inkGeneration = 1L),
+                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local, 0L, isPlaying = true, inkGeneration = 1L + next, playedOn = next == 1),
                 contexts[file], HighlightCalibration(wordLeadMs = LEAD_MS)))
             word.value = cache.observed(
                 ayah = verse.number, info = contexts[file].timings.activeInfo(local + LEAD_MS, LEAD_MS), positionMs = local + LEAD_MS,
-                segments = segments, voiceMs = segments.first().startMs, activation = 1L, reciterId = RECITER, inkLeadMs = LEAD_MS,
+                segments = segments, voiceMs = segments.first().startMs, activation = 1L + next, playedOn = next == 1, reciterId = RECITER, inkLeadMs = LEAD_MS,
                 runsOn = { RunsOn(verse.words.last().arabic).takeIf { joins && next == 0 } },
             )
         }
