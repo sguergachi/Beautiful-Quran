@@ -29,6 +29,7 @@ from reciter_align import artifact as alignment_artifact  # noqa: E402
 
 SPF = index_tool.SAMPLES_PER_FRAME
 SEAM_TOLERANCE_MS = 150
+JOINED_MS = 120  # sounds this close share one seam: no quiet lies between them
 
 
 def decode(data, fmt):
@@ -124,10 +125,16 @@ def verify_surah(surah, source_dir, index, record):
             # the edge of a verse that runs into the next is never later than 250 ms past its last word.
             onset = max(r["onsetMs"], words[r["first"]][2] - 250)
             offset = min(r["offsetMs"], words[r["last"]][3] + 250)
+            # Said in one breath with a neighbour there is no edge to detect: the seam is then
+            # chosen between the two words (build_verse_index.plan_cuts), and only they must be whole.
             if i:
                 onset = max(onset, all_runs[i - 1]["offsetMs"])
+                if r["onsetMs"] - all_runs[i - 1]["offsetMs"] <= JOINED_MS:
+                    onset = words[r["first"]][2]
             if i + 1 < len(all_runs):
                 offset = min(offset, all_runs[i + 1]["onsetMs"])
+                if all_runs[i + 1]["onsetMs"] - r["offsetMs"] <= JOINED_MS:
+                    offset = words[r["last"]][3]
             if begin_ms - SEAM_TOLERANCE_MS <= onset and offset <= finish_ms + SEAM_TOLERANCE_MS:
                 own_passes += 1
                 continue

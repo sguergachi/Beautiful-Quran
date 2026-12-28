@@ -17,7 +17,9 @@ from reciter_align.backends import MuaalemSkeleton, one_per_hold  # noqa: E402
 from reciter_align.acoustics import Energy  # noqa: E402
 from reciter_align.pipeline import (_after_the_stop, _at_the_breath, _first_sounds, _heard_only_by_check,  # noqa: E402
                                     _held_starts, _merged_from_the_check, _misspelt, _spoken_forms, _without_false_starts)
-from reciter_align.reorder import best_order, reorder, said_again, with_neighbours  # noqa: E402
+from reciter_align.reorder import (  # noqa: E402
+    WHOLE_VERSES, best_order, heard_by_one, reorder, said_again, whole_words, with_neighbours)
+from reciter_align.slices import on_recording  # noqa: E402
 from reciter_align.route import RouteConfig, _rivals, resolve_route  # noqa: E402
 from reciter_align.text import ISTIADHA, Word, consonants, letter_names, letters, opening_words, surah_words  # noqa: E402
 from reciter_align.viterbi import forced_align, segments  # noqa: E402
@@ -367,6 +369,55 @@ def test_a_reciter_who_runs_into_the_next_verse_and_comes_back():
     # The other verse alone never stands in for this one's words.
     other, _ = speak(backend, [(w.text, 0.12) for w in script[3:6]], 0.3)
     assert with_neighbours(verse, [(other, backend)] * 2, around) is verse
+
+
+def test_a_reciter_who_reads_on_for_verses_and_takes_them_again():
+    # Al-Ajmi 70:10 reads 10, then 6 to 10; the route began before its verse and lost the first reading.
+    backend = SpellingBackend()
+    around = [w for w in surah_words(70, merged=False) if w.ayah <= 20]
+    at = lambda *ayahs: [w for a in ayahs for w in around if w.ayah == a]  # noqa: E731
+    script = at(10, 6, 7, 8, 9, 10)
+    em, _ = speak(backend, [(w.text, 0.12) for w in script], 0.3)
+    route = [replace(w, inserted=True) for w in at(6, 7, 8, 9)] + at(10)
+    told = with_neighbours(route, [(em, backend)] * 2, around, {10}, 24.0)  # synthetic letters weigh less than real ones
+    assert [(w.ayah, w.pos) for w in told] == [(w.ayah, w.pos) for w in script]
+    # A few letters that would pass for a word of a verse further off are not enough.
+    plain, _ = speak(backend, [(w.text, 0.12) for w in at(10) + at(3)[:1]], 0.3)
+    assert with_neighbours(at(10), [(plain, backend)] * 2, around, {10}, WHOLE_VERSES) == at(10)
+
+
+def test_a_repeat_one_model_is_silent_in_is_settled_by_the_third():
+    # Noreen Siddique 28:80: "waylakum thawabu 'llahi khayrun liman amana" twice, four letters of it to one model.
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(28, merged=False) if w.ayah == 80]
+    order = [*range(1, 11), *range(6, 17)]
+    said = [verse[p - 1] for p in order]
+    full, starts = speak(backend, [(w.text, 0.12) for w in said], 0.3)
+    deaf = full.copy()
+    deaf[starts[10]:starts[15]] = full[-1]  # the second model writes nothing through the repeat
+    once, _ = speak(backend, [(w.text, 0.12) for w in verse], 0.3)
+    both = [(full, backend), (deaf, backend)]
+    told = heard_by_one(verse, both, verse, lambda: (full, backend))
+    assert [w.pos for w in told] == order
+    assert [w.inserted for w in told] == [False] * 10 + [True] * 5 + [False] * 6
+    assert heard_by_one(verse, both, verse, lambda: (deaf, backend)) is verse
+
+    def never():
+        raise AssertionError("asked for nothing")
+    assert heard_by_one(verse, [(once, backend)] * 2, verse, never) is verse
+
+
+def test_a_word_said_whole_before_the_restart_is_a_repeat_not_a_fragment():
+    # Al-Muaiqly 34:16 "jannatayni, jannatayni": it had been a word broken off after three letters.
+    backend = SpellingBackend()
+    verse = [w for w in surah_words(34, merged=False) if w.ayah == 16]
+    part = replace(verse[7], text=letters(verse[7].text)[:3], kind="fragment", inserted=True)
+    route = [*verse[:7], part, *verse[7:]]
+    twice, _ = speak(backend, [(w.text, 0.12) for w in [*verse[:8], *verse[7:]]], 0.3)
+    told = whole_words(route, [(twice, backend)] * 2)
+    assert [w.pos for w in told] == [*range(1, 9), *range(8, 17)] and all(w.kind == "verse" for w in told)
+    broken, _ = speak(backend, [(w.text, 0.12) for w in route], 0.3)
+    assert whole_words(route, [(broken, backend)] * 2) is route
 
 
 def test_speech_without_a_word_and_words_without_speech_are_reported():
@@ -788,7 +839,7 @@ def test_a_verse_ending_in_tanwin_keeps_its_nasal_at_a_run_together_seam():
     pcm = np.full(ms_to_samples(6000), 3000, dtype=np.int16)
     pcm[ms_to_samples(2560):ms_to_samples(2640)] = 800
     pcm[ms_to_samples(2760):ms_to_samples(2840)] = 1500
-    units = [(0, 3600, "verse", "82:13", 100, 2500), (3400, 5900, "verse", "82:14", 3500, 5800)]
+    units = [(0, 2900, "verse", "82:13", 100, 2500), (2800, 5900, "verse", "82:14", 2880, 5800)]
     frames = len(pcm) // SAMPLES_PER_FRAME
 
     def seam_ms(tanwin):
@@ -796,6 +847,11 @@ def test_a_verse_ending_in_tanwin_keeps_its_nasal_at_a_run_together_seam():
         return end * SAMPLES_PER_FRAME * 1000 / RATE
     assert 2500 < seam_ms(frozenset()) < 2660, seam_ms(frozenset())  # without: cut in the nasal
     assert 2700 < seam_ms({"82:13"}) < 2860, seam_ms({"82:13"})      # with: cut at the joint
+    # A last vowel held for a second into the next verse is this verse's to its end, dip and all (Ghamdi
+    # 80:1 tawallaaa, cut 1.7 s early).
+    held = [(0, 3390, "verse", "82:13", 100, 2500), (3400, 5900, "verse", "82:14", 3900, 5800)]
+    end = plan_cuts(82, pcm, held, frames)["82:13"][1] * SAMPLES_PER_FRAME * 1000 / RATE
+    assert 3600 < end < 3900, end
     # Where the next verse's first word follows at once (Tawfeek 4:62 tawfiqan ula'ika), the n is
     # carried onto it: the nasal is kept only up to that word's attack, never cut into it.
     units[1] = (2400, 5900, "verse", "82:14", 2520, 5800)
@@ -833,6 +889,33 @@ def test_clip_alignment_rebases_each_verse_onto_its_own_clip():
     # repeat kept as a second pass, ending inside the clip rather than at the far offset.
     assert [seg[:2] for seg in rows[(1, 2)]] == [[1, 0], [2, 400], [2, 1200]], rows[(1, 2)]
     assert rows[(1, 2)][-1][2] <= 2000, rows[(1, 2)]
+
+
+def test_slices_go_back_on_the_recordings_clock_with_their_whole_voice():
+    # Tawfeek 19:7: his verse closes on a vowel held 1.6 s past the word's last letter, over a short dip.
+    rate = 16_000
+    tone = lambda s, db=-10: np.full(round(s * rate), 10 ** (db / 20), np.float32)  # noqa: E731
+    hush = lambda s: np.full(round(s * rate), 1e-4, np.float32)  # noqa: E731
+    #                  1:1 "a b" ends its last letter at 3.0, dips, is held to 5.0;  a breath;  1:2 from 6.0
+    audio = np.concatenate([hush(1), tone(2), tone(0.1, -40), tone(1.9), hush(1), tone(2), hush(1)])
+
+    def heard(ayah, *spans):
+        return {"words": [[ayah, i + 1, a, b, 0.0] for i, (a, b) in enumerate(spans)],
+                "runs": [{"ayah": ayah, "first": 0, "last": len(spans) - 1, "onsetMs": 0, "offsetMs": 0}],
+                "review": {"inserted": [], "unexplainedSpeech": [], "weakWords": []}}
+
+    record = on_recording(2, audio, {1: heard(1, (400, 1200), (1400, 2200)), 2: heard(2, (300, 1500))},
+                          {1: round(0.8 * rate), 2: round(5.9 * rate)}, [])
+    assert [w[:4] for w in record["words"]] == [[1, 1, 1000, 1800], [1, 2, 2000, 2800], [2, 1, 6000, 7200]]
+    first, second = record["runs"]
+    assert abs(first["offsetMs"] - 5000) <= 20 and abs(second["onsetMs"] - 6000) <= 20, record["runs"]
+
+    # Read with hardly a pause, the quietest tenth is his own softer voice (Abbad's an-Najm): a vowel
+    # held 8 dB down is still voice.
+    audio = np.concatenate([tone(2), tone(2, -18), tone(0.3, -40), tone(6), tone(8), hush(0.2)])
+    record = on_recording(2, audio, {1: heard(1, (400, 1200), (1400, 2200)), 2: heard(2, (300, 1500))},
+                          {1: 0, 2: round(4.2 * rate)}, [])
+    assert abs(record["runs"][0]["offsetMs"] - 4000) <= 20, record["runs"]
 
 
 def main():

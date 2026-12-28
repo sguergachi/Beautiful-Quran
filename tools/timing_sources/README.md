@@ -41,19 +41,19 @@ hashes bind all 114 source files and all 6,236 clip prefixes used by the map.
 Tawfeek As-Sawaigh has no per-verse source at all: the app streams each verse as a
 byte range of his public surah recording (`tawfeek-verse-index.json`). His word times
 are our own, from `tools/reciter_align` (`tawfeek-alignment.json.gz`, pinned to the
-SHA-256 of all 114 recordings). Every inserted opening or repeat is supported by two
-acoustic models; a word two models place more than half a second apart is decided by a
-third, and kept for review when all three differ. Regenerate with `python -m
-reciter_align align` then `pack`, then `build_verse_index.py --reciter tawfeek`.
+SHA-256 of all 114 recordings). MMS-300m aligned the whole surahs first and made the cuts;
+since December 2026 the times are those of the two phoneme models, which heard each slice
+as a clip, and the cuts were made again from them (`reciter_align/slices.py`: `join`, hear,
+`pack`, then `build_verse_index.py --reciter tawfeek`, and the slices whose cut moved over
+speech heard once more). The spoken openings between verses are still the first pass's.
 
 Saad Al-Ghamdi, Ahmed Al-Ajmi, Fares Abbad and Ali Al-Hudhaify are streamed and timed
 the same way from QuranicAudio's whole-surah recordings (`<key>-verse-index.json`,
 `<key>-alignment.json.gz`; keys in `tools/range_reciters.py`). Maher Al-Muaiqly streams
 from EveryAyah's 128 kbps clips; `muaiqly-alignment.json.gz` is our alignment of those
 exact clips, each aligned alone to its own verse (`reciter_align join`, then `align
---clips`; each clip pinned by its size and each surah by a hash over its clips' hashes).
+--clips`; each clip pinned by its size and each surah by a hash over its clips' hashes). It too
+was first timed by MMS and is now by the two phoneme models.
 
 Noreen Muhammad Siddique (`noreen-*`) is a range reciter like Ghamdi, from QuranicAudio's
 Naqaa Studio recording, in the riwaya of ad-Duri ʿan Abi ʿAmr, aligned to the Hafs text.
-It was aligned with `align --swap-models` on a GPU shared with other work: same models and
-precision, each moved onto the GPU only while it runs.

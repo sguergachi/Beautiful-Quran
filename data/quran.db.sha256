@@ -7,5 +7,5 @@
 # Regenerated the database? Change BOTH lines below:
 #   1. bump `version` and QuranDatabase.DB_FILE_NAME together (quran-vN -> vN+1)
 #   2. record the new digest: sha256sum data/quran.db
-version=quran-v81.db
-sha256=1ff04d5743e04df4a2f59dd101e8698e31b40d9a3169b5811c96106058c10fa4
+version=quran-v83.db
+sha256=436d44963191828041479f51b97daa7bae30eb0acb110d7d4a181d8ae972a3b9

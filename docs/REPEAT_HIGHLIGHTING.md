@@ -25,6 +25,8 @@ peer repeats. The Alafasy 28:9 audit reproduces the visible chain jump from word
 
 As of `quran-v81.db` every voice's repeats are bundled and heard by our own
 aligner (`tools/reciter_align`); see [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md#our-own-timings-replace-them).
+From `quran-v83.db` the last seven that a general speech model (MMS) had timed are heard by the same two
+recitation-tuned models as the rest.
 What follows describes the six QF voices from `quran-v66.db` to `v80`, whose
 views older app versions still download.
 
@@ -160,8 +162,9 @@ that clip is retained, including the full or partial re-says found in 163 clips.
 Every other bundled voice carries our own alignment of the audio it streams, so its repeats
 come from listening, not from anyone's data. Six of them (`CLIP_ALIGNED_RECITERS`: Ash-Shuraym,
 Al-Shatri, both Mujawwads, the Muallim and Al-Tablawi) shipped one-pass quran-align rows until
-December 2026 and never showed a repeat. They are heard by two phoneme models trained on
-recitation; a repeat ships only when both support it. See
+December 2026 and never showed a repeat. All are heard by two phoneme models trained on
+recitation. A repeat ships when both support it, or when the first hears it plainly, the second
+writes nothing there, and a third bears the first out. See
 [tools/reciter_align](../tools/reciter_align/README.md#phoneme-models---model-muaalem---check-hafs).
 
 ## How a repeat is detected

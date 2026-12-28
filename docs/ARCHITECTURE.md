@@ -246,10 +246,12 @@ launch, before a download may resume (Android `dropStaleVerseClips`; web
 `dropStaleVerseClips` in `verseClips.ts`).
 
 His word times are our own: `tools/reciter_align` (see its README) aligns the same
-recordings to the canonical text with MMS-300m CTC, finds the istiadha and basmala
-he says at section breaks and the phrases he repeats, audits every verse with a
-second model (XLSR-53 Arabic), and commits one hash-pinned artifact,
-`tools/timing_sources/tawfeek-alignment.json.gz`. No third-party timing data is
+recordings to the canonical text and commits one hash-pinned artifact,
+`tools/timing_sources/tawfeek-alignment.json.gz`. A first pass over the whole surah
+(MMS-300m) found the istiadha and basmala he says at section breaks and cut the
+verses; each slice was then heard on its own by the two phoneme models trained on
+recitation that time every other voice, and the recording cut again from what they
+heard (`reciter_align/slices.py`). No third-party timing data is
 involved, so the result ships in the public repo, the APK and the web build.
 Audio is from mp3quran.net, credited in-app. Run on quran.com's own whole-surah
 files for three of our other reciters, it matches their word starts to a median

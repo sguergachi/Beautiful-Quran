@@ -220,7 +220,7 @@ If host Vulkan is broken on your machine, you can still fall back with
 | Uthmani text + Saheeh Intl. translation | [quran-json](https://github.com/risan/quran-json) (Tanzil / Al Quran Cloud) | free with attribution |
 | Word-by-word gloss + transliteration + QCF layout (runtime cache only) | Quran Foundation authenticated Content API | governed by QF Developer Terms |
 | Root / lemma / morphology | [Quranic Arabic Corpus](http://corpus.quran.com) v0.4 | free with attribution + link |
-| Word timings, repeats included | our own alignment of each recording ([tools/reciter_align](tools/reciter_align/README.md)) | with Quran Muaalem v3.2 and quran-phoneme-w2v-bert (MIT), XLSR-53 Arabic (Apache 2.0), MMS (CC-BY-NC 4.0) |
+| Word timings, repeats included | our own alignment of each recording ([tools/reciter_align](tools/reciter_align/README.md)) | with Quran Muaalem v3.2 and quran-phoneme-w2v-bert (MIT), and MMS (CC-BY-NC 4.0) as arbiter |
 | Yasser Al-Dosari word timings | [Qur'anic Universal Audio](https://github.com/Wider-Community/quranic-universal-audio) | CC-BY 4.0 |
 | Recitation audio | [everyayah.com](https://everyayah.com) | free; rights remain with reciters |
 | Arabic typeface | KFGQPC HAFS Uthmanic Script, King Fahd Complex | redistribution permission/official license confirmation pending |
