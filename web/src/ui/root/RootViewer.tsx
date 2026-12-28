@@ -7,6 +7,7 @@ import { useBookSpread, useLooseSheetSlot } from '../paper/bookSpread'
 import { SHEET_LAY_SCHEDULE, playFlip } from '../paper/pageTurnSounds'
 import { appStore, useAppSelector, type RootViewerState } from '../../store/appStore'
 import { IconClose, IconVolumeUp } from '../icons/PlaybackIcons'
+import { DisclosureChevron } from '../kit/DisclosureChevron'
 import { featureSummary, posLabel, spacedRoot } from './morphologyLabels'
 import {
   DICTIONARY_PREVIEW_SENSES,
@@ -526,7 +527,7 @@ function RootViewerBleed({
                         <span className="root-chapter-name"><i>{section.surahId}</i>{section.surahName}</span>
                         <span className="root-chapter-meta" aria-hidden="true">
                           <span className="root-chapter-count">{section.occurrences.length}</span>
-                          <span className="root-chapter-disclosure">{open ? '⌄' : '‹'}</span>
+                          <DisclosureChevron expanded={open} className="root-chapter-disclosure" />
                         </span>
                       </button>
                       {open ? (

@@ -73,7 +73,7 @@ import com.beautifulquran.ui.settings.applyReadingLayout
 import com.beautifulquran.ui.settings.applyReadingMode
 import com.beautifulquran.ui.settings.label
 import com.beautifulquran.ui.settings.showsScrollChrome
-import com.beautifulquran.ui.theme.DisclosureChevron
+import com.beautifulquran.ui.theme.ForwardChevron
 import com.beautifulquran.ui.theme.InkCircledChoiceRow
 import com.beautifulquran.ui.theme.LocalThemeMode
 import com.beautifulquran.ui.theme.PaperPhysics
@@ -663,6 +663,6 @@ private fun PanelRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        if (opens) DisclosureChevron(expanded = false, modifier = Modifier.offset(x = ChevronBearing))
+        if (opens) ForwardChevron(modifier = Modifier.offset(x = ChevronBearing))
     }
 }

@@ -2097,7 +2097,7 @@ export function ReaderScreen({
               </button>
               <button
                 type="button"
-                className="ctrl"
+                className="ctrl skip skip-back"
                 aria-label="Fast backward"
                 disabled={!thisSurahLoaded}
                 onClick={() => { setSkipBackTick((tick) => tick + 1); void appStore.fastBackward() }}
@@ -2122,7 +2122,7 @@ export function ReaderScreen({
               </button>
               <button
                 type="button"
-                className="ctrl"
+                className="ctrl skip skip-fwd"
                 aria-label="Fast forward"
                 disabled={!thisSurahLoaded}
                 onClick={() => { setSkipFwdTick((tick) => tick + 1); void appStore.fastForward() }}

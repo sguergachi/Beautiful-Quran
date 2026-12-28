@@ -10,7 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -221,7 +223,18 @@ internal fun skipShapes(phase: Float): List<List<Corner>> {
         .filter { it[1].x - it[0].x > 0.05f }
 }
 
-/** Back or Forward. Each tap runs the arrowheads round once; quick taps add up. */
+/** How far a play bar's skip targets reach outward, past their 48 dp slot. */
+internal val SkipOutwardTap = 12.dp
+
+/**
+ * Back or Forward. Each tap runs the arrowheads round once; quick taps add up.
+ * [outwardTap] widens the hit box past [slotWidth] on the side away from Play —
+ * left for Back, right for Forward. The arrowheads stay centred on the plain
+ * [slotWidth] slot, so the caller must absorb [outwardTap] on the outer side
+ * (a gap shrunk by the same amount, or solved slack in the row) or every
+ * neighbour shifts outward by it. Callers using it pass height only in
+ * [modifier]; the width comes from [slotWidth] + [outwardTap] here.
+ */
 @Composable
 internal fun SkipButton(
     forward: Boolean,
@@ -230,6 +243,8 @@ internal fun SkipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    outwardTap: Dp = 0.dp,
+    slotWidth: Dp = 48.dp,
 ) {
     var goal by remember { mutableFloatStateOf(0f) }
     val phase by animateFloatAsState(goal, PaperPhysics.turn(0.0005f), label = "skip")
@@ -240,11 +255,12 @@ internal fun SkipButton(
             onClick()
         },
         enabled = enabled,
-        modifier = modifier,
+        modifier = if (outwardTap > 0.dp) modifier.width(slotWidth + outwardTap) else modifier,
     ) {
         Canvas(
             Modifier
                 .size(24.dp)
+                .offset(x = if (forward) -outwardTap / 2 else outwardTap / 2)
                 .semantics { contentDescription = label },
         ) {
             ink.rewind()
