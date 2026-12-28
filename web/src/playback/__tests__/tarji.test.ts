@@ -129,6 +129,7 @@ function capture(name: string) {
 describe('shipped reciter tunings', () => {
   it.each([
     ['minshawi_5_2_w14', 4], ['hani_2_14_w16', 7], ['tawfeek_114_2_w2', 20], ['abbad_3_7_w36', 24],
+    ['dosari_37_8_w9', 9],
   ])('%s is the exported one', (name, reciterId) => {
     const { json } = capture(name)
     expect(json.reciterId).toBe(reciterId)
@@ -144,6 +145,15 @@ describe('shipped reciter tunings', () => {
     const { lit } = capture('minshawi_5_2_w14')
     expect(lit(TARJI_DEFAULTS)).toBeGreaterThanOrEqual(30)
     expect(lit(reciterTarjiKnobs(4))).toBe(0)
+  })
+  it('Al-Dosari pulses on his held 37:8 ending where stock settings do not', () => {
+    // The whole verse: the capture alone is too short a piece of the hold.
+    const wav = readFileSync(new URL('../../../../app/src/test/resources/tarji/dosari_37_8_8k.wav', import.meta.url)).subarray(44)
+    const pcm = Float32Array.from({ length: wav.length / 2 }, (_, i) => wav.readInt16LE(i * 2) / 32768)
+    const lit = (knobs: TarjiKnobs) =>
+      analyzeRecording(pcm, knobs, 9).event.slice(6958 / 20, 7828 / 20).filter((e) => e >= 0).length
+    expect(lit(TARJI_DEFAULTS)).toBe(0)
+    expect(lit(reciterTarjiKnobs(9))).toBeGreaterThanOrEqual(30)
   })
   it.each([['tawfeek_114_2_w2', 20], ['abbad_3_7_w36', 24]] as const)(
     '%s still pulses', (name, id) => expect(capture(name).lit(reciterTarjiKnobs(id))).toBeGreaterThanOrEqual(30))

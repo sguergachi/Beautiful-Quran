@@ -129,6 +129,13 @@ later lab edits persist normally and other reciters' profiles are untouched.
   and this tuning keeps it plain, so Minshawi glints only on what clears the
   higher bar.
 
+- **Yasser Al-Dosari** (id 9), from `tarji_9_37_8_w9.json` (جَانِبٖ in 37:8):
+  200% brightness, 2.7–8.2 Hz, 1,041 ms minimum hold, 0.046 minimum depth, 0.15
+  periodicity, 1% quietest voice, 56% drama, 0.3 pitch drift, 50 ms attack,
+  100 ms release. Over the whole verse stock settings leave this word
+  plain and these light it (`dosari_37_8_8k.wav`); the capture alone is too short
+  a piece of the hold to pass the drama bar.
+
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
 the shipped knobs equal to it and checks that its capture still pulses. Web
 carries the same tunings (`reciterTarjiKnobs` in `tarji.ts`), held to the same
