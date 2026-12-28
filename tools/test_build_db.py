@@ -11,6 +11,7 @@ See ``tools/timing_patch_cases/README.md``.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -25,9 +26,10 @@ sys.path.insert(0, str(TOOLS))
 from build_db import (  # noqa: E402
     AUDIO_ONSETS_DIR,
     QCF_V2_FIRST_CODEPOINT,
-    QURAN_ALIGN_ADDITIONS,
-    QDC_REPEAT_RECITERS,
+    CLIP_ALIGNED_RECITERS,
+    OWN_ALIGNMENT_IDS,
     RECITERS,
+    YASSER_RECITER_ID,
     adjust_qdc_segments,
     apply_boundary_repair,
     apply_clocked_timing_repair,
@@ -45,6 +47,7 @@ from build_db import (  # noqa: E402
     merge_verified_word_split,
     apply_audit_holds,
     append_new_reciter_timings,
+    load_clip_alignment_timings,
     discard_false_same_position_lead,
     discard_unspoken_rewind_onset,
     declared_reciter_rows,
@@ -68,7 +71,7 @@ from build_db import (  # noqa: E402
     trim_to_next_start,
 )
 import detect_audio_onsets as onset_detector  # noqa: E402
-from qf_timing_assets import QF_TIMING_SLUGS, RUNTIME_DELIVERY, verify_asset_transition  # noqa: E402
+from qf_timing_assets import DELIVERY, QF_TIMING_SLUGS, retired_rows, verify_asset_transition  # noqa: E402
 from timing_delta import (  # noqa: E402
     build_delta,
     load_corpus_bootstraps,
@@ -400,20 +403,23 @@ def check_audio_onset_pipeline():
         patch.object(
             onset_detector,
             "fetch_prefix",
-            side_effect=[(xing, 999_999), (xing, 999_999)],
+            side_effect=[(xing, 999_999)] * 3,
         ) as fetch,
         patch.object(
             onset_detector,
             "analyze_prefix",
-            side_effect=[onset_detector.IncompletePrefix("EOF"), 6_636],
-        ),
+            side_effect=[*[onset_detector.IncompletePrefix("EOF")] * 2, 9_946],
+        ) as analyze,
     ):
-        retry = onset_detector.detect_onset("Hani_Rifai_192kbps", (5, 109))
-    retry_ok = retry == (6_636, 2_612) and [
+        retry = onset_detector.detect_onset("Minshawy_Mujawwad_192kbps", (7, 13))
+    retry_ok = retry == (9_946, 2_612) and [
+        call.args[1] for call in analyze.call_args_list
+    ] == [8, 8, 20] and [
         call.args[1] for call in fetch.call_args_list
     ] == [
         onset_detector.INITIAL_RANGE_BYTES,
         onset_detector.RETRY_RANGE_BYTES,
+        onset_detector.LONG_RANGE_BYTES,
     ]
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -520,6 +526,39 @@ def check_completion_pipeline():
     )
 
 
+def spoken(*runs):
+    return [p for first, last in runs for p in range(first, last + 1)]
+
+
+# (reciter, surah, ayah) -> the words in the order said, as both models hear them
+REPEAT_ORDERS = {
+    (1, 2, 14): spoken((1, 11), (7, 16)),
+    (1, 4, 141): spoken((1, 18), (18, 36)),
+    (1, 7, 42): spoken((1, 9), (5, 12), (10, 15)),
+    (1, 9, 37): spoken((1, 14), (14, 31)),
+    (1, 9, 50): spoken((1, 14), (14, 16)),
+    (1, 9, 92): spoken((1, 14), (14, 23)),
+    (1, 9, 118): spoken((1, 15), (15, 31)),
+    (1, 28, 9): spoken((1, 15), (10, 18)),
+    (1, 55, 48): spoken((1, 2)),  # one long word, which Quran.com took for two
+    (2, 10, 49): spoken((1, 22)),  # the clip runs on into "qul" of 10:50
+    (4, 5, 2): spoken((1, 14), (13, 52)),
+    (4, 18, 16): spoken((1, 14), (7, 19)),
+    (5, 5, 60): spoken((1, 12), (10, 27)),
+    (5, 16, 35): spoken((1, 13), (13, 32)),
+    (5, 49, 2): spoken((1, 12), (10, 22)),
+    (7, 4, 4): spoken((1, 12), (12, 14)),
+    (7, 4, 19): spoken((1, 17), (17, 32), (30, 34)),
+    (7, 5, 2): spoken((1, 22), (19, 52)),
+    (7, 7, 9): spoken((1, 7), (6, 11)),
+    (7, 12, 26): spoken((1, 16), (16, 19)),
+    (7, 22, 55): spoken((1, 16)),  # held words; Quran.com made repeats of them, and in 74:52
+    (7, 34, 14): spoken((1, 22), (18, 27)),
+    (7, 44, 22): spoken((1, 6), (1, 6)),
+    (7, 74, 52): spoken((1, 9)),
+}
+
+
 def audit_bundled_db(database_path=ROOT / "data/quran.db"):
     db = sqlite3.connect(database_path)
     counts = {
@@ -561,12 +600,12 @@ def audit_bundled_db(database_path=ROOT / "data/quran.db"):
         ).fetchone()
         ayah_pages = db.execute("SELECT SUM(page) FROM ayahs").fetchone()[0]
         provider_ok = provider_values == (0, 0, 0, 0, 0, 0) and ayah_pages == 0
-    runtime_delivery = provenance.get("qdc_delivery") == RUNTIME_DELIVERY
+    legacy = provenance.get("timings", "").startswith("QDC-derived repeat timings over")
     exact = True
     # Legacy source goldens remain available for the private v65 baseline audit.
-    # The release asset has no QF rows; its full independent corpus and the
-    # exact removed QF corpus are hash-bound in the delivery delta gate.
-    if not runtime_delivery:
+    # The release asset has no Quran.com rows; what it ships and the exact
+    # corpora that left are hash-bound in the delivery delta gate.
+    if legacy:
         row = db.execute(
             "SELECT segments FROM timings WHERE reciter_id=1 "
             "AND surah_id=2 AND ayah_number=214"
@@ -649,68 +688,28 @@ def audit_bundled_db(database_path=ROOT / "data/quran.db"):
     exact &= dict(db.execute("SELECT key,value FROM data_provenance")) == {
         "quran_com_content": "excluded from committed database; runtime cache only",
         "timings": (
-            "independent reciters bundled; six QF voices from reviewed authenticated Content Sync runtime cache"
-            if runtime_delivery else
             "QDC-derived repeat timings over everyayah recordings; bundled app-release dataset"
+            if legacy else
+            "our own alignments of the recordings streamed (tools/reciter_align); "
+            "Yasser Al-Dosari from Qur'anic Universal Audio v3"
         ),
-        "qdc_delivery": RUNTIME_DELIVERY if runtime_delivery else "bundled; updated through app releases",
+        "qdc_delivery": "bundled; updated through app releases" if legacy else DELIVERY,
     }
-    # A withheld row is an intentional whole-ayah fallback only when neither
-    # source can describe the streamed recording safely. Pin every reciter's
-    # known exceptions so an accidental coverage loss cannot hide in the
-    # broad per-reciter coverage threshold.
-    expected_withheld = {
-        1: {(37, 152)},
-        2: set(),
-        3: set(),
-        4: set(),
-        # 2:25 and 7:5 ship since the Sudais re-clock gave them a file clock;
-        # the other four still fail its accuracy bar (audit-held-rows.json).
-        5: {(2, 198), (2, 223), (13, 37), (73, 4)},
-        6: {(12, 50), (12, 75), (12, 76), (91, 15)},
-        7: set(),
-        9: set(),
-        14: set(),
-        16: set(),
-        17: set(),
-        18: set(),
-        19: set(),
-    }
-    exact &= all(
-        set(counts) - {(s, a) for rid_, s, a in timings if rid_ == rid}
-        == withheld
-        for rid, withheld in expected_withheld.items()
-        if not runtime_delivery or rid not in QDC_REPEAT_RECITERS
-    )
-    if not runtime_delivery:
-        for key, subsequence in {
-            (7, 9, 33): [13, 9, 10, 14],
-            (7, 22, 55): [15, 7, 8, 16],
-            (7, 44, 22): [6, 1, 2, 3],
-            (7, 74, 52): [7, 4, 8],
-            (7, 4, 4): [12, 12],
-            # This incomplete QDC row omits canonical word 23. Interpolating it
-            # would alter the repeat order, so the monotonic witness must remain.
-            (3, 7, 155): list(range(1, 42)),
-        }.items():
-            positions = order(timings[key])
-            exact &= any(
-                positions[i : i + len(subsequence)] == subsequence
-                for i in range(len(positions) - len(subsequence) + 1)
-            )
+    # Every verse of every voice ships. (The v65 baseline withheld five its sources could not
+    # describe safely, and Quran.com's own data left them out until quran-v80.)
+    if not legacy:
+        exact &= all(
+            set(counts) == {(s, a) for rid_, s, a in timings if rid_ == rid} for rid, *_ in RECITERS
+        )
+        # Restarts that sources, repairs or an earlier rule of ours have lost before.
+        for key, expected in REPEAT_ORDERS.items():
+            exact &= order(timings[key]) == expected
     for path in AUDIO_ONSETS_DIR.glob("*.json"):
         payload = json.loads(path.read_text(encoding="utf-8"))
         # A range-sliced reciter has no audio to scan: its ceilings are the cut lengths in the
         # verse index, so there is no detector to pin (the durations are still checked below).
         derived = "source" in payload["detector"]
-        exact &= derived or payload["detector"] == {
-            "noiseDb": onset_detector.NOISE_DB,
-            "sustainedMs": onset_detector.SUSTAINED_MS,
-            "minimumOffsetMs": onset_detector.MIN_OFFSET_MS,
-            "analysisMs": onset_detector.ANALYSIS_SECONDS * 1000,
-            "initialRangeBytes": onset_detector.INITIAL_RANGE_BYTES,
-            "retryRangeBytes": onset_detector.RETRY_RANGE_BYTES,
-        }
+        exact &= derived or payload["detector"] == onset_detector.detector_metadata(payload["offsets"])
         # Every scanned ayah carries the duration ceiling the build gates on,
         # and no shipped row spans more time than its own recording holds.
         exact &= len(payload["durations"]) == payload["scannedAyahs"]
@@ -764,10 +763,8 @@ def check_reciter_catalog():
         timing_rows = list(db.execute(
             "SELECT reciter_id,surah_id,ayah_number,segments FROM timings"
         ))
-        provenance = dict(db.execute("SELECT key,value FROM data_provenance"))
-    runtime = QDC_REPEAT_RECITERS if provenance.get("qdc_delivery") == RUNTIME_DELIVERY else ()
     return (
-        actual == declared_reciter_rows(timing_rows, runtime_reciter_ids=runtime)
+        actual == declared_reciter_rows(timing_rows)
         and len(actual) == len(RECITERS)
         and all(row[4] == 1 for row in actual)
     )
@@ -856,18 +853,14 @@ def check_audit_holds():
             ["git", "merge-base", "HEAD", "origin/master"],
             cwd=ROOT, text=True, capture_output=True, check=True,
         ).stdout.strip()
-        baseline = read_git_timing_rows(base)
-        if not any(key[0] in QF_TIMING_SLUGS for key in baseline):
-            # Public assets now omit these corpora. Keep checking legacy holds
-            # against the exact removed corpus, never an arbitrary older row.
-            manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
-            archived = read_git_timing_rows(manifest["baselineCommit"])
-            verify_asset_transition(
-                archived, baseline, manifest,
-                check_retained=len(baseline) == manifest["retainedTimingRows"],
-            )
-            baseline.update({key: row for key, row in archived.items()
-                             if key[0] in QF_TIMING_SLUGS})
+        # Public assets no longer hold the Quran.com corpora. Keep checking legacy holds
+        # against the exact ones that left, never an arbitrary older row.
+        manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
+        retired = retired_rows(read_git_timing_rows(manifest["baselineCommit"]), manifest)
+        if not retired:
+            return False
+        baseline = {key: row for key, row in read_git_timing_rows(base).items() if key[0] not in QF_TIMING_SLUGS}
+        baseline.update(retired)
         for row in payload.get("rows") or []:
             key = (row["reciterSlug"], row["surahId"], row["ayah"])
             shipped = baseline.get(key)
@@ -989,10 +982,10 @@ def check_timing_delta():
         ).stdout.strip()
         before = read_git_timing_rows(base)
         after = read_timing_rows(ROOT / "data" / "quran.db")
-        runtime_delivery = provenance.get("qdc_delivery") == RUNTIME_DELIVERY
-        if runtime_delivery:
-            manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
-            before = verify_asset_transition(before, after, manifest)
+        if provenance.get("qdc_delivery") != DELIVERY:
+            raise ValueError("the bundled database does not say where its timings are from")
+        manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
+        before = verify_asset_transition(before, after, manifest)
         ledger = {}
         for path in sorted(VERDICTS_DIR.glob("*.json")):
             if path.name == "qf-source-transition.json":
@@ -1052,31 +1045,61 @@ def check_qua_clip_occurrences():
 
 
 def check_source_locked_reciter_completion():
-    """A partial quran-align import is replaced, while audit Yasser stays pure."""
+    """A full build replaces every own-aligned voice whole; the audit build touches none."""
     word_counts = {(1, 1): 4, (32, 24): 10}
-    complete = [[1, 0, 100], [2, 100, 200], [3, 200, 300], [4, 300, 400]]
-    timing_rows = [
-        (rid, surah, ayah, json.dumps(complete))
-        for rid in QURAN_ALIGN_ADDITIONS - {18}
-        for surah, ayah in word_counts
-    ]
-    yasser = (9, 1, 1, "yasser-quran-align")
-    timing_rows.extend([yasser, (18, 1, 1, json.dumps(complete))])
-    aligned = {(18, 1, 1): complete}
+    aligned = {key: [[1, 5, 100]] for key in word_counts}
+    kept = (99, 1, 1, "another voice")
+    timing_rows = [kept, (YASSER_RECITER_ID, 1, 1, "stale"), *((rid, 1, 1, "stale") for rid in CLIP_ALIGNED_RECITERS)]
     with (
         patch("build_db.fetch", return_value=Path("unused")),
         patch("build_db.verify_source"),
-        patch("build_db.alignment_reference", return_value=aligned),
+        patch("build_db.load_qua_timings", return_value=aligned),
+        patch("build_db.load_range_timings", return_value=aligned),
+        patch("build_db.load_clip_alignment_timings", return_value=aligned),
     ):
-        completed = append_new_reciter_timings(
-            timing_rows,
-            word_counts,
-            {},
-            {},
-            include_yasser_qua=False,
-        )
-    minshawy_keys = {(surah, ayah) for rid, surah, ayah, _ in completed if rid == 18}
-    return yasser in completed and minshawy_keys == set(word_counts)
+        audit = append_new_reciter_timings(timing_rows, word_counts, {}, {}, include_yasser_qua=False)
+        full = append_new_reciter_timings(timing_rows, word_counts, {}, {})
+        # The private build for older app versions has Quran.com's rows for some, and keeps them.
+        private = append_new_reciter_timings(timing_rows, word_counts, {}, {}, own_ids=(6,))
+    rebuilt = {rid: {row[1:3] for row in full if row[0] == rid} for rid in (YASSER_RECITER_ID, *OWN_ALIGNMENT_IDS)}
+    return (audit == timing_rows and (1, 1, 1, "stale") in private and (6, 1, 1, "stale") not in private
+            and kept in full and not any(row[3] == "stale" for row in full)
+            and all(keys == set(word_counts) for keys in rebuilt.values()))
+
+
+def check_clip_voices_are_their_artifacts():
+    """What ships for a voice we aligned is that alignment, word for word: no other source's times
+    (Quran.com's may not be bundled) and no hand edit can stand in the asset unnoticed."""
+    with sqlite3.connect(ROOT / "data/quran.db") as db:
+        counts = {(s, a): n for s, a, n in db.execute(
+            "SELECT surah_id,ayah_number,COUNT(*) FROM words GROUP BY 1,2")}
+        for rid in CLIP_ALIGNED_RECITERS:
+            rows = load_clip_alignment_timings(rid, counts)
+            shipped = {(s, a): json.loads(raw) for s, a, raw in db.execute(
+                "SELECT surah_id,ayah_number,segments FROM timings WHERE reciter_id=?", (rid,))}
+            if set(rows) != set(shipped):
+                return False
+            for key, segs in rows.items():
+                # The build only moves a first start up to the file's voice and a last end into the file.
+                if ([s[0] for s in segs] != [s[0] for s in shipped[key]]
+                        or [s[1] for s in segs[1:]] != [s[1] for s in shipped[key][1:]]
+                        or shipped[key][0][1] < segs[0][1]):
+                    return False
+    return True
+
+
+def check_replaced_corpora_name_their_artifact():
+    """A re-timed voice's approval is for the alignment file committed beside it."""
+    entries = [
+        entry["evidence"]
+        for path in sorted(TIMING_SOURCES_DIR.glob("*-corpora.json"))
+        for entry in load_corpus_bootstraps(path)
+        if entry["evidence"]["kind"] == "pinned_corpus_replacement"
+    ]
+    return bool(entries) and all(
+        hashlib.sha256((ROOT / entry["artifact"]).read_bytes()).hexdigest() == entry["artifactSha256"]
+        for entry in entries
+    )
 
 
 def main():
@@ -1134,6 +1157,8 @@ def main():
     alignment_payload_ok = check_alignment_payload_parse()
     qua_clip_ok = check_qua_clip_occurrences()
     source_locked_ok = check_source_locked_reciter_completion()
+    replaced_ok = check_replaced_corpora_name_their_artifact()
+    clip_voices_ok = check_clip_voices_are_their_artifacts()
     database_ok = audit_bundled_db()
     reciter_catalog_ok = check_reciter_catalog()
     qcf_runs_ok = check_qcf_v2_page_runs()
@@ -1154,6 +1179,8 @@ def main():
         f"  {'ok  ' if source_locked_ok else 'FAIL'} "
         "source-locked reciter completion"
     )
+    print(f"  {'ok  ' if replaced_ok else 'FAIL'} re-timed voices name their alignment file")
+    print(f"  {'ok  ' if clip_voices_ok else 'FAIL'} every aligned voice ships exactly as its alignment file says")
     print(f"  {'ok  ' if database_ok else 'FAIL'} bundled timing database invariants")
     print(f"  {'ok  ' if reciter_catalog_ok else 'FAIL'} declared reciter catalog")
     print(f"  {'ok  ' if qcf_runs_ok else 'FAIL'} public DB excludes QCF V2 fields")
@@ -1175,6 +1202,10 @@ def main():
         failures.append(("QUA clip occurrences", "clip clock selection failed", None))
     if not source_locked_ok:
         failures.append(("source-locked reciters", "partial corpus was not completed", None))
+    if not replaced_ok:
+        failures.append(("re-timed voices", "an approval is for another alignment file", None))
+    if not clip_voices_ok:
+        failures.append(("aligned voices", "a shipped row is not the alignment's", None))
     if not database_ok:
         failures.append(("bundled database", "timing audit failed", None))
     if not reciter_catalog_ok:
@@ -1198,7 +1229,7 @@ def main():
                 for line in str(detail).splitlines():
                     print(f"    {line}")
         return 1
-    print(f"all {len(cases) + 14} cases pass ({CASES_DIR.relative_to(Path.cwd())})")
+    print(f"all {len(cases) + 15} cases pass ({CASES_DIR.relative_to(Path.cwd())})")
     return 0
 
 

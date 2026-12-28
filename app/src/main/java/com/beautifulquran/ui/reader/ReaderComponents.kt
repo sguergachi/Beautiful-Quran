@@ -788,7 +788,12 @@ internal data class WaslPrefix(
      * so it neither waits for the Arabic's surge nor restarts at handoff.
      */
     val glossShare: Float = 0f,
+    /** Where the opening letter's own ink ends when the voice holds it here ([InkEngine.heldLetterProgress]), or 0. */
+    val heldEndProgress: Float = 0f,
 ) {
+    /** The held letter's own ink, laid with [InkEngine.HELD_LETTER_FEATHER] over the bloom. */
+    fun heldProgress(): Float = waslWashProgress(windowProgress.value, heldEndProgress)
+
     fun displayProgress(): Float = waslWashProgress(windowProgress.value, endProgress)
     fun letterProgress(): Float = waslWashProgress(windowProgress.value, letterEndProgress)
 
@@ -883,6 +888,12 @@ internal fun rememberWaslProgress(
     activeWord: ActiveWord? = null,
     playbackSpeed: Float = 1f,
     verse: Ayah? = null,
+    /** The verse [connection] leads into, when it crosses a verse end: once that verse's file
+     * plays, the bloom stands where it got to until its first word takes over. */
+    intoVerse: Int? = null,
+    /** [activeWord] stands for the held sound the letter is already said in ([ActiveWord.meetingMs]):
+     * it blooms from the first, at one pace, and whole if there is time for it. */
+    meeting: Boolean = false,
 ): WaslProgress {
     val timeline = LocalHighlightTimeline.current
     val entryWindow = remember(identity, activation, activeWord?.startMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
@@ -896,12 +907,12 @@ internal fun rememberWaslProgress(
     val waslPrefixMs = InkEngine.tuning.waslPrefixMs
     val waslHandoff = InkEngine.tuning.waslHandoff
     val entryPrefixStart = remember(identity, activation, activeWord?.startMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
-        entryMs?.let {
+        if (meeting) 0f else entryMs?.let {
             TajweedPacing.waslPrefixStart(it, waslPrefixMs.toFloat())
         } ?: 1f
     }
     val entryCompletion = remember(identity, activation, activeWord?.startMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
-        entryMs?.let {
+        if (meeting) (entryMs ?: 0) / InkEngine.MEETING_BLOOM_MS.toFloat() else entryMs?.let {
             TajweedPacing.waslPrefixCompletion(
                 sweepMs = it,
                 minPrefixMs = waslPrefixMs.toFloat(),
@@ -909,11 +920,16 @@ internal fun rememberWaslProgress(
             )
         } ?: 0f
     }
-    val progress = remember(identity, activation, entryWindow, provisional) {
+    val progress = remember(identity, activation, entryWindow, provisional, intoVerse) {
         derivedStateOf {
             entryConnection?.at(
-                if (provisional || entryWindow == null) 0f else timeline.frame()?.takeIf { entryWindow.matches(it) }
-                    ?.let { entryWindow.progress(it) } ?: 0f,
+                if (provisional || entryWindow == null) 0f else timeline.frame()?.let {
+                    when {
+                        entryWindow.matches(it) -> entryWindow.progress(it)
+                        intoVerse != null && it.item.surah == entryWindow.surah && it.item.ayah == intoVerse -> 1f
+                        else -> 0f
+                    }
+                } ?: 0f,
                 entryPrefixStart, entryCompletion,
             ) ?: 0f
         }
@@ -1320,6 +1336,13 @@ internal class InkMotion(
         return lyricInk.value
     }
 }
+
+/** This word's opening letter, inked while the voice held it at the end of the word before
+ * ([WaslPrefix.heldProgress]); null without one. It stands until the word's own wash has passed over it. */
+internal fun InkMotion.heldLetterBloom(range: IntRange, ink: Color): ShapedWordBloom.ColorReveal? =
+    waslPrefix?.heldProgress()?.takeIf { it > 0f }?.let {
+        ShapedWordBloom.ColorReveal(range = range, progress = it, color = ink, feather = InkEngine.HELD_LETTER_FEATHER)
+    }
 
 /** Layered-word adapter for the ordinary ink reveal. */
 private fun Modifier.layeredBaseInk(motion: InkMotion, rtl: Boolean): Modifier = when {
@@ -1865,6 +1888,17 @@ private fun HighlightLayeredText(
                     feather = prefix.feather,
                 ),
             )
+            if (prefix.heldEndProgress > 0f) InkOverlayText(
+                text = text,
+                style = style,
+                color = color,
+                modifier = with(paperNode) { Modifier.hiddenWhilePaperInk() }.letterFadeIn(
+                    progress = { prefix.heldProgress() },
+                    rtl = rtl,
+                    restingAlpha = 0f,
+                    feather = InkEngine.HELD_LETTER_FEATHER,
+                ),
+            )
         }
         if (recessedForSearch) {
             Canvas(Modifier.matchParentSize()) {
@@ -2260,6 +2294,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
         } else {
             null
         }
+        val heldLetter = waslInk?.let { motion.heldLetterBloom(range, it) }
         // Wholly washed back by the rewind, a word is the page's own unread
         // letters: ink still wet showed bolder than its neighbours through the cover.
         val washedBack = baseReveal && motion.rewindOverInk && motion.rewindInk <= 0f
@@ -2290,7 +2325,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                                 range = range, progress = wasl.displayProgress(),
                                 color = ink, feather = wasl.feather,
                             ) }
-                        }),
+                        }, heldLetter),
                     // Unread ink is the shader's own; a verse recess still dims recited ink.
                     // A rewound word under its fresh coat is drawn unread by the ink itself.
                     after = listOfNotNull(cover.takeIf { motion.ink.state != InkEngine.State.Upcoming },
@@ -2317,6 +2352,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                 ),
             )
         }
+        if (heldLetter != null) add(heldLetter)
         if (motion.repeatAlpha > 0f) {
             add(
                 ShapedWordBloom.ColorReveal(
@@ -3531,6 +3567,9 @@ fun AyahBlock(
     showTransliteration: Boolean,
     showTranslation: Boolean,
     verseNumberScript: VerseNumberScript = VerseNumberScript.ARABIC,
+    /** The reader's active word while it is the closing word of the verse before this one
+     * and the reciter joins the two ([ActiveWord.runsOnFrom]); else null. */
+    closingWord: ActiveWord? = null,
     searchQuery: String? = null,
     /** Word positions the in-surah search marks in this verse ([InSurahSearch]). */
     searchMarks: Set<Int> = emptySet(),
@@ -3657,6 +3696,8 @@ fun AyahBlock(
         isActiveAyah = isActiveAyah,
         dimmed = dimmed,
         shortWordLeads = readingMode != ReadingMode.ENGLISH_ONLY,
+        // Joined Arabic letters: the English has none to carry over.
+        arrival = if (readingMode == ReadingMode.ENGLISH_ONLY) null else rememberVerseArrival(ayah, closingWord, activeWord),
     )
 
     // One motion owner for every renderer; no text branch creates its own

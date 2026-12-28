@@ -1,4 +1,8 @@
-"""Keep QF timing content out of release assets without waiving other deltas."""
+"""Keep Quran.com timings out of release assets without waiving other deltas.
+
+Six voices shipped with them until quran-v65, had none in the asset while the app downloaded them
+(to quran-v80), and since then carry our own alignment of the same recordings.
+`data/qf-timing-transition.json` pins the exact corpora that left and the exact ones that ship."""
 import hashlib
 import json
 
@@ -6,7 +10,7 @@ QF_TIMING_SLUGS = frozenset({
     "Alafasy_128kbps", "Husary_64kbps", "Abdul_Basit_Murattal_64kbps",
     "Minshawy_Murattal_128kbps", "Abdurrahmaan_As-Sudais_192kbps", "Hani_Rifai_192kbps",
 })
-RUNTIME_DELIVERY = "authenticated Content Sync runtime cache; no bundled QF timings"
+DELIVERY = "none: no Quran.com timings are bundled or downloaded"
 
 
 def corpus_digest(rows):
@@ -15,22 +19,22 @@ def corpus_digest(rows):
     return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
-def verify_asset_transition(before, after, manifest, check_retained=True):
-    """Exclude only the exact removed corpora, then leave the normal delta gate intact.
+def retired_rows(rows, manifest):
+    """The Quran.com corpora in `rows`: all of them, exactly, or none (another source's times)."""
+    ours = {key: value for key, value in rows.items() if key[0] in QF_TIMING_SLUGS}
+    exact = len(ours) == manifest["removedTimingRows"] and corpus_digest(ours) == manifest["removedTimingsSha256"]
+    return ours if exact else {}
 
-    `check_retained=False` is for a baseline older than the manifest (a branch that predates the
-    latest added reciter): only the removed corpora are pinned then.
-    """
-    if (manifest.get("schemaVersion") != 1 or manifest.get("runtimeReciters") != [1, 2, 3, 4, 5, 7] or
-            manifest.get("delivery") != RUNTIME_DELIVERY):
-        raise ValueError("Invalid authenticated timing delivery manifest")
-    if any(key[0] in QF_TIMING_SLUGS for key in after):
-        raise ValueError("QF-derived timings remain in the public database asset")
-    if check_retained and (len(after) != manifest["retainedTimingRows"] or
-                           corpus_digest(after) != manifest["retainedTimingsSha256"]):
-        raise ValueError("Public independent timing corpus does not match its delivery manifest")
-    removed = {key: value for key, value in before.items() if key[0] in QF_TIMING_SLUGS}
-    if removed and (len(removed) != manifest["removedTimingRows"] or
-                    corpus_digest(removed) != manifest["removedTimingsSha256"]):
-        raise ValueError("Only the exact reviewed pre-transition QF corpora may leave the asset")
-    return {key: value for key, value in before.items() if key[0] not in QF_TIMING_SLUGS}
+
+def verify_asset_transition(before, after, manifest):
+    """`before` without the retired corpora: what is there now is new, not an edit of theirs.
+
+    Everything `after` ships is pinned, so the normal delta gate judges the rest."""
+    if manifest.get("schemaVersion") != 2 or manifest.get("delivery") != DELIVERY:
+        raise ValueError("Invalid timing delivery manifest")
+    if len(after) != manifest["shippedTimingRows"] or corpus_digest(after) != manifest["shippedTimingsSha256"]:
+        raise ValueError("Bundled timing corpus does not match its delivery manifest")
+    retired = retired_rows(before, manifest)
+    if any(after.get(key) == value for key, value in retired.items()):
+        raise ValueError("Quran.com timings remain in the public database asset")
+    return {key: value for key, value in before.items() if key not in retired}

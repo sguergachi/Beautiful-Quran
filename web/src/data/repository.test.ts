@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ensureTimings, parseSegments, timings } from './repository'
-import { runtimeTimingsCache, type RuntimeTimingResource } from './runtimeTimings'
+import { ensureTimings, parseSegments, timings, verseJoin } from './repository'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -21,19 +20,14 @@ describe('parseSegments', () => {
 })
 
 describe('lazy timing corpora', () => {
-  it('uses the authenticated resource for QF reciters and keeps repeats and basmalah', async () => {
-    const ensure = vi.spyOn(runtimeTimingsCache, 'ensure').mockResolvedValueOnce(undefined)
-    vi.spyOn(runtimeTimingsCache, 'resource').mockReturnValue({
-      rows: [
-        [1, 1, [[1, 10, 20]], 10],
-        [114, 1, [[1, 10, 20], [2, 20, 30], [1, 40, 50]], 10],
-      ],
-    } as RuntimeTimingResource)
-    const fetch = vi.fn()
+  it('keeps repeats and the basmalah of a formerly downloaded voice', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({
+      1: { 1: [[1, 10, 20]] },
+      114: { 1: [[1, 10, 20], [2, 20, 30], [1, 40, 50]] },
+    })))
     vi.stubGlobal('fetch', fetch)
     await ensureTimings(7)
-    expect(ensure).toHaveBeenCalledExactlyOnceWith(7)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/timings/7.json')
     expect(timings(7, 114).get(1)?.map((segment) => segment.position)).toEqual([1, 2, 1])
     expect(timings(7, 1).get(1)).toEqual([{ position: 1, startMs: 10, endMs: 20 }])
   })
@@ -53,6 +47,17 @@ describe('lazy timing corpora', () => {
       { position: 2, startMs: 40, endMs: 500 },
     ])
     expect(timings(99_901, 3).size).toBe(0)
+  })
+
+  it('knows the verses a reciter runs into the next, for him alone', async () => {
+    const corpus = (joins?: string[]) => new Response(JSON.stringify({ 19: { 5: [[1, 0, 300]] }, ...(joins ? { joins } : null) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(corpus(['19:5:17109:18129', '51:35'])).mockResolvedValueOnce(corpus()))
+    expect(verseJoin(99_903, 19, 5)).toBeNull()
+    await ensureTimings(99_903)
+    await ensureTimings(99_904)
+    expect([verseJoin(99_903, 19, 5), verseJoin(99_903, 51, 35), verseJoin(99_903, 19, 6), verseJoin(99_904, 19, 5)])
+      .toEqual([{ metMs: [17_109, 18_129] }, { metMs: null }, null, null])
+    expect(timings(99_903, 19).size).toBe(1)
   })
 
   it('rejects a missing corpus and permits a later retry', async () => {

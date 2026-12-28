@@ -76,6 +76,7 @@ import { readerOpensOnTitle } from './readerOpening'
 import { scrollReadingAyah } from './readingPlace'
 import { isKeyboardControl, readerKeyboardAction, readerOwnsKeyboard } from './keyboardNavigation'
 import { MarkHoldOverlay } from '../../render/MarkHoldOverlay'
+import { WordMotionProvider } from '../../render/WordMotionContext'
 import { GATHER_BAR_EXIT_MS, ShareRibbon } from './ShareRibbon'
 import { useLinger } from '../motion/useLinger'
 import { watchReaderPinch } from './readerFontScale'
@@ -1824,6 +1825,8 @@ export function ReaderScreen({
                 />
               ) : null}
 
+              {/* One registry for the chapter: a word the reciter joins to the next verse lends to that verse's first. */}
+              <WordMotionProvider>
               {visibleItems.map((item) => {
                 if (item.kind === 'pageBreak') {
                   return (
@@ -1950,6 +1953,7 @@ export function ReaderScreen({
                   </div>
                 )
               })}
+              </WordMotionProvider>
 
               {bottomPad > 0 ? (
                 <div
@@ -2097,7 +2101,7 @@ export function ReaderScreen({
               </button>
               <button
                 type="button"
-                className="ctrl"
+                className="ctrl skip skip-back"
                 aria-label="Fast backward"
                 disabled={!thisSurahLoaded}
                 onClick={() => { setSkipBackTick((tick) => tick + 1); void appStore.fastBackward() }}
@@ -2122,7 +2126,7 @@ export function ReaderScreen({
               </button>
               <button
                 type="button"
-                className="ctrl"
+                className="ctrl skip skip-fwd"
                 aria-label="Fast forward"
                 disabled={!thisSurahLoaded}
                 onClick={() => { setSkipFwdTick((tick) => tick + 1); void appStore.fastForward() }}

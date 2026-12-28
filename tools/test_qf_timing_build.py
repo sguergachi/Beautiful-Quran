@@ -150,6 +150,14 @@ class AuthenticatedTimingBuildTest(unittest.TestCase):
             self.assertEqual([(r[0], json.loads(r[3])) for r in rows],
                              [(1, row), (9, row), (20, [[1, 5, 900]])])
             self.assertEqual(onsets, {(20, 1, 1): 5})
+            # Al-Shatri is in the baseline with quran-align's times; ours replace them whole.
+            with contextlib.closing(sqlite3.connect(before)) as db:
+                db.execute("INSERT INTO reciters VALUES (14, 'Abu_Bakr_Ash-Shaatree_128kbps')")
+                db.execute("INSERT INTO timings VALUES (14, 1, 1, ?, 0), (14, 1, 2, ?, 0)", (json.dumps(row),) * 2)
+                db.commit()
+            rows, _ = build.apply_authenticated_verdicts(
+                [(1, 1, 1, row), (9, 1, 1, row), (14, 1, 1, [[1, 7, 900]])], {}, before)
+            self.assertEqual([json.loads(r[3]) for r in rows if r[0] == 14], [[[1, 7, 900]]])
             for changed in ((9, 1, 1, [[1, 20, 1000]]), (2, 1, 1, row)):
                 with self.subTest(changed=changed[0]), self.assertRaises(SystemExit):
                     build.apply_authenticated_verdicts([(1, 1, 1, row), changed], {}, before)

@@ -1,24 +1,24 @@
 """Where things happen in a spec's video: verses, repeats, words.
 
 Uses the same data the app shows: EveryAyah file lengths for the playlist
-clock (audio.playlist) and the runtime word timings the app downloads from
-the Worker (`/api/timings/<id>`, cached here). A segment is a repeat when
-its word position is not past the furthest word already heard in that
-verse, the app's own rule (docs/REPEAT_HIGHLIGHTING.md).
+clock (audio.playlist) and the word timings bundled in `data/quran.db`. A segment
+is a repeat when its word position is not past the furthest word already heard
+in that verse, the app's own rule (docs/REPEAT_HIGHLIGHTING.md).
 
 Times are in TAKE seconds (take t = recitation time + lead, the still
 second the take keeps before the recitation starts); the edit maps them to
 video time (anim.video_times), live in the editor.
 """
+import contextlib
 import json
 import math
-import os
-import urllib.request
+import sqlite3
+from pathlib import Path
 
 import audio
-from spec import CACHE, RECITERS
+from spec import RECITERS
 
-BASE = os.environ.get("BQ_TIMINGS_BASE", "https://beautiful-quran.sguergachi.workers.dev")
+DB = Path(__file__).resolve().parents[2] / "data/quran.db"
 _ROWS = {}
 
 
@@ -59,18 +59,10 @@ def plan_range(s, start, end, lead=1.0, *, take=False):
 
 def rows(reciter):
     rid = RECITERS[reciter]["id"]
-    if rid in _ROWS:
-        return _ROWS[rid]
-    d = os.path.join(CACHE, "timings")
-    os.makedirs(d, exist_ok=True)
-    p = os.path.join(d, f"{rid}.json")
-    if not os.path.exists(p):
-        req = urllib.request.Request(f"{BASE}/api/timings/{rid}",
-                                     headers={"Accept": "application/json", "User-Agent": "Beautiful-Quran/0.10"})
-        with urllib.request.urlopen(req) as r:
-            open(p, "wb").write(r.read())
-    data = json.load(open(p))
-    _ROWS[rid] = {(r[0], r[1]): r[2] for r in data["rows"]}
+    if rid not in _ROWS:
+        with contextlib.closing(sqlite3.connect(f"file:{DB}?mode=ro", uri=True)) as db:
+            _ROWS[rid] = {(s, a): json.loads(segs) for s, a, segs in db.execute(
+                "SELECT surah_id, ayah_number, segments FROM timings WHERE reciter_id = ?", (rid,))}
     return _ROWS[rid]
 
 

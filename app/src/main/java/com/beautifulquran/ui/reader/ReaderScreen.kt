@@ -3355,8 +3355,9 @@ fun ReaderScreen(
                     ) {
                         val held = mushafTappedPage ?: return@LaunchedEffect
                         val catalog = mushafReady.catalog
-                        snapshotFlow { activeWordState.value }.collect { word ->
-                            if (word == null || word.fromTap) return@collect
+                        snapshotFlow { activeWordState.value }.collect { active ->
+                            if (active == null || active.fromTap) return@collect
+                            val word = mushafTapLandingWord(active)
                             val on = catalog.readingPageOf(
                                 mushafSurahId,
                                 word.ayah,
@@ -3720,6 +3721,14 @@ fun ReaderScreen(
                                         ?.takeIf { it.ayah == ayah.number }
                                 }
                             }
+                            // The verse before runs into this one: its closing word
+                            // lends this verse's first letter its bloom.
+                            val closingWord by remember(ayah.number) {
+                                derivedStateOf {
+                                    streamWaitActiveWord(activeWordState.value, streamWait)
+                                        ?.takeIf { it.runsOnFrom != null && it.ayah == ayah.number - 1 }
+                                }
+                            }
                             // Ink policy matches web readerAyahInkPolicyActive: the
                             // karaoke owner *and* the fade-lead target both stay
                             // undimmed, so a waqf hold is not recessed early and the
@@ -3767,6 +3776,7 @@ fun ReaderScreen(
                                 ayah = ayah,
                                 readingMode = settings.readingMode,
                                 activeWord = activeWord,
+                                closingWord = closingWord,
                                 playbackSpeed = playerState.speed,
                                 isActiveAyah = policyActive,
                                 dimmed = if (streamWait) {

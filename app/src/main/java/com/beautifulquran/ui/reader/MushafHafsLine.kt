@@ -658,6 +658,25 @@ private fun MushafQcfWord(
                     Modifier
                 },
             )
+            // A verse's opening letter, already being said at the end of the
+            // verse before: laid over the washes below, whose waiting dim and
+            // mask would take it back down with the rest of the word.
+            .then(
+                if (hasMotionInk && token.word.position == 1) {
+                    Modifier.mushafLineInk(
+                        liveInk = true,
+                        blooms = {
+                            packState.value?.motions?.firstOrNull()?.heldLetterBloom(0 until word.length, palette.fullInkColor)
+                                .let(::listOfNotNull)
+                        },
+                        layout = { layoutResult },
+                        coverPad = 0.dp,
+                        clipTintToRange = false,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             // Only while there is ink to animate — the verse under the voice.
             // A graphicsLayer marks its node transformed, and Compose then
             // keeps that node's rect index up to date by walking its whole

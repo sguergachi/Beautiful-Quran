@@ -72,6 +72,18 @@ describe('ReaderHighlightState', () => {
     expect(at(1_000, false)).toBeUndefined()
   })
 
+  it('carries the closing word alone into a verse the reciter joins to it', () => {
+    const at = (positionMs: number, runsOnInto: { ayah: number; arabic: string } | null = { ayah: 6, arabic: 'يَرِثُنِي' }) =>
+      readerHighlightState(
+        { ayah: 5, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 98, repeatRange: null, runsOnInto },
+        prepared([{ position: 1, startMs: 0, endMs: 400 }, { position: 2, startMs: 400, endMs: 1_000 }]),
+      )
+    expect(at(200).activeWord?.runsOnInto).toBeUndefined()
+    expect(at(600).activeWord?.runsOnInto).toEqual({ ayah: 6, arabic: 'يَرِثُنِي' })
+    expect(at(600, null).activeWord?.runsOnInto).toBeUndefined()
+    expect(readerHighlightKey(at(600))).not.toBe(readerHighlightKey(at(600, null)))
+  })
+
   it('dries the closing word and its repeat once the verse is over', () => {
     const at = (positionMs: number) => readerHighlightState(
       { ayah: 1, positionMs, durationMs: 1_000, isPlaying: true, ayahCount: 7, repeatRange: null, pauseFollows: true },

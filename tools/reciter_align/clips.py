@@ -74,22 +74,36 @@ CLIP_PAD_S = 0.2  # of the silence either side, so a clip's edges are aligned wi
 CLIP_ALIGN = AlignConfig(first_lead_redo=True)
 
 
+LEAD_WORDS = 40  # how far before its verse a clip may begin, in words
+
+
+def clip_spans(source: dict, samples: int):
+    """(ayah, first sample, last sample) of every clip in the join, with its padding."""
+    pad = round(CLIP_PAD_S * SAMPLE_RATE)
+    return [(ayah, max(0, at - pad), min(samples, at + n + pad)) for ayah, at, n, _bytes in source["clips"]]
+
+
 def align_clips(surah, joined_wav: Path, source: dict, primary, check=None, third=None, db_path=None, log=print):
     """One surah record on the joined clock, each clip aligned alone to its own verse."""
     from .pipeline import align_surah
     from .text import DEFAULT_DB
-    from . import crosscheck
 
     audio = decode_audio(joined_wav)
-    pad = round(CLIP_PAD_S * SAMPLE_RATE)
-    merged = {"durationMs": round(len(audio) * 1000 / SAMPLE_RATE), "words": [], "runs": [], "openings": [],
+    return merge_clips(len(audio), [
+        (ayah, lo, align_surah(surah, None, primary, check, third, db_path or DEFAULT_DB, align_cfg=CLIP_ALIGN,
+                               log=lambda *a, ayah=ayah: log(f"  {surah}:{ayah}", *a),
+                               audio=audio[lo:hi], ayahs={ayah}, lead_words=LEAD_WORDS))
+        for ayah, lo, hi in clip_spans(source, len(audio))])
+
+
+def merge_clips(samples: int, records) -> dict:
+    """One surah record from its clips' own: (ayah, first sample in the join, record) each."""
+    from . import crosscheck
+
+    merged = {"durationMs": round(samples * 1000 / SAMPLE_RATE), "words": [], "runs": [], "openings": [],
               "review": {"inserted": [], "unexplainedSpeech": [], "weakWords": []}}
     diffs, check_rec = [], {}
-    for ayah, at, n, _bytes in source["clips"]:
-        lo, hi = max(0, at - pad), min(len(audio), at + n + pad)
-        record = align_surah(surah, None, primary, check, third, db_path or DEFAULT_DB, align_cfg=CLIP_ALIGN,
-                             log=lambda *a, ayah=ayah: log(f"  {surah}:{ayah}", *a),
-                             audio=audio[lo:hi], ayahs={ayah})
+    for ayah, lo, record in records:
         shift = round(lo * 1000 / SAMPLE_RATE)
         base = len(merged["words"])
         for row in record["words"]:
@@ -104,6 +118,10 @@ def align_clips(surah, joined_wav: Path, source: dict, primary, check=None, thir
         merged["review"]["inserted"] += [{**i, "atS": round(i["atS"] + shift / 1000, 1)} for i in review["inserted"]]
         merged["review"]["unexplainedSpeech"] += [{**u, "ayah": ayah, "atS": round(u["atS"] + shift / 1000, 1)}
                                                   for u in review["unexplainedSpeech"]]
+        for m in review.get("misspelt", []):
+            merged["review"].setdefault("misspelt", []).append(
+                {**m, "atS": round(m["atS"] + shift / 1000, 1)} if "atS" in m
+                else {**m, "word": None if m["word"] is None else m["word"] + base})
         merged["review"]["weakWords"] += [w + base for w in review["weakWords"]]
         if "check" in record:
             c = record["check"]

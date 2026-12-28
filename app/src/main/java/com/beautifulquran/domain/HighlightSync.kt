@@ -20,6 +20,8 @@ data class HighlightPlaybackSample(
     val speed: Float = 1f,
     val clockRevision: Long = 0L,
     val inkGeneration: Long = 0L,
+    /** [inkGeneration] began by playing on from the file before, not by a seek. */
+    val playedOn: Boolean = false,
 ) {
     init {
         require(positionMs >= 0L)

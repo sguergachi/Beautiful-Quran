@@ -1,4 +1,4 @@
-import type { ActiveWord } from '../../data/models'
+import type { ActiveWord, RunsOnInto } from '../../data/models'
 import type { PreparedTimings } from '../../domain/HighlightEngine'
 import { BASMALAH_PLAYLIST_AYAH } from '../../domain/Basmalah'
 
@@ -24,6 +24,8 @@ export interface ReaderHighlightInput {
   pausesAtVerseEnd?: boolean
   /** That pause comes after this verse, whose words stay read until it is over. */
   pauseFollows?: boolean
+  /** The next verse's first word, when the reciter joins this verse to it and it plays on at once. */
+  runsOnInto?: RunsOnInto | null
   /** The verse a pause between verses is about to open ([PlayerState.openingAyah]). */
   openingAyah?: number | null
   /** Seek-generation so replaying the same Active word restarts ink. */
@@ -154,19 +156,23 @@ export function readerHighlightState(
     const lit = prepared?.activeInfo(queryMs)
     const info = lit ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
     if (info) {
+      const runsOn = lit && info.nextPosition == null ? input.runsOnInto : null
+      // Where the next verse's first letter begins to be said, this word is over.
+      const metMs = runsOn?.meetingMs && runsOn.meetingMs[0] > info.startMs ? runsOn.meetingMs[0] : Infinity
       activeWord = {
         ayah: input.ayah,
         wordPosition: info.position,
-        durationMs: Math.max(0, info.holdEndMs - info.startMs),
+        durationMs: Math.max(0, Math.min(info.holdEndMs, metMs) - info.startMs),
         startMs: info.startMs,
-        spokenMs: Math.max(0, info.endMs - info.startMs),
+        spokenMs: Math.max(0, Math.min(info.endMs, metMs) - info.startMs),
         isRepeat: info.isRepeat,
         highWater: info.highWater,
         repeatStart: info.repeatStart,
         nextWordPosition: info.nextPosition ?? null,
         nextDurationMs: info.nextHoldMs ?? null,
         activation: input.activation ?? 0,
-        ...(lit ? null : { finished: true }),
+        ...(lit && queryMs < metMs ? null : { finished: true }),
+        ...(runsOn ? { runsOnInto: runsOn } : null),
       }
     }
   }
@@ -190,6 +196,8 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
     word?.spokenMs ?? '-',
     word?.isRepeat ?? '-',
     word?.finished ?? false,
+    word?.runsOnInto?.ayah ?? '-',
+    word?.runsOnInto?.meetingMs?.join('-') ?? '-',
     word?.highWater ?? '-',
     word?.repeatStart ?? '-',
     word?.activation ?? 0,

@@ -47,6 +47,17 @@ class DiscontinuityPolicyTest {
     }
 
     @Test
+    fun `only the voice playing on into the next file is told as such`() {
+        val auto = Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+        val on = PlaybackPositionEvents(inkId = 4).afterDiscontinuity(auto, itemChanged = true)
+        assertTrue(on.playedOn)
+        assertTrue("a clock correction changes nothing", on.afterDiscontinuity(Player.DISCONTINUITY_REASON_INTERNAL).playedOn)
+        assertFalse(on.afterDiscontinuity(Player.DISCONTINUITY_REASON_SEEK, itemChanged = true).playedOn)
+        assertFalse("the same verse over again", PlaybackPositionEvents().afterDiscontinuity(auto).playedOn)
+        assertFalse(PlaybackPositionEvents().playedOn)
+    }
+
+    @Test
     fun `a jump records where on the file it landed`() {
         val landed = PlaybackPositionEvents().afterDiscontinuity(
             reason = Player.DISCONTINUITY_REASON_SEEK,

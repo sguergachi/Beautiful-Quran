@@ -6,8 +6,8 @@ import org.junit.Test
 
 class ReciterSyncTest {
     @Test
-    fun `Hani Ar-Rifai highlight runs 100 ms ahead`() {
-        assertEquals(100L, ReciterSync.highlightAdvanceMs(7))
+    fun `Hani Ar-Rifai highlight runs 150 ms ahead`() {
+        assertEquals(150L, ReciterSync.highlightAdvanceMs(7))
     }
 
     @Test
@@ -23,6 +23,11 @@ class ReciterSyncTest {
     @Test
     fun `Ghamdi, Maher, Ajmi, Fares Abbad, Hudhaify and Noreen Siddique highlights run 100 ms ahead`() {
         for (reciterId in 21..26) assertEquals(100L, ReciterSync.highlightAdvanceMs(reciterId))
+    }
+
+    @Test
+    fun `voices re-timed by the phoneme aligner run 50 ms ahead`() {
+        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19)) assertEquals(50L, ReciterSync.highlightAdvanceMs(reciterId))
     }
 
     @Test
@@ -44,15 +49,15 @@ class ReciterSyncTest {
                 if (word != null && visits.lastOrNull() != word) visits += word
             }
             assertEquals(listOf(1, 2, 3), visits)
-            // The reciter's own advance is zero; any output lead is added by the calibration.
+            // Only the reciter's own advance moves the ink; an output lead is added by the calibration.
             assertEquals(1_100L, OutputLatency.heardMs(1_100, latencyMs = 0))
-            assertEquals(1_100L, OutputLatency.highlightMs(1_100, 0, lead, 210))
+            assertEquals(1_150L, OutputLatency.highlightMs(1_100, 0, lead, 210))
         }
     }
 
     @Test
     fun `other reciters keep their source clock`() {
-        for (reciterId in listOf(1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 27)) {
+        for (reciterId in listOf(8, 27)) {
             assertEquals(0L, ReciterSync.highlightAdvanceMs(reciterId))
         }
     }

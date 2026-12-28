@@ -17,7 +17,7 @@ import {
   paperCoverMaskImage,
   washMaskImage,
 } from '../ui/theme/Fade'
-import { getTuning } from '../ui/reader/InkEngine'
+import { getTuning, HELD_LETTER_FEATHER } from '../ui/reader/InkEngine'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import { TarjiWordGate } from '../playback/tarji'
 import {
@@ -107,6 +107,15 @@ export function applyMask(el: HTMLElement | SVGElement, mask: string) {
   el.classList.add('word-wash')
 }
 
+/** [cover] with a held first letter's own ink cut out of it ([held] from HELD_LETTER_FEATHER's wash; 0 for none):
+ * paper stands where both masks leave it. */
+export function applyPaperCover(el: HTMLElement | SVGElement, cover: string, held = 0) {
+  const letter = held > 0 && cover !== 'none' ? cachedPaperCoverMask(held, 0, true, HELD_LETTER_FEATHER) : null
+  applyMask(el, letter ? `${cover}, ${letter}` : cover)
+  if (letter) el.style.setProperty('mask-composite', 'intersect')
+  else if (el.style.getPropertyValue('mask-composite')) el.style.removeProperty('mask-composite')
+}
+
 /** Snap-clear an opaque paper cover without exposing a transition frame. */
 export function clearPaperCover(cover: HTMLElement) {
   cover.style.transition = 'none'
@@ -114,7 +123,7 @@ export function clearPaperCover(cover: HTMLElement) {
   cover.removeAttribute('data-peel')
   cover.style.removeProperty('transform')
   cover.style.removeProperty('transform-origin')
-  applyMask(cover, 'none')
+  applyPaperCover(cover, 'none')
   cover.style.removeProperty('opacity')
   cover.style.removeProperty('will-change')
 }

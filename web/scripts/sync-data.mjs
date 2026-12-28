@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import initSqlJs from 'sql.js'
@@ -6,10 +6,7 @@ import initSqlJs from 'sql.js'
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 // Both apps consume the canonical core database. The web boot database omits
-// the timing table and emits lazy corpora for independently sourced reciters.
-// QF repeat data is obtained through authenticated Content Sync at runtime,
-// never packaged here.
-const runtimeTimingReciters = new Set([1, 2, 3, 4, 5, 7])
+// the timing table and emits one lazy corpus per reciter instead.
 const assets = [
   { name: 'lexicon.db', label: "Lane's lexicon database", required: false },
   { name: 'dictionary.db', label: 'Wiktionary dictionary database', required: false },
@@ -19,6 +16,9 @@ const assets = [
 const quranSource = resolve(webRoot, '..', 'data', 'quran.db')
 const quranDestination = resolve(webRoot, 'public', 'quran.db')
 const timingsDestination = resolve(webRoot, 'public', 'timings')
+// Verse ends each reciter runs through (tools/build_verse_joins.py): shipped inside his timing corpus.
+const joinsSource = resolve(webRoot, '..', 'app', 'src', 'main', 'assets', 'joins')
+const joinFiles = (await readdir(joinsSource).catch(() => [])).filter((name) => /^\d+\.txt$/.test(name)).sort()
 
 // Splitting the 35 MB database takes a couple of seconds and runs before
 // every dev server, build and Pages build. Its result depends only on the
@@ -37,6 +37,7 @@ async function fingerprint(path) {
 const inputs = [
   fileURLToPath(import.meta.url),
   quranSource,
+  ...joinFiles.map((name) => resolve(joinsSource, name)),
   ...assets.map((asset) => resolve(webRoot, '..', 'data', asset.name)),
 ]
 const stamp = JSON.stringify(Object.fromEntries(
@@ -66,7 +67,6 @@ const timingRows = canonical.exec(
 const corpora = new Map()
 
 for (const [reciterId, surahId, ayahNumber, segments] of timingRows) {
-  if (runtimeTimingReciters.has(Number(reciterId))) continue
   const corpus = corpora.get(reciterId) ?? {}
   const surah = corpus[surahId] ?? {}
   surah[ayahNumber] = JSON.parse(segments)
@@ -74,11 +74,18 @@ for (const [reciterId, surahId, ayahNumber, segments] of timingRows) {
   corpora.set(reciterId, corpus)
 }
 
+for (const name of joinFiles) {
+  const corpus = corpora.get(Number.parseInt(name, 10))
+  if (!corpus) continue
+  corpus.joins = (await readFile(resolve(joinsSource, name), 'utf8')).split('\n')
+    .filter((line) => /^\d+ \d+( \d+ \d+)?$/.test(line)).map((line) => line.replaceAll(' ', ':'))
+}
+
 const highlightedReciters = canonical.exec(
   'SELECT id FROM reciters WHERE has_timings = 1 ORDER BY id',
 )[0]?.values.flat() ?? []
 for (const reciterId of highlightedReciters) {
-  if (!runtimeTimingReciters.has(Number(reciterId)) && !corpora.has(reciterId)) {
+  if (!corpora.has(reciterId)) {
     throw new Error(`Missing timing corpus for highlighted reciter ${reciterId}`)
   }
 }

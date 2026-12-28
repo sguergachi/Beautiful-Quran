@@ -23,6 +23,6 @@ internal fun coherentHighlightSample(
     return HighlightPlaybackSample(
         HighlightItem(expected.surahId, expected.ayah, expected.reciterId),
         positionMs, sampledAtNanos, before.isPlaying, before.isBuffering, before.speed,
-        before.positionEvents.clockId, before.positionEvents.inkId,
+        before.positionEvents.clockId, before.positionEvents.inkId, before.positionEvents.playedOn,
     )
 }

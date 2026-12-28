@@ -1,5 +1,9 @@
 # Authenticated repeat-timing transition
 
+> Superseded for new versions of the apps by [our own timings](#our-own-timings-replace-them)
+> (`quran-v81.db`, 2026-12-26). The rest of this page is the record of the Quran.com
+> transition, whose service older installed versions still use.
+
 The authenticated Quran Foundation API does expose repeat-aware word timing.
 The 2026-10-10 production audit fetched all six chapter-recitation snapshots
 used by our repeat sources. Three matched the pinned legacy inputs exactly;
@@ -248,3 +252,40 @@ all 13 Tarji pulse tests. The 669 web tests and production build also pass, as
 do the Python suites above with 12 authenticated build tests. Inspection of
 the final 177,089,186-byte APK and static web timing files confirms zero bundled
 QF timing rows and the unchanged independent corpus.
+
+## Our own timings replace them
+
+From `quran-v81.db` no Quran.com timing is bundled or downloaded. Alafasy, Al-Husary, AbdulBaset
+Murattal, Minshawi Murattal, As-Sudais and Hani ar-Rifai are timed like the other voices, by
+`tools/reciter_align` from the EveryAyah clips the apps stream. The bar was that no verse may be worse
+than what the apps downloaded, so every word of all six was compared with it (2026-12-26). Quran.com's
+times were read to compare and never used.
+
+**Order of the words, repeats included.** "Both models" are the two that heard the recordings, each asked
+which of the two orders its own hearing fits better.
+
+| Voice | Same order | Differs | Both prefer ours | They disagree | Both prefer Quran.com's |
+|---|---:|---:|---:|---:|---:|
+| Alafasy | 6,126 | 109 | 102 | 7 | 0 |
+| Al-Husary | 6,174 | 62 | 60 | 1 | 1 |
+| AbdulBaset Murattal | 6,153 | 83 | 83 | 0 | 0 |
+| Minshawi Murattal | 6,212 | 24 | 23 | 1 | 0 |
+| As-Sudais | 6,163 | 69 | 64 | 5 | 0 |
+| Hani ar-Rifai | 6,149 | 87 | 81 | 5 | 1 |
+
+The two are clips that hold a piece of another verse: Al-Husary's 10:49 runs on into 10:50, and Hani's
+2:220 opens on the end of 2:219. Quran.com lights words of the verse itself for them; ours lights none.
+
+**Starts of words**, in the verses with the same order. Ours are a median 50 to 60 ms later, which
+`ReciterSync` takes off again. Of 465,439 words 31,408 are more than 0.5 s apart. The second model
+hears the word at our time and not at Quran.com's for 22,764 of them, and the reverse for 28. Each of the
+28 was looked at: in all of them either the voice is silent at Quran.com's time, or a letter merged from
+the word before is being held at ours, which by the rule here opens the next word.
+
+**What the comparison turned up in our own aligner** was fixed there, for all voices, never by a value
+copied over: a reciter who stops on the letter the next word opens with ("al-jannah. hum", 2:82) had the
+next word lit through the pause; a merged letter heard only as it was let go; two words said twice counted
+as one. The rules are listed in the [aligner's README](../tools/reciter_align/README.md).
+
+The models agreeing is not the same as a person listening. Verses worth an ear first are Alafasy 2:229 and
+2:235, where ours has one word said twice and an earlier review kept it once.
