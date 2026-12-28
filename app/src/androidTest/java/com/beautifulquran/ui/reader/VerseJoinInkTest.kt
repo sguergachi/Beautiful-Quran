@@ -47,8 +47,9 @@ class VerseJoinInkTest {
     private inner class Performance(val joins: Boolean, vararg val files: Pair<Ayah, List<Segment>>) {
         val timeline = HighlightTimeline()
         val word = mutableStateOf<ActiveWord?>(null)
-        // Voice from 0: the lead a file's opening quiet holds back (OutputLatency.highlightMs) has no
-        // counterpart inside a verse, so it would only blur the comparison.
+        // The lead is added to the position, not asked of the clock: a file's opening builds it up
+        // (OutputLatency.highlightMs), which has no counterpart inside a verse and would only blur
+        // the comparison.
         val contexts = files.mapIndexed { i, f -> HighlightTimingContext(i + 1L, HighlightEngine.PreparedTimings.prepare(f.second), 0L) }
         private val cache = ActiveWordPollCache()
         private var file = -1
@@ -59,8 +60,8 @@ class VerseJoinInkTest {
             file = next
             val (verse, segments) = files[file]
             timeline.update(HighlightSync.sample(null,
-                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local, 0L, isPlaying = true, inkGeneration = 1L + next, playedOn = next == 1),
-                contexts[file], HighlightCalibration(wordLeadMs = LEAD_MS)))
+                HighlightPlaybackSample(HighlightItem(19, verse.number, RECITER), local + LEAD_MS, 0L, isPlaying = true, inkGeneration = 1L + next, playedOn = next == 1),
+                contexts[file], HighlightCalibration()))
             word.value = cache.observed(
                 ayah = verse.number, info = contexts[file].timings.activeInfo(local + LEAD_MS, LEAD_MS), positionMs = local + LEAD_MS,
                 segments = segments, voiceMs = segments.first().startMs, activation = 1L + next, playedOn = next == 1, reciterId = RECITER, inkLeadMs = LEAD_MS,

@@ -339,4 +339,21 @@ class HighlightSyncTest {
             }
         }
     }
+
+    @Test
+    fun `the closing lead is what the clock has built up when the voice ends`() {
+        val calibration = HighlightCalibration(outputLagWallMs = 180L, wordLeadMs = 340L, openingFadeMs = 400L)
+        fun timing(vararg segments: Segment) =
+            HighlightTimingContext(1, HighlightEngine.PreparedTimings.prepare(segments.toList()), segments.first().startMs)
+        val oneWord = timing(Segment(1, 0, 540))
+        // A verse of one short word: 400 ms of fade leaves 140 ms to gain the rest in.
+        assertEquals(280L, calibration.closingLeadMs(1f, oneWord))
+        // Said at double speed it is all fade: the word's window must not outlast the voice.
+        assertEquals(0L, calibration.closingLeadMs(2f, oneWord))
+        assertEquals(340L, calibration.closingLeadMs(1f, timing(Segment(1, 0, 540), Segment(2, 540, 1_800))))
+        for (speed in listOf(1f, 1.5f, 2f)) {
+            val heard = 540L + OutputLatency.mediaLagMs(180L, speed)
+            assertEquals(540L + calibration.closingLeadMs(speed, oneWord), calibration.inkMs(heard, speed, oneWord))
+        }
+    }
 }

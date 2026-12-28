@@ -180,12 +180,13 @@ internal fun readerHighlightCalibration(
  * How much longer than its timing a verse's last word is held, so it ends with
  * the voice ([ActiveWord.inkLeadMs]): everything [readerHighlightCalibration]
  * runs ahead by, but for the reciter's clock advance, which is a correction and
- * not a lead. English keeps its own verse clock.
+ * not a lead. English keeps its own verse clock. Never more than [reachedMs],
+ * what the clock has built up by then ([HighlightCalibration.closingLeadMs]).
  */
-internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int): Long =
+internal fun closingInkLeadMs(readingMode: ReadingMode, reciterId: Int, reachedMs: Long = Long.MAX_VALUE): Long =
     if (readingMode == ReadingMode.ENGLISH_ONLY || !InkEngine.tuning.waqfByVoice) 0L
     else (readerHighlightCalibration(reciterId, readingMode).wordLeadMs - ReciterSync.highlightAdvanceMs(reciterId))
-        .coerceAtLeast(0L)
+        .coerceAtMost(reachedMs).coerceAtLeast(0L)
 
 /** A reciter choice overtaking a suspended chapter read must replace both the voice and its marks. */
 internal suspend fun <T> readStableTimingSelection(reciterId: () -> Int, read: suspend (Int) -> T): Pair<Int, T> {
@@ -800,6 +801,7 @@ class ReaderViewModel(
     private data class HighlightPoll(
         val playback: HighlightPlaybackSample,
         val timing: HighlightTimingContext,
+        val calibration: HighlightCalibration,
         val observation: HighlightObservation,
     )
 
@@ -822,7 +824,7 @@ class ReaderViewModel(
             val observation = highlightSession.observe(playback, timing, calibration, DevProfiling.captureStart.get())
             DevProfiling.recordHighlight(playback, timing, calibration, observation)
             pinEnglishPauses(playback, observation.visiblePositionMs, voiceMs, prepared.segments)
-            HighlightPoll(playback, timing, observation)
+            HighlightPoll(playback, timing, calibration, observation)
         }
     }.onCompletion { highlightSession.suspendObservation(System.nanoTime()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000, replayExpirationMillis = 0), null)
@@ -849,7 +851,8 @@ class ReaderViewModel(
     private val polledActiveWord: StateFlow<ActiveWord?> = highlightPolls.map { poll ->
         poll?.let {
             val playback = it.playback
-            val lead = closingInkLeadMs(settings.settings.value.readingMode, playback.item.reciter)
+            val lead = closingInkLeadMs(settings.settings.value.readingMode, playback.item.reciter,
+                it.calibration.closingLeadMs(playback.speed, it.timing))
             // Lit while the voice says it; through a pause, kept as read.
             val lit = litWithLead(it.observation, it.timing.timings, lead)
             activeWordPollCache.observed(

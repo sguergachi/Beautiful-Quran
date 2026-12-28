@@ -84,7 +84,10 @@ twice the voice, which still inks a first word in half its time, so the lead
 builds up only gently until that word has had `openingFadeMs` (Ink Lab → Highlight
 → **First word fade**, 400 ms) or all of its own time. With no word before
 to lead it in, that word also opens past the unseen start of its wash
-(`InkEngine.unseenShare`, as after a rewind), so light shows from the first sound.
+(`InkEngine.unseenShare`, as after a rewind), so light shows from the first sound. A verse's
+last word is held only for the lead the clock has reached by then
+(`HighlightCalibration.closingLeadMs`), which one short word cannot build up in
+full. The web port has the ramp only: no fade setting, no opening share.
 Neither lag nor lead is baked into `HighlightEngine`.
 
 **Reciter calibration.** `ReciterSync` adds a 200 ms word-only lead for Yasser

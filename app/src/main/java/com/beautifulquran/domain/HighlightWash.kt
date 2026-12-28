@@ -76,7 +76,8 @@ data class HighlightWashWindow(
         val voiceEnd = g?.voiceEndMs ?: (inkStartMs + inkDurationMs)
         val span = maxOf(voiced, glossMinMs)
         if (span <= 0L) return if (inkMs >= startMs) 1f else 0f
-        val elapsed = if (inkMs < voiceEnd) (progressAt(inkMs) * voiced).toDouble()
+        // Not [progressAt]: [openShare] skips the moving edge's unseen toe, and a gloss has no edge.
+        val elapsed = if (inkMs < voiceEnd) (washAt(inkMs) * voiced).toDouble()
             else (voiced + (inkMs - voiceEnd)).toDouble()
         return (elapsed / span).toFloat().coerceIn(0f, 1f)
     }

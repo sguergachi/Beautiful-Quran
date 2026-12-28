@@ -145,5 +145,9 @@ class HighlightWashTest {
         org.junit.Assert.assertEquals(.35f, window.progressAt(0L), .001f)
         org.junit.Assert.assertEquals(.675f, window.progressAt(244L), .001f)
         org.junit.Assert.assertEquals(1f, window.progressAt(488L), .001f)
+        // The gloss fades whole, so it has no unseen edge to skip: it starts from unread.
+        org.junit.Assert.assertEquals(0f, window.glossProgressAt(0L), 0f)
+        org.junit.Assert.assertEquals(.5f, window.glossProgressAt(244L), .01f)
+        org.junit.Assert.assertTrue(window.settledAt(488L))
     }
 }

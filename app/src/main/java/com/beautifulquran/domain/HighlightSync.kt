@@ -65,6 +65,12 @@ data class HighlightCalibration(
             mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed), wordLeadMs, timing.voiceStartMs,
             timing.openingWordMs, (openingFadeMs * speed).toLong(),
         )
+
+    /** How far the ink runs ahead as the voice ends: all of [wordLeadMs], or what a verse of one short word has built up. */
+    fun closingLeadMs(speed: Float, timing: HighlightTimingContext): Long {
+        val endMs = timing.timings.segments.lastOrNull()?.endMs ?: return wordLeadMs
+        return (copy(outputLagWallMs = 0L).inkMs(endMs, speed, timing) - endMs).coerceAtLeast(0L)
+    }
 }
 
 /** The transport phase is explicit even when no timing occurrence is selected. */
