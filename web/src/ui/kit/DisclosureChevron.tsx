@@ -1,19 +1,18 @@
 type Props = {
-  expanded: boolean
-  pointsLeftWhenCollapsed?: boolean
-  /** A row that opens in place below itself: down to open, up to fold. */
-  unfolds?: boolean
   className?: string
 }
 
-/** Disclosure cue: sideways toward hidden content, down when it is visible. */
-export function DisclosureChevron({ expanded, pointsLeftWhenCollapsed = false, unfolds = false, className }: Props) {
-  const path = unfolds && expanded
-    ? 'm7 14 5-5 5 5'
-    : unfolds || expanded
-    ? 'm7 10 5 5 5-5'
-    : pointsLeftWhenCollapsed ? 'm14 7-5 5 5 5' : 'm10 7 5 5-5 5'
+/** A section that opens in place (Android's expand convention): down to open, up to fold. */
+export function DisclosureChevron({ expanded, className }: Props & { expanded: boolean }) {
+  return <Chevron path={expanded ? 'm7 14 5-5 5 5' : 'm7 10 5 5 5-5'} className={className} />
+}
 
+/** A row that leads to another page. */
+export function ForwardChevron({ className }: Props) {
+  return <Chevron path="m10 7 5 5-5 5" className={className} />
+}
+
+function Chevron({ path, className }: Props & { path: string }) {
   return (
     <svg
       className={className}

@@ -121,7 +121,7 @@ export function PaperChoiceList<T extends string>({
                 aria-hidden="true"
                 onClick={onToggle}
               >
-                <DisclosureChevron expanded={expanded} unfolds />
+                <DisclosureChevron expanded={expanded} />
               </button>
               {opt.below ? <div className="paper-choice-below">{opt.below}</div> : null}
             </div>

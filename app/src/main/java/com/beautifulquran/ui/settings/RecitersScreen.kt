@@ -337,7 +337,7 @@ internal fun RecitersPage(
                             onToggleFavorite = { onToggleFavorite(reciter) },
                             detail = reciterAudioLine(reciter),
                             // The right edge is the chevron's alone, on every voice.
-                            trailing = { DisclosureChevron(expanded = expanded, unfolds = true) },
+                            trailing = { DisclosureChevron(expanded = expanded) },
                             onOpen = toggle,
                             openLabel = if (expanded) "Hide chapters" else "Show chapters",
                         )

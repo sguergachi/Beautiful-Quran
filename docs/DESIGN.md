@@ -2264,7 +2264,10 @@ breathing room, so no extra spacer sits between translation and metadata.
 
 Results remain in Quranic order and can be searched by reference, chapter
 name, or verse text. Tapping a chapter header folds or unfolds its complete
-section. The shared disclosure chevron points down to open and up to fold;
+section. The shared disclosure chevron points down to open and up to fold, as
+on every section that opens in place (Android's expand convention: Reciters,
+root-viewer chapters, the Style Kit too); only a row that leads to another page
+points right;
 its fixed trailing column keeps every chapter row aligned, with the Arabic
 name ending on the neighboring rule. A chapter initially shows
 five marked verses; its green inline disclosure reveals the remainder, while
