@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +45,7 @@ import com.beautifulquran.ui.reader.InkLabPanel
 import com.beautifulquran.ui.reader.PlayPauseGlyph
 import com.beautifulquran.ui.reader.RepeatGlyph
 import com.beautifulquran.ui.reader.SkipButton
+import com.beautifulquran.ui.reader.SkipOutwardTap
 import com.beautifulquran.ui.reader.SpeedGlyph
 import com.beautifulquran.ui.reader.repeatShown
 import com.beautifulquran.ui.reader.speedActive
@@ -163,9 +167,11 @@ fun FloatingPlaybackControl(
                         ayahLabel = ayahLabel,
                         onClick = onOpenNowPlaying,
                     )
+                    // As in PlayerBar: the skips' outward reach is absorbed by
+                    // the outer gaps, so the row's width stays as it was.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxWidth()
@@ -184,8 +190,10 @@ fun FloatingPlaybackControl(
                             label = "Fast backward",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             onClick = onFastBackward,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.height(48.dp),
+                            outwardTap = SkipOutwardTap,
                         )
+                        Spacer(Modifier.width(12.dp))
                         QuietButton(onClick = onPlayPause, modifier = Modifier.size(56.dp)) {
                             PlayPauseGlyph(
                                 playing = state.offersPause,
@@ -193,12 +201,14 @@ fun FloatingPlaybackControl(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         SkipButton(
                             forward = true,
                             label = "Fast forward",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             onClick = onFastForward,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.height(48.dp),
+                            outwardTap = SkipOutwardTap,
                         )
                         QuietButton(
                             onClick = onSpeed,

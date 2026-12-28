@@ -131,6 +131,16 @@
   justify-content: space-evenly;
 }
 
+/* The leaf's transport is space-evenly over the full width, so the skips
+ * keep their 60px reach with no gap to absorb; the free space takes it. */
+.player-bar[data-mushaf-leaf] > .player-transport .ctrl.skip-back {
+  margin-left: 0;
+}
+
+.player-bar[data-mushaf-leaf] > .player-transport .ctrl.skip-fwd {
+  margin-right: 0;
+}
+
 .player-bar[data-mushaf-leaf] > .player-reciter-row {
   order: 2;
   min-height: 48px;
