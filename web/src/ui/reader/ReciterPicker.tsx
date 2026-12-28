@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import { exceedsWordHoldSlop } from '../../render/useWordInteraction'
 import { appStore, shallowEqual, useAppSelector } from '../../store/appStore'
-import { DisclosureChevron } from '../kit/DisclosureChevron'
+import { ForwardChevron } from '../kit/DisclosureChevron'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { openReciters } from '../settings/openReciters'
@@ -144,7 +144,7 @@ export const ReciterPanel = memo(function ReciterPanel({ open, buttonRef, onClos
             }}
           >
             Show all {reciters.length} reciters
-            <DisclosureChevron expanded={false} />
+            <ForwardChevron />
           </button>
         </div>
       </div>

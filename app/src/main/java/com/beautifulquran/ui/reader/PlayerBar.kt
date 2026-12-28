@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +85,7 @@ import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.ShowAllRecitersLink
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.cachedAlpha
-import com.beautifulquran.ui.theme.DisclosureChevron
+import com.beautifulquran.ui.theme.ForwardChevron
 import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.oneSpace
@@ -94,7 +95,7 @@ import com.beautifulquran.ui.theme.typeScale
 /** Gap before the disclosure chevron, matched by [ReciterNameButton]'s centering offset. */
 private val ReciterChevronGap = 2.dp
 
-/** Chevron box. [DisclosureChevron] also asks for 20dp; the outer size here wins. */
+/** Chevron box. [ForwardChevron] also asks for 20dp; the outer size here wins. */
 private val ReciterChevronSize = 16.dp
 
 /** How far the label window's edges soften at the middle of a swap. */
@@ -256,12 +257,13 @@ fun PlayerBar(
                     edgeChrome()
                 }
                 belowReciter()
+                // The skips' outward reach is absorbed by the outer gaps, so
+                // the row's width and every glyph's place stay as they were.
+                val gap = if (compact) 4.dp else 12.dp
+                val skipTap = minOf(SkipOutwardTap, gap)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(
-                        if (compact) 4.dp else 12.dp,
-                        Alignment.CenterHorizontally,
-                    ),
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .widthIn(max = 680.dp)
                         .fillMaxWidth()
@@ -286,14 +288,17 @@ fun PlayerBar(
                             lit = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Spacer(Modifier.width(gap - skipTap))
                     SkipButton(
                         forward = false,
                         label = "Fast backward",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastBackward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.height(48.dp),
+                        outwardTap = skipTap,
                     )
+                    Spacer(Modifier.width(gap))
                     QuietButton(
                         onClick = onPlayPause,
                         enabled = enabled,
@@ -305,14 +310,17 @@ fun PlayerBar(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Spacer(Modifier.width(gap))
                     SkipButton(
                         forward = true,
                         label = "Fast forward",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         onClick = onFastForward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.height(48.dp),
+                        outwardTap = skipTap,
                     )
+                    Spacer(Modifier.width(gap - skipTap))
                     QuietButton(
                         onClick = onSpeed,
                         enabled = enabled,
@@ -452,8 +460,7 @@ internal fun ReciterNameButton(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (disclosure) {
-                    DisclosureChevron(
-                        expanded = false,
+                    ForwardChevron(
                         // A pixel above the name's optical centre; the arrow's
                         // mass sits low in its box.
                         modifier = Modifier

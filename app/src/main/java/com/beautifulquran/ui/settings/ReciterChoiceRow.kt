@@ -51,9 +51,6 @@ internal fun ReciterChoiceRow(
      * quality, source) so all rows share one height; the player's picker
      * stays one line. */
     detail: String? = null,
-    /** Set under the facts in the names' column, running to the right edge:
-     * the Reciters page's download line for this voice. */
-    footer: (@Composable () -> Unit)? = null,
     /** When set, a tap on the voice opens its chapters (the Reciters page)
      * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
     onOpen: (() -> Unit)? = null,
@@ -135,9 +132,6 @@ internal fun ReciterChoiceRow(
                     modifier = Modifier.layoutId(StyleSlot),
                 )
             }
-            if (footer != null) {
-                Box(Modifier.layoutId(FooterSlot)) { footer() }
-            }
             if (trailing != null) {
                 Box(Modifier.layoutId(TrailingSlot)) { trailing() }
             }
@@ -214,18 +208,14 @@ internal fun ReciterChoiceRow(
         val block = name.height + (style?.height ?: 0)
         // A wide nuqta target may overhang the row padding; the mark sets no pitch.
         val height = if (onOpen == null) maxOf(block, nuqta.height) else block
-        val footer = measurables.firstOrNull { it.layoutId == FooterSlot }
-            ?.measure(Constraints(maxWidth = textWidth))
-        val total = height + (footer?.height ?: 0)
-        layout(constraints.maxWidth, total) {
+        layout(constraints.maxWidth, height) {
             val textY = (height - block) / 2
             nuqta.place(0, (height - nuqta.height) / 2)
             name.place(textX, textY)
             style?.place(textX, textY + name.height)
-            footer?.place(textX, height)
             trailingPlaceable?.place(
                 constraints.maxWidth - trailingPlaceable.width,
-                (total - trailingPlaceable.height) / 2,
+                (height - trailingPlaceable.height) / 2,
             )
             star?.place(textX + name.width, textY + (name.height - star.height) / 2)
         }
@@ -238,5 +228,4 @@ private const val NuqtaSlot = "nuqta"
 private const val NameSlot = "name"
 private const val StyleSlot = "style"
 private const val StarSlot = "star"
-private const val FooterSlot = "footer"
 private const val TrailingSlot = "trailing"

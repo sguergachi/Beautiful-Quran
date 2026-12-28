@@ -20,12 +20,9 @@ export type PaperChoiceOption<T extends string = string> = {
   description?: string
   /** Optional ornament or action, outside the selection label. */
   trailing?: ReactNode
-  /** Set under the row in the labels' column, outside the selection label
-   * (the Reciters page's download line). */
-  footer?: ReactNode
   /** When set, the label opens something (the Reciters page's chapters) and
    * only the nuqta chooses; a disclosure chevron takes the right edge,
-   * centred on the label, description and footer. */
+   * centred on the label and description. */
   open?: { expanded: boolean; label: string; onToggle: () => void }
   /** Under the whole item, from the labels' column to the right edge, past
    * the chevron (the Reciters page's gauge and open chapters). */
@@ -115,7 +112,6 @@ export function PaperChoiceList<T extends string>({
           return (
             <div key={opt.value} className="paper-choice-item paper-choice-item--open">
               {row}
-              {opt.footer ? <div className="paper-choice-footer">{opt.footer}</div> : null}
               {/* The label's button is what assistive tech hears; the chevron
                   is a wider target for the same tap. */}
               <button
@@ -131,14 +127,7 @@ export function PaperChoiceList<T extends string>({
             </div>
           )
         }
-        return opt.footer ? (
-          <div key={opt.value} className="paper-choice-item">
-            {row}
-            <div className="paper-choice-footer">{opt.footer}</div>
-          </div>
-        ) : (
-          row
-        )
+        return row
       })}
     </RadioGroup>
   )

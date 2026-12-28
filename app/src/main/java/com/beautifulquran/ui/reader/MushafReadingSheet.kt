@@ -312,6 +312,11 @@ internal fun MushafReadingSheet(
                 // Speed on ordinary 360dp phones.
                 val controlSize = ((maxWidth - MushafEdgeControl * 2 - MushafTransportRow) / 4)
                     .coerceIn(MushafMinControl, MushafGutterSlot)
+                // The skips reach outward only into the slack the solved row
+                // leaves between the edge controls; a tight row gets none.
+                val skipSlack = ((maxWidth - MushafEdgeControl * 2) -
+                    (controlSize * 4 + MushafTransportRow)) / 2
+                val skipTap = minOf(SkipOutwardTap, skipSlack.coerceAtLeast(0.dp))
                 // Faded to 5% while reciting — and untouchable with it. Alpha
                 // alone left an invisible Chapters button under the thumb at the
                 // fore-edge, which walked the reader out of the page mid-recitation.
@@ -365,7 +370,9 @@ internal fun MushafReadingSheet(
                         tint = primary,
                         onClick = onFastBackward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(controlSize),
+                        modifier = Modifier.height(controlSize),
+                        outwardTap = skipTap,
+                        slotWidth = controlSize,
                     )
                     QuietButton(onClick = onPlayPause, enabled = enabled, modifier = Modifier.size(MushafTransportRow)) {
                         PlayPauseGlyph(
@@ -380,7 +387,9 @@ internal fun MushafReadingSheet(
                         tint = primary,
                         onClick = onFastForward,
                         enabled = enabled && voiceLoaded,
-                        modifier = Modifier.size(controlSize),
+                        modifier = Modifier.height(controlSize),
+                        outwardTap = skipTap,
+                        slotWidth = controlSize,
                     )
                     Box(
                         modifier = Modifier
