@@ -55,6 +55,7 @@ data class HighlightTraceSample(
     val syncCheckpoint: HighlightSync.Checkpoint? = null,
     /** Whether clock corrections were slewed; older traces predate the switch and were. */
     val smoothCorrections: Boolean = true,
+    val openingFadeMs: Long = 0L,
 )
 
 /** A frame references the exact accepted sample used by the renderer's shared timeline. */
@@ -126,7 +127,7 @@ class HighlightTraceRecorder(
             observation.baselineActive?.position, observation.baselineActive?.startMs,
             observation.candidate?.occurrence, observation.candidate?.active?.position,
             observation.candidate?.phase?.name, observation.candidate?.linearProgress,
-            observation.syncCheckpoint, calibration.smoothCorrections,
+            observation.syncCheckpoint, calibration.smoothCorrections, calibration.openingFadeMs,
         )
     }
 

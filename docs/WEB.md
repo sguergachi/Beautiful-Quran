@@ -175,7 +175,8 @@ keep the active target anchored without clearing `followEnabled`.
 
 **Word tap → start there:** tapping a word calls `playFromWord` /
 `seekToWordAndPlay` with that word's timing `startMs` (no basmalah preface),
-matching Android `onWordClick` → `playFromWord`.
+matching Android `onWordClick` → `playFromWord`, except that Android enters
+80 ms earlier (`wordEntryMs`) to cover what its decoder loses after a seek.
 
 **Rail jump → Play starts there:** committing an ayah on the selector rail
 (Android `requestedJumpAyah`) updates the session `openAyah` anchor, seeks the
@@ -245,10 +246,9 @@ Renderers consume these; they do not re-derive curves.
   This keeps the main-thread sql.js work from freezing the cover or paper
   peel. Timings remain lazy and hydrate after the reader's first frame.
 - **Do not** add data-repair logic in the web app (Android invariant #2).
-- Generated timing corpora include only the seven independent voices. IDs
-  `1,2,3,4,5,7` use the reviewed runtime timing endpoint and are forbidden in
-  the Pages artifact. Source normalization and acoustic review stay in Python;
-  web validates identity, canonical coverage, chronology, and the exact digest.
+- Generated timing corpora include every voice; nothing is downloaded from the
+  timing endpoint, which stays up only for older Android installs and web tabs.
+  Alignment and review stay in Python.
 
 ### 6.2 Audio
 
@@ -1088,7 +1088,6 @@ A phase is done only when:
 | Font licensing / size | Bundle existing app fonts; subset Latin if needed; Hafs full |
 | Drift from Android engines | Shared test vectors; when Android engine changes, update web twin in same PR when possible |
 | Marketing opacity wash confusion | Product code lives under `web/src/render`; leave `docs/ink-fade.js` as site-only |
-| Timing facade unavailable or revoked | Never block the reader; use bundled quran-align and reject runtime rows after seven days |
 
 ## 15. Decision checklist (approve before coding)
 

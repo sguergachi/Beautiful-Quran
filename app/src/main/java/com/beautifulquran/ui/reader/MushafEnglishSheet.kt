@@ -100,6 +100,7 @@ import com.beautifulquran.domain.EnglishJustify
 import com.beautifulquran.domain.EnglishRag
 import com.beautifulquran.domain.EnglishRulerCut
 import com.beautifulquran.domain.mushafLeafBands
+import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.domain.quranWordKey
 import com.beautifulquran.ui.theme.PaperCoverPad
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -251,6 +252,7 @@ internal fun MushafEnglishSheet(
             flashWordPositions = flashWordPositions,
             searchFocusActive = searchFocusActive,
             packsState = packsState,
+            joinsVerses = false,
         )
     }
     val leaf = remember(page.page, leafRuns, leafText) {
@@ -626,7 +628,18 @@ internal fun rememberEnglishWashWindows(
     alignments: EnglishVerseAlignments,
     content: SurahContent,
 ): Map<Pair<Int, Int>, EnglishWashPlan> {
-    val segments by remember { derivedStateOf(structuralEqualityPolicy()) { clock.value?.segments.orEmpty() } }
+    // A word the voice will rewind from ends as the voice falls, so its English is inked by then.
+    val timeline = LocalHighlightTimeline.current
+    val rewind = remember(timeline) { RepeatRewindInk(timeline, RewindPlanCache()) }
+    val segments by remember(content, rewind) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val timed = clock.value?.segments.orEmpty()
+            clock.value?.takeIf { it.surahId == content.surah.id }
+                ?.let { at -> content.ayahs.firstOrNull { it.number == at.ayah } }
+                ?.let(rewind::plans)?.takeIf { (planned, _) -> planned == timed }
+                ?.let { (_, plans) -> RepeatRewind.heldToBreath(timed, plans) } ?: timed
+        }
+    }
     val verse by remember { derivedStateOf(structuralEqualityPolicy()) { clock.value?.let { it.surahId to it.ayah } } }
     val voiceStart by remember { derivedStateOf { clock.value?.voiceStartMs ?: 0L } }
     val silence by remember { derivedStateOf { clock.value?.silence.orEmpty() } }
@@ -1763,6 +1776,8 @@ private fun englishVerseBlooms(
     val glow = palette.paperInk == null
     val glowTrails = if (glow) wordTrails else emptyMap()
     var washEdge = verse.range.first.toFloat()
+    var rewound = emptyList<EnglishRewindShare>()
+    var rewinding = false
     if (motions.isEmpty()) {
         // No clock of its own: a leaf the voice is not on, waiting or settled.
         if (cover > 0f) blooms += cover(verse.range, paper, cover)
@@ -1773,12 +1788,31 @@ private fun englishVerseBlooms(
             if (progress > 0f) washEdge = span.range.first + (span.range.last + 1 - span.range.first) * progress
         }
         performing?.let { washEntry.onFrame(it.playbackActivation, it.reciterId, washEdge) }
+        // The rewind before a repeat, and the unread words it leaves for the orange.
+        pack.rewind?.value?.let { covers ->
+            rewinding = covers.running
+            rewound = if (covers.running) {
+                englishRewindRun(covers, spans, printedWords, InkEngine.tuning.rewindFeather,
+                    washFeather = { if (steadyReading || glow) englishCreepFeather(it.count()) else null }) {
+                    englishTrailedWordProgress(washEdge, it, glowTrails[it.first])
+                }
+            } else {
+                englishRewoundUnderCoat(covers, spans, printedWords, creep = glow, coat = { span ->
+                    motions.getOrNull(span.position - 1)?.takeIf { it.repeat && it.repeatAlpha > 0f }
+                        ?.let { minOf(it.repeatProgress, englishInkLayerProgress(span.range, washEdge)) } ?: 0f
+                }) { motions.getOrNull(it.position - 1)?.repeatFeather }
+            }
+        }
         // The material uses character progress within printed words. A phrase-
         // wide pixel mask is a different edge and can re-cover a completed word
         // when its wet material stops drawing. Keep the fallback on the same edge.
         for (range in printedWords) {
             val raw = englishPaperInkWordProgress(washEdge, range.first, range.last + 1)
             val departed = paperDeparture.word(range.first, raw)
+            val shown = englishTrailedWordProgress(washEdge, range, glowTrails[range.first])
+            // A word the rewind has hold of is covered below, once: two covers
+            // on the same letters square the faint ink.
+            if (rewound.over(range) != null) continue
             val bloom = if (palette.paperInk != null && departed != null) {
                 ShapedWordBloom.InkReveal(
                     range = range,
@@ -1788,8 +1822,7 @@ private fun englishVerseBlooms(
                     revealedAlpha = resting + (1f - resting) * paperDeparture.opacity(range.first),
                 )
             } else englishWordWashCover(
-                range, englishTrailedWordProgress(washEdge, range, glowTrails[range.first]),
-                paper, resting, waiting,
+                range, shown, paper, resting, waiting,
                 if (performing != null) washEntry.recitedCover(range, cover) else cover,
                 letterFeather = steadyReading || glow,
             )
@@ -1798,6 +1831,10 @@ private fun englishVerseBlooms(
                 previous.coverAlpha == bloom.coverAlpha && previous.range.last < range.first) {
                 blooms[blooms.lastIndex] = previous.copy(range = previous.range.first..range.last)
             } else if (bloom != null) blooms += bloom
+        }
+        for (share in rewound) {
+            blooms += englishRewindCover(share, paper, resting, waiting,
+                if (performing != null) washEntry.recitedCover(share.range, cover) else cover)
         }
     }
     // The mark's cover is paper, so it goes down before any ink — left after
@@ -1808,18 +1845,30 @@ private fun englishVerseBlooms(
     }
     if (motions.isNotEmpty() && palette.paperInk != null) {
         blooms.addEnglishPaperInk(printedWords, washSpans, motions, palette.paperInk, washEdge, paperDeposits,
-            positionMs, wordFinishes, paperDeparture, wordLeads.takeIf { performing != null }.orEmpty())
+            positionMs, wordFinishes, paperDeparture, wordLeads.takeIf { performing != null }.orEmpty(),
+            rewound = rewound, rewinding = rewinding,
+            rewindCover = { englishRewindCover(it, paper, resting, waiting, 0f) })
     }
     if (motions.isNotEmpty()) {
         blooms.addEnglishInkLayerBlooms(washSpans, motions, palette, glintInk, repeatLayers = false, washEdge,
             performingMotion = performing?.let { motions.getOrNull(it.wordPosition - 1) },
-            printedWords = printedWords, steadyReading = steadyReading || glow, trails = glowTrails)
+            printedWords = printedWords, steadyReading = steadyReading || glow, trails = glowTrails, rewound = rewound)
         blooms.addEnglishInkLayerBlooms(spans, motions, palette, glintInk, repeatLayers = true, washEdge,
             departures = paperDeposits.takeIf { palette.paperInk != null },
-            printedWords = printedWords, steadyReading = glow)
+            printedWords = printedWords, steadyReading = glow, rewound = rewound.takeIf { rewinding }.orEmpty())
     }
     return blooms
 }
+
+/** A rewound word's paper: soft-edged where the ink ends, the unread floor past it. */
+private fun englishRewindCover(
+    share: EnglishRewindShare,
+    paper: Color,
+    resting: Float,
+    waiting: Float,
+    recitedCover: Float,
+): ShapedWordBloom = if (share.ink <= 0f) ShapedWordBloom.UpcomingDim(share.range, paper, waiting)
+    else ShapedWordBloom.InkReveal(share.range, share.ink, paper, resting, share.feather, revealedAlpha = 1f - recitedCover)
 
 /**
  * Paper ink on the English leaf (docs/PAPER_INK.md). The leaf's first-pass
@@ -1844,6 +1893,9 @@ private fun MutableList<ShapedWordBloom>.addEnglishPaperInk(
     wordFinishes: Map<Int, Long>,
     departure: EnglishPaperDeparture,
     leads: Map<Int, EnglishWordLead> = emptyMap(),
+    rewound: List<EnglishRewindShare> = emptyList(),
+    rewinding: Boolean = false,
+    rewindCover: (EnglishRewindShare) -> ShapedWordBloom = { error("no rewind") },
 ) {
     // Observe settled owners too, so a rewind has a dry deposit to release.
     motions.forEach { it.paperInkLive }
@@ -1853,7 +1905,14 @@ private fun MutableList<ShapedWordBloom>.addEnglishPaperInk(
         val i = range.first
         val j = range.last + 1
         val owner = washSpans.firstOrNull { i in it.range }?.let { motions.getOrNull(it.position - 1) }
-        val raw = englishPaperInkWordProgress(washEdge, i, j, leads[i])
+        val raw = englishPaperInkBegun(englishPaperInkWordProgress(washEdge, i, j, leads[i]), j - i)
+        val rewind = rewound.over(range)
+        if (rewind != null && !(rewinding && rewind.ink > 0f)) {
+            // Washed back to unread: the printed letters under their cover, the
+            // orange over them. It holds no wet coat, and no old one to release.
+            deposits[i] = ENGLISH_REWOUND_DEPOSIT
+            continue
+        }
         val departed = departure.word(i, raw)
         val evaporating = departed != null
         val phaseWet = positionMs?.let { at -> wordFinishes[i]?.let { end ->
@@ -1868,7 +1927,8 @@ private fun MutableList<ShapedWordBloom>.addEnglishPaperInk(
                 ShapedWordBloom.PaperInk(
                     range = range,
                     frame = PaperInk.Frame(
-                        progress = deposit.progress,
+                        // A front still crossing the word turns round in the ink itself.
+                        progress = if (rewind != null && raw < 1f) rewind.ink else deposit.progress,
                         wet = wet,
                         // The leaf keeps its own orange layer for repeats.
                         repeatPass = 0f,
@@ -1888,6 +1948,9 @@ private fun MutableList<ShapedWordBloom>.addEnglishPaperInk(
                         evaporation = if (evaporating) 1f - departure.opacity(i) else 0f,
                     ),
                     fallback = emptyList(),
+                    // The ink redraws the word over its cover, so the edge goes over it again.
+                    after = rewound.filter { rewind != null && raw >= 1f && it.range.first <= range.last && it.range.last >= i }
+                        .map(rewindCover),
                 ),
             )
         } else if (raw < 0f && !warmedNext) {
@@ -1944,6 +2007,8 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     printedWords: List<IntRange> = emptyList(),
     steadyReading: Boolean = false,
     trails: Map<Int, EnglishTrail> = emptyMap(),
+    /** The rewind's hold on the ink these layers lie on: they go back with it. */
+    rewound: List<EnglishRewindShare> = emptyList(),
 ) {
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
@@ -1956,7 +2021,8 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         val old = departures?.get(key).takeIf { departing }
         val laid = if (old != null) 1f else englishInkLayerProgress(owned.range, washEdge)
         if (repeatLayers && !departing && departures != null) {
-            departures[key] = PaperInkDeposit(minOf(motion.repeatProgress, laid), 0f, 1f, motion.repeatAlpha, 0f)
+            departures[key] = PaperInkDeposit(minOf(motion.repeatProgress, laid, rewound.over(owned.range)?.ink ?: 1f),
+                0f, 1f, motion.repeatAlpha, 0f)
         }
         if (!englishInkLayerAllowed(motion.ink.state) && old == null) return@forEach
         val repeatAlpha = if (old != null) old.repeatTint * (motion.paperDeparture?.remaining?.value ?: 0f)
@@ -1967,11 +2033,14 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         if (!repeating && !glinting) return@forEach
         val span = owned.range
         if (laid <= 0f) return@forEach
-        val repeatProgress = old?.progress ?: motion.repeatProgress
+        // Its wash rearms at the jump, before the edge has taken the last repeat's coat.
+        val repeatProgress = old?.progress ?: if (motion.rewindHoldsOrange) 1f else motion.repeatProgress
         // On the glow themes a repeat is drawn as the first pass is: per printed
         // word, on the creep edge (englishRepeatReveals).
         val repeatReveals = if (repeatLayers) {
-            englishRepeatReveals(span, printedWords, minOf(repeatProgress, laid), steadyReading, motion.repeatFeather)
+            // Word by word under a rewind, as its edge goes.
+            rewound.cap(englishRepeatReveals(span, printedWords, minOf(repeatProgress, laid),
+                steadyReading || rewound.over(span) != null, motion.repeatFeather))
         } else emptyList()
         if (repeating) {
             for (reveal in repeatReveals) {
@@ -1997,7 +2066,7 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
             // gloss, on the engine's wide default feather, was still dim at the
             // front of a word the cover had already inked.
             val reveals = if (onRepeat) repeatReveals
-                else englishGlowReveals(span, printedWords, washEdge, steadyReading, trails)
+                else rewound.cap(englishGlowReveals(span, printedWords, washEdge, steadyReading, trails))
             val light = if (onRepeat) palette.repeatInkColor else glintInk
             for (reveal in reveals) {
                 add(

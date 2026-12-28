@@ -36,6 +36,14 @@ const matches = (window: MediaWashWindow, frame: HighlightFrame) => window.inkGe
 export function mediaWashProgress(window: MediaWashWindow, frame: HighlightFrame | null): number {
   return frame && matches(window, frame) ? window.clock.progressAt(frame.inkMs) : 1
 }
+/** [mediaWashProgress] for a letter met at the end of the verse before its own: whole once that verse
+ * plays, null once the voice is anywhere else. */
+export function mediaMeetingProgress(window: MediaWashWindow, frame: HighlightFrame | null): number | null {
+  if (!frame || window.inkGeneration !== frame.inkGeneration || window.item.reciter !== frame.item.reciter ||
+    window.item.surah !== frame.item.surah) return null
+  if (frame.item.ayah === window.item.ayah + 1) return 1
+  return frame.item.ayah === window.item.ayah ? window.clock.progressAt(frame.inkMs) : null
+}
 /** [mediaWashProgress] for the gloss under the word. */
 export function mediaGlossProgress(window: MediaWashWindow, frame: HighlightFrame | null): number {
   return frame && matches(window, frame) ? window.clock.glossProgressAt(frame.inkMs) : 1

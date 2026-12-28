@@ -28,7 +28,9 @@ OPENING_CHOICES = [("istiadha",), ("basmala",), ("istiadha", "basmala")]
 
 @dataclass(frozen=True)
 class RouteConfig:
-    min_runs: int = 3          # confident non-blank runs in a gap before it is investigated
+    # Confident non-blank runs in a gap before it is investigated: a letter model makes a few up in
+    # breaths and held vowels. A backend sets its own bars (`Backend.route`).
+    min_runs: int = 3
     word_end_margin_s: float = 0.3   # a word's own tail is not "extra" speech
     word_start_margin_s: float = 0.1
     min_prob: float = 0.5      # a frame counts as speech when its best token is this likely
@@ -46,6 +48,9 @@ class RouteConfig:
     max_points: int = 30       # insertion points tried per region
     inner_excess: int = 4      # a word holding this many more speech runs than tokens hides extra speech
     check_min_gain: float = 30.0   # what the check model must gain for a repeat the primary barely hears
+    any_end: bool = False      # the primary alone may end a repeated phrase anywhere in the window
+    near_best: float = 0.0     # hypotheses this close to the primary's best are settled by both models' gains together
+    min_support: float = 0.0   # what an insertion must gain with each model to be kept
 
 
 @dataclass
@@ -131,9 +136,9 @@ def _good(placements, i, cfg: RouteConfig):
     return placements[i] is not None and placements[i].score >= cfg.good_score
 
 
-def _hypotheses(route, after, cfg: RouteConfig, any_back: bool):
-    """name -> words inserted after route[after]."""
-    options = {}
+def _hypotheses(route, after, cfg: RouteConfig, any_back: bool, leads=()):
+    """name -> words inserted after route[after]. `leads` (name, words) may open the recording."""
+    options = dict(leads) if after < 0 else {}
     following = route[after + 1] if after + 1 < len(route) else None
     if after < 0 or (following is not None and following.ayah and following.pos == 1 and not following.inserted):
         # An istiadha or basmala comes before a verse, never inside one: offered mid-verse it
@@ -229,11 +234,12 @@ def _window(emissions, placements, region, cfg: RouteConfig, stride_s):
 
 
 def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=AlignConfig(),
-                  cfg=RouteConfig(), log=lambda *_: None, check=None):
+                  cfg=RouteConfig(), log=lambda *_: None, check=None, leads=()):
     """Align `route`, insert whatever extra speech the audio holds, and re-align.
 
     `check`, (emissions, backend) of an independent model, settles a region the primary
-    model leaves unexplained: see the end of the region loop.
+    model leaves unexplained: see the end of the region loop. `leads`, (name, words) pairs, are
+    what else may be said before the first word: a verse clip can open on earlier verses said again.
     Returns (route, placements, RouteReport).
     """
     report = RouteReport()
@@ -271,28 +277,44 @@ def resolve_route(emissions, backend, route: list[Word], stride_s, align_cfg=Ali
             points = list(range(max(window[0], 0) if a > 0 else -1, min(window[1], len(route))))
             if len(points) > cfg.max_points:
                 points = sorted(points, key=lambda j: abs(j - (a + b) / 2))[:cfg.max_points]
+            if leads and window[0] == 0 and -1 not in points:
+                points.append(-1)
             best = (cfg.min_gain, None, None, None)
             leaning = []  # hypotheses the primary prefers, if not by min_gain
+            close = []    # its own that pass min_gain
             for after in points:
                 base = _score(emissions, backend, placements, route, after, [], window, stride_s, cfg)
                 if base is None:
                     continue
-                own = _hypotheses(route, after, cfg, any_back=after >= b)
+                own = _hypotheses(route, after, cfg, any_back=cfg.any_end or after >= b, leads=leads)
                 # The check model below chooses among phrases ending anywhere in the window: the speech
                 # an unexplained region holds is often a phrase said again a few words before it
                 # (Ghamdi 22:2, words 8-12 again, the region at 14; 3:7, the restart "ayatun muhkamatun"
                 # held inside muhkamatun and hunna). Offered to the primary's own search, they won
                 # where the primary hears the repeat less well than its neighbours (7:19-22, a 4-word
-                # repeat after 22 taken as 3 words after 21).
-                wider = _hypotheses(route, after, cfg, any_back=True) if check is not None else {}
+                # repeat after 22 taken as 3 words after 21). A phoneme model hears neighbours equally
+                # well (any_end), and needs them: Abdul Basit 2:22 says 12-17 again, the region at 19.
+                wider = _hypotheses(route, after, cfg, any_back=True, leads=leads) if check is not None and not cfg.any_end else {}
                 for name, words in {**wider, **own}.items():
                     score = _score(emissions, backend, placements, route, after, words, window, stride_s, cfg)
-                    if score is not None and name in own and score - base > best[0]:
-                        best = (score - base, name, words, after)
+                    if score is not None and name in own and score - base > cfg.min_gain:
+                        close.append((score - base, name, words, after))
+                        best = max(best, close[-1], key=lambda h: h[0])
                     # Only what the primary prefers: one it disfavours (Ghamdi 29:33, "wa-daqa bihim
                     # dhar'an" said again, -0.5 on MMS and 92.5 on XLSR) the support test drops anyway.
                     if score is not None and score > base:
                         leaning.append((score - base, name, words, after))
+            if check is not None and cfg.near_best and best[1] is not None:
+                # Minshawi 67:20: 1-15 said twice. The primary half hears the first "ghurur" and
+                # takes 1-14 again by 5; the check model hears it whole, and 1-15 by 18.
+                close = [h for h in close if h[0] > best[0] - cfg.near_best]
+                floor = {after: _score(*check, placements, route, after, [], window, stride_s, cfg)
+                         for after in {h[3] for h in close}}
+                heard = [(_score(*check, placements, route, h[3], h[2], window, stride_s, cfg), h) for h in close]
+                heard = [(score - floor[h[3]] + h[0], h) for score, h in heard
+                         if score is not None and floor[h[3]] is not None]
+                if heard:
+                    best = max(heard, key=lambda x: x[0])[1]
             span_repeat = best[1] is None
             if span_repeat:
                 best = _verse_span_repeat(emissions, backend, placements, route, region, stride_s, cfg)
@@ -397,11 +419,16 @@ def _at(route, after):
 
 
 def _rivals(other, after, words, span_repeat):
-    """Whether two inserts of one round explain the same audio: made at the same word, or
-    whole-verse repeats copying overlapping words."""
+    """Whether two inserts of one round explain the same audio: made at the same word, whole-verse
+    repeats copying overlapping words, or repeats copying mostly the same words (Al-Shatri 2:22:
+    words 8-15 again from one gap, 8-14 from the next; both made, the text outgrew the audio)."""
     if other[0] == after:
         return True
-    return span_repeat and other[2] and other[0] - len(other[1]) < after and after - len(words) < other[0]
+    first, other_first = after - len(words), other[0] - len(other[1])
+    if span_repeat and other[2] and other_first < after and first < other[0]:
+        return True
+    shared = min(after, other[0]) - max(first, other_first)
+    return 2 * shared > max(len(words), len(other[1]))
 
 
 def _apply(route, inserts):

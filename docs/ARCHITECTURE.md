@@ -19,7 +19,6 @@ tools/build_db.py  (offline generation; committed asset verified in CI)
 app (runtime)                                           ▼
    QuranDatabase ── copies asset once, opens read-only SQLite
    QfContentCacheDatabase ── atomic word/QCF rows and sync tokens
-   RuntimeTimingDatabase ── atomic reviewed QF timing resources + onsets
    QuranRepository ── joins authenticated cache fields with bundled reader rows
    SettingsRepository ── SharedPreferences behind a StateFlow
    PlayerController ─┬─ MediaController → PlaybackService (ExoPlayer + cache)
@@ -45,14 +44,13 @@ release acceptance check.
 
 1. **Offline-first reader.** The released reader still has no accounts,
    analytics, or client API keys and works in airplane mode using the verified
-   bundled text, downloaded timing copies, and cached audio. A first download
-   is required for the six QF timing voices. Recitation audio uses
+   bundled text and word timings, and cached audio. Recitation audio uses
    a 1 GB listening cache; explicit downloads keep chapters on the phone.
 2. **The data pipeline is a build step, not app code.** Everything fragile
    about data (different word segmentations, a diagnostic prefix in an upstream
    release, basmalah offsets) is resolved by the canonical Python pipeline with
    validation and logged diagnostics. Repeat topology is generated, repaired,
-   and audited by the maintainer before runtime publication; repair logic never enters a client.
+   and audited by the maintainer before it ships; repair logic never enters a client.
 3. **Purity where correctness matters.** The sync engine (`HighlightEngine`)
    is a pure function over immutable data — trivially unit-testable, no
    Android dependencies.
@@ -117,37 +115,29 @@ word/QCF: Android / web ── fixed-path Worker ── authenticated QF Content
                                │
                                └─ atomic 6-day/7-day device cache
 
-QF repeat timing: authenticated Content Sync ── private maintained source
-                     └─ Python normalization + acoustic review
-                        └─ private immutable runtime view ── atomic device cache
+word timing: our alignment of each recording ── offline build pipeline ── quran.db / web static corpora
 
-independent timing: offline build pipeline ── quran.db / web static corpora
+older app versions: authenticated QF Content Sync ── reviewed timing views ── /api/timings/<id>
 ```
 
 The Worker sends no account, reading position, search, bookmark, note, or device
 identifier. It exposes three fixed word/QCF resources, five fixed verse
-supplements, and six fixed complete-reciter timing views. Each client validates all 77,429 words and every QCF
+supplements, and, for app versions from before the switch below, six fixed
+complete-reciter timing views. Each client validates all 77,429 words and every QCF
 page-font codepoint run before one atomic cache publication.
 
 Repeat timing never consumes raw QDC or performs audio analysis in a client.
 `tools/build_db.py` runs the canonical cleaner, clock rebase, corrections,
-repairs, and physical finalizer. Android and web then read identical reviewed
-rows from separately cached runtime resources. Private backend control state
-serializes source checkpoints, accepted views, withdrawal, and access revocation.
-Large immutable source/view files stay in private KV. An unreviewed source
-update returns 503 while clients retain their previously reviewed copy.
+repairs, and physical finalizer. Android and web then read identical rows from
+the bundled asset (web: one static corpus per reciter, made from it).
+
+Until `quran-v80.db`, Alafasy, both Murattals of Al-Husary and Al-Minshawi,
+Abdul Basit's Murattal, As-Sudais and Ar-Rifai were timed by Quran.com and
+downloaded per device. Our own alignment replaced all six in `quran-v81.db`
+(see [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md#our-own-timings-replace-them)).
+The Worker keeps serving the six views so installed versions go on working.
 
 ### Runtime content read path
-
-Six QF voices use `GET /api/timings/<appReciterId>` once per complete reciter,
-then read the atomic SQLite/IndexedDB copy locally. Each response names the
-canonical EveryAyah clock, source/checkpoint provenance, normalizer fingerprint,
-ordered occurrences, onsets, explicit withheld verses, and a content digest.
-Fresh copies make no timing request for six days. Provider outages retain the
-permitted Content Sync copy; 410 removes a withdrawn voice and 403 purges all
-QF timing and word/QCF content. Timing generation changes invalidate prepared
-reader marks and Lab defaults, with navigation guards against stale publication.
-The seven independent voices continue using packaged timings.
 
 For word gloss, transliteration, and QCF layout, both clients:
 
@@ -200,9 +190,10 @@ Sources (all fetched over HTTPS, cached in `tools/.cache/`):
 |---|---|---|
 | `quran-json` (npm) | Uthmani Unicode text, Saheeh International translation, surah metadata | Tanzil-derived, verse-keyed, no auth |
 | Quran Foundation authenticated Content API (runtime only) | Per-word English gloss, transliteration, QCF V2 layout, page | Three Content Sync resources are joined and validated in the device cache; never committed to `quran.db` |
-| `cpfair/quran-align` release zip | Word-level timestamps per reciter, CC-BY 4.0 | The canonical open word-alignment dataset, matched to everyayah.com audio |
+| `cpfair/quran-align` release zip | Word-level timestamps per reciter, CC-BY 4.0 | One-pass reference for the private QF views and the audits; no shipped voice uses it any more |
 | Qur'anic Universal Audio v3 | Repeat-aware word timestamps for Yasser Al-Dosari, CC-BY 4.0 | Whole-surah annotations rebased by exact MPEG-frame matches onto the streamed EveryAyah clips; archive digest and complete output corpus are locked |
-| Quran Foundation `chapter_recitations` Content Sync (private normalization input) | **Repeat-aware** topology for six QF voices | Source pinned, normalized, repaired and acoustically reviewed before publication to the runtime cache; excluded from release assets. Legacy QDC inputs remain an audit reference. See [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md) |
+| `tools/reciter_align` artifacts in `tools/timing_sources/` | Word times, **repeats included**, for every voice but Yasser's | Our own alignment of the exact audio streamed, by two recitation models with a third as arbiter |
+| Quran Foundation `chapter_recitations` Content Sync (private) | The six views older app versions download | Nothing of it is in a release asset. Legacy QDC inputs remain an audit reference. See [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md) |
 | everyayah MP3 ranges | Leading-silence and duration measurements in `tools/audio_onsets/` | Some individual ayah files begin with silence. The offline scanner holds the first wash until sustained voice without moving valid later word boundaries, and records each file's length as the ceiling no timing row may cross. |
 | Quranic Arabic Corpus (QAC) v0.4 | Per-word root, lemma, POS, morphology; root concordance | Standard open Quranic morphology / root dictionary. Powers the [Root Word Viewer](ROOT_VIEWER.md) |
 
@@ -211,7 +202,8 @@ only when its word timings match the exact EveryAyah recording the app streams.
 The 2026 expansion therefore keeps Yasser Al-Dosari, Abu Bakr Al-Shatri,
 Mohammad Al-Tablawi, and the available Mujawwad / Muallim performances while
 excluding popular voices whose complete timing corpus uses a different audio
-clock. Six more carry our own alignment of their audio (below). The result is 19
+clock. Seven more carry our own alignment of their audio (below), and six of the
+expansion's voices were later re-timed the same way for their repeats. The result is 20
 recitations, all with word highlighting. New corpora
 are pinned by source SHA-256 and by one hash over all 6,236 output rows; later
 edits to any shipped row still require the ordinary per-row acoustic verdict.
@@ -254,10 +246,12 @@ launch, before a download may resume (Android `dropStaleVerseClips`; web
 `dropStaleVerseClips` in `verseClips.ts`).
 
 His word times are our own: `tools/reciter_align` (see its README) aligns the same
-recordings to the canonical text with MMS-300m CTC, finds the istiadha and basmala
-he says at section breaks and the phrases he repeats, audits every verse with a
-second model (XLSR-53 Arabic), and commits one hash-pinned artifact,
-`tools/timing_sources/tawfeek-alignment.json.gz`. No third-party timing data is
+recordings to the canonical text and commits one hash-pinned artifact,
+`tools/timing_sources/tawfeek-alignment.json.gz`. A first pass over the whole surah
+(MMS-300m) found the istiadha and basmala he says at section breaks and cut the
+verses; each slice was then heard on its own by the two phoneme models trained on
+recitation that time every other voice, and the recording cut again from what they
+heard (`reciter_align/slices.py`). No third-party timing data is
 involved, so the result ships in the public repo, the APK and the web build.
 Audio is from mp3quran.net, credited in-app. Run on quran.com's own whole-surah
 files for three of our other reciters, it matches their word starts to a median
@@ -482,7 +476,11 @@ ReaderFocusController ── holds the LazyListState; the sole writer to it
 - Opening a bookmark (or another explicit verse target) inside the same paused
   playlist is a manual jump: the held verse yields focus, the playlist seeks
   to the chosen verse without playing, and the transport can then resume from
-  that selection. A word tap supersedes any pending verse jump and its
+  that selection. While that chapter is being recited, the same open shows the
+  verse with follow off and leaves the voice where it is, as if the reader had
+  scrolled there; the return pill leads back. Opens that ask for the recitation
+  (`startFollowsVoice`: the play bar, Continue, the chapter-return pill) go with
+  the voice instead. A word tap supersedes any pending verse jump and its
   seek-to-zero effect before seeking to the word; a delayed jump effect checks
   that it still owns the request. Scroll, Arabic mushaf, and English leaf word
   seeks share this interaction rule.

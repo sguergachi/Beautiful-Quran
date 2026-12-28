@@ -20,6 +20,8 @@ data class HighlightPlaybackSample(
     val speed: Float = 1f,
     val clockRevision: Long = 0L,
     val inkGeneration: Long = 0L,
+    /** [inkGeneration] began by playing on from the file before, not by a seek. */
+    val playedOn: Boolean = false,
 ) {
     init {
         require(positionMs >= 0L)
@@ -37,6 +39,16 @@ data class HighlightTimingContext(
     val voiceStartMs: Long,
 ) {
     init { require(revision >= 0L && voiceStartMs >= 0L) }
+
+    /**
+     * How long the first word has the ink, from the voice to the next word. 0
+     * when no word follows: its window is stretched by the lead it reaches
+     * ([HighlightCalibration.closingLeadMs]), so it is not rushed, and held
+     * back it would still be inking when the file ends (103:1 at double speed).
+     */
+    val openingWordMs: Long =
+        if (timings.segments.size < 2) 0L
+        else (timings.infoAtOccurrence(0).holdEndMs - voiceStartMs).coerceAtLeast(0L)
 }
 
 /** Wall-time output correction and media-time word lead have different units. */
@@ -45,16 +57,25 @@ data class HighlightCalibration(
     val wordLeadMs: Long = 0L,
     /** Slew small clock corrections instead of re-anchoring to each poll; see [HighlightSync.sample]. */
     val smoothCorrections: Boolean = true,
+    /** Wall time a verse's first word is given to ink before the lead builds up ([OutputLatency.highlightMs]). */
+    val openingFadeMs: Long = 0L,
 ) {
-    init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L) }
+    init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L && openingFadeMs >= 0L) }
 
     fun heardMs(mediaMs: Long, speed: Float): Long =
         OutputLatency.heardMs(mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed))
 
-    fun inkMs(mediaMs: Long, speed: Float, voiceStartMs: Long): Long =
+    fun inkMs(mediaMs: Long, speed: Float, timing: HighlightTimingContext): Long =
         OutputLatency.highlightMs(
-            mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed), wordLeadMs, voiceStartMs,
+            mediaMs, OutputLatency.mediaLagMs(outputLagWallMs, speed), wordLeadMs, timing.voiceStartMs,
+            timing.openingWordMs, (openingFadeMs * speed).toLong(),
         )
+
+    /** How far the ink runs ahead as the voice ends: all of [wordLeadMs], or what a verse of one short word has built up. */
+    fun closingLeadMs(speed: Float, timing: HighlightTimingContext): Long {
+        val endMs = timing.timings.segments.lastOrNull()?.endMs ?: return wordLeadMs
+        return (copy(outputLagWallMs = 0L).inkMs(endMs, speed, timing) - endMs).coerceAtLeast(0L)
+    }
 }
 
 /** The transport phase is explicit even when no timing occurrence is selected. */
@@ -227,7 +248,7 @@ object HighlightSync {
         val mediaMs = (state.projectionBaseMs + elapsedMs).toLong()
         val inkMs = maxOf(
             state.retainedInkMs,
-            state.calibration.inkMs(mediaMs, sample.speed, state.timing.voiceStartMs),
+            state.calibration.inkMs(mediaMs, sample.speed, state.timing),
         )
         val prepared = state.timing.timings
         val segments = prepared.segments

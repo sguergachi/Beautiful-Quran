@@ -207,6 +207,22 @@ fun InkLabPanel(
                         TuningSlider("Repeat ink", t.repeatInkAlpha, 0.2f..1f) {
                             InkEngine.tuning = t.copy(repeatInkAlpha = it)
                         }
+                        TuningToggle("Rewind wash", t.rewindPulse) {
+                            InkEngine.tuning = t.copy(rewindPulse = it)
+                        }
+                        LabCaption("In the silence before the reciter goes back to repeat, once the voice stops and the last word's wash is done, one soft edge washes backwards from its far end over the read words, taking them back to unread and reaching the word the voice returns to as it does. The orange wash then lays a fresh coat over them that fades into read ink.")
+                        TuningSlider("Rewind edge", t.rewindFeather, 0.1f..2f) {
+                            InkEngine.tuning = t.copy(rewindFeather = it)
+                        }
+                        TuningSlider("Rewind from words back", t.rewindMinWords.toFloat(), 1f..8f, integer = true) {
+                            InkEngine.tuning = t.copy(rewindMinWords = it.roundToInt())
+                        }
+                        TuningSlider("Rewind lands after ms", t.rewindLandMs.toFloat(), 0f..800f, integer = true) {
+                            InkEngine.tuning = t.copy(rewindLandMs = it.roundToInt())
+                        }
+                        TuningSlider("Rewind breath peak", t.rewindEaseIn, 0.05f..0.7f) {
+                            InkEngine.tuning = t.copy(rewindEaseIn = it)
+                        }
                     }
 
                     // Letter-level tajweed hold on the active sweep —
@@ -588,6 +604,13 @@ fun InkLabPanel(
                             "How early each word's wash starts vs the timing table. " +
                                 "1200 = ink runs 1.2s ahead of HighlightEngine startMs.",
                         )
+                        TuningSlider("First word fade ms", t.openingFadeMs, 0f..1000f, integer = true) {
+                            InkEngine.tuning = t.copy(openingFadeMs = it)
+                        }
+                        LabCaption(
+                            "How long a verse's first word takes to ink. Never longer than " +
+                                "the reciter gives it, never shorter than half that.",
+                        )
                         val override = InkEngine.outputLatencyOverrideMs
                         TuningToggle("Manual output lag", override != null) { on ->
                             InkEngine.outputLatencyOverrideMs =
@@ -740,6 +763,11 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")
         appendLine("    repeatInkAlpha = ${f(t.repeatInkAlpha)},")
+        appendLine("    rewindPulse = ${t.rewindPulse},")
+        appendLine("    rewindFeather = ${f(t.rewindFeather)},")
+        appendLine("    rewindMinWords = ${t.rewindMinWords},")
+        appendLine("    rewindLandMs = ${t.rewindLandMs},")
+        appendLine("    rewindEaseIn = ${f(t.rewindEaseIn)},")
         appendLine("    glintFadeMs = ${t.glintFadeMs},")
         appendLine("    glintTintAlpha = ${f(t.glintTintAlpha)},")
         appendLine("    glintGlowAlpha = ${f(t.glintGlowAlpha)},")
@@ -763,6 +791,7 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    englishSmoothMs = ${f(t.englishSmoothMs)},")
         appendLine("    englishEaseMs = ${f(t.englishEaseMs)},")
         appendLine("    englishLeadMs = ${f(t.englishLeadMs)},")
+        appendLine("    openingFadeMs = ${f(t.openingFadeMs)},")
         appendLine("    englishConductor = ${t.englishConductor},")
         appendLine("    englishInertiaMs = ${f(t.englishInertiaMs)},")
         appendLine("    pacedFeather = ${f(t.pacedFeather)},")

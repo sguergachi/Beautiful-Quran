@@ -21,19 +21,11 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
   },
   {
     title: 'Word timings',
-    body: 'Word-level audio timing data © the quran-align project contributors, CC-BY 4.0.',
+    body: 'Every reciter but Yasser Al-Dosari: aligned word by word from each recording, repeats included, with open speech models: Quran Muaalem and quran-phoneme-w2v-bert (MIT), with MMS (Meta, CC-BY-NC 4.0) as arbiter.',
   },
   {
     title: 'Yasser Al-Dosari timings',
     body: 'Word timings from Qur’anic Universal Audio, CC-BY 4.0.',
-  },
-  {
-    title: 'Timings aligned for this app',
-    body: 'Tawfeek As-Sawaigh, Saad Al-Ghamdi, Maher Al-Muaiqly, Ahmed Al-Ajmi, Fares Abbad, Ali Al-Hudhaify and Noreen Muhammad Siddique: aligned from their recordings against the canonical text, with open speech models: MMS (Meta, CC-BY-NC 4.0) and XLSR-53 Arabic (Apache 2.0).',
-  },
-  {
-    title: 'Repeat-aware timings',
-    body: 'Quran Foundation authenticated Content Sync, normalized and reviewed against the recitation audio. Kept in a maintained offline cache.',
   },
   {
     title: 'Recitation audio',

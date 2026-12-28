@@ -121,6 +121,29 @@ object InkEngine {
          *  Multiplies [com.beautifulquran.ui.theme.QuranAccents.repeatInk]
          *  so the hue stays theme-owned while visibility is live-tunable. */
         val repeatInkAlpha: Float = 1f,
+        /**
+         * Experiment: in the silence before a reciter goes back several words
+         * to repeat them, one soft edge washes backwards over the read words,
+         * newest first, reaching the word the voice returns to as it does
+         * ([com.beautifulquran.domain.RepeatRewind]).
+         */
+        val rewindPulse: Boolean = true,
+        /**
+         * Width of the rewind's edge relative to the word. Sharper than
+         * [washFeather] (1.8, a whole-word breath): at that width every word
+         * dimmed nearly evenly and the backward motion could not be seen.
+         */
+        val rewindFeather: Float = 0.6f,
+        /** A jump back of at least this many words gets a rewind. */
+        val rewindMinWords: Int = 1,
+        /**
+         * The rewind's edge reaches the target this long after the voice
+         * returns (at most half the target's voiced span). 0: as it returns;
+         * landing later puts the edge under the orange's fresh coat.
+         */
+        val rewindLandMs: Int = 0,
+        /** Where in the rewind its breath draws hardest ([com.beautifulquran.domain.RepeatRewind.ease]). */
+        val rewindEaseIn: Float = 0.35f,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         val glintFadeMs: Int = 1_000,
@@ -188,6 +211,10 @@ object InkEngine {
          *  reading. A reader takes in the meaning as the word is heard; ink that
          *  only finishes as the Arabic word ends reads as behind. */
         val englishLeadMs: Float = 200f,
+        /** How long a verse's first word takes to ink (ms), when the reciter
+         *  gives it that long. It has no word before it to lead in from, and
+         *  the highlight lead would run through it in half its time. */
+        val openingFadeMs: Float = 400f,
         /** Re-time each English Mushaf verse so its light bridges the stalls
          *  between words ([EnglishConductor]). Off reads the plan as is. */
         val englishConductor: Boolean = true,
@@ -505,6 +532,17 @@ object InkEngine {
         }
     }
 
+    /** [value] for the chosen reciter's voice: live, but never saved as the lab's own. */
+    fun applyReciterTuning(value: Tuning) {
+        val previous = suppressLabPersist
+        suppressLabPersist = true
+        try {
+            tuning = value
+        } finally {
+            suppressLabPersist = previous
+        }
+    }
+
     private fun persistLab() {
         if (suppressLabPersist) return
         labStore?.save(captureLabSnapshot())
@@ -673,6 +711,29 @@ object InkEngine {
         }
         return (lo + hi) / 2f
     }
+
+    /**
+     * The share of a word's wash that runs before any ink can be seen: the
+     * edge's soft toe is still under [UNSEEN_TOE] of itself into the word, and
+     * [sweepEasing] is slowest there, so a third of the word's time goes by. The
+     * word before covers for it; a word after a rewind, or first in its verse,
+     * has none, and read as starting late, so it opens here.
+     */
+    fun unseenShare(paced: Boolean): Float {
+        val feather = if (paced) pacedFeather() else tuning.washFeather
+        val drawn = UNSEEN_TOE * feather / (1f + feather)
+        if (paced) return drawn
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2f
+            if (sweepEasing.transform(mid) < drawn) lo = mid else hi = mid
+        }
+        return lo
+    }
+
+    /** At this depth into its smootherstep edge, a letter shows under a tenth of its ink. */
+    private const val UNSEEN_TOE = 0.23f
 
     /**
      * The gloss fade's shape, 0..1 → 0..1: smoothstep of time raised to
@@ -924,9 +985,9 @@ object InkEngine {
             hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
         )?.hasStrongHold == true
 
-    /** Whether the Arabic needs the verse's pauses: the silence gate, or joins judged by voice. */
+    /** Whether the Arabic needs the verse's pauses: the silence gate, joins judged by voice, or the rewind wash. */
     val readsPauses: Boolean
-        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice)
+        get() = tuning.silenceGate || (tuning.tajweedPacing && tuning.holdConnect && tuning.waslByVoice) || tuning.rewindPulse
 
     /**
      * Whether the reciter stopped before the word of [verse] timed from
@@ -958,6 +1019,39 @@ object InkEngine {
         if (!t.tajweedPacing || !t.holdConnect) return null
         return TajweedPacing.connection(prevArabic, arabic)
     }
+
+    /** [connection] across a verse end: from the closing word the reciter joined on, to [verse]'s first. */
+    internal fun verseConnection(arrival: VerseArrival, verse: com.beautifulquran.data.model.Ayah): TajweedPacing.Connection? {
+        val from = arrival.word.runsOnFrom ?: return null
+        return connection(from, verse.words.firstOrNull()?.arabic ?: return null)
+    }
+
+    /** How a verse's last word [from] runs [into] the next verse's first over [join]: only a sound tajweed
+     * holds between the two is the next letter's, so only then is it timed ([RunsOn.metMs]). */
+    internal fun runsOn(from: String, into: String?, join: com.beautifulquran.domain.VerseJoins.Join?): RunsOn =
+        RunsOn(from, join?.metMs?.takeIf { into != null && connection(from, into) != null })
+
+    /**
+     * How long the next verse's first letter takes to bloom over the held sound
+     * it is met on ([ActiveWord.meetingMs]): the length of a two-count ghunnah.
+     * Its ink then stands until the voice opens the letter in the next file.
+     */
+    const val MEETING_BLOOM_MS = 480
+
+    /**
+     * Soft edge of that letter's own ink, in word widths. The wash's edge
+     * ([Tuning.washFeather]) is nearly two words wide: over a whole word it is a
+     * breath, but a first letter it stops at is left a third inked (0.30 to 0.40
+     * of 19:6's yāʾ, on screen), which is no answer to a letter held a second.
+     */
+    const val HELD_LETTER_FEATHER = 0.2f
+
+    /** Wash progress at which a first letter of [prefixFraction] is wholly inked, with [HELD_LETTER_FEATHER] ahead of it. */
+    fun heldLetterProgress(prefixFraction: Float): Float =
+        ((prefixFraction + HELD_LETTER_FEATHER) / (1f + HELD_LETTER_FEATHER)).coerceIn(0f, 1f)
+
+    /** A shorter meeting is drawn as any junction's tail is ([Tuning.waslPrefixMs]). */
+    const val MIN_MEETING_MS = 220L
 
     /**
      * Feather width for a tajweed-paced wash. Paced words keep the whole-word

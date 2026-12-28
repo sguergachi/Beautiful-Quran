@@ -256,6 +256,9 @@ fun ReaderScreen(
     /** True when [startAyah] is the verse this chapter was last left on rather
      *  than one asked for, so the reader offers "Back to start" (ChapterPlace). */
     startAyahRestored: Boolean = false,
+    /** True when the open asks for the recitation rather than for [startAyah]
+     *  itself (the play bar, Continue), so the page goes with the voice. */
+    startFollowsVoice: Boolean = false,
     /** True when [startAyah] came from an autoplay intent, not a bare focus selection. */
     startPlaybackRequested: Boolean = false,
     /** Positive = word hit; zero = translator-only [startSearchText] hit. */
@@ -665,10 +668,11 @@ fun ReaderScreen(
             ReaderInteraction.initialState(
                 requestedAyah = startAyah.takeUnless { didInitialScroll },
                 isThisSurahPlaying = playerState.nowPlaying?.surahId == surahId,
-                isPlaying = playerState.isPlaying,
+                isPlaying = playerState.isPlaying || playerState.awaitingSound,
                 playbackAyah = playerState.nowPlaying?.ayah,
                 playbackRequested = startPlaybackRequested,
                 restoredPlace = startAyahRestored,
+                followsVoice = startFollowsVoice,
             ),
         )
     }
@@ -1111,13 +1115,16 @@ fun ReaderScreen(
     // During the basmalah lead-in the target is ayah 0 (its dedicated item).
     val listeningAyah = playerState.nowPlaying?.ayah
     // English reading holds the reciter's real pauses, the Arabic ink's
-    // silence gate stands still in them, and a nūn/tanwīn join blooms only
-    // where the reciter did not stop: work them out from the audio ahead of
-    // the voice (EnglishPauses).
+    // silence gate stands still in them, a nūn/tanwīn join blooms only where
+    // the reciter did not stop, and the rewind wash before a repeat plays in
+    // them: work them out from the audio ahead of the voice (EnglishPauses).
     if (settings.readingMode == ReadingMode.ENGLISH_ONLY || InkEngine.readsPauses) {
-        LaunchedEffect(playerState.nowPlaying?.surahId, listeningAyah, settings.reciterId) {
-            viewModel.englishPauseUrls().forEach { url -> EnglishPauses.request(quranApp, url) }
+        // Keyed on the files themselves: a new reciter is chosen before their voice is
+        // queued, and asking then asked for the old reciter's file and never again.
+        val pauseUrls = remember(playerState.nowPlaying, uiState.reciters, uiState.content?.surah) {
+            englishPauseUrls(playerState.nowPlaying, uiState)
         }
+        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url) } }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(
@@ -3352,8 +3359,9 @@ fun ReaderScreen(
                     ) {
                         val held = mushafTappedPage ?: return@LaunchedEffect
                         val catalog = mushafReady.catalog
-                        snapshotFlow { activeWordState.value }.collect { word ->
-                            if (word == null || word.fromTap) return@collect
+                        snapshotFlow { activeWordState.value }.collect { active ->
+                            if (active == null || active.fromTap) return@collect
+                            val word = mushafTapLandingWord(active)
                             val on = catalog.readingPageOf(
                                 mushafSurahId,
                                 word.ayah,
@@ -3717,6 +3725,14 @@ fun ReaderScreen(
                                         ?.takeIf { it.ayah == ayah.number }
                                 }
                             }
+                            // The verse before runs into this one: its closing word
+                            // lends this verse's first letter its bloom.
+                            val closingWord by remember(ayah.number) {
+                                derivedStateOf {
+                                    streamWaitActiveWord(activeWordState.value, streamWait)
+                                        ?.takeIf { it.runsOnFrom != null && it.ayah == ayah.number - 1 }
+                                }
+                            }
                             // Ink policy matches web readerAyahInkPolicyActive: the
                             // karaoke owner *and* the fade-lead target both stay
                             // undimmed, so a waqf hold is not recessed early and the
@@ -3764,6 +3780,7 @@ fun ReaderScreen(
                                 ayah = ayah,
                                 readingMode = settings.readingMode,
                                 activeWord = activeWord,
+                                closingWord = closingWord,
                                 playbackSpeed = playerState.speed,
                                 isActiveAyah = policyActive,
                                 dimmed = if (streamWait) {

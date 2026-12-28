@@ -5,7 +5,7 @@
     studio.py list                         # specs and whether their takes exist
     studio.py emu list                     # emulators, booted / app installed
     studio.py emu boot [--cores 6] [--port P]   # start another capture emulator
-    studio.py emu prepare [SERIAL] [--apk APK]  # install + first launch (timings)
+    studio.py emu prepare [SERIAL] [--apk APK]  # install + first launch (page data)
     studio.py emu stop SERIAL
     studio.py capture SPEC... [--force]    # record the app (picture + sound)
     studio.py render SPEC... [-o OUT] [--format h264|hevc|av1|vp9|prores|gif]

@@ -28,8 +28,20 @@ data class HighlightWashWindow(
      * letter curve already rests through its timed gap.
      */
     val voicedEndMs: Long? = null,
+    /**
+     * When set, the ink waits until here to begin (a rewind is still crossing
+     * the word), whatever the pauses say, and then has at least half the
+     * word's length for a soft wash. A verse's first word sets it to
+     * [startMs]: nothing to wait for, only [openShare] to skip.
+     */
+    val holdUntilMs: Long? = null,
+    /** The share of the wash already run when ink held by [holdUntilMs] begins: its slow, unseen start. */
+    val openShare: Float = 0f,
 ) {
-    private val gate: VoiceGate? by lazy { VoiceGate.of(startMs, durationMs, quiet, voicedEndMs) }
+    private val inkStartMs: Long = maxOf(startMs, holdUntilMs ?: startMs)
+    private val inkDurationMs: Long = if (inkStartMs == startMs) durationMs
+        else maxOf(startMs + durationMs - inkStartMs, durationMs / 2)
+    private val gate: VoiceGate? by lazy { VoiceGate.of(inkStartMs, inkDurationMs, quiet, voicedEndMs) }
 
     /** How long the reciter sounds inside this window: all of it, less the pauses the ink stands still in. */
     val voicedMs: Long get() = gate?.audibleMs ?: durationMs.coerceAtLeast(0L)
@@ -41,9 +53,14 @@ data class HighlightWashWindow(
 
     /** Progress at ink time [inkMs]: audible milliseconds only, when the voice's pauses are known. */
     fun progressAt(inkMs: Long): Float {
-        if (durationMs <= 0L) return if (inkMs >= startMs) 1f else 0f
+        if (holdUntilMs == null || openShare <= 0f) return washAt(inkMs)
+        return if (inkMs < inkStartMs) 0f else openShare + (1f - openShare) * washAt(inkMs)
+    }
+
+    private fun washAt(inkMs: Long): Float {
+        if (inkDurationMs <= 0L) return if (inkMs >= inkStartMs) 1f else 0f
         gate?.let { return it.progress(inkMs) }
-        return ((inkMs - startMs).toDouble() / durationMs).toFloat().coerceIn(0f, 1f)
+        return ((inkMs - inkStartMs).toDouble() / inkDurationMs).toFloat().coerceIn(0f, 1f)
     }
 
     /**
@@ -55,11 +72,12 @@ data class HighlightWashWindow(
      */
     fun glossProgressAt(inkMs: Long): Float {
         val g = gate
-        val voiced = g?.audibleMs ?: durationMs.coerceAtLeast(0L)
-        val voiceEnd = g?.voiceEndMs ?: (startMs + durationMs)
+        val voiced = g?.audibleMs ?: inkDurationMs.coerceAtLeast(0L)
+        val voiceEnd = g?.voiceEndMs ?: (inkStartMs + inkDurationMs)
         val span = maxOf(voiced, glossMinMs)
         if (span <= 0L) return if (inkMs >= startMs) 1f else 0f
-        val elapsed = if (inkMs < voiceEnd) (progressAt(inkMs) * voiced).toDouble()
+        // Not [progressAt]: [openShare] skips the moving edge's unseen toe, and a gloss has no edge.
+        val elapsed = if (inkMs < voiceEnd) (washAt(inkMs) * voiced).toDouble()
             else (voiced + (inkMs - voiceEnd)).toDouble()
         return (elapsed / span).toFloat().coerceIn(0f, 1f)
     }

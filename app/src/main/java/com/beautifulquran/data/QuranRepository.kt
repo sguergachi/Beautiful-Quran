@@ -122,7 +122,6 @@ class QuranRepository(
      * carries none of them. Null keeps this class usable from JVM unit tests
      * that don't ship a cache. */
     private val runtimeMushaf: RuntimeMushafCache? = null,
-    private val runtimeTimings: RuntimeTimingCache? = null,
 ) {
 
     /** Change signal for the Lab's on-device corrections: emits whenever the
@@ -133,11 +132,6 @@ class QuranRepository(
 
     /** Emits whenever the runtime word/QCF snapshot is replaced. */
     val runtimeMushafChanged get() = runtimeMushaf?.changes
-    /** Durable provider generations include accepted timing changes and withdrawals/revocation. */
-    val runtimeTimingsChanged get() = runtimeTimings?.changes
-    internal fun runtimeTimingGeneration(reciterId: Int): Long = runtimeTimings?.generation(reciterId) ?: 0L
-    internal fun timingProviderAvailable(reciterId: Int): Boolean =
-        runtimeTimings == null || reciterId !in RUNTIME_TIMING_PROFILES || runtimeTimings.available(reciterId)
 
     private val runtimeViews = CacheGeneration()
 
@@ -874,10 +868,6 @@ class QuranRepository(
     )
 
     private fun defaultTimingRows(reciterId: Int, surahId: Int): DefaultTimingRows {
-        if (runtimeTimings != null && reciterId in RUNTIME_TIMING_PROFILES) {
-            val chapter = runtimeTimings.chapter(reciterId, surahId)
-            return DefaultTimingRows(chapter?.segments.orEmpty(), chapter?.audioOnsets.orEmpty())
-        }
         return database.db.rawQuery(
             "SELECT ayah_number, segments, audio_onset_ms FROM timings " +
                 "WHERE reciter_id = ? AND surah_id = ?",
@@ -894,7 +884,7 @@ class QuranRepository(
         }
     }
 
-    /** Reviewed provider timings with no Lab overrides; reset uses the same current baseline as listening. */
+    /** Bundled timings with no Lab overrides; reset uses the same baseline as listening. */
     suspend fun defaultTimings(reciterId: Int, surahId: Int): Map<Int, List<Segment>> =
         withContext(Dispatchers.IO) {
             defaultTimingRows(reciterId, surahId).segments
@@ -910,9 +900,6 @@ class QuranRepository(
     suspend fun timings(reciterId: Int, surahId: Int): Map<Int, List<Segment>> =
         withContext(Dispatchers.IO) {
             val bundled = defaultTimingRows(reciterId, surahId)
-            if (runtimeTimings != null && reciterId in RUNTIME_TIMING_PROFILES && !runtimeTimings.available(reciterId)) {
-                return@withContext emptyMap()
-            }
             if (timingOverrides == null) return@withContext bundled.segments
             val overrides = timingOverrides.overrides.value
             if (overrides.isEmpty() || !overrides.keys.any { it.reciterId == reciterId && it.surahId == surahId }) {

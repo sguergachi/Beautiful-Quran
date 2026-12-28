@@ -13,6 +13,7 @@ from timing_delta import (
     accepted_changes,
     build_delta,
     corpus_payload_hash,
+    corpus_replacement_hash,
     load_corpus_bootstraps,
     load_verdict_ledger,
     read_timing_rows,
@@ -245,6 +246,57 @@ def test_locked_new_reciter_corpus(temp: Path) -> None:
     assert len(rejected_changes(existing, [forged])) == 1
 
 
+def test_whole_voice_replacement(temp: Path) -> None:
+    old_path, new_path = temp / "voice-old.db", temp / "voice-new.db"
+    keep = ("alpha", 1, 1, [[1, 0, 100]], 0)
+    make_db(old_path, [keep, *(("beta", 1, ayah, [[1, 0, 100]], 0) for ayah in (1, 2, 3))])
+    # Verse 4 had no row at all.
+    # Verse 2 comes out the same, so only three of the voice's four rows change.
+    make_db(new_path, [keep, ("beta", 1, 1, [[1, 5, 60], [1, 60, 99]], 0), ("beta", 1, 2, [[1, 0, 100]], 0),
+                       ("beta", 1, 3, [[1, 9, 100]], 0), ("beta", 1, 4, [[1, 3, 90]], 0)])
+    changes = build_delta(read_timing_rows(old_path), read_timing_rows(new_path))["changes"]
+    entry = {
+        "reciter": "beta",
+        "verdict": "accept",
+        "expectedRows": 4,
+        "changedRows": 3,
+        "corpusPayloadSha256": corpus_replacement_hash(changes),
+        "evidence": {
+            "kind": "pinned_corpus_replacement",
+            "summary": "Fixture voice heard again by two models.",
+            "artifact": "fixture",
+            "artifactSha256": "0" * 64,
+            "models": ["one", "two"],
+            "sources": [{"url": "https://example.test/clips", "sha256": "0" * 64}],
+        },
+    }
+    assert rejected_changes(changes, [entry]) == []
+
+    for path, value in (
+        (("corpusPayloadSha256",), corpus_payload_hash(changes)),
+        (("changedRows",), 4),
+        (("expectedRows",), 3),
+        (("evidence", "models"), ["one", "one"]),
+        (("evidence", "artifactSha256"), None),
+        (("evidence", "kind"), "pinned_corpus_bootstrap"),
+    ):
+        forged = json.loads(json.dumps(entry))
+        target = forged
+        for name in path[:-1]:
+            target = target[name]
+        target[path[-1]] = value
+        assert len(rejected_changes(changes, [forged])) == 3, path
+
+    # The same result from any other starting point is a different change, and so is losing a row.
+    moved_path, short_path = temp / "voice-moved.db", temp / "voice-short.db"
+    make_db(moved_path, [keep, *(("beta", 1, ayah, [[1, 1, 100]], 0) for ayah in (1, 2, 3))])
+    moved = build_delta(read_timing_rows(moved_path), read_timing_rows(new_path))["changes"]
+    assert len(rejected_changes(moved, [entry])) == len(moved) == 4
+    make_db(short_path, [keep, ("beta", 1, 1, [[1, 5, 60], [1, 60, 99]], 0), ("beta", 1, 2, [[1, 0, 100]], 0)])
+    short = build_delta(read_timing_rows(old_path), read_timing_rows(short_path))["changes"]
+    assert len(rejected_changes(short, [entry])) == len(short) == 2
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
         temporary = Path(directory)
@@ -252,6 +304,7 @@ def main() -> None:
         test_ledger_forms_and_fail_closed_lookup(temporary)
         test_cli_requires_explicit_acceptance(temporary)
         test_locked_new_reciter_corpus(temporary)
+        test_whole_voice_replacement(temporary)
     print("all timing delta tests pass")
 
 

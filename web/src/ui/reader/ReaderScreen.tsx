@@ -76,6 +76,7 @@ import { readerOpensOnTitle } from './readerOpening'
 import { scrollReadingAyah } from './readingPlace'
 import { isKeyboardControl, readerKeyboardAction, readerOwnsKeyboard } from './keyboardNavigation'
 import { MarkHoldOverlay } from '../../render/MarkHoldOverlay'
+import { WordMotionProvider } from '../../render/WordMotionContext'
 import { GATHER_BAR_EXIT_MS, ShareRibbon } from './ShareRibbon'
 import { useLinger } from '../motion/useLinger'
 import { watchReaderPinch } from './readerFontScale'
@@ -1504,7 +1505,7 @@ export function ReaderScreen({
     if (!nowPlaying) return
     // Android: the return pill opens the reader AT the playing verse, even
     // when its chapter is already the loaded one (openSurah only re-aims).
-    appStore.openReading(nowPlaying.surahId, Math.max(1, nowPlaying.ayah))
+    appStore.openReading(nowPlaying.surahId, Math.max(1, nowPlaying.ayah), true)
   }
   const keepWordInView =
     state.followEnabled && recitingActive && activeExceedsViewport
@@ -1824,6 +1825,8 @@ export function ReaderScreen({
                 />
               ) : null}
 
+              {/* One registry for the chapter: a word the reciter joins to the next verse lends to that verse's first. */}
+              <WordMotionProvider>
               {visibleItems.map((item) => {
                 if (item.kind === 'pageBreak') {
                   return (
@@ -1950,6 +1953,7 @@ export function ReaderScreen({
                   </div>
                 )
               })}
+              </WordMotionProvider>
 
               {bottomPad > 0 ? (
                 <div

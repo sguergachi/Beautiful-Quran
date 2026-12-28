@@ -225,10 +225,10 @@ Free, no backend, no auth beyond the GitHub account:
    and keep unresolved work visible in
    [OUTSTANDING.md](../tools/timing_verdicts/OUTSTANDING.md).
 
-   First compare every edit with the **currently delivered** row. Alafasy,
-   Husary Murattal, Abdul Basit Murattal, Minshawi Murattal, Sudais and Hani
-   use `/api/timings/<appReciterId>` and the device's runtime cache; their
-   timings are absent from `data/quran.db`. A Lab export may contain old local
+   First compare every edit with the **currently delivered** row, in
+   `data/quran.db` for every voice (app versions before `quran-v81.db` took six
+   voices from `/api/timings/<appReciterId>`, so an old report may be about rows
+   that no longer ship). A Lab export may contain old local
    corrections that the service already delivers, or less accurate boundaries
    than a reviewed fix. Preserve existing correct repeats and investigate
    disagreements before applying the payload.
@@ -246,7 +246,8 @@ Free, no backend, no auth beyond the GitHub account:
    [acoustic ownership audit](WORD_SPLIT_AUDIT.md).
 
    Before classifying, **diff the Lab positions against the pinned source**
-   for that voice: authenticated snapshots for QF runtime delivery, or
+   for that voice: its alignment artifact in `tools/timing_sources/`
+   (a wrong word there is a rule to fix in `tools/reciter_align`), or
    `tools/.cache/qdc_<id>.json` for a legacy-source audit. Compare the rows
    after `clean_qdc_artifacts`, typed corrections, generated repairs and
    reviewed holds. A delivered row may already be wrong because a `drop`
@@ -293,15 +294,15 @@ Free, no backend, no auth beyond the GitHub account:
    so unrelated repairs still apply. Boundary repairs replace only their listed,
    uniquely occurring positions.
 5. Run `python3 tools/test_build_db.py`, then use the correct delivery path:
-   - **QF runtime voices:** replay the pinned authenticated snapshots against
+   - **The six views older app versions download:** replay the pinned authenticated snapshots against
      the private reviewed baseline, obtain the required per-row acoustic
      verdicts, and publish reviewed runtime resources using
      `tools/sync_qf_timings.py`. Follow [QF_TIMING_PARITY.md](QF_TIMING_PARITY.md).
-     Default `build_db.py` preserves bundled timings; rebuilding the APK or
-     release database cannot update these voices. Keep QF snapshots and
+     These views do not reach the current app. Keep QF snapshots and
      generated databases outside the checkout. Do not claim a fix is delivered
      until the published runtime row has been checked.
-   - **Independent bundled voices:** rebuild `quran.db`; if its content
+   - **Bundled voices (all of them):** fix the aligner's rule and re-run the
+     voice, then rebuild `quran.db`; if its content
      changes, bump `DB_FILE_NAME` and the database fingerprint, and commit the
      systematic code, regression case, evidence and DB.
    Delete any local override JSON before committing. Missing acoustic evidence

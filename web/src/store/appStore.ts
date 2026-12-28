@@ -8,7 +8,7 @@
  * Home / Bookmarks / Settings do not re-render on every karaoke boundary.
  */
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import type { ActiveWord, Reciter, Surah, SurahContent, Segment, Word } from '../data/models'
+import type { ActiveWord, Reciter, RunsOnInto, Surah, SurahContent, Segment, Word } from '../data/models'
 import { dictionaryEntry, type DictionaryEntry } from '../data/dictionary'
 import { lexiconEntry, type LexiconEntry } from '../data/lexicon'
 import { QuranRepository } from '../data/repository'
@@ -20,7 +20,6 @@ import {
   type AnnotationMap,
 } from '../data/annotations'
 import { runtimeMushafCache } from '../data/runtimeMushaf'
-import { QF_TIMING_RECITERS, runtimeTimingsCache } from '../data/runtimeTimings'
 import {
   loadBookmarks,
   loadSettings,
@@ -51,7 +50,8 @@ import {
   midpointMs,
   nextConsumedAyah,
 } from '../domain/FastForwardPolicy'
-import { getHighlightLeadMs } from '../ui/reader/InkEngine'
+import { getHighlightLeadMs, getTuning, MIN_MEETING_MS } from '../ui/reader/InkEngine'
+import { connection } from '../domain/tajweedPacing'
 import { player, type PlayerState } from '../playback/player'
 import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
@@ -84,6 +84,7 @@ import {
 import { renderShareCard } from '../share/shareImage'
 import type { ReaderOpenIntent } from '../ui/reader/readerOpening'
 import { BOOK_SPREAD_QUERY, bookSpreadEnabled, leavesReader, readerVisible } from '../ui/paper/bookSpread'
+import { opensWithVoice } from './opensWithVoice'
 
 export type Sheet = 'bookmarks' | 'home' | 'reader' | 'settings'
 
@@ -315,35 +316,12 @@ class AppStore {
   }
 
   constructor() {
-    runtimeTimingsCache.subscribe((reciterId) => {
-      if (reciterId == null) void runtimeMushafCache.revoke().catch(() => undefined)
-      const currentReciter = this.state.reciters.find((reciter) => reciter.id === this.state.settings.reciterId)
-        ?? this.state.reciters[0]
-      if (!currentReciter || !QF_TIMING_RECITERS[currentReciter.id] ||
-          (reciterId != null && reciterId !== currentReciter.id)) return
-      ++this.timingLoadToken
-      this.stopWordAudition(true)
-      this.prepared.clear()
-      this.forcedHighlight = null
-      this.lastActiveKey = ''
-      const content = this.state.content
-      ++this.timingRevision
-      this.timingSegments = content
-        ? withBasmalahLeadIn(QuranRepository.timings(currentReciter.id, content.surah.id),
-          currentReciter.id, content.surah.id)
-        : new Map()
-      this.recomputeActive(this.state.player)
-      this.set({ hasTimings: currentReciter.hasTimings && this.timingSegments.size > 0 })
-    })
     runtimeMushafCache?.subscribe(() => {
       QuranRepository.invalidateRuntimeMushafViews()
       const current = this.state.content
       if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
     })
     runtimeMushafCache?.subscribeDiagnostics(() => {
-      if (runtimeMushafCache.status().lastError === 'revoked') {
-        void runtimeTimingsCache.revoke().catch(() => undefined)
-      }
       if (this.state.ready) return
       const status = runtimeMushafCache.status()
       if (status.phase === 'refreshing') {
@@ -365,7 +343,6 @@ class AppStore {
     })
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
-      void runtimeTimingsCache.refreshLoaded()
       this.retryTimings()
     })
     player.subscribe((ps) => {
@@ -388,7 +365,8 @@ class AppStore {
         const startedPlaying = !prev.isPlaying
         if (startedPlaying) this.retryTimings()
         if (startedPlaying || (!surahChanged && ayahChanged)) {
-          this.rememberListened(np.surahId, np.ayah)
+          // The page's own verse stands while the reader is away from the voice.
+          this.rememberListened(np.surahId, np.ayah, this.state.followEnabled)
         }
       }
 
@@ -716,7 +694,9 @@ class AppStore {
       const { surahId, ayah } = this.state.readingPlace
       const layer = this.state.stackLayer
       const origin = this.state.settingsOrigin
-      this.openReading(surahId, ayah)
+      // The same place in the other layout: no verse was asked for, so a
+      // paused recitation is not moved to it.
+      this.openReading(surahId, ayah, this.state.followEnabled || !this.state.player.isPlaying)
       this.setStackLayer(layer, origin)
     }
   }
@@ -809,8 +789,10 @@ class AppStore {
     QuranRepository.surahContent(surahId)
   }
 
-  openReading(surahId: number, ayah: number) {
-    this.openSurah(surahId, ayah, undefined, undefined, [], 'reading')
+  /** [followsVoice]: the open asks for the recitation, not for [ayah] itself
+   * (the play bar, Continue); see [opensWithVoice]. */
+  openReading(surahId: number, ayah: number, followsVoice = false) {
+    this.openSurah(surahId, ayah, undefined, undefined, [], 'reading', followsVoice)
   }
 
   /** Remember settled paper for this session only (link + return page).
@@ -834,6 +816,7 @@ class AppStore {
     searchText?: string,
     wordPositions: number[] = [],
     intent: AppState['readerOpenIntent'] = 'chapter',
+    followsVoice = false,
   ) {
     const reciter =
       this.state.reciters.find((r) => r.id === this.state.settings.reciterId) ??
@@ -867,6 +850,13 @@ class AppStore {
     // Same chapter already loaded — peel only (no remount). The CSS sheet
     // glide is the whole point of this path.
     if (this.state.content?.surah.id === surahId) {
+      const withVoice = opensWithVoice({
+        player: this.state.player,
+        surahId,
+        ayah: openAyah,
+        intent: readerOpenIntent,
+        followsVoice,
+      })
       this.set({
         stackLayer: READER_LAYER,
         sheet: 'reader',
@@ -874,11 +864,13 @@ class AppStore {
         readingPlace: { surahId, ayah: openAyah },
         readerOpenRevision,
         readerOpenIntent,
-        followEnabled: true,
+        followEnabled: withVoice,
         rootViewer: this.state.rootViewer,
         rootViewerClosing,
         pendingSearchFlash: flash,
       })
+      // Paused: Play goes on from the verse asked for (Android's parked jump).
+      if (!withVoice && !this.state.player.isPlaying) void this.seekToAyah(openAyah)
       return
     }
 
@@ -972,7 +964,7 @@ class AppStore {
    * Persist Continue Listening for a verse the user actually heard.
    * [surahId] may come from the player when content is briefly out of sync.
    */
-  private rememberListened(surahId: number, ayah: number) {
+  private rememberListened(surahId: number, ayah: number, anchorsPage = true) {
     if (surahId < 1 || surahId > 114 || ayah < 1) return
     const count = this.state.content?.surah.id === surahId
       ? this.state.content.surah.ayahCount
@@ -990,7 +982,7 @@ class AppStore {
       lastAyah: clamped,
     }
     saveSettings(settings)
-    this.set({ settings, openAyah: clamped })
+    this.set(anchorsPage ? { settings, openAyah: clamped } : { settings })
   }
 
   /**
@@ -1329,7 +1321,11 @@ class AppStore {
   }
 
   setFollowEnabled(followEnabled: boolean) {
-    this.set({ followEnabled })
+    // Back with the voice, the page's own verse is the voice's again.
+    const voice = this.state.player.nowPlaying
+    const returned = followEnabled && !this.state.followEnabled && this.state.player.isPlaying &&
+      voice != null && voice.surahId === this.state.content?.surah.id
+    this.set(returned ? { followEnabled, openAyah: Math.max(1, voice.ayah) } : { followEnabled })
   }
 
   /**
@@ -1567,6 +1563,24 @@ class AppStore {
     return this.pausesFor.pauses
   }
 
+  /** The next verse's first word, if the reciter joins this verse to it and nothing breaks the join
+   * (Android `VerseJoins.runsOn`): a pause between verses, a repeat turning back here, the chapter's end. */
+  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): RunsOnInto | null {
+    const content = this.state.content
+    const join = content && QuranRepository.verseJoin(reciterId, content.surah.id, ayah)
+    if (!content || ps.repeatMode === 'ayah' || (ps.repeatMode === 'range' && ps.repeatRange?.last === ayah) ||
+      pausesBetweenVerses(this.state.settings) || !getTuning().waslByVoice ||
+      !join) return null
+    const arabic = content.ayahs.find((a) => a.number === ayah + 1)?.words[0]?.arabic
+    if (!arabic) return null
+    // Only a sound tajweed holds between the two is the next word's letter. Ink leads the voice to the file's end.
+    const from = content.ayahs.find((a) => a.number === ayah)?.words.at(-1)?.arabic
+    const end = (join.metMs?.[1] ?? 0) + getHighlightLeadMs()
+    const held = join.metMs && from && end - join.metMs[0] >= MIN_MEETING_MS &&
+      getTuning().tajweedPacing && getTuning().holdConnect && connection(from, arabic)
+    return { ayah: ayah + 1, arabic, ...(held ? { meetingMs: [join.metMs![0], end] as [number, number] } : null) }
+  }
+
   private recomputeActive(ps: PlayerState) {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
@@ -1625,6 +1639,7 @@ class AppStore {
         repeatRange: ps.repeatRange,
         pausesAtVerseEnd: pausesBetweenVerses(this.state.settings),
         pauseFollows: pausesBetweenVerses(this.state.settings) && player.verseGapApplies(),
+        runsOnInto: this.runsOnInto(np.reciterId, np.ayah, ps),
         openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },

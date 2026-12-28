@@ -427,6 +427,10 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   can report the immediate seek and its session acknowledgement as separate
   ink generations; the same landing within the same request rebases the
   prefix onto the new generation. A different landing still releases it.
+  Playback enters 80 ms before a tapped word (`wordEntryMs`), because the
+  decoder's first samples after a seek are lost. A poll
+  on a word begun just after it acknowledges the tap too: the ink's lead can
+  outrun a short word, which no poll then names.
   The tapped word still waits for its own media clock;
   words after it retain the ordinary Upcoming treatment.
   A poll with no word (a timing gap, or the end of a verse) keeps the latest
@@ -979,7 +983,8 @@ or closes the inline Ink Lab controls (`ui/reader/InkLabPanel.kt`) in place of
 the reciter name. Its tabs, sliders and actions expand the measured playbar,
 so the reading column clears the taller bar automatically. The panel is bound
 directly to `InkEngine.tuning`: upcoming ink, fade timings, sweep clamps,
-repeat timings, **Repeat ink** strength, the fresh-ink **Glitter time**,
+repeat timings, **Repeat ink** strength, the experimental **Rewind wash**
+before a far repeat ([REPEAT_HIGHLIGHTING.md](REPEAT_HIGHLIGHTING.md#the-rewind-wash-experiment-android)), the fresh-ink **Glitter time**,
 **Glint tint**, **Halo strength**, and **Halo blur** controls, wash feather,
 and the experimental tajweed hold (see
 [TAJWEED_PACING.md](TAJWEED_PACING.md)). There are enough knobs now that the

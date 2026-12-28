@@ -77,13 +77,27 @@ after the first segment starts it **ramps** from 0 to full lead over the first
 `leadMs` of voiced audio so engagement stays continuous with silence. A hard
 `+lead` cliff at the gate was larger than `HighlightClock`'s post-handoff settle
 step and froze the clock through short word 1 (both words lit when settle ended
-on word 2). Neither lag nor lead is baked into `HighlightEngine`.
+on word 2). A voice that begins with its file (start 0) ramps the same way: given
+the whole lead at once, some 800 short first words were passed before the first
+frame and appeared inked with no wash (Al-Dosari 37:5). The ramp runs the ink at
+twice the voice, which still inks a first word in half its time, so the lead
+builds up only gently until that word has had `openingFadeMs` (Ink Lab → Highlight
+→ **First word fade**, 400 ms) or all of its own time. With no word before
+to lead it in, that word also opens past the unseen start of its wash
+(`InkEngine.unseenShare`, as after a rewind), so light shows from the first sound. A verse's
+last word is held only for the lead the clock has reached by then
+(`HighlightCalibration.closingLeadMs`). A verse of a single word takes the plain ramp:
+its window already stretches by that lead, and slowed it was still inking when
+the file ended (103:1 at double speed). The web port has the ramp only: no fade setting, no opening share.
+Neither lag nor lead is baked into `HighlightEngine`.
 
 **Reciter calibration.** `ReciterSync` adds a 200 ms word-only lead for Yasser
 Al-Dosari, whose source-aligned wash was ear-verified that far behind the voice,
 100 ms for Hani Ar-Rifai, whose wash was heard that far behind the voice,
 and 100 ms for Tawfeek As-Sawaigh, whose self-aligned wash was heard that far behind
 (CTC marks a letter's surest frame, a little inside its sound).
+The six voices re-timed by the phoneme aligner get 50 ms: their new word starts are a median
+40-60 ms after the ones they replaced, so their ink stays where listeners had it.
 It uses the same opening ramp as the Ink Lab lead, so short first words remain
 visible instead of being skipped. Timing rows, ayah handoff, basmalah wash, and
 every other reciter stay on their existing clocks. Android and web share the

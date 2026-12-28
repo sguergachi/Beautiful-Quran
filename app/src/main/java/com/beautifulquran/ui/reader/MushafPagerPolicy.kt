@@ -271,6 +271,8 @@ internal fun mushafInkPackKind(
      * glow recedes instead of vanishing with a pack that has no motions.
      */
     drying: Boolean = false,
+    /** The reciter is joining the verse before to this one ([VerseArrival]): its first letter blooms ahead of its first word. */
+    arriving: Boolean = false,
 ): MushafInkPackKind = when {
     pageOwnsVoice && basmalahActive -> MushafInkPackKind.UPCOMING
     // Own the wash wherever the word is, not only once Media3 or the
@@ -278,7 +280,7 @@ internal fun mushafInkPackKind(
     // is released when play starts — both used to swap this pack to
     // STATIC and kill the letter fade mid-run.
     (pageOwnsVoice || waitingForVoice || pageHasActiveWord) &&
-        activeWordAyah == ayah ->
+        (activeWordAyah == ayah || arriving) ->
         MushafInkPackKind.ACTIVE_WORD
     hasSearchFlash -> MushafInkPackKind.SEARCH_FLASH
     hasSearchFocus -> MushafInkPackKind.SEARCH_BACKGROUND
@@ -370,6 +372,15 @@ internal fun mushafWaitingLeafReleased(
     voicePage: Int,
     fromTap: Boolean,
 ): Boolean = waitingPage != 0 && voicePage == waitingPage && !fromTap
+
+/**
+ * The place a tapped leaf's hold is judged by. An acknowledged tap has reached
+ * its own word, even when the ink's lead carried the first poll past it: a short
+ * word at the foot of a leaf is never named, only the word overleaf, and the
+ * hold would keep that leaf until the reader turned it by hand.
+ */
+internal fun mushafTapLandingWord(word: ActiveWord): ActiveWord =
+    word.tapStartPosition?.let { word.copy(wordPosition = it) } ?: word
 
 /** A font wait cannot finish a turn inherited by another verse, seek, or repeat. */
 internal fun mushafSamePlayback(ayah: Int?, inkId: Long, current: MushafPlayback): Boolean =

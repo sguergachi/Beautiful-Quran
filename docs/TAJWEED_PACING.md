@@ -101,7 +101,8 @@ merge into their neighbour's glide (see the curve section). Cross-word **nūn
 rules** (idghām / iqlāb / ikhfāʾ) use same-ayah `prevArabic` to hold on the
 next word's first letter. The donor keeps its ordinary sweep while the
 separate prefix bloom carries ink across the junction; Wasl never accelerates
-the donor. Iẓhār (ءهعحغخ) and cross-ayah wasl are not connected. Madd ʿāriḍ
+the donor. Iẓhār (ءهعحغخ) is not connected; across a verse end only where the
+reciter is known to join ([below](#join-across-a-verse-end)). Madd ʿāriḍ
 letter choice at waqf force-weights the final letter, unless the caller asks
 for `Hold.maddAaridWaqf` (see Waqf below).
 Counts live as named constants in `TajweedPacing`.
@@ -267,8 +268,9 @@ The model is therefore a **gated hint**, built from four parts:
   remains untouched and only the progress honestly reached is handed to the
   active sweep; the incoming word finishes the same fade instead of snapping
   its opening letter on. That continuation is armed only on a natural adjacent-word
-  handoff, never a seek. Same-ayah neighbours only (`Hold.connect`, default
-  on). Iẓhār and cross-ayah wasl are left alone.
+  handoff, never a seek. Same-ayah neighbours (`Hold.connect`, default on), and
+  a verse's first word where the reciter ran into it
+  ([below](#join-across-a-verse-end)). Iẓhār is left alone.
 - **Waqf length scale.** `Hold.waqfLengthScale` (Ink Lab: **Waqf length
   scale**, shipped default 1) multiplies `waqfShare` by a letter-count ramp: 0 =
   full share on every closer; 1 = linear from ~0 at 3 letters to full share
@@ -431,9 +433,58 @@ Shuraym and Hani (`native/quiet` levels, the app's pause rules):
   - 390 ms and up of real breath. These are stops.
 
 Until the verse's audio is analysed, the written join stands. Ink Lab →
-Tajweed → **Join by voice** (default on) compares. Joins across verse
-boundaries are still never drawn.
+Tajweed → **Join by voice** (default on) compares.
 Web follows the same rule (`WaslByVoice.ts`), for Arabic ink only.
+
+### Join across a verse end
+
+Verses end on a stop unless the reciter is known to run on. Some do: As-Sawaigh
+stops on `وَلِيّٗا` (19:5), says it again and joins it, *waliyyay-yarithunī*
+(19:6). There the closing word is a word like any other: no waqf hold, and the
+next verse's first letter blooms over its tail and takes the wasl entry hold,
+exactly as inside a verse. A join with no nūn rule only loses the waqf hold.
+
+**Where** is heard ahead of time, not at playback. Pauses cannot tell: verse
+files are cut close to the voice, and most of As-Sudais's full stops have no
+pause after them. `tools/build_verse_joins.py` puts the end of each verse and
+the start of the next together and has the two recitation models of
+`tools/reciter_align` spell the sounds, vowels included. A verse is listed in
+`assets/joins/<reciter>.txt` when the last letter is heard with the vowel a stop
+drops, going straight into the next word. One model must hear that, the other
+must not hear a stop, and the pause between them must be 250 ms at most. In
+doubt it is left out and the ink stops as before.
+
+**The held letter.** When the nūn rule applies, the sound the two verses meet on
+is a held one, and most of it lies in the *first* verse's file: 19:5 closes on a
+whole second of the next verse's yāʾ (El-Minshawi's mujawwad joins, a median
+0.6 s). The table gives that span, `surah ayah met end` in ms of the verse's own
+clip. The closing word ends where it begins (`ActiveWord.meetingMs`; `finished`
+from there on, so its glint and a repeat's orange let go), and the next verse's
+first letter is inked over it, in `MEETING_BLOOM_MS`. The ordinary bloom cannot
+do that: its feather is nearly two words wide, so a completed one leaves the
+letter at 0.4 ink. The letter has a coat of its own (`WaslPrefix.heldProgress`,
+`HELD_LETTER_FEATHER`) that stands through the handoff while the word's wash
+passes over it. The word then takes no second entry hold. `VerseMeetingInkTest`
+reads this off the drawn lines, scroll and page, dark and paper. Inside a verse
+the hold is already the next word's own time, so nothing changes there.
+
+**Across the change of file.** The player gives every file a new ink generation
+(`PlaybackPositionEvents.inkId`), as it does a seek, so a changed number alone
+does not end a join. `playedOn` says the voice got there by playing on; only then,
+and only in the very next generation, does the next verse keep the ink it was
+lent (`VerseArrival.carries`). Between the files no verse has an active word for
+up to half a second, and the lent letter must stand through that too. A test that
+feeds both files one generation, or leads the first word in, shows neither.
+
+**At playback** (`VerseJoins.runsOn`) a listed verse runs on only if the next one
+follows at once: not with a pause between verses, not when a repeat turns back
+there, not at the chapter's end. `ActiveWord.runsOnFrom` then marks the closing
+word, and the next verse holds a `VerseArrival` from that word, across the
+moment between the two files, to the end of its own first word. A seek, a tap or
+another reciter drops it. Arabic ink only, on the scroll and the page; the
+**Join by voice** switch turns it off too. On the web the corpus carries the
+list (`joins` in `timings/<id>.json`) and the closing word lends through the
+shared `WordMotionRegistry`.
 
 ## Integration — what changed where (Android, implemented)
 
@@ -511,8 +562,8 @@ Known approximations, accepted for v1:
 
 - Counts assume uniform tempo within a word; real reciters also glide.
 - Widths are uniform per letter event (see the width-fractions section).
-- Cross-word nūn rules (idghām / iqlāb / ikhfāʾ) are implemented same-ayah;
-  cross-ayah wasl and iẓhār are not. Hamzat wasl is
+- Cross-word nūn rules (idghām / iqlāb / ikhfāʾ) are implemented; iẓhār is
+  not. Hamzat wasl is
   always treated as elided (true mid-flow, slightly early at an utterance
   start).
 - Word-level `startMs`/`endMs` are themselves ±73 ms — letter pacing inherits

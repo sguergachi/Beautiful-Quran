@@ -7,7 +7,6 @@ import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.SettingsRepository
-import com.beautifulquran.data.observeTimingGeneration
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
@@ -34,7 +33,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -51,6 +49,8 @@ data class TimingsLabUiState(
     val reciter: Reciter? = null,
     /** The full ayah row — rendered by the reader's own AyahBlock. */
     val ayahData: Ayah? = null,
+    /** The next verse's first word, which the reciter may run this one into; null at the chapter's end. */
+    val nextArabic: String? = null,
     /** Working copy of this ayah's marks, always sorted by startMs. The live
      * preview runs HighlightEngine straight over this list, so edits are
      * visible before they persist. */
@@ -162,35 +162,6 @@ class TimingsLabViewModel(
                 _ui.value = _ui.value.copy(overrideCount = map.size)
             }
         }
-        viewModelScope.launch {
-            repository.runtimeTimingsChanged
-                ?.observeTimingGeneration(_ui.map { it.reciter?.id })?.collect { (reciterId, _) ->
-                    val before = _ui.value
-                    val reciter = before.reciter ?: return@collect
-                    if (reciterId != reciter.id) return@collect
-                    val defaults = repository.defaultTimings(reciter.id, before.surahId)[before.ayah].orEmpty()
-                    val current = repository.timings(reciter.id, before.surahId)[before.ayah].orEmpty()
-                    val latest = _ui.value
-                    if (latest.reciter?.id != reciter.id || latest.surahId != before.surahId || latest.ayah != before.ayah) return@collect
-                    val passes = if (edited && current.isNotEmpty()) latest.passes else current
-                    val selectedPosition = latest.selectedPass?.let { latest.passes.getOrNull(it)?.position }
-                    _ui.value = latest.copy(
-                        defaultPasses = defaults,
-                        passes = passes,
-                        selectedPass = passes.indexOfFirst { it.position == selectedPosition }.takeIf { it >= 0 },
-                    )
-                    if (current.isEmpty()) {
-                        auditionJob?.cancel()
-                        saveJob?.cancel()
-                        recordMarks.clear()
-                        recordBackup = emptyList()
-                        recordPlaybackSeen = false
-                        _ui.value = _ui.value.copy(mode = LabMode.LISTEN, recordedMarks = 0)
-                        _activeWord.value = null
-                        edited = false
-                    }
-                }
-        }
     }
 
     private fun matchesLab(ps: PlayerUiState): Boolean {
@@ -245,17 +216,16 @@ class TimingsLabViewModel(
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)
         feedVoiceEnergy(sample)
-        val observation = highlightSession.observe(
-            sample,
-            HighlightTimingContext(timingRevision, prepared, voiceMs),
-            readerHighlightCalibration(
-                reciterId, settings.value.readingMode,
-                settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
-            ),
+        val timing = HighlightTimingContext(timingRevision, prepared, voiceMs)
+        val calibration = readerHighlightCalibration(
+            reciterId, settings.value.readingMode,
+            settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
         )
+        val observation = highlightSession.observe(sample, timing, calibration)
         pinPauses(st, sample, observation.visiblePositionMs, voiceMs, segments)
         _highlightSyncState.value = observation.syncState
-        val lead = closingInkLeadMs(settings.value.readingMode, reciterId)
+        val lead = closingInkLeadMs(settings.value.readingMode, reciterId,
+            calibration.closingLeadMs(sample.speed, timing))
         _activeWord.value = activeWordCache.observed(
             ayah = st.ayah,
             info = litWithLead(observation, prepared, lead),
@@ -265,6 +235,12 @@ class TimingsLabViewModel(
             activation = sample.inkGeneration,
             reciterId = reciterId,
             inkLeadMs = lead,
+            // Inked as the page inks it: a closing word he joins on is no stop.
+            runsOn = {
+                player.verseJoin(reciterId, st.surahId, st.ayah)?.takeIf { InkEngine.tuning.waslByVoice }?.let { join ->
+                    st.ayahData?.words?.lastOrNull()?.arabic?.let { InkEngine.runsOn(it, st.nextArabic, join) }
+                }
+            },
         )
     }
 
@@ -365,6 +341,7 @@ class TimingsLabViewModel(
                 ayahCount = content.surah.ayahCount,
                 reciter = reciter,
                 ayahData = ayahRow,
+                nextArabic = content.ayahs.firstOrNull { it.number == ayahRow.number + 1 }?.words?.firstOrNull()?.arabic,
                 passes = segs,
                 defaultPasses = defaults,
                 isOverridden = overrides.get(key) != null,

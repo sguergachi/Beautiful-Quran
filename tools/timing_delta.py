@@ -210,7 +210,7 @@ def load_verdict_ledger(path: Path | None) -> dict[str, dict[str, Any]]:
 
 
 def load_corpus_bootstraps(path: Path) -> list[dict[str, Any]]:
-    """Load locked full-corpus approvals for entirely new reciters."""
+    """Load locked full-corpus approvals: new reciters, and whole-voice replacements."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
@@ -230,6 +230,64 @@ def corpus_payload_hash(changes: Iterable[dict[str, Any]]) -> str:
         for change in changes
     )
     return hashlib.sha256(canonical_json(rows).encode("utf-8")).hexdigest()
+
+
+def corpus_replacement_hash(changes: Iterable[dict[str, Any]]) -> str:
+    """Bind every changed row of a re-timed voice to both what it was and what it becomes."""
+    rows = sorted(
+        (change["key"], change["old"] and change["old"]["payloadHash"], change["new"]["payloadHash"])
+        for change in changes
+    )
+    return hashlib.sha256(canonical_json(rows).encode("utf-8")).hexdigest()
+
+
+def _is_whole_replacement(entry: dict[str, Any], corpus: list[dict[str, Any]]) -> bool:
+    """One voice's complete corpus re-timed: no row lost, both sides pinned.
+
+    A rebuilt voice is thousands of rows heard afresh by the same two models, so its evidence
+    is the pinned alignment artifact those models wrote rather than a verdict per row. Naming
+    exact rows on both sides keeps it from ever covering an edit to a voice that already ships
+    that way: against any other baseline, or with any other result, nothing matches. A row may
+    be new (Ash-Shuraym had none for four verses), so long as the voice ends up complete.
+    """
+    evidence = entry["evidence"]
+    models = evidence.get("models")
+    return (
+        all(
+            change["new"] is not None
+            and 0 < change["oldReciterRows"] <= entry["expectedRows"] == change["newReciterRows"]
+            for change in corpus
+        )
+        and entry.get("changedRows") == len(corpus)
+        and corpus_replacement_hash(corpus) == entry.get("corpusPayloadSha256")
+        and isinstance(models, list)
+        and len({model for model in models if isinstance(model, str) and model}) >= 2
+        and isinstance(evidence.get("artifactSha256"), str)
+        and len(evidence["artifactSha256"]) == 64
+    )
+
+
+def _is_new_corpus(entry: dict[str, Any], corpus: list[dict[str, Any]]) -> bool:
+    """A voice with no rows before, imported complete."""
+    return (
+        len(corpus) == entry["expectedRows"]
+        and all(
+            change["kinds"] == ["added"]
+            and change["old"] is None
+            and change["new"] is not None
+            and change["oldReciterRows"] == 0
+            and change["newReciterRows"] == entry["expectedRows"]
+            for change in corpus
+        )
+        and corpus_payload_hash(corpus) == entry.get("corpusPayloadSha256")
+    )
+
+
+# evidence kind -> what the whole delta of that voice must look like
+CORPUS_KINDS = {
+    "pinned_corpus_bootstrap": _is_new_corpus,
+    "pinned_corpus_replacement": _is_whole_replacement,
+}
 
 
 def build_delta(
@@ -358,14 +416,15 @@ def _accepted_corpus_keys(
     for change in changes:
         by_reciter.setdefault(change["reciter"], []).append(change)
     accepted: set[str] = set()
-    seen: set[str] = set()
+    seen: set[tuple[str, Any]] = set()
     for entry in bootstraps:
         reciter = entry.get("reciter")
-        if not isinstance(reciter, str) or not reciter or reciter in seen:
-            continue
-        seen.add(reciter)
-        corpus = by_reciter.get(reciter, [])
         evidence = entry.get("evidence")
+        kind = evidence.get("kind") if isinstance(evidence, dict) else None
+        if not isinstance(reciter, str) or not reciter or (reciter, kind) in seen:
+            continue
+        seen.add((reciter, kind))
+        corpus = by_reciter.get(reciter, [])
         sources = evidence.get("sources") if isinstance(evidence, dict) else None
         valid_sources = isinstance(sources, list) and bool(sources) and all(
             isinstance(source, dict)
@@ -379,20 +438,9 @@ def _accepted_corpus_keys(
             entry.get("verdict") == "accept"
             and isinstance(entry.get("expectedRows"), int)
             and entry["expectedRows"] > 0
-            and len(corpus) == entry["expectedRows"]
-            and all(
-                change["kinds"] == ["added"]
-                and change["old"] is None
-                and change["new"] is not None
-                and change["oldReciterRows"] == 0
-                and change["newReciterRows"] == entry["expectedRows"]
-                for change in corpus
-            )
-            and isinstance(entry.get("corpusPayloadSha256"), str)
-            and len(entry["corpusPayloadSha256"]) == 64
-            and corpus_payload_hash(corpus) == entry["corpusPayloadSha256"]
-            and isinstance(evidence, dict)
-            and evidence.get("kind") == "pinned_corpus_bootstrap"
+            and bool(corpus)
+            and kind in CORPUS_KINDS
+            and CORPUS_KINDS[kind](entry, corpus)
             and isinstance(evidence.get("summary"), str)
             and bool(evidence["summary"])
             and isinstance(evidence.get("artifact"), str)

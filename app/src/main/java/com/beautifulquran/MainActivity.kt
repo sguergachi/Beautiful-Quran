@@ -264,7 +264,6 @@ class MainActivity : ComponentActivity() {
             }
             val settings by app.settings.settings.collectAsStateWithLifecycle()
             val mushafDiagnostics by app.runtimeMushaf!!.diagnostics.collectAsStateWithLifecycle()
-            val timingStatus by app.runtimeTimings.status.collectAsStateWithLifecycle()
             val mushafStatus = remember(mushafDiagnostics) { app.runtimeMushaf!!.status() }
             val mushafReady = runtimeMushafEntranceReady(mushafStatus, System.currentTimeMillis())
             val mushafProgress = mushafDiagnostics.syncProgress
@@ -295,10 +294,7 @@ class MainActivity : ComponentActivity() {
                         englishOnly = settings.readingMode == ReadingMode.ENGLISH_ONLY,
                     )
             }
-            // The first authenticated timing fill joins local database warming.
-            // Retained timing copies release immediately on later offline launches.
-            //
-            // One exception: a mushaf layout that has never held content has
+            // Only the local database holds the cover, with one exception: a mushaf layout that has never held content has
             // no leaf to show until the first fill lands, so the cover holds
             // through that single download with live progress, then never
             // again. A failed first fill releases (ERROR): the app stays
@@ -308,11 +304,9 @@ class MainActivity : ComponentActivity() {
                 (mushafStatus.phase == RuntimeCachePhase.EMPTY ||
                     mushafStatus.phase == RuntimeCachePhase.REFRESHING) &&
                 !mushafBookReady
-            val timingFirstFill = !timingStatus.entranceReady
-            val contentReady = databaseReady && !mushafFirstFill && !timingFirstFill
+            val contentReady = databaseReady && !mushafFirstFill
             val contentLoadLabel = when {
                 !databaseReady -> "Caching Quran database"
-                timingFirstFill -> "Downloading recitation timings · ${timingStatus.completed} of ${timingStatus.totalReciters}"
                 else -> when (mushafStatus.phase) {
                     RuntimeCachePhase.REFRESHING -> when {
                         mushafDiagnostics.requestsSettled && mushafStatus.apiCalls > 0 ->
@@ -407,7 +401,6 @@ class MainActivity : ComponentActivity() {
                                 contentReady = contentReady,
                                 loadLabel = contentLoadLabel,
                                 loadProgress = when {
-                                    timingFirstFill -> timingStatus.completed.toFloat() / timingStatus.totalReciters
                                     mushafDiagnostics.requestsSettled -> 1f
                                     else -> mushafProgress?.fraction
                                 },
@@ -659,6 +652,9 @@ private fun PaperStackApp(
      * activity reopens where it was, with nothing to offer.
      */
     var restoredOpenSession by remember { mutableIntStateOf(-1) }
+    /** The [readerSession] whose open asked for the recitation, not a verse:
+     *  that reader goes with the voice (ReaderInteraction.initialState). */
+    var voiceOpenSession by remember { mutableIntStateOf(-1) }
     var settledLayer by rememberSaveable { mutableIntStateOf(COVER_LAYER) }
     var ayahSelectorExpanded by remember { mutableStateOf(false) }
     // A tap on dim the root owns (over the pinned player bar) asks the reader to
@@ -919,7 +915,12 @@ private fun PaperStackApp(
         }
     }
 
-    fun openVerseFromAssistant(surahId: Int, ayah: Int, play: Boolean = false) {
+    fun openVerseFromAssistant(
+        surahId: Int,
+        ayah: Int,
+        play: Boolean = false,
+        followVoice: Boolean = false,
+    ) {
         if (surahId !in 1..114) return
         val startAyah = ayah.coerceAtLeast(1)
         // load() is a no-op when this surah is already open — still pass play
@@ -933,6 +934,7 @@ private fun PaperStackApp(
         selectedSearchText = null
         jumpEpoch++
         readerSession++
+        if (followVoice) voiceOpenSession = readerSession
         animateTo(AYAH_LAYER)
     }
 
@@ -970,6 +972,7 @@ private fun PaperStackApp(
                         surah,
                         settings.lastAyah.coerceAtLeast(1),
                         play = action.play,
+                        followVoice = true,
                     )
                 } else {
                     // No saved position yet — open Al-Fatiha rather than looking broken.
@@ -1456,6 +1459,7 @@ private fun PaperStackApp(
                         surahId = selectedSurahId,
                         startAyah = selectedStartAyah.takeIf { it > 0 },
                         startAyahRestored = restoredOpenSession == readerSession,
+                        startFollowsVoice = voiceOpenSession == readerSession,
                         startPlaybackRequested = selectedStartPlayback,
                         startWordPosition = selectedStartWord.takeIf { it >= 0 },
                         startWordPositions = selectedStartWords,
@@ -1503,7 +1507,7 @@ private fun PaperStackApp(
                             selectedStartWords = emptyList()
                             selectedSearchText = null
                             readerSession++
-                            restoredOpenSession = -1
+                            voiceOpenSession = readerSession
                         },
                         onAyahSelectorExpandedChange = { ayahSelectorExpanded = it },
                         ayahWheelDismissSignal = ayahWheelDismissSignal,
@@ -1616,6 +1620,18 @@ private fun PaperStackApp(
                     selectedSearchText = searchText
                     readerSession++
                     restoredOpenSession = if (open.restored) readerSession else -1
+                    animateTo(AYAH_LAYER)
+                },
+                onOpenListening = { surahId, ayah ->
+                    readerViewModel.load(surahId)
+                    selectedSurahId = surahId
+                    selectedStartAyah = ayah
+                    selectedStartPlayback = false
+                    selectedStartWord = -1
+                    selectedStartWords = emptyList()
+                    selectedSearchText = null
+                    readerSession++
+                    voiceOpenSession = readerSession
                     animateTo(AYAH_LAYER)
                 },
                 onOpenSearchHit = { hit, query ->

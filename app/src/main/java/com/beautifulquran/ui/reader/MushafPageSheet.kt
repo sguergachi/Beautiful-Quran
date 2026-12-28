@@ -450,6 +450,8 @@ internal fun MushafPageInkClocks(
     flashWordPositions: Set<Int>,
     searchFocusActive: Boolean,
     packsState: SnapshotStateMap<Pair<Int, Int>, AyahInkPack>,
+    /** False on the English leaf: a join is Arabic letters running together. */
+    joinsVerses: Boolean = true,
 ) {
     val activeWordAyah by remember {
         derivedStateOf { activeWordState.value?.ayah }
@@ -492,6 +494,14 @@ internal fun MushafPageInkClocks(
                     drying = false
                 }
             }
+            // The verse before runs into this one: its closing word lends this
+            // verse's first letter its bloom, so the clocks start with it.
+            val closingWord by remember(ayah.number) {
+                derivedStateOf {
+                    activeWordState.value?.takeIf { joinsVerses && it.runsOnFrom != null && it.ayah == ayah.number - 1 }
+                }
+            }
+            val arrival = rememberVerseArrival(ayah, closingWord, activeWord)
             val recitingActive = voice.reciting
             val flashHere = flashAyah == ayah.number && flashWordPosition != null
             val searchFocusPositions = if (searchFocusActive) {
@@ -511,6 +521,7 @@ internal fun MushafPageInkClocks(
                 pageHasActiveWord = pageHasActiveWord,
                 hasSearchFocus = searchFocusActive,
                 drying = drying,
+                arriving = arrival != null,
             )
             val pack = when (kind) {
                 MushafInkPackKind.ACTIVE_WORD -> rememberAyahInkPack(
@@ -519,7 +530,8 @@ internal fun MushafPageInkClocks(
                     playbackSpeed = playbackSpeed,
                     // A completed verse keeps its ink while the last wet word dries.
                     isActiveAyah = voiced,
-                    dimmed = false,
+                    // One the voice is running into still waits unread, its mark with it.
+                    dimmed = arrival != null && !voiced,
                     flashWordPosition = flashWordPosition?.takeIf { flashHere },
                     flashWordPositions = flashWordPositions.takeIf { flashHere }.orEmpty(),
                     searchFocusPositions = searchFocusPositions,
@@ -529,6 +541,7 @@ internal fun MushafPageInkClocks(
                     // between two laps of the same verse.
                     wetInk = recitingActive,
                     initiallyRecessed = true,
+                    arrival = arrival,
                 )
                 MushafInkPackKind.SEARCH_FLASH -> rememberAyahInkPack(
                     ayah = ayah,

@@ -143,8 +143,45 @@ class OutputLatencyTest {
         // No gate: full lead from the first sample (unchanged).
         assertEquals(
             374L,
-            OutputLatency.highlightMs(260, latencyMs = 0, leadMs = lead, leadNotBeforeMs = 0),
+            OutputLatency.highlightMs(260, latencyMs = 0, leadMs = lead),
         )
+    }
+
+    @Test
+    fun `a short first word at the very start of its file is still lit`() {
+        // Al-Dosari 37:5, 540 ms ahead: the whole lead at once was already past rabbu.
+        val segments = listOf(
+            Segment(position = 1, startMs = 0, endMs = 488),
+            Segment(position = 2, startMs = 488, endMs = 1_738),
+        )
+        fun word(positionMs: Long) = HighlightEngine.activeWord(
+            segments,
+            OutputLatency.highlightMs(positionMs, latencyMs = 0, leadMs = 540, leadNotBeforeMs = 0),
+        )
+        assertEquals(1, word(0))
+        assertEquals(1, word(240))
+        assertEquals(2, word(250))
+        // The full lead is there once the voice has run as long as the lead.
+        assertEquals(1_140L, OutputLatency.highlightMs(600, latencyMs = 0, leadMs = 540, leadNotBeforeMs = 0))
+    }
+
+    @Test
+    fun `a first word keeps the ink for its fade, then the lead builds up without a jump`() {
+        val gate = 100L
+        val lead = 540L
+        for ((word, inkedAt) in listOf(300L to 300L, 488L to 400L, 900L to 450L, 1_600L to 1_060L)) {
+            var previous = 0L
+            var end: Long? = null
+            for (past in 0L..2_000L) {
+                val ink = OutputLatency.highlightMs(gate + past, 0, lead, gate, openingWordMs = word, openingFadeMs = 400) - gate
+                assertTrue("word $word at $past: $previous then $ink", ink - previous in 0L..2L)
+                assertTrue("never behind the voice nor past the lead", ink in past..past + lead)
+                if (end == null && ink >= word) end = past
+                previous = ink
+            }
+            assertEquals("first word of $word ms", inkedAt.toDouble(), end!!.toDouble(), 2.0)
+            assertEquals(2_000L + lead, previous)
+        }
     }
 
     @Test

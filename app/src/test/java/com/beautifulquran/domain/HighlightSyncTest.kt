@@ -276,12 +276,15 @@ class HighlightSyncTest {
     }
 
     @Test
-    fun `lag and lead cancel before the zero clamp and lag scales exactly once`() {
-        val state = HighlightSync.sample(null, sample(50, 0, speed = 2f), timing,
-            HighlightCalibration(outputLagWallMs = 90, wordLeadMs = 200))
-        assertEquals(0L, frame(state, 0).heardMs)
-        assertEquals(70L, frame(state, 0).inkMs)
-        assertEquals(170L, frame(state, 50).inkMs)
+    fun `lag and lead cancel and lag scales exactly once`() {
+        val calibration = HighlightCalibration(outputLagWallMs = 90, wordLeadMs = 200)
+        val state = HighlightSync.sample(null, sample(500, 0, speed = 2f), timing, calibration)
+        assertEquals(320L, frame(state, 0).heardMs)
+        assertEquals(520L, frame(state, 0).inkMs)
+        assertEquals(620L, frame(state, 50).inkMs)
+        // Before the voice is heard at all, the ink waits at the verse's start.
+        val opening = HighlightSync.sample(null, sample(50, 0, speed = 2f), timing, calibration)
+        assertEquals(0L, frame(opening, 0).inkMs)
     }
 
     @Test
@@ -334,6 +337,24 @@ class HighlightSyncTest {
                 assertTrue(next.linearProgress in 0f..1f)
                 prior = next
             }
+        }
+    }
+
+    @Test
+    fun `the closing lead is what the clock has built up when the voice ends`() {
+        val calibration = HighlightCalibration(outputLagWallMs = 180L, wordLeadMs = 340L, openingFadeMs = 400L)
+        fun timing(vararg segments: Segment) =
+            HighlightTimingContext(1, HighlightEngine.PreparedTimings.prepare(segments.toList()), segments.first().startMs)
+        // A verse of one word builds the lead at once, whatever the speed.
+        val oneWord = timing(Segment(1, 0, 540))
+        assertEquals(340L, calibration.closingLeadMs(1f, oneWord))
+        assertEquals(340L, calibration.closingLeadMs(2f, oneWord))
+        // One shorter than the lead cannot: its window must not outlast the voice.
+        assertEquals(200L, calibration.closingLeadMs(1f, timing(Segment(1, 0, 200))))
+        assertEquals(340L, calibration.closingLeadMs(1f, timing(Segment(1, 0, 540), Segment(2, 540, 1_800))))
+        for (speed in listOf(1f, 1.5f, 2f)) {
+            val heard = 540L + OutputLatency.mediaLagMs(180L, speed)
+            assertEquals(540L + calibration.closingLeadMs(speed, oneWord), calibration.inkMs(heard, speed, oneWord))
         }
     }
 }
