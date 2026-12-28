@@ -343,14 +343,19 @@ internal fun RecitersPage(
                             favorite = reciterId in favoriteReciterIds,
                             onToggleFavorite = { onToggleFavorite(reciter) },
                             detail = reciterAudioLine(reciter),
+                            portrait = { ReciterPortrait(reciter) },
                             // The right edge is the chevron's alone, on every voice.
                             trailing = { DisclosureChevron(expanded = expanded) },
                             onOpen = toggle,
                             openLabel = if (expanded) "Hide chapters" else "Show chapters",
                         )
-                        // The voice's gauge, from its names' column to the edge,
-                        // as each chapter has its own.
-                        Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                        // Expanded voice details and chapters align to the
+                        // portrait's leading edge; the gauge shares that start.
+                        Column(
+                            Modifier.padding(
+                                start = LocalNuqtaParams.current.sizeDp.dp + 16.dp,
+                            ),
+                        ) {
                             // Closed, a voice is its name, its facts and its gauge.
                             // Opening unrolls what of it is kept, and its verbs, above
                             // the gauge and pushes the gauge down: the line is then
@@ -410,8 +415,13 @@ internal fun RecitersPage(
                                     }
                                 }
                             }
-                            DownloadGauge(progress = chaptersProgressFraction(reciterRow))
                         }
+                        DownloadGauge(
+                            progress = chaptersProgressFraction(reciterRow),
+                            modifier = Modifier.padding(
+                                start = LocalNuqtaParams.current.sizeDp.dp + 16.dp,
+                            ),
+                        )
                     }
                 }
                 if (expanded) {
@@ -450,8 +460,12 @@ internal fun RecitersPage(
                             chapterPaused -> pausedAyahs
                             else -> null
                         }
-                        // Chapters hang from the names' column, under their voice.
-                        Column(Modifier.padding(start = LocalNuqtaParams.current.sizeDp.dp + 16.dp)) {
+                        // Expanded chapter rows share the portrait's leading edge.
+                        Column(
+                            Modifier.padding(
+                                start = LocalNuqtaParams.current.sizeDp.dp + 16.dp,
+                            ),
+                        ) {
                             ChapterRow(
                                 row = row,
                                 downloading = downloading,
@@ -592,7 +606,7 @@ private fun Modifier.tightToFactLine(lineHeight: TextUnit): Modifier = layout { 
  * share that is kept, under its line and running to the right edge.
  */
 @Composable
-private fun DownloadGauge(progress: Float?) {
+private fun DownloadGauge(progress: Float?, modifier: Modifier = Modifier) {
     val gold = LocalQuranAccents.current.gold
     val progressInk = MaterialTheme.colorScheme.onSurface.copy(alpha = ProgressInkAlpha)
     val fill by animateFloatAsState(
@@ -601,7 +615,7 @@ private fun DownloadGauge(progress: Float?) {
         label = "download gauge",
     )
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(2.dp),
     ) {

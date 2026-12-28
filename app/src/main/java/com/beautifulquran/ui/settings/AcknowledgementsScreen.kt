@@ -1,8 +1,10 @@
 package com.beautifulquran.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,15 +22,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.verticalFadingEdges
 
 /** One credit line: what it is, and who it belongs to. */
 internal data class Acknowledgement(
     val title: String,
     val body: String,
+    val links: List<AcknowledgementLink> = emptyList(),
+)
+
+/** A source or license link attached to an acknowledgement. */
+internal data class AcknowledgementLink(
+    val label: String,
+    val url: String,
 )
 
 /** The sources this app stands on — same list as README's Data & attribution. */
@@ -88,11 +99,137 @@ internal val ACKNOWLEDGEMENTS = listOf(
         body = "KFGQPC HAFS Uthmanic Script © King Fahd Glorious Quran Printing Complex, Madinah. " +
             "Redistribution permission / official license confirmation pending.",
     ),
+    Acknowledgement(
+        title = "Mishary Rashid Alafasy portrait",
+        body = "Mishary Rashid Alafasy (copyright holder; photographer's permission obtained). " +
+            "CC BY-SA 4.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Mishary_Rashid_Alafasy_portrait_blue_background.jpg",
+            ),
+            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Mahmoud Khalil Al-Husary portrait",
+        body = "Egyptian government ID portrait (1973), public domain; extracted, square-cropped, and softly filtered for display.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:%D8%A8%D8%B7%D8%A7%D9%82%D8%A9_%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9_%D9%84%D9%85%D8%AD%D9%85%D9%88%D8%AF_%D8%AE%D9%84%D9%8A%D9%84_%D8%A7%D9%84%D8%AD%D8%B5%D8%B1%D9%8A_(cropped).png",
+            ),
+        ),
+    ),
+    Acknowledgement(
+        title = "AbdulBaset AbdulSamad portrait",
+        body = "Unknown author, from Muslim News (4 November 1966); public domain. Square-cropped and softly filtered for display.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Abdul_Basit_Abd_us-Samad_in_South_Africa_in_1966_(3)_(cropped).jpg",
+            ),
+        ),
+    ),
+    Acknowledgement(
+        title = "Mohamed Siddiq El-Minshawi portrait",
+        body = "Unknown author; public domain. Square-cropped and softly filtered for display.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Elminshwey.jpg",
+            ),
+        ),
+    ),
+    Acknowledgement(
+        title = "Abdurrahman As-Sudais portrait",
+        body = "Prime Minister's Office, India. GODL-India; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Abdul-Rahman_Al-Sudais_(Cropped,_2011).jpg",
+            ),
+            AcknowledgementLink(
+                "GODL-India license",
+                "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+            ),
+        ),
+    ),
+    Acknowledgement(
+        title = "Saud Ash-Shuraym portrait",
+        body = "Sobi2203, CC BY-SA 4.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Saud_Shuraim_doing_the_Khutbah.png",
+            ),
+            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Yasser Al-Dosari portrait",
+        body = "MAL MALDIVE, CC BY-SA 4.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Yasser_Al-Dosari.jpg",
+            ),
+            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Saad Al-Ghamdi portrait",
+        body = "الشيخ هيثم الدخين, CC BY-SA 4.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Saad_al_Ghamdi.jpg",
+            ),
+            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Maher Al-Muaiqly portrait",
+        body = "Sazwanmisuari, CC0 1.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Mahir_Al-Muaiqly.png",
+            ),
+            AcknowledgementLink(
+                "CC0 1.0",
+                "https://creativecommons.org/publicdomain/zero/1.0/",
+            ),
+        ),
+    ),
+    Acknowledgement(
+        title = "Ahmed Al-Ajmi portrait",
+        body = "أحمد زين, CC BY-SA 3.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Ahmad_bin_Ali_Al-Ajmi.png",
+            ),
+            AcknowledgementLink("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Ali Al-Hudhaify portrait",
+        body = "آيات, CC BY 3.0; square crop.",
+        links = listOf(
+            AcknowledgementLink(
+                "Wikimedia Commons source",
+                "https://commons.wikimedia.org/wiki/File:Ali_al-Hudhayfi.jpg",
+            ),
+            AcknowledgementLink("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"),
+        ),
+    ),
 )
 
 /** The credits leaf: every source the app stands on, on its own sheet of paper. */
 @Composable
 internal fun AcknowledgementsPage(onBack: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -138,6 +275,21 @@ internal fun AcknowledgementsPage(onBack: () -> Unit) {
                     // A citation, read: the muted rung, not running-head quiet.
                     color = QuranTheme.ink.muted,
                 )
+                if (acknowledgement.links.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        acknowledgement.links.forEach { link ->
+                            Text(
+                                text = link.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.quietClickable {
+                                    uriHandler.openUri(link.url)
+                                },
+                            )
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(32.dp))
             Caption("This app is free, ad-free, and collects no data.")

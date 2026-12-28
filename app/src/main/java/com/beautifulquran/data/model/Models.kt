@@ -75,10 +75,38 @@ data class Reciter(
     }
 }
 
-/** A voice's facts under its name: style, audio quality, and its source. */
+/** The known narration for each packaged recording, keyed to its audio folder. */
+private val RECITER_RIWAYA_BY_SLUG = mapOf(
+    "Alafasy_128kbps" to "Hafs",
+    "Husary_64kbps" to "Hafs",
+    "Abdul_Basit_Murattal_64kbps" to "Hafs",
+    "Minshawy_Murattal_128kbps" to "Hafs",
+    "Abdurrahmaan_As-Sudais_192kbps" to "Hafs",
+    "Saood_ash-Shuraym_128kbps" to "Hafs",
+    "Hani_Rifai_192kbps" to "Hafs",
+    "Yasser_Ad-Dussary_128kbps" to "Hafs",
+    "Abu_Bakr_Ash-Shaatree_128kbps" to "Hafs",
+    "Abdul_Basit_Mujawwad_128kbps" to "Hafs",
+    "Husary_Muallim_128kbps" to "Hafs",
+    "Minshawy_Mujawwad_192kbps" to "Hafs",
+    "Mohammad_al_Tablaway_128kbps" to "Hafs",
+    "Tawfeek_As-Sawaigh_128kbps" to "Hafs",
+    "Saad_Al-Ghamdi_256kbps" to "Hafs",
+    "MaherAlMuaiqly128kbps" to "Hafs",
+    "Ahmed_Al-Ajmi_160kbps" to "Hafs",
+    "Fares_Abbad_192kbps" to "Hafs",
+    "Ali_Al-Hudhaify_192kbps" to "Hafs",
+    "Noreen_Siddiq_128kbps" to "ad-Duri",
+)
+
+/** A voice's facts under its name: style, riwāya, audio quality, and source. */
 fun reciterAudioLine(reciter: Reciter): String =
-    listOfNotNull(reciter.style, reciter.bitrateKbps?.let { "$it kbps" }, reciter.sourceHost)
-        .joinToString(" · ")
+    listOfNotNull(
+        reciter.style,
+        RECITER_RIWAYA_BY_SLUG[reciter.slug],
+        reciter.bitrateKbps?.let { "$it kbps" },
+        reciter.sourceHost,
+    ).joinToString(" · ")
 
 /** `https://download.quranicaudio.com/…` → `quranicaudio.com`: the site, not its CDN. */
 fun audioSourceHost(url: String): String =

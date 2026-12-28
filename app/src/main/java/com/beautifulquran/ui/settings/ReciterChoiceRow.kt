@@ -51,6 +51,8 @@ internal fun ReciterChoiceRow(
      * quality, source) so all rows share one height; the player's picker
      * stays one line. */
     detail: String? = null,
+    /** Small geometric portrait or initials, used by the full Settings list. */
+    portrait: (@Composable () -> Unit)? = null,
     /** When set, a tap on the voice opens its chapters (the Reciters page)
      * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
     onOpen: (() -> Unit)? = null,
@@ -108,6 +110,9 @@ internal fun ReciterChoiceRow(
                         .quietClickable(role = Role.RadioButton, onClick = choose)
                         .padding(end = 16.dp),
                 ) { InkNuqta(selected = selected) }
+            }
+            if (portrait != null) {
+                Box(Modifier.layoutId(PortraitSlot)) { portrait() }
             }
             Text(
                 text = reciter.name,
@@ -181,9 +186,15 @@ internal fun ReciterChoiceRow(
         // An own-target nuqta carries the gap to the name in its padding.
         val gap = if (onOpen == null) 16.dp.roundToPx() else 0
         val nuqta = measurables.first { it.layoutId == NuqtaSlot }.measure(loose)
+        val portraitSize = ReciterPortraitSizeDp.dp.roundToPx()
+        val portraitPlaceable = measurables.firstOrNull { it.layoutId == PortraitSlot }?.measure(
+            Constraints.fixed(portraitSize, portraitSize),
+        )
         val starMeasurable = measurables.firstOrNull { it.layoutId == StarSlot }
         val trailingPlaceable = measurables.firstOrNull { it.layoutId == TrailingSlot }?.measure(loose)
-        val textX = nuqta.width + gap
+        val portraitX = nuqta.width + gap
+        val portraitGap = if (portraitPlaceable == null) 0 else ReciterPortraitGapDp.dp.roundToPx()
+        val textX = portraitX + (portraitPlaceable?.width ?: 0) + portraitGap
         val fullWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
         // The trailing column is its own: every line keeps 12 dp clear of it.
         val trailingReserve = trailingPlaceable?.let { it.width + 12.dp.roundToPx() } ?: 0
@@ -207,10 +218,15 @@ internal fun ReciterChoiceRow(
         // into the row padding rather than set the pitch.
         val block = name.height + (style?.height ?: 0)
         // A wide nuqta target may overhang the row padding; the mark sets no pitch.
-        val height = if (onOpen == null) maxOf(block, nuqta.height) else block
+        val height = if (onOpen == null) {
+            maxOf(block, nuqta.height, portraitPlaceable?.height ?: 0)
+        } else {
+            maxOf(block, portraitPlaceable?.height ?: 0)
+        }
         layout(constraints.maxWidth, height) {
             val textY = (height - block) / 2
             nuqta.place(0, (height - nuqta.height) / 2)
+            portraitPlaceable?.place(portraitX, (height - portraitPlaceable.height) / 2)
             name.place(textX, textY)
             style?.place(textX, textY + name.height)
             trailingPlaceable?.place(
@@ -224,7 +240,10 @@ internal fun ReciterChoiceRow(
 
 private const val StarGapDp = 6
 private const val StarGlyphDp = 18
+internal const val ReciterPortraitSizeDp = 36
+internal const val ReciterPortraitGapDp = 12
 private const val NuqtaSlot = "nuqta"
+private const val PortraitSlot = "portrait"
 private const val NameSlot = "name"
 private const val StyleSlot = "style"
 private const val StarSlot = "star"
