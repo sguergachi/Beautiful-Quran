@@ -112,6 +112,9 @@ Shipped tunings (`SHIPPED_TARJI_TUNINGS` in `ReciterTarjiProfiles.kt`) are
 the exact knobs of a sample the user shared from the lab. Each is installed
 once per device, under its own flag, over any older profile for that reciter;
 later lab edits persist normally and other reciters' profiles are untouched.
+Choosing a reciter with no profile restores the listener's own Ink Lab knobs (the
+shipped ones if never changed); a profile is live only for its own reciter and is
+never written into the Ink Lab snapshot by choosing him.
 
 - **Hani Ar-Rifai** (id 7), from `tarji_7_2_14_w16.json`: 200% brightness,
   2.7–8.3 Hz, 1,200 ms minimum hold, 0.123 minimum depth, 0.15 periodicity,

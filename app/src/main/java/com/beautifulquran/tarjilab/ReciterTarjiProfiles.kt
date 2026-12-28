@@ -14,10 +14,9 @@ import kotlinx.serialization.json.jsonObject
  * and recording chain — so the lab stores one [TarjiLabKnobs] profile per
  * reciter id and writes it onto [InkEngine.tuning] when that reciter is live.
  */
-class ReciterTarjiProfiles(context: Context) {
+class ReciterTarjiProfiles(private val prefs: SharedPreferences) {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    constructor(context: Context) : this(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     fun knobsFor(reciterId: Int): TarjiLabKnobs =
         load().profiles[reciterId.toString()] ?: TarjiLabKnobs.fromTuning(InkEngine.tuning)
@@ -38,12 +37,41 @@ class ReciterTarjiProfiles(context: Context) {
         }
     }
 
-    /** Apply this reciter's stored knobs onto the live detector.
-     * Missing profiles leave the current Ink Lab snapshot alone. */
+    /** Whether the live knobs are a profile's; null until the first [applyToEngine]. */
+    private var underProfile: Boolean? = null
+
+    /**
+     * Apply this reciter's stored knobs onto the live detector. A reciter with
+     * none gets the listener's own Ink Lab knobs, never those of the reciter
+     * chosen before. Not written to the Ink Lab snapshot: they are his, not
+     * the lab's.
+     */
     fun applyToEngine(reciterId: Int) {
-        val stored = load().profiles[reciterId.toString()] ?: return
-        InkEngine.tuning = TarjiLabKnobs.applyToTuning(stored, InkEngine.tuning)
+        val book = load()
+        val live = TarjiLabKnobs.fromTuning(InkEngine.tuning)
+        // Older versions saved a profile's knobs as the lab's own, so a first look compares.
+        val borrowed = underProfile
+            ?: (live in book.profiles.values || SHIPPED_TARJI_TUNINGS.any { it.knobs == live })
+        val own = if (borrowed) keptOwn() else live
+        val stored = book.profiles[reciterId.toString()]
+        if (stored != null && !borrowed) {
+            prefs.edit {
+                // Shipped knobs are not kept, so a later release can still change them.
+                if (own == TarjiLabKnobs()) remove(OWN_KEY)
+                else putString(OWN_KEY, Json.encodeToString(TarjiLabKnobs.serializer(), own))
+            }
+        }
+        underProfile = stored != null
+        val next = stored ?: own
+        if (stored != null || next != live) {
+            InkEngine.applyReciterTuning(TarjiLabKnobs.applyToTuning(next, InkEngine.tuning))
+        }
     }
+
+    /** The Ink Lab knobs a profile last covered, or the shipped ones. */
+    private fun keptOwn(): TarjiLabKnobs = prefs.getString(OWN_KEY, null)
+        ?.let { runCatching { Json.decodeFromString(TarjiLabKnobs.serializer(), it) }.getOrNull() }
+        ?: TarjiLabKnobs()
 
     private fun load(): ReciterTarjiProfileBook {
         val book = ReciterTarjiProfileBook.decode(prefs.getString(KEY, null) ?: "{}")
@@ -61,6 +89,7 @@ class ReciterTarjiProfiles(context: Context) {
     private companion object {
         const val PREFS = "tarji_profiles"
         const val KEY = "book"
+        const val OWN_KEY = "own"
     }
 }
 

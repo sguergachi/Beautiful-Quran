@@ -174,6 +174,7 @@ abstract class BaseQuranAppFunctionService : AppFunctionService() {
             },
         )
         app.settings.update { it.withReciter(reciter.id) }
+        app.tarjiProfiles.applyToEngine(reciter.id)
         app.player.state.value.nowPlaying?.let { nowPlaying ->
             val surah = app.repository.surahs().firstOrNull { it.id == nowPlaying.surahId }
                 ?: return@let
