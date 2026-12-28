@@ -648,6 +648,7 @@ may use them** — they are not Settings-only, which is where they started.
 | Pick one of a few short options, side by side | `InkCircledChoiceRow` |
 | Pick one of several longer options, stacked | `InkCircledChoiceColumn` |
 | On / off | `InkCheck` — an empty ring that a brush check paints into |
+| One of a list whose rows lead with a picture (Reciters leaf) | `Modifier.inkRowWash` — the row ruled across the page |
 | One of a stacked list of rows (reciter, theme, display…) | `SelectRow` → `InkNuqta` — a qalam-cut Arabic dot whose wet ink spreads to its outline (web: `PaperChoiceList`) |
 | Circle something that is *not* a plain text choice | `rememberInkBrushCircle` + `Modifier.inkBrushCircleTarget` / `Modifier.inkBrushCircleMark` |
 | A short tool or icon strip | `InkSpotChoiceRow` / `InkSpotChoice` — circular vellum ink-drop. Effect alone: `Modifier.inkSpotHighlight` |
@@ -668,7 +669,7 @@ stain) instead of painting a cream hole of page paper over it. On
 Android 13+ that GPU field *is* the stain; older platforms keep a
 soft cubic blot.
 
-Every stacked single choice leads with a calligraphic **nuqta**, never a round
+Every stacked single choice, bar the pictured Reciters leaf, leads with a calligraphic **nuqta**, never a round
 radio or a geometric diamond. Its four sides bow slightly like a full-width
 qalam impression. Selection is **one drop of ink**, never stacked rings or a
 fill-then-darken sequence: the pen lands slightly off centre, the drop runs out
@@ -1184,12 +1185,7 @@ not the app's.
   scripture, translation, names, facts, captions — stays serif. Do not "fix"
   the sans slots back to the serif.
   Settings rows and the Reciters leaf share one scale: **17 / 26**
-  bodyLarge in **Medium** for names (#897 — regular read too light as a list title), **12 / 16** labelSmall for facts and every verb
-  (Download, Resume, Pause, Delete, Keep). Reciter verbs sit 16 dp
-  after the facts. Chapter verbs trail in a reserved slot; Pause flips
-  in place to Resume (right edge), Delete to its left. Fetch verbs are green;
-  settle and delete are quiet ink. Never size a destructive verb up
-  to the name.
+  bodyLarge in **Medium** for names (#897 — regular read too light as a list title), **12 / 16** labelSmall for facts.
   Section labels (Settings, Customize) are tracked caps in
   `labelMedium` (13 / 17 — one step above the 12 / 16 facts they head),
   SemiBold, on the `secondary` ink rung, so they scan at a glance (#897); they
@@ -1200,33 +1196,54 @@ not the app's.
   opening sentence under its title (`LeafIntro`) is read, so it takes
   `bodyMedium` 15 / 22 in `muted`, never a 12 sp caption, and sits 2 dp under
   the title (the title's 34 sp leading already carries the air). On the Reciters
-  leaf every voice names its facts on a second line — style, audio quality,
-  source (`Murattal · 128 kbps · everyayah.com`, #952) — 12 / 16 `muted`, so
-  all rows share one height (the star's 48 dp target overhangs the text block).
+  leaf every voice names its facts on a second line — style and
+  riwāya (`Murattal · Hafs`) — 12 / 16 `muted`, so all rows share one height (the
+  star's 48 dp target overhangs the text block). Audio quality and source
+  (`128 kbps · everyayah.com`) are for whoever opens the voice: they stand
+  on its All chapters line.
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
   (18 dp gold glyph), never at the right edge: the edge is the voice's
-  disclosure chevron. While open, the voice's download line stands above
-  its gauge (see below). The player's picker shows no facts and stays one
+  disclosure chevron. While open, the voice's All chapters row
+  stands over its chapters (see below). The player's picker shows no facts and stays one
   line (42 dp).
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
-  the separate Download manager until #952) use **one grammar three times** —
-  the page's storage, each voice, each chapter: a title, then **a sentence of
-  facts that ends in its verbs**, each after a ` · ` in the fact's own size,
-  then a **gauge**. Green fetches (Download, Pause, Resume, Keep); ink lets go
-  (Delete). The storage line (`17 MB stored · 0 MB cached · Delete all`,
-  `bodyMedium` with lining figures) stands 16 dp under the leaf intro. A
-  voice's line sits a rung above a fact (`labelMedium` 13 / 17, `body` ink):
-  `7 of 114 · 85 MB · Download all`, `Al-Baqarah · 38% · Pause`, or, with
-  nothing kept, the verb alone: `Download all 114 chapters`. **One verb per
-  voice**, the next step forward; Delete takes its place only once every
-  chapter is kept (`114 of 114 · 3.1 GB · Delete`). Rejected: `Download the
-  rest · Delete` after the facts — two verbs crowded a line the chapters
-  under it already answer (each chapter has its own Delete; the page has
-  Delete all).
-  Delete asks in place (`Delete 85 MB? · Keep · Delete`). **A tap on the voice
-  opens its chapters**; on this leaf only the nuqta chooses the voice (its
-  target runs over the 16 dp gap to the name). The right edge holds only the
+  the separate Download manager until #952) are **one ring** (`KeptWheel`), on
+  the All chapters row that heads an open voice and on each chapter under it: how
+  much is here, and the button that changes it. **The ring takes the one obvious
+  next step, and no words are ever pressed.** Nothing kept: an arrow down, downloads.
+  Waiting or downloading: two bars, pause. Paused or part kept: the arrow again,
+  over its arc, resumes. Whole: a tick. **Deleting is two taps on the ring:** the
+  first turns the tick into a cross and the facts into `Tap again to delete
+  85 MB`, the second deletes; left alone, the tick is back after 4 s. Where a tap
+  already resumes, holding the ring puts up the same cross. Text verbs beside the
+  ring (`Keep · Delete`) were rejected: two controls for one thing. An arrow, never
+  a play triangle, which on this page would promise sound; a tick, never a bin,
+  because a kept chapter is good news. Every glyph is green, the
+  tick and the cross too, because each can be pressed, and
+  drawn with the ring's own 2 dp round-ended pen (the icon set's pause bars are
+  twice its tick's weight); the ring is 28 dp with a 15 dp glyph and a 48 dp target. All chapters'
+  line says what is kept and the recording's facts (`49 of 114 · 1.3 GB · 128 kbps
+  · everyayah.com`), or the live work (`Al-Baqarah · 38% · 1 waiting`). The page's
+  storage line (`17 MB stored · 0 MB cached`, `bodyMedium` with lining figures)
+  has the same ring in the same column, 4 dp under the leaf intro: empty when
+  nothing is stored, else a cross, two taps to clear everything.
+  **A tap anywhere on the
+  voice chooses it**, margins included; only the chevron opens its chapters.
+  A portrait (56 dp print over a 46 dp slot, or initials) leads each voice in the nuqta's place: a bust
+  printed on the sheet in the theme's ink, with no frame and no backdrop, every
+  face one size and one exposure, each bust centred on the row by what shows of it
+  (`tools/artwork/reciter_portraits.py`). The
+  chosen voice is **ruled across the page** (`inkRowWash`): a pale green tint
+  between two green hairlines, square and straight, out to the sheet's edges.
+  The band and the
+  name's ink answer the tap in 110 ms, in place, as the old band lifts; ink
+  running along the row from the finger (560 ms) felt slow. Choosing never
+  stars a voice: only its star does. Rejected on the way: nuqta and portrait together (two
+  leading columns), photos framed in circles, polygons and arches, a green frame
+  or green print for the chosen face (too quiet), and a soft or wavy-edged
+  rounded wash, which became a bubble lying on the page. Everything a voice owns
+  hangs from its name's column. The right edge holds only the
   green 20 dp chevron, the same on every voice, centred on its lines: **down
   to open the chapters, up to fold them** (a sideways chevron read as a way to
   another page);
@@ -1235,22 +1252,26 @@ not the app's.
   chevron, or alone at the right edge (each read as the row's headline
   button, or a second choice of the voice); and a header over the open
   chapters that repeated the voice's line, its own hairline and verbs. Closed, a voice is
-  only its name, its facts and its gauge — the list is for choosing, and a
+  only its name and its facts — the list is for choosing, and a
   download line under every voice crowded it (#952, a dozen green "Download
-  all 114 chapters" in a row); the line opens with the chapters, as their
-  header: it unrolls **above the voice's gauge** (220 ms) and pushes the gauge
-  down, 24 dp clear of the facts and 12 dp above the gauge, so line and gauge
-  read as a table's column header with the chapters shelved under it.
+  all 114 chapters" in a row); an All chapters row opens with the chapters, as
+  their header: it unrolls over them (220 ms), 8 dp clear of the voice's row.
   Rejected: the line tight under the facts, where it read as one more fact of
-  the voice, and the line under the gauge. A closed block keeps one height. Under every voice and every chapter is its gauge, from the names'
-  column to the right edge: a 0.5 dp gold track filled 2 dp deep in page ink
-  (72 %) to the share kept — of every verse for a voice, of the chapter's
-  verses for a chapter — so voices compare at a glance. Every fact line holds
-  a 44 dp target without adding height, so every voice block is the same
+  the voice. **Progress is a ring, never a bar** (`keptRing`):
+  2 dp of page ink, 13 % all the way round and 62 % clockwise from the top to the
+  share kept. Empty, part full and whole are the same ring, one width and one
+  ink, and every voice and chapter has one: 60 dp round the portrait for the voice,
+  28 dp beneath it for each chapter, so the portrait column is where progress is
+  read. A gold hairline filled in thick ink that went grey when whole, on some
+  voices and not others, read as three different marks. TalkBack hears the share
+  with the voice (`74% downloaded`). A bar under every voice ran a few
+  pixels from the chosen band's own rule, and one under every kept chapter was a
+  page of full black bars that said only what the tick already did. On this leaf
+  a line across the page means one thing, *chosen*. A closed block keeps one
   height. Chapters hang from the names' column under their voice, one rung
   down (`bodyMedium` 15 / 22 `body`, not the 17 / 26 Medium of a voice), so
-  they never read as more voices; their verbs end their fact line
-  (`58/286 verses · Resume · Delete`), never a right-edge column.
+  they never read as more voices; their controls stand under the portrait, never in
+  a right-edge column.
 - **Product stage** (`Alpha`): the same letterspaced labelSmall whisper as a
   settings section label, sitting next to the product name on the home
   masthead and the settings colophon. Never a chip, pill, or badge with a
@@ -2336,9 +2357,11 @@ rail, no English under the type, and its own circled QCF marks.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it
-  locks the view to Arabic. The Customize preview is 21:91–92 as three
+  locks the view to Arabic. The Customize preview is 21:91–93 as four
   exclusive printed lines (page 330), scaled to the measure — never by
-  stretching word gaps. The circled mark is its own cell of the line, with
+  stretching word gaps. The preview keeps one height whatever is chosen, and
+  its page always stands whole on it: a page too long for it at the reader's
+  text size is set smaller until it fits, never cut through a line. The circled mark is its own cell of the line, with
   the page's word space either side, so it never collides with the last
   word. Page-number script still applies, and the preview paints the same
   folio as the leaf: a single script at the top left, or Western left and

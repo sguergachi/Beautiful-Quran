@@ -196,4 +196,21 @@ class CustomizePolicyTest {
         assertEquals("٣٣٠", arabic.arabic)
         assertFalse(arabic.diamond)
     }
+
+    @Test
+    fun `a preview that fits keeps the reader's own size`() {
+        assertEquals(1.6f, previewFitScale(1.6f) { true })
+    }
+
+    @Test
+    fun `a preview that overflows takes the largest size that fits`() {
+        assertEquals(1.27f, previewFitScale(1.6f) { it <= 1.27f })
+        assertEquals(0.4f, previewFitScale(1.6f) { false })
+    }
+
+    @Test
+    fun `turning the size dial up never sets the preview smaller`() {
+        val sizes = (80..320).map { asked -> previewFitScale(asked / 100f) { it <= 1.27f } }
+        assertEquals(sizes.sorted(), sizes)
+    }
 }

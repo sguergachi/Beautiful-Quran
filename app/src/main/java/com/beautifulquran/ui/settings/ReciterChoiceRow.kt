@@ -3,9 +3,9 @@ package com.beautifulquran.ui.settings
 import com.beautifulquran.ui.theme.fitOneLine
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,12 +26,17 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
+import com.beautifulquran.ui.theme.RowChoiceMs
+import com.beautifulquran.ui.theme.inkRowWash
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.ui.theme.InkNuqta
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -51,10 +56,17 @@ internal fun ReciterChoiceRow(
      * quality, source) so all rows share one height; the player's picker
      * stays one line. */
     detail: String? = null,
-    /** Small geometric portrait or initials, used by the full Settings list. */
+    /** The full Reciters list's portrait, standing where the nuqta would; a
+     * band ruled across the page then marks the chosen voice. */
     portrait: (@Composable () -> Unit)? = null,
-    /** When set, a tap on the voice opens its chapters (the Reciters page)
-     * and only the nuqta chooses it; [openLabel] names that tap for TalkBack. */
+    /** Said by TalkBack with the row: what its portrait shows and no line spells out. */
+    note: String? = null,
+    /** With a [portrait]: the page's margin on either side, which the band and
+     * the row's own tap run out over to the edges of the sheet. */
+    pageMargin: Dp = 0.dp,
+    /** When set, [trailing] is a button that opens the voice's chapters (the
+     * Reciters page), named [openLabel] for TalkBack. A tap anywhere else on
+     * the row still chooses the voice. */
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
     /** At the right edge, centred on the whole voice, in a column of its
@@ -71,48 +83,46 @@ internal fun ReciterChoiceRow(
     // live choices and must not read as disabled (#897).
     val nameInk by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.onSurface else QuranTheme.ink.secondary,
+        animationSpec = tween(RowChoiceMs),
         label = "reciterInk",
     )
     // Rows keep one height (#897): on the full list every voice carries its
     // facts on a second line, so no row is taller than another; on Settings
     // and the player's picker no facts are shown and rows are one line.
     // Nuqta and star centre on the measured text block.
+    val washInk = MaterialTheme.colorScheme.primary
     Layout(
         modifier = Modifier
             .fillMaxWidth()
+            // The chosen voice is ruled across the page in green, out over the
+            // sheet's margins to its edges and half the gap to its neighbours.
             .then(
-                if (onOpen == null) {
+                if (portrait != null) {
                     Modifier
-                        .semantics { this.selected = selected }
-                        .quietClickable(onClick = choose)
+                        .bleed(pageMargin, WashBleedYDp.dp)
+                        .semantics {
+                            this.selected = selected
+                            if (note != null) stateDescription = note
+                        }
+                        .quietClickable(role = Role.RadioButton, onClick = choose)
+                        .inkRowWash(selected = selected, color = washInk)
+                        .padding(horizontal = pageMargin, vertical = WashBleedYDp.dp)
                 } else {
                     Modifier
-                        .quietClickable(onClick = onOpen)
-                        .semantics { onClick(label = openLabel) { onOpen(); true } }
+                        .semantics { this.selected = selected }
+                        .quietClickable(role = Role.RadioButton, onClick = choose)
                 },
             )
             .padding(vertical = 8.dp),
         content = {
-            if (onOpen == null) {
-                Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
-            } else {
-                // The nuqta is the choice: its own target runs over the gap
-                // to the name and a touch height, set wider than its mark.
-                Box(
-                    contentAlignment = Alignment.CenterStart,
-                    modifier = Modifier
-                        .layoutId(NuqtaSlot)
-                        .heightIn(min = 48.dp)
-                        .semantics {
-                            this.selected = selected
-                            contentDescription = "Choose ${reciter.name}"
-                        }
-                        .quietClickable(role = Role.RadioButton, onClick = choose)
-                        .padding(end = 16.dp),
-                ) { InkNuqta(selected = selected) }
-            }
             if (portrait != null) {
-                Box(Modifier.layoutId(PortraitSlot)) { portrait() }
+                Box(
+                    Modifier
+                        .layoutId(PortraitSlot)
+                        .padding(end = ReciterPortraitGapDp.dp),
+                ) { portrait() }
+            } else {
+                Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
             }
             Text(
                 text = reciter.name,
@@ -138,7 +148,20 @@ internal fun ReciterChoiceRow(
                 )
             }
             if (trailing != null) {
-                Box(Modifier.layoutId(TrailingSlot)) { trailing() }
+                Box(
+                    if (onOpen == null) {
+                        Modifier.layoutId(TrailingSlot)
+                    } else {
+                        // Its own wide target, running past the mark without
+                        // taking room from the name.
+                        Modifier
+                            .layoutId(TrailingSlot)
+                            .bleed(OpenBleedXDp.dp, OpenBleedYDp.dp)
+                            .semantics { contentDescription = "$openLabel of ${reciter.name}" }
+                            .quietClickable(role = Role.Button, onClick = onOpen)
+                            .padding(horizontal = OpenBleedXDp.dp, vertical = OpenBleedYDp.dp)
+                    },
+                ) { trailing() }
             }
             if (favorite != null && onToggleFavorite != null) {
                 val gold = LocalQuranAccents.current.gold
@@ -183,18 +206,14 @@ internal fun ReciterChoiceRow(
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        // An own-target nuqta carries the gap to the name in its padding.
-        val gap = if (onOpen == null) 16.dp.roundToPx() else 0
-        val nuqta = measurables.first { it.layoutId == NuqtaSlot }.measure(loose)
-        val portraitSize = ReciterPortraitSizeDp.dp.roundToPx()
-        val portraitPlaceable = measurables.firstOrNull { it.layoutId == PortraitSlot }?.measure(
-            Constraints.fixed(portraitSize, portraitSize),
-        )
+        // The portrait carries its own gap to the name in its padding.
+        val gap = if (portrait == null) 16.dp.roundToPx() else 0
+        // One leading mark: the portrait (with its own gap) or the nuqta.
+        val mark = measurables.first { it.layoutId == NuqtaSlot || it.layoutId == PortraitSlot }
+            .measure(loose)
         val starMeasurable = measurables.firstOrNull { it.layoutId == StarSlot }
         val trailingPlaceable = measurables.firstOrNull { it.layoutId == TrailingSlot }?.measure(loose)
-        val portraitX = nuqta.width + gap
-        val portraitGap = if (portraitPlaceable == null) 0 else ReciterPortraitGapDp.dp.roundToPx()
-        val textX = portraitX + (portraitPlaceable?.width ?: 0) + portraitGap
+        val textX = mark.width + gap
         val fullWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
         // The trailing column is its own: every line keeps 12 dp clear of it.
         val trailingReserve = trailingPlaceable?.let { it.width + 12.dp.roundToPx() } ?: 0
@@ -218,15 +237,10 @@ internal fun ReciterChoiceRow(
         // into the row padding rather than set the pitch.
         val block = name.height + (style?.height ?: 0)
         // A wide nuqta target may overhang the row padding; the mark sets no pitch.
-        val height = if (onOpen == null) {
-            maxOf(block, nuqta.height, portraitPlaceable?.height ?: 0)
-        } else {
-            maxOf(block, portraitPlaceable?.height ?: 0)
-        }
+        val height = maxOf(block, mark.height)
         layout(constraints.maxWidth, height) {
             val textY = (height - block) / 2
-            nuqta.place(0, (height - nuqta.height) / 2)
-            portraitPlaceable?.place(portraitX, (height - portraitPlaceable.height) / 2)
+            mark.place(0, (height - mark.height) / 2)
             name.place(textX, textY)
             style?.place(textX, textY + name.height)
             trailingPlaceable?.place(
@@ -238,10 +252,21 @@ internal fun ReciterChoiceRow(
     }
 }
 
+/** Draws [this] that much larger on every side without taking the room. */
+private fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, constraints ->
+    val dx = x.roundToPx()
+    val dy = y.roundToPx()
+    val placeable = measurable.measure(constraints.offset(dx * 2, dy * 2))
+    layout(placeable.width - 2 * dx, placeable.height - 2 * dy) { placeable.place(-dx, -dy) }
+}
+
+private const val OpenBleedXDp = 28
+private const val OpenBleedYDp = 21
+private const val WashBleedYDp = 3
 private const val StarGapDp = 6
 private const val StarGlyphDp = 18
-internal const val ReciterPortraitSizeDp = 36
-internal const val ReciterPortraitGapDp = 12
+internal const val ReciterPortraitSizeDp = 46
+internal const val ReciterPortraitGapDp = 16
 private const val NuqtaSlot = "nuqta"
 private const val PortraitSlot = "portrait"
 private const val NameSlot = "name"

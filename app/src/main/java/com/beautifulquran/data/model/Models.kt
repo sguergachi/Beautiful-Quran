@@ -99,14 +99,17 @@ private val RECITER_RIWAYA_BY_SLUG = mapOf(
     "Noreen_Siddiq_128kbps" to "ad-Duri",
 )
 
-/** A voice's facts under its name: style, riwāya, audio quality, and source. */
+/** A voice's facts under its name: style and riwāya. */
+fun reciterVoiceLine(reciter: Reciter): String =
+    listOfNotNull(reciter.style, RECITER_RIWAYA_BY_SLUG[reciter.slug]).joinToString(" · ")
+
+/** The recording's facts, read with its chapters: audio quality and source. */
+fun reciterSourceLine(reciter: Reciter): String =
+    listOfNotNull(reciter.bitrateKbps?.let { "$it kbps" }, reciter.sourceHost).joinToString(" · ")
+
+/** All of a voice's facts in one line. */
 fun reciterAudioLine(reciter: Reciter): String =
-    listOfNotNull(
-        reciter.style,
-        RECITER_RIWAYA_BY_SLUG[reciter.slug],
-        reciter.bitrateKbps?.let { "$it kbps" },
-        reciter.sourceHost,
-    ).joinToString(" · ")
+    "${reciterVoiceLine(reciter)} · ${reciterSourceLine(reciter)}"
 
 /** `https://download.quranicaudio.com/…` → `quranicaudio.com`: the site, not its CDN. */
 fun audioSourceHost(url: String): String =

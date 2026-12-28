@@ -102,7 +102,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     Acknowledgement(
         title = "Mishary Rashid Alafasy portrait",
         body = "Mishary Rashid Alafasy (copyright holder; photographer's permission obtained). " +
-            "CC BY-SA 4.0; square crop.",
+            "CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -113,7 +113,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Mahmoud Khalil Al-Husary portrait",
-        body = "Egyptian government ID portrait (1973), public domain; extracted, square-cropped, and softly filtered for display.",
+        body = "Egyptian government ID portrait (1973), public domain; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -123,7 +123,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "AbdulBaset AbdulSamad portrait",
-        body = "Unknown author, from Muslim News (4 November 1966); public domain. Square-cropped and softly filtered for display.",
+        body = "Unknown author, from Muslim News (4 November 1966); public domain. Background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -133,7 +133,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Mohamed Siddiq El-Minshawi portrait",
-        body = "Unknown author; public domain. Square-cropped and softly filtered for display.",
+        body = "Unknown author; public domain. Background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -143,7 +143,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Abdurrahman As-Sudais portrait",
-        body = "Prime Minister's Office, India. GODL-India; square crop.",
+        body = "Prime Minister's Office, India. GODL-India; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -157,7 +157,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Saud Ash-Shuraym portrait",
-        body = "Sobi2203, CC BY-SA 4.0; square crop.",
+        body = "Sobi2203, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -168,7 +168,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Yasser Al-Dosari portrait",
-        body = "MAL MALDIVE, CC BY-SA 4.0; square crop.",
+        body = "MAL MALDIVE, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -179,7 +179,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Saad Al-Ghamdi portrait",
-        body = "الشيخ هيثم الدخين, CC BY-SA 4.0; square crop.",
+        body = "الشيخ هيثم الدخين, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -190,7 +190,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Maher Al-Muaiqly portrait",
-        body = "Sazwanmisuari, CC0 1.0; square crop.",
+        body = "Sazwanmisuari, CC0 1.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -204,7 +204,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Ahmed Al-Ajmi portrait",
-        body = "أحمد زين, CC BY-SA 3.0; square crop.",
+        body = "أحمد زين, CC BY-SA 3.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
@@ -215,7 +215,7 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Ali Al-Hudhaify portrait",
-        body = "آيات, CC BY 3.0; square crop.",
+        body = "آيات, CC BY 3.0; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",

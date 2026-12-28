@@ -37,7 +37,7 @@ class RecitationDownloadsTest {
         assertEquals("7 verses", chapterFactLine(empty, downloading = false, waiting = false, paused = false))
         assertEquals("Download", chapterActionLabel(empty, downloading = false, waiting = false, paused = false))
         assertEquals(
-            "7 verses · 3 of 7 · 4 MB",
+            "3/7 verses · 4 MB",
             chapterFactLine(partial, downloading = false, waiting = false, paused = false),
         )
         assertEquals("Resume", chapterActionLabel(partial, downloading = false, waiting = false, paused = false))
@@ -57,59 +57,21 @@ class RecitationDownloadsTest {
         )
         assertEquals("Pause", chapterActionLabel(empty, downloading = false, waiting = true, paused = false))
         assertEquals(
-            "7 verses · 3 of 7 · 4 MB",
+            "3/7 verses · 4 MB",
             chapterFactLine(partial, downloading = false, waiting = false, paused = true),
         )
         assertEquals("Resume", chapterActionLabel(partial, downloading = false, waiting = false, paused = true))
-        assertTrue(chapterOffersDelete(partial, downloading = false, waiting = false, paused = true))
-        assertEquals(listOf("Resume", "Delete"), chapterLineLabels("Resume", alsoDelete = true))
-        assertEquals(listOf("Pause"), chapterLineLabels("Pause", alsoDelete = false))
-        assertEquals(listOf("Download"), chapterLineLabels("Download", alsoDelete = false))
-        assertTrue(chapterOffersDelete(partial, downloading = false, waiting = false, paused = false))
-        assertFalse(chapterOffersDelete(empty, downloading = false, waiting = false, paused = false))
-        assertFalse(chapterOffersDelete(done, downloading = false, waiting = false, paused = false))
-        assertFalse(chapterOffersDelete(empty, downloading = true, waiting = false, paused = false))
+        assertTrue(chapterCanLetGo(partial, downloading = false, waiting = false, paused = true))
+        assertTrue(chapterCanLetGo(partial, downloading = false, waiting = false, paused = false))
+        assertFalse(chapterCanLetGo(empty, downloading = false, waiting = false, paused = false))
+        assertTrue(chapterCanLetGo(done, downloading = false, waiting = false, paused = false))
+        assertFalse(chapterCanLetGo(empty, downloading = true, waiting = false, paused = false))
         assertEquals(3, downloadPercent(ayah = 10, ayahCount = 286))
         assertEquals(1, downloadPercent(ayah = 1, ayahCount = 286))
         assertEquals(42, downloadPercent(ayah = 3, ayahCount = 7))
         assertEquals(100, downloadPercent(ayah = 7, ayahCount = 7))
         assertEquals(0, downloadPercent(ayah = 0, ayahCount = 7))
         assertNull(downloadPercent(ayah = 1, ayahCount = 0))
-        assertEquals(
-            0f,
-            chapterProgressFraction(
-                downloading = true, paused = false, percent = null, complete = false,
-            ),
-        )
-        assertEquals(
-            0.42f,
-            chapterProgressFraction(
-                downloading = true, paused = false, percent = 42, complete = false,
-            ),
-        )
-        assertEquals(
-            1f,
-            chapterProgressFraction(
-                downloading = true, paused = false, percent = 120, complete = false,
-            ),
-        )
-        assertEquals(
-            1f,
-            chapterProgressFraction(
-                downloading = false, paused = false, percent = null, complete = true,
-            ),
-        )
-        assertEquals(
-            0.42f,
-            chapterProgressFraction(
-                downloading = false, paused = true, percent = 42, complete = false,
-            ),
-        )
-        assertNull(
-            chapterProgressFraction(
-                downloading = false, paused = false, percent = 42, complete = false,
-            ),
-        )
         val live = DownloadProgress(
             running = true,
             reciterId = 1,
@@ -341,28 +303,29 @@ class RecitationDownloadsTest {
     }
 
     @Test
-    fun voiceLineSaysWhatIsKeptThenWhatToDo() {
+    fun voiceSaysHowMuchIsKept() {
         val none = ReciterDownloads(alafasy, listOf(ChapterDownload(fatiha, 0), ChapterDownload(ikhlas, 0)))
-        val noneLabels = listOf("Download all")
-        assertNull(voiceLineFact(none, liveLabel = "", labels = noneLabels))
-        assertEquals("Download all 2 chapters", voiceVerbText("Download all", nothingKept = true, total = 2))
-        assertEquals("Download all 1 chapter", voiceVerbText("Download all", nothingKept = true, total = 1))
-        assertEquals("Al-Ikhlas · 25%", voiceLineFact(none, liveLabel = "Al-Ikhlas · 25%", labels = listOf("Pause")))
-        assertEquals("Nothing downloaded", voiceLineFact(none, liveLabel = "", labels = emptyList()))
+        assertEquals("2 chapters", reciterDownloadLabel(none))
         assertNull(chaptersProgressFraction(none))
+        assertNull(voiceKeptFact(none))
 
         val some = ReciterDownloads(
             alafasy,
             listOf(ChapterDownload(fatiha, 7, bytes = 3L * 1024 * 1024), ChapterDownload(ikhlas, 1, bytes = 1)),
         )
-        assertEquals("1 of 2 · 3 MB", voiceLineFact(some, liveLabel = "", labels = listOf("Download all")))
-        assertEquals("Download all", voiceVerbText("Download all", nothingKept = false, total = 2))
-        assertEquals("Pause", voiceVerbText("Pause", nothingKept = false, total = 2))
-        assertEquals("Delete", voiceVerbText("Delete", nothingKept = false, total = 2))
+        assertEquals("1 of 2 · 3 MB", reciterDownloadLabel(some))
         assertEquals(8f / 11f, chaptersProgressFraction(some)!!, 0.0001f)
+        assertEquals("73% downloaded", voiceKeptFact(some))
 
-        assertEquals("Delete 3 MB?", deletePrompt(3L * 1024 * 1024))
-        assertEquals("Delete?", deletePrompt(0L))
+        fun kept(cached: Int) = voiceKeptFact(
+            ReciterDownloads(alafasy, listOf(ChapterDownload(fatiha.copy(ayahCount = 1000), cached))),
+        )
+        assertEquals("1% downloaded", kept(1))
+        assertEquals("99% downloaded", kept(999))
+        assertEquals("Downloaded", kept(1000))
+
+        assertEquals("Tap again to delete 3 MB", deletePrompt(3L * 1024 * 1024))
+        assertEquals("Tap again to cancel", deletePrompt(0L))
     }
 
     @Test
@@ -459,8 +422,9 @@ class RecitationDownloadsTest {
                 paused = true,
             ),
         )
+        // Nothing saved, but the request itself can still be dropped.
         assertTrue(
-            chapterOffersDelete(
+            chapterCanLetGo(
                 ChapterDownload(ikhlas, 0),
                 downloading = false,
                 waiting = false,
@@ -504,30 +468,10 @@ class RecitationDownloadsTest {
         )
         assertEquals("1 waiting", reciterProgressLabel(live, reciterId = 2))
         assertEquals("", reciterProgressLabel(DownloadProgress(), reciterId = 1))
-        assertEquals(
-            listOf("Pause"),
-            allChaptersLabels(busy = true, paused = true, hasDownloadable = true, hasBytes = true),
-        )
-        assertEquals(
-            listOf("Resume"),
-            allChaptersLabels(busy = false, paused = true, hasDownloadable = true, hasBytes = true),
-        )
-        assertEquals(
-            listOf("Download all"),
-            allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = false),
-        )
-        assertEquals(
-            listOf("Download all"),
-            allChaptersLabels(busy = false, paused = false, hasDownloadable = true, hasBytes = true),
-        )
-        assertEquals(
-            listOf("Delete"),
-            allChaptersLabels(busy = false, paused = false, hasDownloadable = false, hasBytes = true),
-        )
-        assertEquals(
-            emptyList<String>(),
-            allChaptersLabels(busy = false, paused = false, hasDownloadable = false, hasBytes = false),
-        )
+        assertEquals("Pause", allChaptersAction(busy = true, paused = true, whole = false))
+        assertEquals("Resume", allChaptersAction(busy = false, paused = true, whole = false))
+        assertEquals("Download all", allChaptersAction(busy = false, paused = false, whole = false))
+        assertEquals("Delete", allChaptersAction(busy = false, paused = false, whole = true))
         assertTrue(chapterActionIsFetch("Download"))
         assertTrue(chapterActionIsFetch("Download all"))
         assertTrue(chapterActionIsFetch("Pause"))
@@ -626,7 +570,7 @@ class RecitationDownloadsTest {
         val bytes = hits.associateWith { CachedAyah(bytes = 1_024L, complete = true) }
         val rows = reciterDownloads(listOf(alafasy, husary), listOf(fatiha, ikhlas), bytes)
         assertEquals(
-            "All chapters · < 1 MB",
+            "1 chapter · < 1 MB",
             reciterDownloadLabel(rows[0].copy(chapters = listOf(rows[0].chapters[0]))),
         )
         assertEquals(
@@ -638,7 +582,7 @@ class RecitationDownloadsTest {
             chapterFactLine(rows[0].chapters[1], downloading = false, waiting = false, paused = false),
         )
         assertEquals(
-            "4 verses · 1 of 4 · < 1 MB",
+            "1/4 verses · < 1 MB",
             chapterFactLine(rows[1].chapters[1], downloading = false, waiting = false, paused = false),
         )
         assertEquals("0 of 2 · < 1 MB", reciterDownloadLabel(rows[1]))
