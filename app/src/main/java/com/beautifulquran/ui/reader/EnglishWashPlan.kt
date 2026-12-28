@@ -21,10 +21,16 @@ internal data class EnglishWashPlan(
     val conductor: EnglishConductor? = null,
 )
 
+/** Far below a letter of the longest verse, far above a Float's rounding. */
+private const val START_HAIR = 1e-5f
+
 /** Exposure endpoints of one whole printed word, on the same clock as its soft edge. */
 internal fun englishWordExposure(plan: EnglishWashPlan, from: Float, to: Float): EnglishWashWindow? {
     plan.readingFlow?.let {
-        return EnglishWashWindow(it.mediaAt(from, afterGap = true), it.mediaAt(to))
+        // A leaf names a word's start by the end of the letters before it: a
+        // rounding hair short of that, the start fell on the near side of a
+        // silence, and the word read as running on from the one before.
+        return EnglishWashWindow(it.mediaAt((from + START_HAIR).coerceAtMost(to), afterGap = true), it.mediaAt(to))
     }
     val span = plan.spans.firstOrNull { to <= it.to + .00001f } ?: return null
     val window = plan.windows[span.position] ?: return null

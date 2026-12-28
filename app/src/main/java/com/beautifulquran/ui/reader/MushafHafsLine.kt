@@ -559,7 +559,9 @@ private fun MushafQcfWord(
     val wordSweep = {
         val motion = packState.value?.motions?.getOrNull(token.word.position - 1)
         when {
-            motion == null || motion.repeat -> 1f
+            motion == null -> 1f
+            // Unread under its fresh orange coat after a rewind, revealed with it.
+            motion.repeat -> if (motion.rewindOverInk) 1f else motion.rewindInk
             motion.paperDeparture?.active == true -> motion.paperDepartureProgress
             motion.isActive || motion.sweepProgress > 0f -> motion.sweepProgress
             else -> 1f
@@ -567,7 +569,15 @@ private fun MushafQcfWord(
     }
     val wordFeather = {
         packState.value?.motions?.getOrNull(token.word.position - 1)
-            ?.washFeather ?: InkEngine.tuning.washFeather
+            ?.let { if (it.repeat) it.repeatFeather ?: it.washFeather else it.washFeather }
+            ?: InkEngine.tuning.washFeather
+    }
+    // The rewind wash before a repeat, on the finished word: outside the paper
+    // ink, which draws in place of everything within it, and on the word's own
+    // layer, so tails and high marks fade with their letters.
+    val rewindSweep = {
+        packState.value?.motions?.getOrNull(token.word.position - 1)
+            ?.let { if (it.rewindOverInk) it.rewindInk else 1f } ?: 1f
     }
     val blooms = {
         if (!hasMotionInk) {
@@ -617,6 +627,21 @@ private fun MushafQcfWord(
         style = style,
         modifier = Modifier
             .then(if (liveOverPicture) Modifier.drawnLiveOverPicture() else Modifier)
+            .then(
+                if (hasMotionInk) {
+                    Modifier.letterFadeIn(
+                        progress = { rewindSweep() },
+                        rtl = true,
+                        restingAlpha = InkEngine.State.Upcoming.inkAlpha(),
+                        feather = InkEngine.tuning.rewindFeather,
+                        bleed = glowLayerBleed(
+                            if (glintInk != null) InkEngine.tuning.glintGlowRadius else 0f,
+                        ),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (hasMotionInk && palette.paperInk != null) {
                     with(paperNode) {

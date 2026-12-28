@@ -88,9 +88,20 @@ internal fun englishWordWashCover(
     else -> null
 }
 
+/**
+ * A front standing at a word's first letter through a stop has not begun it: the
+ * liquid hints that letter from progress 0, so it stood darker than its
+ * neighbours for the whole silence. Unread until a twentieth of a letter is laid.
+ */
+internal fun englishPaperInkBegun(progress: Float, letters: Int): Float =
+    if (progress * letters < 0.05f) -1f else progress
+
 /** A shared Arabic owner's wetness cannot activate English words ahead of the wash. */
 internal fun englishPaperInkWordVisible(progress: Float, wet: Float, departing: Boolean): Boolean =
     progress >= 0f && (progress < 1f || wet > 0f || departing)
+
+/** A word a rewind washed back to unread: dry, and with no coat for a seek to dissolve. */
+internal val ENGLISH_REWOUND_DEPOSIT = PaperInkDeposit(-1f, 0f, 0f, 0f, 0f, 0f)
 
 /** Freshness belongs to a printed word's presentation phase, across Arabic owner boundaries. */
 internal fun englishPaperWordWetness(
@@ -102,7 +113,7 @@ internal fun englishPaperWordWetness(
         progress < 1f -> 1f
         else -> (1f - (positionMs - endMs).coerceAtLeast(0).toFloat() / dryMs.coerceAtLeast(1)).coerceIn(0f, 1f)
     }
-    val cooled = previous?.takeIf { progress >= 1f && it.progress >= 1f }?.wet ?: 1f
+    val cooled = previous?.takeIf { progress >= 1f && (it.progress >= 1f || it === ENGLISH_REWOUND_DEPOSIT) }?.wet ?: 1f
     return minOf(phase, performanceWet, cooled)
 }
 

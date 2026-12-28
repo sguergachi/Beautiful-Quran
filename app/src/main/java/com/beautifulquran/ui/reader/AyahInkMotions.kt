@@ -28,6 +28,8 @@ internal data class AyahInkPack(
     val searchBackgroundAlpha: State<Float>,
     /** A motionless mushaf ayah that still waits beneath the page recess. */
     val wholeAyahRecess: Boolean = false,
+    /** The rewind before a repeat, for text not in Arabic word order ([englishRewindShares]); null when nothing plays. */
+    val rewind: State<RewindCovers?>? = null,
 )
 
 internal fun ayahRecessCoverTarget(dimmed: Boolean, enteringFromRecess: Boolean): Float =
@@ -170,12 +172,20 @@ internal fun ayahWaslPrefixes(
     leadWindow: State<Float>,
     /** [InkEngine.ShortWordLead.share] of the lead that brought the active word in, or 0. */
     incomingLeadShare: Float = 0f,
+    /**
+     * The active word is said again, or the next was read before: neither has
+     * a first letter to bring in. Its black shows wherever a rewind has washed
+     * the word back ([RepeatRewind]), under ink that should be all orange.
+     */
+    activeRepeats: Boolean = false,
+    nextRead: Boolean = false,
     /** The voice holds the lent letter where it is lent ([ActiveWord.meetingMs]): it is wholly inked there. */
     held: Boolean = false,
     /** How much of that ink the active word came in with: it stays while the word's own wash passes over it. */
     incomingHeld: Float = 0f,
 ): List<WaslPrefix?> = (0 until wordCount).map { index ->
     when {
+        index == activeIndex && activeRepeats || index == activeIndex + 1 && nextRead -> null
         // Preserve the outgoing bloom's reached edge only across a natural
         // adjacent handoff. A seek bumps activation and starts clean.
         index == activeIndex && carriedIncoming && incomingConnection != null ->
@@ -463,6 +473,8 @@ internal fun rememberAyahWordWash(
         outgoingWindow = outgoingProgress.value,
         leadWindow = leadWindow,
         incomingLeadShare = incomingLeadShare,
+        activeRepeats = activeWord?.isRepeat == true,
+        nextRead = inks.getOrNull(activeIndex + 1)?.state != InkEngine.State.Upcoming,
         held = arriving?.word?.meetingMs != null,
         incomingHeld = incomingHeld,
     )
@@ -480,6 +492,20 @@ internal fun rememberAyahWordWash(
         waslPrefixes = waslPrefixes,
     )
 }
+
+/** The rewind wash for the verse [wash] belongs to, live only while the voice is in it. */
+@Composable
+internal fun rememberAyahRewind(
+    ayah: Ayah,
+    wash: AyahWordWash,
+    activeWord: ActiveWord?,
+    printedLetters: Map<Int, Float>? = null,
+): RepeatRewindInk = rememberRepeatRewind(
+    verse = ayah,
+    live = activeWord != null && wash.inks.any { it.state == InkEngine.State.Active },
+    activeWord = activeWord,
+    printedLetters = printedLetters,
+)
 
 /**
  * The motion owner [AyahBlock] already uses: tajweed pacing, wasl handoff,
@@ -514,9 +540,11 @@ internal fun rememberAyahInkPack(
         dimmed = dimmed,
         arrival = arrival,
     )
+    val rewind = rememberAyahRewind(ayah, wash, activeWord)
     val motions = rememberInkMotions(
         words = ayah.words,
         inks = wash.inks,
+        rewind = rewind,
         // Short words bloom at the reciter's letter pace, borrowing from the
         // word before (InkEngine.visualSweepMs); wasl and Paper's lead-in stay
         // on the voiced sweepMs.
@@ -560,6 +588,7 @@ internal fun rememberAyahInkPack(
     )
     return AyahInkPack(
         motions = motions,
+        rewind = rewind.covers,
         recessCover = recessCover,
         markAlpha = rememberAyahMarkAlpha(focused = !dimmed && !enteringFromRecess.value),
         searchHitWash = rememberSearchHitWash(
