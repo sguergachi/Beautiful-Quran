@@ -532,6 +532,17 @@ object InkEngine {
         }
     }
 
+    /** [value] for the chosen reciter's voice: live, but never saved as the lab's own. */
+    fun applyReciterTuning(value: Tuning) {
+        val previous = suppressLabPersist
+        suppressLabPersist = true
+        try {
+            tuning = value
+        } finally {
+            suppressLabPersist = previous
+        }
+    }
+
     private fun persistLab() {
         if (suppressLabPersist) return
         labStore?.save(captureLabSnapshot())

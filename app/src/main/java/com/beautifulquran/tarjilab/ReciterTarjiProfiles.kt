@@ -14,10 +14,9 @@ import kotlinx.serialization.json.jsonObject
  * and recording chain — so the lab stores one [TarjiLabKnobs] profile per
  * reciter id and writes it onto [InkEngine.tuning] when that reciter is live.
  */
-class ReciterTarjiProfiles(context: Context) {
+class ReciterTarjiProfiles(private val prefs: SharedPreferences) {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    constructor(context: Context) : this(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     fun knobsFor(reciterId: Int): TarjiLabKnobs =
         load().profiles[reciterId.toString()] ?: TarjiLabKnobs.fromTuning(InkEngine.tuning)
@@ -38,12 +37,41 @@ class ReciterTarjiProfiles(context: Context) {
         }
     }
 
-    /** Apply this reciter's stored knobs onto the live detector.
-     * Missing profiles leave the current Ink Lab snapshot alone. */
+    /** Whether the live knobs are a profile's; null until the first [applyToEngine]. */
+    private var underProfile: Boolean? = null
+
+    /**
+     * Apply this reciter's stored knobs onto the live detector. A reciter with
+     * none gets the listener's own Ink Lab knobs, never those of the reciter
+     * chosen before. Not written to the Ink Lab snapshot: they are his, not
+     * the lab's.
+     */
     fun applyToEngine(reciterId: Int) {
-        val stored = load().profiles[reciterId.toString()] ?: return
-        InkEngine.tuning = TarjiLabKnobs.applyToTuning(stored, InkEngine.tuning)
+        val book = load()
+        val live = TarjiLabKnobs.fromTuning(InkEngine.tuning)
+        // Older versions saved a profile's knobs as the lab's own, so a first look compares.
+        val borrowed = underProfile
+            ?: (live in book.profiles.values || SHIPPED_TARJI_TUNINGS.any { it.knobs == live })
+        val own = if (borrowed) keptOwn() else live
+        val stored = book.profiles[reciterId.toString()]
+        if (stored != null && !borrowed) {
+            prefs.edit {
+                // Shipped knobs are not kept, so a later release can still change them.
+                if (own == TarjiLabKnobs()) remove(OWN_KEY)
+                else putString(OWN_KEY, Json.encodeToString(TarjiLabKnobs.serializer(), own))
+            }
+        }
+        underProfile = stored != null
+        val next = stored ?: own
+        if (stored != null || next != live) {
+            InkEngine.applyReciterTuning(TarjiLabKnobs.applyToTuning(next, InkEngine.tuning))
+        }
     }
+
+    /** The Ink Lab knobs a profile last covered, or the shipped ones. */
+    private fun keptOwn(): TarjiLabKnobs = prefs.getString(OWN_KEY, null)
+        ?.let { runCatching { Json.decodeFromString(TarjiLabKnobs.serializer(), it) }.getOrNull() }
+        ?: TarjiLabKnobs()
 
     private fun load(): ReciterTarjiProfileBook {
         val book = ReciterTarjiProfileBook.decode(prefs.getString(KEY, null) ?: "{}")
@@ -61,6 +89,7 @@ class ReciterTarjiProfiles(context: Context) {
     private companion object {
         const val PREFS = "tarji_profiles"
         const val KEY = "book"
+        const val OWN_KEY = "own"
     }
 }
 
@@ -134,6 +163,21 @@ internal val MINSHAWI_TUNING = TarjiLabKnobs(
     glintBrightness = 2f,
 )
 
+/** Exact settings exported in tarji_9_37_8_w9.json (Yasser Al-Dosari, جَانِبٖ in 37:8). */
+internal val DOSARI_TUNING = TarjiLabKnobs(
+    maxTremoloHz = 8.2f,
+    minTremoloHz = 2.6999998f,
+    holdMinMs = 1041.0731f,
+    minTremoloDepth = 0.045600593f,
+    minPeriodicity = 0.15000004f,
+    minVolume = 0.01f,
+    minDrama = 0.5643923f,
+    maxPitchDrift = 0.3f,
+    attackMs = 50f,
+    releaseMs = 100f,
+    glintBrightness = 2f,
+)
+
 /** A tuning a reciter ships with, installed once under [appliedKey]. A new
  * key re-installs it over that reciter's saved profile, once. */
 internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, val appliedKey: String)
@@ -143,6 +187,7 @@ internal val SHIPPED_TARJI_TUNINGS = listOf(
     ShippedTarjiTuning(20, TAWFEEK_TUNING, "tawfeek_114_2_w2_tuning_applied"),
     ShippedTarjiTuning(24, FARES_ABBAD_TUNING, "abbad_3_7_w36_tuning_applied"),
     ShippedTarjiTuning(4, MINSHAWI_TUNING, "minshawi_5_2_w14_tuning_applied"),
+    ShippedTarjiTuning(9, DOSARI_TUNING, "dosari_37_8_w9_tuning_applied"),
 )
 
 @Serializable

@@ -67,6 +67,23 @@ class TarjiTest {
     }
 
     @Test
+    fun `supplied Al-Dosari tuning is the exported one and pulses where stock settings do not`() {
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/dosari_37_8_w9_tuned.json")!!
+            .bufferedReader().use { it.readText() })
+        assertEquals(9, tuned.reciterId)
+        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.DOSARI_TUNING)
+        // Judged as the reader does, over the whole verse: the capture alone
+        // is too short a piece of the hold to pass the drama bar.
+        val audio = com.beautifulquran.ui.reader.TarjiVersePulse.Decoded(wavResource("dosari_37_8_8k.wav"), 160, 20.0)
+        val word = com.beautifulquran.ui.reader.TarjiVersePulse.Window(6_958.0, 7_828.0)
+        fun crest(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.ui.reader.TarjiVersePulse
+            .lines(audio, knobs, listOf(word), TarjiDetectorMode.Recording, reciterId = 9).single().max()
+        assertEquals("stock settings leave it plain", 0f, crest(com.beautifulquran.tarjilab.TarjiLabKnobs()), 0f)
+        val crest = crest(com.beautifulquran.tarjilab.DOSARI_TUNING)
+        assertTrue("جَانِبٖ's held note must pulse, was $crest", crest > 0.9f)
+    }
+
+    @Test
     fun `supplied Hani tuning reaches a bright crest through the live word gate`() {
         // The tuning shipped for Hani is the one exported with 2:14 w16; it
         // must still carry the 1:7 capture it replaced the tuning of.

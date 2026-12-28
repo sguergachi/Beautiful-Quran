@@ -47,6 +47,8 @@ const RECITER_KNOBS: Record<number, TarjiKnobs> = {
   4: { ...LAB_TUNED, maxHz: 8.3, holdMinMs: 1200, minDepth: 0.17320012, minVolume: 0.13432698, minDrama: 0.6526212 },
   // Hani Ar-Rifai
   7: { ...LAB_TUNED, maxHz: 8.3, holdMinMs: 1200, minDepth: 0.12308814 },
+  // Yasser Al-Dosari
+  9: { ...LAB_TUNED, maxHz: 8.2, holdMinMs: 1041.0731, minDepth: 0.045600593, minVolume: 0.01, minDrama: 0.5643923 },
   // Tawfeek As-Sawaigh
   20: { ...LAB_TUNED, maxHz: 8.2, holdMinMs: 1154.7185, minDepth: 0.045600593, minVolume: 0.01, minDrama: 0.36118606 },
   // Fares Abbad

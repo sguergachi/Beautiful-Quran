@@ -112,6 +112,9 @@ Shipped tunings (`SHIPPED_TARJI_TUNINGS` in `ReciterTarjiProfiles.kt`) are
 the exact knobs of a sample the user shared from the lab. Each is installed
 once per device, under its own flag, over any older profile for that reciter;
 later lab edits persist normally and other reciters' profiles are untouched.
+Choosing a reciter with no profile restores the listener's own Ink Lab knobs (the
+shipped ones if never changed); a profile is live only for its own reciter and is
+never written into the Ink Lab snapshot by choosing him.
 
 - **Hani Ar-Rifai** (id 7), from `tarji_7_2_14_w16.json`: 200% brightness,
   2.7–8.3 Hz, 1,200 ms minimum hold, 0.123 minimum depth, 0.15 periodicity,
@@ -128,6 +131,13 @@ later lab edits persist normally and other reciters' profiles are untouched.
   stock: the stock Recording detector glints on this held madd for 54 hops,
   and this tuning keeps it plain, so Minshawi glints only on what clears the
   higher bar.
+
+- **Yasser Al-Dosari** (id 9), from `tarji_9_37_8_w9.json` (جَانِبٖ in 37:8):
+  200% brightness, 2.7–8.2 Hz, 1,041 ms minimum hold, 0.046 minimum depth, 0.15
+  periodicity, 1% quietest voice, 56% drama, 0.3 pitch drift, 50 ms attack,
+  100 ms release. Over the whole verse stock settings leave this word
+  plain and these light it (`dosari_37_8_8k.wav`); the capture alone is too short
+  a piece of the hold to pass the drama bar.
 
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
 the shipped knobs equal to it and checks that its capture still pulses. Web
