@@ -60,24 +60,26 @@ export function heardMs(mediaPositionMs: number, latencyMsValue: number): number
  * Karaoke query time: heard playhead, then advance by [leadMs] so word ink can
  * run ahead of the segment table. Net form so lag and lead cancel cleanly.
  *
- * When [leadNotBeforeMs] is positive, encoded opening silence stays on the
- * heard clock; after the first word starts, lead ramps from 0 to [leadMs].
+ * [leadNotBeforeMs] is where the verse's voice begins (omit it for a clock with
+ * no verse opening). Encoded opening silence stays on the heard clock; after the
+ * first word starts, lead ramps from 0 to [leadMs], also when the voice begins
+ * with its file: the whole lead at once ran past a short first word unseen.
  */
 export function highlightMs(
   mediaPositionMs: number,
   latencyMsValue: number,
   leadMs = 0,
-  leadNotBeforeMs = 0,
+  leadNotBeforeMs?: number,
 ): number {
   const heardPositionMs = heardMs(mediaPositionMs, latencyMsValue)
   const lead = Math.max(0, Math.trunc(leadMs))
-  const gate = Math.max(0, Math.trunc(leadNotBeforeMs))
-  if (gate <= 0) {
+  if (leadNotBeforeMs === undefined) {
     return Math.max(
       0,
       Math.trunc(mediaPositionMs) - Math.max(0, Math.trunc(latencyMsValue)) + lead,
     )
   }
+  const gate = Math.max(0, Math.trunc(leadNotBeforeMs))
   if (heardPositionMs < gate) return heardPositionMs
   const pastGate = heardPositionMs - gate
   const appliedLead = Math.min(lead, pastGate)

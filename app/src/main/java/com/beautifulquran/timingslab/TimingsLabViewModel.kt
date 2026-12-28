@@ -216,17 +216,16 @@ class TimingsLabViewModel(
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)
         feedVoiceEnergy(sample)
-        val observation = highlightSession.observe(
-            sample,
-            HighlightTimingContext(timingRevision, prepared, voiceMs),
-            readerHighlightCalibration(
-                reciterId, settings.value.readingMode,
-                settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
-            ),
+        val timing = HighlightTimingContext(timingRevision, prepared, voiceMs)
+        val calibration = readerHighlightCalibration(
+            reciterId, settings.value.readingMode,
+            settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
         )
+        val observation = highlightSession.observe(sample, timing, calibration)
         pinPauses(st, sample, observation.visiblePositionMs, voiceMs, segments)
         _highlightSyncState.value = observation.syncState
-        val lead = closingInkLeadMs(settings.value.readingMode, reciterId)
+        val lead = closingInkLeadMs(settings.value.readingMode, reciterId,
+            calibration.closingLeadMs(sample.speed, timing))
         _activeWord.value = activeWordCache.observed(
             ayah = st.ayah,
             info = litWithLead(observation, prepared, lead),

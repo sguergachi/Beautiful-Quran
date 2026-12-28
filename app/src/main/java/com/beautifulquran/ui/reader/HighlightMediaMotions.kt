@@ -69,7 +69,8 @@ internal fun mediaWashWindow(
     wallDurationMs: Int?,
     speed: Float,
     paced: Boolean = false,
-    /** When this word's ink may begin, after a rewind has crossed it ([RepeatRewindInk.openingHold]). */
+    /** When this word's ink may begin with no word before leading it in: after a rewind has
+     * crossed it ([RepeatRewindInk.openingHold]), or on a verse's first word. */
     holdUntilMs: Long? = null,
 ): HighlightWashWindow? =
     if (verse == null || word == null || wallDurationMs == null) null else HighlightWashWindow(

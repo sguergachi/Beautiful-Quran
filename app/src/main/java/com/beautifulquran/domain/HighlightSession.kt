@@ -66,7 +66,7 @@ class HighlightSession(private val visibleEngineVersion: Int = 1) {
         lagMs = lag
         leadMs = calibration.wordLeadMs
         val position = baseline.sample(
-            sample.item, calibration.inkMs(sample.positionMs, sample.speed, timing.voiceStartMs),
+            sample.item, calibration.inkMs(sample.positionMs, sample.speed, timing),
         )
         if (visibleEngineVersion == 1 && shadowCaptureId != captureId) candidate = null
         captureId = shadowCaptureId
