@@ -80,7 +80,7 @@ import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.AlphaTag
 import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.BrushCircleParams
-import com.beautifulquran.ui.theme.DisclosureChevron
+import com.beautifulquran.ui.theme.ForwardChevron
 import com.beautifulquran.ui.theme.InkCheck
 import com.beautifulquran.ui.theme.InkNuqta
 import com.beautifulquran.ui.theme.LocalNuqtaParams
@@ -605,7 +605,7 @@ internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelLarge,
             color = QuranTheme.ink.muted,
         )
-        DisclosureChevron(expanded = false)
+        ForwardChevron()
     }
 }
 
@@ -638,7 +638,7 @@ internal fun NavigateRow(
                 )
             }
         }
-        DisclosureChevron(expanded = false)
+        ForwardChevron()
     }
 }
 

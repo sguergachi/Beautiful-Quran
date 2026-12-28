@@ -33,7 +33,7 @@ import {
 } from '../kit/brushMark'
 import { AlphaTag } from '../kit/AlphaTag'
 import { BackChevron } from '../kit/BackChevron'
-import { DisclosureChevron } from '../kit/DisclosureChevron'
+import { ForwardChevron } from '../kit/DisclosureChevron'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
 import { NuqtaParamsContext, SHIPPED_NUQTA, type NuqtaParams } from '../kit/nuqta'
 import { PaperSwitch } from '../kit/PaperSwitch'
@@ -401,7 +401,7 @@ function NavRow({ label, note, onClick }: { label: string; note: string; onClick
         <span className="settings-nav-label">{label}</span>
         <span className="settings-nav-note">{note}</span>
       </span>
-      <DisclosureChevron expanded={false} />
+      <ForwardChevron />
     </button>
   )
 }

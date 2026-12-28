@@ -5587,6 +5587,8 @@ button.ayah-mark {
 
 .root-chapter-disclosure {
   display: block;
+  /* The row sets its text on a baseline; a drawn mark centres instead. */
+  align-self: center;
   flex: 0 0 20px;
   color: var(--accent);
 }
