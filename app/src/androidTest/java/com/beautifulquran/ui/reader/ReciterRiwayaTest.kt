@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -17,6 +19,12 @@ import com.beautifulquran.data.Bookmark
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.model.Riwaya
+import com.beautifulquran.ui.bookmarks.BookmarksScreen
+import com.beautifulquran.ui.bookmarks.BookmarksViewModel
+import com.beautifulquran.ui.rootviewer.RootViewerScreen
+import com.beautifulquran.ui.rootviewer.RootViewerViewModel
+import com.beautifulquran.ui.share.ShareViewModel
+import com.beautifulquran.ui.theme.BeautifulQuranTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,6 +97,53 @@ class ReciterRiwayaTest {
         instrumentation.runOnMainSync {
             app.settings.update { before }
             resumed().finish()
+        }
+    }
+
+    /** The pages beside the reader, each on its own view model: the sent image, a bookmark, the word viewer. */
+    @Test
+    fun theOtherPagesFollowTheReciter() {
+        val dir = File(app.filesDir, "riwaya-pages").apply { deleteRecursively(); mkdirs() }
+        val before = app.settings.settings.value
+        val marked = app.bookmarks.isBookmarked(1, 4)
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(NEXT_FRAME_MS * 4)
+        val activity = resumed() as MainActivity
+        for (reciter in listOf(26, 1)) {
+            lateinit var share: ShareViewModel
+            lateinit var bookmarks: BookmarksViewModel
+            lateinit var viewer: RootViewerViewModel
+            instrumentation.runOnMainSync {
+                app.settings.update { it.copy(reciterId = reciter) }
+                app.bookmarks.ensure(1, 4)
+                share = ShareViewModel(app.repository, app.player, app.settings)
+                bookmarks = BookmarksViewModel(app.repository, app.bookmarks, app.annotations, app.settings)
+                viewer = RootViewerViewModel(app.repository, app.lexicon, app.dictionary, app.settings, app.player)
+                share.enterShare(1, 4)
+                share.toggle(40, 26)
+                share.shareAsImage(activity)
+                viewer.open(1, 4, 1)
+            }
+            val until = System.currentTimeMillis() + OPEN_MS
+            while (share.ui.value.pendingShareImageUri == null && System.currentTimeMillis() < until) Thread.sleep(100)
+            val image = requireNotNull(share.ui.value.pendingShareImageUri) { "no image: ${share.ui.value.error}" }
+            app.contentResolver.openInputStream(Uri.parse(image))!!.use { from ->
+                FileOutputStream(File(dir, "share-$reciter.png")).use(from::copyTo)
+            }
+            fun page(name: String, content: @Composable () -> Unit) {
+                instrumentation.runOnMainSync { activity.setContent { BeautifulQuranTheme(content = content) } }
+                Thread.sleep(NEXT_FRAME_MS * 3)
+                FileOutputStream(File(dir, "$name-$reciter.png")).use {
+                    picture(activity).compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            page("bookmarks") { BookmarksScreen(bookmarks, { true }, {}, { _, _ -> }) }
+            page("viewer") { RootViewerScreen(viewer, {}, { _, _ -> }) }
+        }
+        instrumentation.runOnMainSync {
+            app.settings.update { before }
+            if (!marked) app.bookmarks.remove(1, 4)
+            activity.finish()
         }
     }
 
