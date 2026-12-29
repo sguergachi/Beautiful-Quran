@@ -1,6 +1,8 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.runtime.produceState
+import com.beautifulquran.domain.ActiveWord
+import com.beautifulquran.domain.WaslByVoice
 import com.beautifulquran.ui.theme.paperink.PaperInk
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -662,7 +664,7 @@ internal fun rememberEnglishWashWindows(
                         InkEngine.heardPrev(words.getOrNull(index - 1)?.arabic, segment.startMs, silence))
                 }
             }
-            val stopWords = words.filter { EnglishPauses.marksStop(it.arabic) }.map { it.position }.toSet()
+            val stopWords = words.filter { WaslByVoice.marksStop(it.arabic) }.map { it.position }.toSet()
             mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence,
                 tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs, stopWords) }
                 ?: EnglishWashPlan(emptyList(), englishWashWindows(positions, segments))))

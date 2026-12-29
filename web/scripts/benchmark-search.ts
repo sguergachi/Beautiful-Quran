@@ -3,12 +3,10 @@ import initSqlJs from 'sql.js/dist/sql-asm.js'
 import {
   matchWordSearch,
   searchHitHighlightSpans,
-  normalizeArabicForSearch,
-  type RelatedSearchTerm,
-  type SearchConcept,
-  type WordSearchIndexEntry,
+  WordSearchIndex,
+  WordSearchLexicon,
   type WordSearchSources,
-} from '../src/domain/WordSearch'
+} from '../src/shared/WordSearch'
 
 const SQL = await initSqlJs()
 const db = new SQL.Database(readFileSync('../data/quran.db'))
@@ -31,7 +29,7 @@ const surahs = new Map(
     'SELECT id, name_transliteration, name_arabic FROM surahs',
   ).map((row) => [row.id, row]),
 )
-const index: WordSearchIndexEntry[] = rows<{
+const index = WordSearchIndex.of(rows<{
   surah_id: number
   ayah_number: number
   position: number
@@ -52,37 +50,31 @@ const index: WordSearchIndexEntry[] = rows<{
     ayahNumber: row.ayah_number,
     position: row.position,
     arabic: row.arabic,
-    arabicNorm: normalizeArabicForSearch(row.arabic),
     translation: row.translation_en,
-    translationLower: row.translation_en.toLowerCase(),
     transliteration: row.transliteration,
-    transliterationLower: row.transliteration.toLowerCase(),
     root: row.root,
     ayahText: ayah.text_uthmani,
     ayahTranslation: ayah.translation_en,
     surahNameTransliteration: surah.name_transliteration,
     surahNameArabic: surah.name_arabic,
   }
-})
+}))
 
 const asset = JSON.parse(readFileSync('../data/search_concepts.json', 'utf8')) as {
   concepts: { n: string; p: string[]; s: string[]; c: string; d: string; a: number[] }[]
   thesaurus: Record<string, [string, number][]>
 }
-const concepts: SearchConcept[] = asset.concepts.map((concept) => ({
+const lexicon = new WordSearchLexicon(asset.concepts.map((concept) => ({
   name: concept.n,
   primaryTerms: concept.p,
   secondaryTerms: concept.s,
   category: concept.c,
   domain: concept.d,
   ayahKeys: concept.a,
-}))
-const thesaurus = new Map<string, RelatedSearchTerm[]>(
-  Object.entries(asset.thesaurus).map(([term, related]) => [
-    term,
-    related.map(([text, distance]) => ({ text, distance })),
-  ]),
-)
+})), Object.entries(asset.thesaurus).map(([term, related]) => [
+  term,
+  related.map(([text, distance]) => ({ text, distance })),
+]))
 
 const scroll: WordSearchSources = {
   arabic: false,
@@ -110,7 +102,7 @@ const cases: [string, WordSearchSources][] = [
 ]
 
 const medians: number[] = []
-const contractionHits = (query: string) => matchWordSearch(index, query, 400, concepts, thesaurus, mushaf)
+const contractionHits = (query: string) => matchWordSearch(index, query, 400, lexicon, mushaf)
   .map((hit) => `${hit.surahId}:${hit.ayahNumber}`).sort().join(',')
 if (contractionHits("doesn't love") !== contractionHits('does not love')) {
   throw new Error('Contracted and expanded search results differ')
@@ -118,9 +110,9 @@ if (contractionHits("doesn't love") !== contractionHits('does not love')) {
 if (contractionHits("doesn't lov") !== contractionHits('does not lov') || !contractionHits("doesn't lov")) {
   throw new Error('Contracted and expanded final-prefix results differ or vanished')
 }
-console.log(`${index.length.toLocaleString()} word rows · ${concepts.length} concepts`)
+console.log(`${index.size.toLocaleString()} word rows · ${asset.concepts.length} concepts`)
 for (const [query, sources] of cases) {
-  const renderedHits = matchWordSearch(index, query, 400, concepts, thesaurus, sources)
+  const renderedHits = matchWordSearch(index, query, 400, lexicon, sources)
   for (const hit of renderedHits) {
     if (!searchHitHighlightSpans(hit, query).some((span) => span.highlighted && /[\p{L}\p{N}]/u.test(span.text))) {
       throw new Error(`Unhighlighted search result: ${query} -> ${hit.surahId}:${hit.ayahNumber}`)
@@ -130,7 +122,7 @@ for (const [query, sources] of cases) {
   let hits = 0
   for (let repeat = 0; repeat < 9; repeat++) {
     const start = performance.now()
-    hits = matchWordSearch(index, query, 400, concepts, thesaurus, sources).length
+    hits = matchWordSearch(index, query, 400, lexicon, sources).length
     times.push(performance.now() - start)
   }
   times.sort((a, b) => a - b)

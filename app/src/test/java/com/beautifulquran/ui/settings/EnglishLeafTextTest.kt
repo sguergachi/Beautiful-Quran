@@ -4,6 +4,8 @@ import com.beautifulquran.data.EnglishLeafText
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
+import com.beautifulquran.domain.ENGLISH_LEAF_TEXTS
+import com.beautifulquran.domain.MUSHAF_VIEW_MODES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

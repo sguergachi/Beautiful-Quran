@@ -2,11 +2,13 @@
 """Phase-0 settings/model contract between Android (Kotlin) and web (TS).
 
 Parses the Kotlin `Settings` data class + `data/model/Models.kt` and the
-web `Settings` interface + `DEFAULTS` + `models.ts` (plus enum definitions),
+web `Settings` interface + `WEB_DEFAULTS` + `models.ts` (plus enum definitions),
 then verifies:
   1. Every field/model on either side is shared, renamed, or explicitly listed
      as platform-only (and no allowlist/rename entry is stale or redundant).
-  2. Shared settings match in normalized type, default value, and enum members.
+  2. Shared settings match in normalized type and enum members, and the web takes
+     their defaults from Kotlin rather than restating any (the values it ends up
+     with are checked at runtime by web/src/data/contract.test.ts).
   3. Shared models match in fields (with explicit per-model platform-only field
      allowlists) and normalized types.
 
@@ -157,7 +159,7 @@ def parse_ts_default(raw: str) -> Any:
 
 
 def kotlin_settings_info() -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]]:
-    text = (ROOT / "app/src/main/java/com/beautifulquran/data/SettingsRepository.kt").read_text(encoding="utf-8")
+    text = (ROOT / "shared/src/commonMain/kotlin/com/beautifulquran/data/Settings.kt").read_text(encoding="utf-8")
     body = re.search(r"data class Settings\((.*?)\n\)", text, re.S).group(1)
     cleaned = strip_comments(body)
     fields: dict[str, dict[str, Any]] = {}
@@ -186,7 +188,9 @@ def web_settings_info() -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]
         name, raw_type = m.group(1), m.group(2).strip()
         fields[name] = {"rawType": raw_type, "type": norm_ts_type(raw_type)}
 
-    defaults_body = re.search(r"const DEFAULTS: Settings = \{(.*?)\n\}", text, re.S).group(1)
+    if "...(shared.settingsDefaults()" not in text:
+        raise SystemExit("web settings.ts no longer takes its shared defaults from Kotlin")
+    defaults_body = re.search(r"const WEB_DEFAULTS = \{(.*?)\n\}", text, re.S).group(1)
     cleaned_defaults = strip_comments(defaults_body)
     for m in re.finditer(r"^\s*(\w+)\s*:\s*(.+?),?\s*$", cleaned_defaults, re.M):
         name, raw_default = m.group(1), m.group(2).strip()
@@ -296,10 +300,8 @@ def build() -> tuple[dict[str, Any], list[str]]:
         wf = web_s[web_name]
         if kf["type"] != wf["type"]:
             errors.append(f"Settings.{web_name} type mismatch: Kotlin {kf['rawType']} ({kf['type']}) vs web {wf['rawType']} ({wf['type']})")
-        if "default" not in wf:
-            errors.append(f"Settings.{web_name} missing from web DEFAULTS")
-        elif kf["default"] != wf["default"]:
-            errors.append(f"Settings.{web_name} default mismatch: Kotlin {kf['default']!r} vs web {wf['default']!r}")
+        if "default" in wf:
+            errors.append(f"Settings.{web_name} is shared: its default belongs in Kotlin, not WEB_DEFAULTS")
         kt_ev = kt_enums.get(kf["rawType"])
         web_ev = web_enums.get(wf["rawType"])
         if kt_ev is not None or web_ev is not None:

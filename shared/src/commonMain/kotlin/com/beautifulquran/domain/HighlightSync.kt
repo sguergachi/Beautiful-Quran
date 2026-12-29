@@ -59,6 +59,12 @@ data class HighlightCalibration(
     val smoothCorrections: Boolean = true,
     /** Wall time a verse's first word is given to ink before the lead builds up ([OutputLatency.highlightMs]). */
     val openingFadeMs: Long = 0L,
+    /**
+     * Keep the fraction of a millisecond when a correction carries the projection
+     * on. The web samples every display frame: dropping the fraction each time
+     * would trail the voice by several ms. Android polls every 33 ms and does not.
+     */
+    val subMillisecond: Boolean = false,
 ) {
     init { require(outputLagWallMs >= 0L && wordLeadMs >= 0L && openingFadeMs >= 0L) }
 
@@ -112,7 +118,17 @@ data class HighlightSyncState internal constructor(
     val suspended: Boolean = false,
     /** Projection speed multiplier while a small correction is being slewed out; 1.0 otherwise. */
     val rate: Double = 1.0,
-)
+    /** What [projectionBaseMs] leaves out; always 0 without [HighlightCalibration.subMillisecond]. */
+    val projectionFractionMs: Double = 0.0,
+) {
+    /** Where the media stands at [atNanos], before any rounding or calibration. */
+    internal fun projectedMs(atNanos: Long): Double {
+        val elapsedMs = if (sample.advances && !suspended) {
+            (atNanos - sample.sampledAtNanos).coerceAtLeast(0L) / 1_000_000.0 * sample.speed * rate
+        } else 0.0
+        return projectionBaseMs + projectionFractionMs + elapsedMs
+    }
+}
 
 /**
  * HighlightEngine V2 time authority. No time is acquired here.
@@ -165,7 +181,8 @@ object HighlightSync {
     /** Stop extrapolation across an unobserved background interval; the next sample rebases it. */
     fun suspendObservation(state: HighlightSyncState, atNanos: Long): HighlightSyncState {
         val stopped = frame(state, atNanos)
-        return state.copy(projectionBaseMs = stopped.mediaMs, retainedInkMs = stopped.inkMs, suspended = true)
+        return state.copy(projectionBaseMs = stopped.mediaMs, retainedInkMs = stopped.inkMs, suspended = true,
+            projectionFractionMs = 0.0)
     }
 
     /** Reconcile a sample; reject stale callbacks even when they carry an old seek. */
@@ -221,12 +238,15 @@ object HighlightSync {
         // smoothly. Speed is capped, and a gap too big to be a hiccup falls
         // through to the hard path below.
         if (calibration.smoothCorrections && !settling && old.advances && next.advances) {
-            val projected = frame(previous, next.sampledAtNanos).mediaMs
-            val error = (next.positionMs - projected).toDouble()
+            val exact = previous.projectedMs(next.sampledAtNanos)
+            val projected = exact.toLong()
+            val fraction = if (calibration.subMillisecond) exact - projected else 0.0
+            val error = next.positionMs - projected - fraction
             if (kotlin.math.abs(error) <= SLEW_MAX_ERROR_MS) {
                 return HighlightSyncState(
                     next, timing, calibration, accepted, projected, retained, settleStart, stable,
                     rate = 1.0 + (error / SLEW_HORIZON_MS).coerceIn(-SLEW_MAX_RATE, SLEW_MAX_RATE),
+                    projectionFractionMs = fraction,
                 )
             }
         }
@@ -242,10 +262,7 @@ object HighlightSync {
     /** Project first, then calibrate. Reordering these operations changes the opening ramp. */
     fun frame(state: HighlightSyncState, frameNanos: Long): HighlightFrame {
         val sample = state.sample
-        val elapsedMs = if (sample.advances && !state.suspended) {
-            (frameNanos - sample.sampledAtNanos).coerceAtLeast(0L) / 1_000_000.0 * sample.speed * state.rate
-        } else 0.0
-        val mediaMs = (state.projectionBaseMs + elapsedMs).toLong()
+        val mediaMs = state.projectedMs(frameNanos).toLong()
         val inkMs = maxOf(
             state.retainedInkMs,
             state.calibration.inkMs(mediaMs, sample.speed, state.timing),

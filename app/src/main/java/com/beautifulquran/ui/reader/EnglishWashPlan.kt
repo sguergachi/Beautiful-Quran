@@ -48,7 +48,7 @@ internal fun englishPresentationPlan(
     smoothMs: Float = 0f,
     leadMs: Float = 0f,
     easeMs: Float = 0f,
-    /** Positions of the Arabic words that carry a stop mark ([EnglishPauses.marksStop]). */
+    /** Positions of the Arabic words that carry a stop mark ([WaslByVoice.marksStop]). */
     stopWords: Set<Int> = emptySet(),
 ): EnglishWashPlan = englishReadingPlan(alignment, segments,
     englishPhrasePlan(alignment, segments, voiceStartMs), silence, voiceStartMs, tempo, smoothMs, leadMs, easeMs, stopWords)

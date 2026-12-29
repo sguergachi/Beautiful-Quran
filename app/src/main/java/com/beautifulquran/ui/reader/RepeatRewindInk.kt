@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.RepeatRewind
 
 /**

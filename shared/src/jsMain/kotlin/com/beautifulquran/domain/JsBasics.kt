@@ -3,13 +3,13 @@
 package com.beautifulquran.domain
 
 /**
- * JS/TS facade for the Phase-1 KMP pilot modules.
+ * What the web imports from this module (`@bq/shared`), wrapped by
+ * `web/src/shared/`. Here: constants and small helpers; the other `Js*.kt`
+ * files hold one engine each.
  *
- * Pure common code keeps Kotlin `Long` and `internal` visibility untouched;
- * this thin `jsMain` surface exposes flat ES-module functions using JS
- * `number` (`Double`/`Int`), `boolean`, `string`, and `Float64Array`
- * (`DoubleArray`) — avoiding `BigInt` and boxed collection overhead across
- * the Kotlin/JS boundary (docs/KOTLIN_MULTIPLATFORM_PLAN.md §3).
+ * Common code keeps Kotlin's own types. This layer translates: `Long` becomes
+ * `number` (a JS `BigInt` would infect every caller), lists become arrays and
+ * data classes become plain objects, typed by the TypeScript wrapper.
  */
 
 // ---- ReciterSync ----
@@ -75,40 +75,19 @@ fun basmalahSurahOpensWithPreface(surahId: Int): Boolean =
 // ---- WaslByVoice ----
 
 @JsExport
-val WASL_JUNCTION_MS_VALUE: Double = WaslByVoice.JUNCTION_MS.toDouble()
+fun waslMarksStop(arabic: String): Boolean = WaslByVoice.marksStop(arabic)
 
 @JsExport
-val WASL_BREATH_MS_VALUE: Double = WaslByVoice.BREATH_MS.toDouble()
+fun waslStopped(boundaryMs: Double, pauses: Array<dynamic>, marked: Boolean): Boolean =
+    WaslByVoice.stopped(boundaryMs.toLong(), pauses.map(::silenceOf), marked)
 
+/** [words] and [segments] are the reader's own `Word` and `Segment` objects. */
 @JsExport
-fun waslStopped(
-    boundaryMs: Double,
-    pauseStarts: DoubleArray,
-    pauseEnds: DoubleArray,
-    marked: Boolean,
-): Boolean {
-    require(pauseStarts.size == pauseEnds.size) {
-        "pauseStarts (${pauseStarts.size}) and pauseEnds (${pauseEnds.size}) must have equal length"
-    }
-    val pauses = ArrayList<AudibleSilence>(pauseStarts.size)
-    for (i in pauseStarts.indices) {
-        pauses.add(AudibleSilence(pauseStarts[i].toLong(), pauseEnds[i].toLong()))
-    }
-    return WaslByVoice.stopped(boundaryMs.toLong(), pauses, marked)
-}
+fun waslStopBoundaries(words: Array<dynamic>, segments: Array<dynamic>): DoubleArray =
+    WaslByVoice.stopBoundaries(words.map(::wordOf), segments.map(::segmentOf))
+        .map(Long::toDouble).toDoubleArray()
 
 // ---- OutputLatency ----
-
-@JsExport
-val OUTPUT_NON_BLUETOOTH_LEAD_MS: Double = OutputLatency.NON_BLUETOOTH_LEAD_MS.toDouble()
-
-@JsExport
-fun outputRouteLeadMs(bluetoothOutput: Boolean): Double =
-    OutputLatency.routeLeadMs(bluetoothOutput).toDouble()
-
-@JsExport
-fun outputMediaLagMs(additionalLagMs: Double?, playbackSpeed: Double): Double =
-    OutputLatency.mediaLagMs(additionalLagMs?.toLong(), playbackSpeed.toFloat()).toDouble()
 
 @JsExport
 fun outputHeardMs(mediaPositionMs: Double, latencyMs: Double): Double =

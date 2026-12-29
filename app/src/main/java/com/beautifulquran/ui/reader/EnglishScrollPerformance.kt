@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.structuralEqualityPolicy
 import com.beautifulquran.data.model.Ayah
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.EnglishTypography
 import com.beautifulquran.domain.RepeatRewind
 

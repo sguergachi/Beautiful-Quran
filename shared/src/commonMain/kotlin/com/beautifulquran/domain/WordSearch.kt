@@ -3,6 +3,9 @@ package com.beautifulquran.domain
 import com.beautifulquran.data.model.SurahWordSearchSection
 import com.beautifulquran.data.model.WordSearchDisplaySource
 import com.beautifulquran.data.model.WordSearchHit
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 
 /** Soft cap so a very common English gloss cannot flood the cover sheet. */
 const val WORD_SEARCH_MAX_HITS = 400
@@ -113,6 +116,28 @@ fun matchWordSearch(
     checkCancelled: () -> Unit = {},
     sources: WordSearchSources = WordSearchSources(),
 ): List<WordSearchHit> {
+    var outcome: Result<List<WordSearchHit>>? = null
+    // This checkpoint never suspends, so the search is over when startCoroutine returns.
+    suspend {
+        matchWordSearchInSteps(index, query, maxHits, concepts, thesaurus, { checkCancelled() }, sources)
+    }.startCoroutine(Continuation(EmptyCoroutineContext) { outcome = it })
+    return outcome!!.getOrThrow()
+}
+
+/**
+ * [matchWordSearch], stopping at [checkCancelled] every few milliseconds of
+ * work. It may suspend there, which is how the web's one thread stays free to
+ * take the next keystroke, or throw to abandon the search.
+ */
+suspend fun matchWordSearchInSteps(
+    index: List<WordSearchIndexEntry>,
+    query: String,
+    maxHits: Int = WORD_SEARCH_MAX_HITS,
+    concepts: List<SearchConcept> = emptyList(),
+    thesaurus: Map<String, List<RelatedSearchTerm>> = emptyMap(),
+    checkCancelled: suspend () -> Unit,
+    sources: WordSearchSources = WordSearchSources(),
+): List<WordSearchHit> {
     val parsed = parseSearchQuery(query)
     if (parsed.text.length < WORD_SEARCH_MIN_QUERY_LENGTH || maxHits <= 0) return emptyList()
     // An Arabic query searches the Arabic text itself, whatever English
@@ -170,7 +195,7 @@ fun matchWordSearch(
         }
     }
 
-    fun scanOriginal(allowFuzzy: Boolean) {
+    suspend fun scanOriginal(allowFuzzy: Boolean) {
         arabicSeedCache = null
         val arabic = normalizeArabicForSearch(parsed.text)
         // Ayah-level Arabic keeps word boundaries so a phrase can be bounded.
@@ -217,7 +242,7 @@ fun matchWordSearch(
                     } else null
                 }
             } else null
-            add(
+            if (score > 0) add(
                 i,
                 entry.position,
                 score,
@@ -232,12 +257,14 @@ fun matchWordSearch(
                 arabicSeedTranslations += entry.ayahTranslation
                 arabicLiteralKeys += key
             }
-            firstIndex.getOrPut(key) { i }
         }
         var at = 0
+        var ayahs = 0
         while (at < index.size) {
-            checkCancelled()
+            if ((ayahs++ and 0x3f) == 0) checkCancelled()
             val anchor = index[at]
+            val first = at
+            firstIndex.getOrPut(anchor.surahId * 1_000 + anchor.ayahNumber) { first }
             var end = at + 1
             while (end < index.size && index[end].surahId == anchor.surahId &&
                 index[end].ayahNumber == anchor.ayahNumber
@@ -297,7 +324,7 @@ fun matchWordSearch(
      * (الرحمن الرحيم), with its own glosses and translations, so every word
      * contributes seeds. Particles never seed: في reaches every surah.
      */
-    fun arabicPhraseSeedGroups(): List<ArabicSeedGroup> {
+    suspend fun arabicPhraseSeedGroups(): List<ArabicSeedGroup> {
         if (normalizeArabicPhraseForSearch(parsed.text).split(' ').size < 2) return emptyList()
         val terms = arabicQueryTerms(parsed.text)
         if (terms.isEmpty()) return emptyList()
@@ -325,7 +352,7 @@ fun matchWordSearch(
      * glosses. Before word glosses sync, verse translations bridge instead.
      * Computed once per literal scan.
      */
-    fun arabicSeedQueries(): List<ParsedSearchQuery> {
+    suspend fun arabicSeedQueries(): List<ParsedSearchQuery> {
         if (parsed.exactOnly) return emptyList()
         arabicSeedCache?.let { return it }
         val groups = if (arabicSeedTranslations.isNotEmpty()) {
@@ -343,7 +370,7 @@ fun matchWordSearch(
         return seeds.map { ParsedSearchQuery(it, exactOnly = false) }.also { arabicSeedCache = it }
     }
 
-    fun scanConcepts(
+    suspend fun scanConcepts(
         allowFuzzy: Boolean,
         seedQueries: List<ParsedSearchQuery>? = null,
     ) {
@@ -442,10 +469,12 @@ fun matchWordSearch(
         var bestScore = 0
         var bestTerm: String? = null
         val terms = ArrayList<String>(related.size)
+        val lower = EnglishTypography.fold(text).lowercase()
         for (candidate in related) {
-            val score = searchTextRelevance(
-                text,
-                ParsedSearchQuery(candidate.text, exactOnly = false),
+            val score = searchLowerTextRelevance(
+                lower,
+                EnglishTypography.fold(candidate.text).lowercase(),
+                exactOnly = false,
                 allowFuzzy = false,
             ) - (1_100 + candidate.distance * 150)
             if (score > bestScore) {
@@ -459,7 +488,7 @@ fun matchWordSearch(
         }
     }
 
-    fun scanRelated(related: List<RelatedSearchTerm>) {
+    suspend fun scanRelated(related: List<RelatedSearchTerm>) {
         if (related.isEmpty() || (!sources.wordGloss && !sources.verseTranslation)) return
         if (sources.wordGloss) {
             val noMatch = RelatedMatch(0, emptyList())
@@ -481,8 +510,9 @@ fun matchWordSearch(
             }
         }
         var at = 0
+        var ayahs = 0
         while (at < index.size) {
-            checkCancelled()
+            if ((ayahs++ and 0x3f) == 0) checkCancelled()
             val anchor = index[at]
             var end = at + 1
             while (end < index.size && index[end].surahId == anchor.surahId &&
@@ -626,7 +656,7 @@ private fun conceptHighlightTerms(concept: SearchConcept): List<String> =
     sequenceOf(concept.name)
         .plus(concept.primaryTerms)
         .plus(concept.secondaryTerms)
-        .flatMap { alignmentWordPattern.findAll(it).map(MatchResult::value) }
+        .flatMap { alignmentWordPattern.findAll(it).map { it.value } }
         .filter { it.length >= 3 && it.lowercase() !in highlightFillers }
         .distinctBy(String::lowercase)
         .toList()
@@ -785,7 +815,7 @@ private fun visibleSearchTargetIndices(
             // Arabic display can never show the English semantic terms, so
             // ground the hit in the word gloss behind them directly.
             (semanticTerms + semanticLabel).flatMap {
-                Regex("[\\p{L}\\p{N}]+").findAll(it).map(MatchResult::value)
+                Regex("[\\p{L}\\p{N}]+").findAll(it).map { it.value }
             }
         } else {
             emptyList()
@@ -800,7 +830,7 @@ private fun visibleSearchTargetIndices(
     if (targets.isNotEmpty()) return targets
 
     val auxiliaryOnly = needles
-        .flatMap { Regex("[\\p{L}\\p{N}]+").findAll(it).map(MatchResult::value) }
+        .flatMap { Regex("[\\p{L}\\p{N}]+").findAll(it).map { it.value } }
         .all { it.lowercase() in translationOnlyAuxiliaries }
     if (!auxiliaryOnly) return emptyList()
 
@@ -828,8 +858,8 @@ private fun alignmentForm(word: String): String = when {
 
 /** Whole-token/stem score for mapping visible translation evidence to a Quran gloss. */
 fun glossAlignmentRelevance(gloss: String, visibleTerm: String): Int {
-    val glossWords = alignmentWordPattern.findAll(gloss.lowercase()).map(MatchResult::value).toList()
-    val termWords = alignmentWordPattern.findAll(visibleTerm.lowercase()).map(MatchResult::value).toList()
+    val glossWords = alignmentWordPattern.findAll(gloss.lowercase()).map { it.value }.toList()
+    val termWords = alignmentWordPattern.findAll(visibleTerm.lowercase()).map { it.value }.toList()
     if (glossWords.isEmpty() || termWords.isEmpty()) return 0
     if (glossWords.windowed(termWords.size).any { it == termWords }) return 2
     val glossForms = glossWords.mapTo(HashSet(glossWords.size), ::alignmentForm)
@@ -882,7 +912,7 @@ fun sameAyahGlossLine(index: List<WordSearchIndexEntry>, at: Int): String {
         val previous = index.getOrNull(i - 1)?.takeIf { i > lo }
         val sharedPhrase = previous != null &&
             part.equals(previous.translation.trim(), ignoreCase = true) &&
-            normalizeArabicForSearch(entry.arabic) != normalizeArabicForSearch(previous.arabic)
+            entry.arabicNorm != previous.arabicNorm
         if (part.isNotEmpty() && !sharedPhrase) {
             parts += part
         }
@@ -1044,7 +1074,7 @@ fun windowAroundMatch(
     wholeWord: Boolean = false,
 ): String {
     if (needle.isNullOrEmpty() || text.isEmpty()) return text
-    val matchStart = firstOccurrence(text, needle, wholeWord)
+    val matchStart = firstOccurrence(SearchedText(text), needle, wholeWord)
     if (matchStart < 0) return text
     val matchEnd = matchStart + needle.length
     val words = Regex("\\S+").findAll(text).toList()
@@ -1094,10 +1124,11 @@ private fun highlightNeedleSpecs(
     semanticLabel: String,
     semanticTerms: List<String>,
 ): List<HighlightNeedle> {
+    val searched = SearchedText(haystack)
     val needles = linkedMapOf<String, HighlightNeedle>()
     fun add(text: String, wholeWord: Boolean = true, wordPrefix: Boolean = false) {
         val term = text.trim()
-        if (term.isNotEmpty() && firstOccurrence(haystack, term, wholeWord, wordPrefix) >= 0) {
+        if (term.isNotEmpty() && firstOccurrence(searched, term, wholeWord, wordPrefix) >= 0) {
             needles.getOrPut(term.lowercase()) { HighlightNeedle(term, wholeWord, wordPrefix) }
         }
     }
@@ -1129,13 +1160,10 @@ private fun highlightNeedleSpecs(
     }
     val arabicQuery = normalizeArabicForSearch(query).isNotEmpty()
     fun visibleTerm(term: String): String? {
-        if (firstOccurrence(haystack, term, wholeWord = true) >= 0) return term
-        val sourceWords = alignmentWordPattern.findAll(term).map(MatchResult::value).toList()
+        if (firstOccurrence(searched, term, wholeWord = true) >= 0) return term
+        val sourceWords = alignmentWordPattern.findAll(term).map { it.value }.toList()
         if (sourceWords.size != 1) return null
-        val form = alignmentForm(sourceWords.single().lowercase())
-        return alignmentWordPattern.findAll(haystack)
-            .firstOrNull { alignmentForm(it.value.lowercase()) == form }
-            ?.value
+        return searched.wordOfForm(alignmentForm(sourceWords.single().lowercase()))
     }
     fun presentTokens(text: String) = text
         .split(Regex("[\\s,;:]+"))
@@ -1171,17 +1199,43 @@ private fun highlightNeedleSpecs(
     return needles.values.toList()
 }
 
+/** Text looked through for many terms, folded and split into words only once. */
+private class SearchedText(private val typeset: String) {
+    /** Folded and lowercased character for character: an index here is an index in the text given. */
+    val caseless: String = caselessForSearch(typeset)
+
+    /** The first word of each [alignmentForm], as typeset. */
+    fun wordOfForm(form: String): String? = (
+        wordByForm ?: HashMap<String, String>().also { words ->
+            for (match in alignmentWordPattern.findAll(typeset)) {
+                val at = alignmentForm(match.value.lowercase())
+                if (at !in words) words[at] = match.value
+            }
+            wordByForm = words
+        }
+        )[form]
+
+    private var wordByForm: HashMap<String, String>? = null
+}
+
+private fun caselessForSearch(typeset: String): String {
+    val folded = EnglishTypography.fold(typeset)
+    val lower = folded.lowercase()
+    // A few letters outside English (İ) grow in lowercase, which would move every index after them.
+    if (lower.length == folded.length) return lower
+    return buildString(folded.length) { for (ch in folded) append(ch.lowercaseChar()) }
+}
+
 private fun firstOccurrence(
-    typeset: String,
+    searched: SearchedText,
     rawTerm: String,
     wholeWord: Boolean,
     wordPrefix: Boolean = false,
     startIndex: Int = 0,
 ): Int {
-    // Folded character for character: an index here is an index in [typeset].
-    val text = EnglishTypography.fold(typeset)
-    val term = EnglishTypography.fold(rawTerm)
-    var at = text.indexOf(term, startIndex, ignoreCase = true)
+    val text = searched.caseless
+    val term = caselessForSearch(rawTerm)
+    var at = text.indexOf(term, startIndex)
     while (at >= 0) {
         val end = at + term.length
         val startsWord = at == 0 || !text[at - 1].isLetterOrDigit()
@@ -1189,7 +1243,7 @@ private fun firstOccurrence(
         if (wholeWord && startsWord && endsWord || wordPrefix && startsWord ||
             !wholeWord && !wordPrefix
         ) return at
-        at = text.indexOf(term, at + 1, ignoreCase = true)
+        at = text.indexOf(term, at + 1)
     }
     return -1
 }
@@ -1283,9 +1337,10 @@ private val translationOnlyAuxiliaries = setOf(
 
 private fun highlightAllOccurrences(text: String, needles: List<HighlightNeedle>): List<AyahTextSpan> {
     if (needles.isEmpty()) return listOf(AyahTextSpan(text, highlighted = false))
+    val searched = SearchedText(text)
     val ranges = needles.flatMap { needle ->
         buildList {
-            var at = firstOccurrence(text, needle.text, needle.wholeWord, needle.wordPrefix)
+            var at = firstOccurrence(searched, needle.text, needle.wholeWord, needle.wordPrefix)
             while (at >= 0) {
                 var end = at + needle.text.length
                 if (needle.wordPrefix) {
@@ -1293,7 +1348,7 @@ private fun highlightAllOccurrences(text: String, needles: List<HighlightNeedle>
                 }
                 add(at until end)
                 at = firstOccurrence(
-                    text,
+                    searched,
                     needle.text,
                     needle.wholeWord,
                     needle.wordPrefix,

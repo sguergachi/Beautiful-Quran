@@ -107,6 +107,7 @@ describe('FastForwardPolicy', () => {
 
   it('midpointMs is null for short ayahs', () => {
     const segs = Array.from({ length: 10 }, (_, i) => ({
+      position: i + 1,
       startMs: i * 1000,
       endMs: i * 1000 + 900,
     }))
@@ -115,6 +116,7 @@ describe('FastForwardPolicy', () => {
 
   it('midpointMs picks first segment at or after time half', () => {
     const segs = Array.from({ length: 20 }, (_, i) => ({
+      position: i + 1,
       startMs: i * 1000,
       endMs: i * 1000 + 1000,
     }))
@@ -124,7 +126,7 @@ describe('FastForwardPolicy', () => {
   it('past time half goes to next ayah', () => {
     const segs = Array.from({ length: 20 }, (_, i) => {
       const startMs = i < 10 ? i * 500 : 10_000 + (i - 10) * 1000
-      return { startMs, endMs: startMs + 500 }
+      return { position: i + 1, startMs, endMs: startMs + 500 }
     })
     segs[19]!.endMs = 20_000
     const mid = midpointMs(segs)!

@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.EnglishAlignment
 import com.beautifulquran.domain.HighlightFrame
 import com.beautifulquran.domain.AudibleSilence

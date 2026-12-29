@@ -4,8 +4,8 @@ import { applyPaperCover, cachedPaperCoverMask } from '../inkWash'
 import { heldLetterProgress, HELD_LETTER_FEATHER } from '../../ui/reader/InkEngine'
 import { inkWashAlpha } from '../../ui/theme/Fade'
 import { mediaMeetingProgress, type MediaWashWindow } from '../../playback/highlightTimeline'
-import { WashClock } from '../../domain/HighlightWash'
-import type { HighlightFrame } from '../../domain/HighlightSync'
+import { washClock } from '../../shared/HighlightWash'
+import type { HighlightFrame } from '../../shared/HighlightSync'
 
 /** As-Sawaigh holds 19:6's yāʾ for the last second of 19:5's file. */
 describe('a next verse’s first letter, held at the end of this one', () => {
@@ -56,7 +56,7 @@ describe('a next verse’s first letter, held at the end of this one', () => {
 
   it('is followed into the next file and nowhere else', () => {
     const window = { item: { surah: 19, ayah: 5, reciter: 20 }, inkGeneration: 3,
-      clock: new WashClock({ startMs: 17_109, durationMs: 1_000 }) } as MediaWashWindow
+      clock: washClock({ startMs: 17_109, durationMs: 1_000 }) } as MediaWashWindow
     const frame = (ayah: number, inkMs: number, inkGeneration = 3) =>
       ({ item: { surah: 19, ayah, reciter: 20 }, inkMs, inkGeneration }) as HighlightFrame
     expect(mediaMeetingProgress(window, frame(5, 16_500))).toBe(0)

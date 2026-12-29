@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import androidx.compose.runtime.mutableStateOf
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -14,7 +14,6 @@ on:
       - 'wrangler.jsonc'
       - 'licenses/**'
       - '.github/workflows/web.yml'
-      - 'app/src/main/java/com/beautifulquran/data/SettingsRepository.kt'
       - 'shared/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'

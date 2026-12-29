@@ -1,5 +1,7 @@
 package com.beautifulquran.domain
 
+import kotlin.concurrent.Volatile
+
 /** Search-only expansion with source ranges; displayed Quran translations are never rewritten. */
 object EnglishContractions {
     private val wordPattern = Regex(
@@ -25,6 +27,7 @@ object EnglishContractions {
     private data class Match(val range: IntRange, val complete: Boolean)
 
     private fun expand(word: String): List<List<String>> {
+        if ('\'' !in word && word != "cannot") return listOf(listOf(word))
         special[word]?.let { return it.split(' ').map(::listOf) }
         if (word == "ain't") return listOf(listOf("am", "is", "are", "has", "have"), listOf("not"))
         if (word.endsWith("n't") && word.dropLast(3) in negatives) {
@@ -53,7 +56,7 @@ object EnglishContractions {
         .flatMap { match -> expand(match.value.lowercase()).map { Token(it, match.range) } }.toList()
 
     /** A cheap gate keeps ordinary searches off the expansion path. */
-    fun mayExpand(text: String): Boolean = '\'' in text || '’' in text || text.contains("cannot", ignoreCase = true)
+    fun mayExpand(text: String): Boolean = '\'' in text || '’' in text || "cannot" in text.lowercase()
 
     /** Candidate vocabulary for Android's cold search, including ambiguous auxiliaries. */
     fun words(text: String): List<String> = tokens(text).flatMap(Token::forms)
@@ -68,9 +71,28 @@ object EnglishContractions {
     /** Equivalent phrases and final-word prefixes retain the original glyphs and brackets. */
     fun ranges(text: String, query: String): List<IntRange> = matches(text, query).map(Match::range).distinct()
 
+    /** One search asks about the same query in every verse, so its reading is kept until the next. */
+    private class ReadQuery(val query: String) {
+        val mayExpand = mayExpand(query)
+        val tokens = tokens(query)
+    }
+
+    @Volatile
+    private var lastQuery = ReadQuery("")
+
+    private fun read(query: String): ReadQuery =
+        lastQuery.takeIf { it.query == query } ?: ReadQuery(query).also { lastQuery = it }
+
     private fun matches(text: String, query: String): List<Match> {
-        if (!mayExpand(text) && !mayExpand(query)) return emptyList()
-        val needle = tokens(query)
+        val read = read(query)
+        val textMayExpand = mayExpand(text)
+        if (!read.mayExpand && !textMayExpand) return emptyList()
+        val needle = read.tokens
+        if (!textMayExpand) {
+            // With nothing to expand, each word asked for must be there as it is spelt.
+            val lower = text.lowercase()
+            if (needle.any { token -> token.forms.none { it in lower } }) return emptyList()
+        }
         val haystack = tokens(text)
         if (needle.isEmpty() || needle.size > haystack.size) return emptyList()
         // An expanded suffix is complete: "doesn't" must never prefix "does nothing".

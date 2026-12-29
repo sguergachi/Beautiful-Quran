@@ -1,6 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { englishTranslationHighlightSpans, parseSearchQuery, searchTextRelevance } from '../WordSearch'
+import { contractionRanges } from '../EnglishContractions'
+import { matchWordSearch, searchHitHighlightSpans, WordSearchIndex } from '../WordSearch'
+
+const PROSE = { arabic: false, wordGloss: false, transliteration: false, verseTranslation: true }
+
+/** What a search for [query] turns up in one verse reading [text]. */
+const hitIn = (text: string, query: string) => matchWordSearch(WordSearchIndex.of([{
+  surahId: 1, ayahNumber: 1, position: 1, arabic: 'أ', translation: '', transliteration: '', root: '',
+  ayahText: 'أ', ayahTranslation: text, surahNameTransliteration: '', surahNameArabic: '',
+}]), query, 1, undefined, PROSE)[0]
+
+const gold = (text: string, query: string) =>
+  searchHitHighlightSpans(hitIn(text, query)!, query).filter((s) => s.highlighted).map((s) => s.text)
 
 const cases = readFileSync(new URL('../../../../tools/testdata/search_contractions.tsv', import.meta.url), 'utf8')
   .trim().split('\n').map((line) => line.split('\t') as [string, string])
@@ -10,37 +22,26 @@ describe('contraction search', () => {
     for (const [source, query] of [[contracted, expanded], [expanded, contracted]] as const) {
       for (const mark of ["'", '’']) {
         const visible = source.replaceAll("'", mark)
-        const text = `Before ${visible} after`
         const typed = query.replaceAll("'", mark)
-        expect(searchTextRelevance(text, parseSearchQuery(typed), false)).toBeGreaterThan(0)
-        const spans = englishTranslationHighlightSpans(text, typed, '')
-        expect(spans.filter((s) => s.highlighted).map((s) => s.text).join('')).toBe(visible)
-        expect(spans.map((s) => s.text).join('')).toBe(text)
-        const partial = `Before ${visible} love after`
-        expect(searchTextRelevance(partial, parseSearchQuery(`${typed} lov`), false)).toBe(2_200)
-        expect(englishTranslationHighlightSpans(partial, `${typed} lov`, '').filter((s) => s.highlighted)
-          .map((s) => s.text).join('')).toBe(`${visible} love`)
+        expect(gold(`Before ${visible} after`, typed).join('')).toBe(visible)
+        expect(gold(`Before ${visible} love after`, `${typed} lov`).join('')).toBe(`${visible} love`)
       }
     }
   })
 
   it('highlights bracketed and repeated expanded phrases', () => {
     const text = 'Allah (does) not love corruption and does [not] love wrongdoing'
-    const spans = englishTranslationHighlightSpans(text, 'doesn’t love', '')
-    expect(spans.filter((s) => s.highlighted).map((s) => s.text))
+    expect(gold(text, 'doesn’t love')).toEqual(['(does) not love', 'does [not] love'])
+    expect(contractionRanges(text, 'doesn’t love').map(({ start, end }) => text.slice(start, end)))
       .toEqual(['(does) not love', 'does [not] love'])
-    expect(spans.map((s) => s.text).join('')).toBe(text)
   })
 
   it.each([
     ['(does) not love', "doesn't"], ["doesn't love", 'does not'],
   ])('keeps final prefixes through %s matching %s', (text, query) => {
     for (const prefix of ['l', 'lo', 'lov']) {
-      const typed = `${query} ${prefix}`
-      expect(searchTextRelevance(text, parseSearchQuery(typed), false)).toBe(2_200)
-      expect(englishTranslationHighlightSpans(text, typed, '').filter((s) => s.highlighted)
-        .map((s) => s.text).join('')).toBe(text)
-      expect(searchTextRelevance(text, parseSearchQuery(`"${typed}"`), false)).toBe(0)
+      expect(gold(text, `${query} ${prefix}`).join('')).toBe(text)
+      expect(hitIn(text, `"${query} ${prefix}"`)).toBeUndefined()
     }
   })
 
@@ -48,10 +49,7 @@ describe('contraction search', () => {
     ["doesn't love", 'does not love'], ["he's merciful", 'he is merciful'], ["'tis good", 'it is good'],
   ])('handles surrounding single quotes on %s', (source, query) => {
     for (const [open, close] of [["'", "'"], ['‘', '’']]) {
-      const text = `He said ${open}${source}${close}`
-      expect(searchTextRelevance(text, parseSearchQuery(query), false)).toBe(3_000)
-      expect(englishTranslationHighlightSpans(text, query, '').filter((s) => s.highlighted)
-        .map((s) => s.text).join('')).toBe(source)
+      expect(gold(`He said ${open}${source}${close}`, query).join('')).toBe(source)
     }
   })
 
@@ -63,7 +61,6 @@ describe('contraction search', () => {
     ['undoes not love', "doesn't love"], ['he has mercy', 'he is mercy'],
     ['does not love', '"doesn\'t love"'], ["doesn't love", '"does not love"'],
   ])('keeps %s distinct from %s', (text, query) => {
-    expect(searchTextRelevance(text, parseSearchQuery(query), false)).toBe(0)
-    expect(englishTranslationHighlightSpans(text, query, '').some((s) => s.highlighted)).toBe(false)
+    expect(hitIn(text, query)).toBeUndefined()
   })
 })

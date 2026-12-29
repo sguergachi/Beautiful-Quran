@@ -205,8 +205,8 @@ async function main() {
       const { highlightTimeline } = await import(
         '/src/playback/highlightTimeline.ts'
       )
-      const { sampleHighlight } = await import('/src/domain/HighlightSync.ts')
-      const { PreparedTimings } = await import('/src/domain/HighlightEngine.ts')
+      const { sampleHighlight } = await import('/src/shared/HighlightSync.ts')
+      const { PreparedTimings } = await import('/src/shared/HighlightEngine.ts')
       window.stopAt = (positionMs, pauses) => {
         highlightTimeline.pauses = pauses
         highlightTimeline.state = sampleHighlight(

@@ -2,7 +2,7 @@
  * Which leaf the voice is on, and when to turn to the next one — Android
  * `MushafPager` follow. Pure: the page map is passed in.
  */
-import { BASMALAH_PLAYLIST_AYAH } from '../../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../../shared/Basmalah'
 
 export interface PageWord {
   surah_id: number

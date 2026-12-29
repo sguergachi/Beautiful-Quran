@@ -13,7 +13,7 @@ import {
   prefaceWashProgress,
   InkState,
 } from '../ui/reader/InkEngine'
-import { BASMALAH_UTHMANI } from '../domain/Basmalah'
+import { BASMALAH_UTHMANI } from '../shared/Basmalah'
 import { player } from '../playback/player'
 import { applyMask, cachedPaperCoverMask, clearPaperCover } from './inkWash'
 

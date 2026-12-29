@@ -25,6 +25,7 @@ import {
   loadSettings,
   normalizeSettings,
   pausesBetweenVerses,
+  pinnedChoice,
   reciterChoice,
   saveBookmarks,
   saveSettings,
@@ -32,26 +33,26 @@ import {
   type Bookmark,
   type Settings,
 } from '../data/settings'
-import { HighlightEngine, PreparedTimings } from '../domain/HighlightEngine'
+import { PreparedTimings } from '../shared/HighlightEngine'
 import {
   BASMALAH_PLAYLIST_AYAH,
   SURAH_FATIHA,
   surahOpensWithBasmalahPreface,
-} from '../domain/Basmalah'
-import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../domain/HighlightSync'
+} from '../shared/Basmalah'
+import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../shared/HighlightSync'
 import { highlightTimeline } from '../playback/highlightTimeline'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import { voicePauses, type Loudness } from '../playback/voicePauses'
-import { stopBoundaries, type AudibleSilence } from '../domain/WaslByVoice'
-import { OutputLatency } from '../domain/OutputLatency'
+import { stopBoundaries, type AudibleSilence } from '../shared/WaslByVoice'
+import { heardMs as heardAt } from '../shared/OutputLatency'
 import { ReciterSync } from '../shared/ReciterSync'
 import {
   fastForwardAction,
   midpointMs,
   nextConsumedAyah,
-} from '../domain/FastForwardPolicy'
+} from '../shared/FastForwardPolicy'
 import { getHighlightLeadMs, getTuning, MIN_MEETING_MS } from '../ui/reader/InkEngine'
-import { connection } from '../domain/tajweedPacing'
+import { connection } from '../shared/tajweedPacing'
 import { player, type PlayerState } from '../playback/player'
 import { backRestartsVerse } from '../playback/backSeek'
 import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
@@ -708,12 +709,7 @@ class AppStore {
 
   /** Pin a chapter to the top of Chapters, or return it to its place. */
   togglePinnedSurah(id: number) {
-    const pinned = this.state.settings.pinnedSurahIds
-    this.updateSettings({
-      pinnedSurahIds: pinned.includes(id)
-        ? pinned.filter((surahId) => surahId !== id)
-        : [...pinned, id],
-    })
+    this.updateSettings(pinnedChoice(this.state.settings, id))
   }
 
   private async reloadTimingsAndReciter(reciter: Reciter) {
@@ -775,7 +771,7 @@ class AppStore {
     if (existing) return existing
     const segs = this.timingSegments.get(ayah)
     if (!segs || segs.length === 0) return null
-    const prepared = HighlightEngine.PreparedTimings.prepare(segs)
+    const prepared = PreparedTimings.prepare(segs)
     this.prepared.set(ayah, prepared)
     return prepared
   }
@@ -1608,7 +1604,7 @@ class AppStore {
     }
     const prepared = this.ensurePrepared(np.ayah)
     const firstWordStartMs = prepared?.segments[0]?.startMs ?? 0
-    const heardMs = OutputLatency.heardMs(ps.positionMs, OutputLatency.LOCAL_MS)
+    const heardMs = heardAt(ps.positionMs, 0)
     const playerInk = ps.inkGeneration ?? 0
     if (playerInk !== this.observedPlayerInk) {
       this.observedPlayerInk = playerInk

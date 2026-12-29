@@ -10,17 +10,18 @@ import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightEngineVersion
 import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.HighlightSession
 import com.beautifulquran.domain.HighlightSyncState
 import com.beautifulquran.domain.HighlightTimingContext
+import com.beautifulquran.domain.WaslByVoice
 import com.beautifulquran.domain.firstWordHighlightMs
 import com.beautifulquran.domain.isHizbStop
 import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
-import com.beautifulquran.ui.reader.ActiveWord
 import com.beautifulquran.ui.reader.ActiveWordPollCache
 import com.beautifulquran.ui.reader.EnglishPauses
 import com.beautifulquran.ui.reader.InkEngine
@@ -210,7 +211,7 @@ class TimingsLabViewModel(
             preparedFor = segments
             prepared = HighlightEngine.PreparedTimings.prepare(segments)
             timingRevision++
-            stopBoundaries = EnglishPauses.stopBoundaries(st.ayahData?.words.orEmpty(), segments)
+            stopBoundaries = WaslByVoice.stopBoundaries(st.ayahData?.words.orEmpty(), segments)
         }
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)

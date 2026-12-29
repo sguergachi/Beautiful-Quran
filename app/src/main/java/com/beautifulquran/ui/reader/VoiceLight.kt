@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightFrame
 import com.beautifulquran.domain.HighlightWashWindow
 import com.beautifulquran.domain.TajweedPacing

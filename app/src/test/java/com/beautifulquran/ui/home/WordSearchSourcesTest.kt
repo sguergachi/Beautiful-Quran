@@ -3,6 +3,7 @@ package com.beautifulquran.ui.home
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
+import com.beautifulquran.domain.wordSearchSources
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

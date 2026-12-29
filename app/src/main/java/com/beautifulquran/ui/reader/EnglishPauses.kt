@@ -98,22 +98,6 @@ internal object EnglishPauses {
     const val REWIND_SETTLE_DB = 4f
     const val REWIND_TAIL_MS = 150L
 
-    /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
-    fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
-
-    /**
-     * Where the words after a marked stop ([marksStop]) are first timed to begin:
-     * a reciter's pause there can be shallow, so it is looked for there. Pure.
-     */
-    fun stopBoundaries(words: List<Word>, segments: List<Segment>): List<Long> {
-        var highWater = Int.MIN_VALUE
-        val firstStart = HashMap<Int, Long>()
-        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
-        return words.zipWithNext().mapNotNull { (word, next) ->
-            if (marksStop(word.arabic)) firstStart[next.position] else null
-        }
-    }
-
     /**
      * A verse's loudness, median-filtered, in dB relative to its 95th
      * percentile, per [hopMs] hop; hop 0 is heard at [originMs].
@@ -329,7 +313,7 @@ internal object EnglishPauses {
      */
     fun pin(reciterId: Int, surahId: Int, ayah: Int, generation: Long, url: String,
             positionMs: Long, voiceStartMs: Long, nextWordMs: Long? = null,
-            /** Timed starts of words that follow a marked stop ([marksStop]). */
+            /** Timed starts of words that follow a marked stop ([WaslByVoice.marksStop]). */
             stopBoundaries: List<Long> = emptyList(),
             /** The verse's jumps back, for [Pinned.rewindQuiet]. */
             jumpsBack: List<RepeatRewind.Jump> = emptyList()): List<AudibleSilence> {

@@ -13,8 +13,8 @@ import type { AudioPrefetcher } from '../audioPrefetch'
 import { wantsGapless5Transport } from '../gaplessPolicy'
 import { FakeAudio } from './fakeAudio'
 import { PLAYBACK_MESSAGES } from '../playbackErrors'
-import { PreparedTimings } from '../../domain/HighlightEngine'
-import { highlightFrame, sampleHighlight, suspendHighlight, type HighlightSyncState } from '../../domain/HighlightSync'
+import { PreparedTimings } from '../../shared/HighlightEngine'
+import { highlightFrame, sampleHighlight, suspendHighlight, type HighlightSyncState } from '../../shared/HighlightSync'
 
 let PlayerController: typeof import('../player').PlayerController
 

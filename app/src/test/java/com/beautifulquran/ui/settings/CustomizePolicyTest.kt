@@ -6,6 +6,17 @@ import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.VerseNumberScript
+import com.beautifulquran.domain.MUSHAF_VIEW_MODES
+import com.beautifulquran.domain.applyReadingLayout
+import com.beautifulquran.domain.applyReadingMode
+import com.beautifulquran.domain.customizeSummary
+import com.beautifulquran.domain.showsPreviewAnnotation
+import com.beautifulquran.domain.showsPreviewAyahRail
+import com.beautifulquran.domain.showsPreviewWordGloss
+import com.beautifulquran.domain.showsScrollChrome
+import com.beautifulquran.domain.showsVerseNumberChrome
+import com.beautifulquran.domain.showsWordGlossChrome
+import com.beautifulquran.domain.usesArabicIndicVerseMarks
 import com.beautifulquran.ui.reader.mushafFolioLayout
 import com.beautifulquran.ui.reader.pageFolioLayout
 import org.junit.Assert.assertEquals

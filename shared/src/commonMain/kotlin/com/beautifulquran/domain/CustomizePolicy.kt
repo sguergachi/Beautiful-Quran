@@ -1,4 +1,4 @@
-package com.beautifulquran.ui.settings
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.EnglishLeafText
@@ -107,3 +107,19 @@ fun customizeSummary(settings: Settings): String {
 
 fun usesArabicIndicVerseMarks(script: VerseNumberScript): Boolean =
     script == VerseNumberScript.ARABIC
+
+/** Search uses the selected layout's English: timed gloss Scroll or flowing Mushaf prose. */
+fun wordSearchSources(settings: Settings): WordSearchSources = when {
+    settings.readingLayout == ReadingLayout.MUSHAF -> WordSearchSources(
+        arabic = false,
+        wordGloss = false,
+        transliteration = false,
+        verseTranslation = true,
+    )
+    else -> WordSearchSources(
+        arabic = false,
+        wordGloss = true,
+        transliteration = false,
+        verseTranslation = false,
+    )
+}

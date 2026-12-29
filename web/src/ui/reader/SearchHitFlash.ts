@@ -1,5 +1,5 @@
-import { foldEnglish } from '../../domain/EnglishTypography'
-import { contractionRanges } from '../../domain/EnglishContractions'
+import { foldEnglish } from '../../shared/EnglishTypography'
+import { contractionRanges } from '../../shared/EnglishContractions'
 
 /** Timing for the reader's orange search-hit wash; mirrors Android. */
 export const SearchHitFlash = {

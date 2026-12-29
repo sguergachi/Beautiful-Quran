@@ -6,7 +6,7 @@ import {
   waslPrefixCompletion,
   waslPrefixStart,
   tajweedCurve,
-} from '../domain/tajweedPacing'
+} from '../shared/tajweedPacing'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import {
   getTuning,

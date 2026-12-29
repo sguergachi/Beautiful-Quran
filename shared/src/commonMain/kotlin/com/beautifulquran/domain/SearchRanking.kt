@@ -1,5 +1,6 @@
 package com.beautifulquran.domain
 
+import kotlin.concurrent.Volatile
 import kotlin.math.sqrt
 
 /** One QSAC concept and the ayahs assigned to it in the offline search asset. */
@@ -70,6 +71,29 @@ fun searchTextRelevance(
     allowFuzzy,
 )
 
+/** What ranking needs to know about a lowercase query, worked out once for all the text it is held against. */
+private class Needle(val text: String) {
+    val exactPhrase = canonicalWords(text).joinToString(" ")
+    val isSingleWord = text.all(Char::isLetterOrDigit) && !EnglishContractions.mayExpand(text)
+    val isFiller = text in queryFillers
+
+    /** Stems of each content word's forms, or none when a reordered match would say nothing new. */
+    val contentStems: List<List<String>>
+
+    init {
+        val words = canonicalWordForms(text)
+        val content = words.filterNot { forms -> forms.all(queryFillers::contains) }.ifEmpty { words }
+        contentStems =
+            if (content.size > 1 || content.size < words.size) content.map { it.map(::stem) } else emptyList()
+    }
+}
+
+@Volatile
+private var lastNeedle = Needle("")
+
+private fun needleFor(text: String): Needle =
+    lastNeedle.takeIf { it.text == text } ?: Needle(text).also { lastNeedle = it }
+
 /** Avoids repeated case-folding for index fields and parsed queries already in lowercase. */
 fun searchLowerTextRelevance(
     target: String,
@@ -81,27 +105,28 @@ fun searchLowerTextRelevance(
     if (target == needle) return 3_200
     if (containsBounded(target, needle)) return 3_000
     if (exactOnly) {
+        val canonicalNeedle = needleFor(needle).exactPhrase
+        if (canonicalNeedle.isEmpty()) return 0
         val phrase = canonicalWords(target).joinToString(" ")
-        val canonicalNeedle = canonicalWords(needle).joinToString(" ")
-        return if (canonicalNeedle.isNotEmpty() && containsBounded(phrase, canonicalNeedle)) 3_000 else 0
+        return if (containsBounded(phrase, canonicalNeedle)) 3_000 else 0
     }
     val contractionScore = EnglishContractions.relevance(target, needle)
     if (contractionScore > 0) return contractionScore
     if (containsWordPrefix(target, needle)) return 2_200
-    val singleWord = needle.all(Char::isLetterOrDigit) && !EnglishContractions.mayExpand(needle)
-    if (allowFuzzy && singleWord) {
+    val read = needleFor(needle)
+    if (allowFuzzy && read.isSingleWord) {
         return if (fuzzyWordContains(target, needle)) 1_600 else 0
     }
-    if (singleWord && needle !in queryFillers) return 0
+    if (read.isSingleWord && !read.isFiller) return 0
 
-    val queryWords = canonicalWordForms(needle)
-    val content = queryWords.filterNot { forms -> forms.all(queryFillers::contains) }.ifEmpty { queryWords }
-    if (content.size > 1 || content.size < queryWords.size) {
-        val words = canonicalWordForms(target).flatten()
-        val stems = words.mapTo(HashSet(words.size), ::stem)
-        if (content.all { forms -> forms.any { stem(it) in stems } }) return 2_600
-    }
-    return 0
+    val content = read.contentStems
+    // A stem is the start of its word, so a word whose stems are nowhere in the text settles it cheaply.
+    if (content.isEmpty() || !EnglishContractions.mayExpand(target) &&
+        content.any { stems -> stems.none { it.removeSuffix("y") in target } }
+    ) return 0
+    val words = canonicalWordForms(target).flatten()
+    val stems = words.mapTo(HashSet(words.size), ::stem)
+    return if (content.all { forms -> forms.any { it in stems } }) 2_600 else 0
 }
 
 private fun containsBounded(text: String, needle: String): Boolean {

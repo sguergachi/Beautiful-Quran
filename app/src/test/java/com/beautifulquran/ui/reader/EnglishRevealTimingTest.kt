@@ -2,6 +2,7 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightItem
 import com.beautifulquran.domain.HighlightPlaybackSample

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PreparedTimings } from '../domain/HighlightEngine'
+import { PreparedTimings } from '../shared/HighlightEngine'
 import type { Segment } from '../data/models'
 import type { PlayerState } from '../playback/player'
 import { InkState, word as inkWord } from '../ui/reader/InkEngine'

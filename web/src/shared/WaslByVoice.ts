@@ -1,24 +1,29 @@
-/** Web facade over the Kotlin/JS `:shared` module's `WaslByVoice` (Phase 1 KMP pilot). */
+/** `WaslByVoice.kt`: whether the reciter joined two words or stopped between them. From Kotlin/JS. */
 import * as shared from '@bq/shared'
+import type { Segment } from '../data/models'
 
+/** A stretch of a verse with no voice in it, in media milliseconds. */
 export interface AudibleSilence {
   startMs: number
   endMs: number
 }
 
-export const JUNCTION_MS: number = shared.WASL_JUNCTION_MS_VALUE.get()
-export const BREATH_MS: number = shared.WASL_BREATH_MS_VALUE.get()
+/** Whether the page marks a place to stop after this word. */
+export const marksStop = (arabic: string): boolean => shared.waslMarksStop(arabic)
 
-export function stopped(
+/** Whether one of [pauses] is a stop between [previousArabic] and the word timed from [boundaryMs]. */
+export function stoppedBefore(
+  previousArabic: string,
   boundaryMs: number,
   pauses: readonly AudibleSilence[],
-  marked: boolean,
 ): boolean {
-  const starts = new Float64Array(pauses.length)
-  const ends = new Float64Array(pauses.length)
-  for (let i = 0; i < pauses.length; i++) {
-    starts[i] = pauses[i]!.startMs
-    ends[i] = pauses[i]!.endMs
-  }
-  return shared.waslStopped(boundaryMs, starts, ends, marked)
+  return pauses.length > 0 && shared.waslStopped(boundaryMs, pauses as AudibleSilence[], marksStop(previousArabic))
+}
+
+/** When each word that follows a marked stop is first timed. */
+export function stopBoundaries(
+  words: readonly { position: number; arabic: string }[],
+  segments: readonly Segment[],
+): number[] {
+  return Array.from(shared.waslStopBoundaries(words as { position: number; arabic: string }[], segments as Segment[]))
 }

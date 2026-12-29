@@ -1,4 +1,4 @@
-import { quoteContinuesInto, typesetEnglish, typesetEnglishName } from '../domain/EnglishTypography'
+import { quoteContinuesInto, typesetEnglish, typesetEnglishName } from '../shared/EnglishTypography'
 import { openDatabase, queryAll, queryOne, type LoadProgress } from './database'
 import { pickLemmaGloss, type GlossVote } from './lemmaGloss'
 import { runtimeMushafCache } from './runtimeMushaf'
@@ -18,14 +18,13 @@ import { audioSourceHost } from './models'
 import {
   matchWordSearch,
   matchWordSearchAsync,
-  normalizeArabicForSearch,
   shouldRunWordSearch,
   WORD_SEARCH_MAX_HITS,
+  WordSearchIndex,
+  WordSearchLexicon,
   type WordSearchHit,
-  type WordSearchIndexEntry,
-  type RelatedSearchTerm,
-  type SearchConcept,
-} from '../domain/WordSearch'
+  type WordSearchSources,
+} from '../shared/WordSearch'
 import { assetUrl } from '../assetUrl'
 import {
   dropStaleVerseClips,
@@ -38,11 +37,10 @@ import {
 
 let surahsCache: Surah[] | null = null
 let recitersCache: Reciter[] | null = null
-let wordSearchIndex: WordSearchIndexEntry[] | null = null
-let wordSearchIndexPromise: Promise<WordSearchIndexEntry[]> | null = null
-let searchConcepts: SearchConcept[] | null = null
-let searchThesaurus = new Map<string, RelatedSearchTerm[]>()
-let searchConceptPromise: Promise<SearchConcept[]> | null = null
+let wordSearchIndex: WordSearchIndex | null = null
+let wordSearchIndexPromise: Promise<WordSearchIndex> | null = null
+let searchLexicon: WordSearchLexicon | null = null
+let searchLexiconPromise: Promise<WordSearchLexicon> | null = null
 /** Per-surah content — reopening a chapter must not re-scan sql.js. */
 const surahContentCache = new Map<number, SurahContent>()
 /** Per-reciter+surah timing segments (raw); PreparedTimings are built lazily. */
@@ -420,7 +418,7 @@ export function rootSummary(root: string): RootSummary | null {
  * duplicating those strings on ~77k joined rows (Android builds on IO;
  * web must stay responsive on the main thread).
  */
-function buildWordSearchIndex(): WordSearchIndexEntry[] {
+function buildWordSearchIndex(): WordSearchIndex {
   const ayahMeta = new Map<string, { text: string; translation: string }>()
   queryAll(
     'SELECT surah_id, ayah_number, text_uthmani, translation_en FROM ayahs',
@@ -440,7 +438,7 @@ function buildWordSearchIndex(): WordSearchIndexEntry[] {
     surahNames.set(s.id, { en: s.nameTransliteration, ar: s.nameArabic })
   }
 
-  const index: WordSearchIndexEntry[] = []
+  const index = new WordSearchIndex()
   queryAll(
     `SELECT w.surah_id, w.ayah_number, w.position, w.arabic, w.translation_en,
             w.transliteration, COALESCE(m.root, '') AS root
@@ -459,16 +457,13 @@ function buildWordSearchIndex(): WordSearchIndexEntry[] {
       const transliteration = runtime?.transliteration ?? String(r.transliteration)
       const meta = ayahMeta.get(`${surahId}:${ayahNumber}`)
       const names = surahNames.get(surahId)
-      index.push({
+      index.add({
         surahId,
         ayahNumber,
-        position: Number(r.position),
+        position,
         arabic,
-        arabicNorm: normalizeArabicForSearch(arabic),
         translation,
-        translationLower: translation.toLowerCase(),
         transliteration,
-        transliterationLower: transliteration.toLowerCase(),
         root: String(r.root),
         // Shared string refs — one ayah text object for every word in it.
         ayahText: meta?.text ?? '',
@@ -498,10 +493,10 @@ interface SearchConceptAsset {
 }
 
 /** Load the attributed concept and thesaurus index only when search first needs it. */
-export function warmSearchConcepts(): Promise<SearchConcept[]> {
-  if (searchConcepts) return Promise.resolve(searchConcepts)
-  if (searchConceptPromise) return searchConceptPromise
-  searchConceptPromise = fetch(assetUrl('search_concepts.json'))
+export function warmSearchConcepts(): Promise<WordSearchLexicon> {
+  if (searchLexicon) return Promise.resolve(searchLexicon)
+  if (searchLexiconPromise) return searchLexiconPromise
+  searchLexiconPromise = fetch(assetUrl('search_concepts.json'))
     .then((response) => {
       if (!response.ok) throw new Error(`Concept search asset: HTTP ${response.status}`)
       return response.json() as Promise<SearchConceptAsset>
@@ -515,30 +510,30 @@ export function warmSearchConcepts(): Promise<SearchConcept[]> {
       ) {
         throw new Error(`Unsupported concept search asset ${asset.version}/${asset.sourceCommit}`)
       }
-      searchConcepts = asset.concepts.map((concept) => ({
-        name: concept.n,
-        primaryTerms: concept.p,
-        secondaryTerms: concept.s,
-        category: concept.c,
-        domain: concept.d,
-        ayahKeys: concept.a,
-      }))
-      searchThesaurus = new Map(
+      searchLexicon = new WordSearchLexicon(
+        asset.concepts.map((concept) => ({
+          name: concept.n,
+          primaryTerms: concept.p,
+          secondaryTerms: concept.s,
+          category: concept.c,
+          domain: concept.d,
+          ayahKeys: concept.a,
+        })),
         Object.entries(asset.thesaurus).map(([query, related]) => [
           query,
           related.map(([text, distance]) => ({ text, distance })),
         ]),
       )
-      return searchConcepts
+      return searchLexicon
     })
     .catch(() => {
-      searchConceptPromise = null
-      return []
+      searchLexiconPromise = null
+      return new WordSearchLexicon()
     })
-  return searchConceptPromise
+  return searchLexiconPromise
 }
 
-function wordSearchIndexRows(): WordSearchIndexEntry[] {
+function wordSearchIndexRows(): WordSearchIndex {
   if (wordSearchIndex) return wordSearchIndex
   wordSearchIndex = buildWordSearchIndex()
   return wordSearchIndex
@@ -557,7 +552,7 @@ export function invalidateRuntimeMushafViews(): void {
  * full-Quran scan. Safe to call repeatedly; concurrent callers share a build
  * promise.
  */
-export function warmWordSearchIndex(): Promise<WordSearchIndexEntry[]> {
+export function warmWordSearchIndex(): Promise<WordSearchIndex> {
   if (wordSearchIndex) return Promise.resolve(wordSearchIndex)
   if (wordSearchIndexPromise) return wordSearchIndexPromise
   wordSearchIndexPromise = new Promise((resolve) => {
@@ -567,7 +562,7 @@ export function warmWordSearchIndex(): Promise<WordSearchIndexEntry[]> {
         resolve(wordSearchIndexRows())
       } catch {
         wordSearchIndexPromise = null
-        resolve([])
+        resolve(new WordSearchIndex())
       }
     }, 0)
   })
@@ -581,15 +576,14 @@ export function warmWordSearchIndex(): Promise<WordSearchIndexEntry[]> {
  */
 export function searchWords(
   query: string,
-  sources?: import('../domain/WordSearch').WordSearchSources,
+  sources?: WordSearchSources,
 ): WordSearchHit[] {
   if (!shouldRunWordSearch(query)) return []
   return matchWordSearch(
     wordSearchIndexRows(),
     query,
     WORD_SEARCH_MAX_HITS,
-    searchConcepts ?? [],
-    searchThesaurus,
+    searchLexicon ?? undefined,
     sources,
   )
 }
@@ -601,18 +595,17 @@ export function searchWords(
 export async function searchWordsAsync(
   query: string,
   isCancelled: () => boolean = () => false,
-  sources?: import('../domain/WordSearch').WordSearchSources,
+  sources?: WordSearchSources,
 ): Promise<WordSearchHit[]> {
   if (!shouldRunWordSearch(query)) return []
-  const [index, concepts] = await Promise.all([warmWordSearchIndex(), warmSearchConcepts()])
+  const [index, lexicon] = await Promise.all([warmWordSearchIndex(), warmSearchConcepts()])
   if (isCancelled()) return []
   return matchWordSearchAsync(
     index,
     query,
     WORD_SEARCH_MAX_HITS,
     isCancelled,
-    concepts,
-    searchThesaurus,
+    lexicon,
     sources,
   )
 }

@@ -1,5 +1,8 @@
 package com.beautifulquran.domain
 
+import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word
+
 /**
  * Whether the reciter joined two words or stopped between them, heard in
  * the verse's own audio rather than assumed from the text.
@@ -41,4 +44,20 @@ object WaslByVoice {
             it.startMs <= boundaryMs + JUNCTION_MS && it.endMs >= boundaryMs - JUNCTION_MS &&
                 (marked || it.endMs - it.startMs >= BREATH_MS)
         }
+
+    /** Waqf signs a reciter may stop at; ۙ (U+06D9) forbids a stop and is not one. */
+    fun marksStop(arabic: String): Boolean = arabic.any { it in "\u06D6\u06D7\u06D8\u06DA\u06DB\u06DC" }
+
+    /**
+     * Where the words after a marked stop ([marksStop]) are first timed to begin:
+     * a reciter's pause there can be shallow, so it is looked for there. Pure.
+     */
+    fun stopBoundaries(words: List<Word>, segments: List<Segment>): List<Long> {
+        var highWater = Int.MIN_VALUE
+        val firstStart = HashMap<Int, Long>()
+        for (s in segments) if (s.position > highWater) { highWater = s.position; firstStart[s.position] = s.startMs }
+        return words.zipWithNext().mapNotNull { (word, next) ->
+            if (marksStop(word.arabic)) firstStart[next.position] else null
+        }
+    }
 }

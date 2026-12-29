@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.EnglishWordAlignment
 import com.beautifulquran.domain.EnglishLeafVerse
 import com.beautifulquran.domain.EnglishVerseRun

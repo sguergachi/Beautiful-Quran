@@ -17,7 +17,7 @@
     "tools/english_chapter_review.md": "9997e7ae995eba34bc813709da2691b748b383f027c3548dacd9c83c36d724d3",
     "tools/english_review_wait.py": "816691575222b0ef8f93eb0eb7e09362de7ce0cdb145a10ae4a74abff84c4825",
     "docs/ENGLISH_ALIGNMENT_LEDGER.md": "3c4c52e6dab6cfb6206fdf96ae20662e23d2cb35cb8f7199b4c9d45bacaa4b76",
-    "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishTypography.kt": "39d6b6607d67dcfc04e4a7168cf383b6c690b8a6c266a73f40e92563c2bdc852",
+    "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishTypography.kt": "45812572aabd485508389b5f86fabe175a8713ee50c8a79d1eeff95910a964b4",
     "shared/src/commonMain/kotlin/com/beautifulquran/domain/ArabicNormalize.kt": "b0728e53cf1b953ec889a60c4e8af29d857760c0a1b1d1914a16010d06e6d109",
     "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishWordAlignment.kt": "c07a36beaa88461af48b0f7535588c21609638d372f976a66a6ec2da47a1aa71",
     "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishPhrase.kt": "73c17a3d3f784f6e37c7b2cb05ef4934d5056095fb5ac2662b2157931fbf474d",
@@ -25,7 +25,7 @@
     "shared/src/commonMain/kotlin/com/beautifulquran/data/model/Models.kt": "554797ac80b2b8ae4a11d3793521b21c280e57dfa46231224f14f0d2cb5bd4d3"
   },
   "binding_components": {
-    "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishTypography.kt": "39d6b6607d67dcfc04e4a7168cf383b6c690b8a6c266a73f40e92563c2bdc852",
+    "shared/src/commonMain/kotlin/com/beautifulquran/domain/EnglishTypography.kt": "45812572aabd485508389b5f86fabe175a8713ee50c8a79d1eeff95910a964b4",
     "shared/src/commonMain/kotlin/com/beautifulquran/domain/ReviewedEnglishAlignment.kt": "4ad2a03a300d5fdbe16bf2b9eeb5fd8bdb62e594466177bdefb0f2a9a3e4df80"
   },
   "content_sha256": "7eca7c0d084ca2a59b4403c45c0af4a3ef6388848b9ca4f19a7e943edb612a79",

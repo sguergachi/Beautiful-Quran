@@ -1,34 +1,17 @@
-/** Web facade over the Kotlin/JS `:shared` module's `OutputLatency` (Phase 1 KMP pilot). */
+/** `OutputLatency.kt`'s clock arithmetic, from Kotlin/JS. The web cannot see the output route, so only the clocks cross. */
 import * as shared from '@bq/shared'
 
-export const NON_BLUETOOTH_LEAD_MS: number = shared.OUTPUT_NON_BLUETOOTH_LEAD_MS.get()
-
-export function routeLeadMs(bluetoothOutput: boolean): number {
-  return shared.outputRouteLeadMs(bluetoothOutput)
-}
-
-export function mediaLagMs(additionalLagMs: number | null, playbackSpeed: number): number {
-  return shared.outputMediaLagMs(additionalLagMs, playbackSpeed)
-}
-
+/** The player's clock less what has not reached the ear yet; never negative. */
 export function heardMs(mediaPositionMs: number, latencyMs: number): number {
   return shared.outputHeardMs(mediaPositionMs, latencyMs)
 }
 
+/** The clock words light on: [heardMs] plus a lead that never crosses into silence before [leadNotBeforeMs]. */
 export function highlightMs(
   mediaPositionMs: number,
   latencyMs: number,
   leadMs = 0,
   leadNotBeforeMs?: number | null,
-  openingWordMs = 0,
-  openingFadeMs = 0,
 ): number {
-  return shared.outputHighlightMs(
-    mediaPositionMs,
-    latencyMs,
-    leadMs,
-    leadNotBeforeMs,
-    openingWordMs,
-    openingFadeMs,
-  )
+  return shared.outputHighlightMs(mediaPositionMs, latencyMs, leadMs, leadNotBeforeMs)
 }

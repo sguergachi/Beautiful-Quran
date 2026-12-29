@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.WaslByVoice
 import com.beautifulquran.playback.NowPlaying
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.data.model.Surah
@@ -98,8 +99,8 @@ class EnglishPausesTest {
     fun `a marked stop is looked for where the next word is first said`() {
         val words = listOf("رَبِّنَاۗ", "وَمَا", "يَذَّكَّرُ").mapIndexed { i, w -> Word(i + 1, w, "", "") }
         val said = listOf(Segment(1, 0, 900), Segment(2, 900, 1500), Segment(1, 1500, 2400), Segment(2, 2400, 3000), Segment(3, 3000, 4000))
-        assertEquals(listOf(900L), EnglishPauses.stopBoundaries(words, said))
-        assertTrue(EnglishPauses.stopBoundaries(words, emptyList()).isEmpty())
+        assertEquals(listOf(900L), WaslByVoice.stopBoundaries(words, said))
+        assertTrue(WaslByVoice.stopBoundaries(words, emptyList()).isEmpty())
     }
 
     @Test
@@ -194,9 +195,9 @@ class EnglishPausesTest {
         val marked = loudness.pausesWith(listOf(53135L))
         assertEquals(1, marked.size)
         assertEquals(53140.0, marked[0].startMs.toDouble(), 20.0)
-        assertTrue(EnglishPauses.marksStop("رَبِّنَاۗ"))
-        assertTrue(EnglishPauses.marksStop("مُتَشَٰبِهَٰتٞۖ"))
-        assertTrue(!EnglishPauses.marksStop("رَبِّنَا"))
+        assertTrue(WaslByVoice.marksStop("رَبِّنَاۗ"))
+        assertTrue(WaslByVoice.marksStop("مُتَشَٰبِهَٰتٞۖ"))
+        assertTrue(!WaslByVoice.marksStop("رَبِّنَا"))
     }
 
     @Test

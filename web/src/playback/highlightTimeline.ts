@@ -1,6 +1,6 @@
-import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../domain/HighlightSync'
-import { WashClock, type WashSpan } from '../domain/HighlightWash'
-import { stoppedBefore, type AudibleSilence } from '../domain/WaslByVoice'
+import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../shared/HighlightSync'
+import { washClock, type WashClock, type WashSpan } from '../shared/HighlightWash'
+import { stoppedBefore, type AudibleSilence } from '../shared/WaslByVoice'
 import { getTuning } from '../ui/reader/InkEngine'
 
 /** Shared frame authority. DOM masks read it without publishing React frame state. */
@@ -25,7 +25,7 @@ class HighlightTimeline {
     const state = this.state
     if (!state) return null
     return { item: state.sample.item, inkGeneration: state.sample.inkGeneration,
-      clock: new WashClock({ ...span, startMs, durationMs: Math.max(1, wallDurationMs * state.sample.speed) }) }
+      clock: washClock({ ...span, startMs, durationMs: Math.max(1, wallDurationMs * state.sample.speed) }) }
   }
 }
 export interface MediaWashWindow { item: HighlightFrame['item']; inkGeneration: number; clock: WashClock }

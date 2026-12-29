@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { WashClock } from '../HighlightWash'
+import { washClock } from '../HighlightWash'
 
 describe('gloss clock (Android GlossTailTest parity)', () => {
   it('a short word\'s gloss settles on after its arabic', () => {
-    const w = new WashClock({ startMs: 0, durationMs: 720, glossMinMs: 1000 })
+    const w = washClock({ startMs: 0, durationMs: 720, glossMinMs: 1000 })
     expect(w.progressAt(720)).toBe(1)
     expect(w.glossProgressAt(720)).toBeCloseTo(0.72, 6)
     expect(w.glossProgressAt(1000)).toBe(1)
   })
   it('a long word\'s gloss ends with its voice', () => {
-    const w = new WashClock({ startMs: 0, durationMs: 2000, glossMinMs: 1000 })
+    const w = washClock({ startMs: 0, durationMs: 2000, glossMinMs: 1000 })
     expect(w.glossProgressAt(1000)).toBeCloseTo(0.5, 6)
     expect(w.glossProgressAt(2000)).toBe(1)
   })
@@ -18,7 +18,7 @@ describe('gloss clock (Android GlossTailTest parity)', () => {
 /** Android VoiceGateTest: silence is not part of a word. */
 describe('voice gate', () => {
   const at = (startMs: number, durationMs: number, quiet: [number, number][] = [], voicedEndMs?: number) => {
-    const clock = new WashClock({ startMs, durationMs, voicedEndMs,
+    const clock = washClock({ startMs, durationMs, voicedEndMs,
       quiet: quiet.map(([a, b]) => ({ startMs: a, endMs: b })) })
     return (inkMs: number) => clock.progressAt(inkMs)
   }
@@ -73,7 +73,7 @@ describe('voice gate', () => {
   })
   it('the gloss holds in a pause, then settles on in plain time', () => {
     // Android GlossTailTest: quiet 300–500 and 700–1000 of a 1000 ms word.
-    const clock = new WashClock({ startMs: 0, durationMs: 1000, glossMinMs: 1000,
+    const clock = washClock({ startMs: 0, durationMs: 1000, glossMinMs: 1000,
       quiet: [{ startMs: 300, endMs: 500 }, { startMs: 700, endMs: 1000 }] })
     expect(clock.progressAt(700)).toBe(1)
     expect([700, 1000, 1200].map((t) => clock.glossProgressAt(t))).toEqual([0.5, 0.8, 1])

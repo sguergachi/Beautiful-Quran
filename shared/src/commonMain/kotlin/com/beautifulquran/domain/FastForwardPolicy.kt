@@ -1,4 +1,4 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
 
@@ -15,7 +15,7 @@ import com.beautifulquran.data.model.Segment
  * "Past halfway" uses the same time-based midpoint so natural play past half
  * the ayah advances to the next verse on the first FF (#560).
  */
-internal object FastForwardPolicy {
+object FastForwardPolicy {
 
     sealed class Action {
         data class SeekToMidpoint(val ayah: Int, val positionMs: Long) : Action()

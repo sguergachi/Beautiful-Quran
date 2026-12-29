@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Reciter, SurahContent } from '../../data/models'
-import { BASMALAH_PLAYLIST_AYAH } from '../../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../../shared/Basmalah'
 import { buildPlaylist } from '../playlistPlan'
 
 const reciter: Reciter = {

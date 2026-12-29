@@ -1,28 +1,58 @@
 import { describe, expect, it } from 'vitest'
+import * as search from '../WordSearch'
 import {
-  arabicQueryTerms,
-  arabicWordRelevance,
-  ayahHighlightSpans,
-  conceptRelevance,
-  englishTranslationHighlightSpans,
-  searchHitHighlightSpans,
-  glossAlignmentRelevance,
   filterSurahs,
-  isWordSearchQuery,
-  matchWordSearch,
-  matchWordSearchAsync,
   normalizeArabicForSearch,
-  parseAyahReference,
-  parseSearchQuery,
-  sameAyahGlossLine,
-  searchTextRelevance,
+  searchHitHighlightSpans,
   sectionWordSearchHits,
   shouldRunWordSearch,
   spellingCorrection,
-  windowAroundMatch,
-  type WordSearchIndexEntry,
+  WordSearchIndex,
+  WordSearchLexicon,
+  type RelatedSearchTerm,
+  type SearchConcept,
   type WordSearchHit,
+  type WordSearchRow,
+  type WordSearchSources,
 } from '../WordSearch'
+
+/** `matchWordSearch` over a handful of words, with its own small vocabulary. */
+function matchWordSearch(
+  rows: WordSearchRow[],
+  query: string,
+  maxHits = 400,
+  concepts: SearchConcept[] = [],
+  thesaurus = new Map<string, RelatedSearchTerm[]>(),
+  sources?: WordSearchSources,
+): WordSearchHit[] {
+  return search.matchWordSearch(
+    WordSearchIndex.of(rows), query, maxHits, new WordSearchLexicon(concepts, thesaurus), sources,
+  )
+}
+
+function matchWordSearchAsync(
+  rows: WordSearchRow[],
+  query: string,
+  maxHits = 400,
+  isCancelled?: () => boolean,
+  concepts: SearchConcept[] = [],
+  thesaurus = new Map<string, RelatedSearchTerm[]>(),
+  sources?: WordSearchSources,
+): Promise<WordSearchHit[]> {
+  return search.matchWordSearchAsync(
+    WordSearchIndex.of(rows), query, maxHits, isCancelled, new WordSearchLexicon(concepts, thesaurus), sources, 0,
+  )
+}
+
+/** Gold spans of [text] alone, with no hit behind it. */
+const goldSpans = (text: string, query: string, gloss = '', label = '', terms: string[] = []) =>
+  searchHitHighlightSpans(
+    { displayText: text, translation: gloss, matchLabel: label || null, matchTerms: terms, matchReason: 'Text match' },
+    query,
+  )
+
+/** With nothing in it to point at, a result goes gold whole rather than showing none. */
+const allGold = (text: string) => [{ text, highlighted: true }]
 
 function entry(
   surahId: number,
@@ -32,18 +62,14 @@ function entry(
   translation: string,
   transliteration = '',
   ayahText = arabic,
-): WordSearchIndexEntry {
-  const norm = normalizeArabicForSearch(arabic)
+): WordSearchRow {
   return {
     surahId,
     ayahNumber: ayah,
     position,
     arabic,
-    arabicNorm: norm,
     translation,
-    translationLower: translation.toLowerCase(),
     transliteration,
-    transliterationLower: transliteration.toLowerCase(),
     root: '',
     ayahText,
     ayahTranslation: '',
@@ -70,7 +96,7 @@ describe('bracketed search phrase highlighting', () => {
       expect(hits).toHaveLength(1)
       expect(hits[0]!.targetPositions).toEqual([2, 3])
       expect(hits[0]!.matchReason).toBe('Text match')
-      expect(englishTranslationHighlightSpans(hits[0]!.displayText!, query, '')
+      expect(goldSpans(hits[0]!.displayText!, query, '')
         .filter((s) => s.highlighted).map((s) => s.text)).toEqual(['(does) not love'])
     }
     expect(matchWordSearch(entries, "doesn't", 400, [], new Map(), sources)[0]!.targetPositions).toEqual([2])
@@ -87,7 +113,7 @@ describe('bracketed search phrase highlighting', () => {
   ])('preserves and highlights %s', (phrase) => {
     for (const query of ['does not love', '"does not love"']) {
       const text = `And Allah ${phrase} corruption.`
-      const spans = englishTranslationHighlightSpans(text, query, '')
+      const spans = goldSpans(text, query, '')
       expect(spans.filter((s) => s.highlighted).map((s) => s.text).join('')).toBe(phrase)
       expect(spans.map((s) => s.text).join('')).toBe(text)
     }
@@ -95,22 +121,21 @@ describe('bracketed search phrase highlighting', () => {
 
   it('keeps order, boundaries, typed prefixes, and repeated occurrences', () => {
     for (const text of ['undoes not love']) {
-      expect(englishTranslationHighlightSpans(text, 'does not love', '').some((s) => s.highlighted)).toBe(false)
+      expect(goldSpans(text, 'does not love', '')).toEqual(allGold(text))
     }
     const text = '(does) not lovely'
-    expect(englishTranslationHighlightSpans(text, 'does not love', '')
+    expect(goldSpans(text, 'does not love', '')
       .filter((s) => s.highlighted).map((s) => s.text)).toEqual([text])
-    expect(englishTranslationHighlightSpans(text, '"does not love"', '')
-      .some((s) => s.highlighted)).toBe(false)
+    expect(goldSpans(text, '"does not love"', '')).toEqual(allGold(text))
     const repeated = '(does) not love and does [not] love and does not love'
-    expect(englishTranslationHighlightSpans(repeated, 'does not love', '')
+    expect(goldSpans(repeated, 'does not love', '')
       .filter((s) => s.highlighted).map((s) => s.text))
       .toEqual(['(does) not love', 'does [not] love', 'does not love'])
   })
 
   it('anchors a long snippet at the bracketed phrase', () => {
     const lead = Array.from({ length: 40 }, (_, i) => `w${i + 1}`).join(' ')
-    const spans = englishTranslationHighlightSpans(`${lead} (does) not love corruption`, 'does not love', '')
+    const spans = goldSpans(`${lead} (does) not love corruption`, 'does not love', '')
     expect(spans.filter((s) => s.highlighted).map((s) => s.text)).toEqual(['(does) not love'])
     expect(spans.map((s) => s.text).join('')).toMatch(/^…/)
   })
@@ -123,10 +148,9 @@ describe('bracketed search phrase highlighting', () => {
       expect(spans.filter((s) => s.highlighted).map((s) => s.text)).toEqual(['love', 'does', 'not'])
       expect(spans.map((s) => s.text).join('')).toBe(hit.displayText)
     }
-    const separated = englishTranslationHighlightSpans('does [ever] not love', 'does not love', '')
+    const separated = goldSpans('does [ever] not love', 'does not love', '')
     expect(separated.filter((s) => s.highlighted).map((s) => s.text)).toEqual(['does', 'not', 'love'])
-    expect(englishTranslationHighlightSpans('does [ever] not love', '"does not love"', '')
-      .some((s) => s.highlighted)).toBe(false)
+    expect(goldSpans('does [ever] not love', '"does not love"', '')).toEqual(allGold('does [ever] not love'))
   })
 })
 
@@ -283,23 +307,6 @@ describe('matchWordSearch', () => {
     expect(quoted.every((h) => h.matchReason === 'Text match')).toBe(true)
   })
 
-  it('needs the typed Arabic word to begin the word or follow a known proclitic', () => {
-    // Never inside another word: رب is not in ضرب, له is not in الله.
-    expect(arabicWordRelevance('ضرب', 'رب', false)).toBe(0)
-    expect(arabicWordRelevance('اقترب', 'رب', false)).toBe(0)
-    expect(arabicWordRelevance('الله', 'له', false)).toBe(0)
-    expect(arabicWordRelevance('رحيم', 'رحيم', false)).toBe(3_200)
-    expect(arabicWordRelevance('الرحيم', 'رحيم', false)).toBe(3_000)
-    expect(arabicWordRelevance('وللرحيم', 'رحيم', false)).toBe(3_000)
-    expect(arabicWordRelevance('رحيما', 'رحيم', false)).toBe(2_800)
-    expect(arabicWordRelevance('برحمته', 'رحمت', false)).toBe(2_700)
-    // Quoted: the whole word, bare or behind a proclitic, nothing longer.
-    expect(arabicWordRelevance('الرحيم', 'رحيم', true)).toBe(3_000)
-    expect(arabicWordRelevance('رحيما', 'رحيم', true)).toBe(0)
-    expect(arabicQueryTerms('فِي سَبِيلِ ٱللَّهِ')).toEqual(['سبيل', 'الله'])
-    expect(arabicQueryTerms('في')).toEqual(['في'])
-  })
-
   it('never matches quoted Arabic inside longer words', () => {
     const entries = [
       { ...entry(1, 1, 3, 'ٱلرَّحۡمَٰنِ', 'the Most Gracious'), root: 'رحم' },
@@ -431,14 +438,12 @@ describe('matchWordSearch', () => {
     expect(matchWordSearch(index, '"merciful"')).toHaveLength(2)
     expect(matchWordSearch(index, '“merciful”')).toHaveLength(2)
     expect(matchWordSearch(index, '"mercy"')).toEqual([])
-    expect(isWordSearchQuery('""')).toBe(false)
+    expect(shouldRunWordSearch('""')).toBe(false)
   })
 
   it('matches typed text only at word edges and colors the complete word', () => {
-    expect(searchTextRelevance('the', { text: 'he', exactOnly: false })).toBe(0)
-    expect(searchTextRelevance('Hellfire', { text: 'hell', exactOnly: false })).toBeGreaterThan(0)
     expect(
-      englishTranslationHighlightSpans('in Hellfire forever', 'hell', '')
+      goldSpans('in Hellfire forever', 'hell', '')
         .filter((span) => span.highlighted)
         .map((span) => span.text),
     ).toEqual(['Hellfire'])
@@ -480,9 +485,7 @@ describe('matchWordSearch', () => {
     }
     expect(spellingCorrection(matchWordSearch(index, 'corrupy', 400, [corruption]))).toBe('corrupt')
     expect(matchWordSearch(index, '"clemency"', 400, [concept])).toEqual([])
-    expect(
-      conceptRelevance(concept, parseSearchQuery('show me verses about clemency')),
-    ).toBeGreaterThan(0)
+    expect(matchWordSearch(index, 'show me verses about clemency', 400, [concept])).not.toEqual([])
 
     const lexical = [...index, entry(60, 1, 1, 'رَحْمَة', 'clemency')]
     expect(matchWordSearch(lexical, 'clemency', 400, [concept])[0]!.surahId).toBe(60)
@@ -571,7 +574,7 @@ describe('matchWordSearch', () => {
     expect(hit?.position).toBe(17)
     expect(hit?.translation).toBe('their hearts')
     expect(
-      englishTranslationHighlightSpans(
+      goldSpans(
         hit!.ayahTranslation,
         'corrupt',
         hit!.translation,
@@ -636,7 +639,7 @@ describe('matchWordSearch', () => {
     expect(firewood.targetPositions).toEqual([])
     expect(spellingCorrection(hits)).toBeNull()
     expect(
-      englishTranslationHighlightSpans(
+      goldSpans(
         'The Fire will burn the carrier of firewood',
         'hell',
         '',
@@ -644,15 +647,6 @@ describe('matchWordSearch', () => {
         fire.matchTerms,
       ).filter((span) => span.highlighted).map((span) => span.text),
     ).toEqual(['Fire'])
-    expect(
-      englishTranslationHighlightSpans(
-        firewood.displayText!,
-        'hell',
-        '',
-        firewood.matchLabel ?? '',
-        firewood.matchTerms,
-      ).some((span) => span.highlighted),
-    ).toBe(false)
     expect(searchHitHighlightSpans(firewood, 'hell'))
       .toEqual([{ text: firewood.displayText, highlighted: true }])
     expect(searchHitHighlightSpans({ ...firewood, displayText: '' }, 'hell'))
@@ -668,7 +662,7 @@ describe('matchWordSearch', () => {
     ]
 
     const hit = matchWordSearch(rooted, 'constsnt').find(({ surahId }) => surahId === 3)!
-    const highlighted = englishTranslationHighlightSpans(
+    const highlighted = goldSpans(
       hit.displayText!,
       'constsnt',
       hit.translation,
@@ -681,7 +675,7 @@ describe('matchWordSearch', () => {
   })
 
   it('targets a nearby visible gloss for a translation-only auxiliary', () => {
-    const cases: Array<[WordSearchIndexEntry[], number]> = [
+    const cases: Array<[WordSearchRow[], number]> = [
       [[
         { ...entry(2, 17, 16, 'فِي', '(so) not'), ayahTranslation: 'they could not see' },
         { ...entry(2, 17, 17, 'يُبْصِرُونَ', '(do) they see'), ayahTranslation: 'they could not see' },
@@ -721,13 +715,6 @@ describe('matchWordSearch', () => {
     expect(hit?.translation).toBe('')
   })
 
-  it('aligns glosses by bounded words and inflections, never substrings', () => {
-    expect(glossAlignmentRelevance('Indeed, I', 'in')).toBe(0)
-    expect(glossAlignmentRelevance('their hearts', 'heart')).toBeGreaterThan(0)
-    expect(glossAlignmentRelevance('(do) they see', 'see')).toBeGreaterThan(0)
-    expect(glossAlignmentRelevance('(to) doing (it)', 'do')).toBeGreaterThan(0)
-  })
-
   it('keeps exact matches ahead of fuzzy neighbors', () => {
     const neighbors = [entry(1, 1, 1, 'قَالَ', 'lone'), entry(2, 1, 1, 'حُبّ', 'love')]
     expect(matchWordSearch(neighbors, 'love', 1).map((h) => h.translation)).toEqual(['love'])
@@ -735,15 +722,15 @@ describe('matchWordSearch', () => {
 
   it('rejects short queries', () => {
     expect(matchWordSearch(index, 'a')).toEqual([])
-    expect(isWordSearchQuery('a')).toBe(false)
-    expect(isWordSearchQuery('ab')).toBe(true)
+    expect(shouldRunWordSearch('a')).toBe(false)
+    expect(shouldRunWordSearch('ab')).toBe(true)
   })
 
   it('async match equals sync and stops early when cancelled mid-scan', async () => {
     const sync = matchWordSearch(index, 'merciful')
     expect(await matchWordSearchAsync(index, 'merciful')).toEqual(sync)
 
-    const big: WordSearchIndexEntry[] = []
+    const big: WordSearchRow[] = []
     for (let i = 0; i < 9_000; i++) {
       big.push(entry(1, 1, i + 1, 'و', 'and', 'wa'))
     }
@@ -778,6 +765,13 @@ describe('sectionWordSearchHits', () => {
       ayahTranslation: '',
       surahNameTransliteration: 'Al-Baqarah',
       surahNameArabic: 'البقرة',
+      matchLabel: null,
+      matchTerms: [],
+      targetPositions: [],
+      correctedQuery: null,
+      matchReason: 'Text match',
+      displayText: 'and',
+      displaySource: 'word_gloss',
     }))
     const collapsed = sectionWordSearchHits(hits, new Set(), 3)
     expect(collapsed).toHaveLength(1)
@@ -791,22 +785,11 @@ describe('sectionWordSearchHits', () => {
   })
 })
 
-describe('ayahHighlightSpans', () => {
-  it('marks the word at position', () => {
-    const text = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'
-    const spans = ayahHighlightSpans(text, 3, 'ٱلرَّحۡمَٰنِ')
-    expect(spans.filter((s) => s.highlighted).map((s) => s.text)).toEqual([
-      'ٱلرَّحۡمَٰنِ',
-    ])
-    expect(spans.map((s) => s.text).join('')).toBe(text)
-  })
-})
-
-describe('englishTranslationHighlightSpans', () => {
+describe('searchHitHighlightSpans', () => {
   it('prefers the typed query in the ayah translation', () => {
     const ayah =
       'In the name of Allah, the Entirely Merciful, the Especially Merciful.'
-    const spans = englishTranslationHighlightSpans(
+    const spans = goldSpans(
       ayah,
       'Merciful',
       'the Most Merciful',
@@ -820,7 +803,7 @@ describe('englishTranslationHighlightSpans', () => {
 
   it('falls back to a gloss token when the query is Arabic', () => {
     const ayah = 'And He is the Oft-Returning, the Merciful.'
-    const spans = englishTranslationHighlightSpans(
+    const spans = goldSpans(
       ayah,
       'التواب',
       '(is) the Oft-returning (to mercy)',
@@ -833,7 +816,7 @@ describe('englishTranslationHighlightSpans', () => {
   })
 
   it('chooses the word that won typo fallback instead of a function word', () => {
-    const spans = englishTranslationHighlightSpans(
+    const spans = goldSpans(
       'And the companions of Paradise will call out',
       'calp',
       'And they will call out',
@@ -842,21 +825,17 @@ describe('englishTranslationHighlightSpans', () => {
       'call',
     ])
     expect(
-      englishTranslationHighlightSpans(
+      goldSpans(
         'their inscription was guidance',
         'calp',
         '(was) calmed',
-      ).some((span) => span.highlighted),
-    ).toBe(false)
-    expect(
-      englishTranslationHighlightSpans('They will answer', 'calp', 'will').some(
-        (span) => span.highlighted,
       ),
-    ).toBe(false)
+    ).toEqual(allGold('their inscription was guidance'))
+    expect(goldSpans('They will answer', 'calp', 'will')).toEqual(allGold('They will answer'))
   })
 
   it('uses every visible related concept word for semantic results', () => {
-    const spans = englishTranslationHighlightSpans(
+    const spans = goldSpans(
       'Peace and reconciliation brought tranquility and stillness.',
       'calm',
       '',
@@ -875,7 +854,7 @@ describe('englishTranslationHighlightSpans', () => {
   it('windows the snippet around a mid-ayah match', () => {
     const lead = Array.from({ length: 40 }, (_, i) => `w${i + 1}`).join(' ')
     const ayah = `${lead} resting place more words after that keep going`
-    const spans = englishTranslationHighlightSpans(ayah, 'rest', 'a resting place')
+    const spans = goldSpans(ayah, 'rest', 'a resting place')
     const text = spans.map((s) => s.text).join('')
     expect(text.toLowerCase()).toContain('resting')
     expect(
@@ -898,7 +877,7 @@ describe('matchWordSearch gloss-line fallback', () => {
     expect(hits[0]!.displayText!.toLowerCase()).toContain('resting')
     expect(hits[0]!.displayText).toContain('the earth')
     expect(hits[0]!.displayText).toContain('and the sky')
-    const spans = englishTranslationHighlightSpans(
+    const spans = goldSpans(
       hits[0]!.displayText!,
       'rest',
       hits[0]!.translation,
@@ -919,25 +898,15 @@ describe('matchWordSearch gloss-line fallback', () => {
       entry(25, 70, 12, 'سَلَـٰمٰا', 'Peace'),
       entry(25, 70, 13, 'سَلَـٰمٰا', 'Peace'),
     ]
-    expect(sameAyahGlossLine(entries, 2)).toBe(
+    expect(matchWordSearch(entries, 'righteous')[0]!.displayText).toBe(
       'Except righteous deeds Allah will replace their evil deeds Peace Peace',
     )
   })
 })
 
-describe('windowAroundMatch', () => {
-  it('keeps neighbors and adds ellipsis', () => {
-    const text = 'one two three four five six seven eight nine ten eleven twelve'
-    expect(windowAroundMatch(text, 'seven', 2, 2)).toBe(
-      '…five six seven eight nine…',
-    )
-  })
-})
-
-describe('shouldRunWordSearch / parseAyahReference', () => {
+describe('shouldRunWordSearch', () => {
   it('skips ayah references', () => {
     expect(shouldRunWordSearch('2:255')).toBe(false)
-    expect(parseAyahReference('2:255')).toEqual({ surah: 2, ayah: 255 })
     expect(shouldRunWordSearch('mercy')).toBe(true)
   })
 })

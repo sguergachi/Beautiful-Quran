@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.home
 
+import com.beautifulquran.domain.filterSurahs
 import com.beautifulquran.data.model.Surah
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

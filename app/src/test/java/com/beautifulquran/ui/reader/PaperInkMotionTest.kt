@@ -4,6 +4,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.TajweedPacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

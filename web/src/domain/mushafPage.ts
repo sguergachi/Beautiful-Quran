@@ -1,4 +1,4 @@
-import { surahOpensWithBasmalahPreface } from './Basmalah'
+import { surahOpensWithBasmalahPreface } from '../shared/Basmalah'
 
 /** One Hafs word placed on a printed Madinah line. */
 export interface MushafToken {

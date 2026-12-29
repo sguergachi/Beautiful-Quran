@@ -50,7 +50,7 @@ optional timing-content backend.
 
 | Layer | Android source of truth | Web starting point |
 |---|---|---|
-| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | `web/src/domain/HighlightEngine.ts` + shared cases |
+| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | Same Kotlin via `@bq/shared`; thin wrapper in `web/src/shared/` |
 | Focus / scroll | `ui/reader/focus/FocusEngine.kt` + `ReaderFocusController` | Mirrored under `web/src/ui/reader/focus/`; DOM controller stays platform-specific |
 | Ink policy | `ui/reader/InkEngine.kt` + `InkEngineTest` | `web/src/ui/reader/InkEngine.ts`; render policy stays outside the engine |
 | Draw primitives | `ui/theme/Fade.kt` (`letterFadeIn`, `shapedWordBloom`, `inkSmootherstep`) | Port math; web uses the same smootherstep mask wash (soft faded edge — never hard peels) |
@@ -121,8 +121,8 @@ Port exactly:
 - `PreparedTimings` with precomputed `maxBefore` / `repeatStart`
 - `ActiveInfo` fields: `position`, `startMs`, `endMs`, `isRepeat`, `highWater`, `repeatStart`
 
-Acceptance: every case in `HighlightEngineTest` has a Vitest twin; same
-inputs → same outputs.
+Both apps run the same Kotlin; Vitest replays JVM-generated fixtures through the
+web build (`web/src/shared/__fixtures__/parity.json`).
 
 ### 5.2 `FocusEngine` (pure)
 
@@ -1016,12 +1016,8 @@ web/
     timings/          # generated lazy corpora keyed by reciter id
     fonts/            # hafs, eb-garamond, cormorant
   src/
-    domain/
-      HighlightEngine.ts
-      HighlightSync.ts
-      HighlightClock.ts  # V1 comparison fixtures only
-      Basmalah.ts
-      WordSearch.ts
+    shared/              # thin wrappers over ../shared's Kotlin/JS build (@bq/shared)
+    domain/              # web-only Mushaf page helpers
     data/
       database.ts
       repository.ts
@@ -1086,7 +1082,7 @@ A phase is done only when:
 | React per-frame jank | Boundary-only store updates; rAF/CSS for wash progress |
 | Safari audio / autoplay | User gesture to start; Media Session; clear play affordance |
 | Font licensing / size | Bundle existing app fonts; subset Latin if needed; Hafs full |
-| Drift from Android engines | Shared test vectors; when Android engine changes, update web twin in same PR when possible |
+| Drift from Android engines | The web runs the Android engines themselves (`:shared` → Kotlin/JS); parity fixtures check the build |
 | Marketing opacity wash confusion | Product code lives under `web/src/render`; leave `docs/ink-fade.js` as site-only |
 
 ## 15. Decision checklist (approve before coding)

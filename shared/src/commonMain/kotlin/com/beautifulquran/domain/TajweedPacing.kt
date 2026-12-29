@@ -209,6 +209,12 @@ object TajweedPacing {
         private val positions: FloatArray,
         /** Pronounced letters — drives the paced feather width. */
         val letterCount: Int,
+        /**
+         * Whether the word holds a letter of its own, not only the opening one
+         * an idghām hums into. The web's tarjīʿ light needs one before it
+         * listens; Android lets the voice alone decide.
+         */
+        val hasStrongHold: Boolean,
         private val letterCurve: Curve? = null,
     ) {
         /** Centre the wash's soft edge on each letter hold. The renderer travels
@@ -233,6 +239,7 @@ object TajweedPacing {
                 rampTimes,
                 rampPositions,
                 letterCount,
+                hasStrongHold,
                 letterCurve ?: this,
             )
         }
@@ -254,7 +261,7 @@ object TajweedPacing {
             return Curve(
                 FloatArray(kept.size + 1) { i -> if (i < kept.size) times[kept[i]] / span else 1f },
                 FloatArray(kept.size + 1) { i -> if (i < kept.size) positions[kept[i]] else 1f },
-                letterCount, letterCurve?.cutAt(span),
+                letterCount, hasStrongHold, letterCurve?.cutAt(span),
             )
         }
 
@@ -280,7 +287,7 @@ object TajweedPacing {
             }
             for (i in 1 until x.size) x[i] = maxOf(x[i], x[i - 1])
             x[x.lastIndex] = 1f
-            return Curve(t.toFloatArray(), x, letterCount)
+            return Curve(t.toFloatArray(), x, letterCount, hasStrongHold)
         }
 
         fun at(t: Float): Float {
@@ -520,6 +527,7 @@ object TajweedPacing {
             times = times.toFloatArray(),
             positions = positions.toFloatArray(),
             letterCount = letters,
+            hasStrongHold = held.indices.any { held[it] && !(waslEntry && it == 0) },
         )
     }
 

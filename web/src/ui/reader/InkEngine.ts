@@ -1,11 +1,11 @@
-import { tajweedCurve, voicedLetters, type PacingCurve } from '../../domain/tajweedPacing'
+import { tajweedCurve, voicedLetters, type PacingCurve } from '../../shared/tajweedPacing'
 import { cubicBezierEase } from '../theme/Fade'
 /**
  * Visual word-ink policy — port of Android `ui/reader/InkEngine.kt`.
  * Pure decision functions; no DOM.
  */
 import type { ActiveWord, Segment } from '../../data/models'
-import { MAX_FEATHER, basmalahWashProgress } from '../../domain/BasmalahWash'
+import { MAX_FEATHER, basmalahWashProgress } from '../../shared/BasmalahWash'
 
 export enum InkState {
   Plain = 'Plain',

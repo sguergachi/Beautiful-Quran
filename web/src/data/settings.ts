@@ -1,3 +1,4 @@
+import * as shared from '@bq/shared'
 import type { BrushCircleStyle } from '../ui/kit/brushMark'
 import { BRUSH_CIRCLE_STYLE_IDS } from '../ui/kit/brushMark'
 
@@ -17,17 +18,13 @@ export type MushafGlyphWiden = 0 | 4 | 6 | 8
 export const MUSHAF_GLYPH_WIDENS: MushafGlyphWiden[] = [0, 4, 6, 8]
 
 /** The pause that lasts as long as the verse's translation takes to read. */
-export const VERSE_GAP_AUTO = -1
+export const VERSE_GAP_AUTO: number = shared.SETTINGS_VERSE_GAP_AUTO.get()
 /** Seconds of silence after each verse (Settings → Playback). Android parity. */
 export const VERSE_GAP_CHOICES = [0, 1, 2, 3, 5, VERSE_GAP_AUTO]
-export const MAX_VERSE_GAP_SECONDS = 5
-export const VERSE_NUMBER_SCRIPTS: VerseNumberScript[] = ['arabic', 'english']
-export const PAGE_NUMBER_SCRIPTS: PageNumberScript[] = ['both', 'arabic', 'english']
-export const READING_MODES: ReadingMode[] = [
-  'arabic_english',
-  'english_only',
-  'arabic_only',
-]
+export const MAX_VERSE_GAP_SECONDS: number = shared.SETTINGS_MAX_VERSE_GAP_SECONDS.get()
+export const VERSE_NUMBER_SCRIPTS = shared.SETTINGS_VERSE_NUMBER_SCRIPTS.get() as VerseNumberScript[]
+export const PAGE_NUMBER_SCRIPTS = shared.SETTINGS_PAGE_NUMBER_SCRIPTS.get() as PageNumberScript[]
+export const READING_MODES = shared.SETTINGS_READING_MODES.get() as ReadingMode[]
 export type { BrushCircleStyle }
 
 /** Match Android SettingsScreen: 0.8f..1.6f with 8 intervals (9 snap points). */
@@ -109,35 +106,18 @@ export interface Settings {
   brushCircleStyle: BrushCircleStyle
 }
 
-const DEFAULTS: Settings = {
-  reciterId: 1,
-  favoriteReciterIds: [1, 2, 3, 4, 5, 6, 7],
-  pinnedSurahIds: [],
-  fontScale: 1,
-  readingMode: 'arabic_english',
-  readingLayout: 'scroll',
+/** Settings only the web has, and what a new reader gets for them. */
+const WEB_DEFAULTS = {
   pagePresentation: 'facing',
-  verseNumberScript: 'arabic',
-  pageNumberScript: 'both',
-  showWordGloss: true,
-  showTransliteration: false,
-  showTranslation: false,
-  englishLeafText: 'translation',
-  annotationsEnabled: true,
-  soundEffectsEnabled: true,
-  themeMode: 'system',
-  ayahSelectorSide: 'left',
-  lastSurah: 0,
-  lastAyah: 1,
   playbackSpeed: 1,
-  verseGapSeconds: 0,
-  autoplayNextChapter: false,
-  skipRepeatedBasmalah: true,
-  developerMode: false,
-  educationGuidesEnabled: false,
   gapless5Playback: true,
   mushafGlyphWiden: 6,
-  brushCircleStyle: 'baseline',
+} as const satisfies Partial<Settings>
+
+/** The rest start as they do on Android: `Settings.kt`, from Kotlin/JS. */
+const DEFAULTS: Settings = {
+  ...(shared.settingsDefaults() as Omit<Settings, keyof typeof WEB_DEFAULTS>),
+  ...WEB_DEFAULTS,
 }
 
 function clampBrushStyle(value: unknown): BrushCircleStyle {
@@ -182,11 +162,15 @@ export function reciterChoice(
   settings: Pick<Settings, 'favoriteReciterIds'>,
   reciterId: number,
 ): Pick<Settings, 'reciterId' | 'favoriteReciterIds'> {
-  const favorites = settings.favoriteReciterIds
-  return {
-    reciterId,
-    favoriteReciterIds: favorites.includes(reciterId) ? favorites : [...favorites, reciterId],
-  }
+  return { reciterId, favoriteReciterIds: shared.settingsFavoritesWith(settings.favoriteReciterIds, reciterId) }
+}
+
+/** Pin a chapter at the foot of the band, or unpin it. */
+export function pinnedChoice(
+  settings: Pick<Settings, 'pinnedSurahIds'>,
+  surahId: number,
+): Pick<Settings, 'pinnedSurahIds'> {
+  return { pinnedSurahIds: shared.settingsTogglePinned(settings.pinnedSurahIds, surahId) }
 }
 
 export function normalizeSettings(partial: Partial<Settings> = {}): Settings {

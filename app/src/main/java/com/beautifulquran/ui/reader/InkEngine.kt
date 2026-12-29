@@ -1,5 +1,7 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.ActiveWord
+import com.beautifulquran.domain.WaslByVoice
 import com.beautifulquran.ui.theme.lightink.lightInkSupported
 import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import androidx.compose.animation.core.CubicBezierEasing
@@ -964,7 +966,7 @@ object InkEngine {
         val pinned = EnglishPauses.pinned.value ?: return false
         if (pinned.surahId != verse.surahId || pinned.ayah != verse.number ||
             (reciterId != null && pinned.reciterId != reciterId)) return false
-        return com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pinned.ahead, EnglishPauses.marksStop(prevArabic))
+        return WaslByVoice.stopped(boundaryMs, pinned.ahead, WaslByVoice.marksStop(prevArabic))
     }
 
     /**
@@ -975,7 +977,7 @@ object InkEngine {
                            pauses: List<com.beautifulquran.domain.AudibleSilence>): String? =
         prevArabic?.takeUnless {
             tuning.waslByVoice && boundaryMs != null &&
-                com.beautifulquran.domain.WaslByVoice.stopped(boundaryMs, pauses, EnglishPauses.marksStop(it))
+                WaslByVoice.stopped(boundaryMs, pauses, WaslByVoice.marksStop(it))
         }
 
     /** Cross-word prefix bloom for a nūn/tanwīn connection, when enabled. */

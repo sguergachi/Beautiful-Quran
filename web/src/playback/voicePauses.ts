@@ -6,7 +6,7 @@
  * Android reads the loudness from the MP3's coded spectrum; here it comes from
  * the 8 kHz mono PCM the tarjīʿ worker already has, on the same ~13 ms hop.
  */
-import type { AudibleSilence } from '../domain/WaslByVoice'
+import type { AudibleSilence } from '../shared/WaslByVoice'
 
 const QUIET_DB = -20
 const MIN_MS = 180

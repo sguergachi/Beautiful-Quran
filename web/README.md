@@ -87,7 +87,8 @@ web bundle.
 ## Architecture
 
 ```
-src/domain/     HighlightEngine, HighlightClock, basmalah and search policy
+src/shared/     Thin wrappers over the Kotlin engines in ../shared (@bq/shared)
+src/domain/     Web-only Mushaf page helpers
 src/data/       WASM SQLite + separate IndexedDB word/QCF cache
 src/playback/   Dual HTMLAudioElement + Cache API prefetch + Media Session + rAF clock
 src/render/     WordUnit / HafsWord / AyahBlock (directional ink + paper-cover bloom)

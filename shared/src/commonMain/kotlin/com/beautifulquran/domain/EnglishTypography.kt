@@ -2,7 +2,8 @@ package com.beautifulquran.domain
 
 /** Typographic punctuation policy for the punctuation-free English gloss. */
 object EnglishTypography {
-    private val terminalPunctuation = Regex("[.!?…][\\\"'’”)]*$")
+    // Unescaped quote: JavaScript, which also runs this, refuses an escape that is not needed.
+    private val terminalPunctuation = Regex("[.!?…][\"'’”)]*$")
 
     /** Closes the ayah without guessing sentence boundaries from capitalization. */
     fun punctuate(glosses: List<String>): List<String> {
@@ -170,7 +171,8 @@ object EnglishTypography {
      * at the same indices.
      */
     fun fold(text: String): String {
-        if (text.none { it in TYPESET_MARKS }) return text
+        // One native scan per mark: far quicker in JavaScript than looking at each character.
+        if (TYPESET_MARKS.none { it in text }) return text
         return buildString(text.length) {
             text.forEach { c ->
                 append(
