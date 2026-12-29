@@ -70,14 +70,14 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute('content'),
-    '#0C0B09',
+    '#0c0b09',
   )
   await page.emulateMedia({ colorScheme: 'light' })
   await page.waitForTimeout(150)
   assert.equal(await page.locator('html').getAttribute('data-theme'), null)
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute('content'),
-    '#FAF3E8',
+    '#faf3e8',
   )
   await update({ themeMode: 'royal_green' })
   await page.emulateMedia({ colorScheme: 'dark' })

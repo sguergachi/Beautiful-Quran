@@ -1,6 +1,7 @@
 # Kotlin Multiplatform plan — one logic core for Android + web
 
-Status: **plan, not started** · Date: 2026-12-28 · Builds on
+Status: **Phases 0–5 built** (2026-12-29); only the optional §6.3 spike is
+undone · Date: 2026-12-28 · Builds on
 [WEB_CODE_SHARING.md](/docs/WEB_CODE_SHARING.md) (the duplication review).
 Owner decisions needed are marked **DECIDE**; everything else is sequenced so
 each step can stop without stranding the next.
@@ -199,7 +200,17 @@ then `web/src/domain/ReciterSync.ts` is **deleted**.
   more than the week, abandon KMP, keep Phase 0 permanently. The fixtures
   already end silent divergence; KMP is the upgrade, not the only fix.
 
-### Phase 2 — `:app` consumes `:shared` (androidTarget)
+### Phase 2 — `:app` consumes `:shared` (androidTarget) ✅ DONE
+
+Landed: `:app` depends on `project(":shared")`, and all pure domain code plus
+the models and settings it needs live in `shared/src/commonMain`. There is no
+`androidTarget()`: the code is plain Kotlin, so Android consumes the `jvm()`
+target and the KMP Android plugin is not needed. Release APK: 209,294,648 B,
+the same as before (dex code grew 5.8 kB, absorbed by zip alignment). Python
+tools find moved files through `tools/shared_kotlin.py`.
+
+Original text follows:
+
 
 - Add `androidTarget()`, point `:app` at `project(":shared")`, delete the
   copied sources from `app/src/main`. AGP is 9.5.2 / KGP 2.4.21 — use the
@@ -209,7 +220,25 @@ then `web/src/domain/ReciterSync.ts` is **deleted**.
 - **Gate:** `./gradlew testDebugUnitTest assembleRelease` green, APK size
   delta reported, R8 keeps the moved classes (they are the same packages).
 
-### Phase 3 — Engine migrations, in divergence order (per-engine PRs)
+### Phase 3 — Engine migrations, in divergence order (per-engine PRs) ✅ DONE
+
+Landed in one commit rather than per-engine PRs. The web runs the Kotlin
+tajweed, highlight, basmalah, English typography, fast-forward, search and
+settings-default code through the wrappers in `web/src/shared/`; the TypeScript
+twins are deleted. `web/src/domain/` keeps only the web-only `mushafPage.ts`.
+
+- Old against new: 201 searches (35,053 hits) had no differences; the engines
+  agree to 1.5e-7, the basmalah wash to 0.001 (whole-millisecond rounding).
+- Total web JS after this phase: 2,547,571 B, 859,203 B gzipped (+45.7 kB
+  gzipped over Phase 1).
+- Cost: short one-word searches take 2–3 times longer, in 12 ms slices so the
+  page stays responsive.
+- **Shared, but not used by the web yet:** `RepeatRewind`, `VerseJoins`, the
+  Mushaf geometry and the English leaf/alignment chain. The web has no screen
+  that calls them; adding those features is separate work.
+
+Original text follows:
+
 
 1. `TajweedPacing` (928 vs 351 — web is a subset today; behaviour differs now)
 2. `HighlightEngine` + `HighlightClock` + `HighlightSync` (+ `HighlightTrace` with the common SHA-256)
@@ -228,7 +257,16 @@ Each PR: move Kotlin, wire JS export, port or delete the TS twin's tests into
 commonTest/Phase-0 fixtures, delete the twin. **Gate per PR:** both test
 suites green, no fixture changes unless the PR is the behaviour change.
 
-### Phase 4 — Ink policy extraction (see §6; can run parallel to Phase 3)
+### Phase 4 — Ink policy extraction (see §6; can run parallel to Phase 3) ✅ DONE
+
+Landed: `InkPolicy.kt` and `InkKnobs.kt` in `:shared`. Android's `InkEngine`
+extends the policy; the web's `InkEngine.ts` stays as a thin wrapper over it.
+`InkEngineTest` passes unmodified. Old against new web ink: 419,966 comparisons
+over 13,920 words, identical but for one half-millisecond rounding. A 128-word
+verse now costs about 130 µs to work out, up from about 4 µs.
+
+Original text follows:
+
 
 Extract the pure half of `ui/reader/InkEngine.kt` into
 `domain/InkPolicy.kt` in `:shared`; Android `InkEngine` becomes a thin
@@ -237,7 +275,15 @@ Compose-state adapter over it; web deletes `web/src/ui/reader/InkEngine.ts`
 (1,068 lines) passes against the extracted policy with zero changes to its
 expectations.
 
-### Phase 5 — Design tokens (independent, days)
+### Phase 5 — Design tokens (independent, days) ✅ DONE
+
+Landed: `tools/generate_web_tokens.py` writes `tokens.css` and `tokens.ts` from
+the Android theme; `web.yml` runs it with `--check`. It replaced 172 hand-copied
+values, none of which differed. Total web JS after all phases: 2,557,734 B,
+861,816 B gzipped (+58.8 kB gzipped over the build before KMP).
+
+Original text follows:
+
 
 Generate CSS custom properties from `ui/theme/Theme.kt` + `Type.kt` into
 `web/src/ui/theme/tokens.css`, CI-checked like Phase 0's contract. This is
@@ -305,6 +351,7 @@ whole-word opacity or hard cuts. Any sharing scheme is judged against that.
 **DECIDE 2:** run the §6.3 spike after Phase 4, or close the question with
 D+E (my recommendation: D+E, spike only if the mask approximation visibly
 bothers you on web — it is the shipped, invariant-#7-compliant wash today).
+Still open after Phase 5: the spike has not been run.
 
 ## 7. Risks and how the plan contains them
 
