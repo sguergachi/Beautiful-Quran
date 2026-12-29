@@ -117,11 +117,11 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "AbdulBaset AbdulSamad portrait",
-        body = "Unknown author, from Muslim News (4 November 1966); public domain. Background removed, cropped, and toned to one ink.",
+        body = "Unknown author, from an Egyptian radio magazine (1955); public domain. Background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
-                "https://commons.wikimedia.org/wiki/File:Abdul_Basit_Abd_us-Samad_in_South_Africa_in_1966_(3)_(cropped).jpg",
+                "https://commons.wikimedia.org/wiki/File:Abdel_Basit_Abdel_Samad_1955.png",
             ),
         ),
     ),
@@ -250,6 +250,24 @@ internal val ACKNOWLEDGEMENTS = listOf(
             "background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink("Video", "https://www.youtube.com/watch?v=xOD4-oiae88"),
+            YouTubeAttributionLicense,
+        ),
+    ),
+    Acknowledgement(
+        title = "Fares Abbad portrait",
+        body = "آيات, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=EGv-lL72iOA"),
+            YouTubeAttributionLicense,
+        ),
+    ),
+    Acknowledgement(
+        title = "Hani Ar-Rifai portrait",
+        body = "آيات, the title card of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=63FyNbJo4EQ"),
             YouTubeAttributionLicense,
         ),
     ),

@@ -138,6 +138,8 @@ private fun reciterPortraitResource(reciter: Reciter): Int? = when (reciter.slug
     "Noreen_Siddiq_128kbps" -> R.drawable.reciter_siddique
     "Tawfeek_As-Sawaigh_128kbps" -> R.drawable.reciter_sawaigh
     "Mohammad_al_Tablaway_128kbps" -> R.drawable.reciter_tablawi
+    "Fares_Abbad_192kbps" -> R.drawable.reciter_abbad
+    "Hani_Rifai_192kbps" -> R.drawable.reciter_rifai
     else -> null
 }
 

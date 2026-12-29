@@ -27,16 +27,14 @@ FACE_TONE = 0.60     # median luminance of a face, unless TONE has its own
 BLACK, WHITE = 0.10, 0.88
 
 # Per photo: detector boxes corrected by eye, as (cx, cy, height) in pixels.
-FACES = {"abdul_basit": (272, 352, 232)}
+FACES = {"abbad": (347, 238, 212)}
+
+# A head seen from the side reaches further behind its face than before it: how
+# far, in canvases, the face stands left of the middle so the whole head fits.
+ASIDE = {"abbad": 0.10}
 
 # Where the matte takes in more than the sitter, the outline to keep.
 KEEP = {
-    "abdul_basit": [
-        (207, 162), (222, 150), (245, 143), (272, 143), (300, 150), (330, 166), (345, 195), (350, 236),
-        (364, 262), (371, 300), (372, 392), (386, 396), (412, 466), (470, 480), (540, 515),
-        (573, 570), (573, 812), (100, 812), (165, 520), (186, 470), (190, 412), (180, 390),
-        (175, 330), (176, 272), (190, 220),
-    ],
     # His cap, below the staple that holds the photo to its card.
     "husary": [
         (36, 60), (43, 42), (52, 32), (68, 27), (95, 25), (122, 26), (142, 28), (156, 34),
@@ -49,8 +47,14 @@ KEEP = {
     ],
 }
 
-# What the matte left out and the portrait wants: the head of his microphone.
+# What the matte left out and the portrait wants.
 ADD = {
+    # His dark shoulder, along its edge against a dark backdrop.
+    "abdul_basit": [
+        (300, 330), (322, 319), (365, 329), (395, 337), (420, 347), (450, 360), (490, 378), (490, 579),
+        (300, 579),
+    ],
+    # The head of his microphone.
     "siddique": [
         (516, 299), (536, 299), (554, 306), (564, 320), (568, 336), (568, 352), (575, 360), (578, 372),
         (574, 386), (564, 396), (552, 402), (528, 405), (484, 396), (478, 380), (480, 366), (479, 356),
@@ -65,7 +69,10 @@ DROP = {"maher": (0, 85, 122, 160)}
 TONE = {"siddique": 0.45}
 
 # Newspaper halftone: blur, in source pixels, that melts its dots.
-SCREEN = {"abdul_basit": 2.3}
+SCREEN = {"abdul_basit": 1.7}
+
+# Cropped close over the cap, but not into it: no fade where the photo ends above.
+HEADROOM = {"abdul_basit"}
 
 
 def matte(session, bgr):
@@ -103,13 +110,14 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def vignette(move, shape):
+def vignette(move, shape, headroom=False):
     """The bust dies away in an oval, and wherever its photo runs out."""
     yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
     oval = np.hypot((xx / SIZE - 0.5) / 0.5, (yy / SIZE - 0.46) / np.where(yy / SIZE < 0.46, 0.49, 0.53))
     h, w = shape[:2]
     k, left, top = move[0, 0], move[0, 2], move[1, 2]
-    margin = np.minimum.reduce([xx - left, left + w * k - xx, yy - top, top + h * k - yy])
+    above = np.full_like(yy, SIZE) if headroom else yy - top
+    margin = np.minimum.reduce([xx - left, left + w * k - xx, above, top + h * k - yy])
     return smooth((1 - oval) / 0.26) * smooth(margin / (SIZE * 0.12))
 
 
@@ -156,7 +164,8 @@ def main():
         print(f"{key}: {bgr.shape[1]}x{bgr.shape[0]} face ({cx:.0f},{cy:.0f}) h{fh:.0f}")
 
         k = SIZE * FACE_HEIGHT / fh
-        move = np.float32([[k, 0, SIZE * FACE_CENTRE[0] - cx * k], [0, k, SIZE * FACE_CENTRE[1] - cy * k]])
+        across = FACE_CENTRE[0] - ASIDE.get(key, 0)
+        move = np.float32([[k, 0, SIZE * across - cx * k], [0, k, SIZE * FACE_CENTRE[1] - cy * k]])
         if k < 0.5:  # warpAffine has no area filter: blur first
             bgr = cv2.GaussianBlur(bgr, (0, 0), 0.45 / k)
             alpha = cv2.GaussianBlur(alpha, (0, 0), 0.45 / k)
@@ -166,11 +175,11 @@ def main():
         alpha = cv2.warpAffine(alpha, move, (SIZE, SIZE), flags=how, borderValue=0).clip(0, 1)
 
         body = alpha > 0.9
-        alpha *= vignette(move, bgr.shape)
+        alpha *= vignette(move, bgr.shape, key in HEADROOM)
         low, high = np.percentile(grey[body], (1.5, 98.5))
         grey = ((grey - low) / (high - low)).clip(0, 1)
         yy, xx = np.mgrid[0:SIZE, 0:SIZE] / SIZE
-        face = (((xx - 0.5) / 0.13) ** 2 + ((yy - 0.49) / 0.16) ** 2 < 1) & body
+        face = (((xx - across) / 0.13) ** 2 + ((yy - 0.49) / 0.16) ** 2 < 1) & body
         mid = float(np.median(grey[face]))
         gamma = np.clip(np.log(TONE.get(key, FACE_TONE)) / np.log(np.clip(mid, 0.05, 0.95)), 0.5, 1.9)
         grey = BLACK + grey ** gamma * (WHITE - BLACK)
