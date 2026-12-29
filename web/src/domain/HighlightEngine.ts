@@ -30,9 +30,18 @@ export class PreparedTimings {
     private readonly repeatStartByIndex: Int32Array,
   ) {}
 
-  activeInfo(positionMs: number): ActiveInfo | null {
+  activeInfo(positionMs: number, leadMs?: number): ActiveInfo | null {
     const idx = this.activeOccurrence(positionMs)
-    return idx == null ? null : this.infoAtOccurrence(idx)
+    if (idx != null) return this.infoAtOccurrence(idx)
+    // Android `activeInfo(positionMs, leadMs)`: on a lead clock the closing
+    // word stays lit until the voice itself reaches its end.
+    if (leadMs != null && this.segments.length > 0) {
+      const end = this.segments[this.segments.length - 1]!.endMs
+      if (positionMs >= end && positionMs < end + leadMs) {
+        return this.infoAtOccurrence(this.segments.length - 1)
+      }
+    }
+    return null
   }
 
   /** The closing word once it has been said, else null: keeps a finished verse
