@@ -75,13 +75,13 @@ identity.
 1. A new device bootstraps the exact three-resource filter, follows QF-provided
    relative cursors, fetches required snapshots, and fetches the five verse
    supplements.
-2. The client joins QF rows to the 77,429 canonical word positions. Ten known
+2. The client joins QF rows to the 77,428 canonical word positions. Nine known
    canonical/QCF token-boundary differences are explicit and fail closed if QF
    changes their topology.
 3. Before publication, the client verifies all canonical words, all 6,236
    verses, the 604-page QCF layout, and every contiguous page-font codepoint.
 4. Android spools large snapshots to temporary cache files, parses one record
-   at a time into SQLite, and materializes a typed 77,429-row reader view in the
+   at a time into SQLite, and materializes a typed 77,428-row reader view in the
    same transaction. The files are deleted after success or failure. Rows,
    supplements, reader view, and the final opaque checkpoint commit atomically;
    a failed request, parse, validation, or write preserves the prior cache.
@@ -182,6 +182,8 @@ succeeds.
 The current Android and web apps bundle our own timings for all voices and never
 call `/api/timings`. This section, the backend and `tools/sync_qf_timings.py`
 serve versions installed before that switch, and can be retired with them.
+Those versions hold 2:72 in 11 words, one of them broken in two, so this private
+build keeps the split (`split_2_72` in `build_db.py`); the shipped text has 10.
 
 App IDs `1,2,3,4,5,7` correspond to QF chapter-recitation IDs `7,6,2,9,3,5`.
 Each device downloads a complete reciter through `/api/timings/<appReciterId>`.

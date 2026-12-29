@@ -204,9 +204,8 @@ private data class TopologyRule(
     val qfCount: Int,
 )
 
-/** Ten QAC/QCF token-boundary differences; counts changing makes the cache fail closed. */
+/** Nine QAC/QCF token-boundary differences; counts changing makes the cache fail closed. */
 private val TOPOLOGY_RULES = mapOf(
-    "2:72" to TopologyRule(4, 2, 4, 1),
     "2:181" to TopologyRule(3, 2, 3, 1),
     "8:6" to TopologyRule(4, 2, 4, 1),
     "13:37" to TopologyRule(8, 2, 8, 1),

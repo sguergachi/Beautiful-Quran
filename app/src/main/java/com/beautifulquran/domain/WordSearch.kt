@@ -28,7 +28,7 @@ data class WordSearchSources(
  * The ayah- and surah-level text every word of one ayah shares.
  *
  * Held **once per ayah** and referenced by each word's [WordSearchIndexEntry].
- * The index covers 77,429 word rows across only 6,236 ayahs, so storing these
+ * The index covers 77,428 word rows across only 6,236 ayahs, so storing these
  * four strings per *word* — which is what `Cursor.getString()` hands back, a
  * fresh instance per row — duplicated ~31 M characters and retained tens of
  * megabytes for the life of the process. One instance per ayah cuts that to

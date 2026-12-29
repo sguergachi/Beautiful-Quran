@@ -31,6 +31,24 @@ data class RuntimeMushafWord(
     val ayahPage: Int,
 )
 
+/**
+ * Rows saved while 2:72's word 4 was still split in two, on today's numbering.
+ * The second half never held a glyph or a gloss of its own, so it goes and the
+ * words after it move down by one.
+ */
+internal fun onOneWord272(words: List<RuntimeMushafWord>): List<RuntimeMushafWord> {
+    fun RuntimeMushafWord.is272() = surahId == 2 && ayahNumber == 72
+    if (words.none { it.is272() && it.position == 11 }) return words
+    return words.mapNotNull { word ->
+        when {
+            !word.is272() || word.position < 4 -> word
+            word.position == 4 -> word.copy(qcfSpanEnd = 4)
+            word.position == 5 -> null
+            else -> word.copy(position = word.position - 1, qcfSpanEnd = word.qcfSpanEnd - 1)
+        }
+    }
+}
+
 /** SQLite materializes the joined reader view once, inside the sync transaction. */
 internal interface QfRuntimeMushafStore {
     fun readerWords(): List<RuntimeMushafWord>
@@ -47,7 +65,7 @@ class RuntimeMushafCache(
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val json: Json = Json { ignoreUnknownKeys = true },
-    private val minimumWords: Int = 77_429,
+    private val minimumWords: Int = 77_428,
     private val expectedQcfPages: IntRange = 1..604,
     private val canonicalWords: () -> Map<Int, Map<Int, List<String>>> = { emptyMap() },
 ) {
@@ -276,7 +294,7 @@ class RuntimeMushafCache(
     }
 
     private fun parseStoredContent(): ParsedMushaf {
-        (store as? QfRuntimeMushafStore)?.readerWords()?.takeIf { it.size >= minimumWords }?.let {
+        (store as? QfRuntimeMushafStore)?.readerWords()?.let(::onOneWord272)?.takeIf { it.size >= minimumWords }?.let {
             return parsedRuntimeMushaf(it)
         }
         val wordRows = store.rows(QF_MUSHAF_RESOURCE, RECORD_TYPE)

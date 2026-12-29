@@ -797,6 +797,26 @@ private fun qcfRendered(
     return RenderedLineText(text = text, wordRanges = ranges, markRange = 0..-1)
 }
 
+/**
+ * [arabic] in the code points Digital Khatt draws. The face encodes the open
+ * tanwīn (U+08F0–08F2) and the imālah dot (U+065C) apart from the King Fahd
+ * text, and has no glyph for theirs: the mark would leave the word for another
+ * font and break its joins. It has no sajdah overline at all, so that is left
+ * out of the fallback leaf rather than drawn as something else.
+ */
+internal fun digitalKhattSpelling(arabic: String): String = buildString(arabic.length) {
+    arabic.forEach { mark ->
+        when (mark) {
+            '\u0657' -> append('\u08F0')
+            '\u065E' -> append('\u08F1')
+            '\u0656' -> append('\u08F2')
+            '\u06EA' -> append('\u065C')
+            '\u06E4' -> Unit
+            else -> append(mark)
+        }
+    }
+}
+
 private fun buildMushafLine(
     line: MushafLine,
     ink: androidx.compose.ui.graphics.Color,
@@ -809,7 +829,7 @@ private fun buildMushafLine(
         line.tokens.forEachIndexed { index, token ->
             val start = length
             withStyle(SpanStyle(color = ink)) {
-                append(token.word.arabic)
+                append(digitalKhattSpelling(token.word.arabic))
             }
             ranges += start until length
             if (token.endsAyah) {

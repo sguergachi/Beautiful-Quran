@@ -27,7 +27,6 @@ type TopologyRule = {
 }
 
 const TOPOLOGY_RULES = new Map<string, TopologyRule>([
-  ['2:72', { canonicalStart: 4, canonicalCount: 2, qfStart: 4, qfCount: 1 }],
   ['2:181', { canonicalStart: 3, canonicalCount: 2, qfStart: 3, qfCount: 1 }],
   ['8:6', { canonicalStart: 4, canonicalCount: 2, qfStart: 4, qfCount: 1 }],
   ['13:37', { canonicalStart: 8, canonicalCount: 2, qfStart: 8, qfCount: 1 }],

@@ -338,7 +338,7 @@ def write_db(rows: list[tuple[str, str, str]]) -> None:
     con.close()
 
 
-def write_fingerprint(version: str = "dictionary-v2.db") -> None:
+def write_fingerprint(version: str = "dictionary-v3.db") -> None:
     digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
     SHA_OUT.write_text(
         "# Fingerprint of data/dictionary.db, enforced by DatabaseFingerprintTest.\n"

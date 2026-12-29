@@ -25,7 +25,7 @@ repo = Path(__file__).resolve().parents[1]
 source = repo / "app/src/main/java/com/beautifulquran"
 corpus = {key: glosses.split('|') for key, _, glosses in
           (line.split('\t') for line in args.corpus.read_text().splitlines())}
-assert len(corpus) == 6236 and sum(map(len, corpus.values())) == 77429
+assert len(corpus) == 6236 and sum(map(len, corpus.values())) == 77428
 
 probe = r'''
 package com.beautifulquran.ui.reader
