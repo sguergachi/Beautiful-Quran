@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highlightAdvanceMs } from '../ReciterSync'
+import { highlightAdvanceMs } from '../../shared/ReciterSync'
 
 describe('ReciterSync', () => {
   it('runs Hani Ar-Rifai highlight 150 ms ahead', () => {

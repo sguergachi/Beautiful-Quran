@@ -44,7 +44,7 @@ import { tarjiSignal } from '../playback/tarjiSignal'
 import { voicePauses, type Loudness } from '../playback/voicePauses'
 import { stopBoundaries, type AudibleSilence } from '../domain/WaslByVoice'
 import { OutputLatency } from '../domain/OutputLatency'
-import { ReciterSync } from '../domain/ReciterSync'
+import { ReciterSync } from '../shared/ReciterSync'
 import {
   fastForwardAction,
   midpointMs,

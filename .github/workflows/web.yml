@@ -18,6 +18,10 @@ on:
       - 'app/src/main/java/com/beautifulquran/domain/TajweedPacing.kt'
       - 'app/src/main/java/com/beautifulquran/data/model/Models.kt'
       - 'app/src/main/java/com/beautifulquran/data/SettingsRepository.kt'
+      - 'shared/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/libs.versions.toml'
       - 'tools/ExportParityFixtures.kt'
       - 'tools/export_parity_fixtures.py'
       - 'tools/generate_web_contract.py'
@@ -43,6 +47,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build Kotlin/JS :shared library
+        working-directory: ${{ github.workspace }}
+        run: ./gradlew --no-daemon :shared:jsBrowserProductionLibraryDistribution
       - name: Install kotlinc
         env:
           KOTLIN_VERSION: '2.0.21'

@@ -173,6 +173,12 @@ android {
         assets.directories.add(
             qcfAssetsDir.get().asFile.parentFile.absolutePath,
         )
+        // Phase-1 KMP pilot: compile the four pure domain files directly from
+        // :shared/commonMain without yet pulling androidTarget() into :app.
+        // Phase 2 replaces this link with implementation(project(":shared")).
+        kotlin.directories.add(
+            rootProject.file("shared/src/commonMain/kotlin").absolutePath,
+        )
     }
     lint {
         // Media3's @UnstableApi opt-in trips lintVital on release builds; the

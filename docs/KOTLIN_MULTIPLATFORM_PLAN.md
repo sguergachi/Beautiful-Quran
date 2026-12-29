@@ -174,11 +174,19 @@ its twin. Original text follows:
 - **Gate:** a deliberate one-line change to `TajweedPacing.kt` constants turns
   a web test red. If it doesn't, the fixtures aren't wired.
 
-### Phase 1 — `:shared` pilot on four small files (~1 week incl. CI)
+### Phase 1 — `:shared` pilot on four small files ✅ DONE
 
-Move (git mv, package unchanged): `ReciterSync.kt` (34), `WaslByVoice.kt`
-(44), `Basmalah.kt` (31), `OutputLatency.kt` (83), plus their tests to
-`commonTest`. Android keeps compiling them from the `jvm()` target via a
+Landed: new `:shared` KMP module (`jvm()` + `js { browser(); nodejs(); useEsModules(); binaries.library(); generateTypeScriptDefinitions() }`, Kotlin 2.4.21, kotlinx-serialization 1.13.0). `ReciterSync.kt`, `WaslByVoice.kt`, `Basmalah.kt`, `OutputLatency.kt` (plus 1-line `AudibleSilence.kt`) moved via `git mv` into `shared/src/commonMain/kotlin/com/beautifulquran/domain/` with packages unchanged; `:app` links `shared/src/commonMain/kotlin` via AGP `kotlin.directories.add(...)` until Phase 2 switches it to `project(":shared")`. `settings.gradle.kts` switched to `RepositoriesMode.PREFER_PROJECT` so Kotlin/JS can register the `nodejs.org`/`yarnpkg` distribution repos (`KT-51379`).
+
+Thin `@JsExport` ES-module facade (`shared/src/jsMain/kotlin/com/beautifulquran/domain/JsPilotExports.kt`) uses JS `number`/`boolean`/`string`/`Float64Array`/`Int32Array` (no `BigInt`, no boxed collections). Vite/Vitest and `tsc` resolve `@bq/shared` directly from `shared/build/dist/js/productionLibrary/BeautifulQuran-shared.{mjs,d.mts}`, wrapped in `web/src/shared/*.ts`. `web/src/domain/ReciterSync.ts` is **deleted**; `web/src/shared/__tests__/pilot.test.ts` cross-checks all four Kotlin/JS exports against the remaining three TS twins. `.github/workflows/web.yml` builds `:shared:jsBrowserProductionLibraryDistribution` before `npm test` / `npm run build`.
+
+**Measured bundle delta (Gate):**
+- Emitted library: `BeautifulQuran-shared.mjs` 17 KB raw + `kotlin-kotlin-stdlib.mjs` 83 KB raw (`kotlinx-serialization-*.mjs` dead-code eliminated to 123 B each), zero npm dependencies.
+- After Vite/Rollup tree-shaking: `dist/assets/index-*.js` `1,025.21 kB` → `1,056.58 kB` (**+31.37 kB raw**); total `dist/assets/*.js` `2,369,217 B` → `2,400,582 B` (**+31,365 B raw**), gzipped `802,967 B` → `813,530 B` (**+10,563 B / +10.3 KB gz**).
+
+Original text follows:
+
+Move (git mv, package unchanged): `ReciterSync.kt` (34), `WaslByVoice.kt` (44), `Basmalah.kt` (31), `OutputLatency.kt` (83), plus their tests to `commonTest`. Android keeps compiling them from the `jvm()` target via a
 temporary source-set link in `:app` — or, simpler, `:app` does not consume
 `:shared` yet and Phase 1 proves only: JS package builds, Vite imports it,
 Vitest calls `ReciterSync` from Kotlin and matches the TS twin's answers,

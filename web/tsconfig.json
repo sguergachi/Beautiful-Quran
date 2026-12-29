@@ -19,7 +19,10 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "resolveJsonModule": true,
-    "types": ["vitest/globals"]
+    "types": ["vitest/globals"],
+    "paths": {
+      "@bq/shared": ["../shared/build/dist/js/productionLibrary/BeautifulQuran-shared.d.mts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }
