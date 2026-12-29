@@ -69,7 +69,7 @@ def validate_manifest(manifest):
     require(counts == {"verses": len(keys),
         "arabic_slots": sum(v["arabic_slots"] for v in manifest["verses"].values()),
         "printed_tokens": sum(v["printed_tokens"] for v in manifest["verses"].values())}, "Manifest counts differ")
-    require(counts["arabic_slots"] == 77429, "Canonical Arabic slots differ")
+    require(counts["arabic_slots"] == 77428, "Canonical Arabic slots differ")
     require(set(manifest["components"]) == set(COMPONENTS), "Incomplete component fingerprint")
     require(manifest["content_sha256"] == content_digest(), "Printed corpus/Arabic surfaces changed; export a new manifest")
     require(set(manifest["binding_components"]) == set(BINDING_COMPONENTS), "Missing text binding components")

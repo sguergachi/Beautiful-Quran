@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RootViewerState } from '../../../store/appStore'
 import {
   initialRootSections,
+  lemmaForDisplay,
   relatedRootForms,
   rootOccurrenceSections,
   type RootOccurrenceSection,
@@ -17,6 +18,13 @@ function occurrence(surahId: number, ayahNumber: number): RootViewerState['occur
     surahNameTransliteration: `Chapter ${surahId}`,
   }
 }
+
+describe('lemmaForDisplay', () => {
+  it('leaves out the homograph number', () => {
+    expect(lemmaForDisplay('هُود2')).toBe('هُود')
+    expect(lemmaForDisplay('كِتَٰب')).toBe('كِتَٰب')
+  })
+})
 
 describe('rootOccurrenceSections', () => {
   it('groups occurrences in Quran order', () => {

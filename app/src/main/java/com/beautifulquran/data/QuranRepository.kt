@@ -697,11 +697,11 @@ class QuranRepository(
         val wordFilter = keys?.let { wordSearchAyahFilter("w", it) }.orEmpty()
         // Word gloss lives in the runtime cache, never in the bundled database.
         val runtime = runtimeMushaf?.snapshotWords().orEmpty()
-        // Arabic search keys: 77,429 words but only ~14.7k distinct stripped
+        // Arabic search keys: 77,428 words but only ~14.7k distinct stripped
         // forms, so share one String per form (~3 MB of duplicates saved).
         val arabicKeys = HashMap<String, String>(16_384)
         // Read ayah-wide strings only 6,236 times. Joining them onto the word
-        // cursor decoded and discarded the same large strings 77,429 times,
+        // cursor decoded and discarded the same large strings 77,428 times,
         // making the first search pay for ~31 M transient characters.
         val contexts = HashMap<Int, WordSearchAyahContext>(keys?.size ?: 7_000)
         database.db.rawQuery(

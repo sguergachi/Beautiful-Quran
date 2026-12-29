@@ -100,6 +100,21 @@ Note the distinction the same research draws: *kashīda* is the calligraphic
 elongation of a stroke; *taṭwīl* (U+0640) is a straight extension character, a
 technological artifact rather than a feature of the script.
 
+**The words are spelled as the King Fahd Complex spells them.** The Hafs face
+is drawn for the Complex's own text, so a spelling it does not expect draws
+wrong. quran-json seated a dagger alef on a taṭwīl in 1,117 words the Complex
+leaves bare. Where the letter before it does not join (ا د ذ ر ز و ء) the stroke
+hung off the next letter and read as a broken connection (فَٱدَّـٰرَ, 2:72);
+elsewhere the alef fell past the end of the word (جَنَّـٰتٖ) or into the fatḥa
+(وَإِيَّـٰيَ). It also wrote the imālah dot of 11:41 as U+065C, which the face
+draws as a large ringed disc. `official_spelling` in `tools/build_db.py` corrects
+both, and `WORD_2_72` joins the one word quran-json broke in two (فَٱدَّٰرَٰءۡتُمۡ),
+whose hamza had lost its sukūn. Compared word by word with the Complex's text, what
+still differs is the wide kāf of كَلَّا, which the print itself does not always use.
+
+Digital Khatt, the Mushaf's fallback face, is encoded differently again: see
+`digitalKhattSpelling`.
+
 **We follow it as far as the medium allows.** We cannot kashida — the QCF faces
 carry each word as one drawn glyph — so a line reaches the measure by narrowing
 or stretching the whole letterform, bounded at 0.80 and 1.15. The word space is

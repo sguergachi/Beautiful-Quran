@@ -26,6 +26,7 @@ import {
 import { laneLexiconUrl, rootViewerReferences } from './rootViewerReferences'
 import {
   initialRootSections,
+  lemmaForDisplay,
   relatedRootForms,
   rootOccurrenceSections,
   ROOT_CHAPTER_PREVIEW_LIMIT,
@@ -419,7 +420,7 @@ function RootViewerBleed({
                             : 'root-lemma-pair'
                         }
                       >
-                        <p className="root-form-lemma" lang="ar" dir="rtl">{rv.lemma}</p>
+                        <p className="root-form-lemma" lang="ar" dir="rtl">{lemmaForDisplay(rv.lemma)}</p>
                         {visibleDictionaryRows.length === 1 ? (
                           <div className="root-lemma-elbow" aria-hidden="true">
                             <span className="root-lemma-elbow-arm" />
@@ -468,7 +469,7 @@ function RootViewerBleed({
                     </div>
                   ) : (
                     <>
-                      <p className="root-form-lemma" lang="ar" dir="rtl">{rv.lemma}</p>
+                      <p className="root-form-lemma" lang="ar" dir="rtl">{lemmaForDisplay(rv.lemma)}</p>
                       {(rv.pos || featureSummary(rv.features)) ? (
                         <p className="root-form-grammar root-lemma-meta">
                           {[rv.pos ? posLabel(rv.pos) : '', featureSummary(rv.features)]
@@ -592,7 +593,7 @@ function RootViewerBleed({
                 {visibleForms.map((entry) => (
                   <div className="root-related-row" key={`${entry.lemma}:${entry.pos}`}>
                     <span className="root-related-form">
-                      <span lang="ar" dir="rtl">{entry.lemma}</span>
+                      <span lang="ar" dir="rtl">{lemmaForDisplay(entry.lemma)}</span>
                       <span>{posLabel(entry.pos)}</span>
                     </span>
                     <span className="root-related-count">{entry.occurrenceCount === 1 ? 'once' : `${entry.occurrenceCount}×`}</span>

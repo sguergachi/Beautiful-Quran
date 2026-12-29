@@ -44,7 +44,7 @@ The follow-up Android and web clients will use only authenticated Production
 endpoints exposed by this allowlist: Content Sync for `mushafs:1`, English word
 translations `59`, and word transliterations `60`; those three snapshot
 routes; and five fixed verse lookups used to repair known ambiguities in the
-transliteration snapshot. The clients validate all 77,429 canonical words and
+transliteration snapshot. The clients validate all 77,428 canonical words and
 every QCF page-font run before advancing the opaque sync checkpoint.
 
 The Worker stores no Quran content or client cache. It caches only the
