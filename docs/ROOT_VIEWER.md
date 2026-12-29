@@ -190,6 +190,8 @@ Morphology stays a **build-time** concern (architecture invariant #2).
 `tools/build_db.py` fetches / caches the QAC morphology resource, maps it
 onto the app's canonical word segmentation (space-split Uthmani — same
 canon as WBW and timings), and writes derived tables into `quran.db`.
+Nine verses count words differently in QAC; `QAC_TOPOLOGY_RULES` lines them up,
+and any other difference fails the build.
 
 Shipped schema (written by `tools/build_db.py`):
 

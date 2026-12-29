@@ -1,6 +1,7 @@
 package com.beautifulquran
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,6 +39,25 @@ class StackPullTest {
             assertEquals(side, StackPull.Reader.turnDirection(side * 0.3f, 0f))
             assertEquals(side, StackPull.Reader.turnDirection(side * 0.15f, side * 2f))
         }
+    }
+
+    @Test
+    fun `settings gives way a little sooner than leaving for chapters`() {
+        val settings = StackPull.ReaderToSettings
+        assertEquals(1, settings.turnDirection(0.24f, 0f))
+        assertEquals(0, StackPull.Reader.turnDirection(0.24f, 0f))
+        assertEquals(1, settings.turnDirection(0.11f, 1.1f))
+        assertEquals(0, settings.turnDirection(0.16f, 0f))
+        assertEquals(0, settings.turnDirection(0.05f, 3f))
+        assertTrue(settings.sheetTravel(0.1f) > StackPull.Reader.sheetTravel(0.1f))
+    }
+
+    @Test
+    fun `only an open chapter holds on, and less toward settings`() {
+        assertSame(StackPull.ReaderToSettings, StackPull.forPull(fromChapter = true, pull = 0.2f))
+        assertSame(StackPull.Reader, StackPull.forPull(fromChapter = true, pull = -0.2f))
+        assertSame(StackPull.Light, StackPull.forPull(fromChapter = false, pull = 0.2f))
+        assertSame(StackPull.Light, StackPull.forPull(fromChapter = false, pull = -0.2f))
     }
 
     @Test

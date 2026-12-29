@@ -42,6 +42,11 @@ export function initialRootSections(
   )
 }
 
+/** The headword without the number QAC tells homographs apart by (هُود2). */
+export function lemmaForDisplay(lemma: string): string {
+  return lemma.replace(/[0-9]+$/, '')
+}
+
 /** Frequency-ordered analyses other than the form already explained above. */
 export function relatedRootForms(
   lemmas: RootLemmaSummary[],

@@ -25,6 +25,28 @@ class RuntimeMushafCacheTest {
     )
 
     @Test
+    fun `rows saved while 2 72 had eleven words move onto its ten`() {
+        fun word(ayah: Int, position: Int, spanEnd: Int = position, gloss: String = "g$position") =
+            RuntimeMushafWord(2, ayah, position, gloss, "", if (gloss.isEmpty()) "" else "x", 11, 3, spanEnd, 11)
+        val neighbour = word(71, 11)
+        val saved = listOf(neighbour) + (1..11).map { position ->
+            when (position) {
+                4 -> word(72, 4, spanEnd = 5)
+                5 -> word(72, 5, gloss = "")
+                else -> word(72, position)
+            }
+        }
+
+        val moved = onOneWord272(saved)
+
+        assertEquals(neighbour, moved.first())
+        assertEquals((1..10).toList(), moved.drop(1).map { it.position })
+        assertEquals((1..10).toList(), moved.drop(1).map { it.qcfSpanEnd })
+        assertEquals(listOf(1, 2, 3, 4, 6, 7, 8, 9, 10, 11).map { "g$it" }, moved.drop(1).map { it.translation })
+        assertEquals(moved, onOneWord272(moved))
+    }
+
+    @Test
     fun `entrance waits only for a missing or expired initial cache`() {
         fun status(phase: RuntimeCachePhase, updated: Long? = null) =
             RuntimeCacheStatus(phase, updated, null, null, 0, null)

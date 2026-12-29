@@ -17,6 +17,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from unittest.mock import patch
 
@@ -54,6 +55,11 @@ from build_db import (  # noqa: E402
     false_same_position_leads,
     fragment_same_position_leads,
     hand_lead_to_previous_word,
+    buckwalter_to_arabic,
+    official_spelling,
+    on_our_words,
+    one_word_2_72,
+    WORDS_IN_2_72,
     normalize_text,
     offset_for_audio_onset,
     preserve_complete_repeat_topology,
@@ -76,9 +82,12 @@ from timing_delta import (  # noqa: E402
     build_delta,
     load_corpus_bootstraps,
     load_verdict_ledger,
+    make_payload,
+    payload_hash,
     read_git_timing_rows,
     read_timing_rows,
     rejected_changes,
+    topology_hash,
 )
 CASES_DIR = TOOLS / "timing_patch_cases"
 VERDICTS_DIR = TOOLS / "timing_verdicts"
@@ -780,6 +789,83 @@ def check_gloss_normalize():
     )
 
 
+def check_official_spelling():
+    """The words, chapter names and lemmas are spelled so their faces can draw them."""
+    with sqlite3.connect(ROOT / "data/quran.db") as con:
+        shipped = [t for query in ("select arabic from words", "select text_uthmani from ayahs")
+                   for (t,) in con.execute(query)]
+        names = dict(con.execute("select id, name_arabic from surahs"))
+        lemmas = {t for (t,) in con.execute("select lemma from word_morphology")}
+    return (
+        official_spelling("فَٱدَّـٰرَ") == "فَٱدَّٰرَ"
+        and official_spelling("جَنَّـٰتٖ") == "جَنَّٰتٖ"
+        and official_spelling("مَجۡر\u065cىٰهَا") == "مَجۡر\u06eaىٰهَا"
+        # The seat of a floating hamza is the Complex's own spelling.
+        and official_spelling("يَسۡـَٔلُونَ") == "يَسۡـَٔلُونَ"
+        and all(official_spelling(text) == text for text in shipped)
+        and [names[s] for s in (14, 76, 82, 84)] == ["إبراهيم", "الإنسان", "الانفطار", "الانشقاق"]
+        # QAC writes a hamza above as '#'; it once decoded to a small yeh.
+        and buckwalter_to_arabic("maso_#uwl") == "مَسْـ\u0654ُول"
+        and "مَسْـ\u0654ُول" in lemmas
+        and not any("\u0640\u06e6" in lemma for lemma in lemmas)
+    )
+
+
+def check_word_2_72():
+    """2:72's fourth word is one word, as printed, and times made while it was two follow it there."""
+    with sqlite3.connect(ROOT / "data/quran.db") as con:
+        words = [w for (w,) in con.execute(
+            "select arabic from words where surah_id=2 and ayah_number=72 order by position")]
+        (verse,) = con.execute("select text_uthmani from ayahs where surah_id=2 and ayah_number=72").fetchone()
+        rows = [[p for p, _s, _e in json.loads(r)] for (r,) in con.execute(
+            "select segments from timings where surah_id=2 and ayah_number=72")]
+    old = [[p, p * 10, p * 10 + 10] for p in (1, 2, 3, 4, 5, 3, 4, 5, 6, 7, 8, 9, 10, 11)]
+    new = one_word_2_72((2, 72), old, WORDS_IN_2_72)
+    return (
+        len(words) == WORDS_IN_2_72 and verse.split() == words
+        and words[3] == "\u0641\u064e\u0671\u062f\u0651\u064e\u0670\u0631\u064e\u0670\u0621\u06e1\u062a\u064f\u0645\u06e1"
+        and all(set(row) == set(range(1, WORDS_IN_2_72 + 1)) for row in rows)
+        # Both passes join; every other span keeps its times.
+        and [s[0] for s in new] == [1, 2, 3, 4, 3, 4, 5, 6, 7, 8, 9, 10]
+        and new[3] == new[5] == [4, 40, 60] and new[-1] == [10, 110, 120]
+        and one_word_2_72((2, 72), new, WORDS_IN_2_72) == new
+        # Private views for older versions keep its 11 words; no other verse is touched.
+        and one_word_2_72((2, 72), old, 11) == old
+        and one_word_2_72((2, 71), old, 11) == old
+    )
+
+
+def check_morphology_words():
+    """Every word carries its own root and lemma, also where the corpus counts words differently.
+
+    Matching the two by number alone gave every word after the difference its neighbour's:
+    the hoopoe of 27:20 opened "see"."""
+    with sqlite3.connect(ROOT / "data/quran.db") as con:
+        missing = con.execute(
+            "select count(*) from words left join word_morphology m using(surah_id,ayah_number,position) "
+            "where m.lemma is null").fetchone()[0]
+        lemma = {(s, a, p): unicodedata.normalize("NFC", text) for s, a, p, text in con.execute(
+            "select surah_id,ayah_number,position,lemma from word_morphology")}
+    expected = {
+        (2, 72, 5): "فِى", (2, 72, 6): "ٱللَّه",
+        (2, 181, 3): "بَعْد", (2, 181, 4): "مَا", (2, 181, 5): "سَمِعَ",
+        (8, 6, 4): "بَعْد", (8, 6, 6): "تَبَيَّنَ",
+        (13, 37, 8): "بَعْد", (13, 37, 10): "جَآءَ",
+        (15, 7, 1): "لَو", (15, 7, 2): "أَتَى",
+        (27, 20, 4): "مَا", (27, 20, 7): "هُدْهُد",
+        (36, 22, 1): "مَا", (36, 22, 3): "عَبَدَ",
+        (37, 130, 3): "إِلْيَاس", (37, 130, 4): "إِلْيَاس",
+        (37, 164, 1): "مَا", (37, 164, 2): "إِلَّا",
+        (41, 47, 25): "مَا", (41, 47, 27): "شَهِيد",
+    }
+    try:
+        on_our_words({1: [], 2: []}, 3, None)
+        return False
+    except SystemExit:
+        pass
+    return missing == 0 and all(lemma[key] == unicodedata.normalize("NFC", want) for key, want in expected.items())
+
+
 def check_qcf_v2_page_runs():
     """The public DB must not retain any Quran.com QCF glyph or layout value.
 
@@ -986,6 +1072,14 @@ def check_timing_delta():
             raise ValueError("the bundled database does not say where its timings are from")
         manifest = json.loads((ROOT / "data/qf-timing-transition.json").read_text())
         before = verify_asset_transition(before, after, manifest)
+        # 2:72's word 4 was once stored as two. Put a baseline from then on today's numbering, so
+        # the gate still compares every time in it with what ships.
+        for key, row in before.items():
+            if key[1:] == (2, 72):
+                segments = one_word_2_72(key[1:], row["segments"], WORDS_IN_2_72)
+                payload = make_payload(segments, row["audioOnsetMs"])
+                before[key] = {**payload, "payloadHash": payload_hash(payload),
+                               "topologyHash": topology_hash(segments)}
         ledger = {}
         for path in sorted(VERDICTS_DIR.glob("*.json")):
             if path.name == "qf-source-transition.json":
@@ -1154,6 +1248,9 @@ def main():
     audio_onset_ok = check_audio_onset_pipeline()
     completion_ok = check_completion_pipeline()
     gloss_ok = check_gloss_normalize()
+    spelling_ok = check_official_spelling()
+    word_2_72_ok = check_word_2_72()
+    morphology_ok = check_morphology_words()
     alignment_payload_ok = check_alignment_payload_parse()
     qua_clip_ok = check_qua_clip_occurrences()
     source_locked_ok = check_source_locked_reciter_completion()
@@ -1170,6 +1267,9 @@ def main():
     print(f"  {'ok  ' if audio_onset_ok else 'FAIL'} audio evidence and onset checks")
     print(f"  {'ok  ' if completion_ok else 'FAIL'} complete fallback and physics checks")
     print(f"  {'ok  ' if gloss_ok else 'FAIL'} WBW gloss whitespace normalize")
+    print(f"  {'ok  ' if spelling_ok else 'FAIL'} words, chapter names and lemmas in the official spelling")
+    print(f"  {'ok  ' if word_2_72_ok else 'FAIL'} 2:72 holds its fourth word as one")
+    print(f"  {'ok  ' if morphology_ok else 'FAIL'} every word has its own root and lemma")
     print(
         f"  {'ok  ' if alignment_payload_ok else 'FAIL'} "
         "quran-align release payload parse"
@@ -1196,6 +1296,12 @@ def main():
         failures.append(("timing finalizer", "completion/fallback checks failed", None))
     if not gloss_ok:
         failures.append(("gloss normalize", "trailing-space strip failed", None))
+    if not spelling_ok:
+        failures.append(("Arabic spelling", "a shipped word departs from the official text", None))
+    if not word_2_72_ok:
+        failures.append(("2:72", "its fourth word or its times are split", None))
+    if not morphology_ok:
+        failures.append(("morphology", "a word has a neighbour's root or lemma", None))
     if not alignment_payload_ok:
         failures.append(("quran-align payload", "release artifact parse failed", None))
     if not qua_clip_ok:

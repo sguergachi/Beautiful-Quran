@@ -1,0 +1,783 @@
+{
+  "highlight": [
+    {
+      "name": "simple",
+      "segments": [{"position":1,"startMs":0,"endMs":500}, {"position":2,"startMs":500,"endMs":1200}, {"position":3,"startMs":1200,"endMs":2000}],
+      "probes": [
+        {"positionMs":-100,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":-1,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":0,"active":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700}},
+        {"positionMs":1,"active":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700}},
+        {"positionMs":250,"active":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700}},
+        {"positionMs":499,"active":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":500,"holdEndMs":500,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":700}},
+        {"positionMs":500,"active":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800},"closing":null,"activeLead300":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800}},
+        {"positionMs":501,"active":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800},"closing":null,"activeLead300":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800}},
+        {"positionMs":850,"active":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800},"closing":null,"activeLead300":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800}},
+        {"positionMs":1199,"active":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800},"closing":null,"activeLead300":{"position":2,"startMs":500,"endMs":1200,"holdEndMs":1200,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":800}},
+        {"positionMs":1200,"active":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"closing":null,"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":1201,"active":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"closing":null,"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":1600,"active":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"closing":null,"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":1999,"active":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"closing":null,"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":2000,"active":null,"closing":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":2001,"active":null,"closing":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":2299,"active":null,"closing":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"activeLead300":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null}},
+        {"positionMs":2300,"active":null,"closing":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"activeLead300":null},
+        {"positionMs":2500,"active":null,"closing":{"position":3,"startMs":1200,"endMs":2000,"holdEndMs":2000,"nextPosition":null,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":null},"activeLead300":null}
+      ]
+    },
+    {
+      "name": "gap",
+      "segments": [{"position":1,"startMs":100,"endMs":400}, {"position":2,"startMs":900,"endMs":1500}],
+      "probes": [
+        {"positionMs":-100,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":0,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":1,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":99,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":100,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":101,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":250,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":399,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":400,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":899,"active":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600},"closing":null,"activeLead300":{"position":1,"startMs":100,"endMs":400,"holdEndMs":900,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":600}},
+        {"positionMs":900,"active":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"closing":null,"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":901,"active":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"closing":null,"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1200,"active":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"closing":null,"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1499,"active":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"closing":null,"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1500,"active":null,"closing":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1501,"active":null,"closing":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1799,"active":null,"closing":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"activeLead300":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null}},
+        {"positionMs":1800,"active":null,"closing":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"activeLead300":null},
+        {"positionMs":2000,"active":null,"closing":{"position":2,"startMs":900,"endMs":1500,"holdEndMs":1500,"nextPosition":null,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":null},"activeLead300":null}
+      ]
+    },
+    {
+      "name": "repeat",
+      "segments": [{"position":1,"startMs":0,"endMs":400}, {"position":2,"startMs":400,"endMs":800}, {"position":3,"startMs":800,"endMs":1200}, {"position":2,"startMs":1200,"endMs":1600}, {"position":3,"startMs":1600,"endMs":2000}, {"position":4,"startMs":2000,"endMs":2600}],
+      "probes": [
+        {"positionMs":-100,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":-1,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":0,"active":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400}},
+        {"positionMs":1,"active":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400}},
+        {"positionMs":200,"active":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400}},
+        {"positionMs":399,"active":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400},"closing":null,"activeLead300":{"position":1,"startMs":0,"endMs":400,"holdEndMs":400,"nextPosition":2,"isRepeat":false,"highWater":1,"repeatStart":1,"nextHoldMs":400}},
+        {"positionMs":400,"active":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":401,"active":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":600,"active":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":799,"active":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":400,"endMs":800,"holdEndMs":800,"nextPosition":3,"isRepeat":false,"highWater":2,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":800,"active":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400},"closing":null,"activeLead300":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400}},
+        {"positionMs":801,"active":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400},"closing":null,"activeLead300":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400}},
+        {"positionMs":1000,"active":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400},"closing":null,"activeLead300":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400}},
+        {"positionMs":1199,"active":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400},"closing":null,"activeLead300":{"position":3,"startMs":800,"endMs":1200,"holdEndMs":1200,"nextPosition":2,"isRepeat":false,"highWater":3,"repeatStart":3,"nextHoldMs":400}},
+        {"positionMs":1200,"active":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":1201,"active":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":1400,"active":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":1599,"active":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400},"closing":null,"activeLead300":{"position":2,"startMs":1200,"endMs":1600,"holdEndMs":1600,"nextPosition":3,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":400}},
+        {"positionMs":1600,"active":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600},"closing":null,"activeLead300":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600}},
+        {"positionMs":1601,"active":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600},"closing":null,"activeLead300":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600}},
+        {"positionMs":1800,"active":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600},"closing":null,"activeLead300":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600}},
+        {"positionMs":1999,"active":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600},"closing":null,"activeLead300":{"position":3,"startMs":1600,"endMs":2000,"holdEndMs":2000,"nextPosition":4,"isRepeat":true,"highWater":3,"repeatStart":2,"nextHoldMs":600}},
+        {"positionMs":2000,"active":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"closing":null,"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2001,"active":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"closing":null,"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2300,"active":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"closing":null,"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2599,"active":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"closing":null,"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2600,"active":null,"closing":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2601,"active":null,"closing":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2899,"active":null,"closing":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"activeLead300":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null}},
+        {"positionMs":2900,"active":null,"closing":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"activeLead300":null},
+        {"positionMs":3100,"active":null,"closing":{"position":4,"startMs":2000,"endMs":2600,"holdEndMs":2600,"nextPosition":null,"isRepeat":false,"highWater":4,"repeatStart":4,"nextHoldMs":null},"activeLead300":null}
+      ]
+    },
+    {
+      "name": "empty",
+      "segments": [],
+      "probes": [
+        {"positionMs":-100,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":0,"active":null,"closing":null,"activeLead300":null},
+        {"positionMs":1,"active":null,"closing":null,"activeLead300":null}
+      ]
+    }
+  ],
+  "tajweed": [
+    {
+      "word": "ٱلضَّآلِّينَ", "voicedLetters": 5,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "forWash": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "cutToHalf": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "washedCutToHalf": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "tempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "washedTempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "atLettersAfterWash": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1]
+          }
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.088265,0.176531,0.264796,0.353061,0.441327,0.501368,0.50545,0.509532,0.558673,0.646939,0.735204,0.823469,0.911735,1,1,1,1,1,1,1],
+            "forWash": [0,0.083415,0.16683,0.250244,0.333659,0.417074,0.500489,0.501946,0.503404,0.520955,0.552478,0.584001,0.615525,0.76988,1,1,1,1,1,1,1],
+            "cutToHalf": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876428,0.938214,1],
+            "washedCutToHalf": [0,0.05839,0.116781,0.175171,0.233561,0.291952,0.350342,0.408732,0.467123,0.500926,0.501946,0.502967,0.503987,0.524107,0.546173,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "tempo": [0,0.079847,0.159694,0.239541,0.319388,0.399235,0.46497,0.502725,0.54048,0.600765,0.680612,0.760459,0.840306,0.920153,1,1,1,1,1,1,1],
+            "washedTempo": [0,0.079847,0.159694,0.239541,0.319388,0.399235,0.46497,0.502725,0.54048,0.600765,0.680612,0.760459,0.840306,0.920153,1,1,1,1,1,1,1],
+            "atLettersAfterWash": [0,0.088265,0.176531,0.264796,0.353061,0.441327,0.501368,0.50545,0.509532,0.558673,0.646939,0.735204,0.823469,0.911735,1,1,1,1,1,1,1]
+          }
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "forWash": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "cutToHalf": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "washedCutToHalf": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "tempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "washedTempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "atLettersAfterWash": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1]
+          }
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.804169,0.880211,0.929735,0.932932,0.936129,0.939326,1],
+            "forWash": [0,0.080729,0.161459,0.242188,0.322917,0.403647,0.484376,0.500485,0.501627,0.502768,0.50391,0.527158,0.554316,0.581474,0.608632,0.63579,0.653477,0.654619,0.65576,0.656902,1],
+            "cutToHalf": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.804169,0.880211,0.929735,0.932932,0.936129,0.939326,1],
+            "washedCutToHalf": [0,0.080729,0.161459,0.242188,0.322917,0.403647,0.484376,0.500485,0.501627,0.502768,0.50391,0.527158,0.554316,0.581474,0.608632,0.63579,0.653477,0.654619,0.65576,0.656902,1],
+            "tempo": [0,0.063021,0.126042,0.189063,0.252084,0.315106,0.378127,0.425679,0.452277,0.478876,0.505474,0.563021,0.626042,0.689063,0.752084,0.815106,0.864868,0.891466,0.918064,0.944663,1],
+            "washedTempo": [0,0.063021,0.126042,0.189063,0.252084,0.315106,0.378127,0.425679,0.452277,0.478876,0.505474,0.563021,0.626042,0.689063,0.752084,0.815106,0.864868,0.891466,0.918064,0.944663,1],
+            "atLettersAfterWash": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.804169,0.880211,0.929735,0.932932,0.936129,0.939326,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.78649,0.789687,0.792884,0.796081,0.847915,0.923958,1],
+            "forWash": [0,0.080729,0.161459,0.242188,0.322917,0.403647,0.484376,0.500485,0.501627,0.502768,0.50391,0.527158,0.554316,0.581474,0.602318,0.60346,0.604601,0.605743,0.704705,0.852352,1],
+            "cutToHalf": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.78649,0.789687,0.792884,0.796081,0.847915,0.923958,1],
+            "washedCutToHalf": [0,0.080729,0.161459,0.242188,0.322917,0.403647,0.484376,0.500485,0.501627,0.502768,0.50391,0.527158,0.554316,0.581474,0.602318,0.60346,0.604601,0.605743,0.704705,0.852352,1],
+            "tempo": [0,0.063021,0.126042,0.189063,0.252084,0.315106,0.378127,0.425679,0.452277,0.478876,0.505474,0.563021,0.626042,0.689063,0.743139,0.769843,0.796442,0.82304,0.873958,0.936979,1],
+            "washedTempo": [0,0.063021,0.126042,0.189063,0.252084,0.315106,0.378127,0.425679,0.452277,0.478876,0.505474,0.563021,0.626042,0.689063,0.743139,0.769843,0.796442,0.82304,0.873958,0.936979,1],
+            "atLettersAfterWash": [0,0.076042,0.152084,0.228127,0.304169,0.380211,0.456253,0.501358,0.504555,0.507751,0.510948,0.576042,0.652084,0.728127,0.78649,0.789687,0.792884,0.796081,0.847915,0.923958,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ",
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "forWash": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "cutToHalf": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1],
+            "washedCutToHalf": [0,0.068406,0.136811,0.205217,0.273622,0.342028,0.410434,0.475893,0.497959,0.500926,0.501946,0.502967,0.503987,0.524107,0.546174,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "tempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "washedTempo": [0,0.055893,0.111786,0.167679,0.223571,0.279464,0.335357,0.39125,0.445724,0.476296,0.502725,0.529154,0.555582,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "atLettersAfterWash": [0,0.061786,0.123571,0.185357,0.247143,0.308929,0.370714,0.4325,0.494286,0.502593,0.50545,0.508307,0.511164,0.5675,0.629286,0.691071,0.752857,0.814643,0.876429,0.938214,1]
+          }
+        }
+      ]
+    },
+    {
+      "word": "صِرَٰطَ", "voicedLetters": 3,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 3, "hasStrongHold": true,
+            "samples": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.505081,0.568216,0.631351,0.694487,0.757622,0.820757,0.837992,0.843811,0.849629,0.855447,0.87373,0.936865,1],
+            "forWash": [0,0.07612,0.152239,0.228359,0.304479,0.380598,0.456718,0.479266,0.501815,0.524363,0.546911,0.569459,0.592008,0.614556,0.620712,0.62279,0.624867,0.626945,0.664997,0.832499,1],
+            "cutToHalf": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.505081,0.568216,0.631351,0.694487,0.757622,0.820757,0.837992,0.843811,0.849629,0.855447,0.87373,0.936865,1],
+            "washedCutToHalf": [0,0.07612,0.152239,0.228359,0.304479,0.380598,0.456718,0.479266,0.501815,0.524363,0.546911,0.569459,0.592008,0.614556,0.620712,0.62279,0.624867,0.626945,0.664997,0.832499,1],
+            "tempo": [0,0.056568,0.113135,0.169703,0.22627,0.282838,0.339405,0.395973,0.452541,0.509108,0.565676,0.622243,0.678811,0.73461,0.768996,0.796905,0.824814,0.852723,0.886865,0.943432,1],
+            "washedTempo": [0,0.056568,0.113135,0.169703,0.22627,0.282838,0.339405,0.395973,0.452541,0.509108,0.565676,0.622243,0.678811,0.73461,0.768996,0.796905,0.824814,0.852723,0.886865,0.943432,1],
+            "atLettersAfterWash": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.505081,0.568216,0.631351,0.694487,0.757622,0.820757,0.837992,0.843811,0.849629,0.855447,0.87373,0.936865,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 3, "hasStrongHold": true,
+            "samples": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.500468,0.506286,0.512105,0.517923,0.523741,0.558054,0.621189,0.684324,0.747459,0.810595,0.87373,0.936865,1],
+            "forWash": [0,0.07612,0.152239,0.228359,0.304479,0.380598,0.456718,0.479266,0.500167,0.502245,0.504323,0.506401,0.508479,0.542048,0.60747,0.672891,0.738313,0.803735,0.869157,0.934578,1],
+            "cutToHalf": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.500468,0.506286,0.512105,0.517923,0.523741,0.558054,0.621189,0.684324,0.747459,0.810595,0.87373,0.936865,1],
+            "washedCutToHalf": [0,0.07612,0.152239,0.228359,0.304479,0.380598,0.456718,0.479266,0.500167,0.502245,0.504323,0.506401,0.508479,0.542048,0.60747,0.672891,0.738313,0.803735,0.869157,0.934578,1],
+            "tempo": [0,0.056568,0.113135,0.169703,0.22627,0.282838,0.339405,0.395973,0.450169,0.478143,0.506052,0.533961,0.56187,0.604027,0.660595,0.717162,0.77373,0.830297,0.886865,0.943432,1],
+            "washedTempo": [0,0.056568,0.113135,0.169703,0.22627,0.282838,0.339405,0.395973,0.450169,0.478143,0.506052,0.533961,0.56187,0.604027,0.660595,0.717162,0.77373,0.830297,0.886865,0.943432,1],
+            "atLettersAfterWash": [0,0.063135,0.12627,0.189405,0.252541,0.315676,0.378811,0.441946,0.500468,0.506286,0.512105,0.517923,0.523741,0.558054,0.621189,0.684324,0.747459,0.810595,0.87373,0.936865,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ",
+          "curve": {
+            "letterCount": 3, "hasStrongHold": false,
+            "samples": [0,0.060833,0.121667,0.168402,0.175068,0.181735,0.188402,0.209167,0.27,0.330833,0.391667,0.4525,0.513333,0.574167,0.635,0.695833,0.756667,0.8175,0.878333,0.939167,1],
+            "forWash": [0,0.064786,0.129572,0.194357,0.259143,0.323929,0.388715,0.396131,0.417857,0.439583,0.46131,0.483036,0.504762,0.526488,0.548214,0.598066,0.678452,0.758839,0.839226,0.919613,1],
+            "cutToHalf": [0,0.060833,0.121667,0.168402,0.175068,0.181735,0.188402,0.209167,0.27,0.330833,0.391667,0.4525,0.513333,0.574167,0.635,0.695833,0.756667,0.8175,0.878333,0.939167,1],
+            "washedCutToHalf": [0,0.064786,0.129572,0.194357,0.259143,0.323929,0.388715,0.396131,0.417857,0.439583,0.46131,0.483036,0.504762,0.526488,0.548214,0.598066,0.678452,0.758839,0.839226,0.919613,1],
+            "tempo": [0,0.055417,0.110833,0.159201,0.187534,0.215868,0.244201,0.279979,0.335,0.390417,0.445833,0.50125,0.556667,0.612083,0.6675,0.722917,0.778333,0.83375,0.889167,0.944583,1],
+            "washedTempo": [0,0.055417,0.110833,0.159201,0.187534,0.215868,0.244201,0.279979,0.335,0.390417,0.445833,0.50125,0.556667,0.612083,0.6675,0.722917,0.778333,0.83375,0.889167,0.944583,1],
+            "atLettersAfterWash": [0,0.060833,0.121667,0.168402,0.175068,0.181735,0.188402,0.209167,0.27,0.330833,0.391667,0.4525,0.513333,0.574167,0.635,0.695833,0.756667,0.8175,0.878333,0.939167,1]
+          }
+        }
+      ]
+    },
+    {
+      "word": "أَنۡعَمۡتَ", "voicedLetters": 5,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1],
+            "forWash": [0,0.08092,0.16184,0.24276,0.32368,0.4046,0.48552,0.512868,0.540217,0.567565,0.594914,0.622262,0.643054,0.643854,0.644653,0.645452,0.646251,0.64705,0.64785,0.679632,1],
+            "cutToHalf": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1],
+            "washedCutToHalf": [0,0.08092,0.16184,0.24276,0.32368,0.4046,0.48552,0.512868,0.540217,0.567565,0.594914,0.622262,0.643054,0.643854,0.644653,0.645452,0.646251,0.64705,0.64785,0.679632,1],
+            "tempo": [0,0.063288,0.126576,0.189864,0.253152,0.31644,0.379728,0.443016,0.506303,0.569591,0.632879,0.696167,0.749634,0.776395,0.802514,0.828633,0.854752,0.880871,0.90699,0.938987,1],
+            "washedTempo": [0,0.063288,0.126576,0.189864,0.253152,0.31644,0.379728,0.443016,0.506303,0.569591,0.632879,0.696167,0.749634,0.776395,0.802514,0.828633,0.854752,0.880871,0.90699,0.938987,1],
+            "atLettersAfterWash": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 5, "hasStrongHold": true,
+            "samples": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1],
+            "forWash": [0,0.08092,0.16184,0.24276,0.32368,0.4046,0.48552,0.512868,0.540217,0.567565,0.594914,0.622262,0.643054,0.643854,0.644653,0.645452,0.646251,0.64705,0.64785,0.679632,1],
+            "cutToHalf": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1],
+            "washedCutToHalf": [0,0.08092,0.16184,0.24276,0.32368,0.4046,0.48552,0.512868,0.540217,0.567565,0.594914,0.622262,0.643054,0.643854,0.644653,0.645452,0.646251,0.64705,0.64785,0.679632,1],
+            "tempo": [0,0.063288,0.126576,0.189864,0.253152,0.31644,0.379728,0.443016,0.506303,0.569591,0.632879,0.696167,0.749634,0.776395,0.802514,0.828633,0.854752,0.880871,0.90699,0.938987,1],
+            "washedTempo": [0,0.063288,0.126576,0.189864,0.253152,0.31644,0.379728,0.443016,0.506303,0.569591,0.632879,0.696167,0.749634,0.776395,0.802514,0.828633,0.854752,0.880871,0.90699,0.938987,1],
+            "atLettersAfterWash": [0,0.076576,0.153152,0.229728,0.306304,0.382879,0.459455,0.536031,0.612607,0.689183,0.765759,0.842335,0.900553,0.90279,0.905028,0.907266,0.909504,0.911741,0.913979,0.923424,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "قَالُوٓاْ", "voicedLetters": 4,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1],
+            "forWash": [0,0.075179,0.150357,0.225536,0.300714,0.375893,0.451071,0.472679,0.494286,0.515893,0.5375,0.559107,0.580714,0.602321,0.609362,0.61222,0.615077,0.617934,0.725281,0.86264,1],
+            "cutToHalf": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1],
+            "washedCutToHalf": [0,0.075179,0.150357,0.225536,0.300714,0.375893,0.451071,0.472679,0.494286,0.515893,0.5375,0.559107,0.580714,0.602321,0.609362,0.61222,0.615077,0.617934,0.725281,0.86264,1],
+            "tempo": [0,0.05525,0.1105,0.16575,0.221,0.27625,0.3315,0.38675,0.442,0.49725,0.5525,0.60775,0.663,0.717671,0.753107,0.782107,0.811107,0.840107,0.8895,0.94475,1],
+            "washedTempo": [0,0.05525,0.1105,0.16575,0.221,0.27625,0.3315,0.38675,0.442,0.49725,0.5525,0.60775,0.663,0.717671,0.753107,0.782107,0.811107,0.840107,0.8895,0.94475,1],
+            "atLettersAfterWash": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1]
+          }
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.086429,0.172857,0.259286,0.345714,0.432143,0.518571,0.605,0.691429,0.777857,0.808501,0.819929,0.831358,0.913571,1,1,1,1,1,1,1],
+            "forWash": [0,0.084439,0.168878,0.253316,0.337755,0.422194,0.506633,0.5375,0.568367,0.599235,0.610179,0.61426,0.618342,0.803772,1,1,1,1,1,1,1],
+            "cutToHalf": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1],
+            "washedCutToHalf": [0,0.059107,0.118214,0.177321,0.236429,0.295536,0.354643,0.41375,0.472857,0.515893,0.5375,0.559107,0.580714,0.602321,0.609362,0.61222,0.615077,0.617934,0.725281,0.86264,1],
+            "tempo": [0,0.078929,0.157857,0.236786,0.315714,0.394643,0.473571,0.5525,0.631429,0.710357,0.761393,0.802822,0.845064,0.921071,1,1,1,1,1,1,1],
+            "washedTempo": [0,0.078929,0.157857,0.236786,0.315714,0.394643,0.473571,0.5525,0.631429,0.710357,0.761393,0.802822,0.845064,0.921071,1,1,1,1,1,1,1],
+            "atLettersAfterWash": [0,0.086429,0.172857,0.259286,0.345714,0.432143,0.518571,0.605,0.691429,0.777857,0.808501,0.819929,0.831358,0.913571,1,1,1,1,1,1,1]
+          }
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1],
+            "forWash": [0,0.075179,0.150357,0.225536,0.300714,0.375893,0.451071,0.472679,0.494286,0.515893,0.5375,0.559107,0.580714,0.602321,0.609362,0.61222,0.615077,0.617934,0.725281,0.86264,1],
+            "cutToHalf": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1],
+            "washedCutToHalf": [0,0.075179,0.150357,0.225536,0.300714,0.375893,0.451071,0.472679,0.494286,0.515893,0.5375,0.559107,0.580714,0.602321,0.609362,0.61222,0.615077,0.617934,0.725281,0.86264,1],
+            "tempo": [0,0.05525,0.1105,0.16575,0.221,0.27625,0.3315,0.38675,0.442,0.49725,0.5525,0.60775,0.663,0.717671,0.753107,0.782107,0.811107,0.840107,0.8895,0.94475,1],
+            "washedTempo": [0,0.05525,0.1105,0.16575,0.221,0.27625,0.3315,0.38675,0.442,0.49725,0.5525,0.60775,0.663,0.717671,0.753107,0.782107,0.811107,0.840107,0.8895,0.94475,1],
+            "atLettersAfterWash": [0,0.0605,0.121,0.1815,0.242,0.3025,0.363,0.4235,0.484,0.5445,0.605,0.6655,0.726,0.7865,0.806215,0.814215,0.822215,0.830215,0.879,0.9395,1]
+          }
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "forWash": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "cutToHalf": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "washedCutToHalf": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "tempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "washedTempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "atLettersAfterWash": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "forWash": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "cutToHalf": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "washedCutToHalf": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "tempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "washedTempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "atLettersAfterWash": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ",
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.0595,0.105109,0.135,0.1945,0.254,0.3135,0.373,0.4325,0.492,0.5515,0.611,0.6705,0.73,0.7895,0.808784,0.819451,0.830118,0.881,0.9405,1],
+            "forWash": [0,0.072232,0.144464,0.216696,0.288929,0.361161,0.433393,0.454643,0.475893,0.497143,0.518393,0.539643,0.560893,0.582143,0.603393,0.61028,0.61409,0.617899,0.729822,0.864911,1],
+            "cutToHalf": [0,0.0595,0.105109,0.135,0.1945,0.254,0.3135,0.373,0.4325,0.492,0.5515,0.611,0.6705,0.73,0.7895,0.808784,0.819451,0.830118,0.881,0.9405,1],
+            "washedCutToHalf": [0,0.072232,0.144464,0.216696,0.288929,0.361161,0.433393,0.454643,0.475893,0.497143,0.518393,0.539643,0.560893,0.582143,0.603393,0.61028,0.61409,0.617899,0.729822,0.864911,1],
+            "tempo": [0,0.05475,0.102494,0.1425,0.19725,0.252,0.30675,0.3615,0.41625,0.471,0.52575,0.5805,0.63525,0.69,0.74475,0.779392,0.809726,0.840059,0.8905,0.94525,1],
+            "washedTempo": [0,0.05475,0.102494,0.1425,0.19725,0.252,0.30675,0.3615,0.41625,0.471,0.52575,0.5805,0.63525,0.69,0.74475,0.779392,0.809726,0.840059,0.8905,0.94525,1],
+            "atLettersAfterWash": [0,0.0595,0.105109,0.135,0.1945,0.254,0.3135,0.373,0.4325,0.492,0.5515,0.611,0.6705,0.73,0.7895,0.808784,0.819451,0.830118,0.881,0.9405,1]
+          }
+        }
+      ]
+    },
+    {
+      "word": "ٱلنَّاسِ", "voicedLetters": 3,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 3, "hasStrongHold": true,
+            "samples": [0,0.07,0.14,0.21,0.28,0.3395,0.399,0.4585,0.518,0.5775,0.637,0.6965,0.756,0.807176,0.834722,0.862269,0.889815,0.917361,0.944907,0.972454,1],
+            "forWash": [0,0.077321,0.154643,0.231964,0.309286,0.386607,0.463929,0.485179,0.506429,0.527679,0.548929,0.570179,0.591429,0.621238,0.675347,0.729456,0.783565,0.837674,0.891782,0.945891,1],
+            "cutToHalf": [0,0.07,0.14,0.21,0.28,0.3395,0.399,0.4585,0.518,0.5775,0.637,0.6965,0.756,0.807176,0.834722,0.862269,0.889815,0.917361,0.944907,0.972454,1],
+            "washedCutToHalf": [0,0.077321,0.154643,0.231964,0.309286,0.386607,0.463929,0.485179,0.506429,0.527679,0.548929,0.570179,0.591429,0.621238,0.675347,0.729456,0.783565,0.837674,0.891782,0.945891,1],
+            "tempo": [0,0.06,0.12,0.18,0.239475,0.29475,0.3495,0.40425,0.459,0.51375,0.5685,0.62325,0.678,0.728588,0.767361,0.806134,0.844907,0.883681,0.922454,0.961227,1],
+            "washedTempo": [0,0.06,0.12,0.18,0.239475,0.29475,0.3495,0.40425,0.459,0.51375,0.5685,0.62325,0.678,0.728588,0.767361,0.806134,0.844907,0.883681,0.922454,0.961227,1],
+            "atLettersAfterWash": [0,0.07,0.14,0.21,0.28,0.3395,0.399,0.4585,0.518,0.5775,0.637,0.6965,0.756,0.807176,0.834722,0.862269,0.889815,0.917361,0.944907,0.972454,1]
+          }
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 3, "hasStrongHold": true,
+            "samples": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.702097,0.765924,0.829751,0.893578,0.90314,0.906631,0.910121,0.913612,0.936173,1],
+            "forWash": [0,0.056988,0.113977,0.170965,0.227954,0.284942,0.341931,0.398919,0.455907,0.512896,0.549382,0.572178,0.594973,0.617768,0.640564,0.643978,0.645225,0.646472,0.647719,0.732969,1],
+            "cutToHalf": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.702097,0.765924,0.829751,0.893578,0.90314,0.906631,0.910121,0.913612,0.936173,1],
+            "washedCutToHalf": [0,0.056988,0.113977,0.170965,0.227954,0.284942,0.341931,0.398919,0.455907,0.512896,0.549382,0.572178,0.594973,0.617768,0.640564,0.643978,0.645225,0.646472,0.647719,0.732969,1],
+            "tempo": [0,0.056914,0.113827,0.170741,0.227654,0.284568,0.341481,0.398395,0.455308,0.512222,0.569135,0.626049,0.682962,0.739876,0.795594,0.82657,0.853315,0.880061,0.906806,0.943086,1],
+            "washedTempo": [0,0.056914,0.113827,0.170741,0.227654,0.284568,0.341481,0.398395,0.455308,0.512222,0.569135,0.626049,0.682962,0.739876,0.795594,0.82657,0.853315,0.880061,0.906806,0.943086,1],
+            "atLettersAfterWash": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.702097,0.765924,0.829751,0.893578,0.90314,0.906631,0.910121,0.913612,0.936173,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 3, "hasStrongHold": true,
+            "samples": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.700115,0.703606,0.707097,0.710587,0.714078,0.744692,0.808519,0.872346,0.936173,1],
+            "forWash": [0,0.056988,0.113977,0.170965,0.227954,0.284942,0.341931,0.398919,0.455907,0.512896,0.549382,0.57147,0.572716,0.573963,0.57521,0.576457,0.619863,0.714897,0.809932,0.904966,1],
+            "cutToHalf": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.700115,0.703606,0.707097,0.710587,0.714078,0.744692,0.808519,0.872346,0.936173,1],
+            "washedCutToHalf": [0,0.056988,0.113977,0.170965,0.227954,0.284942,0.341931,0.398919,0.455907,0.512896,0.549382,0.57147,0.572716,0.573963,0.57521,0.576457,0.619863,0.714897,0.809932,0.904966,1],
+            "tempo": [0,0.056914,0.113827,0.170741,0.227654,0.284568,0.341481,0.398395,0.455308,0.512222,0.569135,0.622635,0.651803,0.678548,0.705294,0.732039,0.772346,0.829259,0.886173,0.943086,1],
+            "washedTempo": [0,0.056914,0.113827,0.170741,0.227654,0.284568,0.341481,0.398395,0.455308,0.512222,0.569135,0.622635,0.651803,0.678548,0.705294,0.732039,0.772346,0.829259,0.886173,0.943086,1],
+            "atLettersAfterWash": [0,0.063827,0.127654,0.191481,0.255308,0.319135,0.382962,0.446789,0.510616,0.574443,0.63827,0.700115,0.703606,0.707097,0.710587,0.714078,0.744692,0.808519,0.872346,0.936173,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "قُلۡ", "voicedLetters": 2,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "ٱلرَّحِيمِ", "voicedLetters": 4,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.767925,0.837736,0.907547,0.918642,0.920915,0.923188,0.925461,0.927733,0.930189,1],
+            "forWash": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.52089,0.545822,0.570755,0.595687,0.62062,0.645553,0.649515,0.650327,0.651139,0.65195,0.652762,0.654506,1],
+            "cutToHalf": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.767925,0.837736,0.907547,0.918642,0.920915,0.923188,0.925461,0.927733,0.930189,1],
+            "washedCutToHalf": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.52089,0.545822,0.570755,0.595687,0.62062,0.645553,0.649515,0.650327,0.651139,0.65195,0.652762,0.654506,1],
+            "tempo": [0,0.059906,0.119811,0.179717,0.239623,0.299528,0.359434,0.41934,0.479245,0.539151,0.599057,0.658962,0.718868,0.777405,0.809321,0.835458,0.861594,0.88773,0.913867,0.943435,1],
+            "washedTempo": [0,0.059906,0.119811,0.179717,0.239623,0.299528,0.359434,0.41934,0.479245,0.539151,0.599057,0.658962,0.718868,0.777405,0.809321,0.835458,0.861594,0.88773,0.913867,0.943435,1],
+            "atLettersAfterWash": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.767925,0.837736,0.907547,0.918642,0.920915,0.923188,0.925461,0.927733,0.930189,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.750584,0.752856,0.755129,0.757402,0.759674,0.761947,0.790566,0.860377,0.930189,1],
+            "forWash": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.52089,0.545822,0.570755,0.589494,0.590306,0.591118,0.591929,0.592741,0.593553,0.64076,0.760507,0.880253,1],
+            "cutToHalf": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.750584,0.752856,0.755129,0.757402,0.759674,0.761947,0.790566,0.860377,0.930189,1],
+            "washedCutToHalf": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.52089,0.545822,0.570755,0.589494,0.590306,0.591118,0.591929,0.592741,0.593553,0.64076,0.760507,0.880253,1],
+            "tempo": [0,0.059906,0.119811,0.179717,0.239623,0.299528,0.359434,0.41934,0.479245,0.539151,0.599057,0.650292,0.676428,0.702564,0.728701,0.754837,0.780974,0.820283,0.880189,0.940094,1],
+            "washedTempo": [0,0.059906,0.119811,0.179717,0.239623,0.299528,0.359434,0.41934,0.479245,0.539151,0.599057,0.650292,0.676428,0.702564,0.728701,0.754837,0.780974,0.820283,0.880189,0.940094,1],
+            "atLettersAfterWash": [0,0.069811,0.139623,0.209434,0.279245,0.349057,0.418868,0.488679,0.558491,0.628302,0.698113,0.750584,0.752856,0.755129,0.757402,0.759674,0.761947,0.790566,0.860377,0.930189,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "عَظِيمًا", "voicedLetters": 4,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "forWash": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "cutToHalf": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1],
+            "washedCutToHalf": [0,0.078032,0.156065,0.234097,0.312129,0.390162,0.468194,0.492655,0.517116,0.541577,0.566038,0.590499,0.607765,0.609713,0.611661,0.61361,0.615558,0.617506,0.688997,0.844498,1],
+            "tempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "washedTempo": [0,0.059245,0.118491,0.177736,0.236981,0.296226,0.355472,0.414717,0.473962,0.533208,0.592453,0.651698,0.700785,0.728599,0.756326,0.784053,0.811781,0.839508,0.881509,0.940755,1],
+            "atLettersAfterWash": [0,0.068491,0.136981,0.205472,0.273962,0.342453,0.410943,0.479434,0.547925,0.616415,0.684906,0.753396,0.801743,0.807198,0.812652,0.818107,0.823561,0.829016,0.863019,0.931509,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.502232,0.504959,0.507687,0.510414,0.513141,0.515868,0.582264,0.651887,0.721509,0.791132,0.860755,0.930377,1],
+            "forWash": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.500797,0.501771,0.502745,0.503719,0.504693,0.505667,0.573387,0.644489,0.715591,0.786693,0.857795,0.928898,1],
+            "cutToHalf": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.502232,0.504959,0.507687,0.510414,0.513141,0.515868,0.582264,0.651887,0.721509,0.791132,0.860755,0.930377,1],
+            "washedCutToHalf": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.500797,0.501771,0.502745,0.503719,0.504693,0.505667,0.573387,0.644489,0.715591,0.786693,0.857795,0.928898,1],
+            "tempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.451116,0.47748,0.503843,0.530207,0.556571,0.584841,0.641132,0.700943,0.760755,0.820566,0.880377,0.940189,1],
+            "washedTempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.451116,0.47748,0.503843,0.530207,0.556571,0.584841,0.641132,0.700943,0.760755,0.820566,0.880377,0.940189,1],
+            "atLettersAfterWash": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.502232,0.504959,0.507687,0.510414,0.513141,0.515868,0.582264,0.651887,0.721509,0.791132,0.860755,0.930377,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "فَيَتَّبِعُونَ", "voicedLetters": 7,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 7, "hasStrongHold": true,
+            "samples": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.8652,0.928972,0.930148,0.931325,0.932501,0.933677,0.934853,0.936029,0.937206,0.938382,0.939558,1],
+            "forWash": [0,0.087905,0.17581,0.263714,0.351619,0.439524,0.527429,0.561762,0.596095,0.630429,0.653204,0.653624,0.654045,0.654465,0.654885,0.655305,0.655725,0.656145,0.656565,0.656985,1],
+            "cutToHalf": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.8652,0.928972,0.930148,0.931325,0.932501,0.933677,0.934853,0.936029,0.937206,0.938382,0.939558,1],
+            "washedCutToHalf": [0,0.087905,0.17581,0.263714,0.351619,0.439524,0.527429,0.561762,0.596095,0.630429,0.653204,0.653624,0.654045,0.654465,0.654885,0.655305,0.655725,0.656145,0.656565,0.656985,1],
+            "tempo": [0,0.073067,0.146133,0.2192,0.292267,0.365333,0.4384,0.511467,0.584533,0.6576,0.714486,0.740074,0.765662,0.79125,0.816839,0.842427,0.868015,0.893603,0.919191,0.944779,1],
+            "washedTempo": [0,0.073067,0.146133,0.2192,0.292267,0.365333,0.4384,0.511467,0.584533,0.6576,0.714486,0.740074,0.765662,0.79125,0.816839,0.842427,0.868015,0.893603,0.919191,0.944779,1],
+            "atLettersAfterWash": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.8652,0.928972,0.930148,0.931325,0.932501,0.933677,0.934853,0.936029,0.937206,0.938382,0.939558,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 7, "hasStrongHold": true,
+            "samples": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.786687,0.787863,0.789039,0.790215,0.791391,0.792568,0.793744,0.79492,0.796096,0.807733,0.903867,1],
+            "forWash": [0,0.087905,0.17581,0.263714,0.351619,0.439524,0.527429,0.561762,0.596095,0.602388,0.602808,0.603228,0.603648,0.604068,0.604488,0.604909,0.605329,0.605749,0.626685,0.813343,1],
+            "cutToHalf": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.786687,0.787863,0.789039,0.790215,0.791391,0.792568,0.793744,0.79492,0.796096,0.807733,0.903867,1],
+            "washedCutToHalf": [0,0.087905,0.17581,0.263714,0.351619,0.439524,0.527429,0.561762,0.596095,0.602388,0.602808,0.603228,0.603648,0.604068,0.604488,0.604909,0.605329,0.605749,0.626685,0.813343,1],
+            "tempo": [0,0.073067,0.146133,0.2192,0.292267,0.365333,0.4384,0.511467,0.583013,0.618343,0.643932,0.66952,0.695108,0.720696,0.746284,0.771872,0.79746,0.823048,0.853867,0.926933,1],
+            "washedTempo": [0,0.073067,0.146133,0.2192,0.292267,0.365333,0.4384,0.511467,0.583013,0.618343,0.643932,0.66952,0.695108,0.720696,0.746284,0.771872,0.79746,0.823048,0.853867,0.926933,1],
+            "atLettersAfterWash": [0,0.096133,0.192267,0.2884,0.384533,0.480667,0.5768,0.672934,0.769067,0.786687,0.787863,0.789039,0.790215,0.791391,0.792568,0.793744,0.79492,0.796096,0.807733,0.903867,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ",
+          "curve": {
+            "letterCount": 7, "hasStrongHold": false,
+            "samples": [0,0.061786,0.07384,0.076697,0.079554,0.082411,0.135,0.196786,0.258571,0.320357,0.382143,0.443929,0.505714,0.5675,0.629286,0.691071,0.752857,0.814643,0.876428,0.938214,1],
+            "forWash": [0,0.061607,0.123214,0.184821,0.246429,0.308036,0.369643,0.391709,0.413776,0.435842,0.457908,0.479974,0.502041,0.524107,0.546173,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "cutToHalf": [0,0.061786,0.07384,0.076697,0.079554,0.082411,0.135,0.196786,0.258571,0.320357,0.382143,0.443929,0.505714,0.5675,0.629286,0.691071,0.752857,0.814643,0.876428,0.938214,1],
+            "washedCutToHalf": [0,0.061607,0.123214,0.184821,0.246429,0.308036,0.369643,0.391709,0.413776,0.435842,0.457908,0.479974,0.502041,0.524107,0.546173,0.56824,0.590306,0.612372,0.677831,0.838916,1],
+            "tempo": [0,0.054786,0.08692,0.113348,0.139777,0.166206,0.2175,0.273393,0.329286,0.385179,0.441071,0.496964,0.552857,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "washedTempo": [0,0.054786,0.08692,0.113348,0.139777,0.166206,0.2175,0.273393,0.329286,0.385179,0.441071,0.496964,0.552857,0.60875,0.664643,0.720536,0.776429,0.832321,0.888214,0.944107,1],
+            "atLettersAfterWash": [0,0.061786,0.07384,0.076697,0.079554,0.082411,0.135,0.196786,0.258571,0.320357,0.382143,0.443929,0.505714,0.5675,0.629286,0.691071,0.752857,0.814643,0.876428,0.938214,1]
+          }
+        }
+      ]
+    },
+    {
+      "word": "ٱلۡحَمۡدُ", "voicedLetters": 4,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1],
+            "forWash": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.52035,0.545216,0.570081,0.594946,0.619811,0.642928,0.643902,0.644876,0.64585,0.646825,0.647799,0.708722,1],
+            "cutToHalf": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1],
+            "washedCutToHalf": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.52035,0.545216,0.570081,0.594946,0.619811,0.642928,0.643902,0.644876,0.64585,0.646825,0.647799,0.708722,1],
+            "tempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.478491,0.538302,0.598113,0.657925,0.717736,0.774828,0.801463,0.827827,0.854191,0.880554,0.906918,0.940771,1],
+            "washedTempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.478491,0.538302,0.598113,0.657925,0.717736,0.774828,0.801463,0.827827,0.854191,0.880554,0.906918,0.940771,1],
+            "atLettersAfterWash": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 4, "hasStrongHold": true,
+            "samples": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1],
+            "forWash": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.52035,0.545216,0.570081,0.594946,0.619811,0.642928,0.643902,0.644876,0.64585,0.646825,0.647799,0.708722,1],
+            "cutToHalf": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1],
+            "washedCutToHalf": [0,0.078437,0.156873,0.23531,0.313747,0.392183,0.47062,0.495485,0.52035,0.545216,0.570081,0.594946,0.619811,0.642928,0.643902,0.644876,0.64585,0.646825,0.647799,0.708722,1],
+            "tempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.478491,0.538302,0.598113,0.657925,0.717736,0.774828,0.801463,0.827827,0.854191,0.880554,0.906918,0.940771,1],
+            "washedTempo": [0,0.059811,0.119623,0.179434,0.239245,0.299057,0.358868,0.418679,0.478491,0.538302,0.598113,0.657925,0.717736,0.774828,0.801463,0.827827,0.854191,0.880554,0.906918,0.940771,1],
+            "atLettersAfterWash": [0,0.069623,0.139245,0.208868,0.278491,0.348113,0.417736,0.487359,0.556981,0.626604,0.696226,0.765849,0.835472,0.9002,0.902927,0.905654,0.908381,0.911109,0.913836,0.930377,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    },
+    {
+      "word": "نَسۡتَعِينُ", "voicedLetters": 6,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 6, "hasStrongHold": true,
+            "samples": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.767723,0.853026,0.917068,0.918649,0.92023,0.921811,0.923392,0.924973,0.926554,0.928135,0.929716,1],
+            "forWash": [0,0.084037,0.168073,0.25211,0.336147,0.420183,0.50422,0.534685,0.56515,0.595616,0.626081,0.648953,0.649518,0.650082,0.650647,0.651212,0.651776,0.652341,0.652905,0.65347,1],
+            "cutToHalf": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.767723,0.853026,0.917068,0.918649,0.92023,0.921811,0.923392,0.924973,0.926554,0.928135,0.929716,1],
+            "washedCutToHalf": [0,0.084037,0.168073,0.25211,0.336147,0.420183,0.50422,0.534685,0.56515,0.595616,0.626081,0.648953,0.649518,0.650082,0.650647,0.651212,0.651776,0.652341,0.652905,0.65347,1],
+            "tempo": [0,0.067651,0.135303,0.202954,0.270605,0.338256,0.405908,0.473559,0.54121,0.608862,0.676513,0.733534,0.759325,0.785115,0.810906,0.836696,0.862487,0.888277,0.914068,0.939858,1],
+            "washedTempo": [0,0.067651,0.135303,0.202954,0.270605,0.338256,0.405908,0.473559,0.54121,0.608862,0.676513,0.733534,0.759325,0.785115,0.810906,0.836696,0.862487,0.888277,0.914068,0.939858,1],
+            "atLettersAfterWash": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.767723,0.853026,0.917068,0.918649,0.92023,0.921811,0.923392,0.924973,0.926554,0.928135,0.929716,1]
+          }
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null,
+          "curve": {
+            "letterCount": 6, "hasStrongHold": true,
+            "samples": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.750328,0.751909,0.753491,0.755072,0.756653,0.758234,0.759815,0.761396,0.762977,0.829395,0.914697,1],
+            "forWash": [0,0.084037,0.168073,0.25211,0.336147,0.420183,0.50422,0.534685,0.56515,0.589403,0.589968,0.590532,0.591097,0.591662,0.592226,0.592791,0.593356,0.59392,0.707362,0.853681,1],
+            "cutToHalf": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.750328,0.751909,0.753491,0.755072,0.756653,0.758234,0.759815,0.761396,0.762977,0.829395,0.914697,1],
+            "washedCutToHalf": [0,0.084037,0.168073,0.25211,0.336147,0.420183,0.50422,0.534685,0.56515,0.589403,0.589968,0.590532,0.591097,0.591662,0.592226,0.592791,0.593356,0.59392,0.707362,0.853681,1],
+            "tempo": [0,0.067651,0.135303,0.202954,0.270605,0.338256,0.405908,0.473559,0.54121,0.599457,0.625955,0.651745,0.677536,0.703326,0.729117,0.754907,0.780698,0.806488,0.864697,0.932349,1],
+            "washedTempo": [0,0.067651,0.135303,0.202954,0.270605,0.338256,0.405908,0.473559,0.54121,0.599457,0.625955,0.651745,0.677536,0.703326,0.729117,0.754907,0.780698,0.806488,0.864697,0.932349,1],
+            "atLettersAfterWash": [0,0.085303,0.170605,0.255908,0.34121,0.426513,0.511816,0.597118,0.682421,0.750328,0.751909,0.753491,0.755072,0.756653,0.758234,0.759815,0.761396,0.762977,0.829395,0.914697,1]
+          }
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ",
+          "curve": {
+            "letterCount": 6, "hasStrongHold": false,
+            "samples": [0,0.061667,0.085496,0.088829,0.092162,0.095495,0.136667,0.198333,0.26,0.321667,0.383333,0.445,0.506667,0.568333,0.63,0.691667,0.753333,0.815,0.876667,0.938333,1],
+            "forWash": [0,0.061706,0.123413,0.185119,0.246825,0.308532,0.370238,0.392262,0.414286,0.43631,0.458333,0.480357,0.502381,0.524405,0.546429,0.568452,0.590476,0.6125,0.718095,0.859048,1],
+            "cutToHalf": [0,0.061667,0.085496,0.088829,0.092162,0.095495,0.136667,0.198333,0.26,0.321667,0.383333,0.445,0.506667,0.568333,0.63,0.691667,0.753333,0.815,0.876667,0.938333,1],
+            "washedCutToHalf": [0,0.061706,0.123413,0.185119,0.246825,0.308532,0.370238,0.392262,0.414286,0.43631,0.458333,0.480357,0.502381,0.524405,0.546429,0.568452,0.590476,0.6125,0.718095,0.859048,1],
+            "tempo": [0,0.055833,0.092748,0.119414,0.146081,0.172748,0.218333,0.274167,0.33,0.385833,0.441667,0.4975,0.553333,0.609167,0.665,0.720833,0.776667,0.8325,0.888333,0.944167,1],
+            "washedTempo": [0,0.055833,0.092748,0.119414,0.146081,0.172748,0.218333,0.274167,0.33,0.385833,0.441667,0.4975,0.553333,0.609167,0.665,0.720833,0.776667,0.8325,0.888333,0.944167,1],
+            "atLettersAfterWash": [0,0.061667,0.085496,0.088829,0.092162,0.095495,0.136667,0.198333,0.26,0.321667,0.383333,0.445,0.506667,0.568333,0.63,0.691667,0.753333,0.815,0.876667,0.938333,1]
+          }
+        }
+      ]
+    },
+    {
+      "word": "", "voicedLetters": 0,
+      "cases": [
+        {
+          "name": "default", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "spoken07", "spokenFraction": 0.7, "prev": null, "curve": null
+        },
+        {
+          "name": "ghunnah", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfFinal", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "waqfMaddAarid", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "noMadd", "spokenFraction": 1, "prev": null, "curve": null
+        },
+        {
+          "name": "wasl", "spokenFraction": 1, "prev": "مِنۡ", "curve": null
+        }
+      ]
+    }
+  ],
+  "wasl": {
+    "connections": [
+      {"prev":"مِنۡ","word":"ٱلضَّآلِّينَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"صِرَٰطَ","prefixFraction":0.333333,"atSamples":[0,0,0,0,0,0,0,0,0,0.417009,1],"atCustom":[0,0,0,0,0,0,0,0.035121,0.129094,0.264832,0.42525]},
+      {"prev":"مِنۡ","word":"أَنۡعَمۡتَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"قَالُوٓاْ","prefixFraction":0.2,"atSamples":[0,0,0,0,0,0,0,0,0,0.417009,1],"atCustom":[0,0,0,0,0,0,0,0.035121,0.129094,0.264832,0.42525]},
+      {"prev":"مِنۡ","word":"ٱلنَّاسِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"قُلۡ","prefixFraction":0.5,"atSamples":[0,0,0,0,0,0,0,0,0,0.417009,1],"atCustom":[0,0,0,0,0,0,0,0.035121,0.129094,0.264832,0.42525]},
+      {"prev":"مِنۡ","word":"ٱلرَّحِيمِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"عَظِيمًا","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"فَيَتَّبِعُونَ","prefixFraction":0.142857,"atSamples":[0,0,0,0,0,0,0,0,0,0.417009,1],"atCustom":[0,0,0,0,0,0,0,0.035121,0.129094,0.264832,0.42525]},
+      {"prev":"مِنۡ","word":"ٱلۡحَمۡدُ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"مِنۡ","word":"نَسۡتَعِينُ","prefixFraction":0.166667,"atSamples":[0,0,0,0,0,0,0,0,0,0.417009,1],"atCustom":[0,0,0,0,0,0,0,0.035121,0.129094,0.264832,0.42525]},
+      {"prev":"مِنۡ","word":"","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"ٱلضَّآلِّينَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"صِرَٰطَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"أَنۡعَمۡتَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"قَالُوٓاْ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"ٱلنَّاسِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"قُلۡ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"ٱلرَّحِيمِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"عَظِيمًا","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"فَيَتَّبِعُونَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"ٱلۡحَمۡدُ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"نَسۡتَعِينُ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"قَالُوٓاْ","word":"","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"ٱلضَّآلِّينَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"صِرَٰطَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"أَنۡعَمۡتَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"قَالُوٓاْ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"ٱلنَّاسِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"قُلۡ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"ٱلرَّحِيمِ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"عَظِيمًا","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"فَيَتَّبِعُونَ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"ٱلۡحَمۡدُ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"نَسۡتَعِينُ","prefixFraction":null,"atSamples":null,"atCustom":null},
+      {"prev":"ٱلۡحَمۡدُ","word":"","prefixFraction":null,"atSamples":null,"atCustom":null}
+    ],
+    "prefix": [
+      {"sweepMs":200,"start":0.25,"completion":0.3125},
+      {"sweepMs":480,"start":0.25,"completion":0.45},
+      {"sweepMs":1000,"start":0.52,"completion":0.45},
+      {"sweepMs":3000,"start":0.82,"completion":0.45}
+    ]
+  },
+  "knownGaps": [
+    "TajweedPacing.curve voice parameter (closer-by-voice, incl. beatMs) is Kotlin-only: the TS port has no Voice equivalent, so voice-paced closers are not parity-checked until Phase 3/4 ports or shares them."
+  ]
+}

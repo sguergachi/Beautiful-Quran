@@ -24,6 +24,25 @@ data class OverrideKey(
     val ayah: Int,
 )
 
+/**
+ * A correction of 2:72 saved while its word 4 was still split in two, on
+ * today's numbering: the halves' spans become one and later words move down.
+ * Mirrors `one_word_2_72` in tools/build_db.py.
+ */
+internal fun onOneWord272(key: OverrideKey, segments: List<Segment>): List<Segment> {
+    if (key.surahId != 2 || key.ayah != 72 || segments.none { it.position == 11 }) return segments
+    return segments.fold(mutableListOf()) { out, segment ->
+        val previous = out.lastOrNull()
+        when {
+            segment.position == 5 && previous?.position == 4 ->
+                out[out.lastIndex] = previous.copy(endMs = segment.endMs)
+            segment.position > 4 -> out += segment.copy(position = segment.position - 1)
+            else -> out += segment
+        }
+        out
+    }
+}
+
 /** One whole-ayah override: a complete replacement segments list. */
 data class OverrideEntry(
     val key: OverrideKey,
@@ -89,7 +108,7 @@ class TimingOverrides(context: Context) {
                 .map { Segment(it[0].toInt(), it[1], it[2]) }
                 .sortedBy { it.startMs }
             if (parsedSegs.isEmpty()) null
-            else key to parsedSegs
+            else key to onOneWord272(key, parsedSegs)
         }.toMap()
         val versions = parsed.clockVersions.mapNotNull { (rawKey, version) ->
             parseKey(rawKey)?.let { it to version }

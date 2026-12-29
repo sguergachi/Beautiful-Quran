@@ -14,6 +14,13 @@ on:
       - 'wrangler.jsonc'
       - 'licenses/**'
       - '.github/workflows/web.yml'
+      - 'app/src/main/java/com/beautifulquran/domain/HighlightEngine.kt'
+      - 'app/src/main/java/com/beautifulquran/domain/TajweedPacing.kt'
+      - 'app/src/main/java/com/beautifulquran/data/model/Models.kt'
+      - 'app/src/main/java/com/beautifulquran/data/SettingsRepository.kt'
+      - 'tools/ExportParityFixtures.kt'
+      - 'tools/export_parity_fixtures.py'
+      - 'tools/generate_web_contract.py'
 
 concurrency:
   group: web-${{ github.ref }}
@@ -32,7 +39,29 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install kotlinc
+        env:
+          KOTLIN_VERSION: '2.0.21'
+        run: |
+          if ! command -v kotlinc >/dev/null 2>&1; then
+            curl -fsSL "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" -o /tmp/kotlinc.zip
+            unzip -q /tmp/kotlinc.zip -d /tmp
+            echo "/tmp/kotlinc/bin" >> "$GITHUB_PATH"
+          fi
       - run: npm ci
+      # Phase-0 parity contract & fixtures: Kotlin<->TS settings/model
+      # classification, types, defaults, and enums must match, and the
+      # committed parity.json must match freshly generated Kotlin output.
+      - name: Check web contract against Kotlin sources
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/generate_web_contract.py --check
+      - name: Check parity fixtures against Kotlin sources
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/export_parity_fixtures.py --check
       - run: npm test
       - run: npm run build
       - name: Verify canonical and built databases

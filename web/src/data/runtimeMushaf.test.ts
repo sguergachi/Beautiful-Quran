@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  onOneWord272,
   QF_MAX_CACHE_AGE_MS,
   QF_REVALIDATE_AFTER_MS,
   RuntimeMushafCache,
@@ -380,5 +381,32 @@ describe('RuntimeMushafCache', () => {
     expect(await reconnect).toBe(true)
     expect(store.value?.token).toBe('boot-token')
     expect(cache.word(5, 1, 1)?.translation_en).toBe('O')
+  })
+})
+
+describe('onOneWord272', () => {
+  const row = (ayah: number, position: number, spanEnd = position, gloss = `g${position}`) => ({
+    record_type: 'mushaf_word' as const, record_key: `2:${ayah}:${position}`,
+    surah_id: 2, ayah_number: ayah, position, translation_en: gloss, transliteration: '',
+    qcf_v2: gloss && 'x', qcf_page: 11, qcf_line: 3, qcf_span_end: spanEnd, ayah_page: 11,
+  })
+
+  it('moves rows saved while 2:72 had eleven words onto its ten', () => {
+    const neighbour = row(71, 11)
+    const saved = [neighbour, ...Array.from({ length: 11 }, (_, index) => {
+      const position = index + 1
+      return position === 4 ? row(72, 4, 5) : position === 5 ? row(72, 5, 5, '') : row(72, position)
+    })]
+
+    const moved = onOneWord272(saved)
+    const verse = moved.slice(1)
+    const ten = Array.from({ length: 10 }, (_, index) => index + 1)
+
+    expect(moved[0]).toEqual(neighbour)
+    expect(verse.map((r) => r.position)).toEqual(ten)
+    expect(verse.map((r) => r.qcf_span_end)).toEqual(ten)
+    expect(verse.map((r) => r.record_key)).toEqual(ten.map((p) => `2:72:${p}`))
+    expect(verse.map((r) => r.translation_en)).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 11].map((p) => `g${p}`))
+    expect(onOneWord272(moved)).toEqual(moved)
   })
 })

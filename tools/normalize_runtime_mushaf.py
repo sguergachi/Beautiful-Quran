@@ -99,8 +99,8 @@ def normalize(database, pages):
                     "ayah_page": page_of.get((surah, ayah), qcf_page),
                 }
             )
-    if len(records) != 77_429:
-        raise ValueError(f"expected 77429 word records, got {len(records)}")
+    if len(records) != 77_428:
+        raise ValueError(f"expected 77428 word records, got {len(records)}")
     return {
         "schema_version": 1,
         "resource_group": "mushafs",
