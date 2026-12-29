@@ -310,7 +310,8 @@ changes the words and their timings together.
   to one; the few divided otherwise are listed there. `riwaya_words` holds only the 16,326
   slots written otherwise than in Hafs, so timings, glosses, roots and pages serve both.
 - Two of his words may share a slot (72:16 `وَأَن لَّوِ`, joined by U+00A0) and one may span two
-  (40:26, 73:20): the second slot is then an empty string and draws nothing.
+  (40:26, 73:20): the second slot is then an empty string and draws nothing;
+  in the word-by-word row the first carries the English of both (`wordTiles`).
 - What stays the app's own: verse numbers and divisions, the 604 pages and their lines, the
   ۞ marks, search, the root viewer's occurrence lists, and the English.
 - `Word.hafs` keeps the Hafs spelling, which the reviewed English alignment is bound to.

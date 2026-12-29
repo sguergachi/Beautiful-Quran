@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import initSqlJs, { type Database, type SqlValue } from 'sql.js'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { wordTiles } from '../render/wordTiles'
 
 /** The shipped database, read as the app reads it. */
 let db: Database
@@ -54,5 +55,18 @@ describe("the reciter's own words", () => {
     expect(surahContent(40).ayahs.map((ayah) => ayah.words.length)).toEqual(hafs)
     expect(word(40, 26, 14)).toMatchObject({ arabic: '', position: 14 })
     expect(surahContent(40).ayahs[25]!.text).not.toMatch(/ {2}/)
+  })
+
+  it('stands the English of both slots under the one word that covers them', () => {
+    writeForReciter(26)
+    for (const [surah, ayah, slot] of [[40, 26, 13], [73, 20, 21]] as const) {
+      const words = surahContent(surah).ayahs[ayah - 1]!.words
+        .map((slotWord) => ({ ...slotWord, translation: `g${slotWord.position}` }))
+      const tiles = wordTiles(words)
+      expect(tiles[slot - 1]!.word.translation).toBe(`g${slot} g${slot + 1}`)
+      expect(tiles[slot]).toBeNull()
+      expect(tiles[slot + 1]!.word).toBe(words[slot + 1])
+      expect(tiles.filter(Boolean)).toHaveLength(words.length - 1)
+    }
   })
 })
