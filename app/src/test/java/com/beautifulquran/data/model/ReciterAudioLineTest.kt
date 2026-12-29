@@ -18,14 +18,18 @@ class ReciterAudioLineTest {
     }
 
     @Test
-    fun `facts line names style, quality and source`() {
+    fun `facts line names style, narration, quality and source`() {
         assertEquals(
-            "Mujawwad · 192 kbps · everyayah.com",
+            "Mujawwad · Hafs · 192 kbps · everyayah.com",
             reciterAudioLine(reciter("Minshawy_Mujawwad_192kbps", style = "Mujawwad")),
         )
         assertEquals(
-            "Murattal · 256 kbps · quranicaudio.com",
+            "Murattal · Hafs · 256 kbps · quranicaudio.com",
             reciterAudioLine(reciter("Saad_Al-Ghamdi_256kbps", host = "quranicaudio.com")),
+        )
+        assertEquals(
+            "Murattal · ad-Duri · 128 kbps · everyayah.com",
+            reciterAudioLine(reciter("Noreen_Siddiq_128kbps")),
         )
         assertEquals("Murattal · everyayah.com", reciterAudioLine(reciter("No_Rate")))
     }

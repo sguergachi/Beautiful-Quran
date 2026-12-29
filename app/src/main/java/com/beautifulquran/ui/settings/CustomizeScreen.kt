@@ -53,6 +53,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -93,6 +95,7 @@ import com.beautifulquran.domain.MushafPage
 import com.beautifulquran.domain.applyReadingLayout
 import com.beautifulquran.domain.applyReadingMode
 import com.beautifulquran.domain.mushafLineFit
+import com.beautifulquran.domain.previewFitScale
 import com.beautifulquran.domain.qcfTrailingMark
 import com.beautifulquran.domain.qcfWordGlyphs
 import com.beautifulquran.domain.showsPreviewAnnotation
@@ -544,10 +547,6 @@ internal fun ReadingPreview(
         density = LocalDensity.current.density,
         fontScale = previewFontScale,
     )
-    val arabicOnly = readingLayout == ReadingLayout.MUSHAF ||
-        readingMode == ReadingMode.ARABIC_ONLY
-    val englishOnly = readingLayout == ReadingLayout.SCROLL &&
-        readingMode == ReadingMode.ENGLISH_ONLY
     val arabicMarks = verseNumberScript == VerseNumberScript.ARABIC
     val showNote = showsPreviewAnnotation(readingLayout, annotationsEnabled)
     val showGloss = showsPreviewWordGloss(readingLayout, readingMode, showWordGloss)
@@ -568,8 +567,8 @@ internal fun ReadingPreview(
 
     // On a short phone at a large system text size the locked height can
     // outgrow the screen and leave the settings below no room to scroll
-    // into; past this share of the window the leaf clips at its foot like it
-    // already does when the size dial grows the type.
+    // into; past this share of the window the leaf stops growing, and
+    // [PreviewWholeLines] sets the type down to what is left.
     val maxPreviewHeight = LocalConfiguration.current.screenHeightDp.dp * PreviewMaxScreenShare
     Box(
         modifier = Modifier
@@ -583,12 +582,11 @@ internal fun ReadingPreview(
             } else Modifier),
     ) {
         // The height lock lives OUTSIDE the scaled density: the preview box
-        // keeps one fixed height (measured at the base text size), and the
-        // size dial grows the type inside it — clipping at the leaf's foot —
+        // keeps one fixed height and the size dial grows the type inside it,
         // instead of resizing the preview and pushing the settings below.
         PreviewHeightLock(contentPad, mushafDensity = Density(LocalDensity.current.density, fontScale = 1f))
         CompositionLocalProvider(LocalDensity provides previewDensity) {
-            Column(Modifier.matchParentSize().clipToBounds().then(contentPad)) {
+            PreviewWholeLines(Modifier.matchParentSize().clipToBounds().then(contentPad)) {
                 if (readingLayout == ReadingLayout.MUSHAF) {
                     if (readingMode == ReadingMode.ENGLISH_ONLY) {
                         PreviewEnglishMushafLeaf(
@@ -602,62 +600,16 @@ internal fun ReadingPreview(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                } else if (englishOnly) {
-                    PreviewEnglishLyric(
-                        SAMPLE_ENGLISH,
-                        number = SAMPLE_AYAH_1,
-                        arabicMarks = arabicMarks,
-                    )
-                    PageBreak(
-                        page = SAMPLE_PAGE,
-                        script = pageNumberScript,
-                        contentPadding = PreviewFolioPad,
-                    )
-                    PreviewEnglishLyric(
-                        SAMPLE_ENGLISH_2,
-                        number = SAMPLE_AYAH_2,
-                        arabicMarks = arabicMarks,
-                    )
                 } else {
-                    PreviewArabicLine(
-                        SAMPLE_ARABIC_1,
-                        number = SAMPLE_AYAH_1,
+                    PreviewScrollBody(
+                        readingMode = readingMode,
                         arabicMarks = arabicMarks,
+                        pageNumberScript = pageNumberScript,
+                        showNote = showNote,
                         showGloss = showGloss,
+                        showTranslation = showTranslation,
+                        showTransliteration = showTransliteration,
                     )
-                    if (!arabicOnly) {
-                        if (showTransliteration) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = SAMPLE_TRANSLIT,
-                                fontFamily = TranslationFontFamily,
-                                fontSize = PreviewLyricSize * 13f / 18f,
-                                lineHeight = 1.4.em,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = QuranTheme.ink.tertiary,
-                            )
-                        }
-                        if (showTranslation) {
-                            Spacer(Modifier.height(12.dp))
-                            PreviewTranslation()
-                        }
-                    }
-                    if (showNote) {
-                        Spacer(Modifier.height(12.dp))
-                        PreviewAnnotation()
-                    }
-                    PageBreak(
-                        page = SAMPLE_PAGE,
-                        script = pageNumberScript,
-                        contentPadding = PreviewFolioPad,
-                    )
-                    if (arabicOnly) {
-                        PreviewArabicLine(
-                            SAMPLE_ARABIC_2,
-                            number = SAMPLE_AYAH_2,
-                            arabicMarks = arabicMarks,
-                        )
-                    }
                 }
             }
             if (showRail) {
@@ -677,7 +629,7 @@ internal fun ReadingPreview(
 }
 
 private val PreviewQcfSize = 20.sp
-/** The most of the window the preview leaf may take before it clips. */
+/** The most of the window the preview leaf may take. */
 private const val PreviewMaxScreenShare = 0.36f
 /**
  * 21:91–93 occupy four exclusive Madinah lines (page 330, lines 1–4).
@@ -774,12 +726,18 @@ private fun PreviewMushafLeaf(
                 PreviewQcfLines(lines = lines, face = face, typeface = typeface)
             }
         } else {
-            val line = with(LocalDensity.current) {
-                (PreviewQcfSize * MUSHAF_LINE_PITCH_EM).toDp()
-            }
-            Spacer(Modifier.height(line * PreviewMushafLineCount))
+            PreviewMushafReserve()
         }
     }
+}
+
+/** The leaf's four lines at full size: the room held before the page loads. */
+@Composable
+private fun PreviewMushafReserve() {
+    val line = with(LocalDensity.current) {
+        (PreviewQcfSize * MUSHAF_LINE_PITCH_EM).toDp()
+    }
+    Spacer(Modifier.height(line * PreviewMushafLineCount))
 }
 
 /**
@@ -1111,61 +1069,141 @@ private fun PreviewEnglishLyric(
 }
 
 /**
- * Invisible copies of the tallest scroll leaf and the mushaf miniature.
- * The preview Box sizes to whichever is taller, so Layout / View / gloss /
- * notes / folio script never resize it.
+ * Sets [content] whole on the leaf, never sliced through a line.
+ *
+ * The leaf keeps one height ([PreviewHeightLock]), so a busy page at the top of
+ * the size dial can need more than there is. It used to be cut wherever the
+ * leaf ended, through the middle of a verse. Now the type is set down until the
+ * last line stands clear; a page that fits is set at exactly the reader's size.
+ */
+@Composable
+private fun PreviewWholeLines(modifier: Modifier, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    SubcomposeLayout(modifier) { constraints ->
+        val open = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val pages = mutableMapOf<Float, Placeable>()
+        fun set(scale: Float): Placeable = pages.getOrPut(scale) {
+            subcompose(scale) {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                    Column { content() }
+                }
+            }.single().measure(open)
+        }
+
+        val page = set(
+            previewFitScale(density.fontScale) { set(it).height <= constraints.maxHeight },
+        )
+        layout(constraints.maxWidth, constraints.maxHeight) { page.place(0, 0) }
+    }
+}
+
+/**
+ * Invisible copies of the pages that decide the leaf's height: the bilingual
+ * page at the base size, the Arabic page at the top of the size dial, and both
+ * mushaf miniatures. The preview Box sizes to the tallest, so Layout / View /
+ * gloss / notes / folio script / text size never resize it.
  */
 @Composable
 private fun PreviewHeightLock(contentPad: Modifier, mushafDensity: Density) {
     Column(Modifier.alpha(0f).then(contentPad)) {
-        PreviewBothBody(
-            arabicMarks = true,
-            showWordGloss = true,
-            showNote = true,
-            pageNumberScript = PageNumberScript.BOTH,
-        )
+        PreviewLockedScrollBody(ReadingMode.ARABIC_ENGLISH)
+    }
+    val base = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(base.density, base.fontScale * FONT_SCALE_MAX),
+    ) {
+        Column(Modifier.alpha(0f).then(contentPad)) {
+            PreviewLockedScrollBody(ReadingMode.ARABIC_ONLY)
+        }
     }
     // Both leaves are measured at the density they are drawn at: a Mushaf
     // preview ignores the system text size (see [ReadingPreview]), so locking
     // them at that size reserved a far taller box than either leaf fills —
     // at 2x text on a 360 dp phone, the whole screen.
     CompositionLocalProvider(LocalDensity provides mushafDensity) {
-    Column(Modifier.alpha(0f).then(contentPad)) {
-        PreviewMushafLeaf(
-            pageNumberScript = PageNumberScript.BOTH,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    // The English leaf has to be measured too, not assumed shorter than the
-    // Arabic one. The Arabic leaf scales its hand to the measure, so it gets
-    // *shorter* as the card narrows, while English prose only wraps to more
-    // lines — on a narrow phone the folio would have been clipped away by
-    // clipToBounds, taking the page-number preview with it.
-    Column(Modifier.alpha(0f).then(contentPad)) {
-        PreviewEnglishMushafLeaf(
-            pageNumberScript = PageNumberScript.BOTH,
-            arabicMarks = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+        // The reserve, never the loaded lines: those are scaled down to the
+        // measure, so locking on them shrank the leaf as the page arrived.
+        Column(Modifier.alpha(0f).then(contentPad)) {
+            PreviewLeafRunningHead(PageNumberScript.BOTH)
+            Spacer(Modifier.height(8.dp))
+            PreviewMushafReserve()
+        }
+        // The English leaf has to be measured too, not assumed shorter than the
+        // Arabic one: English prose wraps to more lines as the card narrows.
+        Column(Modifier.alpha(0f).then(contentPad)) {
+            PreviewEnglishMushafLeaf(
+                pageNumberScript = PageNumberScript.BOTH,
+                arabicMarks = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
 @Composable
-private fun PreviewBothBody(
+private fun PreviewLockedScrollBody(readingMode: ReadingMode) = PreviewScrollBody(
+    readingMode = readingMode,
+    arabicMarks = true,
+    pageNumberScript = PageNumberScript.BOTH,
+    showNote = true,
+    showGloss = readingMode == ReadingMode.ARABIC_ENGLISH,
+    showTranslation = true,
+    showTransliteration = false,
+)
+
+/** The scroll page in miniature: what the leaf draws, and what its lock measures. */
+@Composable
+private fun PreviewScrollBody(
+    readingMode: ReadingMode,
     arabicMarks: Boolean,
-    showWordGloss: Boolean,
-    showNote: Boolean,
     pageNumberScript: PageNumberScript,
+    showNote: Boolean,
+    showGloss: Boolean,
+    showTranslation: Boolean,
+    showTransliteration: Boolean,
 ) {
+    if (readingMode == ReadingMode.ENGLISH_ONLY) {
+        PreviewEnglishLyric(
+            SAMPLE_ENGLISH,
+            number = SAMPLE_AYAH_1,
+            arabicMarks = arabicMarks,
+        )
+        PageBreak(
+            page = SAMPLE_PAGE,
+            script = pageNumberScript,
+            contentPadding = PreviewFolioPad,
+        )
+        PreviewEnglishLyric(
+            SAMPLE_ENGLISH_2,
+            number = SAMPLE_AYAH_2,
+            arabicMarks = arabicMarks,
+        )
+        return
+    }
+    val arabicOnly = readingMode == ReadingMode.ARABIC_ONLY
     PreviewArabicLine(
         SAMPLE_ARABIC_1,
         number = SAMPLE_AYAH_1,
         arabicMarks = arabicMarks,
-        showGloss = showWordGloss,
+        showGloss = showGloss,
     )
-    Spacer(Modifier.height(12.dp))
-    PreviewTranslation()
+    if (!arabicOnly) {
+        if (showTransliteration) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = SAMPLE_TRANSLIT,
+                fontFamily = TranslationFontFamily,
+                fontSize = PreviewLyricSize * 13f / 18f,
+                lineHeight = 1.4.em,
+                style = MaterialTheme.typography.bodyLarge,
+                color = QuranTheme.ink.tertiary,
+            )
+        }
+        if (showTranslation) {
+            Spacer(Modifier.height(12.dp))
+            PreviewTranslation()
+        }
+    }
     if (showNote) {
         Spacer(Modifier.height(12.dp))
         PreviewAnnotation()
@@ -1175,6 +1213,13 @@ private fun PreviewBothBody(
         script = pageNumberScript,
         contentPadding = PreviewFolioPad,
     )
+    if (arabicOnly) {
+        PreviewArabicLine(
+            SAMPLE_ARABIC_2,
+            number = SAMPLE_AYAH_2,
+            arabicMarks = arabicMarks,
+        )
+    }
 }
 
 @Composable

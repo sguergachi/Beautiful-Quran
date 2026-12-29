@@ -10,7 +10,6 @@ import com.beautifulquran.data.Settings
 import com.beautifulquran.data.VERSE_GAP_AUTO
 import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.data.togglePinned
-import com.beautifulquran.data.withReciter
 
 /** Enums cross as their lowercase names, which is how the web stores them. */
 private fun name(value: Enum<*>): String = value.name.lowercase()
@@ -68,11 +67,6 @@ fun settingsDefaults(): dynamic {
     o.brushCircleStyle = name(s.brushCircleStyle)
     return o
 }
-
-/** The favourites once [reciterId] is chosen. */
-@JsExport
-fun settingsFavoritesWith(favoriteReciterIds: Array<Int>, reciterId: Int): Array<Int> =
-    Settings(favoriteReciterIds = favoriteReciterIds.toSet()).withReciter(reciterId).favoriteReciterIds.toTypedArray()
 
 /** The band once [surahId] is pinned to its foot, or taken off it. */
 @JsExport

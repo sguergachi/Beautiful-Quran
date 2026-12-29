@@ -33,9 +33,10 @@ internal object PaperPhysics {
     fun <T> lap(visibilityThreshold: T? = null): SpringSpec<T> =
         spring(dampingRatio = 1.2f, stiffness = 330f, visibilityThreshold = visibilityThreshold)
 
-    /** [sheet] and [mark] for a 0..1 progress that moves a whole sheet. */
+    /** [sheet], [mark] and [turn] for a 0..1 progress. */
     val sheetFraction: SpringSpec<Float> = sheet(FRACTION)
     val awayFraction: SpringSpec<Float> = mark(FRACTION)
+    val turnFraction: SpringSpec<Float> = turn(FRACTION)
 
     /** Ink arriving or changing colour. */
     fun <T> ink(): SpringSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness = 1200f)

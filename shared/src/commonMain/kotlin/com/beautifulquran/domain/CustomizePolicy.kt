@@ -78,6 +78,26 @@ fun showsPreviewWordGloss(
     showWordGloss: Boolean,
 ): Boolean = showsWordGlossChrome(layout, mode) && showWordGloss
 
+/** Past this the preview gives up and lets the foot go: nobody could read it. */
+private const val PREVIEW_MIN_HUNDREDTHS = 40
+
+/**
+ * The size the preview sets its type at: [asked] when the page [fits] there,
+ * otherwise the largest whole hundredth under it that does. Hundredths, not
+ * steps counted down from [asked], so turning the size dial up never sets the
+ * page smaller.
+ */
+fun previewFitScale(asked: Float, fits: (Float) -> Boolean): Float {
+    if (fits(asked)) return asked
+    var low = PREVIEW_MIN_HUNDREDTHS
+    var high = (asked * 100f).toInt()
+    while (low < high) {
+        val mid = (low + high + 1) / 2
+        if (fits(mid / 100f)) low = mid else high = mid - 1
+    }
+    return low / 100f
+}
+
 fun themeLabel(mode: ThemeMode): String = when (mode) {
     ThemeMode.SYSTEM -> "System"
     ThemeMode.LIGHT -> "Paper"

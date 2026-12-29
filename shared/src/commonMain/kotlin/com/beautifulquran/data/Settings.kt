@@ -181,11 +181,11 @@ data class Settings(
 }
 
 /**
- * Choose [reciterId] as the voice. A chosen voice is always a favourite, so
- * Settings' short list never hides the reciter that is actually playing.
+ * Choose [reciterId] as the voice. Choosing is not starring: only the star
+ * changes the favourites, and the player's picker offers the playing voice
+ * whether or not it is one.
  */
-fun Settings.withReciter(reciterId: Int): Settings =
-    copy(reciterId = reciterId, favoriteReciterIds = favoriteReciterIds + reciterId)
+fun Settings.withReciter(reciterId: Int): Settings = copy(reciterId = reciterId)
 
 /** Pins a chapter at the foot of the band, or unpins it. */
 fun Settings.togglePinned(surahId: Int): Settings = copy(

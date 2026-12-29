@@ -105,7 +105,7 @@ import com.beautifulquran.ui.theme.QuranTheme
 
 // Text size runs the same discrete stops the reader honours: 0.8× … 1.6×.
 private const val FONT_SCALE_MIN = 0.8f
-private const val FONT_SCALE_MAX = 1.6f
+internal const val FONT_SCALE_MAX = 1.6f
 private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f

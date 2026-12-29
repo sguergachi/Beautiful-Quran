@@ -154,17 +154,17 @@ internal fun UiDevice.chooseReaderSettings(layout: String) {
 }
 
 /**
- * Chooses [name] on the Reciters leaf (#952: Settings lists no voices). On the
- * leaf a tap on the name opens its chapters; only the nuqta, "Choose <name>",
- * chooses. The list is lazy and runs past the fold, so scroll until the nuqta
- * is composed.
+ * Chooses [name] on the Reciters leaf (#952: Settings lists no voices), where a
+ * tap on a reciter's row chooses them. [name] must have one recording: a
+ * reciter with several unfolds instead. The list is lazy and runs past the
+ * fold, so scroll until the row is composed.
  */
 private fun UiDevice.chooseReciter(name: String) {
     waitForSettled(By.text("Reciters"), "Reciters row").click()
-    val nuqta = By.desc("Choose $name")
-    val page = waitFor(By.scrollable(true).hasDescendant(By.descStartsWith("Choose ")), "Reciters list")
+    val row = By.checkable(true).hasChild(By.text(name))
+    val page = waitFor(By.scrollable(true).hasDescendant(By.text("Starred reciters show in the player.")), "Reciters list")
     repeat(12) {
-        val found = findObject(nuqta)
+        val found = findObject(row)
         if (found != null && found.visibleBounds.height() > 0) {
             found.waitForStable(SettleTimeoutMs, SettleIntervalMs, requireStableScreenshot = false)
             chooseAndConfirm(found, name)

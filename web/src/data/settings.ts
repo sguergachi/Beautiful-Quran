@@ -155,14 +155,14 @@ function cleanIds(value: unknown, fallback: number[]): number[] {
 }
 
 /**
- * Choose a voice. A chosen voice is always a favourite, so Settings' short
- * list never hides the reciter that is actually playing (Android parity).
+ * Choose a voice. On the web it is starred too: there is no star to tap here
+ * (Android's Reciters page has one, and there choosing is not starring).
  */
 export function reciterChoice(
   settings: Pick<Settings, 'favoriteReciterIds'>,
   reciterId: number,
 ): Pick<Settings, 'reciterId' | 'favoriteReciterIds'> {
-  return { reciterId, favoriteReciterIds: shared.settingsFavoritesWith(settings.favoriteReciterIds, reciterId) }
+  return { reciterId, favoriteReciterIds: [...new Set([...settings.favoriteReciterIds, reciterId])] }
 }
 
 /** Pin a chapter at the foot of the band, or unpin it. */
