@@ -41,6 +41,17 @@ class StackPullTest {
     }
 
     @Test
+    fun `settings gives way a little sooner than leaving for chapters`() {
+        val settings = StackPull.ReaderToSettings
+        assertEquals(1, settings.turnDirection(0.24f, 0f))
+        assertEquals(0, StackPull.Reader.turnDirection(0.24f, 0f))
+        assertEquals(1, settings.turnDirection(0.11f, 1.1f))
+        assertEquals(0, settings.turnDirection(0.16f, 0f))
+        assertEquals(0, settings.turnDirection(0.05f, 3f))
+        assertTrue(settings.sheetTravel(0.1f) > StackPull.Reader.sheetTravel(0.1f))
+    }
+
+    @Test
     fun `the reader sheet lags then catches the finger without ever reversing`() {
         assertTrue(StackPull.Reader.sheetTravel(0.05f) < 0.05f * 0.35f)
         assertEquals(0.4f, StackPull.Reader.sheetTravel(0.4f), 1e-6f)

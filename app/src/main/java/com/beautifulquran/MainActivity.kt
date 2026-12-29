@@ -1202,11 +1202,11 @@ private fun PaperStackApp(
                 // Settings sits at layer 2 (Cover → Reader → Settings).
                 // Detail sheets (Customize, Downloads) sit one layer beyond.
                 maxLayer = { maxStackLayer() },
-                pull = { startLayer ->
-                    if (selectedSurahId != 0 && startLayer == AYAH_LAYER) {
-                        StackPull.Reader
-                    } else {
-                        StackPull.Light
+                pull = { startLayer, pulled ->
+                    when {
+                        selectedSurahId == 0 || startLayer != AYAH_LAYER -> StackPull.Light
+                        pulled > 0f -> StackPull.ReaderToSettings
+                        else -> StackPull.Reader
                     }
                 },
                 // The pointerInput coroutine is intentionally keyed only by
@@ -2145,7 +2145,7 @@ private fun Modifier.paperStackDrag(
     position: () -> Float,
     minLayer: () -> Int,
     maxLayer: () -> Int,
-    pull: (startLayer: Int) -> StackPull,
+    pull: (startLayer: Int, pulledPages: Float) -> StackPull,
     gesturesBlocked: () -> Boolean,
     onDragStart: () -> Unit,
     onDrag: (deltaPages: Float) -> Unit,
@@ -2222,7 +2222,7 @@ private fun Modifier.paperStackDrag(
 
             if (horizontalDrag) {
                 val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-                onDrag(pull(startLayer).sheetTravel(pulledPages))
+                onDrag(pull(startLayer, pulledPages).sheetTravel(pulledPages))
                 change.consume()
             }
 
@@ -2235,7 +2235,7 @@ private fun Modifier.paperStackDrag(
                 return@awaitEachGesture
             }
             val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-            val sheetPull = pull(startLayer)
+            val sheetPull = pull(startLayer, pulledPages)
             val velocityPages = -velocityTracker.calculateVelocity().x / width
             val turnDirection = sheetPull.turnDirection(pulledPages, velocityPages)
             // Clamp the fling to one layer per gesture so a hard swipe settles on the

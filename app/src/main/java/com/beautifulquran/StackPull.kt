@@ -68,5 +68,14 @@ internal class StackPull(
             initialGive = 0.25f,
             elasticPull = 0.40f,
         )
+
+        /** Settings from an open chapter: the same elastic, letting go a little sooner. */
+        val ReaderToSettings = StackPull(
+            turnPull = 0.23f,
+            flingVelocity = 1.0f,
+            flingPull = 0.10f,
+            initialGive = 0.30f,
+            elasticPull = 0.34f,
+        )
     }
 }
