@@ -52,7 +52,7 @@ optional timing-content backend.
 |---|---|---|
 | Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | Same Kotlin via `@bq/shared`; thin wrapper in `web/src/shared/` |
 | Focus / scroll | `ui/reader/focus/FocusEngine.kt` + `ReaderFocusController` | Mirrored under `web/src/ui/reader/focus/`; DOM controller stays platform-specific |
-| Ink policy | `ui/reader/InkEngine.kt` + `InkEngineTest` | `web/src/ui/reader/InkEngine.ts`; render policy stays outside the engine |
+| Ink policy | `shared/…/domain/InkPolicy.kt` + `InkEngineTest` | Same Kotlin; `web/src/ui/reader/InkEngine.ts` adds the web's tuning and easing. Render policy stays outside the engine |
 | Draw primitives | `ui/theme/Fade.kt` (`letterFadeIn`, `shapedWordBloom`, `inkSmootherstep`) | Port math; web uses the same smootherstep mask wash (soft faded edge — never hard peels) |
 | Marketing ink demo | `docs/ink-fade.js`, `docs/reveal.js` | **Prototype only** — whole-word opacity, not product-grade directional wash |
 | Data | `data/quran.db` (committed) | Timing-free derived core via WASM SQLite + lazy reciter corpora |

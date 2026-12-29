@@ -405,7 +405,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
   the first edit.
 - **Prefer the extracted policy file over the composable.** Most reader
   decisions already live in small pure files next to their tests —
-  `InkEngine.kt`, `OrderedWashGate.kt`, `FastForwardPolicy.kt`,
+  `InkPolicy.kt`, `OrderedWashGate.kt`, `FastForwardPolicy.kt`,
   `ReaderSessionGate.kt`, `SearchHitFlash.kt`, `RootReturnTarget.kt`. If a
   behavior has a name, it usually has its own file; find that first.
 - **`docs/DESIGN.md` is ~12k tokens across 11 sections.** Read the section for
@@ -447,7 +447,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 | `docs/quality-reviews/` | Multi-agent Android quality audits (summary + Grok/Codex; Claude when available) |
 | `docs/quality-reviews/AGENT_REVIEWS.md` | **How to run real Codex (`gpt-5.6-sol`) and Claude Opus reviews** — CLI flags, gotchas; do not fake them with Grok |
 | `docs/HIGHLIGHT_ENGINE.md` | The pure word-sync engine — karaoke model, binary search, repeat/high-water logic |
-| `docs/INK_ENGINE.md` | **The wash itself** — `InkEngine.kt`, the most-changed subsystem in the repo |
+| `docs/INK_ENGINE.md` | **The wash itself** — `InkPolicy.kt` (both apps) under `InkEngine.kt`, the most-changed subsystem in the repo |
 | `docs/TAJWEED_PACING.md` | Letter-level ink pacing, wasl handoff, QPC orthography pitfalls |
 | `docs/ENGLISH_PACING.md` | **English ink in time with the voice** — tajweed tempo, one smoothed verse clock, lead, pauses heard from the audio and the Mushaf's stop marks; its fences |
 | `docs/CHESTERTON.md` | Worked examples for invariant #9 — guards that look wrong and aren't |

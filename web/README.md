@@ -107,7 +107,7 @@ Analysis prepares the current and next clip without delaying playback and
 retains at most twelve feature tracks. Letter widths use Android's uniform
 v1 approximation; exact shaped-letter measurement remains future work.
 
-Pure engines are tested with Android JVM numeric fixtures. An optional native
+The engines are Android's own Kotlin; tests replay JVM numeric fixtures through them. An optional native
 browser regression check covers viewport occupancy, pause/seek/residual ink,
 concurrent repeats, audio decoding/worker analysis and a two-clip handoff:
 

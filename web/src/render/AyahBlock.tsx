@@ -13,7 +13,8 @@ import {
   coalescedGlossOwnerIndex,
   lyricizeEnglishGlosses,
 } from '../shared/EnglishTypography'
-import { InkEngine, InkState } from '../ui/reader/InkEngine'
+import * as InkEngine from '../ui/reader/InkEngine'
+import { InkState } from '../ui/reader/InkEngine'
 import { ayahTranslationAlpha } from '../ui/reader/WordHighlight'
 import { formatAyahNumberMark } from '../util/digits'
 import { WordUnit } from './WordUnit'
