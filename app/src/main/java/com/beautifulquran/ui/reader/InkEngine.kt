@@ -1,5 +1,7 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.ui.theme.lightink.lightInkSupported
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,8 +159,8 @@ object InkEngine {
         /**
          * The rest of the glow, as a light's falloff rather than one outline:
          * a tight bloom hugging the glyphs and a wide, faint, slightly warm
-         * veil, either side of the halo above ([GLINT_BLOOM_RADIUS],
-         * [GLINT_VEIL_RADIUS] of its blur). Together the three fall away
+         * veil, either side of the halo above ([GLOW_BLOOM_RADIUS],
+         * [GLOW_VEIL_RADIUS] of its blur). Together the three fall away
          * from the ink roughly as glare does — steeply, then a long thin tail.
          */
         val glintBloomAlpha: Float = 0.75f,
@@ -334,7 +336,12 @@ object InkEngine {
         val paperInkFlowing: Boolean = false,
         /** The paper's fibres shape the wet contact line (the plain paper tooth when off). */
         val paperInkFibreFringe: Boolean = true,
-    )
+        /** The glow themes' optics: dispersion, corona, glass, film (docs/LIGHT_INK.md). */
+        val lightInk: LightInkTuning = LightInkTuning(),
+    ) {
+        /** [lightInk] where it applies: switched on, on a device that can draw it. */
+        val activeLightInk: LightInkTuning? get() = lightInk.takeIf { it.enabled && lightInkSupported }
+    }
 
     /**
      * Optional on-device store attached from [com.beautifulquran.QuranApp].
@@ -356,25 +363,8 @@ object InkEngine {
         get() = tuningState
         set(value) {
             tuningState = value
-            // The detector lives in the playback layer; push every Tarjīʿ knob.
-            pushTarjiTuning(value)
             persistLab()
         }
-
-    /** Mirror [Tuning] detector knobs into [com.beautifulquran.playback.VoiceEnergy]. */
-    private fun pushTarjiTuning(t: Tuning) {
-        val ve = com.beautifulquran.playback.VoiceEnergy
-        ve.maxTremoloHz = t.glintResonanceMaxHz
-        ve.minTremoloHz = t.tarjiMinHz
-        ve.holdMinMs = t.tarjiHoldMinMs
-        ve.minTremoloDepth = t.tarjiMinDepth
-        ve.minPeriodicity = t.tarjiMinPeriodicity
-        ve.minVolume = t.tarjiMinVolume
-        ve.maxPitchDrift = t.tarjiPitchDrift
-        ve.attackMs = t.tarjiAttackMs
-        ve.releaseMs = t.tarjiReleaseMs
-        ve.earDelayMs = t.tarjiEarDelayMs
-    }
 
     /** Progressive-vellum guide parameters, persisted by the same Ink Lab snapshot. */
     var contextualGuideTuning: ContextualGuideTuning
@@ -504,7 +494,6 @@ object InkEngine {
             fadeLeadState = snapshot.fadeLeadMs
             scrollLeadState = snapshot.scrollLeadMs
             outputLatencyOverrideState = snapshot.outputLatencyOverrideMs
-            pushTarjiTuning(tuningState)
         } finally {
             suppressLabPersist = previous
         }
@@ -526,7 +515,6 @@ object InkEngine {
             fadeLeadState = DEFAULT_FADE_LEAD_MS
             scrollLeadState = DEFAULT_SCROLL_LEAD_MS
             outputLatencyOverrideState = null
-            pushTarjiTuning(tuningState)
         } finally {
             suppressLabPersist = previous
         }
@@ -899,21 +887,15 @@ object InkEngine {
         set(value) {
             if (value == detectorMode) return
             detectorMode = value
-            com.beautifulquran.playback.VoiceEnergy.setDetectorMode(value)
             clearTarjiTraces()
         }
 
     /**
-     * Ink Lab only: mark every word that may pulse — the ones whose own
-     * letters carry a long madd, a ghunnah or the verse's closing hold
-     * ([tarjiEligible]) — with a sparkline of the pulse it will be given,
+     * Ink Lab only: draw under every word the pulse of the voice in it,
      * worked out from the verse's audio before it plays. Session-only, like
      * the test pulse.
      */
     var tarjiMarkCandidates by mutableStateOf(false)
-
-    /** Which word has shown which tarjīʿ event: one event lights one word. Main thread. */
-    internal val tarjiEventLedger = TarjiEventLedger()
 
     /**
      * The light one word will be given, worked out ahead from the verse's
@@ -965,25 +947,8 @@ object InkEngine {
         tarjiTraces.filterKeys { it in prefix until prefix + 1_000L }.values.forEach { it.clear() }
     }
 
-    /**
-     * What the reader's light last did for the active word, for the Ink Lab's
-     * readout: whether the word may pulse at all, whether the detector's event
-     * was admitted, and the light it asked for. Written by the frame loop.
-     */
-    object TarjiProbe {
-        @Volatile var wordStartMs = -1L
-        @Volatile var eligible = false
-        @Volatile var admitted = false
-        @Volatile var gain = 0f
-        @Volatile var glow = 0f
-    }
-
-    /** Acoustic hold eligibility is independent of visual wash pacing and its lab toggles. */
-    fun tarjiEligible(arabic: String, isAyahFinal: Boolean): Boolean =
-        TajweedPacing.curve(
-            arabic = arabic,
-            hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
-        )?.hasStrongHold == true
+    /** The word last lit by the voice, for the Ink Lab's readout. Main thread. */
+    internal var litWord: SaidWord? = null
 
     /** Whether the Arabic needs the verse's pauses: the silence gate, joins judged by voice, or the rewind wash. */
     val readsPauses: Boolean
@@ -1087,71 +1052,33 @@ object InkEngine {
         wetInk && state == State.Active
 
     /**
-     * Draw values for the tarjīʿ pulse on the wet-ink glint. Detected on the
-     * tapped PCM by [com.beautifulquran.playback.VoiceEnergy].
+     * What a tarjīʿ asks of the word's light at one moment, before the light
+     * answers ([lightGraph]): −1..1 around the ordinary sheen (0), +1 a full
+     * vocal crest, −1 a full trough. The sign is load-bearing: brightness
+     * follows that one cycle directly; taking `abs` would double the visual
+     * rate and flash on the quiet trough as well as the loud crest. Pure and
+     * unit-tested.
      *
-     * The wet glint rides the wash for the whole Active word. Tarjīʿ moves
-     * its brightness with the voice: [light] is what the voice asks this
-     * instant and [glow] is the light's smooth answer, painted by
-     * `glintLightLevel` and its glow layers. Idle is always [Idle] — no tell
-     * before the voice reverberates.
-     *
-     * @param peak 0..1 how hard the pulse is cresting, scaled by the detector's
-     * gain (0 = no detection / trough).
-     * @param light signed −1..1 around the ordinary sheen (0): +1 a full
-     * vocal crest, −1 a full trough.
-     * @param glow [light] smoothed (see `GlintLight`); set by the frame loop,
-     * zero in a bare mapping.
-     */
-    data class GlintResonance(
-        val peak: Float,
-        val light: Float = 0f,
-        val glow: Float = 0f,
-    ) {
-        companion object {
-            val Idle = GlintResonance(peak = 0f)
-        }
-    }
-
-    /**
-     * Maps the detected tarjīʿ signal into [GlintResonance] for the glint
-     * paint path. The signed envelope is load-bearing: a positive value is a
-     * vocal swell and a negative value is a vocal trough. Brightness follows
-     * that one cycle directly; taking `abs` would double the visual rate and
-     * flash on the quiet trough as well as the loud crest. Pure and unit-tested.
-     *
-     * @param holding true while a reverberant hold is detected on an eligible
-     * word (see the glint layer in ReaderComponents)
      * @param tremolo synced tarjīʿ band signal −1..1 (0 = nothing detected)
      * @param tremoloGain 0..1 attack/release ramp of the detected signal
      */
     fun glintResonance(
-        holding: Boolean,
-        tremolo: Float = 0f,
-        tremoloGain: Float = 0f,
+        tremolo: Float,
+        tremoloGain: Float,
         depth: Float = tuning.glintResonanceDepth,
         enabled: Boolean = tuning.glintResonance,
-    ): GlintResonance {
-        if (!holding || !enabled || depth <= 0f) return GlintResonance.Idle
+    ): Float {
         val g = tremoloGain.coerceIn(0f, 1f)
-        if (g <= 0f) return GlintResonance.Idle
+        if (!enabled || depth <= 0f || g <= 0f) return 0f
         // The light follows the voice's own curve. No sharpening into beats:
         // that is what made the pulse a flicker instead of a swell. A soft
         // knee, not a clamp, keeps an over-range crest from flattening.
         val raw = tremolo.coerceIn(-1.5f, 1.5f)
         val swing = (1.4142f * raw / kotlin.math.sqrt(1f + raw * raw)).coerceIn(-1f, 1f)
-        val crest = inkSmootherstep(swing.coerceAtLeast(0f))
-        val d = depth.coerceIn(0f, 1f)
         // The detector's gain is a one-second swell; the light is fully the
         // voice's a quarter of the way into it and leaves the same way.
-        val presence = (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * d
-        return GlintResonance(peak = g * crest * d, light = presence * swing)
+        return (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * depth.coerceIn(0f, 1f) * swing
     }
-
-    /** Scale tint and halo together, preserving the measured pulse and its troughs. */
-    fun glintColorAlpha(base: Float, peak: Float, brightness: Float = tuning.glintBrightness): Float =
-        (base * (1f + GLINT_RESONANCE_PEAK_BOOST * peak.coerceIn(0f, 1f)) *
-            brightness.coerceIn(0f, 2f)).coerceIn(0f, 1f)
 
     /**
      * How hard tarjīʿ crests boost the wet-ink sheen (0 = no pulse, 1 = full
@@ -1166,20 +1093,9 @@ object InkEngine {
      */
     const val GLINT_RESONANCE_PRESENCE = 4f
 
-    /** Bloom and veil blur, as multiples of the halo's ([Tuning.glintGlowRadius]). */
-    const val GLINT_BLOOM_RADIUS = 0.28f
-    const val GLINT_VEIL_RADIUS = 4.5f
-
     /** Resting strength of a glint layer: brightness can turn it off, never up. */
     fun glintRestAlpha(base: Float, brightness: Float = tuning.glintBrightness): Float =
         (base * brightness.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-
-    /**
-     * Extra tint/halo strength at a full tarjīʿ peak, as a fraction of the
-     * shipped glint alphas. Peaks must clearly outshine the always-on wet
-     * sheen or the pulse is invisible on parchment.
-     */
-    const val GLINT_RESONANCE_PEAK_BOOST = 1.15f
 
     /** Shipped tarjīʿ rate ceiling (Hz) — see [Tuning.glintResonanceMaxHz]. */
     const val GLINT_RESONANCE_MAX_HZ = 10f

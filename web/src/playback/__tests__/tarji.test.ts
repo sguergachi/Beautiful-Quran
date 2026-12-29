@@ -66,7 +66,7 @@ describe('source-clock tarjīʿ', () => {
       brightness: 2,
       maxHz: 8.3,
     })
-    expect(reciterTarjiKnobs(1)).toMatchObject({
+    expect(reciterTarjiKnobs(14)).toMatchObject({
       holdMinMs: 300,
       brightness: 1,
     })
@@ -129,7 +129,7 @@ function capture(name: string) {
 describe('shipped reciter tunings', () => {
   it.each([
     ['minshawi_5_2_w14', 4], ['hani_2_14_w16', 7], ['tawfeek_114_2_w2', 20], ['abbad_3_7_w36', 24],
-    ['dosari_37_8_w9', 9],
+    ['dosari_37_8_w9', 9], ['alafasy_2_51_w8', 1],
   ])('%s is the exported one', (name, reciterId) => {
     const { json } = capture(name)
     expect(json.reciterId).toBe(reciterId)

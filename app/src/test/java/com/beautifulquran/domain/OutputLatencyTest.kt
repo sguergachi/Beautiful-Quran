@@ -1,7 +1,6 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.playback.Tarji
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,9 +17,7 @@ class OutputLatencyTest {
     fun `manual zero preserves presentation timing`() {
         for (speed in listOf(0.5f, 0.75f, 1f, 1.5f, 2f)) {
             assertEquals(OutputLatency.mediaLagMs(null, speed), OutputLatency.mediaLagMs(0L, speed))
-            val auto = Tarji.earDelayHops(0L, 0L, speed, measuredSinkContentMs = 250.0)
-            val manual = Tarji.earDelayHops(120L, 0L, speed, measuredSinkContentMs = 250.0)
-            assertEquals(OutputLatency.mediaLagMs(120L, speed).toFloat(), (manual - auto) * Tarji.HOP_MS, 0.001f)
+            assertEquals((120 * speed).toDouble(), (OutputLatency.mediaLagMs(120L, speed) - OutputLatency.mediaLagMs(0L, speed)).toDouble(), 0.0)
         }
     }
 

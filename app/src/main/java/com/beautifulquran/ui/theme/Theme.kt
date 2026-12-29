@@ -100,7 +100,7 @@ data class QuranInk(
     val wash: Color,
 )
 
-val LocalQuranInk = staticCompositionLocalOf { LightInk }
+val LocalQuranInk = staticCompositionLocalOf { LightInkLadder }
 
 /**
  * The theme the screen is wearing. During a change this trails the setting
@@ -312,7 +312,7 @@ private val RoyalGreenColors: ColorScheme = darkColorScheme(
 // The ladder, rung by rung. The alpha on each line is the one that lands that
 // theme's ink on the rung's perceptual target; the targets themselves live in
 // `ColorSystemTest.LADDER`, which is what keeps these honest.
-private val LightInk = QuranInk(
+private val LightInkLadder = QuranInk(
     scripture = Ink,
     strong = Ink.copy(alpha = 0.863f),
     body = Ink.copy(alpha = 0.741f),
@@ -665,8 +665,8 @@ fun BeautifulQuranTheme(
 ) {
     val accents = quranAccents(themeMode, systemDark, wideGamut)
     val ink = when (themeMode) {
-        ThemeMode.SYSTEM -> if (systemDark) NightInkLadder else LightInk
-        ThemeMode.LIGHT -> LightInk
+        ThemeMode.SYSTEM -> if (systemDark) NightInkLadder else LightInkLadder
+        ThemeMode.LIGHT -> LightInkLadder
         ThemeMode.DARK -> NightInkLadder
         ThemeMode.ROYAL_GREEN -> RoyalInkLadder
     }
@@ -713,8 +713,8 @@ internal fun quranThemeParts(
 ): Triple<ColorScheme, QuranInk, QuranAccents> = when (themeMode) {
     ThemeMode.SYSTEM ->
         if (systemDark) Triple(DarkColors, NightInkLadder, DarkAccents)
-        else Triple(LightColors, LightInk, LightAccents)
-    ThemeMode.LIGHT -> Triple(LightColors, LightInk, LightAccents)
+        else Triple(LightColors, LightInkLadder, LightAccents)
+    ThemeMode.LIGHT -> Triple(LightColors, LightInkLadder, LightAccents)
     ThemeMode.DARK -> Triple(DarkColors, NightInkLadder, DarkAccents)
     ThemeMode.ROYAL_GREEN -> Triple(RoyalGreenColors, RoyalInkLadder, RoyalGreenAccents)
 }

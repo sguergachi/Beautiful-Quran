@@ -35,7 +35,6 @@ internal class TarjiEventStage {
     private var eventHops = 0
     private var transitionGrace = 0
     private var ended = false
-    var minimumHop = 0
 
     fun clear() {
         decision.clear()
@@ -87,7 +86,7 @@ internal class TarjiEventStage {
             climaxOver = false
             transitionGrace = ceil(1000.0 / (knobs.minTremoloHz.coerceAtLeast(1.5f) * frame.hopMs)).toInt() + 8
         }
-        val held = frame.holdMs >= knobs.holdMinMs && frame.holdMs > 0f && frame.hop + 1 >= minimumHop
+        val held = frame.holdMs >= knobs.holdMinMs && frame.holdMs > 0f
         val next = held && !ended && if (wasActive) coherent else amOpen || fmOpen
         pulseUnder = if (coherent || transitionGrace > 0 || (cadenceBridge && under > 0)) 0
             else if (peak > 0f || next) pulseUnder + 1 else 0
@@ -120,10 +119,9 @@ internal class TarjiExperimentalDetector {
     val modulation = TarjiModulation()
     val stage = TarjiEventStage()
     val decision get() = stage.decision
-    fun clear(minimumHop: Int = 0) {
+    fun clear() {
         modulation.clear()
         stage.clear()
-        stage.minimumHop = minimumHop
     }
     fun next(frame: TarjiFrame, mode: TarjiDetectorMode, knobs: Tarji) {
         modulation.next(frame, mode, knobs)

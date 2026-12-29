@@ -1,11 +1,13 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.playback.Tarji
 import com.beautifulquran.ui.theme.ContextualGuideTuning
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -135,6 +137,8 @@ data class InkLabSnapshot(
     val paperInkLeadFade: Float = TuningDefaults.paperInkLeadFade,
     val paperInkFlowing: Boolean = TuningDefaults.paperInkFlowing,
     val paperInkFibreFringe: Boolean = TuningDefaults.paperInkFibreFringe,
+    /** Stored under the name it was first tuned by. */
+    @SerialName("light") val lightInk: LightInkTuning = TuningDefaults.lightInk,
     val guideBodyEdge: Float = 0.5f,
     val guideFeatherWidth: Float = 0.2819f,
     val guideFadeSoftness: Float = 1.3329f,
@@ -228,6 +232,7 @@ data class InkLabSnapshot(
         paperInkLeadFade = paperInkLeadFade,
         paperInkFlowing = paperInkFlowing,
         paperInkFibreFringe = paperInkFibreFringe,
+        lightInk = lightInk,
     )
 
     fun toContextualGuideTuning(): ContextualGuideTuning = ContextualGuideTuning(
@@ -256,8 +261,12 @@ data class InkLabSnapshot(
          *    choice; an "off" saved from 9 on is kept.
          * 10: English smoothing ships at 140 ms with a 260 ms ease. A saved 100
          *    is the old default, not a choice; any other value is kept.
+         * 11: light ink cools less than its first audition did; other dials are kept.
+         * 12: light ink ships on. An "off" saved before this was the old default
+         *    (or a comparison), as with 9; an "off" saved from 12 on is kept.
+         *    Repeat lightness changed its scale, so it starts again as shipped.
          */
-        const val SCHEMA = 10
+        const val SCHEMA = 12
 
         private val json = Json {
             ignoreUnknownKeys = true
@@ -348,6 +357,7 @@ data class InkLabSnapshot(
             paperInkLeadFade = tuning.paperInkLeadFade,
             paperInkFlowing = tuning.paperInkFlowing,
             paperInkFibreFringe = tuning.paperInkFibreFringe,
+            lightInk = tuning.lightInk,
             guideBodyEdge = guide.bodyEdge,
             guideFeatherWidth = guide.featherWidth,
             guideFadeSoftness = guide.fadeSoftness,
@@ -398,9 +408,16 @@ data class InkLabSnapshot(
                 val fringe = if (saved.schema >= 9) drama else drama.copy(
                     paperInkFibreFringe = shipped.paperInkFibreFringe,
                 )
-                if (saved.schema >= SCHEMA) fringe else fringe.copy(
-                    schema = SCHEMA,
+                val smooth = if (saved.schema >= 10) fringe else fringe.copy(
                     englishSmoothMs = fringe.englishSmoothMs.takeUnless { it == 100f } ?: shipped.englishSmoothMs,
+                )
+                val cooler = if (saved.schema >= 11) smooth else smooth.copy(
+                    lightInk = smooth.lightInk.run { copy(cooling = cooling.takeUnless { it == 0.7f } ?: 0.3f) },
+                )
+                if (saved.schema >= SCHEMA) cooler else cooler.copy(
+                    schema = SCHEMA,
+                    lightInk = cooler.lightInk.copy(
+                        enabled = shipped.lightInk.enabled, repeatLight = shipped.lightInk.repeatLight),
                 )
             }
     }

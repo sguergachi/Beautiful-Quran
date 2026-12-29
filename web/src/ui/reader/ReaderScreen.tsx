@@ -1505,7 +1505,7 @@ export function ReaderScreen({
     if (!nowPlaying) return
     // Android: the return pill opens the reader AT the playing verse, even
     // when its chapter is already the loaded one (openSurah only re-aims).
-    appStore.openReading(nowPlaying.surahId, Math.max(1, nowPlaying.ayah))
+    appStore.openReading(nowPlaying.surahId, Math.max(1, nowPlaying.ayah), true)
   }
   const keepWordInView =
     state.followEnabled && recitingActive && activeExceedsViewport

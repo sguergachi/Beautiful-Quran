@@ -770,7 +770,7 @@ janky", first ask: is this the release APK?
 - During the closed-cover load, Android sizes SQLite's native page-cache ceiling
   to the database file plus 1 MiB and runs `quick_check`, touching the complete
   file before opening. The singleton connection retains that cache for the
-  process. It also reads and parses the separate 77,429-row QF cache once into
+  process. It also reads and parses the separate 77,428-row QF cache once into
   process-lifetime word and per-surah lookup maps, so no chapter pays that cost.
   Web's sql.js database already retains the complete fetched buffer. Do not
   create additional per-screen copies of either cache.
@@ -808,7 +808,7 @@ janky", first ask: is this the release APK?
 
 ### 7b. The word-search index is a memory budget, not just a cache
 
-Quran-wide word search eventually builds one entry per **word row: 77,429 of
+Quran-wide word search eventually builds one entry per **word row: 77,428 of
 them**, held for the life of the process after search gains focus. At
 that size, per-entry strings are the whole cost, and `Cursor.getString()` hands
 back a *fresh* `String` per row — so binding an ayah's text onto each of its

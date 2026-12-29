@@ -81,7 +81,7 @@ class MushafLineInkAtRestTest {
         glintIsRepeat = false,
         glintReplacedByRepeat = false,
         waslPrefix = null,
-        tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+        voice = VoiceLight.Still,
     )
 }
 

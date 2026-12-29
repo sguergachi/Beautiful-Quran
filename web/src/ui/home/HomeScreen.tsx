@@ -294,7 +294,7 @@ export function HomeScreen({
   // when that chapter is the one already loaded.
   const openNowPlaying = () => {
     if (!nowPlaying) return
-    appStore.openReading(nowPlaying.surahId, floatAyah)
+    appStore.openReading(nowPlaying.surahId, floatAyah, true)
   }
 
   const toggleSection = (surahId: number) => {
@@ -685,7 +685,7 @@ export function HomeScreen({
         onToggle={() => continueSurah && togglePinned(continueSurah.id)}
         onFloatChange={onContinueFloat}
         onPrepare={() => continueSurah && prepareChapter(continueSurah.id)}
-        onOpen={() => continueSurah && appStore.openReading(continueSurah.id, lastAyah)}
+        onOpen={() => continueSurah && appStore.openReading(continueSurah.id, lastAyah, true)}
       />
 
       {!pinnedCoverBar ? (

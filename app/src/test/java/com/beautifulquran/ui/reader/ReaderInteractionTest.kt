@@ -115,7 +115,6 @@ class ReaderInteractionTest {
 
         val sameAyah = ReaderInteraction.initialState(2, true, false, 2)
         assertEquals(idle, sameAyah)
-        assertEquals(idle, ReaderInteraction.initialState(8, true, true, 2))
         assertEquals(idle, ReaderInteraction.initialState(8, false, false, 2))
         assertEquals(
             idle,
@@ -139,6 +138,37 @@ class ReaderInteractionTest {
                 restoredPlace = true,
             ),
         )
+    }
+
+    @Test
+    fun `a verse opened while its chapter is recited shows that verse and leaves the voice alone`() {
+        val shown = ReaderInteraction.initialState(
+            requestedAyah = 8,
+            isThisSurahPlaying = true,
+            isPlaying = true,
+            playbackAyah = 2,
+        )
+        assertFalse(ReaderInteraction.shouldFollowPlayback(shown))
+        // A pending jump would seek the recitation to the verse.
+        assertEquals(0, shown.pendingJumpAyah)
+
+        // Opens that belong to the voice go with it.
+        fun open(ayah: Int?, heard: Int = 2, play: Boolean = false, restored: Boolean = false, voice: Boolean = false) =
+            ReaderInteraction.initialState(ayah, true, true, heard, play, restored, voice)
+        assertEquals(idle, open(2))
+        assertEquals(idle, open(null))
+        assertEquals(idle, open(8, play = true))
+        assertEquals(idle, open(8, restored = true))
+        assertEquals("the voice moved on since the bar was drawn", idle, open(1, voice = true))
+        assertEquals("verse 1 under its basmalah", idle, open(1, heard = 0))
+        // Another chapter is playing: nothing here to follow or to leave.
+        assertEquals(idle, ReaderInteraction.initialState(8, false, true, 2))
+    }
+
+    @Test
+    fun `continue still parks a paused playlist on its verse`() {
+        val parked = ReaderInteraction.initialState(8, true, false, 2, followsVoice = true)
+        assertEquals(8, parked.pendingJumpAyah)
     }
 
     @Test

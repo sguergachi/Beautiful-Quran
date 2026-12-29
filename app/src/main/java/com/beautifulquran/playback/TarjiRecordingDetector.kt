@@ -2,15 +2,10 @@ package com.beautifulquran.playback
 
 import kotlin.math.abs
 import kotlin.math.atanh
-import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.math.tanh
 
 /**
  * What a whole verse sets the bar by: its typical loudness and pitch, which
@@ -23,42 +18,19 @@ class TarjiVoiceReference internal constructor(
     internal val allowanceScore: Float,
 )
 
-/** Immutable decisions on the decoded source clock. Live phase is deliberately absent. */
+/** The decisions made over a whole recording, hop by hop: where a tarjīʿ is, and how strong. */
 internal class TarjiRecordingResult(
     val gain: FloatArray,
     val rate: FloatArray,
     val amplitude: BooleanArray,
     val eventStart: IntArray,
-    val rms: FloatArray,
-    val acousticOnset: IntArray,
-    val hopMs: Double,
     val volumeFloor: Float,
     val calibrated: Boolean,
     /** The bar this analysis set, for judging part of the same verse alike. */
     val reference: TarjiVoiceReference? = null,
-) {
-    fun sample(mediaMs: Double, out: TarjiEarSample): Boolean {
-        out.gain = 0f
-        out.reverberating = false
-        out.rateHz = 0f
-        out.eventStartHop = -1
-        out.eventStartMediaMs = Long.MIN_VALUE
-        if (!mediaMs.isFinite() || mediaMs < 0.0 || mediaMs >= gain.size * hopMs || gain.isEmpty()) return false
-        val position = (mediaMs / hopMs - 1.0).coerceAtLeast(0.0)
-        val a = position.toInt().coerceAtMost(gain.lastIndex)
-        val b = min(a + 1, gain.lastIndex)
-        val fraction = (position - a).toFloat()
-        val mode = if (fraction < 0.5f) a else b
-        out.gain = gain[a] + fraction * (gain[b] - gain[a])
-        out.rateHz = rate[mode]
-        out.reverberating = eventStart[mode] >= 0
-        out.eventStartHop = eventStart[mode]
-        out.eventStartMediaMs = if (eventStart[mode] >= 0) (eventStart[mode] * hopMs).toLong() else Long.MIN_VALUE
-        return true
-    }
-}
+)
 
-/** Two-sided cycles with strict seeds, conservative recording noise calibration and forward admission. */
+/** Where a whole recording trembles ([VoiceTremble]), and which of it may light: held, heard over the room, and dramatic. */
 internal object TarjiRecordingDetector {
     /**
      * [verse] judges drama against a whole verse when [frames] are only
@@ -74,84 +46,79 @@ internal object TarjiRecordingDetector {
         val n = frames.size
         val hopMs = frames.firstOrNull()?.hopMs ?: 20.0
         val rms = FloatArray(n) { frames[it].hopRms }
-        val am = FloatArray(n)
-        val fm = FloatArray(n)
-        val amWeight = FloatArray(n)
-        val fmWeight = FloatArray(n)
-        var hold = -1
-        var reference = 0f
-        for (i in frames.indices) {
-            if (i and 63 == 0 && !wanted()) throw java.util.concurrent.CancellationException("retuned")
-            val f = frames[i]
-            if (hold != f.holdStartHop) { hold = f.holdStartHop; reference = 0f }
-            val before = if (i > 0 && frames[i - 1].holdStartHop == hold) rms[i - 1] else rms[i]
-            val after = if (i < n - 1 && frames[i + 1].holdStartHop == hold) rms[i + 1] else rms[i]
-            am[i] = ln(max(1e-5f, (before + 2f * rms[i] + after) * 0.25f))
-            amWeight[i] = if (f.voiced) 1f else 0f
-            if (f.f0Valid) {
-                if (reference == 0f) reference = f.f0Hz
-                fm[i] = (1200.0 * ln(f.f0Hz / reference) / ln(2.0)).toFloat()
-                fmWeight[i] = f.pitchQuality
-            }
-        }
-        val rawPitch = fm.copyOf()
-        for (i in frames.indices) {
-            if (i and 63 == 0 && !wanted()) throw java.util.concurrent.CancellationException("retuned")
-            if (fmWeight[i] <= 0f) continue
-            var sum = 2f * rawPitch[i]
-            var weight = 2
-            for (j in intArrayOf(i - 1, i + 1)) {
-                if (j in frames.indices && fmWeight[j] > 0f && frames[j].holdStartHop == frames[i].holdStartHop) {
-                    sum += rawPitch[j]
-                    weight++
-                }
-            }
-            fm[i] = sum / weight
-        }
+        val level = FloatArray(n) { ln(max(1e-5f, rms[it])) }
+        val cents = FloatArray(n) { if (frames[it].f0Valid) 1200f * log2(frames[it].f0Hz / 100f) else 0f }
+        val loudest = level.maxOrNull() ?: 0f
+        fun checkWanted() { if (!wanted()) throw java.util.concurrent.CancellationException("retuned") }
         val quiet = rms.sortedArray()
         val p20 = quiet.getOrElse(n / 5) { 0f }
-        val noise = frames.filter { it.hopRms < p20 && it.holdClarity < 0.5f }.map { it.hopRms }.sorted()
+        val noise = frames.sorted({ it.hopRms < p20 && it.holdClarity < 0.5f }) { it.hopRms }
         val median = noise.getOrElse(noise.size / 2) { 0f }
-        val deviations = noise.map { abs(it - median) }.sorted()
+        val deviations = FloatArray(noise.size) { abs(noise[it] - median) }.also { it.sort() }
         val mad = deviations.getOrElse(deviations.size / 2) { 0f }
         val calibrated = noise.size >= 25 && mad > 0f
         val floor = max(0.006f, max(knobs.minVolume, if (calibrated) median + 6f * mad else 0f))
-        val amRegion = Region(n)
-        val fmRegion = Region(n)
+        val trembling = VoiceTremble.of(
+            level, cents, BooleanArray(n) { frames[it].f0Valid && level[it] > loudest - HUSH }, hopMs,
+            knobs.minTremoloHz.coerceAtLeast(1.5f), knobs.maxTremoloHz,
+            atanh(knobs.minTremoloDepth.coerceIn(0.035f, 0.95f)), CENTS, ::checkWanted,
+        )
+        val gain = FloatArray(n)
+        val starts = IntArray(n) { -1 }
+        val held = heldFor(frames, knobs.holdMinMs)
         var from = 0
         while (from < n) {
-            if (!frames[from].voiced || frames[from].holdMs <= 0f) { from++; continue }
-            var until = from + 1
-            while (until < n && frames[until].voiced &&
-                frames[until].holdStartHop == frames[from].holdStartHop) until++
-            if (!wanted()) throw java.util.concurrent.CancellationException("retuned")
-            regions(am, amWeight, from, until, hopMs, knobs,
-                atanh(knobs.minTremoloDepth.coerceIn(0.035f, 0.95f)), amRegion, amplitude = true)
-            regions(fm, fmWeight, from, until, hopMs, knobs, 10f, fmRegion, amplitude = false)
-            from = until
+            val onset = trembling.onset[from]
+            var to = from + 1
+            while (to < n && trembling.onset[to] == onset) to++
+            if (onset >= 0) admit(frames, from, to, held, floor, gain, starts)
+            from = to
         }
-        val stage = TarjiEventStage()
-        val amEvidence = TarjiEvidence()
-        val fmEvidence = TarjiEvidence()
-        val gain = FloatArray(n)
-        val rate = FloatArray(n)
-        val amplitude = BooleanArray(n)
-        val starts = IntArray(n) { -1 }
-        val acoustic = IntArray(n) { -1 }
-        for (i in frames.indices) {
-            if (i and 63 == 0 && !wanted()) throw java.util.concurrent.CancellationException("retuned")
-            amRegion.at(i, amEvidence)
-            fmRegion.at(i, fmEvidence)
-            stage.next(frames[i], knobs, amEvidence, fmEvidence, floor)
-            val d = stage.decision
-            gain[i] = d.gain
-            rate[i] = d.rateHz
-            amplitude[i] = d.usesAmplitude
-            starts[i] = d.eventStartHop
-            acoustic[i] = if (d.usesAmplitude) amRegion.onset[i] else fmRegion.onset[i]
+        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, hopMs, verse)
+        ease(gain, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
+        return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated, made)
+    }
+
+    /** Where the note being sung is one held for [leastMs] or more, from its first hop to its last. */
+    private fun heldFor(frames: List<TarjiFrame>, leastMs: Float): BooleanArray {
+        val held = BooleanArray(frames.size)
+        var longest = 0f
+        for (i in frames.indices.reversed()) {
+            val frame = frames[i]
+            val sameNote = i < frames.lastIndex && frame.holdStartHop == frames[i + 1].holdStartHop && frames[i + 1].holdMs > 0f
+            longest = if (sameNote) max(longest, frame.holdMs) else frame.holdMs
+            held[i] = frame.holdMs > 0f && longest >= leastMs
         }
-        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, acoustic, hopMs, verse)
-        return TarjiRecordingResult(gain, rate, amplitude, starts, rms, acoustic, hopMs, floor, calibrated, made)
+        return held
+    }
+
+    /**
+     * What of the tremble from hop [from] to [to] may light: only on a note
+     * that is [held], and only while the voice stands: it dims as the voice
+     * falls to half its height, and what comes after is the room.
+     */
+    private fun admit(frames: List<TarjiFrame>, from: Int, to: Int, held: BooleanArray, floor: Float,
+                      gain: FloatArray, starts: IntArray) {
+        var first = from
+        while (first < to && !(held[first] && frames[first].level >= floor)) first++
+        var peak = 0f
+        var last = -1
+        for (i in first until to) {
+            if (!held[i] || frames[i].level < 0.7f * floor) continue
+            peak = max(peak, frames[i].level)
+            gain[i] = ((frames[i].level / peak - 0.52f) / 0.23f).coerceIn(0f, 1f)
+            if (gain[i] > 0f) last = i
+        }
+        for (i in first..last) starts[i] = first + 1
+    }
+
+    /** Lets [gain] come and go no faster than the knobs say. */
+    private fun ease(gain: FloatArray, attack: Float, release: Float) {
+        var now = 0f
+        for (i in gain.indices) {
+            now += (if (gain[i] > now) attack else release).coerceAtMost(1f) * (gain[i] - now)
+            gain[i] = now
+        }
     }
 
     /**
@@ -160,10 +127,10 @@ internal object TarjiRecordingDetector {
      * "lifted" means above how this reciter sounds in this verse.
      */
     private fun keepDramatic(frames: List<TarjiFrame>, minDrama: Float, weights: TarjiDramaWeights, gain: FloatArray,
-                             starts: IntArray, acoustic: IntArray, hopMs: Double,
+                             starts: IntArray, hopMs: Double,
                              reference: TarjiVoiceReference?): TarjiVoiceReference {
-        val voicedRms = frames.filter { it.voiced }.map { it.hopRms }.sorted()
-        val f0 = frames.filter { it.f0Valid }.map { it.f0Hz }.sorted()
+        val voicedRms = frames.sorted({ it.voiced }) { it.hopRms }
+        val f0 = frames.sorted({ it.f0Valid }) { it.f0Hz }
         val typicalRms = reference?.typicalRms ?: voicedRms.getOrElse(voicedRms.size / 2) { 0f }
         val typicalF0 = reference?.typicalF0 ?: f0.getOrElse(f0.size / 2) { 0f }
         if (minDrama <= 0f) return TarjiVoiceReference(typicalRms, typicalF0, Float.NEGATIVE_INFINITY)
@@ -198,115 +165,23 @@ internal object TarjiRecordingDetector {
         val kept = ranked.filter { it.second >= bar }.take(weights.maxPerVerse).map { it.first }.toSet()
         for ((hops, _) in scored) {
             if (hops in kept) continue
-            for (i in hops) { gain[i] = 0f; starts[i] = -1; acoustic[i] = -1 }
+            for (i in hops) { gain[i] = 0f; starts[i] = -1 }
         }
         return TarjiVoiceReference(typicalRms, typicalF0, bar)
     }
 
-    private class Region(n: Int) {
-        val accepted = BooleanArray(n)
-        val rate = FloatArray(n)
-        val depth = FloatArray(n)
-        val balance = FloatArray(n) { 1f }
-        val onset = IntArray(n) { -1 }
-        fun at(i: Int, out: TarjiEvidence) {
-            out.clear()
-            out.open = accepted[i]
-            out.keep = accepted[i]
-            out.rateHz = rate[i]
-            out.depth = depth[i]
-            out.levelBalance = balance[i]
-            out.score = if (accepted[i]) 1f else 0f
-        }
+    /** What [value] says of the frames [kept], in order: no boxes, a verse has thousands. */
+    private inline fun List<TarjiFrame>.sorted(kept: (TarjiFrame) -> Boolean, value: (TarjiFrame) -> Float): FloatArray {
+        val out = FloatArray(size)
+        var n = 0
+        for (i in indices) if (kept(this[i])) out[n++] = value(this[i])
+        return out.copyOf(n).also { it.sort() }
     }
 
-    private fun regions(source: FloatArray, quality: FloatArray, from: Int, until: Int, hopMs: Double,
-                        knobs: Tarji, floor: Float, out: Region, amplitude: Boolean) {
-        val n = until - from
-        if (n < 12) return
-        val values = source.copyOfRange(from, until)
-        val weights = quality.copyOfRange(from, until)
-        val residual = FloatArray(n)
-        val periods = FloatArray(n) { (1000.0 / (knobs.minTremoloHz.coerceAtLeast(1.5f) * hopMs)).toFloat() }
-        fun centre() {
-            for (i in 0 until n) {
-                val radius = min(min(i, n - 1 - i), (periods[i] * 0.5f).roundToInt())
-                var sum = 0.0
-                var weight = 0.0
-                for (j in i - radius..i + radius) { sum += values[j] * weights[j]; weight += weights[j] }
-                residual[i] = if (weight > 0.0) (values[i] - sum / weight).toFloat() else 0f
-            }
-        }
-        val extrema = TarjiExtrema(n)
-        centre()
-        extrema.find(residual, weights, n, 0.7f * floor)
-        for (i in 0 until extrema.count - 2) {
-            if (extrema.segment[i] != extrema.segment[i + 2]) continue
-            val period = extrema.time[i + 2] - extrema.time[i]
-            if (period <= 0f) continue
-            if (tarjiCycleRate(period, hopMs, knobs.minTremoloHz, knobs.maxTremoloHz) == null) continue
-            for (j in ceil(extrema.time[i].toDouble()).toInt()..extrema.time[i + 2].toInt()) periods[j] = period
-        }
-        centre()
-        extrema.find(residual, weights, n, 0.7f * floor)
-        val cycles = max(0, extrema.count - 2)
-        val strong = BooleanArray(cycles)
-        val weak = BooleanArray(cycles)
-        val cycleRate = FloatArray(cycles)
-        val cycleDepth = FloatArray(cycles)
-        val cycleBalance = FloatArray(cycles) { 1f }
-        for (i in 0 until cycles) {
-            if (extrema.segment[i] != extrema.segment[i + 2]) continue
-            val period = extrema.time[i + 2] - extrema.time[i]
-            if (period <= 0f) continue
-            val rate = tarjiCycleRate(period, hopMs, knobs.minTremoloHz, knobs.maxTremoloHz) ?: continue
-            val peer = if (i + 4 < extrema.count && extrema.segment[i] == extrema.segment[i + 4]) i + 2
-                else if (i >= 2 && extrema.segment[i] == extrema.segment[i - 2]) i - 2 else continue
-            val peerPeriod = extrema.time[peer + 2] - extrema.time[peer]
-            val jitter = abs(period - peerPeriod) / max(period, peerPeriod)
-            val depth = min(abs(extrema.value[i + 1] - extrema.value[i]),
-                abs(extrema.value[i + 2] - extrema.value[i + 1])) * 0.5f
-            val first = ceil(extrema.time[i].toDouble()).toInt()
-            val last = extrema.time[i + 2].toInt()
-            var valid = 0
-            for (j in first..last) if (weights[j] > 0f) valid++
-            val coverage = valid.toFloat() / max(1, last - first + 1)
-            val fraction = (extrema.time[i + 1] - extrema.time[i]) / period
-            if (fraction !in 0.2f..0.8f) continue
-            if (amplitude) {
-                val middle = (first + last) / 2
-                var a = 0.0; var b = 0.0
-                for (j in first..middle) a += values[j]
-                for (j in middle + 1..last) b += values[j]
-                cycleBalance[i] = exp(-abs(a / (middle - first + 1) - b / max(1, last - middle))).toFloat()
-            }
-            strong[i] = jitter <= 0.2f && depth >= floor && coverage >= 0.85f && cycleBalance[i] >= 0.35f
-            weak[i] = jitter <= 0.35f && depth >= 0.7f * floor && coverage >= 0.7f && cycleBalance[i] >= 0.35f
-            cycleRate[i] = rate
-            cycleDepth[i] = depth
-        }
-        for (seed in 0 until cycles - 2) {
-            if (!strong[seed] || !strong[seed + 2] || extrema.segment[seed] != extrema.segment[seed + 4]) continue
-            var first = seed
-            var last = seed + 2
-            while (first > 0 && weak[first - 1] && extrema.segment[first - 1] == extrema.segment[seed]) first--
-            while (last + 1 < cycles && weak[last + 1] && extrema.segment[last + 3] == extrema.segment[seed]) last++
-            val onset = from + ceil(extrema.time[first].toDouble()).toInt()
-            for (cycle in first..last) {
-                val a = ceil(extrema.time[cycle].toDouble()).toInt()
-                val b = extrema.time[cycle + 2].toInt()
-                for (j in a..b) {
-                    if (weights[j] <= 0f) continue
-                    val index = from + j
-                    out.accepted[index] = true
-                    out.rate[index] = cycleRate[cycle]
-                    out.depth[index] = if (amplitude) tanh(cycleDepth[cycle]) else cycleDepth[cycle]
-                    out.balance[index] = cycleBalance[cycle]
-                    out.onset[index] = onset
-                }
-            }
-        }
-    }
+    /** This far under the loudest (nepers: 32 dB) there is only the room. */
+    private const val HUSH = 3.7f
+    /** The swing of pitch that counts for half. */
+    private const val CENTS = 9f
 }
 
 /**

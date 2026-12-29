@@ -29,7 +29,7 @@ class ShapedUnreadInkTest {
             repeatWash = RepeatWash(mutableStateOf(0f), mutableStateOf(0f), mutableStateOf(null)),
             glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
             glintReplacedByRepeat = false, waslPrefix = null,
-            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            voice = VoiceLight.Still,
             paperWet = mutableStateOf(if (state == InkEngine.State.Active) 1f else 0f),
             anticipateNextWord = false, paperDeparture = departure,
         )

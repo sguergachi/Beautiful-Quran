@@ -652,6 +652,9 @@ private fun PaperStackApp(
      * activity reopens where it was, with nothing to offer.
      */
     var restoredOpenSession by remember { mutableIntStateOf(-1) }
+    /** The [readerSession] whose open asked for the recitation, not a verse:
+     *  that reader goes with the voice (ReaderInteraction.initialState). */
+    var voiceOpenSession by remember { mutableIntStateOf(-1) }
     var settledLayer by rememberSaveable { mutableIntStateOf(COVER_LAYER) }
     var ayahSelectorExpanded by remember { mutableStateOf(false) }
     // A tap on dim the root owns (over the pinned player bar) asks the reader to
@@ -912,7 +915,12 @@ private fun PaperStackApp(
         }
     }
 
-    fun openVerseFromAssistant(surahId: Int, ayah: Int, play: Boolean = false) {
+    fun openVerseFromAssistant(
+        surahId: Int,
+        ayah: Int,
+        play: Boolean = false,
+        followVoice: Boolean = false,
+    ) {
         if (surahId !in 1..114) return
         val startAyah = ayah.coerceAtLeast(1)
         // load() is a no-op when this surah is already open — still pass play
@@ -926,6 +934,7 @@ private fun PaperStackApp(
         selectedSearchText = null
         jumpEpoch++
         readerSession++
+        if (followVoice) voiceOpenSession = readerSession
         animateTo(AYAH_LAYER)
     }
 
@@ -963,6 +972,7 @@ private fun PaperStackApp(
                         surah,
                         settings.lastAyah.coerceAtLeast(1),
                         play = action.play,
+                        followVoice = true,
                     )
                 } else {
                     // No saved position yet — open Al-Fatiha rather than looking broken.
@@ -1192,12 +1202,11 @@ private fun PaperStackApp(
                 // Settings sits at layer 2 (Cover → Reader → Settings).
                 // Detail sheets (Customize, Downloads) sit one layer beyond.
                 maxLayer = { maxStackLayer() },
-                pull = { startLayer ->
-                    if (selectedSurahId != 0 && startLayer == AYAH_LAYER) {
-                        StackPull.Reader
-                    } else {
-                        StackPull.Light
-                    }
+                pull = { startLayer, pulled ->
+                    StackPull.forPull(
+                        fromChapter = selectedSurahId != 0 && startLayer == AYAH_LAYER,
+                        pull = pulled,
+                    )
                 },
                 // The pointerInput coroutine is intentionally keyed only by
                 // navigation identity. Read a stable state holder here so the
@@ -1449,6 +1458,7 @@ private fun PaperStackApp(
                         surahId = selectedSurahId,
                         startAyah = selectedStartAyah.takeIf { it > 0 },
                         startAyahRestored = restoredOpenSession == readerSession,
+                        startFollowsVoice = voiceOpenSession == readerSession,
                         startPlaybackRequested = selectedStartPlayback,
                         startWordPosition = selectedStartWord.takeIf { it >= 0 },
                         startWordPositions = selectedStartWords,
@@ -1496,7 +1506,7 @@ private fun PaperStackApp(
                             selectedStartWords = emptyList()
                             selectedSearchText = null
                             readerSession++
-                            restoredOpenSession = -1
+                            voiceOpenSession = readerSession
                         },
                         onAyahSelectorExpandedChange = { ayahSelectorExpanded = it },
                         ayahWheelDismissSignal = ayahWheelDismissSignal,
@@ -1609,6 +1619,18 @@ private fun PaperStackApp(
                     selectedSearchText = searchText
                     readerSession++
                     restoredOpenSession = if (open.restored) readerSession else -1
+                    animateTo(AYAH_LAYER)
+                },
+                onOpenListening = { surahId, ayah ->
+                    readerViewModel.load(surahId)
+                    selectedSurahId = surahId
+                    selectedStartAyah = ayah
+                    selectedStartPlayback = false
+                    selectedStartWord = -1
+                    selectedStartWords = emptyList()
+                    selectedSearchText = null
+                    readerSession++
+                    voiceOpenSession = readerSession
                     animateTo(AYAH_LAYER)
                 },
                 onOpenSearchHit = { hit, query ->
@@ -2122,7 +2144,7 @@ private fun Modifier.paperStackDrag(
     position: () -> Float,
     minLayer: () -> Int,
     maxLayer: () -> Int,
-    pull: (startLayer: Int) -> StackPull,
+    pull: (startLayer: Int, pulledPages: Float) -> StackPull,
     gesturesBlocked: () -> Boolean,
     onDragStart: () -> Unit,
     onDrag: (deltaPages: Float) -> Unit,
@@ -2199,7 +2221,7 @@ private fun Modifier.paperStackDrag(
 
             if (horizontalDrag) {
                 val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-                onDrag(pull(startLayer).sheetTravel(pulledPages))
+                onDrag(pull(startLayer, pulledPages).sheetTravel(pulledPages))
                 change.consume()
             }
 
@@ -2212,7 +2234,7 @@ private fun Modifier.paperStackDrag(
                 return@awaitEachGesture
             }
             val pulledPages = -resistedSwipeDistance(totalDx, pullResistance) / width
-            val sheetPull = pull(startLayer)
+            val sheetPull = pull(startLayer, pulledPages)
             val velocityPages = -velocityTracker.calculateVelocity().x / width
             val turnDirection = sheetPull.turnDirection(pulledPages, velocityPages)
             // Clamp the fling to one layer per gesture so a hard swipe settles on the

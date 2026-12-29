@@ -1,4 +1,4 @@
-# quiet — silence detection without decoding
+# quiet — a verse's loudness, and its voice, read natively
 
 Reads an MP3's loudness from its Huffman-coded spectrum: no IMDCT, no
 synthesis filterbank, spectrum capped at the speech band (4 kHz), of the
@@ -9,12 +9,22 @@ granule (13 ms at 44.1 kHz), timed as a gapless player hears it: the LAME
 tag's encoder delay or an iTunSMPB comment (the app's verse clips) + 529
 trimmed; a level is heard 0.8 granule into its granule.
 
+Asked for the voice too (`qs_read`, `qs_hops`), it goes on from the same
+spectrum in the same pass: the subbands under 4 kHz are put back together at
+only the samples that are kept (every 4th at 44.1 kHz), and each ~20 ms hop's
+loudness and pitch are measured, the pitch as the likeliest path through the whole
+recording (docs/TARJI.md, "Recording"), which no hop-by-hop reading can do. That is
+what the words' light is made from (`docs/LIGHT_INK.md`).
+
 One engine for the app and the offline timing tools:
 
-- `include/quiet.h` — the API, `qs_levels()`. Portable C11, thread-safe.
+- `include/quiet.h` — the API: `qs_levels()`, `qs_read()`, `qs_hops()`. Portable C11,
+  thread-safe.
 - `src/quiet.c` — the engine, on `third_party/minimp3/minimp3_quiet.h`:
   minimp3 (CC0) with `minimp3_quiet.patch` applied, which stops Huffman
   decoding at the band and skips the rest by bit length.
+- `src/hops.c` — loudness and pitch of each hop. Every product of two samples
+  is made once, eight lags at a time.
 - `src/quiet_jni.c` — `com.beautifulquran.playback.QuietLevels`. The app
   builds it with AGP's CMake integration (NDK r30, CMake 4.4.5, 16 KB pages).
 - `src/quiet_cli.c` — desktop: `quiet FILE.mp3 [BAND_HZ]` prints
@@ -66,6 +76,13 @@ left speaker alone (Hani F1 0.78 → 0.89 when fixed).
 CPU (x86, `prototype/bench.c`): 5.9 ms per audio-minute for M/S reciters
 (10,000× realtime, 8× less than a full minimp3 decode); 10.7–11.8 for the
 L/R ones, which decode two channels' band (5,000× realtime, 4–5× less).
+
+With the voice as well: about 25–35 ms per audio-minute, where decoding the
+verse with MediaCodec and measuring it in Kotlin took over a second. The samples
+match ffmpeg's mono mix with no offset (correlation .98–1.0, 10 recordings), and
+the levels are unchanged by asking for them. `tools/test_voice_hops.py` checks
+`qs_hops` on voices of known pitch, and holds it to the fixtures the app's unit
+tests judge (they cannot load the engine).
 
 To regenerate the patched header after updating minimp3:
 

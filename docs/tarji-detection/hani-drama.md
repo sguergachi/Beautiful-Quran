@@ -59,8 +59,8 @@ have not been remeasured at the new threshold.
 | generic | 43.8% | — | 13 | — |
 | Hani | 2,793 (9.0%) | 35.0% | 2 | 14.2% |
 
-\* on a word that may pulse (`InkEngine.tarjiEligible`): only 35% of kept
-events fall on one.
+\* on a word written with a hold, which the reader then asked for: only 35% of
+kept events fall on one. It no longer does (docs/TARJI.md §4).
 
 The most dramatic by this score include 33:4, 30:28, 32:26, 45:4, 8:9 and
 16:32 — a second or more of pulse 5–10 dB above the verse.
@@ -75,5 +75,3 @@ The most dramatic by this score include 33:4, 30:28, 32:26, 45:4, 8:9 and
   cadence (−1.1 dB). Lower Drama to see it again.
 - **The Recording method finds no event on 1:7's closing word** at all — a
   detection gap before any drama score.
-- Only a third of dramatic events fall on an eligible word; snapping them to
-  the nearest one would be a separate change.

@@ -7,5 +7,5 @@
 # Rebuilt the dictionary? Change BOTH lines below:
 #   1. bump `version` and DictionaryDatabase.DB_FILE_NAME together
 #   2. record the new digest: sha256sum data/dictionary.db
-version=dictionary-v2.db
-sha256=f33438827b3a6e405377d7e339b3ea30f15e085a47a9677add83bf0895f27e13
+version=dictionary-v3.db
+sha256=d212c71182b55f93537bfb5d95f3493f4339a1e9be090931f6877f93d7ea8356

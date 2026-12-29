@@ -84,6 +84,7 @@ import {
 import { renderShareCard } from '../share/shareImage'
 import type { ReaderOpenIntent } from '../ui/reader/readerOpening'
 import { BOOK_SPREAD_QUERY, bookSpreadEnabled, leavesReader, readerVisible } from '../ui/paper/bookSpread'
+import { opensWithVoice } from './opensWithVoice'
 
 export type Sheet = 'bookmarks' | 'home' | 'reader' | 'settings'
 
@@ -364,7 +365,8 @@ class AppStore {
         const startedPlaying = !prev.isPlaying
         if (startedPlaying) this.retryTimings()
         if (startedPlaying || (!surahChanged && ayahChanged)) {
-          this.rememberListened(np.surahId, np.ayah)
+          // The page's own verse stands while the reader is away from the voice.
+          this.rememberListened(np.surahId, np.ayah, this.state.followEnabled)
         }
       }
 
@@ -692,7 +694,9 @@ class AppStore {
       const { surahId, ayah } = this.state.readingPlace
       const layer = this.state.stackLayer
       const origin = this.state.settingsOrigin
-      this.openReading(surahId, ayah)
+      // The same place in the other layout: no verse was asked for, so a
+      // paused recitation is not moved to it.
+      this.openReading(surahId, ayah, this.state.followEnabled || !this.state.player.isPlaying)
       this.setStackLayer(layer, origin)
     }
   }
@@ -785,8 +789,10 @@ class AppStore {
     QuranRepository.surahContent(surahId)
   }
 
-  openReading(surahId: number, ayah: number) {
-    this.openSurah(surahId, ayah, undefined, undefined, [], 'reading')
+  /** [followsVoice]: the open asks for the recitation, not for [ayah] itself
+   * (the play bar, Continue); see [opensWithVoice]. */
+  openReading(surahId: number, ayah: number, followsVoice = false) {
+    this.openSurah(surahId, ayah, undefined, undefined, [], 'reading', followsVoice)
   }
 
   /** Remember settled paper for this session only (link + return page).
@@ -810,6 +816,7 @@ class AppStore {
     searchText?: string,
     wordPositions: number[] = [],
     intent: AppState['readerOpenIntent'] = 'chapter',
+    followsVoice = false,
   ) {
     const reciter =
       this.state.reciters.find((r) => r.id === this.state.settings.reciterId) ??
@@ -843,6 +850,13 @@ class AppStore {
     // Same chapter already loaded — peel only (no remount). The CSS sheet
     // glide is the whole point of this path.
     if (this.state.content?.surah.id === surahId) {
+      const withVoice = opensWithVoice({
+        player: this.state.player,
+        surahId,
+        ayah: openAyah,
+        intent: readerOpenIntent,
+        followsVoice,
+      })
       this.set({
         stackLayer: READER_LAYER,
         sheet: 'reader',
@@ -850,11 +864,13 @@ class AppStore {
         readingPlace: { surahId, ayah: openAyah },
         readerOpenRevision,
         readerOpenIntent,
-        followEnabled: true,
+        followEnabled: withVoice,
         rootViewer: this.state.rootViewer,
         rootViewerClosing,
         pendingSearchFlash: flash,
       })
+      // Paused: Play goes on from the verse asked for (Android's parked jump).
+      if (!withVoice && !this.state.player.isPlaying) void this.seekToAyah(openAyah)
       return
     }
 
@@ -948,7 +964,7 @@ class AppStore {
    * Persist Continue Listening for a verse the user actually heard.
    * [surahId] may come from the player when content is briefly out of sync.
    */
-  private rememberListened(surahId: number, ayah: number) {
+  private rememberListened(surahId: number, ayah: number, anchorsPage = true) {
     if (surahId < 1 || surahId > 114 || ayah < 1) return
     const count = this.state.content?.surah.id === surahId
       ? this.state.content.surah.ayahCount
@@ -966,7 +982,7 @@ class AppStore {
       lastAyah: clamped,
     }
     saveSettings(settings)
-    this.set({ settings, openAyah: clamped })
+    this.set(anchorsPage ? { settings, openAyah: clamped } : { settings })
   }
 
   /**
@@ -1305,7 +1321,11 @@ class AppStore {
   }
 
   setFollowEnabled(followEnabled: boolean) {
-    this.set({ followEnabled })
+    // Back with the voice, the page's own verse is the voice's again.
+    const voice = this.state.player.nowPlaying
+    const returned = followEnabled && !this.state.followEnabled && this.state.player.isPlaying &&
+      voice != null && voice.surahId === this.state.content?.surah.id
+    this.set(returned ? { followEnabled, openAyah: Math.max(1, voice.ayah) } : { followEnabled })
   }
 
   /**

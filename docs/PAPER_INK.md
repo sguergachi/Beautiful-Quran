@@ -1,5 +1,7 @@
 # Paper ink
 
+The glow themes' counterpart is [Light ink](LIGHT_INK.md).
+
 On the **Paper** theme (Android 13+), a recited word is inked as wet
 calligraphic ink rather than washed in: a front moves along the baseline in
 reading order and lays a fine wet line down the core of every stroke it

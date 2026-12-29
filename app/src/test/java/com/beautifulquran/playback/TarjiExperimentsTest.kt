@@ -99,18 +99,14 @@ class TarjiExperimentsTest {
         }
     }
 
-    @Test fun recordingAdmissionUsesForwardHoldGateAndClearsOutOfBoundsReads() {
-        val knobs = knobs().apply { holdMinMs = 1200f }
-        val result = TarjiRecordingDetector.analyze(frames(), knobs)
-        assertTrue(result.eventStart.filter { it >= 0 }.all { it * result.hopMs >= 1200.0 })
-        assertTrue(result.acousticOnset.filter { it >= 0 }.minOrNull()!! < 1200)
-        val out = TarjiEarSample()
-        assertTrue(result.sample(2500.0, out))
-        assertTrue(out.gain > 0f)
-        assertFalse(result.sample(5000.0, out))
-        assertEquals(0f, out.gain, 0f)
-        assertFalse(result.sample(-1.0, out))
-        assertEquals(0f, out.gain, 0f)
+    @Test fun recordingLightsOnlyNotesHeldLongEnoughAndThoseFromTheirFirstTremble() {
+        // The same tremble all through, on two notes: one of 1 s, one of 4 s.
+        val two = frames(rate = 5.0).mapIndexed { i, f ->
+            if (i < 50) f else f.copy(holdMs = ((i - 49) * f.hopMs).toFloat(), holdStartHop = 50)
+        }
+        val result = TarjiRecordingDetector.analyze(two, knobs().apply { holdMinMs = 1200f })
+        assertTrue((0 until 50).all { result.gain[it] == 0f && result.eventStart[it] < 0 })
+        assertEquals("the long note, from its beginning", 51, result.eventStart.first { it >= 0 })
     }
 
     @Test fun recordingAnalysisObservesCancellationDuringLongReplay() {

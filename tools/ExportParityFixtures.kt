@@ -101,7 +101,7 @@ fun main(args: Array<String>) {
             } else {
                 val washed = curve.forWash(1.8f)
                 out.append("\n          \"curve\": {\n")
-                out.append("""            "letterCount": ${curve.letterCount}, "hasStrongHold": ${curve.hasStrongHold},""")
+                out.append("""            "letterCount": ${curve.letterCount},""")
                 out.append("\n            \"samples\": [${samples(curve)}],")
                 out.append("\n            \"forWash\": [${samples(washed)}],")
                 out.append("\n            \"cutToHalf\": [${samples(curve.cutTo(0.5f))}],")
@@ -135,7 +135,8 @@ fun main(args: Array<String>) {
     }
     out.append("\n    ]\n  },\n")
     out.append("  \"knownGaps\": [\n")
-    out.append("    \"TajweedPacing.curve voice parameter (closer-by-voice, incl. beatMs) is Kotlin-only: the TS port has no Voice equivalent, so voice-paced closers are not parity-checked until Phase 3/4 ports or shares them.\"\n")
+    out.append("    \"TajweedPacing.curve voice parameter (closer-by-voice, incl. beatMs) is Kotlin-only: the TS port has no Voice equivalent, so voice-paced closers are not parity-checked until Phase 3/4 ports or shares them.\",\n")
+    out.append("    \"PacingCurve.hasStrongHold is web-only: Android lets the voice alone decide which words tremble (docs/LIGHT_INK.md), where the web still goes by spelling.\"\n")
     out.append("  ]\n}\n")
     File(args[0]).writeText(out.toString())
     println("wrote ${args[0]} (${out.length} bytes)")

@@ -2010,6 +2010,11 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     /** The rewind's hold on the ink these layers lie on: they go back with it. */
     rewound: List<EnglishRewindShare> = emptyList(),
 ) {
+    val lightInk = lightInkOn(glintInk)
+    if (lightInk != null && !repeatLayers) {
+        printedWords.asSequence().filter { it.first >= washEdge }.take(LIGHT_INK_WARM_AHEAD)
+            .forEach { add(ShapedWordBloom.LightWarm(it)) }
+    }
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
         val motion = (if (phaseActive) performingMotion else null)
@@ -2044,55 +2049,20 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
         } else emptyList()
         if (repeating) {
             for (reveal in repeatReveals) {
-                add(
-                    ShapedWordBloom.ColorReveal(
-                        range = reveal.range,
-                        progress = reveal.progress,
-                        color = palette.repeatInkColor,
-                        restingAlpha = 0f,
-                        layerAlpha = repeatAlpha,
-                        feather = reveal.feather,
-                        colorAlpha = InkEngine.tuning.repeatInkAlpha,
-                    ),
-                )
+                add(motion.emberReveal(reveal.range, palette.repeatInkColor, lightInk, reveal.progress, reveal.feather, repeatAlpha))
             }
         }
         if (glinting) {
-            val onRepeat = motion.glintIsRepeat
             // A repeat's glimmer rides the repeat wash. The first-pass glimmer
             // rides the *wash cover*: the same printed word, the same progress
             // and the same edge width, so the light arrives with the ink that
             // lifts the paper rather than after it. One reveal over the whole
             // gloss, on the engine's wide default feather, was still dim at the
             // front of a word the cover had already inked.
-            val reveals = if (onRepeat) repeatReveals
+            val reveals = if (motion.glintIsRepeat) repeatReveals
                 else rewound.cap(englishGlowReveals(span, printedWords, washEdge, steadyReading, trails))
-            val light = if (onRepeat) palette.repeatInkColor else glintInk
             for (reveal in reveals) {
-                add(
-                    ShapedWordBloom.ColorReveal(
-                        range = reveal.range,
-                        progress = reveal.progress,
-                        color = motion.glintColor(light),
-                        restingAlpha = 0f,
-                        layerAlpha = motion.glintLayerAlpha,
-                        feather = reveal.feather,
-                        colorAlpha = motion.glintTintColorAlpha(
-                            if (onRepeat) {
-                                InkEngine.tuning.repeatInkAlpha
-                            } else {
-                                InkEngine.tuning.glintTintAlpha
-                            },
-                        ),
-                        glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
-                        glowRadius = InkEngine.tuning.glintGlowRadius,
-                        bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
-                        veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
-                        // The same warmed veil as the Arabic glimmer (#816); the English
-                        // layer had none, so its outer light was the flat glimmer colour.
-                        veilColor = motion.glintVeilColor(light),
-                    ),
-                )
+                add(motion.glintReveal(reveal.range, glintInk, palette.repeatInkColor, lightInk, reveal.progress, reveal.feather))
             }
         }
     }

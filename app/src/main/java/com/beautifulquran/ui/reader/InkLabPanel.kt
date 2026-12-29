@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import com.beautifulquran.ui.theme.GLOW_BLOOM_RADIUS
+import com.beautifulquran.ui.theme.GLOW_VEIL_RADIUS
 import com.beautifulquran.ui.theme.rememberMirroredSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -38,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.playback.Tarji
 import com.beautifulquran.ui.theme.ContextualGuideTuning
+import com.beautifulquran.ui.theme.lightink.LightInk
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import com.beautifulquran.ui.theme.quietClickable
 import java.util.Locale
 import kotlin.math.ln
@@ -69,6 +73,8 @@ import com.beautifulquran.ui.theme.QuranTheme
  */
 private enum class InkLabTab(val label: String) {
     Ink("Ink"),
+    /** The glow themes' optics (docs/LIGHT_INK.md). */
+    LightInk("Light ink"),
     Sweep("Sweep"),
     Repeat("Repeat"),
     Tajweed("Tajweed"),
@@ -113,6 +119,10 @@ fun InkLabPanel(
                 )
             }
             Spacer(Modifier.height(2.dp))
+            // Over the reader the page itself is the specimen.
+            if (tab == InkLabTab.LightInk && expanded) {
+                LightInkSpecimen(Modifier.padding(top = 8.dp))
+            }
             Column(
                 modifier = Modifier
                     .then(if (expanded) Modifier.weight(1f) else Modifier.heightIn(max = 220.dp))
@@ -160,6 +170,8 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(recessMs = it.roundToInt())
                         }
                     }
+
+                    InkLabTab.LightInk -> LightInkDials(t.lightInk) { InkEngine.tuning = t.copy(lightInk = it) }
 
                     InkLabTab.Sweep -> {
                         TuningSlider("Min sweep ms", t.minSweepMs.toFloat(), 40f..600f, integer = true) {
@@ -322,13 +334,13 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(glintResonance = it)
                         }
                         LabCaption(
-                            "Tarjīʿ (reverberation on a held note), detected " +
-                                "live on the tapped PCM, lifts and lowers the " +
-                                "word's light with the voice. No reverberation, " +
-                                "no pulse: still wet gold. The look is tuned on " +
-                                "the Tarjīʿ tab; these are the detector's gates.",
+                            "Tarjīʿ (reverberation on a held note), found in " +
+                                "the verse's recording before it is said, lifts " +
+                                "and lowers the word's light with the voice. No " +
+                                "reverberation, no pulse: still wet gold. The look " +
+                                "is tuned on the Tarjīʿ tab; these are the detector's gates.",
                         )
-                        TarjiStatusLine()
+                        VoiceLightLine()
                         TuningSlider(
                             "Pulse depth",
                             t.glintResonanceDepth,
@@ -472,15 +484,14 @@ fun InkLabPanel(
                                 com.beautifulquran.playback.TarjiDetectorMode.Spectrum ->
                                     "Spectrum checks a repeating wave against a trend, including both halves."
                                 com.beautifulquran.playback.TarjiDetectorMode.Recording ->
-                                    TarjiVersePulse.recordingStatus
+                                    "Recording weighs the whole verse at once, the shipped way."
                             },
                         )
                         if (InkEngine.tarjiDetectorMode != com.beautifulquran.playback.TarjiDetectorMode.Current) {
                             LabCaption("Experiments use 20 ms amplitude measurements: at least 3.5% depth, " +
                                 "or 10 cents of fresh pitch movement. Sensitivity differs from Current.")
                         }
-                        TarjiStatusLine()
-                        TarjiWordLine()
+                        VoiceLightLine()
                         TuningToggle("Mark candidates", InkEngine.tarjiMarkCandidates) {
                             InkEngine.tarjiMarkCandidates = it
                         }
@@ -560,8 +571,8 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(glintBloomAlpha = it)
                         }
                         LabCaption(
-                            "Blur is in dp. Veil is ${InkEngine.GLINT_VEIL_RADIUS}× the halo's blur and faintly " +
-                                "warm; bloom is ${InkEngine.GLINT_BLOOM_RADIUS}× and hugs the letters.",
+                            "Blur is in dp. Veil is ${GLOW_VEIL_RADIUS}× the halo's blur and faintly " +
+                                "warm; bloom is ${GLOW_BLOOM_RADIUS}× and hugs the letters.",
                         )
                     }
                     InkLabTab.Guide -> {
@@ -717,6 +728,46 @@ fun InkLabPanel(
     }
 }
 
+/** The Light ink tab: on or off, then every effect's own dial. */
+@Composable
+private fun LightInkDials(light: LightInkTuning, onChange: (LightInkTuning) -> Unit) {
+    if (!LightInk.supported) {
+        LabCaption("Needs Android 13 or newer.")
+        return
+    }
+    LabCaption("Light bending through a glowing word on Nightfall and Royal green. Off is the plain glimmer.")
+    TuningToggle("Light ink", light.enabled) { onChange(light.copy(enabled = it)) }
+    // Touching a dial is asking to see it.
+    fun dial(next: LightInkTuning) = onChange(next.copy(enabled = true))
+    TuningSlider("Repeat lightness", light.repeatLight, 0f..1f) { dial(light.copy(repeatLight = it)) }
+    LabCaption("How light the orange of a repeated word is. 0 is deep terracotta, 1 a light amber.")
+    TuningSlider("Repeat saturation", light.repeatSaturation, 0f..1f) { dial(light.copy(repeatSaturation = it)) }
+    LabCaption("1 is the strongest orange the screen has. 0 is pale clay.")
+    TuningSlider("Warmth", light.warmth, 0f..1f) { dial(light.copy(warmth = it)) }
+    LabCaption("How much of the theme's gold is in the light. 0 is white.")
+    TuningSlider("Definition", light.definition, 0f..1f) { dial(light.copy(definition = it)) }
+    LabCaption("How clearly the letters stand out of their own glow. 0 is soft and blurry.")
+    TuningSlider("Colour fringe dp", light.fringe, 0f..1.2f) { dial(light.copy(fringe = it)) }
+    LabCaption("Chromatic aberration: red and blue land either side of the letter. Green never moves.")
+    TuningSlider("Dispersion", light.spread, 0f..3f) { dial(light.copy(spread = it)) }
+    LabCaption("Red light spreads wider than blue, so the glow is cool near the ink and warm at its edge. 1 is real light.")
+    TuningSlider("Corona", light.corona, 0f..2f) { dial(light.copy(corona = it)) }
+    TuningSlider("Corona radius dp", light.coronaRadius, 3f..20f) { dial(light.copy(coronaRadius = it)) }
+    LabCaption("Diffraction: the faint ring the eye sees around a bright light at night.")
+    TuningSlider("Glass", light.glass, 0f..1f) { dial(light.copy(glass = it)) }
+    LabCaption("Refraction: a lit shoulder on each stroke, and a thin line of light thrown past its far side.")
+    TuningSlider("Film", light.film, 0f..1f) { dial(light.copy(film = it)) }
+    LabCaption("Thin-film colour in wet ink. It drifts as the word dries and never dims the letter.")
+    TuningSlider("Prism edge", light.front, 0f..1f) { dial(light.copy(front = it)) }
+    LabCaption("Red leads and blue trails along the wash, so a word warms as it arrives.")
+    TuningSlider("Cooling", light.cooling, 0f..1f) { dial(light.copy(cooling = it)) }
+    LabCaption("A lamp going out: blue leaves the air first, red last. A repeat turns back to white through gold.")
+    TuningSlider("Ember", light.ember, 0f..1f) { dial(light.copy(ember = it)) }
+    LabCaption("The glow a repeated word keeps while its orange is held.")
+    TuningSlider("Voice climb", light.held, 0f..2f) { dial(light.copy(held = it)) }
+    LabCaption("While a letter is held (a long madd, a ghunnah, a stop) the light climbs with the voice, and dims a little as it falls. Arabic only.")
+}
+
 /** Paste-ready defaults for the progressive-vellum guide shader. */
 internal fun formatContextualGuideCopy(t: ContextualGuideTuning): String {
     fun f(v: Float): String {
@@ -827,6 +878,14 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    paperInkLeadFade = ${f(t.paperInkLeadFade)},")
         appendLine("    paperInkFlowing = ${t.paperInkFlowing},")
         appendLine("    paperInkFibreFringe = ${t.paperInkFibreFringe},")
+        val l = t.lightInk
+        appendLine("    lightInk = LightInkTuning(")
+        appendLine("        enabled = ${l.enabled}, warmth = ${f(l.warmth)}, definition = ${f(l.definition)},")
+        appendLine("        repeatLight = ${f(l.repeatLight)}, repeatSaturation = ${f(l.repeatSaturation)}, fringe = ${f(l.fringe)}, spread = ${f(l.spread)},")
+        appendLine("        corona = ${f(l.corona)}, coronaRadius = ${f(l.coronaRadius)},")
+        appendLine("        glass = ${f(l.glass)}, film = ${f(l.film)}, front = ${f(l.front)},")
+        appendLine("        cooling = ${f(l.cooling)}, ember = ${f(l.ember)}, held = ${f(l.held)},")
+        appendLine("    ),")
         append(")")
     }
 }
@@ -975,72 +1034,34 @@ private fun LabCaption(text: String) {
 }
 
 /**
- * Live detector readout for the Tarjīʿ section — what the tapped-PCM
- * detector is hearing right now, so tuning the sliders is done against the
- * actual signal. Polls the volatile probe while the panel is open.
- *
- * The line itself is a signal meter: while tarjīʿ is active it flickers
- * gold at the detected vibration's crests and back to the normal tint at
- * its troughs — at the tarjīʿ frequency — so the signal is visible even
- * when the shimmer is subtle. The color runs on the frame clock (the
- * 200 ms text poll is far too slow for a 2–5 Hz flicker) and gates on the
- * same delayed gain the glint renders with.
+ * What the voice is doing to the word being said: gold while it brightens it.
+ * Follows the frames, so the line pulses exactly as the word does.
  */
 @Composable
-private fun TarjiStatusLine() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val mode = InkEngine.tarjiDetectorMode
-    val sample = remember { com.beautifulquran.playback.TarjiEarSample() }
+private fun VoiceLightLine() {
+    var level by remember { mutableStateOf<Float?>(null) }
     var status by remember { mutableStateOf("…") }
-    val idleColor = MaterialTheme.colorScheme.onSurfaceVariant
-    var signalColor by remember { mutableStateOf(idleColor) }
-    val gold = com.beautifulquran.ui.theme.GlintWhiteGold
-    androidx.compose.runtime.LaunchedEffect(mode) {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
-            val v = com.beautifulquran.playback.VoiceEnergy.active
-            if (v != null) TarjiVersePulse.sampleAtEar(context, v, System.nanoTime(), sample)
-                else sample.clear()
-            status = when {
-                v == null -> "no probe (player not created)"
-                !v.isLive -> "silent — no PCM from the player"
-                else -> {
-                    val ear = " · ear +${v.earDelayTotalMs} ms"
-                    val tr = " · tr " + "%.2f".format(sample.tremolo)
-                    val depth = " · depth ${"%.2f".format(InkEngine.tuning.glintResonanceDepth)}"
-                    if (sample.reverberating) {
-                        "tarjīʿ · hold ${"%.1f".format(v.holdMs / 1000f)}s · " +
-                            "%.1f".format(sample.rateHz) + " Hz · gain " + "%.2f".format(sample.gain) +
-                            ear + tr + depth
-                    } else if (v.holdMs > 0f) {
-                        "holding ${"%.1f".format(v.holdMs / 1000f)}s · " +
-                            "${"%.1f".format(v.rateHz)} Hz — no tarjīʿ yet" + ear + tr + depth
-                    } else {
-                        "listening…" + ear + tr + depth
-                    }
+            withFrameNanos {
+                val word = InkEngine.litWord
+                val graph = word?.graph()
+                level = if (graph == null) null else VoiceLight.levelOf(word.last)
+                status = when {
+                    word == null -> "no word lit yet"
+                    !word.heard -> "reading the verse's recording…"
+                    graph == null -> "level voice — nothing in this word to answer"
+                    else -> "light %+.0f%% · up to %+.0f%% in this word".format(
+                        ((level ?: 1f) - 1f) * 100f, (graph.level.max() - 1f) * 100f)
                 }
-            }
-            kotlinx.coroutines.delay(200)
-        }
-    }
-    // Frame-driven flicker meter: gold on the vibration's crests, normal at
-    // the troughs, gated by the rendered gain — the line pulses at exactly
-    // the rate the shimmer does.
-    androidx.compose.runtime.LaunchedEffect(mode) {
-        val frame = com.beautifulquran.playback.TarjiEarSample()
-        while (true) {
-            withFrameNanos { now ->
-                val v = com.beautifulquran.playback.VoiceEnergy.active
-                if (v != null) TarjiVersePulse.sampleAtEar(context, v, now, frame) else frame.clear()
-                val g = frame.gain
-                val tr = frame.tremolo
-                signalColor = if (g > 0.01f && tr >= SIGNAL_METER_THRESHOLD) gold else idleColor
             }
         }
     }
     Text(
-        text = "Detector: $status",
+        text = "Voice: $status",
         style = MaterialTheme.typography.labelSmall,
-        color = signalColor,
+        color = if ((level ?: 1f) > 1.01f) com.beautifulquran.ui.theme.GlintWhiteGold
+            else MaterialTheme.colorScheme.onSurfaceVariant,
         // Two lines always: the readout grows and shrinks with play and
         // pause, and must not push the dials under the finger about.
         minLines = 2,
@@ -1051,46 +1072,6 @@ private fun TarjiStatusLine() {
             .padding(bottom = 4.dp),
     )
 }
-
-/** Why the lit word is or is not pulsing: its own gates, apart from the detector's. */
-@Composable
-private fun TarjiWordLine() {
-    var status by remember { mutableStateOf("…") }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (true) {
-            val p = InkEngine.TarjiProbe
-            val t = InkEngine.tuning
-            status = when {
-                p.wordStartMs < 0 -> "no word lit yet"
-                !p.eligible -> "not eligible — no madd, ghunnah or verse-end hold in its letters"
-                !p.admitted -> "eligible · waiting for a reverberation that starts inside it"
-                else -> "pulsing · gain ${"%.2f".format(p.gain)} · light ${signedPercent(p.glow, t)}"
-            }
-            kotlinx.coroutines.delay(100)
-        }
-    }
-    Text(
-        text = "Word: $status",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        minLines = 2,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-    )
-}
-
-private fun signedPercent(glow: Float, t: InkEngine.Tuning): String {
-    val level = com.beautifulquran.ui.theme.glintLightLevel(
-        glow, t.glintBrightness, t.tarjiLightRise, t.tarjiLightFall)
-    return "%+.1f%%".format((level - 1f) * 100f)
-}
-
-/** Crest level of the synced tarjīʿ signal that lights the detector line
- * gold — the shimmer's own full-swing crests sit well above it. */
-private const val SIGNAL_METER_THRESHOLD = 0.3f
 
 /**
  * Decade base for the zero-including exponential map. Higher → more track

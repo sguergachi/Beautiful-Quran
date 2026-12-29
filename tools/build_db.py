@@ -315,6 +315,66 @@ def normalize_text(s: str) -> str:
     return s.replace(" ", " ").replace(" ", " ").strip()
 
 
+def official_spelling(s: str) -> str:
+    """quran-json's words, spelled as the King Fahd Complex spells them.
+
+    The Hafs face is drawn for the Complex's own text, and quran-json departs
+    from it in two ways the face cannot absorb:
+
+    * It seats a dagger alef on a tatweel wherever it meets a shadda or a maddah
+      (1,117 words). After a letter that does not join there is nothing to
+      lengthen, so the stroke hangs off the next letter and reads as a broken
+      connection (2:72 فَٱدَّـٰرَ); elsewhere the alef lands past the end of the
+      word (جَنَّـٰتٖ) or inside the fatha (وَإِيَّـٰيَ). The face opens the room
+      itself when the tatweel is not there.
+    * The imālah dot of 11:41 is U+065C, which the face draws as a full-size
+      disc in a dotted ring. The Complex writes U+06EA."""
+    return s.replace("\u0640\u0670", "\u0670").replace("\u065c", "\u06ea")
+
+
+# quran-json breaks one word of 2:72 in two and leaves its hamza without a sukun.
+# Every print and the Complex's text hold it as one.
+WORD_2_72 = (
+    "\u0641\u064e\u0671\u062f\u0651\u064e\u0670\u0631\u064e \u0670\u0654\u062a\u064f\u0645\u06e1",
+    "\u0641\u064e\u0671\u062f\u0651\u064e\u0670\u0631\u064e\u0670\u0621\u06e1\u062a\u064f\u0645\u06e1",  # فَٱدَّٰرَٰءۡتُمۡ
+)
+WORDS_IN_2_72 = 10
+
+
+def one_word_2_72(key, segments, n_words):
+    """Times of 2:72 taken when its word 4 was still two words, on today's numbering.
+
+    Our alignments were made against the split text. The two halves' spans become
+    the word's one span and every later word moves down by one; nothing else about
+    the times changes. Rows already on today's numbering come back as they are."""
+    if (key != (2, 72) or n_words != WORDS_IN_2_72
+            or all(pos <= WORDS_IN_2_72 for pos, _start, _end in segments)):
+        return segments
+    joined = []
+    for pos, start, end in segments:
+        if pos == 5 and joined and joined[-1][0] == 4:
+            joined[-1][2] = end
+        else:
+            joined.append([pos - (pos > 4), start, end])
+    return joined
+
+
+# quran-json's chapter names, where the hamza is wrong: إبراهيم and الإنسان open
+# on a pronounced one; الانفطار and الانشقاق are verbal nouns that open on a wasl.
+SURAH_NAME_SPELLING = {
+    14: ("ابراهيم", "إبراهيم"),
+    76: ("الانسان", "الإنسان"),
+    82: ("الإنفطار", "الانفطار"),
+    84: ("الإنشقاق", "الانشقاق"),
+}
+
+
+def surah_name(surah: int, name: str) -> str:
+    source, spelled = SURAH_NAME_SPELLING.get(surah, (name, name))
+    assert name == source, f"surah {surah} name changed upstream: {name}"
+    return spelled
+
+
 def normalize_for_alignment(s: str) -> str:
     out = []
     char_map = {"ٱ": "ا", "أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي"}
@@ -329,14 +389,15 @@ def normalize_for_alignment(s: str) -> str:
     return "".join(out)
 
 
-def load_text_and_meta(tgz: Path):
+def load_text_and_meta(tgz: Path, split_2_72=False):
+    """`split_2_72` keeps that verse at the 11 words older app versions hold it in."""
     surahs, ayahs = [], {}
     for s in range(1, 115):
         ch = json.loads(read_tar_member(tgz, f"package/dist/chapters/en/{s}.json"))
         surahs.append(
             (
                 s,
-                ch["name"],
+                surah_name(s, ch["name"]),
                 ch["transliteration"],
                 ch["translation"],
                 ch["type"],
@@ -344,7 +405,11 @@ def load_text_and_meta(tgz: Path):
             )
         )
         for v in ch["verses"]:
-            ayahs[(s, v["id"])] = (normalize_text(v["text"]), v["translation"])
+            ayahs[(s, v["id"])] = (official_spelling(normalize_text(v["text"])), v["translation"])
+    if not split_2_72:
+        text, translation = ayahs[2, 72]
+        assert text.count(WORD_2_72[0]) == 1, "quran-json's 2:72 changed"
+        ayahs[2, 72] = (text.replace(*WORD_2_72), translation)
     return surahs, ayahs
 
 
@@ -480,7 +545,9 @@ def align_qcf_words(arabic_words, qcf_words, surah, ayah):
     qcf_index = 0
 
     def loosely_equal(a, b):
-        return a == b or a.replace("ي", "ا") == b.replace("ي", "ا")
+        # The API's own spelling writes the hamza of 2:72 as a mark, ours as a letter.
+        a, b = (x.replace("ي", "ا").replace("ء", "") for x in (a, b))
+        return a == b
 
     while canonical_index < len(canonical_norms) and qcf_index < len(qcf_words):
         start = canonical_index
@@ -1767,11 +1834,11 @@ def alignment_reference(zip_path, rid, slug, word_counts, word_text=None):
     return out
 
 
-# Quranic Universal Audio uses Digital Khatt's word positions. These six
+# Quranic Universal Audio uses Digital Khatt's word positions. These
 # verses are the complete set where its count differs from our canonical
 # space-split Uthmani text: one source word must be divided, or two joined.
 QUA_TOPOLOGY_RULES = {
-    (2, 72): (4, 2, 4, 1),
+    (2, 72): (4, 2, 4, 1),  # only where the text still splits that word (split_2_72)
     (15, 7): (1, 1, 1, 2),
     (27, 20): (4, 1, 4, 2),
     (36, 22): (1, 1, 1, 2),
@@ -1783,6 +1850,8 @@ QUA_TOPOLOGY_RULES = {
 def remap_qua_topology(key, segs, n_words, words, require_coverage=True):
     """Map one QUA occurrence row onto the app's canonical word positions."""
     rule = QUA_TOPOLOGY_RULES.get(key)
+    if key == (2, 72) and n_words == WORDS_IN_2_72:
+        rule = None
     if rule is None:
         return segs if not require_coverage or _covers_all_words(segs, n_words) else None
     canonical_start, canonical_count, source_start, source_count = rule
@@ -2028,6 +2097,7 @@ def load_range_timings(reciter, word_counts):
                 last_start = start
                 after = words[i + 1][2] - origin if i + 1 < len(words) else run["offsetMs"] - origin
                 selected.append([pos, start, min(duration, max(start + 1, after))])
+        selected = one_word_2_72(key, selected, n_words)
         segments = sanitize_timing_row(trim_to_next_start(selected)) if selected else None
         if segments and _covers_all_words(segments, n_words):
             rows[key] = segments
@@ -2090,6 +2160,7 @@ def load_clip_alignment_timings(rid, word_counts, timing_dir=None):
                     last_start = start
                     after = words[i + 1][2] - origin if i + 1 < len(words) else min(run["offsetMs"], hi) - origin
                     selected.append([pos, start, min(duration, max(start + 1, round(after)))])
+            selected = one_word_2_72(key, selected, word_counts[key])
             segments = sanitize_timing_row(trim_to_next_start(selected)) if selected else None
             if segments and _covers_all_words(segments, word_counts[key]):
                 rows[key] = segments
@@ -3352,15 +3423,15 @@ _BW_TO_AR = {
     "{": "ٱ",
     "`": "ٰ",
     "^": "ٓ",
-    "@": "ۥ",
-    "#": "ۦ",
+    "@": "\u06df",  # small high rounded zero
+    "#": "\u0654",  # hamza above
     ":": "ۜ",
-    '"': "۟",
+    '"': "\u06e0",  # small high rectangular zero
     "[": "ۢ",
     ";": "ۣ",
     ",": "ۥ",
-    ".": "ۥ",
-    "!": "ۥ",
+    ".": "\u06e6",  # small yeh
+    "!": "\u06e8",  # small high noon
     "-": "-",
     "_": "ـ",
     "~": "ّ",
@@ -3390,15 +3461,61 @@ def _feature_map(features: str) -> dict[str, str]:
     return out
 
 
+# Verses where the Quranic Arabic Corpus counts words differently from our text:
+# (our first word, how many of ours, its first word, how many of its).
+QAC_TOPOLOGY_RULES = {
+    (2, 72): (4, 2, 4, 1),  # only where the text still splits that word (split_2_72)
+    (2, 181): (3, 2, 3, 1),
+    (8, 6): (4, 2, 4, 1),
+    (13, 37): (8, 2, 8, 1),
+    (15, 7): (1, 1, 1, 2),
+    (27, 20): (4, 1, 4, 2),
+    (36, 22): (1, 1, 1, 2),
+    (37, 130): (3, 2, 3, 1),
+    (37, 164): (1, 1, 1, 2),
+    (41, 47): (25, 1, 25, 2),
+}
+
+
+def on_our_words(words, n_words, rule):
+    """One verse's QAC words ({number: segments}) keyed by our word positions.
+
+    Where we have two words for its one, each takes its own segment (بَعۡدَ مَا), or
+    both take the only one there is (إِلۡ يَاسِينَ). Where we have one for its two, the
+    word holds the segments of both and is known by the first word's stem."""
+    if len(words) == n_words:
+        return words
+    if rule is None:
+        raise SystemExit(f"QAC has {len(words)} words where our text has {n_words}")
+    ours, our_count, theirs, their_count = rule
+    if len(words) - their_count + our_count != n_words:
+        raise SystemExit(f"QAC topology rule {rule} does not fit {len(words)} words to {n_words}")
+    out = {}
+    for w, segs in words.items():
+        if w < theirs:
+            out[w] = segs
+        elif w >= theirs + their_count:
+            out[w + our_count - their_count] = segs
+    if their_count == 1:
+        segs = sorted(words[theirs], key=lambda x: x[0])
+        out[ours] = segs[:1]
+        out[ours + 1] = segs[1:] or segs
+    else:
+        out[ours] = [
+            (w * 100 + seg, tag, features)
+            for w in range(theirs, theirs + their_count)
+            for seg, tag, features in words[w]
+        ]
+    return out
+
+
 def load_qac_morphology(path: Path, word_counts: dict) -> tuple[list, list, list]:
     """Collapse QAC sub-word segments onto our space-split word positions.
 
     Returns (word_morphology_rows, roots_rows, root_occurrence_rows).
-    Positions that exist in our canon but not in QAC (the known 10 count
-    mismatches) are simply omitted — the viewer handles a missing row.
     """
     # (s,a,w) -> list of (seg, tag, features)
-    by_word: dict[tuple[int, int, int], list] = {}
+    by_verse: dict[tuple[int, int], dict[int, list]] = {}
     with path.open(encoding="utf-8", newline="") as f:
         for line in f:
             line = line.strip()
@@ -3412,18 +3529,15 @@ def load_qac_morphology(path: Path, word_counts: dict) -> tuple[list, list, list
             if not m:
                 continue
             s, a, w, seg = (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)))
-            by_word.setdefault((s, a, w), []).append((seg, tag, features))
+            by_verse.setdefault((s, a), {}).setdefault(w, []).append((seg, tag, features))
 
     morph_rows = []
     occ_rows = []
     root_counts: dict[str, int] = {}
     for (s, a), n in word_counts.items():
+        by_word = on_our_words(by_verse[s, a], n, QAC_TOPOLOGY_RULES.get((s, a)))
         for pos in range(1, n + 1):
-            segs = by_word.get((s, a, pos))
-            if not segs:
-                # QAC short on this ayah (known count mismatches) — omit the row.
-                continue
-            segs = sorted(segs, key=lambda x: x[0])
+            segs = sorted(by_word[pos], key=lambda x: x[0])
             # Prefer the STEM segment for root/lemma/POS; else first with ROOT.
             stem = next((x for x in segs if x[2].startswith("STEM") or "POS:" in x[2]), None)
             if stem is None:
@@ -3446,22 +3560,11 @@ def load_qac_morphology(path: Path, word_counts: dict) -> tuple[list, list, list
                 root_counts[root_ar] = root_counts.get(root_ar, 0) + 1
                 occ_rows.append((root_ar, s, a, pos))
 
-    # Ayahs where QAC word max != ours (same family of mismatches as WBW).
-    qac_max = {}
-    for (s, a, w) in by_word:
-        qac_max[(s, a)] = max(qac_max.get((s, a), 0), w)
-    mismatch_ayahs = [
-        (s, a, word_counts[(s, a)], qac_max[(s, a)])
-        for (s, a) in word_counts
-        if (s, a) in qac_max and word_counts[(s, a)] != qac_max[(s, a)]
-    ]
     roots_rows = [(r, c) for r, c in sorted(root_counts.items())]
     print(
         f"  morphology rows: {len(morph_rows)}; roots: {len(roots_rows)}; "
-        f"occurrences: {len(occ_rows)}; word-count mismatches (clamped): {len(mismatch_ayahs)}"
+        f"occurrences: {len(occ_rows)}"
     )
-    for s, a, ours, qac in mismatch_ayahs:
-        print(f"    surah {s} ayah {a}: text={ours} qac={qac}")
     return morph_rows, roots_rows, occ_rows
 
 
@@ -3492,9 +3595,13 @@ def load_reviewed_timing_baseline(path=OUT):
         provenance = dict(db.execute("SELECT key,value FROM data_provenance"))
         if provenance.get("qdc_delivery") not in (QF_DELIVERY, QF_RUNTIME_DELIVERY):
             return None
-        timing_rows = list(db.execute(
-            "SELECT reciter_id,surah_id,ayah_number,segments FROM timings"
-        ))
+        timing_rows = [
+            (rid, s, a, json.dumps(one_word_2_72((s, a), json.loads(segments), WORDS_IN_2_72),
+                                   separators=(",", ":")) if (s, a) == (2, 72) else segments)
+            for rid, s, a, segments in db.execute(
+                "SELECT reciter_id,surah_id,ayah_number,segments FROM timings"
+            )
+        ]
         audio_onsets = {
             (rid, surah, ayah): onset
             for rid, surah, ayah, onset in db.execute(
@@ -3712,7 +3819,9 @@ def main(argv=None):
 
     print("[1/6] fetching text + metadata (quran-json)")
     qj = fetch(QURAN_JSON_TGZ, "quran-json.tgz")
-    surahs, ayahs = load_text_and_meta(qj)
+    # The private Quran.com views go only to versions whose 2:72 has 11 words, and
+    # their reviewed repairs, verdicts and baseline are numbered that way.
+    surahs, ayahs = load_text_and_meta(qj, split_2_72=include_qdc_timings)
     assert len(surahs) == 114 and len(ayahs) == 6236, "unexpected corpus shape"
 
     if args.include_quran_com_content:

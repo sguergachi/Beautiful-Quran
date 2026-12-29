@@ -33,6 +33,6 @@ class DictionaryDatabase(private val context: Context) {
 
         // Bump whenever data/dictionary.db is rebuilt.
         // `data/dictionary.db.sha256` pins this to the asset it was bumped for.
-        internal const val DB_FILE_NAME = "dictionary-v2.db"
+        internal const val DB_FILE_NAME = "dictionary-v3.db"
     }
 }

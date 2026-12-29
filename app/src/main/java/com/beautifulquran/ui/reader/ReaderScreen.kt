@@ -165,6 +165,7 @@ import com.beautifulquran.ui.theme.contextualGuideProgressiveBlur
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.theme.lightink.LightInk
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.verticalFadingEdges
@@ -256,6 +257,9 @@ fun ReaderScreen(
     /** True when [startAyah] is the verse this chapter was last left on rather
      *  than one asked for, so the reader offers "Back to start" (ChapterPlace). */
     startAyahRestored: Boolean = false,
+    /** True when the open asks for the recitation rather than for [startAyah]
+     *  itself (the play bar, Continue), so the page goes with the voice. */
+    startFollowsVoice: Boolean = false,
     /** True when [startAyah] came from an autoplay intent, not a bare focus selection. */
     startPlaybackRequested: Boolean = false,
     /** Positive = word hit; zero = translator-only [startSearchText] hit. */
@@ -342,6 +346,9 @@ fun ReaderScreen(
     // One hold for the whole reader: only one finger can hold a mark.
     val markHoldHost = rememberMarkHoldHost()
     LaunchedEffect(surahId) { viewModel.load(surahId) }
+    // The glow themes' word light, ready before the first word is said.
+    val lit = lightInkOn(LocalQuranAccents.current.glintInk) != null
+    LaunchedEffect(lit) { if (lit) LightInk.prime() }
     DisposableEffect(onAyahSelectorExpandedChange) {
         onDispose { onAyahSelectorExpandedChange(false) }
     }
@@ -665,10 +672,11 @@ fun ReaderScreen(
             ReaderInteraction.initialState(
                 requestedAyah = startAyah.takeUnless { didInitialScroll },
                 isThisSurahPlaying = playerState.nowPlaying?.surahId == surahId,
-                isPlaying = playerState.isPlaying,
+                isPlaying = playerState.isPlaying || playerState.awaitingSound,
                 playbackAyah = playerState.nowPlaying?.ayah,
                 playbackRequested = startPlaybackRequested,
                 restoredPlace = startAyahRestored,
+                followsVoice = startFollowsVoice,
             ),
         )
     }
@@ -1120,7 +1128,8 @@ fun ReaderScreen(
         val pauseUrls = remember(playerState.nowPlaying, uiState.reciters, uiState.content?.surah) {
             englishPauseUrls(playerState.nowPlaying, uiState)
         }
-        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url) } }
+        val lit = LocalQuranAccents.current.glintInk != null
+        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url, voice = lit) } }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(

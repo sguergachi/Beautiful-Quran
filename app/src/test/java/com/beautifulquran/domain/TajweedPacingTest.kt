@@ -81,7 +81,6 @@ class TajweedPacingTest {
             }
             assertEquals(0f, wash.at(0f), 0f)
             assertEquals(1f, wash.at(1f), 0f)
-            assertEquals(letters.hasStrongHold, wash.hasStrongHold)
         }
         val settling = curveOf("أَوۡلِيَآءَ", spoken = 0.8f).forWash(1.1092f)
         assertEquals(1f, settling.at(0.8f), 0f)
@@ -101,7 +100,6 @@ class TajweedPacingTest {
         val early = whole.cutTo(0.4f)
         assertEquals(1f, early.at(1f), 0f)
         assertEquals(whole.at(0.3f), early.at(0.5f), 1e-4f)
-        assertEquals(whole.hasStrongHold, early.hasStrongHold)
         // Nothing to cut.
         assertTrue(whole.cutTo(1f) === whole)
     }
@@ -246,31 +244,6 @@ class TajweedPacingTest {
         )
         val late = long.at(0.9f) - long.at(0.5f)
         assertTrue("long waqf should park the wash, moved $late", late < 0.08f)
-    }
-
-    @Test
-    fun `strong-hold eligibility covers madd ghunnah waqf but never wasl alone`() {
-        // Verse closer: the waqf park is a strong hold.
-        val closer = curveOf(
-            dallin,
-            hold = Hold(madd = false, isAyahFinal = true, waqfLengthScale = 0f),
-        )
-        assertTrue(closer.hasStrongHold)
-        // 4:145 ٱلنَّارِ — the shadda nūn's ghunnah (idghām of the article's
-        // lām into the nūn) is a strong mid-ayah hold, so voice-detected
-        // tarjīʿ may shimmer on it even though it is not a verse close.
-        val ghunnah = curveOf("ٱلنَّارِ", hold = Hold(ghunnah = true))
-        assertTrue(ghunnah.hasStrongHold)
-        // A wasl-entry hold sustains the *previous* word's nūn — the listener
-        // hears no hold on this word, so it must not resonate on its own.
-        // (مِنْ وَقَالَ: the nūn merges into وَقَالَ's و — idghām.)
-        val waslOnly = curveOf(
-            "وَقَالَ",
-            hold = Hold(madd = false, waqf = false, ghunnah = false),
-            prevArabic = "مِنۡ",
-        )
-        assertNotNull(waslOnly)
-        assertFalse(waslOnly!!.hasStrongHold)
     }
 
     @Test
@@ -699,7 +672,6 @@ class TajweedPacingTest {
             assertTrue("${c.name} reaches the ي at $yeh, heard at ${c.yeh}", kotlin.math.abs(yeh - c.yeh) < 500)
             assertTrue("${c.name} inks the ن at $noon, heard at ${c.noon}", kotlin.math.abs(noon - c.noon) < 250)
             assertTrue("the ن is not done before the voice", curve.at(.95f) < 1f)
-            assertTrue(curve.hasStrongHold)
         }
     }
 
@@ -764,5 +736,35 @@ class TajweedPacingTest {
                 }
                 assertEquals(1f, curve.at(spoken), 1e-4f)
             }
+    }
+
+    @Test
+    fun `only letters tajweed holds are held`() {
+        fun count(word: String, stops: Boolean = false, prev: String? = null) =
+            TajweedPacing.holds(word, 1000f, null, stops, prev).size
+        assertEquals(0, count(qul))
+        assertEquals("a natural madd is not a hold", 0, count("قَالَ"))
+        assertEquals(1, count("جَآءَ"))
+        assertEquals("a ghunnah", 1, count("إِنَّ"))
+        assertEquals("a stop lengthens it", 1, count("ٱلۡعَٰلَمِينَ", stops = true))
+        assertEquals(0, count("ٱلۡعَٰلَمِينَ"))
+        assertEquals("a long madd, then the stop", 2, count(dallin, stops = true))
+        assertEquals("idgham with ghunnah", 1, count("يَقُولُ", prev = "مَن"))
+        assertEquals("idgham without", 0, count("رَّبِّهِمۡ", prev = "مِّن"))
+    }
+
+    @Test
+    fun `a hold is what the reciter's beat leaves over`() {
+        fun held(ms: Float, beat: Float?) = TajweedPacing.holds("جَآءَ", ms, beat).single()
+        // ja' takes its beat, then the madd, then the hamza's beat.
+        val drawn = held(3000f, 200f)
+        assertEquals(200f, drawn.startMs, 1f)
+        assertEquals(2800f, drawn.endMs, 1f)
+        // Drawn out longer, only the hold grows.
+        assertEquals(drawn.startMs, held(5000f, 200f).startMs, 1f)
+        // Hurried past the beat, the counts share the word and it stays inside it.
+        val hurried = held(400f, 200f)
+        assertTrue(hurried.startMs > 0f && hurried.endMs < 400f && hurried.startMs < hurried.endMs)
+        assertTrue(TajweedPacing.holds("جَآءَ", 0f).isEmpty())
     }
 }

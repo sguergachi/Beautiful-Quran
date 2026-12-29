@@ -49,6 +49,7 @@ import com.beautifulquran.ui.theme.MushafFontFamily
 import com.beautifulquran.ui.theme.PaperCoverPad
 import com.beautifulquran.ui.theme.ShapedWordBloom
 import com.beautifulquran.ui.theme.glyphLayerAlpha
+import com.beautifulquran.ui.theme.FadeLayerBleed
 import com.beautifulquran.ui.theme.glowLayerBleed
 import com.beautifulquran.ui.theme.letterFadeIn
 import com.beautifulquran.ui.theme.shapedWordBloom
@@ -579,18 +580,21 @@ private fun MushafQcfWord(
         packState.value?.motions?.getOrNull(token.word.position - 1)
             ?.let { if (it.rewindOverInk) it.rewindInk else 1f } ?: 1f
     }
+    val glowBleed = glowLayerBleed(if (glintInk != null) InkEngine.tuning.glintGlowRadius else 0f)
     val blooms = {
         if (!hasMotionInk) {
             emptyList()
         } else {
             val motion = pack.motions.getOrNull(token.word.position - 1)
-            if (motion == null ||
-                (!motion.isActive && motion.ink.state == InkEngine.State.Upcoming)
-            ) {
+            if (motion == null || motion.waiting) {
                 // Waiting words carry no bloom at all now: their dim is the
                 // node's own alpha, so nothing rectangular is ever drawn over
-                // a glyph.
-                emptyList()
+                // a glyph. The next word only builds its light.
+                if (lightInkOn(glintInk) != null && (motion?.paperAhead ?: -1f) > -1f) {
+                    listOf(ShapedWordBloom.LightWarm(rendered.wordRanges[0]))
+                } else {
+                    emptyList()
+                }
             } else {
                 buildShapedBlooms(
                     motions = listOf(motion),
@@ -634,9 +638,7 @@ private fun MushafQcfWord(
                         rtl = true,
                         restingAlpha = InkEngine.State.Upcoming.inkAlpha(),
                         feather = InkEngine.tuning.rewindFeather,
-                        bleed = glowLayerBleed(
-                            if (glintInk != null) InkEngine.tuning.glintGlowRadius else 0f,
-                        ),
+                        bleed = glowBleed,
                     )
                 } else {
                     Modifier
@@ -692,7 +694,14 @@ private fun MushafQcfWord(
                         // ink is masked by its own coverage and no edge can
                         // fall across a tail, high mark, or circled number.
                         Modifier
-                            .glyphLayerAlpha { recessAlpha() }
+                            // The glimmer's halo is drawn inside this layer. A
+                            // word still waiting has none.
+                            .glyphLayerAlpha(
+                                bleed = {
+                                    val waiting = packState.value?.motions?.getOrNull(token.word.position - 1)?.waiting
+                                    if (waiting != false) FadeLayerBleed else glowBleed
+                                },
+                            ) { recessAlpha() }
                             .letterFadeIn(
                                 progress = { wordSweep() },
                                 rtl = true,
@@ -703,10 +712,7 @@ private fun MushafQcfWord(
                                         if (it.paperDeparture?.active == true) it.paperDepartureAlpha else 1f
                                     } ?: 1f
                                 },
-                                // The glimmer's halo is drawn inside this layer.
-                                bleed = glowLayerBleed(
-                                    if (glintInk != null) InkEngine.tuning.glintGlowRadius else 0f,
-                                ),
+                                bleed = glowBleed,
                             )
                     }
                     hasWholeAyahRecess -> Modifier.glyphLayerAlpha { recessAlpha() }
@@ -739,6 +745,9 @@ private fun MushafQcfWord(
         },
     )
 }
+
+/** Not yet reached by the voice: faint, and with no light of its own. */
+private val InkMotion.waiting get() = !isActive && ink.state == InkEngine.State.Upcoming
 
 private fun Modifier.mushafLineInk(
     liveInk: Boolean,
@@ -788,6 +797,26 @@ private fun qcfRendered(
     return RenderedLineText(text = text, wordRanges = ranges, markRange = 0..-1)
 }
 
+/**
+ * [arabic] in the code points Digital Khatt draws. The face encodes the open
+ * tanwīn (U+08F0–08F2) and the imālah dot (U+065C) apart from the King Fahd
+ * text, and has no glyph for theirs: the mark would leave the word for another
+ * font and break its joins. It has no sajdah overline at all, so that is left
+ * out of the fallback leaf rather than drawn as something else.
+ */
+internal fun digitalKhattSpelling(arabic: String): String = buildString(arabic.length) {
+    arabic.forEach { mark ->
+        when (mark) {
+            '\u0657' -> append('\u08F0')
+            '\u065E' -> append('\u08F1')
+            '\u0656' -> append('\u08F2')
+            '\u06EA' -> append('\u065C')
+            '\u06E4' -> Unit
+            else -> append(mark)
+        }
+    }
+}
+
 private fun buildMushafLine(
     line: MushafLine,
     ink: androidx.compose.ui.graphics.Color,
@@ -800,7 +829,7 @@ private fun buildMushafLine(
         line.tokens.forEachIndexed { index, token ->
             val start = length
             withStyle(SpanStyle(color = ink)) {
-                append(token.word.arabic)
+                append(digitalKhattSpelling(token.word.arabic))
             }
             ranges += start until length
             if (token.endsAyah) {
