@@ -7,6 +7,12 @@ import org.junit.Test
 
 class RootOccurrenceSectionsTest {
     @Test
+    fun `a homograph number is not part of the headword`() {
+        assertEquals("هُود", lemmaForDisplay("هُود2"))
+        assertEquals("كِتَٰب", lemmaForDisplay("كِتَٰب"))
+    }
+
+    @Test
     fun `groups occurrences by chapter in Quran order`() {
         val sections = rootOccurrenceSections(
             (1..7).map { occurrence(2, it) } + (1..3).map { occurrence(3, it) },

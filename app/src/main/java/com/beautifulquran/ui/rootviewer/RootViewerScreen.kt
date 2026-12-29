@@ -154,6 +154,9 @@ internal fun initialRootSections(
     return (visible.take(limit - 1) + current).sortedBy(sections::indexOf)
 }
 
+/** The headword without the number QAC tells homographs apart by (هُود2). */
+internal fun lemmaForDisplay(lemma: String): String = lemma.trimEnd { it in '0'..'9' }
+
 /** Frequency-ordered analyses other than the form already explained above. */
 internal fun relatedRootForms(
     lemmas: List<RootLemmaSummary>,
@@ -645,7 +648,7 @@ private fun WordAnalysis(
                 Spacer(Modifier.height(LemmaLabelToValue))
                 if (dictionary != null) {
                     LemmaWithDictionary(
-                        lemma = morph.lemma,
+                        lemma = lemmaForDisplay(morph.lemma),
                         entry = dictionary,
                         qacPos = morph.pos,
                         grammar = grammar,
@@ -656,7 +659,7 @@ private fun WordAnalysis(
                     )
                 } else {
                     Text(
-                        text = morph.lemma,
+                        text = lemmaForDisplay(morph.lemma),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = analysisValueStyle(
                             AnalysisArabicSize,
@@ -994,7 +997,7 @@ private fun RelatedFormRow(form: RootLemmaSummary) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = form.lemma,
+                    text = lemmaForDisplay(form.lemma),
                     fontFamily = HafsFontFamily,
                     fontSize = 24.sp,
                     lineHeight = 36.sp,

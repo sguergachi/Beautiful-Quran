@@ -39,7 +39,7 @@ export function classifyRuntimeCacheFailure(error: unknown): RuntimeCacheFailure
   return 'other'
 }
 
-const MIN_WORDS = 77_429
+const MIN_WORDS = 77_428
 const MAX_RESPONSE_CHARS = 40 * 1024 * 1024
 const ALL_QCF_PAGES = Array.from({ length: 604 }, (_, index) => index + 1)
 const QF_RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
@@ -672,9 +672,25 @@ function mushafWord(value: unknown): RuntimeMushafWord {
   return row as unknown as RuntimeMushafWord
 }
 
+/**
+ * Rows saved while 2:72's word 4 was still split in two, on today's numbering.
+ * The second half never held a glyph or a gloss of its own, so it goes and the
+ * words after it move down by one.
+ */
+export function onOneWord272(records: RuntimeMushafWord[]): RuntimeMushafWord[] {
+  if (!records.some((row) => row.record_key === '2:72:11')) return records
+  return records.flatMap((row) => {
+    if (row.surah_id !== 2 || row.ayah_number !== 72 || row.position < 4) return [row]
+    if (row.position === 4) return [{ ...row, qcf_span_end: 4 }]
+    if (row.position === 5) return []
+    const position = row.position - 1
+    return [{ ...row, position, record_key: `2:72:${position}`, qcf_span_end: row.qcf_span_end - 1 }]
+  })
+}
+
 function validateStored(value: StoredMushaf, minimum: number): StoredMushaf {
   validateCacheState(value)
-  const records = value.records.map(mushafWord)
+  const records = onOneWord272(value.records.map(mushafWord))
   if (records.length < minimum || new Set(records.map((row) => row.record_key)).size !== records.length) {
     throw new Error('Incomplete stored mushaf resource')
   }

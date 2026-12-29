@@ -123,7 +123,7 @@ older app versions: authenticated QF Content Sync ── reviewed timing views �
 The Worker sends no account, reading position, search, bookmark, note, or device
 identifier. It exposes three fixed word/QCF resources, five fixed verse
 supplements, and, for app versions from before the switch below, six fixed
-complete-reciter timing views. Each client validates all 77,429 words and every QCF
+complete-reciter timing views. Each client validates all 77,428 words and every QCF
 page-font codepoint run before one atomic cache publication.
 
 Repeat timing never consumes raw QDC or performs audio analysis in a client.
@@ -152,7 +152,7 @@ For word gloss, transliteration, and QCF layout, both clients:
    backoff; a fresh/still-readable cache makes zero API calls. The first authenticated bootstrap reports completed
    requests on the cover's gold progress rule; neither tap, back, nor a
    paper-stack swipe can expose an unprepared reader. While the cover remains closed, Android parses all
-   77,429 cached QF word rows into its process-lifetime lookup maps and opens
+   77,428 cached QF word rows into its process-lifetime lookup maps and opens
    and verifies the complete bundled SQLite file into its native page cache;
    the first chapter therefore does no deferred cache work. Web already
    retains the complete sql.js database buffer. The cover opens only after
@@ -179,7 +179,7 @@ purged from persistent storage if the cache passes one week.
 Developer Mode shows the selected resource's state, next refresh, seven-day
 limit, last failure, and the exact number of API requests made in that process
 or browser session. The cold-start cover reports requests as they start, then
-switches to save status after the complete 77,429-row snapshot is validated and
+switches to save status after the complete 77,428-row snapshot is validated and
 while it is committed atomically.
 
 ## The data pipeline (`tools/build_db.py`)
