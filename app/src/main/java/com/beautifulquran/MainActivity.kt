@@ -1203,11 +1203,10 @@ private fun PaperStackApp(
                 // Detail sheets (Customize, Downloads) sit one layer beyond.
                 maxLayer = { maxStackLayer() },
                 pull = { startLayer, pulled ->
-                    when {
-                        selectedSurahId == 0 || startLayer != AYAH_LAYER -> StackPull.Light
-                        pulled > 0f -> StackPull.ReaderToSettings
-                        else -> StackPull.Reader
-                    }
+                    StackPull.forPull(
+                        fromChapter = selectedSurahId != 0 && startLayer == AYAH_LAYER,
+                        pull = pulled,
+                    )
                 },
                 // The pointerInput coroutine is intentionally keyed only by
                 // navigation identity. Read a stable state holder here so the

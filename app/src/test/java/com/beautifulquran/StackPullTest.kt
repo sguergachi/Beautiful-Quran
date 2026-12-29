@@ -1,6 +1,7 @@
 package com.beautifulquran
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,14 @@ class StackPullTest {
         assertEquals(0, settings.turnDirection(0.16f, 0f))
         assertEquals(0, settings.turnDirection(0.05f, 3f))
         assertTrue(settings.sheetTravel(0.1f) > StackPull.Reader.sheetTravel(0.1f))
+    }
+
+    @Test
+    fun `only an open chapter holds on, and less toward settings`() {
+        assertSame(StackPull.ReaderToSettings, StackPull.forPull(fromChapter = true, pull = 0.2f))
+        assertSame(StackPull.Reader, StackPull.forPull(fromChapter = true, pull = -0.2f))
+        assertSame(StackPull.Light, StackPull.forPull(fromChapter = false, pull = 0.2f))
+        assertSame(StackPull.Light, StackPull.forPull(fromChapter = false, pull = -0.2f))
     }
 
     @Test

@@ -58,8 +58,9 @@ internal class StackPull(
         )
 
         /**
-         * Leaving an open chapter. A stray sideways brush while reading must not
-         * lose the page, so the sheet stretches first and needs a deliberate pull.
+         * From an open chapter back to Chapters. A stray sideways brush while
+         * reading must not lose the page, so the sheet stretches first and needs
+         * a deliberate pull.
          */
         val Reader = StackPull(
             turnPull = 0.28f,
@@ -77,5 +78,15 @@ internal class StackPull(
             initialGive = 0.30f,
             elasticPull = 0.34f,
         )
+
+        /**
+         * The feel of a sheet pulled [pull] widths, signed as in [turnDirection].
+         * [fromChapter] is a pull that began on an open chapter.
+         */
+        fun forPull(fromChapter: Boolean, pull: Float): StackPull = when {
+            !fromChapter -> Light
+            pull > 0f -> ReaderToSettings
+            else -> Reader
+        }
     }
 }
