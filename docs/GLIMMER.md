@@ -313,6 +313,10 @@ recitation with exactly this word: يُرَجِّعُ — "his voice reverberate
 > accepted crest can reach full white. 100% keeps the shipped look; it does not change detection, the
 > pulse’s phase, the wash, or the halo’s radius.
 
+The pulse is one half of [`VoiceLight`](LIGHT_INK.md#the-voice-as-light): with
+light ink on, the slow climb of the voice through a held letter moves the same
+brightness. Off, the pulse alone does, as described here.
+
 
 The glint **listens for it directly**. `VoiceTapAudioProcessor` mirrors the
 player's own PCM (no mic permission, no Visualizer — which also means it
@@ -320,14 +324,11 @@ works on every output route and emulator), and `playback/Tarji` — a pure,
 unit-tested DSP core — tracks a **single held note** (voiced, pitch-stable
 ≥ ~0.3 s) and scans both intensity and fundamental-frequency movement for a
 periodic oscillation in the tarjīʿ band (~1.5–10 Hz, tunable downward via the
-Ink Lab's **Tarjīʿ max rate**). The pulse only answers on words carrying a **strong
-tajweed hold of their own** — a long madd, a ghunnah (the shadda نّ of
-ٱلنَّارِ), or the verse-closing waqf (`TajweedPacing.Curve.hasStrongHold`;
-a wasl entry alone sustains the previous word's nūn and never qualifies) —
-and starts the moment the reverberation is detected there.
+Ink Lab's **Tarjīʿ max rate**). The pulse answers on **any word the reciter holds and
+trembles on**, whatever its spelling (`docs/TARJI.md` §4), and starts the
+moment the reverberation begins there.
 
-Acoustic eligibility is derived from the Arabic word independently of visual
-letter pacing. Turning off the paced wash or viewing English prose must not
+What pulses does not depend on the visual letter pacing. Turning off the paced wash or viewing English prose must not
 disable a detected hold. All reader paint paths, including the English mushaf,
 use the same crest colour. Applying a Tarjīʿ Lab profile enables the full pulse
 auditioned in the lab; the Ink Lab can still disable it afterwards.
@@ -385,9 +386,8 @@ paper, but 139 ms of smoothing passes only about a fifth of a 6 Hz pulse, so
 what reaches the eye is a soft swell of a few percent in the glyphs and a
 clearly breathing glow. Raise one without the other and it is a strobe again.
 
-**Finding the words that can pulse.** **Mark candidates** on the same tab
-draws a green sparkline under every word `InkEngine.tarjiEligible` admits — a
-long madd, a ghunnah or the verse's closing hold on its own letters. The line
+**Finding the words that pulse.** **Mark candidates** on the same tab
+draws a green sparkline under every word the timings cover. The line
 is **the Tarjīʿ Lab's green graph for that word**: the detector's pulse at the
 ear times its gain (`tarjiAcceptedPulseWave`), over the span the lab shows
 (300 ms before the word's first mark to a second after its last), advancing
@@ -397,7 +397,7 @@ playback cache and run through the reader's own detector and ear pulse
 (`TarjiVersePulse`). Unlike the light itself it is not held to one event per
 word, exactly as the lab's graph is not.
 
-A flat line is a candidate that does not pulse in this recitation; a dashed
+A flat line is a word that does not pulse in this recitation; a dashed
 rule is a verse still being worked out, or one that could not be (the tab says
 why, and reports the last verse it did). The line is translucent; while the
 word is recited the part already heard turns opaque, placed by the ear's own
@@ -410,20 +410,19 @@ Lines are kept by surah, verse and word position. It is a lab mark,
 session-only, and is not drawn on the English mushaf's prose.
 
 **Telling paint from detection.** The Tarjīʿ tab has a **Word** line saying
-whether the lit word is eligible, waiting, or pulsing and by how much; a word
-that is eligible but never pulses is a detector matter (`docs/TARJI.md`), not
+whether the lit word is waiting or pulsing and by how much; a word
+that never pulses is a detector matter (`docs/TARJI.md`), not
 a paint one.
 - **Alpha is not light.** The page is composited in gamma space, where a
   layer's luminance goes as its alpha to the 2.2: scaling alpha by 1.2 is half
   again as much light. `glintGlowAlpha` converts, so the swing is the one
   stated. The first cut scaled alpha directly; its "ten percent" pulse measured
   +63–75 % in the glow, and two to three times that on a 200 % reciter.
-- The motion is a plain low-pass (`GlintLight`, 139 ms), the same up as down,
-  and the voice's curve is not sharpened into beats. Its lag is read ahead of
-  the ear (the tap leads the speaker), so smoothing costs no sync. The lag is
-  the filter's phase delay at the pulse's own rate (`glintLightLagMs`): 37 ms
-  for a 6 Hz pulse through 139 ms, not 139 — reading the whole constant ahead
-  showed each crest a tenth of a second before it was heard.
+- The motion is smoothed (139 ms), the same up as down, and the voice's curve is
+  not sharpened into beats. The verse is read before it is said, so the
+  smoothing runs forward and back and no crest is late (`lightGraph`,
+  [LIGHT_INK.md](LIGHT_INK.md)). The Tarjīʿ Lab's preview smooths as it plays
+  (`GlintLight`), and the web reads ahead by that filter's delay.
 
 **It is meant to be barely there.** The eye is most sensitive to flicker at
 exactly the rates tarjīʿ lives at — under 1 % of modulation is visible around
@@ -433,14 +432,11 @@ brightness above 100 % scales the swing only, at half weight (200 % is one
 and a half times); it never raises the resting glow. All of this is live on the Ink Lab's **Tarjīʿ** tab.
 
 Both shaped and layered readers sample the level at draw time, inside the same
-soft directional mask, and the lab preview runs the same light.
+soft directional mask.
 
-When a phone differs from a simulator, Developer → Record performance profile
-includes `tarji tap` samples (PCM hops, live gain, sink/ear delay, enabled/depth/
-brightness) and `tarji word` samples (word/event ownership, admitted crest,
-the light asked for and its smoothed glow). These are captured only during the requested local profile. Replay
-the affected word during its ten-second window and share the text report to
-distinguish a missing PCM feed, rejected event, and paint signal.
+When a phone differs from a simulator, read Ink Lab → Tarjīʿ's **Voice** line
+while the word is said: it tells a recording not read yet, a voice with nothing
+to answer, and a graph that is there but not seen apart.
 
 The shimmer is the **build to the climax**: it engages as the hold's
 reverberation starts (the hold gate is short, ~300 ms, and the minimum
@@ -515,47 +511,23 @@ its trough. Never take `abs(tremolo)`: that makes the quiet trough bright and do
 visual rate relative to the voice. Depth scales the swing (Ink Lab **Pulse
 depth**).
 Idle / no detection → peak 0, full ordinary sheen (no tell that a pulse is coming).
-First-pass white-gold and **repeat terracotta** both take the same gate. A
-per-frame sampler on the Active strong-hold word keeps the pulse updating
-after the wash park freezes its Animatable. Each utterance admits one acoustic
-event: inherited release gain is ignored, and after the event settles a later
-consonant or echo pulse cannot relight the word. A repeated utterance gets a
-fresh gate with its terracotta wash.
+First-pass white-gold and **repeat terracotta** both take the same gate. Each
+utterance shows one acoustic event ([TARJI.md](TARJI.md) §4).
 
-The pulse reads **the reader's presentation clock**. The sink wrapper retains
-the first PCM buffer's source PTS after a flush and samples the sink's actual
-output-corrected position on the audio thread. Their difference gives the
-source content currently heard, which `TarjiEarClock` maps to `positionMs` at
-the same wall instant. Neither a decoded burst nor the AudioTrack's capacity
-can establish that source origin. Bluetooth and Sonic are already included
-in the sink position; no second preset or buffer estimate is subtracted.
-
-Manual output lag and the Ink Lab's **Ear delay ms** are extra wall-time
-trims, multiplied by playback speed and applied equally to the history read
-and graph cursor. Event ownership keeps its original source timestamp.
-`GlintLight` compensation uses the pulse's wall-time frequency and converts
-its phase lead back to content time; the graph excludes that paint-only lead.
-The display lead uses the observed frame interval and also scales by speed.
-Pause and buffering hold the cursor and close the light without consuming the
-word's acoustic event. The stale-feed guard lets already queued audio finish.
-Reusable gapless and speed processor flushes keep the queued history; a seek
-or new PCM format clears it.
-The history read is fractional, so device latency is not rounded to 20 ms.
-One analysis hop stays at ~20 ms of
-*content* at any source rate (44.1 kHz decimates to 8820 Hz → 176
-samples); its clock uses the exact 19.955 ms duration, pitch lags scale with
-that effective rate, and `VoiceEnergy`
-publishes after every hop. Do not
-batch the renderer handoff: the old 2,048-sample accumulator exposed only
-about four states per second and necessarily undersampled a 5–10 Hz shimmer.
-The delay, rate read, and live phase are therefore all in true content time.
-The live detector readout reports the applied total
-(`ear +N ms`) for diagnosis.
+The pulse is a graph of the word worked out before it is said
+([LIGHT_INK.md](LIGHT_INK.md), "The voice as light"), looked up on **the
+ink's own clock**: `HighlightFrame.heardMs`, the presentation clock less any
+manual output lag, with no word lead. The Ink Lab's **Ear delay ms** is one more
+wall-time trim. A pause holds it, and a look-up that comes to the brightness
+already drawn redraws nothing.
+One analysis hop is ~20 ms of *content* at any source rate, and pitch lags scale
+with the rate it was measured at. Do not batch hops: 2,048 samples at a time
+exposed about four states a second and undersampled a 5–10 Hz shimmer.
 
 **No reverberation, no pulse**: a steady hold without an audible pulse —
 even a long verse-closing waqf — keeps still gold. The gate also hard-closes
 at handoff: the dry-down dissolve after the voice moves on is never
-modulated.
+modulated, except by light ink.
 
 The modulation changes **ink colour and sheen strength** — the reveal edge never moves mid-animation,
 so the bloom can never appear to restart. The halo forms only with the
@@ -711,6 +683,9 @@ and inspect ink; the toggle is session-only and not part of `Tuning`.
 For the Paper theme's visual controls, use **Ink**: pooling, reflection,
 Arabic lead fade, and **Dry-down ms**. Dry-down is another label for
 the same saved value as Sweep's Glitter time. See [Paper ink tuning](PAPER_INK.md#tuning).
+
+For the glow themes' optics (dispersion, corona, glass, film), use **Light ink**. It is
+on by default; see [Light ink](LIGHT_INK.md).
 
 | Slider | `InkEngine.Tuning` | Shipped value | Range | Effect |
 |---|---|---:|---:|---|

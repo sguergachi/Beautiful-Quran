@@ -165,6 +165,7 @@ import com.beautifulquran.ui.theme.contextualGuideProgressiveBlur
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.theme.lightink.LightInk
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.verticalFadingEdges
@@ -345,6 +346,9 @@ fun ReaderScreen(
     // One hold for the whole reader: only one finger can hold a mark.
     val markHoldHost = rememberMarkHoldHost()
     LaunchedEffect(surahId) { viewModel.load(surahId) }
+    // The glow themes' word light, ready before the first word is said.
+    val lit = lightInkOn(LocalQuranAccents.current.glintInk) != null
+    LaunchedEffect(lit) { if (lit) LightInk.prime() }
     DisposableEffect(onAyahSelectorExpandedChange) {
         onDispose { onAyahSelectorExpandedChange(false) }
     }
@@ -1124,7 +1128,8 @@ fun ReaderScreen(
         val pauseUrls = remember(playerState.nowPlaying, uiState.reciters, uiState.content?.surah) {
             englishPauseUrls(playerState.nowPlaying, uiState)
         }
-        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url) } }
+        val lit = LocalQuranAccents.current.glintInk != null
+        LaunchedEffect(pauseUrls) { pauseUrls.forEach { url -> EnglishPauses.request(quranApp, url, voice = lit) } }
     }
     val scrollLeadAyah by viewModel.scrollFocusAyah.collectAsStateWithLifecycle()
     val playbackFocusTarget = FocusEngine.playbackFocusTarget(

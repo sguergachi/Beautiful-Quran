@@ -1,5 +1,6 @@
 package com.beautifulquran.tarjilab
 
+import com.beautifulquran.playback.QuietLevels
 import com.beautifulquran.playback.Tarji
 import com.beautifulquran.playback.TarjiDetectorMode
 import com.beautifulquran.playback.TarjiEarPulse
@@ -7,6 +8,7 @@ import com.beautifulquran.playback.TarjiExperimentalDetector
 import com.beautifulquran.playback.TarjiFrame
 import com.beautifulquran.playback.TarjiLabCapture
 import com.beautifulquran.playback.TarjiRecordingDetector
+import com.beautifulquran.playback.VoiceHops
 import com.beautifulquran.ui.reader.InkEngine
 import java.util.concurrent.CancellationException
 import kotlin.math.atan2
@@ -149,10 +151,9 @@ class TarjiLabTrace internal constructor(
 
 /**
  * Re-run the tarjīʿ detector over a captured hop stream with [knobs],
- * snapshotting every published value per hop. Feeding one hop at a time
- * reproduces the live path exactly (same ring, same hop clock); the delay
- * history is irrelevant offline, so [Tarji.delayHops] stays zero and the
- * reported values are the ones the shimmer would render at the tap.
+ * snapshotting every published value per hop. The voice is [measured] by the
+ * same engine as the reader's verses, or the lab would tune something the
+ * reader never draws; where there is no engine the detector measures it itself.
  *
  * The capture's lead-in is fed first and discarded: the reader's detector
  * never meets a word cold, so neither may the lab's.
@@ -167,6 +168,9 @@ fun analyzeTarjiCapture(
     reciterId: Int = 0,
     /** The whole verse's bar for drama (Recording only): a capture is only part of it. */
     reference: com.beautifulquran.playback.TarjiVoiceReference? = null,
+    /** The lead-in's hops, then the capture's. */
+    measured: VoiceHops? = QuietLevels.measure(capture.leadInPcm + capture.pcm, capture.hopSamples,
+        capture.hopContentDurationMs().toDouble()),
     wanted: () -> Boolean = { true },
 ): TarjiLabTrace {
     val n = capture.hopCount
@@ -208,6 +212,11 @@ fun analyzeTarjiCapture(
     fun checkWanted() {
         if (!wanted()) throw CancellationException("Lab analysis replaced")
     }
+    fun hear(pcm: FloatArray, at: Int, hop: Int) {
+        if (measured != null) return detector.onHop(measured, hop)
+        System.arraycopy(pcm, at * capture.hopSamples, scratch, 0, capture.hopSamples)
+        detector.onSamples8k(scratch)
+    }
     fun keepVoice(hop: Int) {
         val frame = detector.measurements
         if (frame.hop >= 0) experiment?.next(frame, mode, detector)
@@ -220,17 +229,15 @@ fun analyzeTarjiCapture(
     }
     for (i in 0 until leadHops) {
         if (i and 63 == 0) checkWanted()
-        System.arraycopy(capture.leadInPcm, i * capture.hopSamples, scratch, 0, capture.hopSamples)
-        detector.onSamples8k(scratch)
+        hear(capture.leadInPcm, i, i)
         keepVoice(i)
     }
     for (i in 0 until n) {
         if (i and 63 == 0) checkWanted()
-        System.arraycopy(capture.pcm, i * capture.hopSamples, scratch, 0, capture.hopSamples)
-        detector.onSamples8k(scratch)
+        hear(capture.pcm, i, leadHops + i)
         keepVoice(leadHops + i)
         // The detector resolves its first hop only once the 80 ms ring (four
-        // hops) is full — the same warmup the live path has.
+        // hops) is full — the same warmup the reader has.
         if (leadHops + i < DETECTOR_FRAME_HOPS - 1) continue
         if (resolved < 0) resolved = i
         env[i] = frameRms(capture, i)

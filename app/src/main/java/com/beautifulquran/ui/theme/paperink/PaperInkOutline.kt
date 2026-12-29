@@ -13,7 +13,10 @@ import kotlin.math.sqrt
  * pacing. All work happens once, on the field generator's background thread.
  */
 internal object PaperInkOutline {
-    fun distance(alpha: FloatArray, width: Int, height: Int, scale: Int, fallback: FloatArray): FloatArray {
+    /** Further than [within] mask pixels from the outline only its side is told, as ±[within]. */
+    fun distance(
+        alpha: FloatArray, width: Int, height: Int, scale: Int, fallback: FloatArray, within: Float = Float.POSITIVE_INFINITY,
+    ): FloatArray {
         val offsets = IntArray(alpha.size) { -1 }
         val counts = ByteArray(alpha.size)
         // Plain floats, grown by doubling: one boxed Float per contour point
@@ -58,11 +61,15 @@ internal object PaperInkOutline {
         if (used == 0) return fallback
         val nearest = PaperInkField.edt(BooleanArray(alpha.size) { offsets[it] < 0 }, width, height, true).index!!
         val lines = segments
+        // A contour cell's segments lie within it and its neighbours.
+        val far = (within + 2f) * (within + 2f)
         return FloatArray(alpha.size) { i ->
             val x = i % width
             val y = i / width
             val cellX = nearest[i] % width
             val cellY = nearest[i] / width
+            val away = (cellX - x) * (cellX - x) + (cellY - y) * (cellY - y)
+            if (away > far) return@FloatArray within / scale * if (alpha[i] >= .5f) 1f else -1f
             var best = Float.MAX_VALUE
             // The nearest cell centre need not contain the closest segment;
             // include its neighbours before choosing the contour distance.

@@ -53,26 +53,61 @@ Java_com_beautifulquran_playback_QuietLevels_pinToEfficiencyCores(JNIEnv *env, j
     return sched_setaffinity(0, sizeof(set), &set) == 0 ? mask : 0;
 }
 
-/* Fills out with granule levels and meta with {rate, trim}; returns the
- * count, or -1. The MP3 is copied out of the Java heap (a few hundred
- * KB, ~50 µs) rather than pinned, so the collector is never held up. */
-JNIEXPORT jint JNICALL
-Java_com_beautifulquran_playback_QuietLevels_levels(JNIEnv *env, jclass cls, jbyteArray mp3, jint length,
-                                                    jint band_hz, jfloatArray out, jintArray meta) {
+/* The hops (qs_hops) of n samples at rate as a Java array; NULL if there are none. */
+static jfloatArray hops_of(JNIEnv *env, const float *heard, int n, int rate, int hop) {
+    jfloatArray result = NULL;
+    float *hops = malloc(sizeof(float) * QS_HOP_FIELDS * (size_t)(n / hop + 1));
+    int count = hops ? qs_hops(heard, n, rate, hop, hops) : -1;
+    if (count > 0 && (result = (*env)->NewFloatArray(env, count * QS_HOP_FIELDS)))
+        (*env)->SetFloatArrayRegion(env, result, 0, count * QS_HOP_FIELDS, hops);
+    free(hops);
+    return result;
+}
+
+/* The hops of samples already decoded; null if there are none. */
+JNIEXPORT jfloatArray JNICALL
+Java_com_beautifulquran_playback_QuietLevels_hops(JNIEnv *env, jclass cls, jfloatArray samples, jint rate, jint hop) {
     (void)cls;
-    if (length <= 0 || length > (*env)->GetArrayLength(env, mp3)) return -1;
+    jfloatArray result = NULL;
+    jsize n = (*env)->GetArrayLength(env, samples);
+    if (rate <= 0 || hop <= 0 || n < hop) return NULL;
+    float *heard = malloc(sizeof(float) * (size_t)n);
+    if (heard) {
+        (*env)->GetFloatArrayRegion(env, samples, 0, n, heard);
+        result = hops_of(env, heard, n, rate, hop);
+    }
+    free(heard);
+    return result;
+}
+
+/* Fills out with granule levels and meta with {rate, trim, how many levels or
+ * -1, source samples in a hop}; with voice, returns its hops, else
+ * null. The MP3 is copied out of the Java heap (a few hundred KB, ~50 us)
+ * rather than pinned, so the collector is never held up. */
+JNIEXPORT jfloatArray JNICALL
+Java_com_beautifulquran_playback_QuietLevels_read(JNIEnv *env, jclass cls, jbyteArray mp3, jint length,
+                                                  jint band_hz, jfloatArray out, jintArray meta, jboolean voice) {
+    (void)cls;
+    jfloatArray result = NULL;
+    jint info[4] = { 0, 0, -1, 0 };
+    if (length <= 0 || length > (*env)->GetArrayLength(env, mp3) || (*env)->GetArrayLength(env, meta) < 4) return NULL;
     jsize max_out = (*env)->GetArrayLength(env, out);
-    if ((*env)->GetArrayLength(env, meta) < 2) return -1;
     uint8_t *bytes = malloc((size_t)length);
     float *levels = malloc(sizeof(float) * (size_t)(max_out > 0 ? max_out : 1));
-    if (!bytes || !levels) { free(bytes); free(levels); return -1; }
-    (*env)->GetByteArrayRegion(env, mp3, 0, length, (jbyte *)bytes);
-    int rate = 0, trim = 0;
-    int n = qs_levels(bytes, length, levels, max_out, &rate, band_hz, &trim);
-    if (n > 0) (*env)->SetFloatArrayRegion(env, out, 0, n, levels);
-    jint info[2] = { rate, trim };
-    (*env)->SetIntArrayRegion(env, meta, 0, 2, info);
-    free(bytes);
-    free(levels);
-    return n;
+    float *heard = NULL;
+    if (bytes && levels) {
+        (*env)->GetByteArrayRegion(env, mp3, 0, length, (jbyte *)bytes);
+        int rate = 0, trim = 0;
+        int n = qs_read(bytes, length, levels, max_out, &rate, band_hz, &trim, voice ? &heard : NULL);
+        if (n > 0) (*env)->SetFloatArrayRegion(env, out, 0, n, levels);
+        info[0] = rate; info[1] = trim; info[2] = n;
+        if (heard && n > 0 && rate > 0) {
+            int step = qs_step(rate), kept = n * (QS_GRANULE / step), slow = rate / step, hop = (slow + 25) / 50;
+            info[3] = hop * step;
+            result = hops_of(env, heard, kept, slow, hop);
+        }
+    }
+    (*env)->SetIntArrayRegion(env, meta, 0, 4, info);
+    free(bytes); free(levels); free(heard);
+    return result;
 }

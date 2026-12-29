@@ -129,6 +129,8 @@ class QuranApp : Application() {
         InkEngine.attachLabStore(inkLab)
         // The Paper theme's shared word ink (docs/PAPER_INK.md).
         com.beautifulquran.ui.theme.paperink.PaperInk.install(this)
+        // Its counterpart on the glow themes (docs/LIGHT_INK.md).
+        com.beautifulquran.ui.theme.lightink.LightInk.install(this)
         tarjiProfiles.applyToEngine(settings.settings.value.reciterId)
         // Long-press app icon → Continue / Bookmarks (works without App Actions review).
         VoiceShortcuts.publishDynamic(this)

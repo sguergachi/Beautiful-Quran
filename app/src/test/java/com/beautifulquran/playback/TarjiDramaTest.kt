@@ -31,31 +31,28 @@ class TarjiDramaTest {
     }
 
     @Test
-    fun `the recording method keeps Hani's closing hold and drops the ripples`() {
-        val stream = Hani214.pcm()
-        fun events(minDrama: Float): Pair<Int, Float> {
+    fun `the recording method hears Hani's closing hold whole, and the bar decides if it lights`() {
+        val voice = EngineVoice.of("hani_2_14_from_12270_8820", Hani214.HOP_MS)
+        /** Where each lit tremble is, in ms of the verse. */
+        fun events(minDrama: Float): List<ClosedFloatingPointRange<Double>> {
             val detector = Tarji()
-            detector.hopSamples = Hani214.HOP_SAMPLES
             detector.hopContentDurationMs = Hani214.HOP_MS
             Hani214.knobs.applyTo(detector)
             detector.minDrama = minDrama
-            val frames = ArrayList<TarjiFrame>()
-            val scratch = FloatArray(Hani214.HOP_SAMPLES)
-            for (hop in 0 until stream.size / Hani214.HOP_SAMPLES) {
-                stream.copyInto(scratch, 0, hop * scratch.size, (hop + 1) * scratch.size)
-                detector.onSamples8k(scratch)
-                frames += detector.measurements.copy()
-            }
+            val frames = List(voice.size) { hop -> detector.onHop(voice, hop); detector.measurements.copy() }
             val result = TarjiRecordingDetector.analyze(frames, detector)
-            val closingFrom = ((Hani214.FINAL_WORD_START_MS - Hani214.START_MS) / Hani214.HOP_MS).toInt()
-            val closing = (closingFrom until result.gain.size).maxOf { result.gain[it] }
-            return result.eventStart.filter { it >= 0 }.toSet().size to closing
+            return result.eventStart.filter { it >= 0 }.distinct().map { start ->
+                val hops = result.eventStart.indices.filter { result.eventStart[it] == start }
+                assertTrue("lit at full strength", hops.maxOf { result.gain[it] } > 0.9f)
+                Hani214.START_MS + hops.first() * Hani214.HOP_MS..Hani214.START_MS + hops.last() * Hani214.HOP_MS
+            }
         }
-        val (all, closingAll) = events(0f)
-        val (dramatic, closingKept) = events(Tarji.MIN_DRAMA)
-        assertTrue("the closing word lights with every event kept ($closingAll)", closingAll > 0.5f)
-        assertTrue("and stays lit when only drama is kept ($closingKept)", closingKept > 0.8f)
-        assertTrue("fewer events survive ($dramatic of $all)", dramatic < all)
+        // Six turns of his voice, from 18.5 s to 19.6: once found in pieces, as the hops fell.
+        val closing = events(0f).single()
+        assertEquals(18_530.0, closing.start, 80.0)
+        assertEquals(19_590.0, closing.endInclusive, 80.0)
+        assertEquals("kept by a bar it clears", 1, events(0.3f).size)
+        assertEquals("and dark under one it does not", 0, events(0.5f).size)
     }
 
     @Test

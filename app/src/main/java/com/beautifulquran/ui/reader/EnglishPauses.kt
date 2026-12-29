@@ -254,17 +254,21 @@ internal object EnglishPauses {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
     }
 
-    /** Main thread: work out [url]'s pauses in the background, once; returns at once. */
-    fun request(context: Context, url: String) {
+    /**
+     * Main thread: work out [url]'s pauses in the background, once; returns at
+     * once. [voice] has the same reading measure the voice, for a page whose
+     * words' light will ask for it ([VerseReading]).
+     */
+    fun request(context: Context, url: String, voice: Boolean = false) {
         synchronized(ready) { if (ready.containsKey(url) || !pending.add(url)) return }
         val app = context.applicationContext
-        scope.launch { detect(app, url) }
+        scope.launch { detect(app, url, voice) }
     }
 
-    private suspend fun detect(context: Context, url: String) {
+    private suspend fun detect(context: Context, url: String, voice: Boolean) {
         try {
             QuietMeter.sampleUrl = url
-            val found = readRetrying(context, url) ?: error("no MP3 audio the engine can read")
+            val found = readRetrying(context, url, voice) ?: error("no MP3 audio the engine can read")
             synchronized(ready) { ready[url] = found }
             log("${url.substringAfterLast('/')}: ${found.pauses.joinToString { "${it.startMs}-${it.endMs}" }}")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -278,32 +282,24 @@ internal object EnglishPauses {
     }
 
     /** [read], again after each of [RETRY_MS] while the network fails: nothing else asks for a verse twice. */
-    private suspend fun readRetrying(context: Context, url: String): Loudness? {
+    private suspend fun readRetrying(context: Context, url: String, voice: Boolean): Loudness? {
         for (wait in RETRY_MS) {
             try {
-                return read(context, url)
+                return read(context, url, voice)
             } catch (offline: java.io.IOException) {
                 log("${url.substringAfterLast('/')}: ${offline.message}, again in $wait ms")
                 kotlinx.coroutines.delay(wait)
             }
         }
-        return read(context, url)
+        return read(context, url, voice)
     }
 
     private val RETRY_MS = longArrayOf(1_000L, 3_000L, 8_000L)
 
     /** [url]'s loudness by [QuietLevels]; null if the engine is absent or its bytes hold no MP3 audio. */
-    private suspend fun read(context: Context, url: String): Loudness? {
-        // Off the main thread: the first look loads the library.
-        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (!QuietLevels.available) null else TarjiVersePulse.verseBytes(context, url)
-        } ?: return null
-        return kotlinx.coroutines.withContext(QuietLevels.dispatcher) {
-            QuietMeter.timed(native = true) {
-                val levels = QuietLevels.read(bytes) ?: return@timed null to 0.0
-                analyze(levels) to levels.audioMs
-            }
-        }
+    private suspend fun read(context: Context, url: String, voice: Boolean): Loudness? {
+        val levels = VerseReading.of(context, url, voice) ?: return null
+        return kotlinx.coroutines.withContext(QuietLevels.dispatcher) { analyze(levels) }
     }
 
     /**

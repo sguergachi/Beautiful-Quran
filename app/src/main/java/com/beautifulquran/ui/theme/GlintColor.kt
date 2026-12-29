@@ -3,7 +3,6 @@ package com.beautifulquran.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
-import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.pow
 
@@ -75,12 +74,12 @@ internal fun glintLightColor(base: Color, level: Float, rest: Float = GLINT_REST
  * alpha supplies only the rest — through the display gamma, so the swing is
  * the one stated and not its 2.2th power.
  */
-internal fun glintGlowAlpha(resting: Float, level: Float, gain: Float, rest: Float = GLINT_REST_LIGHT): Float {
+internal fun glintGlowAlpha(resting: Float, level: Float, gain: Float, rest: Float = GLINT_REST_LIGHT, most: Float = 1f): Float {
     if (rest <= 0f) return 0f
     val letters = glintLetterLight(level, rest) / rest.coerceAtMost(1f)
     if (letters <= 0f) return 0f
     val glow = (1f + gain * (level - 1f)).coerceAtLeast(0f)
-    return (resting * (glow / letters).pow(1f / GLOW_GAMMA)).coerceIn(0f, 1f)
+    return (resting * (glow / letters).pow(1f / GLOW_GAMMA)).coerceIn(0f, most)
 }
 
 /** The widest glow layer's colour: the eye's own scatter warms toward its edge. */
@@ -89,29 +88,13 @@ internal fun glintVeilColor(base: Color, warmth: Float): Color =
 
 private val GlintVeilWarm = Color(0xFFFFC98A)
 
-/**
- * Content-time lead for [GlintLight] at [smoothMs] and source [rateHz]: the
- * filter's phase delay at that rate, which is what must be read ahead for a
- * crest of light to land on its crest of sound. It is the time constant only
- * for a slow drift; at tarjīʿ rates it is far less (139 ms of smoothing delays
- * a 6 Hz pulse by 37 ms), and reading the whole constant ahead put the light
- * a tenth of a second before the voice. Convert the source rate to wall Hz
- * before computing lag, then convert that wall lag back to content time.
- */
-internal fun glintLightLagMs(smoothMs: Float, rateHz: Float, playbackSpeed: Float = 1f): Float {
-    if (smoothMs <= 0f || playbackSpeed <= 0f) return 0f
-    val omega = 2f * Math.PI.toFloat() * (if (rateHz > 0f) rateHz else GLINT_NOMINAL_PULSE_HZ) * playbackSpeed
-    return atan(omega * smoothMs / 1000f) / omega * 1000f * playbackSpeed
-}
-
-/** The rate assumed until the detector has measured one. */
-private const val GLINT_NOMINAL_PULSE_HZ = 6f
+/** A tarjīʿ's usual rate. */
+internal const val GLINT_NOMINAL_PULSE_HZ = 6f
 
 /**
  * The light's response to the voice: a plain low-pass, the same up as down, so
- * the brightness moves as a smooth swell and never snaps. Its lag is known
- * ([smoothMs]) and the reader reads the voice that far ahead of the ear to
- * cancel it — the tap leads the speaker, so the future is in hand.
+ * the brightness moves as a smooth swell and never snaps. For the Tarjīʿ Lab's
+ * preview, which it trails a little; the reader works its light out ahead.
  */
 internal class GlintLight {
     private var glow = 0f

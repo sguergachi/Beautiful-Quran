@@ -29,7 +29,6 @@ class GlintColorTest {
     @Test
     fun `a word the voice is not moving keeps its ordinary light`() {
         assertEquals(1f, level(0f), 0f)
-        assertEquals(1f, level(InkEngine.GlintResonance.Idle.glow), 0f)
         assertEquals(1f, level(1f, brightness = 0f), 0f)
         assertEquals(0.6f, glintGlowAlpha(0.6f, 1f, shipped.tarjiGlowGain), 1e-6f)
         // Rest sits a breath under the colour: the headroom a crest rises into.
@@ -153,62 +152,15 @@ class GlintColorTest {
         for (fps in listOf(60, 120)) for (hz in listOf(4, 6, 10)) {
             val light = GlintLight()
             val lit = (0..fps).map { frame ->
-                val pulse = InkEngine.glintResonance(true, sin(2 * PI * hz * frame / fps).toFloat(),
+                val pulse = InkEngine.glintResonance(sin(2 * PI * hz * frame / fps).toFloat(),
                     0.5f, depth = 1f, enabled = true)
-                glintLightColor(gold, level(light.next(pulse.light, frame * 1_000_000_000L / fps,
+                glintLightColor(gold, level(light.next(pulse, frame * 1_000_000_000L / fps,
                     shipped.tarjiLightSmoothMs))).luminance()
             }.drop(fps / 4)
             val step = lit.zipWithNext().maxOf { (a, b) -> abs(a - b) }
             assertTrue("$hz Hz at $fps fps steps $step a frame", step < 0.04f)
             assertTrue("$hz Hz at $fps fps still moves", lit.max() - lit.min() > 0.005f)
         }
-    }
-
-    @Test
-    fun `the read-ahead is what the smoothing delays a pulse by, not its time constant`() {
-        // Measured: where the smoothed crest falls behind the voice's.
-        fun measuredLagMs(smoothMs: Float, hz: Double): Double {
-            val light = GlintLight()
-            var best = -2f
-            var bestAt = 0.0
-            val periodMs = 1000.0 / hz
-            for (step in 0..(periodMs * 12).toInt() * 10) {
-                val ms = step / 10.0
-                val out = light.next(sin(2 * PI * hz * ms / 1000).toFloat(), (ms * 1_000_000).toLong(), smoothMs)
-                if (ms >= periodMs * 11 && out > best) { best = out; bestAt = ms }
-            }
-            return (bestAt - periodMs * 11.25 + periodMs) % periodMs
-        }
-        for (smooth in listOf(60f, 139f)) for (hz in listOf(4.0, 6.0, 9.0)) {
-            assertEquals("$smooth ms at $hz Hz", measuredLagMs(smooth, hz), glintLightLagMs(smooth, hz.toFloat()).toDouble(), 1.5)
-        }
-        // 139 ms of smoothing sets a 6 Hz pulse back 37 ms: reading 139 ahead
-        // put the light a tenth of a second before the voice.
-        assertEquals(36.6f, glintLightLagMs(139f, 6f), 0.5f)
-        // A slow drift is delayed by the whole constant; no smoothing, by nothing.
-        assertEquals(139f, glintLightLagMs(139f, 0.01f), 0.5f)
-        assertEquals(0f, glintLightLagMs(0f, 6f), 0f)
-        // Before a rate is measured, a typical one is assumed.
-        assertEquals(glintLightLagMs(139f, 6f), glintLightLagMs(139f, 0f), 0f)
-    }
-
-    @Test
-    fun `smoothing compensation keeps the crest on the voice at every playback speed`() {
-        for (speed in listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) for (rate in listOf(2.7f, 4f, 6f, 9f)) {
-            val light = GlintLight()
-            val lead = glintLightLagMs(139f, rate, speed)
-            val periodMs = 1000.0 / (rate * speed)
-            var best = -2f
-            var bestAt = 0.0
-            for (step in 0..(periodMs * 120).toInt()) {
-                val ms = step / 10.0
-                val pulse = sin(2 * PI * rate * (speed * ms + lead) / 1000).toFloat()
-                val out = light.next(pulse, (ms * 1_000_000).toLong(), 139f)
-                if (ms >= periodMs * 11 && out > best) { best = out; bestAt = ms }
-            }
-            assertEquals("$rate Hz at $speed x", periodMs * 11.25, bestAt, 0.2)
-        }
-        assertEquals(0f, glintLightLagMs(139f, 6f, 0f), 0f)
     }
 
     @Test
@@ -222,9 +174,8 @@ class GlintColorTest {
 
     @Test
     fun `a rejected hold and a fading one never pop`() {
-        assertEquals(0f, InkEngine.glintResonance(false, 1f, 1f).light, 0f)
-        assertEquals(0f, InkEngine.glintResonance(true, 1f, 0f).light, 0f)
-        assertTrue(InkEngine.glintResonance(true, 1f, 0.05f, depth = 1f).light in 0.1f..0.3f)
+        assertEquals(0f, InkEngine.glintResonance(1f, 0f), 0f)
+        assertTrue(InkEngine.glintResonance(1f, 0.05f, depth = 1f) in 0.1f..0.3f)
         assertEquals(0f, InkEngine.glintRestAlpha(0.88f, 0f), 0f)
         assertEquals(0.88f, InkEngine.glintRestAlpha(0.88f, 2f), 0f)
         assertEquals(0.44f, InkEngine.glintRestAlpha(0.88f, 0.5f), 0f)

@@ -21,13 +21,16 @@ per reciter, added to profiles/exports, or restored by import. Turning
 developer mode off returns to Recording.
 
 Cycles checks successive peaks/troughs; Spectrum fits a periodic curve against
-a trend and compares its two halves. Both share the existing extractor and a
-separate experimental lifecycle. Recording performs two-sided seeded-cycle
-analysis, then the same forward lifecycle. Here it says **Capture-local
+a trend and compares its two halves. Both share a separate experimental
+lifecycle. Recording finds the likeliest path through all of it
+([TARJI.md](TARJI.md#recording-the-whole-verse-at-once)). Here it says **Capture-local
 recording analysis**: lead-in plus captured PCM cannot reproduce a full verse's
-noise calibration or all its acoustic context. In the live reader, Recording
-instead waits for the matching verse result and reliable decoded-to-tap
-alignment; pending/unaligned output stays off while playback continues.
+noise calibration or all its acoustic context.
+
+Every method takes the capture's loudness and pitch from the C engine
+(`QuietLevels.measure`), as the reader takes a verse's. Unit tests cannot load
+it, so the samples they judge come with its reading (`.hops`, written by
+`tools/test_voice_hops.py --write`).
 
 Experimental amplitude evidence is blurred 20 ms log-RMS; pitch is fresh,
 valid-only blurred cents F0, never carried estimates. Measured minimum depth
@@ -128,19 +131,26 @@ never written into the Ink Lab snapshot by choosing him.
   (ٱلۡقَلَـٰٓئِدَ in 5:2): 200% brightness, 2.7–8.3 Hz, 1,200 ms minimum hold,
   0.173 minimum depth, 0.15 periodicity, 13% quietest voice, 65% drama, 0.3
   pitch drift, 50 ms attack, 100 ms release. Every threshold is stricter than
-  stock: the stock Recording detector glints on this held madd for 54 hops,
-  and this tuning keeps it plain, so Minshawi glints only on what clears the
-  higher bar.
+  stock: the Recording detector of the time glinted on this held madd for 54
+  hops, and this tuning was to keep it plain. Today's finds no tremble there by
+  itself; the higher bar still holds for the rest of his recitation.
 
+- **Mishary Rashid Alafasy** (id 1), from `tarji_1_2_51_w8.json` (ٱلۡعِجۡلَ in
+  2:51, which they keep plain): 200% brightness, 2.7–8.2 Hz, 1,200 ms minimum
+  hold, 0.123 minimum depth, 0.15 periodicity, 8% quietest voice, 60% drama,
+  0.3 pitch drift, 50 ms attack, 100 ms release. About 7% of his words light
+  (72 verses).
 - **Yasser Al-Dosari** (id 9), from `tarji_9_37_8_w9.json` (جَانِبٖ in 37:8):
   200% brightness, 2.7–8.2 Hz, 1,041 ms minimum hold, 0.046 minimum depth, 0.15
-  periodicity, 1% quietest voice, 56% drama, 0.3 pitch drift, 50 ms attack,
-  100 ms release. Over the whole verse stock settings leave this word
-  plain and these light it (`dosari_37_8_8k.wav`); the capture alone is too short
+  periodicity, 1% quietest voice, 47% drama, 0.3 pitch drift, 50 ms attack,
+  100 ms release. The export says 56%: the three quick turns he ends on measure
+  half a second now that a tremble is found from where it begins to where it
+  ends, and score .49. Over the whole verse stock settings leave this word
+  plain and these light it (`dosari_37_8_8k`); the capture alone is too short
   a piece of the hold to pass the drama bar.
 
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
-the shipped knobs equal to it and checks that its capture still pulses. Web
+the shipped knobs equal to it (but for that bar) and checks that its capture still pulses. Web
 carries the same tunings (`reciterTarjiKnobs` in `tarji.ts`), held to the same
 samples by `tarji.test.ts`.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
@@ -199,7 +209,7 @@ chosen loop. Release bridges brief detection gaps, while the real end of a
 hold still uses its own fast decay.
 
 Each detector edit replays the same PCM through the shared pure extractor and
-selected detector used by the live audio tap. Background analysis is canceled
+selected detector the reader judges a verse with. Background analysis is canceled
 on a new target, mode, import, or exit; a result can publish only for its
 original capture, knobs and mode.
 During a drag, one worker coalesces edits into the latest replay instead of
@@ -355,7 +365,7 @@ of the estimated rates. The short 0.5-second clip has no 2-second selection.
 `tools/tarji_samples/reader_fatiha_audit_2026-10-01.csv` decodes the cached
 whole 1:7 recordings for all 13 reciters at 8 kHz and feeds the shipped detector
 without resetting it at the final word. The canonical final-word span and
-`TarjiWordGate` then count admitted hops. This checks the reader’s additional
+the word gate of the time (now `eventsOf`) then count admitted hops. This checks the reader’s additional
 event-ownership and one-event rules, which the lab’s detector trace does not
 apply. It is a zero-delay offline check, not a device render or acoustic-sync
 measurement, and does not use a phone’s customized tuning.
@@ -365,8 +375,8 @@ Yasser’s detected event starts before the final-word boundary and is withheld;
 several other voices have later events withheld after the first one settles.
 Those guards remain in place: they prevent a preceding word’s pulse and room
 or consonant tails from relighting the next word. A green lab trace alone does
-not prove that the reader will admit every event. Theme eligibility, a strong
-hold, the event gate, and the wash mask also affect what appears in the reader.
+not prove that the reader will admit every event. Theme eligibility,
+the event gate, and the wash mask also affect what appears in the reader.
 
 The shaped-reader wash mismatch found in this investigation is fixed separately:
 tint and halo travel now use the paper-cover geometry, while the full blur area

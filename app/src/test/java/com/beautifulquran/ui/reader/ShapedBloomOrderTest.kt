@@ -50,7 +50,7 @@ class ShapedBloomOrderTest {
         glintIsRepeat = false,
         glintReplacedByRepeat = false,
         waslPrefix = prefix,
-        tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+        voice = VoiceLight.Still,
     )
 
     private fun word(position: Int) = Word(

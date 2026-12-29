@@ -32,7 +32,7 @@ Sources: [Media3 1.10.1 position tracker](https://github.com/androidx/media/blob
 | Word timing segments / DB | **No** — lag is a device path, not reciter data |
 | `OutputLatency` (pure policy) | Manual wall lag → media lag |
 | `AudioOutputRoutes` (Android) | Watch the AudioTrack's actual routed device; refresh stale output state |
-| `VoiceEnergy` / `TarjiEarClock` | Map source PCM onto the same presentation clock as the words |
+| `VoiceEnergy` | Names the moment of the verse a Tarjīʿ Lab capture holds; the words' light has no clock but the ink's |
 | Shared reader sample / frame | Supplies raw media, manual wall lag, speed, and word lead to V2 |
 
 ```
@@ -131,16 +131,16 @@ such lead. The log export records it as `routeLeadMs`.
 presentation timestamp after each flush and sample `getCurrentPositionUs` on
 the audio thread. Both timestamps use Media3's renderer timeline. Subtracting
 the source origin gives the content position currently presented;
-`TarjiEarClock` matches it to the player's media-item position at the same
-wall time. Each display frame reads the per-hop history at that position.
-Decoded bursts and AudioTrack buffer capacity never establish the origin.
+`VoiceEnergy` matches it to the player's media-item position at the same
+wall time, which names the moment of the verse each sample of a Tarjīʿ Lab
+capture is. Decoded bursts and AudioTrack buffer capacity never establish the
+origin. The words' light needs none of this: it is worked out from the recording
+and looked up on the ink's clock ([LIGHT_INK.md](LIGHT_INK.md)).
 
 The sink position already accounts for Bluetooth output and playback-speed
-processing. No route preset or second Sonic correction is added. Capacity is
-kept only in diagnostics. Pause and buffering hold the clock and close the
-light; queued audio keeps its history alive after the last PCM feed. Internal
-processor flushes for speed or reusable gapless playback retain that history;
-actual sink flushes and format changes start a fresh source session.
+processing. No route preset or second Sonic correction is added. Internal
+processor flushes for speed or reusable gapless playback keep the session;
+actual sink flushes and format changes start a fresh one.
 The wrapper publishes play/pause state with its timestamps, so an optimistic
 controller resume cannot extrapolate an old snapshot through a long pause.
 

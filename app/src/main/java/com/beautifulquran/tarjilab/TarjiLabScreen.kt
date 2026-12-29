@@ -448,17 +448,17 @@ private fun PreviewWord(
         val head = if (playheadMs >= 0f) playheadMs else ui.previewPositionMs
         val glow = ui.trace?.let { tracePointAt(it, head) }
         val resonance = InkEngine.glintResonance(
-            holding = glow?.reverberating == true,
             tremolo = glow?.tremolo ?: 0f,
-            tremoloGain = glow?.gain ?: 0f,
+            tremoloGain = glow?.takeIf { it.reverberating }?.gain ?: 0f,
             depth = InkEngine.GLINT_RESONANCE_DEPTH,
             enabled = true,
         )
-        // The reader's own light and paint, so the lab shows what it will.
+        // The reader's own paint; its light is smoothed as it plays, where the
+        // reader's is worked out ahead ([lightGraph]).
         val tuning = InkEngine.tuning
         val light = remember(ui.mode, ui.capture, ui.analyzing) { com.beautifulquran.ui.theme.GlintLight() }
         val level = com.beautifulquran.ui.theme.glintLightLevel(
-            light.next(resonance.light, System.nanoTime(), tuning.tarjiLightSmoothMs),
+            light.next(resonance, System.nanoTime(), tuning.tarjiLightSmoothMs),
             ui.knobs.glintBrightness, tuning.tarjiLightRise, tuning.tarjiLightFall)
         val pulseColor = com.beautifulquran.ui.theme.glintLightColor(GlintWhiteGold, level, tuning.glintRestLight)
         Canvas(Modifier.fillMaxSize()) {

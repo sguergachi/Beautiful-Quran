@@ -450,7 +450,7 @@ internal fun MushafPageInkClocks(
     flashWordPositions: Set<Int>,
     searchFocusActive: Boolean,
     packsState: SnapshotStateMap<Pair<Int, Int>, AyahInkPack>,
-    /** False on the English leaf: a join is Arabic letters running together. */
+    /** False on the English leaf: a join is Arabic letters running together, and so is a held one. */
     joinsVerses: Boolean = true,
 ) {
     val activeWordAyah by remember {
@@ -542,6 +542,7 @@ internal fun MushafPageInkClocks(
                     wetInk = recitingActive,
                     initiallyRecessed = true,
                     arrival = arrival,
+                    holdsLetters = joinsVerses,
                 )
                 MushafInkPackKind.SEARCH_FLASH -> rememberAyahInkPack(
                     ayah = ayah,

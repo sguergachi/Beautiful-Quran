@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.ui.theme.lightink.LightInk
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import kotlin.math.ceil
 import kotlin.math.abs
 import kotlin.math.floor
@@ -215,8 +217,12 @@ private fun TextMeasurer.measureLoneWord(
  * truncation where [layerPaint] rounds, so resting unread ink (0.2661 → 67
  * vs 68 of 255) would shift, and an Offscreen layer would be resampled under
  * the reader's sliding and scaling sheets instead of drawn in device space.
+ *
+ * A glow drawn inside needs its whole reach as [bleed]; see [glowLayerBleed].
+ * Read as it draws: that much room round every waiting word of a verse is
+ * fifty layers, each ten times the size of its word, for light none of them has.
  */
-fun Modifier.glyphLayerAlpha(alpha: () -> Float): Modifier = drawWithContent {
+fun Modifier.glyphLayerAlpha(bleed: () -> Dp = { FadeLayerBleed }, alpha: () -> Float): Modifier = drawWithContent {
     val value = alpha().coerceIn(0f, 1f)
     if (value >= 1f) {
         drawContent()
@@ -224,10 +230,10 @@ fun Modifier.glyphLayerAlpha(alpha: () -> Float): Modifier = drawWithContent {
     }
     if (value <= 0f) return@drawWithContent
 
-    val bleed = FadeLayerBleed.toPx()
+    val room = bleed().toPx()
     drawIntoCanvas { canvas ->
         canvas.saveLayer(
-            Rect(-bleed, -bleed, size.width + bleed, size.height + bleed),
+            Rect(-room, -room, size.width + room, size.height + room),
             layerPaint(alpha = value),
         )
     }
@@ -352,6 +358,9 @@ sealed class ShapedWordBloom {
     /** Paper ink: generate this word's field ahead of its turn. Draws nothing. */
     class PaperInkWarm(override val range: IntRange) : ShapedWordBloom()
 
+    /** Light ink: build this word's blurs ahead of its turn. Draws nothing. */
+    class LightWarm(override val range: IntRange) : ShapedWordBloom()
+
     /** The Ink Lab's mark under a tarjīʿ candidate: a sparkline of the pulse
      * the word will be given ([drawPulseTrace]). Never drawn outside the lab. */
     class PulseTrace(
@@ -384,11 +393,37 @@ sealed class ShapedWordBloom {
         val veilColor: Color = Color.Unspecified,
         /** How much of the word the directional mask may reveal. */
         val revealFraction: Float = 1f,
+        /** The glimmer's optics (docs/LIGHT_INK.md); null, or a word whose
+         * light is not built yet, draws the plain tint and glow. */
+        val light: LightInkTuning? = null,
+        /** How far the letters beneath are already read (0 dark, 1 full ink), for [light]. */
+        val under: Float = 0f,
+        /** A repeat's terracotta: see [LightInk.Frame.flame]. */
+        val flame: Boolean = false,
     ) : ShapedWordBloom() {
         /** Match the ink's wash travel; halo bleed expands only the mask's painted area. */
         internal fun washBounds(line: Rect, coverPad: Float): Rect =
             linePaperCoverBounds(line, coverPad)
     }
+}
+
+/**
+ * This glimmer as the light ink draws it, its wash crossing [cover] by the
+ * same travel the plain glimmer's mask makes.
+ */
+internal fun ShapedWordBloom.ColorReveal.lightFrame(
+    tuning: LightInkTuning, cover: Rect, rtl: Boolean, feather: Float,
+): LightInk.Frame {
+    val p = progress.coerceIn(0f, 1f)
+    val edge = (cover.width * feather).coerceAtLeast(1f)
+    return LightInk.Frame(
+        tuning = tuning, color = color, veilColor = veilColor,
+        tint = colorAlpha, layer = layerAlpha, glowRadiusDp = glowRadius,
+        bloomAlpha = bloomAlpha, haloAlpha = glowAlpha, veilAlpha = veilAlpha,
+        rtl = rtl, leading = if (rtl) cover.right else cover.left, edge = edge,
+        head = p * (cover.width * revealFraction.coerceIn(0f, 1f) + edge), progress = p,
+        under = under, flame = flame,
+    )
 }
 
 /**
@@ -584,11 +619,12 @@ fun Modifier.shapedWordBloom(
                 // Erasing the printed glyphs needs this word's own layer.
                 is ShapedWordBloom.PaperInk -> true
                 is ShapedWordBloom.PaperInkWarm -> false
+                is ShapedWordBloom.LightWarm -> false
             }
         }
         val coverBlend = paperCoverBlendMode(punchLayer)
         if (punchLayer) {
-            val extra = maxOf(FadeLayerBleed.toPx(), coverPad.toPx())
+            val extra = maxOf(FadeLayerBleed, coverPad, bloomList.glowReach()).toPx()
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(
                     Rect(-extra, -extra, size.width + extra, size.height + extra),
@@ -617,6 +653,17 @@ fun Modifier.shapedWordBloom(
             when (bloom) {
                 is ShapedWordBloom.PaperInk -> paperInk.draw(this, bloom)
                 is ShapedWordBloom.PaperInkWarm -> Unit
+                is ShapedWordBloom.LightWarm -> {
+                    if (!LightInk.mayWarm()) return@forEach
+                    if (clipTintToRange) {
+                        wordInkCache.inkFor(
+                            textLayout, start, endExclusive,
+                            lineBoundsCache.boundsFor(textLayout, start, endExclusive),
+                        )?.let { LightInk.word(it.layout, it.offset.x, it.offset.y) }
+                    } else {
+                        LightInk.word(textLayout)
+                    }
+                }
                 is ShapedWordBloom.PulseTrace -> {
                     lineBoundsCache.boundsFor(textLayout, start, endExclusive).forEach { bounds ->
                         drawPulseTrace(
@@ -779,6 +826,24 @@ fun Modifier.shapedWordBloom(
                     val p = bloom.progress.coerceIn(0f, 1f)
                     val bounds = ink?.box ?: shaped!!.bounds
                     if (bounds.isEmpty || bounds.width <= 0f) return@forEach
+                    // The optical glimmer draws tint, glow and wash in one pass.
+                    // It needs the word laid out alone; one set over two lines
+                    // keeps the plain glimmer below.
+                    if (bloom.light != null && !clipped) {
+                        val origin = ink?.offset ?: Offset.Zero
+                        val word = LightInk.word(ink?.layout ?: textLayout, origin.x, origin.y)
+                        val line = lineBoundsCache.boundsFor(textLayout, start, endExclusive).singleOrNull()
+                        if (word != null && line != null) {
+                            val cover = bloom.washBounds(line, coverPad.toPx())
+                            with(LightInk) {
+                                drawLightInk(
+                                    word, origin.x, origin.y,
+                                    bloom.lightFrame(bloom.light, cover, rtl, bloom.feather ?: feather),
+                                )
+                            }
+                            return@forEach
+                        }
+                    }
                     val colorBleed = maxOf(
                         bleed,
                         // A blur's sigma is ~0.58 of its radius: twice the
@@ -1577,9 +1642,9 @@ private class WashBrushCache(private val rtl: Boolean, private val stops: FloatA
  * once per word/radius instead; every animation frame then draws one tiny
  * cached bitmap with only its colour and lifecycle alpha changing.
  */
-/** Bloom and veil blur as multiples of a halo's: InkEngine.GLINT_*_RADIUS. */
-private const val GLOW_BLOOM_RADIUS = 0.28f
-private const val GLOW_VEIL_RADIUS = 4.5f
+/** Bloom and veil blur, as multiples of the halo's. */
+internal const val GLOW_BLOOM_RADIUS = 0.28f
+internal const val GLOW_VEIL_RADIUS = 4.5f
 
 /**
  * Noise baked into the veil's mask, in mask levels. The veil lifts the page by
@@ -2043,7 +2108,7 @@ private const val InkProfileStops = 9
 /** Extra room around this word's measured box so Hafs marks/overhangs aren't
  * clipped by the offscreen [letterFadeIn] / [shapedWordBloom] mask. Local to
  * the word's draw scope — does not paint onto neighbours. */
-private val FadeLayerBleed = 14.dp
+internal val FadeLayerBleed = 14.dp
 
 /**
  * Room a word's [letterFadeIn] layer needs when a glimmer's halo is drawn
@@ -2054,6 +2119,20 @@ private val FadeLayerBleed = 14.dp
  */
 internal fun glowLayerBleed(glowRadius: Float): Dp =
     maxOf(FadeLayerBleed, (glowRadius * 2f * GLOW_VEIL_RADIUS).dp)
+
+/**
+ * How far past the text these washes' light falls. A layer holding them needs
+ * that much room, or a word beside the margin has its glow cut off in a line.
+ */
+internal fun List<ShapedWordBloom>.glowReach(): Dp {
+    var reach = 0.dp
+    for (bloom in this) {
+        if (bloom !is ShapedWordBloom.ColorReveal || bloom.layerAlpha <= 0f || bloom.glowRadius <= 0f) continue
+        reach = maxOf(reach, glowLayerBleed(bloom.glowRadius),
+            if (bloom.light != null) LightInk.COARSE_PAD_DP.dp else 0.dp)
+    }
+    return reach
+}
 
 /** Visible but still ink-like halo around Nightfall's active glimmer. */
 /** Horizontal pad beyond [TextLayoutResult.getPathForRange] when painting

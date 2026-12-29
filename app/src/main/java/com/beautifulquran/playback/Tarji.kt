@@ -26,8 +26,8 @@ import kotlin.math.sqrt
  * reverberation is over and the effect stops — a fast dry-down, no flicker
  * through the decaying tail.
  *
- * Fed by [VoiceEnergy.onPcm16]; consumed read-only from the glint draw
- * path via the volatile mirrors in [VoiceEnergy].
+ * Fed a verse's own recording before it is played ([VoiceHops], measured by
+ * the C engine), or a Tarjīʿ Lab capture's samples.
  */
 class Tarji {
     /** Additional read-only measurements for developer detectors; baseline DSP is unchanged. */
@@ -107,16 +107,7 @@ class Tarji {
     val lastPitchLeadHops: Float get() = modulationPitchLeadHops
 
     /**
-     * Read-out delay in content hops, set from the tap-to-ear latency
-     * (measured content-time tap backlog + manual wall trim × speed) by
-     * [VoiceEnergy]: the PCM tap hears the voice *before* the listener does,
-     * so the reported signal is delayed to match what is actually reaching
-     * the ear right now.
-     */
-    var delayHops = 0f
-
-    /**
-     * Decimated samples per analysis hop, set by [VoiceEnergy] from the real
+     * Decimated samples per analysis hop, set from the real
      * stream rate so one hop stays at [HOP_MS] of *content* after integer
      * decimation (44.1 kHz → 8820 Hz → 176 samples). The pitch lag range and
      * reported frequency scale with this effective analysis rate instead of
@@ -169,53 +160,6 @@ class Tarji {
 
     /** Release envelope of [tremoloGain] (ms). Ink Lab. */
     var releaseMs = RELEASE_MS
-
-    // Reported (delayed) views — what renderers should consume.
-    private val histTremolo = FloatArray(HIST_HOPS)
-    private val histGain = FloatArray(HIST_HOPS)
-    private val histRev = FloatArray(HIST_HOPS)
-    private val histEventStartHop = IntArray(HIST_HOPS)
-    private var histCount = 0
-
-    /** Tarjīʿ state as it reaches the ear now (delayed by [delayHops]). */
-    val syncReverberating: Boolean get() = delayed(histRev) >= 0.5f
-    val syncTremolo: Float get() = delayed(histTremolo)
-    val syncTremoloGain: Float get() = delayed(histGain)
-
-    /** Event identity on the same delayed clock as [syncReverberating]. */
-    val syncEventStartHop: Int
-        get() {
-            if (!syncReverberating || histCount == 0) return -1
-            val position = delayedPosition() ?: return -1
-            val before = floor(position).toInt()
-            val after = minOf(before + 1, histCount - 1)
-            val beforeIndex = before % HIST_HOPS
-            val afterIndex = after % HIST_HOPS
-            return when {
-                histRev[beforeIndex] >= 0.5f -> histEventStartHop[beforeIndex]
-                histRev[afterIndex] >= 0.5f -> histEventStartHop[afterIndex]
-                else -> -1
-            }
-        }
-
-    /** Linear read-out between analysis hops keeps device latency from being
-     * quantized up to 20 ms early. Detection itself remains hop-based. */
-    private fun delayed(history: FloatArray): Float {
-        val position = delayedPosition() ?: return 0f
-        val before = floor(position).toInt()
-        val after = minOf(before + 1, histCount - 1)
-        val fraction = position - before
-        val a = history[before % HIST_HOPS]
-        return a + fraction * (history[after % HIST_HOPS] - a)
-    }
-
-    private fun delayedPosition(): Float? {
-        if (histCount == 0) return null
-        val newest = histCount - 1
-        val oldest = maxOf(0, histCount - HIST_HOPS)
-        return (newest - delayHops.coerceAtLeast(0f))
-            .coerceAtLeast(oldest.toFloat())
-    }
 
     // Rolling 80 ms analysis frame at the decimated rate, plus a reuse
     // buffer for the linearised copy (the audio thread must not allocate per
@@ -346,7 +290,6 @@ class Tarji {
         fmScan.clear()
         frameFill = 0
         envCount = 0
-        histCount = 0
         hopCount = 0
         holdStartEnvCount = 0
     }
@@ -363,7 +306,36 @@ class Tarji {
         for (j in frame.size - hopSamples until frame.size) {
             hopSumSq += work[j] * work[j]
         }
-        val hopRms = sqrt(hopSumSq / hopSamples)
+        val (pitchHz, clarity) = holdPitch()
+        updateModulationPitch()
+        onMeasured(rms, sqrt(hopSumSq / hopSamples), pitchHz, clarity)
+    }
+
+    /**
+     * [hop] of a recording already measured ([VoiceHops]), in place of its
+     * samples. The first rows, before a whole frame, say nothing, as here.
+     */
+    fun onHop(hops: VoiceHops, hop: Int) {
+        if (++hopCount < FRAME_HOPS) return
+        val at = hop * VoiceHops.FIELDS
+        val rows = hops.rows
+        // One pitch serves both uses: the engine's follows the voice through the whole recording.
+        modulationPitchHz = rows[at + VoiceHops.PITCH_HZ]
+        modulationClarity = rows[at + VoiceHops.CLARITY]
+        modulationThresholdHit = modulationPitchHz > 0f
+        followed = true
+        modulationPitchLeadHops = rows[at + VoiceHops.PITCH_LEAD]
+        onMeasured(rows[at + VoiceHops.RMS_FRAME], rows[at + VoiceHops.RMS],
+            rows[at + VoiceHops.PITCH_HZ], rows[at + VoiceHops.CLARITY])
+    }
+
+    /**
+     * False when only [measurements] are wanted: a whole recording is judged by
+     * [TarjiRecordingDetector], which needs none of the rolling search for a pulse.
+     */
+    var seeksPulse = true
+
+    private fun onMeasured(rms: Float, hopRms: Float, pitchHz: Float, clarity: Float) {
         latestHopRms = hopRms
         peak = maxOf(rms, peak * PEAK_DECAY)
         val floor = maxOf(MIN_FLOOR, FLOOR_OF_PEAK * peak)
@@ -372,8 +344,6 @@ class Tarji {
         envCount++
         climaxLevel += CLIMAX_EMA * (rms - climaxLevel)
 
-        val (pitchHz, clarity) = holdPitch()
-        updateModulationPitch()
         lastPitchHz = pitchHz
         lastClarity = clarity
         val voiced = clarity >= MIN_CLARITY && rms >= floor
@@ -425,6 +395,9 @@ class Tarji {
         }
         lastFoldedPitchHz = pitchEnv[pitchIndex]
 
+        measure(rms, hopRms, voiced, clarity)
+        if (!seeksPulse) return
+
         val wasReverberating = reverberating
         updateTremolo()
         if (!wasReverberating && reverberating) eventStartHop = hopCount
@@ -457,12 +430,9 @@ class Tarji {
         }
         tremoloGain += (HOP_MS / tau) * (target - tremoloGain)
 
-        histTremolo[histCount % HIST_HOPS] = tremolo
-        histGain[histCount % HIST_HOPS] = tremoloGain
-        histRev[histCount % HIST_HOPS] = if (reverberating) 1f else 0f
-        histEventStartHop[histCount % HIST_HOPS] =
-            if (reverberating) eventStartHop else -1
-        histCount++
+    }
+
+    private fun measure(rms: Float, hopRms: Float, voiced: Boolean, clarity: Float) {
         measurements.hop = hopCount - 1
         measurements.hopMs = hopContentDurationMs
         measurements.hopRms = hopRms
@@ -474,8 +444,8 @@ class Tarji {
         measurements.holdPitchHz = holdPitchHz
         measurements.holdClarity = clarity
         val freshPitch = foldPitch(modulationPitchHz, holdPitchHz)
-        measurements.f0Valid = modulationThresholdHit && voiced && holdMs >= 2 * HOP_MS &&
-            freshPitch.isFinite() && freshPitch in MIN_PITCH_HZ.toFloat()..MAX_PITCH_HZ.toFloat()
+        measurements.f0Valid = if (followed) freshPitch > 0f else modulationThresholdHit && voiced && holdMs >= 2 * HOP_MS &&
+            freshPitch.isFinite() && (freshPitch in MIN_PITCH_HZ.toFloat()..MAX_PITCH_HZ.toFloat())
         measurements.f0Hz = if (measurements.f0Valid) freshPitch else Float.NaN
         measurements.pitchQuality = modulationClarity.coerceIn(0f, 1f)
         measurements.pitchLeadHops = modulationPitchLeadHops
@@ -934,9 +904,12 @@ class Tarji {
         return abs(r - 1f) <= maxPitchDrift
     }
 
+    /** The pitch is the engine's, whose octave is right: only one judged hop by hop needs folding. */
+    private var followed = false
+
     private fun foldPitch(pitch: Float, anchor: Float): Float {
         var folded = pitch
-        if (folded <= 0f || anchor <= 0f) return folded
+        if (followed || folded <= 0f || anchor <= 0f) return folded
         var r = folded / anchor
         while (r > 1.4142f) r /= 2f
         while (r < 0.7071f) r *= 2f
@@ -1130,11 +1103,6 @@ class Tarji {
         /** Release once the hold's climax is over (ms) — a near-instant dry,
          * so the shimmer never flickers into the tail or the next word. */
         const val CLIMAX_RELEASE_MS = 50f
-        /** Read-out history for the output-latency delay (~1.3 s). */
-        private const val HIST_HOPS = 64
-        /** Sonic resampler's own buffer, in *content* ms, when speed ≠ 1
-         * (it is bypassed at 1×). Its delay does not scale with speed. */
-        const val SONIC_LATENCY_MS = 20f
         /** Climax-level EMA time constant (ms): fast enough to catch the
          * release onset (~100 ms after the voice drops), slow enough that
          * the vibrato's own troughs never reach the gate. */
@@ -1171,38 +1139,5 @@ class Tarji {
         private const val PULSE_GAP_PERSIST = 10
         /** Steady-envelope separation before the same pitch may start a new event. */
         private const val NEW_EVENT_GAP_PERSIST = PULSE_GAP_PERSIST
-
-        /**
-         * Read-out delay in content hops that lands the reported signal on
-         * the clock the reader trusts — the same one the highlight uses.
-         * Pure, so the sync contract is unit-testable.
-         *
-         * The PCM tap sits at the sink *input*: downstream of it are the
-         * sink's own AudioTrack buffer (wall-time, [sinkMs]) and then the
-         * playback head that `positionMs` tracks. Delaying by the buffer
-         * lands the shimmer on that head — in lockstep with the word ink —
-         * and [routeMs] (the preset the highlight clock subtracts) carries
-         * the Bluetooth share. The output path *after* the track
-         * ([downstreamMs]) is left out by default: the highlight does not
-         * include it either, so the shimmer rides the same reference.
-         * Wall-time components scale with [speed]; the Sonic buffer
-         * ([sonicContentMs]) and optional live tap backlog
-         * ([measuredSinkContentMs]) are already content-time and do not.
-         */
-        fun earDelayHops(
-            routeMs: Long,
-            sinkMs: Long,
-            speed: Float,
-            downstreamMs: Long = 0,
-            sonicContentMs: Float = 0f,
-            measuredSinkContentMs: Double? = null,
-        ): Float {
-            val safeSpeed = speed.coerceAtLeast(0f)
-            val routeContentMs = (routeMs + downstreamMs).coerceAtLeast(0L) * safeSpeed
-            val sinkContentMs = measuredSinkContentMs?.coerceAtLeast(0.0)?.toFloat()
-                ?: (sinkMs.coerceAtLeast(0L) * safeSpeed)
-            return ((routeContentMs + sinkContentMs + sonicContentMs) / HOP_MS)
-                .coerceIn(0f, HIST_HOPS - 1f)
-        }
     }
 }

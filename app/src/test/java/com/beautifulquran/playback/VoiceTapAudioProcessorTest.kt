@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.audio.AudioSink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
@@ -22,41 +23,35 @@ class VoiceTapAudioProcessorTest {
         // The Lab owns this tick even when no reader chapter is loaded.
         voice.updatePlaybackPosition(17_830L, wallNanos = 0L, playing = true)
         assertEquals(17_330.0, voice.mediaMsOfContent(0.0), 1e-6)
-        assertEquals(500.0, voice.measuredBacklogContentMs, 1e-6)
         assertEquals(1000.0, voice.sessionContentMs, 1e-6)
         assertFalse(tap.getOutput().hasRemaining())
     }
 
     @Test
-    fun `reusable gapless and speed flushes retain the still audible history`() = withTap { _, sink, voice ->
+    fun `reusable gapless and speed flushes keep the clock of the still audible stream`() = withTap { _, sink, voice ->
         sink.output.handleBuffer(note(), 1_000_000_000L, 1)
         sink.presentedUs = 1_000_500_000L
         sink.output.getCurrentPositionUs(false)
-        voice.updatePlaybackPosition(500L, wallNanos = 0L, playing = true)
-        val before = TarjiEarSample()
-        assertTrue(voice.sampleAtEar(0L, before, displayLeadMs = 0f))
         val session = voice.sessionStartWall
 
         sink.flushProcessors = true
         sink.output.handleBuffer(note(), 1_001_000_000L, 1)
         sink.output.getCurrentPositionUs(false)
         voice.updatePlaybackPosition(500L, wallNanos = 0L, playing = true)
-        val after = TarjiEarSample()
-        assertTrue(voice.sampleAtEar(0L, after, displayLeadMs = 0f))
         assertEquals(session, voice.sessionStartWall)
         assertEquals(2000.0, voice.sessionContentMs, 1e-6)
-        assertEquals(before.tremolo, after.tremolo, 1e-6f)
-        assertEquals(before.gain, after.gain, 1e-6f)
-        assertEquals(before.eventStartMediaMs, after.eventStartMediaMs)
+        assertEquals(0.0, voice.mediaMsOfContent(0.0), 1e-6)
     }
 
     @Test
     fun `a real sink flush clears old PCM and anchors the seek destination`() = withTap { _, sink, voice ->
         sink.output.handleBuffer(note(), 1_000_000_000L, 1)
         val previousSession = voice.sessionStartWall
+        voice.updatePlaybackPosition(0L, wallNanos = 0L, playing = true)
         sink.output.flush()
         assertTrue(voice.sessionStartWall > previousSession)
-        assertEquals(0, voice.hopCount)
+        // The old stream's clock says nothing of the new one.
+        assertTrue(voice.mediaMsOfContent(0.0).isNaN())
         assertEquals(0.0, voice.sessionContentMs, 0.0)
 
         sink.output.handleBuffer(note(), 1_012_270_000L, 1)
@@ -65,23 +60,25 @@ class VoiceTapAudioProcessorTest {
         voice.updatePlaybackPosition(12_770L, wallNanos = 0L, playing = true)
         assertEquals(12_270.0, voice.mediaMsOfContent(0.0), 1e-6)
         assertEquals(1000.0, voice.sessionContentMs, 1e-6)
-        voice.updatePlaybackPosition(12_770L, wallNanos = 0L, playing = false)
-        assertFalse(voice.sampleAtEar(0L, TarjiEarSample()))
     }
 
     @Test
-    fun `controller resume waits for sink play before reading the pulse`() = withTap { _, sink, voice ->
+    fun `only an armed lab records, each hop named by the content it ends at`() = withTap { _, sink, voice ->
         sink.output.handleBuffer(note(), 1_000_000_000L, 1)
-        sink.presentedUs = 1_000_500_000L
-        sink.output.pause()
-        voice.updatePlaybackPosition(500L, wallNanos = 0L, playing = false)
-        voice.updatePlaybackPosition(500L, wallNanos = 0L, playing = true)
-        assertFalse(voice.isPlaying)
-        assertFalse(voice.sampleAtEar(0L, TarjiEarSample()))
-        sink.output.play()
-        voice.updatePlaybackPosition(500L, wallNanos = 0L, playing = true)
-        assertTrue(voice.sampleAtEar(0L, TarjiEarSample(), displayLeadMs = 0f))
-        assertEquals(0.0, voice.mediaMsOfContent(0.0), 1e-6)
+        assertNull(voice.disarmCapture())
+        voice.armCapture()
+        sink.output.flush() // the lab's seek
+        sink.output.handleBuffer(note(), 1_012_270_000L, 1)
+        val capture = voice.disarmCapture()!!
+        assertEquals(1000.0, voice.sessionContentMs, 1e-6)
+        assertEquals(50, capture.hopContentMs.size)
+        assertEquals(160, capture.hopSamples)
+        for (hop in 0 until 50) assertEquals((hop + 1) * 20f, capture.hopContentMs[hop], 1e-3f)
+        assertTrue(capture.pcm.max() > 0.15f)
+        // And what plays on afterwards is counted, not kept.
+        sink.output.handleBuffer(note(), 1_013_270_000L, 1)
+        assertEquals(2000.0, voice.sessionContentMs, 1e-6)
+        assertNull(voice.disarmCapture())
     }
 
     /** Unknown is Media3's cue to refresh the position every 10 ms instead of every half buffer. */

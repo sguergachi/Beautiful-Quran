@@ -25,7 +25,6 @@ import com.beautifulquran.ui.reader.ActiveWordPollCache
 import com.beautifulquran.ui.reader.EnglishPauses
 import com.beautifulquran.ui.reader.InkEngine
 import com.beautifulquran.ui.reader.closingInkLeadMs
-import com.beautifulquran.ui.reader.feedVoiceEnergy
 import com.beautifulquran.ui.reader.litWithLead
 import com.beautifulquran.ui.reader.readerHighlightCalibration
 import kotlinx.coroutines.Job
@@ -215,7 +214,6 @@ class TimingsLabViewModel(
         }
         val reciterId = sample.item.reciter
         val voiceMs = firstWordVoiceMs(st, reciterId, segments)
-        feedVoiceEnergy(sample)
         val timing = HighlightTimingContext(timingRevision, prepared, voiceMs)
         val calibration = readerHighlightCalibration(
             reciterId, settings.value.readingMode,

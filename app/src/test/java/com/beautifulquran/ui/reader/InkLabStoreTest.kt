@@ -2,7 +2,9 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.playback.Tarji
 import com.beautifulquran.ui.theme.ContextualGuideTuning
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,6 +16,30 @@ import org.junit.Test
  * not drift.
  */
 class InkLabStoreTest {
+    @Test
+    fun lightInkSwitchesOnOnceAndThenAnOffIsKept() {
+        fun load(schema: Int) = InkLabSnapshot.decode(
+            """{"schema":$schema,"light":{"enabled":false,"glass":0.6,"repeatLight":0.1}}""")!!
+        for (old in listOf(1, 10, 11)) {
+            assertTrue("schema $old", load(old).lightInk.enabled)
+            assertEquals("its scale changed", LightInkTuning().repeatLight, load(old).lightInk.repeatLight, 0f)
+            assertEquals("a dial is a choice", 0.6f, load(old).lightInk.glass, 0f)
+        }
+        assertFalse(load(InkLabSnapshot.SCHEMA).lightInk.enabled)
+        assertEquals(0.1f, load(InkLabSnapshot.SCHEMA).lightInk.repeatLight, 0f)
+    }
+
+
+    @Test
+    fun `a saved lamp takes the whiter cooling and keeps its other dials`() {
+        fun load(schema: Int, cooling: Float) = InkLabSnapshot.decode(
+            """{"schema":$schema,"englishSmoothMs":100.0,"light":{"enabled":true,"corona":0.9,"cooling":$cooling}}""")!!
+        val old = load(10, 0.7f)
+        assertEquals(LightInkTuning(enabled = true, corona = 0.9f, cooling = 0.3f), old.lightInk)
+        assertEquals("only its own schema's change is applied", 100f, old.englishSmoothMs, 0f)
+        assertEquals(0.5f, load(10, 0.5f).lightInk.cooling, 0f)
+        assertEquals(0.7f, load(11, 0.7f).lightInk.cooling, 0f)
+    }
 
     @Test
     fun shippedDefaults_matchSelectedInkAndVellumProfile() {
