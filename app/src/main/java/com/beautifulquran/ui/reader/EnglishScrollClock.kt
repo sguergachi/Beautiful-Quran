@@ -1,7 +1,10 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ENGLISH_PAUSE_MS
+import com.beautifulquran.domain.EnglishSmoothTrack
 import com.beautifulquran.domain.TajweedPacing
+import com.beautifulquran.domain.englishPauseHoldMs
 
 /**
  * One reading position across a Scroll verse's English glosses, so the ink

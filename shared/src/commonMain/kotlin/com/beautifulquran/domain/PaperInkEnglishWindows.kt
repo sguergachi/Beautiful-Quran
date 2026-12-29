@@ -1,12 +1,10 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.EnglishAlignment
-import com.beautifulquran.domain.EnglishWordSpan
 import kotlin.math.roundToLong
 
 /** Keep a future English word fully unread until the continuous wash reaches it. */
-internal fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int): Float =
+fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int): Float =
     if (washEdge < start) -1f else ((washEdge - start) / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
 
 /**
@@ -17,13 +15,13 @@ internal fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int):
  * below a quarter of the mean fill rate: 14.6% -> 4.6% on rendered prose).
  * Never across a pause: there it would show the next word's first letter.
  */
-internal const val ENGLISH_WORD_OVERLAP_CHARS = 0.5f
+const val ENGLISH_WORD_OVERLAP_CHARS = 0.5f
 
 /** Where a printed word's fill begins: [lead] ink characters into the previous word's end. */
-internal data class EnglishWordLead(val previousEnd: Int, val lead: Float)
+data class EnglishWordLead(val previousEnd: Int, val lead: Float)
 
 /** [englishPaperInkWordProgress] with the word's fill begun [EnglishWordLead.lead] early. */
-internal fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int, lead: EnglishWordLead?): Float {
+fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int, lead: EnglishWordLead?): Float {
     if (lead == null || lead.lead <= 0f || lead.previousEnd > start) return englishPaperInkWordProgress(washEdge, start, end)
     val from = lead.previousEnd - lead.lead
     if (washEdge < from) return -1f
@@ -36,7 +34,7 @@ internal fun englishPaperInkWordProgress(washEdge: Float, start: Int, end: Int, 
 }
 
 /** Split the reader's continuous English bands into word clocks for the material study. */
-internal fun paperInkEnglishWindows(
+fun paperInkEnglishWindows(
     ranges: List<IntRange>,
     textLength: Int,
     alignment: EnglishAlignment?,

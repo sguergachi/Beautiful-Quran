@@ -1,6 +1,7 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
-import com.beautifulquran.ui.theme.InkWashFeather
+/** The ink wash feathers over this many times a word's own width: a whole-word breath with a directional lead. */
+const val INK_WASH_FEATHER = 1.6f
 
 /**
  * How many printed letters wide the translation wash's soft edge is. One letter
@@ -10,14 +11,14 @@ import com.beautifulquran.ui.theme.InkWashFeather
  * narrower than the generic 1.6-word feather whose whole-word breath left the
  * stop/go gaps the steady-reading change removed.
  */
-internal const val ENGLISH_CREEP_LETTERS = 3f
+const val ENGLISH_CREEP_LETTERS = 3f
 
 /** The creep edge as a share of the word's own width; a short word is capped at the generic feather. */
-internal fun englishCreepFeather(wordLength: Int, generic: Float = InkWashFeather): Float =
+fun englishCreepFeather(wordLength: Int, generic: Float = INK_WASH_FEATHER): Float =
     (ENGLISH_CREEP_LETTERS / wordLength.coerceAtLeast(1)).coerceAtMost(generic)
 
 /** Printed characters a word's creep ramp is wide: its [englishCreepFeather] share of the word. */
-internal fun englishCreepTrail(wordLength: Int): Float = englishCreepFeather(wordLength) * wordLength
+fun englishCreepTrail(wordLength: Int): Float = englishCreepFeather(wordLength) * wordLength
 
 /**
  * How far a word's ramp trails the edge: [width] letters, counted through the
@@ -26,7 +27,7 @@ internal fun englishCreepTrail(wordLength: Int): Float = englishCreepFeather(wor
  * characters jumped by a space's width at every word boundary, a tick in the
  * fade of each word still settling.
  */
-internal class EnglishTrail(val width: Float, val ahead: List<IntRange>) {
+class EnglishTrail(val width: Float, val ahead: List<IntRange>) {
     override fun equals(other: Any?) = other is EnglishTrail && other.width == width && other.ahead == ahead
     override fun hashCode() = 31 * width.hashCode() + ahead.hashCode()
     override fun toString() = "EnglishTrail($width, $ahead)"
@@ -44,7 +45,7 @@ internal class EnglishTrail(val width: Float, val ahead: List<IntRange>) {
  * Ink is counted in letters only, so the edge's zero-time jump across a blank
  * moves no ramp. No trail reproduces [englishPaperInkWordProgress].
  */
-internal fun englishTrailedWordProgress(washEdge: Float, word: IntRange, trail: EnglishTrail?): Float {
+fun englishTrailedWordProgress(washEdge: Float, word: IntRange, trail: EnglishTrail?): Float {
     if (washEdge < word.first) return -1f
     var ink = minOf(washEdge, word.last + 1f) - word.first
     if (trail != null) for (next in trail.ahead) if (washEdge > next.first) ink += minOf(washEdge, next.last + 1f) - next.first
@@ -59,7 +60,7 @@ internal fun englishTrailedWordProgress(washEdge: Float, word: IntRange, trail: 
  * and a trail never outruns the end of its connected run (the edge could not
  * finish it).
  */
-internal fun englishWordTrails(words: List<IntRange>, connected: (IntRange, IntRange) -> Boolean): Map<Int, EnglishTrail> {
+fun englishWordTrails(words: List<IntRange>, connected: (IntRange, IntRange) -> Boolean): Map<Int, EnglishTrail> {
     // Index of the last word of each word's connected run.
     val runEnd = IntArray(words.size)
     for (i in words.indices.reversed()) {

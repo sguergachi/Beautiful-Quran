@@ -2,8 +2,10 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.EnglishTempoWarp
 import com.beautifulquran.domain.EnglishWordAlignment
 import com.beautifulquran.domain.TajweedPacing
+import com.beautifulquran.domain.englishPresentationPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull

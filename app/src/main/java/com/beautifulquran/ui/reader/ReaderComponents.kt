@@ -159,6 +159,7 @@ import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.EnglishTypography
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.RepeatRewind
+import com.beautifulquran.domain.englishRevealDurationMs
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.theme.cachedAlpha
 import com.beautifulquran.ui.theme.lightFrame

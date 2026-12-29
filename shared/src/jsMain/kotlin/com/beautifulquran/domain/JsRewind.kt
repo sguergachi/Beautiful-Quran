@@ -2,6 +2,8 @@
 
 package com.beautifulquran.domain
 
+import com.beautifulquran.data.model.Segment
+
 private fun silences(spans: List<AudibleSilence>): Array<dynamic> = spans.map {
     val o = newObject()
     o.startMs = it.startMs.toDouble()
@@ -28,7 +30,7 @@ fun verseLoudness(levels: FloatArray, hopMs: Double, originMs: Double): JsVerseL
 
 /** One frame of a verse's rewind ([RewindCovers]). */
 @JsExport
-class JsRewindCovers internal constructor(private val covers: RewindCovers) {
+class JsRewindCovers internal constructor(internal val covers: RewindCovers) {
     val from: Int get() = covers.from
     val to: Int get() = covers.to
     val running: Boolean get() = covers.running
@@ -49,6 +51,9 @@ class JsRewind internal constructor(
     fun windows(): Array<DoubleArray> = Array(plans.size) { i ->
         plans[i].let { doubleArrayOf(it.startMs.toDouble(), it.landMs.toDouble(), it.from.toDouble(), it.to.toDouble()) }
     }
+
+    /** The verse's timings with each word a rewind sets off from ending as the voice falls. */
+    internal fun heldSegments(): List<Segment> = RepeatRewind.heldToBreath(timings.timings.segments, plans)
 
     fun coversAt(occurrence: Int?, inkMs: Double, drawnStartMs: Double?): JsRewindCovers? =
         RewindCovers.of(plans, occurrence, inkMs.toLong(), drawnStartMs?.toLong())?.let(::JsRewindCovers)

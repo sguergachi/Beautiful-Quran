@@ -233,9 +233,14 @@ twins are deleted. `web/src/domain/` keeps only the web-only `mushafPage.ts`.
   gzipped over Phase 1).
 - Cost: short one-word searches take 2–3 times longer, in 12 ms slices so the
   page stays responsive.
-- **Shared, but not used by the web yet:** `RepeatRewind`, `VerseJoins`, the
-  Mushaf geometry and the English leaf/alignment chain. The web has no screen
-  that calls them; adding those features is separate work.
+- **Added to the web since:** `RepeatRewind`, `VerseJoins`, and the English
+  book: its leaves, word alignment, wash plan and conductor. The English ink
+  files moved from `ui/reader` to `:shared` for it (`JsEnglishBook.kt`).
+- **Shared, but not used by the web:** the Arabic Mushaf's fit
+  (`MushafPageFit`, `MushafGrid`), which measures the QCF page fonts the web
+  does not ship, and Android's layout-measured pagination and paragraph setter
+  (`buildEnglishBookByLayout`, `EnglishJustify`): the web cuts the book by
+  character count and lets the browser break the lines.
 
 Original text follows:
 
@@ -351,7 +356,11 @@ whole-word opacity or hard cuts. Any sharing scheme is judged against that.
 **DECIDE 2:** run the §6.3 spike after Phase 4, or close the question with
 D+E (my recommendation: D+E, spike only if the mask approximation visibly
 bothers you on web — it is the shipped, invariant-#7-compliant wash today).
-Still open after Phase 5: the spike has not been run.
+**Closed: D+E without the spike.** The web's wash now takes its policy, plan
+and edge from the same Kotlin as Android and paints them with masks on the real
+text, so selection, find-in-page and screen readers keep working. A canvas over
+the page could only change the texture of the ink, and would risk its place on
+the words. Reopen it if the paper-ink texture itself is wanted on the web.
 
 ## 7. Risks and how the plan contains them
 

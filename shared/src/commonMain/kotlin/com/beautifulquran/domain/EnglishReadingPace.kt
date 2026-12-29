@@ -1,12 +1,9 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.EnglishAlignment
-import com.beautifulquran.domain.EnglishPhrase
-import com.beautifulquran.domain.EnglishWordSpan
 
 /** A compatible literal match's printed end and requested first-pass finish. */
-internal data class EnglishWordFinish(
+data class EnglishWordFinish(
     val word: EnglishWordSpan,
     val desiredMs: Long,
     val deadlineMs: Long,
@@ -19,7 +16,7 @@ internal data class EnglishWordFinish(
  * A monotone cubic joins word finishes without easing to rest at each word.
  * Its input is cumulative audible time, so quiet still freezes the same edge.
  */
-internal class EnglishReadingPace(
+class EnglishReadingPace(
     private val time: DoubleArray,
     private val ink: DoubleArray,
     val finishes: List<EnglishWordFinish>,
@@ -105,8 +102,8 @@ internal class EnglishReadingPace(
  * Wider than a word finish's fourfold: meeting the word the reciter stops on is
  * worth a brisker catch-up, but never a flick or a crawl.
  */
-internal const val ENGLISH_CHECKPOINT_MIN_RATE = .2
-internal const val ENGLISH_CHECKPOINT_MAX_RATE = 5.0
+const val ENGLISH_CHECKPOINT_MIN_RATE = .2
+const val ENGLISH_CHECKPOINT_MAX_RATE = 5.0
 
 /** A media gap of this long or more after a segment onset means the pause is after that word. */
 private const val CHECKPOINT_ONSET_MS = 100L
@@ -126,7 +123,7 @@ private const val CHECKPOINT_ONSET_MS = 100L
  * English, or at the verse's end (which is fixed anyway), or where an earlier
  * row still sounds past the pause (the paused-on word is ambiguous).
  */
-internal fun englishPauseCheckpoints(
+fun englishPauseCheckpoints(
     phrases: List<EnglishPhrase>,
     segments: List<Segment>,
     heard: List<LongRange>,
@@ -149,21 +146,21 @@ internal fun englishPauseCheckpoints(
 /**
  * The marked stop a pause from [pauseStart] to [pauseEnd] belongs to: a word of
  * [stopWords] whose next word's timed start lies within the window the pause
- * detector searches around a marked stop ([EnglishPauses.MARKED_BEFORE_MS]
- * before to [EnglishPauses.MARKED_AFTER_MS] after). The nearest such boundary wins.
+ * detector searches around a marked stop ([VerseLoudness.MARKED_BEFORE_MS]
+ * before to [VerseLoudness.MARKED_AFTER_MS] after). The nearest such boundary wins.
  */
 private fun markedStopNear(segments: List<Segment>, stopWords: Set<Int>, pauseStart: Long, pauseEnd: Long): Int? {
     if (stopWords.isEmpty()) return null
     return stopWords.mapNotNull { word ->
         val next = segments.firstOrNull { it.position > word } ?: return@mapNotNull null
         val boundary = next.startMs
-        if (pauseStart > boundary + EnglishPauses.MARKED_AFTER_MS || pauseEnd < boundary - EnglishPauses.MARKED_BEFORE_MS) null
+        if (pauseStart > boundary + VerseLoudness.MARKED_AFTER_MS || pauseEnd < boundary - VerseLoudness.MARKED_BEFORE_MS) null
         else word to kotlin.math.abs(pauseStart - boundary)
     }.minByOrNull { it.second }?.first
 }
 
 /** Reordered phrases and the established terminal residual cannot become literal word deadlines. */
-internal fun englishReadingPace(
+fun englishReadingPace(
     alignment: EnglishAlignment,
     segments: List<Segment>,
     clock: EnglishWashWindow,

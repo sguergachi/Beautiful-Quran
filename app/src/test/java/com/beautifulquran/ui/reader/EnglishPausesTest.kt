@@ -9,6 +9,7 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.domain.RepeatRewind
+import com.beautifulquran.domain.englishPresentationPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -1,4 +1,4 @@
-import { quoteContinuesInto, typesetEnglish, typesetEnglishName } from '../shared/EnglishTypography'
+import { lyricizeEnglishGlosses, quoteContinuesInto, typesetEnglish, typesetEnglishName } from '../shared/EnglishTypography'
 import { openDatabase, queryAll, queryOne, type LoadProgress } from './database'
 import { pickLemmaGloss, type GlossVote } from './lemmaGloss'
 import { runtimeMushafCache } from './runtimeMushaf'
@@ -200,6 +200,34 @@ export function surahContent(surahId: number): SurahContent {
   const content = { surah, ayahs }
   surahContentCache.set(surahId, content)
   return content
+}
+
+/** Every verse's translation as it is typeset, in order: what the English book is made of. */
+export function englishVerses(): { surahId: number; ayah: number; translation: string }[] {
+  const rows = queryAll('SELECT surah_id, ayah_number, translation_en FROM ayahs ORDER BY surah_id, ayah_number', [],
+    (r) => ({ surahId: Number(r.surah_id), ayah: Number(r.ayah_number), translation: String(r.translation_en) }))
+  return rows.map((row, i) => {
+    const next = rows[i + 1]
+    return { ...row, translation: typesetEnglish(row.translation,
+      quoteContinuesInto(next?.surahId === row.surahId ? next.translation : undefined)) }
+  })
+}
+
+/** The words' own English as one line, as the scrolling reader strings it (Android `forEachGlossVerse`). */
+export function glossLine(words: readonly Word[]): string {
+  return lyricizeEnglishGlosses(words.map((word) => word.translation), words.map((word) => word.arabic))
+    .filter((word) => word.trim() !== '').join(' ')
+}
+
+/** The dictionary heads of a verse's words, '' where the morphology has none. */
+export function wordLemmas(surahId: number, ayah: number, count: number): string[] {
+  const lemmas = Array.from({ length: count }, () => '')
+  queryAll('SELECT position, lemma FROM word_morphology WHERE surah_id = ? AND ayah_number = ?', [surahId, ayah], (r) => {
+    const at = Number(r.position) - 1
+    if (at >= 0 && at < count) lemmas[at] = String(r.lemma)
+    return null
+  })
+  return lemmas
 }
 
 /** Materialize every chapter a little at a time during startup idle periods. */
@@ -615,6 +643,9 @@ export const QuranRepository = {
   surahs,
   reciters,
   surahContent,
+  englishVerses,
+  glossLine,
+  wordLemmas,
   preloadAllSurahContent,
   ensureTimings,
   timings,

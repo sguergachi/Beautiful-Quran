@@ -562,12 +562,12 @@ margins hold scaled furniture on a desk-sized page); inner and fore are not.
 The scrolling reader's column is the same block (`--reader-max`, and the
 sheet's `padding-right` of fore − inner). The block's two piles: `App` sets `--book-right` (a registered `<number>`,
 eased over 900 ms) from `bookRightShare`, the share of the 302 leaves on the
-right, taken from the page the leaves are open at (`setBookPlace` from
+right, taken from the page the leaves are open at (`setBookShare` from
 `MushafReader`) or where a scrolling chapter begins. `--edge-l` / `--edge-r`
 size the two fanned edges inside the fixed band; the rest of the band shows
 `--book-pastedown`. With facing leaves the piles are
 not eased: `bookPiles` gives each pile only the leaves that lie on it, the
-reader reports the place the book last *settled* on (`setBookPlace`) and the
+reader reports the share at the place the book last *settled* on (`setBookShare`) and the
 leaves of a turn while they are in the air (`setBookAir`), so a pile shrinks
 as its leaves lift and the other grows as they land. A turn carries a pile: `TurningLeaf` takes `wad` (share
 of the block; the thickness is share × `--book-block`) and `ms` (`turnMs`),
@@ -633,7 +633,24 @@ their few lines in the well.
 Chapter openings carry the Android cartouche's doubled wings, pointed paper
 window, chapter-specific weave and two shamsas (`MushafChapterBand`). The name
 hangs from a shared writing baseline, with long names fitted inside the open
-window. English leaves use the same band with a Latin name. Arabic places
+window. English leaves use the same band with a Latin name.
+
+**The English book has its own leaves** (`ui/reader/leafBook.ts`,
+`EnglishLeaf.tsx`, `englishLeafInk.ts`). The pages, the word alignment and the
+plan of the ink are Android's Kotlin (`shared/EnglishBook.ts`); the web sets the
+text and paints it. The book is cut by character count (`buildEnglishBook`), not
+by measured lines as on Android, so a leaf that runs on can end on a short line;
+such a line is drawn out only when it is nearly full. One hand serves every leaf
+of a size, and the leading brings each flush to its foot. The reader moves by
+*place*, not page: a book of English is bound on the left, so on a spread leaf
+1 stands on the right with a blank before it, and going on goes down through the
+places (`LeafBook.step`). Chapters lies still while the English book opens and
+closes over it (`BookAir.overChapters`). Every printed word is a span;
+`EnglishLeafPainter` masks only the words the edge is in, and paints a repeat's
+orange and the glimmer through the letters. A verse's number is a span, never a
+button: a line may break beside a button, and a number must not open a line.
+
+Arabic places
 the band and preface in the source's spare slots; where a chapter heading is
 counted outside the source grid, it adds the missing furniture and fits both
 facing leaves to the taller slot count (up to seventeen), retaining every word
@@ -676,7 +693,7 @@ two-faced leaf (`TurningLeaf`) into `BookSpread`'s turn slot (`.mushaf-flip`,
   DOM: every word set by the canvas's own text shaping, in the element's
   font and colour, at the box layout measured for it, plus flat backgrounds
   (the paper cover of a waiting word), opacity, clipping, 2D transforms, the
-  English leaf's foot fade, an inline SVG's line work (paths and basic
+  an inline SVG's line work (paths and basic
   shapes, flat or linear-gradient paint), rounded and linear-gradient
   backgrounds, placed `::before` / `::after` boxes, a text field's value or
   prompt, and children raised by `z-index` after their siblings. Boxes off

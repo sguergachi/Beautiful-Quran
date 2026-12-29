@@ -184,24 +184,24 @@ object InkEngine : InkPolicy() {
         override val englishTajweedTempo: Float = InkKnobs.englishTajweedTempo,
         /** Gaussian σ (ms) blending English ink's speed across word boundaries
          *  and tempo kinks — see [EnglishSmoothTrack]. 0 reads the exact clock. */
-        val englishSmoothMs: Float = 140f,
+        override val englishSmoothMs: Float = InkKnobs.englishSmoothMs,
         /** English ink eases to rest before a stop and from rest after it over
          *  this long, leaving half of it ahead of the voice's return. */
-        val englishEaseMs: Float = 260f,
+        override val englishEaseMs: Float = InkKnobs.englishEaseMs,
         /** How far English ink runs ahead of the voice (media ms), in English
          *  reading. A reader takes in the meaning as the word is heard; ink that
          *  only finishes as the Arabic word ends reads as behind. */
-        val englishLeadMs: Float = 200f,
+        override val englishLeadMs: Float = InkKnobs.englishLeadMs,
         /** How long a verse's first word takes to ink (ms), when the reciter
          *  gives it that long. It has no word before it to lead in from, and
          *  the highlight lead would run through it in half its time. */
         val openingFadeMs: Float = 400f,
         /** Re-time each English Mushaf verse so its light bridges the stalls
          *  between words ([EnglishConductor]). Off reads the plan as is. */
-        val englishConductor: Boolean = true,
+        override val englishConductor: Boolean = InkKnobs.englishConductor,
         /** How far the conductor's inertia may carry English light from the plan
          *  ([ENGLISH_CONDUCTOR_INERTIA_MS]); 0 lets its pace change at once. */
-        val englishInertiaMs: Float = ENGLISH_CONDUCTOR_INERTIA_MS,
+        override val englishInertiaMs: Float = InkKnobs.englishInertiaMs,
         /** Feather of a paced word. Slightly sharper than [washFeather] so
          *  holds read clearly while the edge stays soft (see
          *  docs/TAJWEED_PACING.md). */

@@ -32,6 +32,11 @@ interface InkKnobs {
     val sweepEaseY2: Float get() = 0.9f
     val tajweedPacing: Boolean get() = true
     val englishTajweedTempo: Float get() = 0.6f
+    val englishSmoothMs: Float get() = 140f
+    val englishEaseMs: Float get() = 260f
+    val englishLeadMs: Float get() = 200f
+    val englishConductor: Boolean get() = true
+    val englishInertiaMs: Float get() = ENGLISH_CONDUCTOR_INERTIA_MS
     val pacedFeather: Float get() = 1.1092f
     val holdMadd: Boolean get() = true
     val holdGhunnah: Boolean get() = true

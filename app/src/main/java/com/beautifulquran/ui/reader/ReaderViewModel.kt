@@ -40,6 +40,7 @@ import com.beautifulquran.domain.EnglishBook
 import com.beautifulquran.domain.MushafCatalog
 import com.beautifulquran.data.EnglishLeafText
 import com.beautifulquran.domain.EnglishLeafRuler
+import com.beautifulquran.domain.EnglishWashClock
 import com.beautifulquran.domain.buildEnglishBookByLayout
 import com.beautifulquran.domain.buildEnglishBook
 import com.beautifulquran.domain.quranWordKey

@@ -1,7 +1,6 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.AudibleSilence
 import kotlin.math.exp
 import kotlin.math.roundToLong
 
@@ -35,7 +34,7 @@ import kotlin.math.roundToLong
  * clocks) reads the same re-timed verse with no change of its own.
  * See docs/ENGLISH_PACING.md §10.
  */
-internal class EnglishConductor(
+class EnglishConductor(
     private val startMs: Long,
     private val stepMs: Long,
     /** Plan time at each grid step from [startMs]. */
@@ -53,19 +52,19 @@ internal class EnglishConductor(
 }
 
 /** One phrase between stops: its tolerance, and how much its drawn light stalls as planned and as conducted. */
-internal data class EnglishConductedPhrase(
+data class EnglishConductedPhrase(
     val startMs: Long, val endMs: Long, val toleranceMs: Float, val idle: Float, val planIdle: Float,
 )
 
 /** How far, in media ms, a phrase may move a word from its planned time, gentlest first. */
-internal val ENGLISH_CONDUCTOR_TOLERANCES_MS = floatArrayOf(0f, 100f, 150f, 200f)
+val ENGLISH_CONDUCTOR_TOLERANCES_MS = floatArrayOf(0f, 100f, 150f, 200f)
 
 /**
  * How far, in media ms, the pace's inertia may carry the light from its planned
  * time (0 is no inertia). The smoothing it bounds reaches [INERTIA_LENGTH_SHARE]
  * of it ([englishInertia]).
  */
-internal const val ENGLISH_CONDUCTOR_INERTIA_MS = 150f
+const val ENGLISH_CONDUCTOR_INERTIA_MS = 150f
 private const val INERTIA_LENGTH_SHARE = 1f
 private const val INERTIA_ROUNDS = 16
 
@@ -73,7 +72,7 @@ private const val INERTIA_ROUNDS = 16
 private const val STALL_TAPER_MS = 150f
 
 /** Share of a phrase's drawn light allowed below a quarter of its mean speed. */
-internal const val ENGLISH_CONDUCTOR_IDLE_TARGET = .02f
+const val ENGLISH_CONDUCTOR_IDLE_TARGET = .02f
 
 private const val GRID_MS = 20L
 
@@ -92,7 +91,7 @@ private const val CORNER_SIGMA_MS = 60f
  * where the plan ends, each end of a real pause, and each end of a stretch the
  * reciter repeats (the English first pass holds through a repeat).
  */
-internal fun englishConductorStops(
+fun englishConductorStops(
     voiceStartMs: Long,
     planEndMs: Long,
     silence: List<AudibleSilence>,
@@ -105,7 +104,7 @@ internal fun englishConductorStops(
 }.filter { it in voiceStartMs..planEndMs }.distinct().sorted().toLongArray()
 
 /** Media spans in which the reciter is re-saying words already reached (a backward or same-word repeat). */
-internal fun englishRepeatSpans(segments: List<Segment>): List<LongRange> {
+fun englishRepeatSpans(segments: List<Segment>): List<LongRange> {
     var highWater = Int.MIN_VALUE
     val spans = ArrayList<LongRange>()
     for (segment in segments.sortedBy { it.startMs }) {
@@ -126,7 +125,7 @@ internal fun englishRepeatSpans(segments: List<Segment>): List<LongRange> {
  * Greedy funnel: extend one straight segment while some slope still fits
  * every bound seen; when none does, bend at the bound that closed the funnel.
  */
-internal fun englishTautString(lower: FloatArray, upper: FloatArray, from: Float, to: Float): FloatArray {
+fun englishTautString(lower: FloatArray, upper: FloatArray, from: Float, to: Float): FloatArray {
     val n = lower.lastIndex
     val out = FloatArray(n + 1)
     out[0] = from
@@ -261,7 +260,7 @@ private fun idleShare(light: FloatArray, from: Int, to: Int): Float {
  * characters) at a media time; [words] are the printed words in those
  * characters. Returns null when there is nothing to conduct.
  */
-internal fun englishConduct(
+fun englishConduct(
     startMs: Long,
     endMs: Long,
     stops: LongArray,
@@ -418,7 +417,7 @@ private fun stallDistances(light: FloatArray): FloatArray {
  * again, so the spline stiffens only where it must and has no kink at the
  * bound. Both ends are pinned. Monotone by a final running maximum.
  */
-internal fun englishInertia(path: FloatArray, lower: FloatArray, upper: FloatArray, length: Float): FloatArray {
+fun englishInertia(path: FloatArray, lower: FloatArray, upper: FloatArray, length: Float): FloatArray {
     val n = path.size
     if (length <= 0f || n < 5) return path
     val lambda = (length.toDouble()).let { it * it * it * it }
@@ -505,7 +504,7 @@ private fun roundCorners(path: FloatArray, lower: FloatArray, upper: FloatArray)
  * the printed words the light is scored on. Pure and thread-safe: the leaf
  * builds it off the main thread.
  */
-internal fun englishConductedPlan(
+fun englishConductedPlan(
     plan: EnglishWashPlan,
     voiceStartMs: Long,
     silence: List<AudibleSilence>,

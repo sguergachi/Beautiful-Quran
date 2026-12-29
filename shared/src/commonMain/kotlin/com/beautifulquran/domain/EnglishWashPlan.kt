@@ -1,13 +1,9 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.AudibleSilence
-import com.beautifulquran.domain.EnglishAlignment
-import com.beautifulquran.domain.EnglishPhrase
-import com.beautifulquran.domain.EnglishWordSpan
 
 /** One immutable whole-verse presentation, shared by paint and carried-leaf follow. */
-internal data class EnglishWashPlan(
+data class EnglishWashPlan(
     val spans: List<EnglishWordSpan>,
     val windows: Map<Int, EnglishWashWindow>,
     /** These blocks retain legacy occurrence fences rather than wash through an internal rewind. */
@@ -25,7 +21,7 @@ internal data class EnglishWashPlan(
 private const val START_HAIR = 1e-5f
 
 /** Exposure endpoints of one whole printed word, on the same clock as its soft edge. */
-internal fun englishWordExposure(plan: EnglishWashPlan, from: Float, to: Float): EnglishWashWindow? {
+fun englishWordExposure(plan: EnglishWashPlan, from: Float, to: Float): EnglishWashWindow? {
     plan.readingFlow?.let {
         // A leaf names a word's start by the end of the letters before it: a
         // rounding hair short of that, the start fell on the near side of a
@@ -39,7 +35,7 @@ internal fun englishWordExposure(plan: EnglishWashPlan, from: Float, to: Float):
 }
 
 /** Published prose shares a steady audible-time clock; locked occurrence modes keep their policy. */
-internal fun englishPresentationPlan(
+fun englishPresentationPlan(
     alignment: EnglishAlignment,
     segments: List<Segment>,
     voiceStartMs: Long = segments.firstOrNull()?.startMs ?: 0L,
@@ -54,7 +50,7 @@ internal fun englishPresentationPlan(
     englishPhrasePlan(alignment, segments, voiceStartMs), silence, voiceStartMs, tempo, smoothMs, leadMs, easeMs, stopWords)
 
 /** Semantic phrase/occurrence anchors; the reading clock joins connected speech over these. */
-internal fun englishPhrasePlan(
+fun englishPhrasePlan(
     alignment: EnglishAlignment,
     segments: List<Segment>,
     voiceStartMs: Long = segments.firstOrNull()?.startMs ?: 0L,
@@ -153,7 +149,7 @@ private fun englishSpokenUnion(segments: List<Segment>, start: Long, end: Long):
 }
 
 /** The same normalized edge used by drawing, without a page-local clock. */
-internal fun englishWashThrough(plan: EnglishWashPlan, positionMs: Long): Float? {
+fun englishWashThrough(plan: EnglishWashPlan, positionMs: Long): Float? {
     for (span in plan.spans) {
         val window = plan.windows[span.position] ?: return null
         val progress = window.progress(positionMs)

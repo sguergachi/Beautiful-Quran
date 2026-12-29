@@ -1,9 +1,19 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.EnglishGlowReveal
+import com.beautifulquran.domain.EnglishInkSpan
+import com.beautifulquran.domain.EnglishRewindShare
 import com.beautifulquran.domain.EnglishWordAlignment
 import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.domain.RewindCovers
+import com.beautifulquran.domain.cap
+import com.beautifulquran.domain.englishPresentationPlan
+import com.beautifulquran.domain.englishRepeatReveals
+import com.beautifulquran.domain.englishRewindRun
+import com.beautifulquran.domain.englishRewoundUnderCoat
+import com.beautifulquran.domain.englishWordExposure
+import com.beautifulquran.domain.over
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

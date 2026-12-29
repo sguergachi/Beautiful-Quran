@@ -11,7 +11,7 @@
  * It draws what a page is made of and no more: text, backgrounds (flat or a
  * linear gradient, square or rounded: the paper a waiting word lies under,
  * a search field, the dissolve under a pinned bar), opacity, clipping, 2D
- * transforms, a fade at the foot of a scrolling block, a field's text, and
+ * transforms, a field's text, and
  * the line work of an inline SVG (an icon, the title page's medallion).
  */
 
@@ -49,16 +49,6 @@ export function parseMatrix(transform: string): [number, number, number, number,
   return parts.length === 6 && parts.every(Number.isFinite)
     ? (parts as [number, number, number, number, number, number])
     : null
-}
-
-/**
- * The height of the fade a block's mask draws at its foot, from the computed
- * `linear-gradient(<ink> calc(100% - Npx), <clear>)`; 0 for anything else.
- */
-export function parseFootFade(mask: string): number {
-  if (!mask.startsWith('linear-gradient(')) return 0
-  const match = /calc\(100% - ([\d.]+)px\)/.exec(mask)
-  return match ? Number(match[1]) : 0
 }
 
 /** One layer of `linear-gradient(...)` as computed: where it runs, and its stops. */
@@ -318,68 +308,36 @@ function paintElement(ctx: CanvasRenderingContext2D, el: Element, alpha: number,
   const right = pixel(box.right, snap?.x, carried.x, scale)
   const bottom = pixel(box.bottom, snap?.y, carried.y, scale)
 
-  const fade = parseFootFade(style.maskImage || style.webkitMaskImage || '')
-  // A faded block is drawn on a sheet of its own, so the fade takes the ink
-  // and leaves the paper under it.
-  let target = ctx
-  let layer: HTMLCanvasElement | null = null
-  if (fade > 0 && box.width >= 1 && box.height >= 1) {
-    layer = document.createElement('canvas')
-    layer.width = ctx.canvas.width
-    layer.height = ctx.canvas.height
-    target = layer.getContext('2d')!
-    target.setTransform(ctx.getTransform())
-    target.textBaseline = 'alphabetic'
-    target.textAlign = 'left'
-  }
-
-  paintFill(target, style, left, top, right - left, bottom - top, opacity)
+  paintFill(ctx, style, left, top, right - left, bottom - top, opacity)
   const positioned = style.position !== 'static'
-  if (positioned) paintPseudo(target, el, '::before', left, top, opacity)
+  if (positioned) paintPseudo(ctx, el, '::before', left, top, opacity)
 
   if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
-    target.beginPath()
-    target.rect(
+    ctx.beginPath()
+    ctx.rect(
       left + el.clientLeft,
       top + el.clientTop,
       right - left - (box.width - el.clientWidth),
       bottom - top - (box.height - el.clientHeight),
     )
-    target.clip()
+    ctx.clip()
   }
 
-  if (el instanceof HTMLInputElement) paintField(target, el, style, left, top, bottom - top, opacity)
+  if (el instanceof HTMLInputElement) paintField(ctx, el, style, left, top, bottom - top, opacity)
   // What stands over its siblings (a bar pinned over the list it heads) is
   // drawn after them.
   const raised: { child: Element; z: number }[] = []
   for (const child of el.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) paintText(target, child as Text, style, opacity, painting)
+    if (child.nodeType === Node.TEXT_NODE) paintText(ctx, child as Text, style, opacity, painting)
     else if (child.nodeType === Node.ELEMENT_NODE) {
       const look = getComputedStyle(child as Element)
       const z = look.position === 'static' ? 0 : Number(look.zIndex) || 0
       if (z > 0) raised.push({ child: child as Element, z })
-      else paintElement(target, child as Element, opacity, painting)
+      else paintElement(ctx, child as Element, opacity, painting)
     }
   }
-  for (const { child } of raised.sort((a, b) => a.z - b.z)) paintElement(target, child, opacity, painting)
-  if (positioned) paintPseudo(target, el, '::after', left, top, opacity)
-
-  if (layer) {
-    const foot = box.top + el.clientTop + el.clientHeight
-    const shade = target.createLinearGradient(0, foot - fade, 0, foot)
-    shade.addColorStop(0, 'rgba(0, 0, 0, 1)')
-    shade.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    target.globalAlpha = 1
-    target.globalCompositeOperation = 'destination-in'
-    target.fillStyle = shade
-    // Above the fade the gradient is solid, so the rest of the block is kept.
-    target.fillRect(box.left, box.top, box.width, box.height)
-    ctx.save()
-    ctx.resetTransform()
-    ctx.globalAlpha = 1
-    ctx.drawImage(layer, 0, 0)
-    ctx.restore()
-  }
+  for (const { child } of raised.sort((a, b) => a.z - b.z)) paintElement(ctx, child, opacity, painting)
+  if (positioned) paintPseudo(ctx, el, '::after', left, top, opacity)
   ctx.restore()
 }
 

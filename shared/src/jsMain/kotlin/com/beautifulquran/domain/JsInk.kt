@@ -111,8 +111,9 @@ private fun leadOf(o: dynamic): InkPolicy.ShortWordLead? =
  */
 @JsExport
 class JsInkPolicy(tuning: () -> dynamic, leadMs: () -> Double, ease: (Double) -> Double) {
+    private val live = JsInkKnobs(tuning)
     private val policy = object : InkPolicy() {
-        override val knobs = JsInkKnobs(tuning)
+        override val knobs = live
         override val leadMs: Int get() = leadMs().toInt()
         override fun sweepEase(u: Float): Float = ease(u.toDouble()).toFloat()
     }
@@ -180,6 +181,13 @@ class JsInkPolicy(tuning: () -> dynamic, leadMs: () -> Double, ease: (Double) ->
     ): JsPacingCurve? =
         policy.pacing(arabic, activeWordOf(activeWord)!!, isAyahFinal, prevArabic, feather = feather.toFloat())
             ?.let(::JsPacingCurve)
+
+    /** Android `InkEngine.englishSegmentTempo`: [previous] counts only where the reciter ran on from it. */
+    internal fun englishTempo(arabic: String, closes: Boolean, previous: String?, boundaryMs: Long,
+                              pauses: List<AudibleSilence>): TajweedPacing.Curve? =
+        policy.englishSegmentTempo(arabic, closes, previous?.takeUnless {
+            live.waslByVoice && WaslByVoice.stopped(boundaryMs, pauses, WaslByVoice.marksStop(it))
+        })
 
     fun unseenShare(paced: Boolean): Double = policy.unseenShare(paced).toDouble()
 

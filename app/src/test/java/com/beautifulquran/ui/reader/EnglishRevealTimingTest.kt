@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.ActiveWord
+import com.beautifulquran.domain.ENGLISH_PAUSE_MS
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightItem
 import com.beautifulquran.domain.HighlightPlaybackSample
@@ -10,6 +11,7 @@ import com.beautifulquran.domain.HighlightSync
 import com.beautifulquran.domain.HighlightTimingContext
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
+import com.beautifulquran.domain.englishRevealDurationMs
 import org.junit.Assert.*
 import org.junit.Test
 

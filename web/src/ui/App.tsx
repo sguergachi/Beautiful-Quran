@@ -330,6 +330,7 @@ export function App() {
               titlePage={state.content == null}
               versoCovered={!leaves || stack !== READER_LAYER || state.wordSheetOpen}
               mushaf={state.settings.readingLayout === 'mushaf'}
+              boundLeft={state.settings.readingMode === 'english_only'}
               leaves={leaves}
               stack={stack}
               chapterPage={state.content?.ayahs[0]?.page ?? null}

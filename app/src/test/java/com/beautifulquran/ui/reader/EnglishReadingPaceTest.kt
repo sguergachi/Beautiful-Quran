@@ -6,6 +6,11 @@ import com.beautifulquran.domain.EnglishAlignment
 import com.beautifulquran.domain.EnglishPhrase
 import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.EnglishWordAlignment
+import com.beautifulquran.domain.englishPaperInkWordProgress
+import com.beautifulquran.domain.englishPresentationPlan
+import com.beautifulquran.domain.englishWashThrough
+import com.beautifulquran.domain.englishWashWindows
+import com.beautifulquran.domain.englishWordExposure
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -68,8 +73,8 @@ class EnglishReadingPaceTest {
         val plan = englishPresentationPlan(reordered, listOf(Segment(1, 0, 500), Segment(2, 500, 1500),
             Segment(3, 1500, 2300), Segment(4, 2300, 3000)))
         assertEquals(listOf(3), plan.readingFlow!!.pace!!.finishes.map { it.word.position })
-        assertEquals(2, plan.readingFlow.pace.rejected["reordered_phrase"])
-        val flow = plan.readingFlow
+        assertEquals(2, plan.readingFlow!!.pace!!.rejected["reordered_phrase"])
+        val flow = plan.readingFlow!!
         for (at in 0L..1400L step 7) {
             val linear = flow.clock.progress(at)
             if (flow.extent!!.printed(linear) >= reordered.presentationSpans.first().to) break
@@ -85,7 +90,7 @@ class EnglishReadingPaceTest {
         val oneLetter = EnglishWordAlignment.align("X guides people.", listOf("X", "guides", "people"))!!
         val gated = englishPresentationPlan(oneLetter, segments, 950)
         assertEquals(1000L, gated.readingFlow!!.pace!!.finishes.first().deadlineMs)
-        assertEquals("voice_gate_relaxed", gated.readingFlow.pace.finishes.first().leadReason)
+        assertEquals("voice_gate_relaxed", gated.readingFlow!!.pace!!.finishes.first().leadReason)
         assertEquals(0f, englishWashThrough(gated, 949)!!, 0f)
         // A gate beyond an entire existing source window retains the old fallback.
         assertEquals("source_window", englishPresentationPlan(alignment, segments, 1200).readingFlowFallback)
@@ -110,8 +115,8 @@ class EnglishReadingPaceTest {
         val shared = EnglishWordAlignment.align(text, listOf("Mercy guides", "people"))!!
         val unit = englishPresentationPlan(shared, listOf(Segment(1, 0, 1000), Segment(2, 1000, 3000)))
         assertEquals(1, unit.readingFlow!!.pace!!.finishes.size)
-        assertEquals(900L, unit.readingFlow.pace.finishes.single().deadlineMs)
-        assertEquals(1, unit.readingFlow.pace.rejected["same_source_unit"])
+        assertEquals(900L, unit.readingFlow!!.pace!!.finishes.single().deadlineMs)
+        assertEquals(1, unit.readingFlow!!.pace!!.rejected["same_source_unit"])
         val quiet = englishPresentationPlan(alignment, segments, silence = listOf(AudibleSilence(850, 950)))
         val finish = quiet.readingFlow!!.pace!!.finishes.first()
         assertEquals(900L, finish.desiredMs)
@@ -124,12 +129,12 @@ class EnglishReadingPaceTest {
         val overlap = englishPresentationPlan(alignment, listOf(Segment(1, 0, 1000),
             Segment(2, 500, 900), Segment(3, 900, 3000)))
         assertEquals(listOf(1), overlap.readingFlow!!.pace!!.finishes.map { it.word.position })
-        assertEquals(1, overlap.readingFlow.pace.rejected["crossing_target"])
+        assertEquals(1, overlap.readingFlow!!.pace!!.rejected["crossing_target"])
         val quiet = englishPresentationPlan(alignment, listOf(Segment(1, 0, 1000),
             Segment(2, 600, 1100), Segment(3, 1100, 3000)), silence = listOf(AudibleSilence(800, 1200)))
         assertEquals(listOf(1), quiet.readingFlow!!.pace!!.finishes.map { it.word.position })
-        assertEquals(800L, quiet.readingFlow.pace.finishes.single().deadlineMs)
-        assertEquals(1, quiet.readingFlow.pace.rejected["crossing_target"])
+        assertEquals(800L, quiet.readingFlow!!.pace!!.finishes.single().deadlineMs)
+        assertEquals(1, quiet.readingFlow!!.pace!!.rejected["crossing_target"])
     }
 
     @Test

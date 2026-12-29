@@ -1,4 +1,4 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 /**
  * Silence between a word's voiced end and the next onset that counts as the
@@ -6,7 +6,7 @@ package com.beautifulquran.ui.reader
  * timed words (96% of the corpus) and real pauses mostly run past a second,
  * so the line is not sensitive to its exact value.
  */
-internal const val ENGLISH_PAUSE_MS = 150L
+const val ENGLISH_PAUSE_MS = 150L
 
 /**
  * English Scroll flows straight into the next word through connected speech:
@@ -15,7 +15,7 @@ internal const val ENGLISH_PAUSE_MS = 150L
  * silence. (Finishing 100 ms early before *every* word made each one stop.)
  * [durationMs] is the wall-time hold; [spokenMs] is the occurrence's media span.
  */
-internal fun englishRevealDurationMs(
+fun englishRevealDurationMs(
     durationMs: Int?,
     spokenMs: Long? = null,
     speed: Float = 1f,

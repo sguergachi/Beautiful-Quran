@@ -24,7 +24,7 @@ import com.beautifulquran.domain.EnglishVerseAlignments
 import com.beautifulquran.data.model.*
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.ui.reader.*
+import com.beautifulquran.domain.*
 import java.io.File
 
 private val coreWords = Regex("\\p{L}[\\p{L}\\p{M}]*(?:['’][\\p{L}\\p{M}]+)*")
@@ -242,13 +242,13 @@ def main():
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     names = ["domain/EnglishWordAlignment.kt", "domain/ReviewedEnglishAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
-             "domain/ArabicNormalize.kt", "data/model/Models.kt", "ui/reader/EnglishWashPlan.kt",
-             "ui/reader/EnglishWashWindow.kt", "ui/reader/EnglishReadingFlow.kt", "ui/reader/EnglishReadingExtent.kt",
-             "ui/reader/EnglishReadingPace.kt", "ui/reader/EnglishSmoothTrack.kt", "ui/reader/EnglishRevealTiming.kt",
-             "domain/TajweedPacing.kt", "domain/VerseOpening.kt", "domain/AudibleSilence.kt"]
-    names.append("ui/reader/PaperInkEnglishWindows.kt")
+             "domain/ArabicNormalize.kt", "data/model/Models.kt", "domain/EnglishWashPlan.kt",
+             "domain/EnglishWashWindow.kt", "domain/EnglishReadingFlow.kt", "domain/EnglishReadingExtent.kt",
+             "domain/EnglishReadingPace.kt", "domain/EnglishSmoothTrack.kt", "domain/EnglishRevealTiming.kt",
+             "domain/TajweedPacing.kt", "domain/VerseOpening.kt", "domain/AudibleSilence.kt", "domain/VerseLoudness.kt"]
+    names.append("domain/PaperInkEnglishWindows.kt")
     sources = [shared_kotlin.source(name) for name in names]
-    clock = shared_kotlin.source("ui/reader/EnglishWashClock.kt")
+    clock = shared_kotlin.source("domain/EnglishWashClock.kt")
     chapters = set(map(int, args.chapters.split(','))) if args.chapters else None
     with sqlite3.connect(f"file:{args.timings_cache.resolve()}?mode=ro", uri=True) as database:
         revisions = dict(database.execute("SELECT reciter_id, revision FROM timing_state"))

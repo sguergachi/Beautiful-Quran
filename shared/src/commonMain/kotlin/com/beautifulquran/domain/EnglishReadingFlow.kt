@@ -1,13 +1,10 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.AudibleSilence
-import com.beautifulquran.domain.EnglishAlignment
-import com.beautifulquran.domain.TajweedPacing
 import kotlin.math.roundToLong
 
 /** One cumulative audible-time clock across a safe forward reading run. */
-internal data class EnglishReadingFlow(
+data class EnglishReadingFlow(
     val clock: EnglishWashWindow,
     val extent: EnglishReadingExtent? = null,
     val extentFallback: String? = null,
@@ -35,7 +32,7 @@ internal data class EnglishReadingFlow(
  * the reciter holds a letter and quickens through short ones, yet every
  * word boundary, pause and deadline lands at the same media time.
  */
-internal class EnglishTempoWarp(private val pieces: List<Piece>) {
+class EnglishTempoWarp(private val pieces: List<Piece>) {
     class Piece(val startMs: Long, val endMs: Long, val curve: TajweedPacing.Curve)
 
     private fun piece(ms: Long): Piece? {
@@ -88,7 +85,7 @@ internal class EnglishTempoWarp(private val pieces: List<Piece>) {
 }
 
 /** Geometry partitions share the run's rate; Arabic owners do not restart its speed. */
-internal data class EnglishReadingWindow(val flow: EnglishReadingFlow, val from: Float, val to: Float) {
+data class EnglishReadingWindow(val flow: EnglishReadingFlow, val from: Float, val to: Float) {
     fun progress(positionMs: Long): Float =
         ((flow.through(positionMs) - from) / (to - from)).coerceIn(0f, 1f)
 
@@ -101,7 +98,7 @@ internal data class EnglishReadingWindow(val flow: EnglishReadingFlow, val from:
  * quiet. Each pause is a checkpoint ([englishPauseCheckpoints]): the reading
  * arrives at the end of the word the reciter paused on, so it re-syncs there.
  */
-internal fun englishReadingPlan(
+fun englishReadingPlan(
     alignment: EnglishAlignment,
     segments: List<Segment>,
     anchors: EnglishWashPlan,
@@ -214,6 +211,6 @@ private fun normalizedIntervals(input: List<LongRange>, start: Long, end: Long):
  * from rest at full speed. It now leaves half an ease ahead, gathering speed
  * as the voice returns.
  */
-internal fun englishPauseHoldMs(leadMs: Float, easeMs: Float): Long =
+fun englishPauseHoldMs(leadMs: Float, easeMs: Float): Long =
     (leadMs - easeMs / 2).coerceAtLeast(0f).toLong()
 

@@ -79,12 +79,12 @@ Mushaf text ──┼─ stop marks ──► stop boundaries ─► pauses (dee
 | Tempo curve | `domain/TajweedPacing.kt` (`Curve.tempo`) | The reciter's speed through one word, never parked |
 | Scroll owner | `ui/reader/EnglishScrollPerformance.kt` | The clock plus the active word it implies; the one rule above |
 | Scroll verse clock | `ui/reader/EnglishScrollClock.kt` | One position across a verse's glosses; which gloss is inking |
-| Mushaf tempo warp | `ui/reader/EnglishReadingFlow.kt` (`EnglishTempoWarp`) | The same tempo inside the leaf's audible-time clock |
-| Speed smoothing | `ui/reader/EnglishSmoothTrack.kt` | Gaussian on position, narrowing to nothing at pauses |
+| Mushaf tempo warp | `domain/EnglishReadingFlow.kt` (`EnglishTempoWarp`) | The same tempo inside the leaf's audible-time clock |
+| Speed smoothing | `domain/EnglishSmoothTrack.kt` | Gaussian on position, narrowing to nothing at pauses |
 | Heard pauses | `ui/reader/EnglishPauses.kt` | Loudness from the verse audio; stop-mark boundaries; pinning |
 | Lead | `ui/reader/ReaderViewModel.kt` (`englishLeadMs`) | English reading runs the highlight clock ahead |
-| Word overlap (Mushaf) | `ui/reader/PaperInkEnglishWindows.kt` | Printed words' fills overlap half a letter in connected speech |
-| Fallback | `ui/reader/EnglishRevealTiming.kt` | A verse's first frame, before its clock exists (and the web reader) |
+| Word overlap (Mushaf) | `domain/PaperInkEnglishWindows.kt` | Printed words' fills overlap half a letter in connected speech |
+| Fallback | `domain/EnglishRevealTiming.kt` | A verse's first frame, before its clock exists (and the web's scrolling reader) |
 
 Ink Lab → Tajweed: **English tajweed tempo** (0.6; 0 is a steady pace inside
 each word — the clock stays on), **English smoothing** (140 ms), **English

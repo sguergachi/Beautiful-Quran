@@ -1,9 +1,9 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import kotlin.math.roundToLong
 
 /** A first wash ends before a repeat, the next band, or the recitation's end. */
-internal data class EnglishWashWindow(
+data class EnglishWashWindow(
     val startMs: Long,
     val endMs: Long,
     val spoken: List<LongRange>? = null,

@@ -101,9 +101,9 @@ const BOOK_PAGES = 604
  * to either turned the pages still to be read, and choosing the first
  * chapter turned the whole block.)
  */
-export function bookRightShare(page: number | null): number {
+export function bookRightShare(page: number | null, places = BOOK_PAGES): number {
   if (page == null) return 0
-  return Math.min(1, Math.max(0, (page - 1) / (BOOK_PAGES - 1)))
+  return Math.min(1, Math.max(0, (page - 1) / (places - 1)))
 }
 
 /** The spread the book is open at while Chapters is showing: its first. */
@@ -117,14 +117,14 @@ export function turnMs(share: number): number {
   return Math.round(LEAF_TURN_MS * (1 + 0.5 * Math.min(1, Math.max(0, share))))
 }
 
-/** The page the facing leaves are open at, for the piles under them. */
-const bookPlace = (() => {
-  let page: number | null = null
+/** The share of the block on the right with the facing leaves open where they are ([bookRightShare]). */
+const bookShare = (() => {
+  let share: number | null = null
   const listeners = new Set<() => void>()
   return {
     set(next: number | null) {
-      if (page === next) return
-      page = next
+      if (share === next) return
+      share = next
       for (const listener of listeners) listener()
     },
     use: (): number | null =>
@@ -133,13 +133,13 @@ const bookPlace = (() => {
           listeners.add(onChange)
           return () => listeners.delete(onChange)
         },
-        () => page,
+        () => share,
         () => null,
       ),
   }
 })()
-export const setBookPlace = bookPlace.set
-export const useBookPlace = bookPlace.use
+export const setBookShare = bookShare.set
+export const useBookShare = bookShare.use
 
 /**
  * The leaves in the air during a turn, as the share of the block that lay
@@ -148,6 +148,11 @@ export const useBookPlace = bookPlace.use
 export interface BookAir {
   from: number
   to: number
+  /**
+   * Chapters lies still under the turn. A mushaf's pile lands as Chapters or lifts with it;
+   * a book bound on the left opens and closes over it.
+   */
+  overChapters?: boolean
 }
 
 const bookAir = (() => {
@@ -155,7 +160,7 @@ const bookAir = (() => {
   const listeners = new Set<() => void>()
   return {
     set(next: BookAir | null) {
-      if (air === next || (air && next && air.from === next.from && air.to === next.to)) return
+      if (air === next || (air && next && air.from === next.from && air.to === next.to && air.overChapters === next.overChapters)) return
       air = next
       for (const listener of listeners) listener()
     },
@@ -197,7 +202,7 @@ export function bookPiles(right: number, air: BookAir | null): { right: number; 
 export interface BookRest {
   /** The sheet the book rested on. */
   layer: StackLayer
-  /** The right-hand page of the spread last settled on; null before the leaves are open. */
+  /** The right-hand leaf of the spread last settled on, counted from the book's start; null before the leaves are open. */
   place: number | null
 }
 

@@ -1,4 +1,4 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * stays exactly where and as long as it was, and words away from it keep
  * their timing.
  */
-internal class EnglishSmoothTrack private constructor(
+class EnglishSmoothTrack private constructor(
     private val originMs: Long,
     private val values: FloatArray,
 ) {
@@ -149,8 +149,8 @@ internal class EnglishSmoothTrack private constructor(
                 fun weight(t: Double): Double {
                     val d = (minOf(t - a, b - t)).coerceAtLeast(0.0)
                     return when {
-                        d < e -> 0.5 - 0.5 * kotlin.math.cos(Math.PI * d / e)
-                        d < 4 * e -> 1.0 + kotlin.math.sin(Math.PI * (d - e) / (3 * e)).let { it * it } / 3
+                        d < e -> 0.5 - 0.5 * kotlin.math.cos(kotlin.math.PI * d / e)
+                        d < 4 * e -> 1.0 + kotlin.math.sin(kotlin.math.PI * (d - e) / (3 * e)).let { it * it } / 3
                         else -> 1.0
                     }
                 }

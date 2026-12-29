@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearStops, parseFootFade, parseLinearGradient, parseMatrix, snapFrame, textRuns } from '../pagePicture'
+import { clearStops, parseLinearGradient, parseMatrix, snapFrame, textRuns } from '../pagePicture'
 import { parseRgba } from '../pageTurn'
 
 describe('snapFrame', () => {
@@ -19,17 +19,6 @@ describe('parseMatrix', () => {
   it('leaves none, and anything in depth, alone', () => {
     expect(parseMatrix('none')).toBeNull()
     expect(parseMatrix('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)')).toBeNull()
-  })
-})
-
-describe('parseFootFade', () => {
-  it('reads how deep a foot fade is from the computed mask', () => {
-    expect(parseFootFade('linear-gradient(rgb(0, 0, 0) calc(100% - 36.96px), rgba(0, 0, 0, 0))')).toBeCloseTo(36.96)
-  })
-
-  it('is nothing for no mask or another kind', () => {
-    expect(parseFootFade('none')).toBe(0)
-    expect(parseFootFade('url("mask.svg")')).toBe(0)
   })
 })
 

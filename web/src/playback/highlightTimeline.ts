@@ -1,4 +1,5 @@
 import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../shared/HighlightSync'
+import type { PreparedTimings } from '../shared/HighlightEngine'
 import { washClock, type WashClock, type WashSpan } from '../shared/HighlightWash'
 import { stoppedBefore, type AudibleSilence } from '../shared/WaslByVoice'
 import type { Rewind, RewindCovers } from '../shared/RepeatRewind'
@@ -9,6 +10,8 @@ class HighlightTimeline {
   state: HighlightSyncState | null = null
   /** The playing verse's audible pauses; empty until its audio is analysed. */
   pauses: readonly AudibleSilence[] = []
+  /** The playing verse's word times, for ink that is planned over the whole verse. */
+  timings: PreparedTimings | null = null
   /** The playing verse's rewinds, and the one holding words at the last sampled frame. */
   rewind: Rewind | null = null
   rewindVerse = ''

@@ -7,6 +7,8 @@ import com.beautifulquran.domain.EnglishVerseRun
 import com.beautifulquran.domain.englishLeaf
 import com.beautifulquran.domain.englishLeafBreak
 import com.beautifulquran.domain.HighlightEngine
+import com.beautifulquran.domain.englishOwnedSpans
+import com.beautifulquran.domain.englishWashBands
 import com.beautifulquran.data.model.Segment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

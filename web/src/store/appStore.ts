@@ -1666,6 +1666,7 @@ class AppStore {
     { outputLagWallMs: 0, wordLeadMs: leadMs })
     highlightTimeline.state = this.highlightSync
     highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
+    highlightTimeline.timings = prepared
     const frame = highlightFrame(this.highlightSync, atNanos)
     const highlightPositionMs = frame.inkMs
     highlightTimeline.setRewind(this.verseRewind(np.ayah, prepared, frame, leadMs), frame)

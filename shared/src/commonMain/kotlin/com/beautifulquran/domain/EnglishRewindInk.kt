@@ -1,13 +1,11 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
-import com.beautifulquran.domain.RepeatRewind
-import com.beautifulquran.domain.RewindCovers
 
 /** How much of [range], from its start, shows read ink while a rewind has hold of it; the rest is unread. */
-internal data class EnglishRewindShare(val range: IntRange, val ink: Float, val feather: Float?)
+data class EnglishRewindShare(val range: IntRange, val ink: Float, val feather: Float?)
 
 /** Letters the edge is still fading in one word as it enters the word before it, so it never stops at a space. */
-internal const val ENGLISH_REWIND_OVERLAP = 1.5f
+const val ENGLISH_REWIND_OVERLAP = 1.5f
 
 /**
  * The rewind wash ([RepeatRewind]) on translation prose, which is not in Arabic
@@ -22,7 +20,7 @@ internal const val ENGLISH_REWIND_OVERLAP = 1.5f
  *
  * Shares are one per printed word, in reading order; words not yet inked have none.
  */
-internal fun englishRewindRun(
+fun englishRewindRun(
     covers: RewindCovers,
     spans: List<EnglishInkSpan>,
     printedWords: List<IntRange>,
@@ -53,7 +51,7 @@ internal fun englishRewindRun(
  * ([englishRepeatReveals]), so the two cannot part. [coat] is how much of the
  * word at a position the orange has covered.
  */
-internal fun englishRewoundUnderCoat(
+fun englishRewoundUnderCoat(
     covers: RewindCovers,
     spans: List<EnglishInkSpan>,
     printedWords: List<IntRange>,
@@ -73,7 +71,7 @@ internal fun englishRewoundUnderCoat(
     }
 
 /** The least ink the rewind leaves in any part of [range]; null where it has none of it. */
-internal fun List<EnglishRewindShare>.over(range: IntRange): EnglishRewindShare? {
+fun List<EnglishRewindShare>.over(range: IntRange): EnglishRewindShare? {
     var least: EnglishRewindShare? = null
     for (share in this) if (share.range.first <= range.last && share.range.last >= range.first &&
         (least == null || share.ink < least.ink)) least = share
@@ -81,7 +79,7 @@ internal fun List<EnglishRewindShare>.over(range: IntRange): EnglishRewindShare?
 }
 
 /** [reveals] of a tint or a light, taken back along with the ink they lie on. */
-internal fun List<EnglishRewindShare>.cap(reveals: List<EnglishGlowReveal>): List<EnglishGlowReveal> =
+fun List<EnglishRewindShare>.cap(reveals: List<EnglishGlowReveal>): List<EnglishGlowReveal> =
     if (isEmpty()) reveals else reveals.mapNotNull { reveal ->
         val share = over(reveal.range)
         when {

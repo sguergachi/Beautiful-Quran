@@ -106,7 +106,8 @@ export function setHighlightLeadMs(ms: number): void {
 export const sweepEase = (x: number) =>
   cubicBezierEase(x, tuning.sweepEaseX1, tuning.sweepEaseY1, tuning.sweepEaseX2, tuning.sweepEaseY2)
 
-const policy = new shared.JsInkPolicy(getTuning, getHighlightLeadMs, sweepEase)
+/** Android's ink policy at the live tuning; exported for the Kotlin that plans whole verses. */
+export const policy = new shared.JsInkPolicy(getTuning, getHighlightLeadMs, sweepEase)
 
 type Lit = ActiveWord | null | undefined
 

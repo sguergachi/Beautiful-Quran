@@ -81,12 +81,16 @@ import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.domain.ENGLISH_LEAF_PROBE_FONT_PX
 import com.beautifulquran.domain.ENGLISH_LEAF_SPECIMEN
+import com.beautifulquran.domain.ENGLISH_PAUSE_MS
+import com.beautifulquran.domain.ENGLISH_WORD_OVERLAP_CHARS
 import com.beautifulquran.domain.englishLeafReferenceBlock
 import com.beautifulquran.domain.EnglishLeaf
 import com.beautifulquran.domain.EnglishLeafBlock
 import com.beautifulquran.domain.EnglishVerseRun
 import com.beautifulquran.domain.EnglishVerseAlignments
 import com.beautifulquran.domain.EnglishAlignment
+import com.beautifulquran.domain.EnglishConductor
+import com.beautifulquran.domain.EnglishInkSpan
 import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.MushafPage
 import com.beautifulquran.domain.MushafToken
@@ -100,9 +104,37 @@ import com.beautifulquran.domain.EnglishLeafRuler
 import com.beautifulquran.domain.EnglishLeafVerse
 import com.beautifulquran.domain.EnglishJustify
 import com.beautifulquran.domain.EnglishRag
+import com.beautifulquran.domain.EnglishRewindShare
 import com.beautifulquran.domain.EnglishRulerCut
+import com.beautifulquran.domain.EnglishTempoWarp
+import com.beautifulquran.domain.EnglishTrail
+import com.beautifulquran.domain.EnglishWashClock
+import com.beautifulquran.domain.EnglishWashPlan
+import com.beautifulquran.domain.EnglishWashWindow
+import com.beautifulquran.domain.EnglishWordLead
 import com.beautifulquran.domain.mushafLeafBands
 import com.beautifulquran.domain.RepeatRewind
+import com.beautifulquran.domain.cap
+import com.beautifulquran.domain.englishConductedPlan
+import com.beautifulquran.domain.englishCreepFeather
+import com.beautifulquran.domain.englishGlowReveals
+import com.beautifulquran.domain.englishInkLayerProgress
+import com.beautifulquran.domain.englishOwnedSpans
+import com.beautifulquran.domain.englishPaperInkWordProgress
+import com.beautifulquran.domain.englishPresentationPlan
+import com.beautifulquran.domain.englishPresentedPlans
+import com.beautifulquran.domain.englishProjectedSpans
+import com.beautifulquran.domain.englishRepeatReveals
+import com.beautifulquran.domain.englishRewindRun
+import com.beautifulquran.domain.englishRewoundUnderCoat
+import com.beautifulquran.domain.englishTrailedWordProgress
+import com.beautifulquran.domain.englishWashBands
+import com.beautifulquran.domain.englishWashFragmentProgress
+import com.beautifulquran.domain.englishWashPositionMs
+import com.beautifulquran.domain.englishWashWindows
+import com.beautifulquran.domain.englishWordExposure
+import com.beautifulquran.domain.englishWordTrails
+import com.beautifulquran.domain.over
 import com.beautifulquran.domain.quranWordKey
 import com.beautifulquran.ui.theme.PaperCoverPad
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -605,10 +637,6 @@ internal data class EnglishProseVerse(
     val washSpans: List<EnglishInkSpan>? = null,
 )
 
-/** A range in the paragraph, owned by a 1-based Arabic word position. */
-internal data class EnglishInkSpan(val range: IntRange, val position: Int, val from: Float = 0f, val to: Float = 1f,
-    val tailPosition: Int = position)
-
 /** A fading tint after a backward seek must not reveal words beyond the new prefix. */
 internal fun englishInkLayerAllowed(state: InkEngine.State): Boolean = state != InkEngine.State.Upcoming
 
@@ -690,45 +718,6 @@ internal fun rememberEnglishWashWindows(
         }
     }
     return englishPresentedPlans(plans, conducted)
-}
-
-/**
- * The plans to draw while [conducted] (built from some earlier plans) may be stale.
- * A plan rebuilt mid-verse (a pause pinned from the audio, refined timings) keeps
- * that verse's previous conducted plan until its own arrives: the raw plan sits up
- * to max(tolerance, inertia) ms from the conducted one, so falling back to it
- * stepped the edge back and then forward again. A verse with none yet reads raw.
- */
-internal fun <K> englishPresentedPlans(
-    plans: Map<K, EnglishWashPlan>,
-    conducted: Pair<Map<K, EnglishWashPlan>, Map<K, EnglishWashPlan>>?,
-): Map<K, EnglishWashPlan> = when {
-    conducted == null -> plans
-    conducted.first === plans -> conducted.second
-    else -> plans.mapValues { (key, plan) -> conducted.second[key] ?: plan }
-}
-
-/** Projects the continuous wash or semantic ownership through asides and page cuts. */
-internal fun englishOwnedSpans(
-    range: IntRange,
-    alignment: EnglishAlignment,
-    fragmentProgress: (Float) -> Float = { it },
-    text: CharSequence = "",
-    forwardWash: Boolean = true,
-): List<EnglishInkSpan> = englishProjectedSpans(
-    range, if (forwardWash) alignment.washSpans else alignment.spans, fragmentProgress, text,
-)
-
-private fun englishProjectedSpans(
-    range: IntRange,
-    spans: List<EnglishWordSpan>,
-    fragmentProgress: (Float) -> Float,
-    text: CharSequence,
-): List<EnglishInkSpan> = spans.mapNotNull { span ->
-    val printed = englishWashBands(
-        range, fragmentProgress(span.from), fragmentProgress(span.to), 1f, text,
-    ).saying
-    printed.takeUnless { it.isEmpty() }?.let { EnglishInkSpan(it, span.position, span.from, span.to) }
 }
 
 /**
@@ -2072,109 +2061,6 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
 
 private fun cover(range: IntRange, paper: Color, alpha: Float) =
     ShapedWordBloom.UpcomingDim(range = range, paper = paper, coverAlpha = alpha)
-
-/**
- * The three bands a verse's sentence stands in while one of its words is being
- * said: what is behind the voice, the word itself, and what is still to come.
- *
- * [from] and [to] are where that word's English begins and ends as a share of
- * the *fragment* on this leaf, so a verse the book carried over needs no special
- * case: the half the voice is not on comes out with an empty middle band and
- * either all read or all ahead, which is what it is.
- */
-internal fun englishWashBands(
-    range: IntRange,
-    from: Float,
-    to: Float,
-    unread: Float,
-    text: CharSequence = "",
-): EnglishWashBands {
-    if (range.isEmpty()) {
-        return EnglishWashBands(IntRange.EMPTY, IntRange.EMPTY, IntRange.EMPTY, IntRange.EMPTY)
-    }
-    val length = range.last - range.first + 1
-    fun at(fraction: Float) =
-        range.first + (fraction.coerceIn(0f, 1f) * length).roundToInt().coerceIn(0, length)
-    val opens = englishBandEdge(at(from), range, text)
-    val closes = maxOf(englishBandEdge(at(to), range, text), opens)
-    val waits = maxOf(englishBandEdge(at(unread), range, text), closes)
-    return EnglishWashBands(
-        read = range.first until opens,
-        saying = opens until closes,
-        retained = closes until waits,
-        ahead = waits..range.last,
-    )
-}
-
-/**
- * Moves a band's edge out of the middle of an English word.
- *
- * The alignment's own boundaries are already word ends, and for a verse set
- * whole they arrive here unchanged. A carried verse, or one the reader has
- * asked to have its bracketed asides taken off, is a shorter string than the
- * one the shares were measured against, so the arithmetic can land a character
- * or two inside a word — and with the bands abutting, that edge is a hard cut
- * down the middle of a letter. The nearest gap between words is never far.
- */
-private fun englishBandEdge(at: Int, range: IntRange, text: CharSequence): Int {
-    if (text.isEmpty() || at <= range.first || at > range.last) return at
-    if (!text[at - 1].isLetter() || !text[at].isLetter()) return englishMarkEdge(at, range, text)
-    for (step in 1..EnglishBandEdgeReach) {
-        val back = at - step
-        if (back > range.first && !text[back - 1].isLetter()) return englishMarkEdge(back, range, text)
-        val on = at + step
-        if (on <= range.last && !text[on].isLetter()) return englishMarkEdge(on + 1, range, text)
-    }
-    return at
-}
-
-/**
- * Moves a band's edge off the marks a word wears, so they take its ink.
- *
- * The alignment's boundaries are *letter* ends, and the translation's brackets
- * and punctuation are not letters: left there, the `]` of "[think]" fell into
- * the next word's band and took the orange of a repeat that was never on it.
- * A run of marks touching a word belongs to that word — trailing marks to the
- * word before them, opening ones to the word after — and the edge goes to the
- * space beside the run. A run that joins two words (`well-known`) has no space
- * to go to, and the edge stays.
- */
-private fun englishMarkEdge(at: Int, range: IntRange, text: CharSequence): Int {
-    fun isMark(c: Char) = !c.isLetterOrDigit() && !c.isWhitespace()
-    if (at <= range.first || at > range.last) return at
-    if (!text[at - 1].isWhitespace() && isMark(text[at])) {
-        var on = at
-        while (on <= range.last && isMark(text[on])) on++
-        if (on > range.last || text[on].isWhitespace()) return on
-    }
-    if (isMark(text[at - 1]) && !text[at].isWhitespace()) {
-        var back = at
-        while (back > range.first && isMark(text[back - 1])) back--
-        if (back == range.first || text[back - 1].isWhitespace()) return back
-    }
-    return at
-}
-
-/** How far to look for a gap between words. Longer than any word worth cutting. */
-private const val EnglishBandEdgeReach = 14
-
-/** See [englishWashBands]. */
-internal data class EnglishWashBands(
-    /** Behind the voice: full ink, or rising out of the page recess. */
-    val read: IntRange,
-    /** The word being said — the only thing on the leaf that blooms. */
-    val saying: IntRange,
-    /**
-     * Said already, but ahead of where the voice now stands: what a reciter
-     * going back over a phrase leaves behind them. It keeps its ink — that is
-     * the whole of "ink once laid never lifts" — and is empty whenever the
-     * voice is at its own furthest point, which is nearly always.
-     */
-    val retained: IntRange,
-    /** Never yet said: paper. */
-    val ahead: IntRange,
-)
-
 
 /**
  * The basmalah, in English, as a printed translation sets it: a display line of

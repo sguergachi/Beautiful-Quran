@@ -1,10 +1,10 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 /**
  * Reading distance follows visible character slots. Crossing blank space takes
  * no audio time; it cannot paint a glyph or anticipate the following word.
  */
-internal class EnglishReadingExtent(text: String) {
+class EnglishReadingExtent(text: String) {
     private val length = text.length
     private val offsets = text.indices.filterNot { text[it].isWhitespace() }.toIntArray()
     private val prefix = IntArray(length + 1).also { counts ->

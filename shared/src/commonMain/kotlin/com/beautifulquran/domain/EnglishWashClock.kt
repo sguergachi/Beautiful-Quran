@@ -1,13 +1,9 @@
-package com.beautifulquran.ui.reader
+package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
-import com.beautifulquran.domain.ActiveWord
-import com.beautifulquran.domain.EnglishAlignment
-import com.beautifulquran.domain.HighlightFrame
-import com.beautifulquran.domain.AudibleSilence
 
 /** The same calibrated, seek-aware media sample that selects the Arabic word. */
-internal data class EnglishWashClock(
+data class EnglishWashClock(
     val surahId: Int,
     val ayah: Int,
     val activation: Long,
@@ -38,7 +34,7 @@ internal data class EnglishWashClock(
  * band moving through that tail. A backward repeat starts a second wash, so
  * the first wash must have finished before it. Ownership for taps is unchanged.
  */
-internal fun englishWashWindows(
+fun englishWashWindows(
     positions: List<Int>,
     segments: List<Segment>,
 ): Map<Int, EnglishWashWindow> = buildMap {
@@ -63,11 +59,11 @@ internal fun englishWashWindows(
 }
 
 /** A word onset closes preceding ink before its repeat; stale seek samples still wait. */
-internal fun englishWashPositionMs(word: ActiveWord, clock: EnglishWashClock?, surahId: Int): Long =
+fun englishWashPositionMs(word: ActiveWord, clock: EnglishWashClock?, surahId: Int): Long =
     maxOf(word.startMs, clock?.takeIf { it.matches(word, surahId) }?.positionMs ?: word.startMs)
 
 /** The same edge in whole-verse coordinates, for carried-leaf ownership and follow. */
-internal fun englishWashThrough(
+fun englishWashThrough(
     alignment: EnglishAlignment,
     windows: Map<Int, EnglishWashWindow>,
     positionMs: Long,
@@ -82,7 +78,7 @@ internal fun englishWashThrough(
 }
 
 /** Project one band's clock through a page cut without restarting it on the next leaf. */
-internal fun englishWashFragmentProgress(span: EnglishInkSpan, progress: Float, project: (Float) -> Float): Float {
+fun englishWashFragmentProgress(span: EnglishInkSpan, progress: Float, project: (Float) -> Float): Float {
     val from = project(span.from)
     val to = project(span.to)
     if (to <= from) return 0f
@@ -90,5 +86,5 @@ internal fun englishWashFragmentProgress(span: EnglishInkSpan, progress: Float, 
 }
 
 /** How much of a semantic tint lies behind the continuous wash's soft edge. */
-internal fun englishInkLayerProgress(range: IntRange, washEdge: Float): Float =
+fun englishInkLayerProgress(range: IntRange, washEdge: Float): Float =
     ((washEdge - range.first) / (range.last + 1 - range.first)).coerceIn(0f, 1f)

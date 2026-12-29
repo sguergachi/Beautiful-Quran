@@ -234,9 +234,24 @@ try {
   await page.screenshot({ path: `${out}/${engine}-three-chapters.png` })
   await page.evaluate(() => window.mushafApp.updateSettings({ readingMode: 'english_only', pageNumberScript: 'english' }))
   await settle()
-  const english = page.locator('.mushaf[data-side="verso"] .mushaf-chapter-name')
-  assert.equal(await english.count(), 3)
-  assert.equal(await english.first().getAttribute('lang'), 'en')
+  // The English book has leaves of its own: a chapter opens a new one, set in Latin, and no
+  // leaf runs past its foot or opens a line with a verse's number.
+  const english = await page.evaluate(() => [...document.querySelectorAll('.mushaf-english')]
+    .filter(el => el.clientHeight > 0 && !el.closest('.mushaf-flip, .mushaf-fit-probes'))
+    .map(el => {
+      const box = el.getBoundingClientRect()
+      return {
+        names: [...el.querySelectorAll('.mushaf-chapter-name')].map(name => name.lang),
+        over: el.firstElementChild.offsetHeight - el.clientHeight,
+        words: el.querySelectorAll('.mushaf-english-word').length,
+        opensOnMark: [...el.querySelectorAll('.mushaf-mark')].some(mark => mark.getClientRects()[0].left < box.left + 2),
+      }
+    }))
+  assert.equal(english.length, 2)
+  for (const leaf of english) {
+    assert.deepEqual(leaf.names, ['en'])
+    assert(leaf.words > 10 && leaf.over <= 6 && !leaf.opensOnMark, JSON.stringify(leaf))
+  }
   await page.evaluate(() => window.mushafApp.updateSettings({ readingLayout: 'scroll' }))
   await page.locator('.reader-top-title .reader-top-medallion').waitFor({ state: 'attached' })
   assert.equal(await page.locator('.reader-top-title').count(), 1, 'Scrolling reader keeps its chapter title')

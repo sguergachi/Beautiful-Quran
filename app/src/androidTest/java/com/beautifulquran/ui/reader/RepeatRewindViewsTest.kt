@@ -36,6 +36,7 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.domain.EnglishVerseAlignments
 import com.beautifulquran.domain.EnglishVerseRun
+import com.beautifulquran.domain.EnglishWashClock
 import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightItem
