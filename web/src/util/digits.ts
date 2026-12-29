@@ -16,11 +16,12 @@ export function formatReaderDigits(n: number, useArabicIndicDigits: boolean): st
  * Arabic stays `﴿N﴾` in RTL. English is isolated LTR and emits `﴾N﴿` so
  * mirroring paints `﴿N﴾` (cups face the digits, like (1) not )1().
  * Characters are glued with WORD JOINER so the mark never wraps mid-unit
- * (mirrors Android `formatAyahNumberMark`).
+ * (mirrors Android `formatAyahNumberMark`). [ltr] follows the line the mark
+ * stands in: an English leaf sets Arabic-Indic digits in the LTR pair too.
  */
-export function formatAyahNumberMark(n: number, useArabicIndicDigits: boolean): string {
+export function formatAyahNumberMark(n: number, useArabicIndicDigits: boolean, ltr = !useArabicIndicDigits): string {
   const digits = formatReaderDigits(n, useArabicIndicDigits)
-  const raw = useArabicIndicDigits ? `﴿${digits}﴾` : `\u2066﴾${digits}﴿\u2069`
+  const raw = !ltr ? `﴿${digits}﴾` : `\u2066﴾${digits}﴿\u2069`
   return [...raw].join('\u2060')
 }
 

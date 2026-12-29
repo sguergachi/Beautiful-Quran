@@ -33,6 +33,10 @@ describe('formatAyahNumberMark', () => {
     expect(formatAyahNumberMark(12, true)).toBe(`﴿${wj}١${wj}٢${wj}﴾`)
   })
 
+  it('keeps the LTR pair around Arabic-Indic digits in an English line', () => {
+    expect(formatAyahNumberMark(1, true, true)).toBe(['\u2066', '﴾', '١', '﴿', '\u2069'].join(wj))
+  })
+
   it('emits the opposite code points so LTR mirroring paints cups toward the digits', () => {
     const lri = '\u2066'
     const pdi = '\u2069'

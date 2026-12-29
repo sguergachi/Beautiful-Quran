@@ -25,7 +25,7 @@ import {
   mushafTokenEndsAyah,
 } from '../../domain/mushafPage'
 import { formatAyahNumberMark, mushafHeadFigures } from '../../util/digits'
-import { pausesBetweenVerses, type PageNumberScript } from '../../data/settings'
+import { pausesBetweenVerses, type EnglishLeafText, type PageNumberScript } from '../../data/settings'
 import { appStore, useAppSelector } from '../../store/appStore'
 import {
   CHAPTERS_PLACE,
@@ -57,7 +57,7 @@ import {
   solveLine,
 } from './mushafFit'
 import { EnglishLeaf } from './EnglishLeaf'
-import { openLeafBook, type LeafBook } from './leafBook'
+import { openLeafBook, prepareEnglishBook, samePlace, searchHitPlace, type LeafBook } from './leafBook'
 import { mushafLeafModel } from './mushafLeafModel'
 import { MushafChapterBand } from './MushafChapterBand'
 import { BASMALAH_UTHMANI } from '../../shared/Basmalah'
@@ -83,12 +83,11 @@ import {
   mushafLeadsTurn,
   mushafTurnLeadDelayMs,
   mushafVoicePage,
-  mushafWordPage,
   type PageMap,
 } from './mushafFollow'
 import './mushaf.css'
 import { SearchHitFlash, searchHitFlashTotalMs } from './SearchHitFlash'
-import { mushafFlashPositions, mushafFlashRole, type MushafSearchFlash } from './mushafSearchFlash'
+import { mushafFlashRole, mushafSearchHit, type MushafSearchFlash } from './mushafSearchFlash'
 
 /** The share of the block between two pages: the pile a turn between them carries. */
 function pileBetween(from: number, to: number, places: number): number {
@@ -136,13 +135,6 @@ function followedAyah(activeAyah: number | null, openAyah: number): number {
   return activeAyah != null && activeAyah > 0 ? activeAyah : Math.max(1, openAyah)
 }
 
-/** The place in [to] of the words that open [place] in [from]: a change of book keeps the reader's words. */
-function samePlace(from: LeafBook, to: LeafBook, place: number): number {
-  // A spread's outer page can be blank: its words are then on the page that faces it.
-  const first = [place, place + 1, place - 1].map((at) => from.pageWords(at)?.[0]).find((word) => word != null)
-  return (first && mushafWordPage(to, first.surah_id, first.ayah_number, first.position)) ?? to.placeOf(1)
-}
-
 /**
  * One Madinah leaf. The 604 page boundaries come from the Quran Foundation
  * page map once it is on this device. The words are Hafs: the per-page QCF
@@ -155,7 +147,7 @@ export function MushafReader({
   activeAyah,
   openAyah,
   openRevision,
-  english,
+  english: englishAsked,
   pageNumberScript,
   glyphWiden,
   ink,
@@ -194,7 +186,7 @@ export function MushafReader({
   const targetAyah = !followEnabled && manualPage == null
     ? Math.max(1, openAyah)
     : followedAyah(activeAyah, openAyah)
-  const [ready, setReady] = useState(() => runtimeMushafCache?.layoutReady() ?? false)
+  const [mapped, setMapped] = useState(() => runtimeMushafCache?.layoutReady() ?? false)
   const [mapRevision, setMapRevision] = useState(0)
   const settings = useAppSelector((state) => state.settings)
   const spread = useBookSpread(settings.pagePresentation)
@@ -229,7 +221,7 @@ export function MushafReader({
     return runtimeMushafCache.subscribe(() => {
       // The page map may have changed under the pictures kept of its pages.
       clearPagePictures()
-      setReady(runtimeMushafCache.layoutReady())
+      setMapped(runtimeMushafCache.layoutReady())
       setMapRevision((revision) => revision + 1)
     })
   }, [])
@@ -241,12 +233,23 @@ export function MushafReader({
   const [reader] = useState(() => ++readers)
 
   const kind = settings.englishLeafText
-  const map = useMemo<LeafBook | null>(
-    () => ready ? openLeafBook(english, kind, facing) : null,
+  const [bookRevision, setBookRevision] = useState(0)
+  useEffect(
+    () => mapped && englishAsked ? prepareEnglishBook(kind, () => setBookRevision((revision) => revision + 1)) : undefined,
+    [mapped, mapRevision, englishAsked, kind],
+  )
+  // An English book takes a moment to set: until it is, the one in hand stays open.
+  const inHand = useRef<{ english: boolean; kind: EnglishLeafText } | null>(null)
+  const map = useMemo<LeafBook | null>(() => {
+    if (!mapped) return null
+    const asked = openLeafBook(englishAsked, kind, facing)
+    if (asked) inHand.current = { english: englishAsked, kind }
+    return asked ?? (inHand.current && openLeafBook(inHand.current.english, inHand.current.kind, facing))
     // The page map is one object; [mapRevision] says when its pages changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, mapRevision, english, kind, facing],
-  )
+  }, [mapped, mapRevision, bookRevision, englishAsked, kind, facing])
+  const ready = map != null
+  const english = map ? map.english != null : englishAsked
   const places = map?.places ?? MUSHAF_PAGE_COUNT
   const facingPages = (place: number) => mushafFacingPages(place, places)
   const [shelved, setShelved] = useState(map)
@@ -254,7 +257,20 @@ export function MushafReader({
     setShelved(map)
     if (shelved && shelved.key !== map.key && manualPage != null) setManualPage(samePlace(shelved, map, manualPage))
   }
+  // Home search hit: the leaf carrying it, which for a verse carried over can be a later one.
+  const pendingFlash = useAppSelector((state) => state.pendingSearchFlash)
+  const searchHit = useMemo(() => {
+    const verse = pendingFlash && QuranRepository.surahContent(activeSurahId).ayahs
+      .find((item) => item.number === pendingFlash.ayah)
+    return verse ? mushafSearchHit(pendingFlash, verse.words.map((word) => word.position)) : null
+  }, [pendingFlash, activeSurahId])
+  const flashPage = useMemo(
+    () => map && pendingFlash && searchHit ? searchHitPlace(map, activeSurahId, pendingFlash.ayah, searchHit) : null,
+    [map, pendingFlash, searchHit, activeSurahId],
+  )
   const opened = map ? map.pageOfAyah(activeSurahId, Math.max(1, openAyah)) : null
+  // A hit further into its verse than the leaf this opens on: that is the leaf to stay at.
+  if (flashPage != null && flashPage !== opened && manualPage == null && manualFor === openKey) setManualPage(flashPage)
   // Where the voice is, by word: a verse the book carried over turns the
   // leaf mid-verse rather than at the next verse.
   const voicePage = map
@@ -563,28 +579,21 @@ export function MushafReader({
     const reading = pageReadingPlace(verses, searchTarget ?? { surahId: activeSurahId, ayah: targetAyah })
     if (reading) onReadingPlace(reading)
   }, [ready, map, turning, covered, atChapters, facing, english, settled, activeSurahId, targetAyah, searchTarget, onReadingPlace])
-  // Home search hit: once the leaf carrying it has settled, the found words
-  // breathe orange on the scroll reader's clock while the page recedes.
-  const pendingFlash = useAppSelector((state) => state.pendingSearchFlash)
+  // Once that leaf has settled, the found words breathe orange on the scroll
+  // reader's clock while the page recedes.
   const [flash, setFlash] = useState<MushafSearchFlash | null>(null)
-  const flashPage = pendingFlash ? map?.pageOfAyah(activeSurahId, pendingFlash.ayah) ?? null : null
   const flashShown = flashPage != null && !turning && !covered && !atChapters &&
     (facing ? [facingPages(settled).right, facingPages(settled).left].includes(flashPage) : settled === flashPage)
   useEffect(() => {
-    if (!pendingFlash || !flashShown) {
+    if (pendingFlash && !searchHit) appStore.clearSearchFlash()
+    if (!pendingFlash || !searchHit || !flashShown) {
       setFlash(null)
       return
     }
-    const verse = QuranRepository.surahContent(activeSurahId).ayahs.find((item) => item.number === pendingFlash.ayah)
-    if (!verse) {
-      appStore.clearSearchFlash()
-      return
-    }
-    const positions = new Set(mushafFlashPositions(pendingFlash, verse.words.map((word) => word.position)))
     let fadeTimer = 0
     let clearTimer = 0
     const startTimer = window.setTimeout(() => {
-      setFlash({ surahId: activeSurahId, ayah: pendingFlash.ayah, positions, focusActive: true })
+      setFlash({ ...searchHit, surahId: activeSurahId, ayah: pendingFlash.ayah, focusActive: true })
       clearTimer = window.setTimeout(() => {
         setFlash((current) => current ? { ...current, focusActive: false } : null)
         fadeTimer = window.setTimeout(() => {
@@ -598,7 +607,7 @@ export function MushafReader({
       window.clearTimeout(clearTimer)
       window.clearTimeout(fadeTimer)
     }
-  }, [pendingFlash, flashShown, activeSurahId])
+  }, [pendingFlash, searchHit, flashShown, activeSurahId])
 
   const landing = turning ? motion.flight.to : settled
   const forward = landing > settled
@@ -1369,9 +1378,9 @@ function MushafLeaf({
     })
   }, [page, english, side, fit, fitRevision, glyphWiden, opening])
 
-  const kind = useAppSelector((state) => state.settings.englishLeafText)
+  const verseNumberScript = useAppSelector((state) => state.settings.verseNumberScript)
   if (!runtimeMushafCache || !book) return null
-  const blocks = book.english?.(page)
+  const blocks = book.kind && book.english?.(page)
   const rows = (blocks ? null : runtimeMushafCache.pageWords(page)) ?? []
   const { leaf, headSurah, lastPositions, verseWords } = mushafLeafModel(page, rows, QuranRepository.surahContent)
   const opens = blocks ? book.pageWords(page) ?? [] : rows
@@ -1426,9 +1435,11 @@ function MushafLeaf({
       {blocks ? (
         <EnglishLeaf
           blocks={blocks}
-          kind={kind}
+          kind={book.kind!}
           fitRevision={fitRevision}
           still={still}
+          flash={still ? null : flash}
+          verseNumberScript={verseNumberScript}
           stateOf={(verse) => mushafVerseInk(verse, activeSurahId, ink, live)}
           markWaits={(verse) => mushafMarkWaits(verse, activeSurahId, ink, live)}
           basmalah={(surahId) => (

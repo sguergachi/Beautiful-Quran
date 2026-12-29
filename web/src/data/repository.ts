@@ -202,17 +202,6 @@ export function surahContent(surahId: number): SurahContent {
   return content
 }
 
-/** Every verse's translation as it is typeset, in order: what the English book is made of. */
-export function englishVerses(): { surahId: number; ayah: number; translation: string }[] {
-  const rows = queryAll('SELECT surah_id, ayah_number, translation_en FROM ayahs ORDER BY surah_id, ayah_number', [],
-    (r) => ({ surahId: Number(r.surah_id), ayah: Number(r.ayah_number), translation: String(r.translation_en) }))
-  return rows.map((row, i) => {
-    const next = rows[i + 1]
-    return { ...row, translation: typesetEnglish(row.translation,
-      quoteContinuesInto(next?.surahId === row.surahId ? next.translation : undefined)) }
-  })
-}
-
 /** The words' own English as one line, as the scrolling reader strings it (Android `forEachGlossVerse`). */
 export function glossLine(words: readonly Word[]): string {
   return lyricizeEnglishGlosses(words.map((word) => word.translation), words.map((word) => word.arabic))
@@ -643,7 +632,6 @@ export const QuranRepository = {
   surahs,
   reciters,
   surahContent,
-  englishVerses,
   glossLine,
   wordLemmas,
   preloadAllSurahContent,

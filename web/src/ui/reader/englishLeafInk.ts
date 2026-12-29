@@ -75,10 +75,11 @@ function planFor(kind: EnglishLeafText, surahId: number, ayah: number, words: re
   if (!timings || timings.segments.length === 0) return null
   const tuning = getTuning()
   const verse = `${kind}:${surahId}:${ayah}`
-  const key = [verse, words, timings, pauses, rewind, tuning.tajweedPacing, tuning.waslByVoice]
+  const alignment = leafAlignment(kind, surahId, ayah)
+  const key = [verse, alignment, words, timings, pauses, rewind, tuning.tajweedPacing, tuning.waslByVoice]
   if (planned && sameKey(planned.key, key)) return planned
   if (next && sameKey(next.key, key)) return next.ready || planned?.key[0] !== verse ? (planned = next) : planned
-  const plan = englishPlan(leafAlignment(kind, surahId, ayah), timings, words, pauses, rewind, policy)
+  const plan = englishPlan(alignment, timings, words, pauses, rewind, policy)
   const made: Planned = { key, plan, ready: false }
   next = made
   setTimeout(() => {
@@ -109,7 +110,7 @@ export class EnglishLeafPainter {
   private readonly last: EnglishWordInk[] = []
   /** When the last repeat was over: its orange dries from there. */
   private driedFrom: number | null = null
-  private readonly glimmers = glintEnabled()
+  private glimmers = false
 
   constructor(
     private readonly spans: readonly HTMLElement[],
@@ -218,6 +219,8 @@ export class EnglishLeafPainter {
   /** Null [frame]: the verse is read through, and only its orange is still to go. */
   private lay(frame: Float32Array | null, tintAlpha: number) {
     const last = this.last
+    // The theme can change while the verse is being read.
+    this.glimmers = glintEnabled()
     for (let i = 0; i < this.spans.length; i++) {
       let word: EnglishWordInk
       if (frame) word = EnglishInk.word(frame, i)

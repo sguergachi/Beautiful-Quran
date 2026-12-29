@@ -650,6 +650,13 @@ closes over it (`BookAir.overChapters`). Every printed word is a span;
 orange and the glimmer through the letters. A verse's number is a span, never a
 button: a line may break beside a button, and a number must not open a line.
 
+Setting the book is up to a second and a half of work, so `prepareEnglishBook` does it a
+chapter at a time between frames; the book in hand stays open until the new one is ready.
+When the word cache refreshes, the same text gives the same book and nothing moves; a text
+that changed gives a new setting, and the reader is kept at the words they were on.
+A search hit breathes in the letters of the printed words that answer it, on the leaf that
+prints them. Verse numbers follow `verseNumberScript`, as on Android.
+
 Arabic places
 the band and preface in the source's spare slots; where a chapter heading is
 counted outside the source grid, it adds the missing furniture and fits both

@@ -52,6 +52,10 @@ jobs:
       - name: Build Kotlin/JS :shared library
         working-directory: ${{ github.workspace }}
         run: ./gradlew --no-daemon :shared:jsBrowserProductionLibraryDistribution
+      # The JVM runs these in build.yml; `Platform.js.kt` is only ever run here.
+      - name: Test :shared as JavaScript
+        working-directory: ${{ github.workspace }}
+        run: ./gradlew --no-daemon :shared:jsNodeTest
       - name: Install kotlinc
         env:
           KOTLIN_VERSION: '2.0.21'

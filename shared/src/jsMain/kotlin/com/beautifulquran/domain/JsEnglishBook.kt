@@ -6,8 +6,8 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
 
 /**
- * The English book for the web: [buildEnglishBook] and [englishLeaf] behind leaf
- * numbers that start at 1.
+ * The English book for the web: the leaves [buildEnglishBook] cuts and [englishLeaf] sets,
+ * behind leaf numbers that start at 1.
  */
 @JsExport
 class JsEnglishBook internal constructor(
@@ -43,20 +43,36 @@ class JsEnglishBook internal constructor(
     }
 }
 
-/** Every verse in order: its chapter, number, the Madinah page it begins on, and its English. */
+/**
+ * The book, set a chapter at a time so that a browser can draw between two of them. A chapter
+ * opens a leaf of its own ([buildEnglishBook]), so where one is cut never depends on another.
+ */
 @JsExport
-fun englishBook(surahs: IntArray, ayahs: IntArray, pages: IntArray, texts: Array<String>): JsEnglishBook {
-    val at = HashMap<Long, Int>(surahs.size * 2)
-    for (i in surahs.indices) at[quranWordKey(surahs[i], ayahs[i], 1)] = i
-    // The packing asks a page only which verses begin on it.
-    val catalog = buildMushafCatalog(surahs.indices.map { i ->
-        MushafSourceWord(surahs[i], ayahs[i], Word(1, "", "", "", qcfPage = pages[i], qcfLine = 1))
-    })
-    fun text(surahId: Int, ayah: Int) = at[quranWordKey(surahId, ayah, 1)]?.let { texts[it] }.orEmpty()
-    val book = buildEnglishBook(catalog) { surahId, ayah ->
-        text(surahId, ayah).length + ENGLISH_LEAF_MARK_CHARS
+class JsEnglishBookBuilder {
+    private val leaves = ArrayList<List<EnglishVerseRun>>(1_200)
+    private val at = HashMap<Long, Int>(16_384)
+    private val pages = ArrayList<Int>(6_300)
+    private val texts = ArrayList<String>(6_300)
+
+    private fun page(surahId: Int, ayah: Int) = at[quranWordKey(surahId, ayah, 1)]?.let { pages[it] } ?: 1
+    private fun text(surahId: Int, ayah: Int) = at[quranWordKey(surahId, ayah, 1)]?.let { texts[it] }.orEmpty()
+
+    /** The next chapter's verses in order: the number of each, the Madinah page it begins on, its English. */
+    fun chapter(surahId: Int, ayahs: IntArray, pages: IntArray, texts: Array<String>) {
+        for (i in ayahs.indices) {
+            at[quranWordKey(surahId, ayahs[i], 1)] = this.texts.size
+            this.pages += pages[i]
+            this.texts += texts[i]
+        }
+        // The packing asks a page only which verses begin on it.
+        val catalog = buildMushafCatalog(ayahs.indices.map { i ->
+            MushafSourceWord(surahId, ayahs[i], Word(1, "", "", "", qcfPage = pages[i], qcfLine = 1))
+        })
+        val book = buildEnglishBook(catalog) { surah, ayah -> text(surah, ayah).length + ENGLISH_LEAF_MARK_CHARS }
+        for (leaf in 0 until book.leafCount) book.leaf(leaf)?.let { leaves += it.runs }
     }
-    return JsEnglishBook(book, { surahId, ayah -> at[quranWordKey(surahId, ayah, 1)]?.let { pages[it] } ?: 1 }, ::text)
+
+    fun build(): JsEnglishBook = JsEnglishBook(englishBookOf(leaves, ::page, ::text), ::page, ::text)
 }
 
 /** One verse of a leaf, or the part of it the leaf carries ([EnglishLeafVerse]). */

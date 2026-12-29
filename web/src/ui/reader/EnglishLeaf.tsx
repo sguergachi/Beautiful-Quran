@@ -1,6 +1,6 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { QuranRepository } from '../../data/repository'
-import type { EnglishLeafText } from '../../data/settings'
+import type { EnglishLeafText, VerseNumberScript } from '../../data/settings'
 import { suppliedWords } from '../../render/suppliedWords'
 import { useWordInteraction } from '../../render/useWordInteraction'
 import {
@@ -10,8 +10,10 @@ import {
 import { formatAyahNumberMark } from '../../util/digits'
 import { EnglishLeafPainter } from './englishLeafInk'
 import { getTuning } from './InkEngine'
-import { leafWordPosition } from './leafBook'
+import { leafFlashWords, leafWordPosition } from './leafBook'
 import { MushafChapterBand } from './MushafChapterBand'
+import type { MushafSearchFlash } from './mushafSearchFlash'
+import { SearchHitFlash, searchHitBreathMs } from './SearchHitFlash'
 
 export type VerseInkState = 'active' | 'upcoming' | 'plain'
 
@@ -81,6 +83,8 @@ function setEnglishLeaf(root: HTMLElement) {
     if (closed <= well + 1 || leading > ENGLISH_MIN_LEADING_EM + 0.001 && closed <= well + hand * 0.25) break
     hand *= Math.max(0.9, Math.sqrt(well / closed)) * 0.995
   }
+  // The paragraphs are the last leaf's own elements: one may still be drawn out as it was there.
+  for (const block of content.querySelectorAll<HTMLElement>('.mushaf-english-prose')) block.style.removeProperty('text-align-last')
   // A paragraph the next leaf goes on with has no last line here, so that line is drawn out
   // too; but a leaf cut by count can end on two or three words, and those are left as they fall.
   const prose = content.lastElementChild
@@ -98,7 +102,7 @@ function setEnglishLeaf(root: HTMLElement) {
  * verse, with the chapter's panel where one opens.
  */
 export function EnglishLeaf({
-  blocks, kind, fitRevision, basmalah, stateOf, markWaits, still, onPlayWord, onHoldWord, onPlayMark,
+  blocks, kind, fitRevision, basmalah, stateOf, markWaits, still, flash, verseNumberScript, onPlayWord, onHoldWord, onPlayMark,
 }: {
   blocks: readonly EnglishLeafBlock[]
   kind: EnglishLeafText
@@ -107,6 +111,9 @@ export function EnglishLeaf({
   stateOf: (verse: { surahId: number; ayah: number }) => VerseInkState
   markWaits: (verse: { surahId: number; ayah: number }) => boolean
   still: boolean
+  /** The search hit breathing in this book, if any. */
+  flash: MushafSearchFlash | null
+  verseNumberScript: VerseNumberScript
   onPlayWord: (surahId: number, ayah: number, position: number) => void
   onHoldWord: (surahId: number, ayah: number, position: number) => void
   onPlayMark: (surahId: number, ayah: number) => void
@@ -127,6 +134,8 @@ export function EnglishLeaf({
   return (
     <div
       className="mushaf-english"
+      data-search-flash={flash != null || undefined}
+      data-search-focus-active={flash?.focusActive || undefined}
       ref={root}
       style={{
         ['--recess-ms' as string]: `${recessMs}ms`,
@@ -150,6 +159,8 @@ export function EnglishLeaf({
                   ink={stateOf(verse)}
                   markWaits={markWaits(verse)}
                   still={still}
+                  flash={flash?.surahId === verse.surahId && flash.ayah === verse.ayah ? flash : null}
+                  arabicNumber={verseNumberScript === 'arabic'}
                   latest={latest}
                 />
               </Fragment>
@@ -183,12 +194,29 @@ function nearestWord(verse: HTMLElement | null, x: number, y: number): number {
   return best
 }
 
-const EnglishVerse = memo(function EnglishVerse({ fragment, kind, ink, markWaits, still, latest }: {
+/** A found word's own letters breathe orange, on the clock of [runSearchHitWash]. */
+function breathe(word: HTMLElement): Animation {
+  const { INHALE_MS, CREST_MS, REST_MS, BREATHS, EASING } = SearchHitFlash
+  const breath = searchHitBreathMs()
+  const duration = breath + REST_MS
+  const easing = `cubic-bezier(${EASING.join(', ')})`
+  return word.animate([
+    { color: 'var(--leaf-ink)', easing },
+    { color: 'var(--repeat)', offset: INHALE_MS / duration },
+    { color: 'var(--repeat)', offset: (INHALE_MS + CREST_MS) / duration, easing },
+    { color: 'var(--leaf-ink)', offset: breath / duration },
+    { color: 'var(--leaf-ink)' },
+  ], { duration, iterations: BREATHS })
+}
+
+const EnglishVerse = memo(function EnglishVerse({ fragment, kind, ink, markWaits, still, flash, arabicNumber, latest }: {
   fragment: EnglishFragment
   kind: EnglishLeafText
   ink: VerseInkState
   markWaits: boolean
   still: boolean
+  flash: MushafSearchFlash | null
+  arabicNumber: boolean
   latest: RefObject<{
     onPlayWord: (surahId: number, ayah: number, position: number) => void
     onHoldWord: (surahId: number, ayah: number, position: number) => void
@@ -202,6 +230,15 @@ const EnglishVerse = memo(function EnglishVerse({ fragment, kind, ink, markWaits
     const ranges = fragment.wordRanges
     return Array.from({ length: ranges.length / 2 }, (_, i) => fragment.text.slice(ranges[2 * i], ranges[2 * i + 1]))
   }, [fragment])
+
+  const positions = flash?.positions
+  const typed = flash?.text
+  const found = useMemo(() => new Set(positions ? leafFlashWords(kind, fragment, { positions, text: typed }) : []),
+    [positions, typed, kind, fragment])
+  useLayoutEffect(() => {
+    const breaths = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-search-hit]') ?? [], breathe)
+    return () => breaths.forEach((animation) => animation.cancel())
+  }, [found])
 
   useLayoutEffect(() => () => {
     painter.current?.dispose()
@@ -258,7 +295,9 @@ const EnglishVerse = memo(function EnglishVerse({ fragment, kind, ink, markWaits
         {words.map((word, i) => (
           <Fragment key={i}>
             {i > 0 ? ' ' : null}
-            <span className="mushaf-english-word" data-word={i}>{suppliedWords(word)}</span>
+            <span className="mushaf-english-word" data-word={i} data-search-hit={found.has(i) || undefined}>
+              {suppliedWords(word)}
+            </span>
           </Fragment>
         ))}
       </span>
@@ -284,7 +323,7 @@ const EnglishVerse = memo(function EnglishVerse({ fragment, kind, ink, markWaits
               latest.current.onPlayMark(surahId, ayah)
             }}
           >
-            {formatAyahNumberMark(ayah, false)}
+            {formatAyahNumberMark(ayah, arabicNumber, true)}
           </span>
         </>
       ) : null}

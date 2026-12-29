@@ -14,13 +14,17 @@ import { runtimeMushafCache, type RuntimeMushafWord } from '../../data/runtimeMu
 import type { EnglishLeafText } from '../../data/settings'
 import { MUSHAF_PAGE_COUNT } from '../../domain/mushafPage'
 import {
-  englishAlignment, englishBook, type EnglishAlignment, type EnglishBook, type EnglishFragment, type EnglishLeafBlock,
+  englishAlignment, EnglishBookBuilder, type EnglishAlignment, type EnglishBook, type EnglishFragment,
+  type EnglishLeafBlock, type EnglishVerse,
 } from '../../shared/EnglishBook'
-import type { PageMap, PageWord } from './mushafFollow'
+import { mushafWordPage, type PageMap, type PageWord } from './mushafFollow'
+import { englishFlashWords, type MushafSearchHit } from './mushafSearchFlash'
 
 export interface LeafBook extends PageMap {
-  /** Which book: a change of it is a different set of places. */
+  /** Which book, and which setting of it: a change of it is a different set of places. */
   key: string
+  /** What an English book prints; null for the Arabic pages. */
+  kind: EnglishLeafText | null
   /** Places a leaf can stand at. */
   places: number
   /** Leaves a reader can turn to, and what the dial counts. */
@@ -37,7 +41,7 @@ type MushafMap = { pageOfAyah: PageMap['pageOfAyah']; pageWords: (page: number) 
 
 export function arabicLeafBook(map: MushafMap): LeafBook {
   return {
-    key: 'ar', places: MUSHAF_PAGE_COUNT, leafCount: MUSHAF_PAGE_COUNT, step: 1,
+    key: 'ar', kind: null, places: MUSHAF_PAGE_COUNT, leafCount: MUSHAF_PAGE_COUNT, step: 1,
     leafOf: (place) => place, placeOf: (leaf) => leaf, english: null,
     pageOfAyah: (surahId, ayah) => map.pageOfAyah(surahId, ayah),
     pageWords: (page) => map.pageWords(page),
@@ -55,12 +59,14 @@ export function englishLeafBook(
   facing: boolean,
   wordCount: (surahId: number, ayah: number) => number,
   alignmentOf: (surahId: number, ayah: number) => EnglishAlignment,
+  setting = 0,
 ): LeafBook {
   const places = facing ? spreadPlaces(book.leafCount) : book.leafCount
   const flip = (at: number) => facing ? places - at : at
   const rows = new Map<number, PageWord[]>()
   return {
-    key: `en:${kind}:${facing ? 'spread' : 'leaf'}`,
+    key: `en:${kind}:${setting}:${facing ? 'spread' : 'leaf'}`,
+    kind,
     places,
     leafCount: book.leafCount,
     step: facing ? -1 : 1,
@@ -87,40 +93,100 @@ export function englishLeafBook(
   }
 }
 
+/** The place in [to] of the words that open [place] in [from]: a change of book keeps the reader's words. */
+export function samePlace(from: LeafBook, to: LeafBook, place: number): number {
+  // A spread's outer page can be blank: its words are then on the page that faces it.
+  const first = [place, place + 1, place - 1].map((at) => from.pageWords(at)?.[0]).find((word) => word != null)
+  return (first && mushafWordPage(to, first.surah_id, first.ayah_number, first.position)) ?? to.placeOf(1)
+}
+
 const verseOf = (surahId: number, ayah: number) =>
   QuranRepository.surahContent(surahId).ayahs.find((verse) => verse.number === ayah)
 
-/** The books and alignments built so far; the printed words arrive, and expire, at run time. */
-const books = new Map<EnglishLeafText, EnglishBook>()
-const alignments = new Map<string, EnglishAlignment>()
-let printed: Map<string, string> | null = null
-runtimeMushafCache?.subscribe(() => {
-  books.clear()
-  alignments.clear()
-  printed = null
-})
+/** One setting of an English book, and everything that belongs to its text. */
+interface Edition {
+  /** The [printing] of the word cache it was set from. */
+  printing: number
+  /** Counts the settings: leaves cut anew are other places. */
+  setting: number
+  book: EnglishBook
+  chapters: EnglishVerse[][]
+  alignments: Map<string, EnglishAlignment>
+}
 
-/** The verse as a leaf of [kind] prints it. */
-function printedText(kind: EnglishLeafText, surahId: number, ayah: number): string {
-  if (kind === 'translation') return verseOf(surahId, ayah)?.translation ?? ''
-  printed ??= new Map()
-  const key = `${surahId}:${ayah}`
-  let text = printed.get(key)
-  if (text == null) {
-    text = QuranRepository.glossLine(verseOf(surahId, ayah)?.words ?? [])
-    printed.set(key, text)
+/**
+ * The books set so far. The page map and the words' own English arrive, and expire, at run
+ * time: a book set from an older printing stays open until the new one is ready
+ * ([prepareEnglishBook]), with the text and the alignments its leaves were cut from.
+ */
+const editions = new Map<EnglishLeafText, Edition>()
+let printing = 0
+let settings = 0
+runtimeMushafCache?.subscribe(() => { printing++ })
+
+const textOf = (kind: EnglishLeafText, surahId: number, ayah: number) =>
+  editions.get(kind)?.chapters[surahId - 1]?.find((verse) => verse.ayah === ayah)?.text ?? ''
+
+/** The most work done between two frames, so the ink and the hand never wait for the book. */
+const SLICE_MS = 8
+
+function chapterVerses(kind: EnglishLeafText, surahId: number): EnglishVerse[] {
+  return QuranRepository.surahContent(surahId).ayahs.map((verse) => ({
+    ayah: verse.number,
+    page: runtimeMushafCache?.pageOfAyah(surahId, verse.number) ?? 0,
+    text: kind === 'translation' ? verse.translation : QuranRepository.glossLine(verse.words),
+  }))
+}
+
+const sameChapter = (a: readonly EnglishVerse[] | undefined, b: readonly EnglishVerse[]) =>
+  a?.length === b.length && a.every((verse, i) => verse.page === b[i]!.page && verse.text === b[i]!.text)
+
+/**
+ * Sets the English book of [kind] in slices, then calls [onReady]: the whole of it is half a
+ * second's work and more. Does nothing when it is already set. Returns the way to give it up.
+ */
+export function prepareEnglishBook(kind: EnglishLeafText, onReady: () => void): () => void {
+  const from = printing
+  const before = editions.get(kind)
+  if (!runtimeMushafCache?.layoutReady() || before?.printing === from) return () => {}
+  const chapters: EnglishVerse[][] = []
+  const builder = new EnglishBookBuilder()
+  const count = QuranRepository.surahs().length
+  let timer = 0
+  const slice = () => {
+    const until = performance.now() + SLICE_MS
+    while (chapters.length < count) {
+      if (performance.now() >= until) {
+        timer = window.setTimeout(slice, 0)
+        return
+      }
+      const surahId = chapters.length + 1
+      const verses = chapterVerses(kind, surahId)
+      builder.chapter(surahId, verses)
+      chapters.push(verses)
+    }
+    // Set the same as before, it is the same book: nothing moves under the reader.
+    const same = before != null && chapters.every((verses, i) => sameChapter(before.chapters[i], verses))
+    editions.set(kind, {
+      printing: from, chapters, alignments: new Map(),
+      setting: same ? before.setting : ++settings,
+      book: same ? before.book : builder.build(),
+    })
+    onReady()
   }
-  return text
+  timer = window.setTimeout(slice, 0)
+  return () => window.clearTimeout(timer)
 }
 
 export function leafAlignment(kind: EnglishLeafText, surahId: number, ayah: number): EnglishAlignment {
-  const key = `${kind}:${surahId}:${ayah}`
-  let alignment = alignments.get(key)
+  const alignments = editions.get(kind)?.alignments
+  const key = `${surahId}:${ayah}`
+  let alignment = alignments?.get(key)
   if (!alignment) {
     const words = verseOf(surahId, ayah)?.words ?? []
-    alignment = englishAlignment(printedText(kind, surahId, ayah), words,
+    alignment = englishAlignment(textOf(kind, surahId, ayah), words,
       QuranRepository.wordLemmas(surahId, ayah, words.length), kind === 'gloss')
-    alignments.set(key, alignment)
+    alignments?.set(key, alignment)
   }
   return alignment
 }
@@ -130,20 +196,34 @@ export function leafWordPosition(kind: EnglishLeafText, fragment: EnglishFragmen
   return leafAlignment(kind, fragment.surahId, fragment.ayah).positionAt(fragment, index)
 }
 
-/** Null until the page map is on this device. */
+/** The printed words of [fragment] that answer a search. */
+export function leafFlashWords(kind: EnglishLeafText, fragment: EnglishFragment, hit: MushafSearchHit): number[] {
+  return englishFlashWords(hit, fragment, textOf(kind, fragment.surahId, fragment.ayah),
+    (index) => leafWordPosition(kind, fragment, index), leafAlignment(kind, fragment.surahId, fragment.ayah).positionsIn(fragment))
+}
+
+/** The place a search hit stands at: a verse the book carries over can have it on a later leaf. */
+export function searchHitPlace(book: LeafBook, surahId: number, ayah: number, hit: MushafSearchHit): number | null {
+  const { english, kind } = book
+  if (!english || !kind || hit.text == null) return mushafWordPage(book, surahId, ayah, Math.min(...hit.positions))
+  const first = book.pageOfAyah(surahId, ayah)
+  if (first == null) return null
+  for (let place = first; ; place += book.step) {
+    const fragment = english(place).flatMap((block) => block.verses ?? [])
+      .find((verse) => verse.surahId === surahId && verse.ayah === ayah)
+    if (!fragment) return first
+    if (leafFlashWords(kind, fragment, hit).length > 0) return place
+    if (fragment.endsVerse) return first
+  }
+}
+
+/** Null until the page map is on this device and, in English, the book is set ([prepareEnglishBook]). */
 export function openLeafBook(english: boolean, kind: EnglishLeafText, facing: boolean): LeafBook | null {
   const cache = runtimeMushafCache
   if (!cache?.layoutReady()) return null
   if (!english) return arabicLeafBook(cache)
-  let book = books.get(kind)
-  if (!book) {
-    book = englishBook(QuranRepository.englishVerses().map(({ surahId, ayah, translation }) => ({
-      surahId, ayah,
-      page: cache.pageOfAyah(surahId, ayah) ?? 0,
-      text: kind === 'translation' ? translation : printedText(kind, surahId, ayah),
-    })))
-    books.set(kind, book)
-  }
-  return englishLeafBook(book, kind, facing, (surahId, ayah) => verseOf(surahId, ayah)?.words.length ?? 0,
-    (surahId, ayah) => leafAlignment(kind, surahId, ayah))
+  const edition = editions.get(kind)
+  if (!edition) return null
+  return englishLeafBook(edition.book, kind, facing, (surahId, ayah) => verseOf(surahId, ayah)?.words.length ?? 0,
+    (surahId, ayah) => leafAlignment(kind, surahId, ayah), edition.setting)
 }

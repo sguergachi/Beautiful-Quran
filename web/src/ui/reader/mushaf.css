@@ -434,6 +434,19 @@
   opacity: var(--upcoming-alpha, 0.2661);
 }
 
+/* Search hit on an English leaf: the found words breathe orange while the rest recedes.
+   Its letters are not Quran ink, so they fade where the Arabic leaf is covered. */
+.mushaf-english[data-search-flash]
+  :is(.mushaf-english-word:not([data-search-hit]), .mushaf-mark, .mushaf-basmalah, .mushaf-english-chapter) {
+  transition: opacity var(--search-focus-fade-ms, 280ms) var(--recede-ease, ease);
+}
+
+.mushaf-english[data-search-focus-active]
+  :is(.mushaf-english-text:not([data-ink='upcoming']) > .mushaf-english-word:not([data-search-hit]),
+    .mushaf-mark:not([data-state='Upcoming']), .mushaf-basmalah, .mushaf-english-chapter) {
+  opacity: var(--search-background-alpha, 0.4);
+}
+
 /* Orange and glimmer are laid in the letters themselves. */
 .mushaf-english-word--tint {
   color: transparent;

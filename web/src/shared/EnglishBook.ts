@@ -5,9 +5,8 @@ import type { PreparedTimings } from './HighlightEngine'
 import type { AudibleSilence } from './WaslByVoice'
 import type { Rewind, RewindCovers } from './RepeatRewind'
 
-/** One verse of the translation, in the order it is printed. */
+/** One verse of a chapter's translation, in the order it is printed. */
 export interface EnglishVerse {
-  surahId: number
   ayah: number
   /** The Madinah page the verse begins on. */
   page: number
@@ -28,13 +27,18 @@ export interface EnglishBook {
   leaf(leaf: number): EnglishLeafBlock[]
 }
 
-export function englishBook(verses: readonly EnglishVerse[]): EnglishBook {
-  return shared.englishBook(
-    Int32Array.from(verses, (verse) => verse.surahId),
-    Int32Array.from(verses, (verse) => verse.ayah),
-    Int32Array.from(verses, (verse) => verse.page),
-    verses.map((verse) => verse.text),
-  ) as EnglishBook
+/** Sets the book a chapter at a time, in order: the chapters are independent, so a frame can go between two. */
+export class EnglishBookBuilder {
+  private readonly core = new shared.JsEnglishBookBuilder()
+
+  chapter(surahId: number, verses: readonly EnglishVerse[]): void {
+    this.core.chapter(surahId, Int32Array.from(verses, (verse) => verse.ayah),
+      Int32Array.from(verses, (verse) => verse.page), verses.map((verse) => verse.text))
+  }
+
+  build(): EnglishBook {
+    return this.core.build() as EnglishBook
+  }
 }
 
 export type EnglishAlignment = shared.JsEnglishAlignment
