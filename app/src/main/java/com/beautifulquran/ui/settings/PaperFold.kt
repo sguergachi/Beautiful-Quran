@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.beautifulquran.ui.theme.PaperPhysics
 import kotlin.math.roundToInt
 
@@ -156,20 +158,26 @@ internal class FoldPlace(val fold: PaperFold, val row: Int, private val under: F
     }
 }
 
-/** Gives the row the room its fold has opened, and its ink when that has come up. */
-internal fun Modifier.unfolds(place: FoldPlace): Modifier = this
-    // Cut at the paper's edge only: a wash runs on past the sides.
+/**
+ * Gives the row the room its fold has opened, and its ink when that has come up.
+ * With a [lift] it stands that far up into the row above, and takes less room.
+ */
+internal fun Modifier.unfolds(place: FoldPlace, lift: Dp = 0.dp): Modifier = this
+    // Cut at the paper's edge only: a wash runs on past the sides, a lifted row
+    // past its top.
     .drawWithContent {
         if (place.moving) {
-            clipRect(left = -size.width, right = size.width * 2f) { this@drawWithContent.drawContent() }
+            clipRect(left = -size.width, top = -lift.toPx(), right = size.width * 2f) { this@drawWithContent.drawContent() }
         } else {
             drawContent()
         }
     }
     .layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        place.fold.measured(place.row, placeable.height)
-        layout(placeable.width, place.left().coerceIn(0, placeable.height)) {
-            placeable.placeWithLayer(0, 0) { alpha = place.ink(placeable.height) }
+        val up = lift.roundToPx()
+        val height = (placeable.height - up).coerceAtLeast(0)
+        place.fold.measured(place.row, height)
+        layout(placeable.width, place.left().coerceIn(0, height)) {
+            placeable.placeWithLayer(0, -up) { alpha = place.ink(height) }
         }
     }

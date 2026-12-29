@@ -1283,8 +1283,8 @@ not the app's.
   from the name past the last style, every style and its chapters inside it, ruled off
   only at its top and its foot. The style in use, with its chapters, is washed once
   more inside that, between hairlines of its own, and 10 dp of the reciter's wash
-  shows below the last style so that one is held as well. In the names' column a quiet
-  `Pick which recitation style` says that the rows under it are choices. Rejected: two
+  shows below the last style so that one is held as well. In the names' column a quiet italic
+  `Pick recitation style`, close between the two, says that the rows under it are choices. Rejected: two
   separate bands with bare paper between (they said "chosen" twice, of two things), and
   the style's alone (the reciter left plain looked unchosen). One
   play mark only: the style's while it can be seen, else the reciter's.
@@ -1316,7 +1316,16 @@ not the app's.
   28 dp beneath it for every chapter, so the portrait column is where progress is
   read. A gold hairline filled in thick ink that went grey when whole, on some
   voices and not others, read as three different marks. TalkBack hears the share
-  with the voice (`74% downloaded`). A bar under every voice ran a few
+  with the voice (`74% downloaded`). **The wheel under a
+  portrait comes out of it** (`RingCarry`): as the reciter unfolds, the portrait's ring
+  fades and the All chapters wheel, ring and arrow together, slides out from underneath
+  the portrait to its row; folding, it goes back under and the ring returns. Nothing of
+  it shows inside the portrait's circle, and its ink comes up over the 10 dp outside
+  that edge. So an open reciter's portrait has no ring, and the same share is never
+  shown twice. With several styles each one's wheel comes out. It leaves with the fold
+  but on `PaperPhysics.turn` (~0.4 s): on the paper's own clock it was there before it
+  could be followed. Rejected: the portrait's big ring sliding down and shrinking into
+  the wheel, a hoop crossing the page. A bar under every voice ran a few
   pixels from the chosen band's own rule, and one under every kept chapter was a
   page of full black bars that said only what the closed ring already did. On this leaf
   a line out to the sheet's edges means one thing, *chosen*. The one other rule stays

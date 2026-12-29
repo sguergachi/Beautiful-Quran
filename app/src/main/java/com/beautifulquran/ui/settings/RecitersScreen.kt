@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -129,6 +133,10 @@ private val RowPad = 8.dp
 
 /** Half the gap between two reciters, inside the block each of them washes. */
 private val BlockPad = 3.dp
+
+/** How far the line over the styles sits up into the air under the reciter's row,
+ * so that it is as close to the one as to the others. */
+private val LabelLift = 8.dp
 
 /** What a reciter's wash shows of itself below the last of their styles. */
 private val GroupFoot = 10.dp
@@ -247,6 +255,7 @@ internal fun RecitersPage(
         }
         val groups = remember(visibleRows) { reciterGroups(visibleRows) }
         val washInk = MaterialTheme.colorScheme.primary
+        var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
         LazyColumn(
             state = list,
             modifier = Modifier
@@ -255,7 +264,12 @@ internal fun RecitersPage(
                     color = MaterialTheme.colorScheme.background,
                     top = 20.dp,
                     bottom = 40.dp,
-                ),
+                )
+                .onPlaced { page = it }
+                .drawBehind {
+                    val sheet = page?.takeIf { it.isAttached } ?: return@drawBehind
+                    clipRect { folds.rings.values.forEach { with(it) { draw(sheet) } } }
+                },
             contentPadding = PaddingValues(horizontal = pageMargin),
         ) {
             item(key = "reciters-header") {
@@ -333,6 +347,7 @@ internal fun RecitersPage(
                 val isChosen = reciterRow.reciter.id == selectedReciterId
                 val reciterId = reciterRow.reciter.id
                 val fold = folds.chapters.getValue(reciterId)
+                val rings = folds.rings.getValue(reciterRow.reciter.name)
                 val expanded = catalogLoaded && fold.open
                 // Folding its reciter lifts a style's wash as the reciter's lays.
                 val washed = isChosen && within?.fold?.open != false
@@ -368,7 +383,8 @@ internal fun RecitersPage(
                 val toggle: () -> Unit = {
                     if (catalogLoaded) {
                         pending = null
-                        coroutineScope.launch { fold.toggle() }
+                        // A style's wheel stays in its row; only a reciter's come out from under the portrait.
+                        coroutineScope.launch { if (style) fold.toggle() else rings.toggle() }
                     }
                 }
                 val voiceCanLetGo = !busy && (paused || reciterRow.bytes > 0L)
@@ -429,6 +445,7 @@ internal fun RecitersPage(
                                             onAction = onVoiceAction,
                                             onArm = { pending = Pending.DeleteReciter(reciterId) },
                                             onDelete = onVoiceDelete,
+                                            ringEnd = rings.foot(reciterId),
                                         )
                                     },
                                     note = voiceKeptFact(reciterRow),
@@ -456,7 +473,12 @@ internal fun RecitersPage(
                                 detail = AnnotatedString(reciterVoiceLine(reciter)),
                                 // How much is kept is drawn round the portrait.
                                 portrait = {
-                                    ReciterPortrait(reciter, kept = voiceShare, chosen = isChosen)
+                                    ReciterPortrait(
+                                        reciter,
+                                        kept = voiceShare,
+                                        chosen = isChosen,
+                                        ringEnd = rings.head,
+                                    )
                                 },
                                 note = voiceKeptFact(reciterRow),
                                 pageMargin = pageMargin,
@@ -494,6 +516,7 @@ internal fun RecitersPage(
                                     onAction = onVoiceAction,
                                     onArm = { pending = Pending.DeleteReciter(reciterId) },
                                     onDelete = onVoiceDelete,
+                                    ringEnd = rings.foot(reciterId),
                                 )
                                 TotalsRule()
                             }
@@ -627,6 +650,7 @@ internal fun RecitersPage(
                     return@forEach
                 }
                 val groupFold = folds.styles.getValue(group.name)
+                val rings = folds.rings.getValue(group.name)
                 val open = groupFold.open
                 val ids = group.voices.map { it.reciter.id }
                 val chosen = group.voices.map { it.reciter }.firstOrNull { it.id == selectedReciterId }
@@ -637,7 +661,7 @@ internal fun RecitersPage(
                 val standsForChosen = chosen != null && !open
                 val fold: () -> Unit = {
                     pending = null
-                    coroutineScope.launch { groupFold.toggle() }
+                    coroutineScope.launch { rings.toggle() }
                 }
                 // Choosing the reciter chooses one of the styles and unfolds
                 // them, so the other is one tap away. With one of them already
@@ -672,6 +696,7 @@ internal fun RecitersPage(
                                     group.voices.first().reciter,
                                     kept = chaptersProgressFraction(together) ?: 0f,
                                     chosen = chosen != null,
+                                    ringEnd = rings.head,
                                 )
                             },
                             note = listOfNotNull(
@@ -690,14 +715,15 @@ internal fun RecitersPage(
                     item(key = "styles-${group.name}") {
                         val place = FoldPlace(groupFold, 0)
                         Text(
-                            text = "Pick which recitation style",
+                            text = "Pick recitation style",
                             style = MaterialTheme.typography.labelSmall,
+                            fontStyle = FontStyle.Italic,
                             color = QuranTheme.ink.muted,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .inkBlockWash(chosen != null, washInk, pageMargin, ruleTop = false) { place.atEdge() }
-                                .unfolds(place)
-                                .padding(start = (ReciterPortraitSizeDp + ReciterPortraitGapDp).dp, top = 12.dp, bottom = 8.dp),
+                                .unfolds(place, lift = LabelLift)
+                                .padding(start = (ReciterPortraitSizeDp + ReciterPortraitGapDp).dp, bottom = 4.dp),
                         )
                     }
                     group.voices.forEachIndexed { i, one -> 
@@ -709,7 +735,7 @@ internal fun RecitersPage(
                                 delay(RowChoiceMs.toLong())
                                 if (!groupFold.open) return@launch
                                 folds.showHead(group, i)
-                                if (groupFold.open) groupFold.toggle()
+                                if (groupFold.open) rings.toggle()
                             }
                         }
                     }
@@ -777,6 +803,11 @@ private class ReciterFolds(
         ) { roomUnder("group-$name") }
     }
 
+    /** By reciter: the portrait's ring, and the wheels that come out from under it. */
+    val rings: Map<String, RingCarry> = reciters.groupBy { it.name }.mapValues { (name, voices) ->
+        RingCarry(styles[name] ?: chapters.getValue(voices.single().id), voices.map { it.id })
+    }
+
     /**
      * Brings the head of [group] back when a style picked under it, its [place]th,
      * was reached by scrolling past another's chapters: the styles fold up into
@@ -825,11 +856,12 @@ private fun DownloadRow(
     onAction: (String) -> Unit,
     onArm: () -> Unit,
     onDelete: () -> Unit,
+    ringEnd: RingCarry.End? = null,
 ) {
     val armed = prompt != null
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Under the portrait and its ring, a smaller one of its own.
-        DownloadWheel(subject, share, action, prompt, canLetGo, enabled, onAction, onArm, onDelete)
+        DownloadWheel(subject, share, action, prompt, canLetGo, enabled, onAction, onArm, onDelete, ringEnd)
         Spacer(Modifier.width(ReciterPortraitGapDp.dp))
         Column(
             modifier = Modifier
@@ -898,6 +930,7 @@ private fun DownloadWheel(
     onAction: (String) -> Unit,
     onArm: () -> Unit,
     onDelete: () -> Unit,
+    ringEnd: RingCarry.End? = null,
 ) {
     val armed = prompt != null
     KeptWheel(
@@ -915,6 +948,7 @@ private fun DownloadWheel(
             }
         },
         modifier = Modifier.width(ReciterPortraitSizeDp.dp),
+        ringEnd = ringEnd,
     )
 }
 

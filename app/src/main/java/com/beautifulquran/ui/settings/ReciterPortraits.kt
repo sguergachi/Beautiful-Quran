@@ -44,6 +44,8 @@ internal fun ReciterPortrait(
     kept: Float,
     chosen: Boolean,
     modifier: Modifier = Modifier,
+    /** Its ring, which fades as the wheels below come out from under the portrait. */
+    ringEnd: RingCarry.End? = null,
 ) {
     val strength = animateFloatAsState(
         if (chosen) 1f else UnchosenPrintAlpha,
@@ -53,7 +55,14 @@ internal fun ReciterPortrait(
     Box(
         modifier = modifier
             .size(ReciterPortraitSizeDp.dp)
-            .keptRing(kept, diameter = PortraitRingDp.dp, stroke = 2.dp, whenEmpty = false),
+            .ringEnd(ringEnd)
+            .keptRing(
+                kept,
+                diameter = PortraitRingDp.dp,
+                stroke = KeptRingStrokeDp.dp,
+                whenEmpty = false,
+                strength = { ringEnd?.ink() ?: 1f },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val portrait = reciterPortraitResource(reciter)
@@ -130,7 +139,7 @@ private const val PortraitPrintDp = 56
 
 /** Pale enough to stand back, strong enough to know the face by. */
 private const val UnchosenPrintAlpha = 0.55f
-private const val PortraitRingDp = 60
+internal const val PortraitRingDp = 60
 private const val InitialsDropEm = 0.13f
 private const val LuminanceRed = 0.2126f
 private const val LuminanceGreen = 0.7152f

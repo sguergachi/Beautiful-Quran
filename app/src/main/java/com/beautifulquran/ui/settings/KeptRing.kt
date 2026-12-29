@@ -10,16 +10,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,32 +59,47 @@ internal fun Modifier.keptRing(
     whenEmpty: Boolean = true,
     /** The bin inside may ask: the ring takes the same red as the drop reaches it. */
     drop: RedDrop? = null,
+    /** How much of it to draw, asked while drawing: a portrait's fades as the
+     * wheels under it come out ([RingCarry]). */
+    strength: () -> Float = { 1f },
 ): Modifier {
     val ink = MaterialTheme.colorScheme.onSurface
     val red = lettingGoInk()
     val kept = animateFloatAsState(share, tween(240), label = "kept ring")
     val present = animateFloatAsState(if (whenEmpty || share > 0f) 1f else 0f, tween(240), label = "ring present")
     return drawBehind {
-        if (present.value <= 0f) return@drawBehind
-        val width = stroke.toPx()
-        val radius = (diameter.toPx() - width) / 2f
-        val sweep = 360f * kept.value.coerceIn(0f, 1f)
-        // Two arcs end to end, not one over the other: the dark part would
-        // otherwise carry the faint one's ink as well.
-        fun arc(from: Float, degrees: Float, alpha: Float, asking: Float) = drawArc(
-            brush = ink.copy(alpha = alpha * present.value).let { rest ->
-                if (drop == null) SolidColor(rest) else with(drop) { ink(rest, red.copy(alpha = asking)) }
-            },
-            startAngle = from - 90f,
-            sweepAngle = degrees,
-            useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius),
-            size = Size(radius * 2f, radius * 2f),
-            style = Stroke(width),
-        )
-        if (sweep < 360f) arc(sweep, 360f - sweep, RingRestAlpha, asking = RingAskingRestAlpha)
-        if (sweep > 0f) arc(0f, sweep, RingKeptAlpha, asking = 1f)
+        keptRingArcs(ink, center, diameter.toPx(), stroke.toPx(), kept.value, present.value * strength()) { rest, asking ->
+            if (drop == null) SolidColor(rest) else with(drop) { ink(rest, red.copy(alpha = asking)) }
+        }
     }
+}
+
+/** The ring itself: dark to the [share], faint the rest of the way round. */
+internal fun DrawScope.keptRingArcs(
+    ink: Color,
+    centre: Offset,
+    diameter: Float,
+    stroke: Float,
+    share: Float,
+    strength: Float,
+    brush: (rest: Color, asking: Float) -> Brush = { rest, _ -> SolidColor(rest) },
+) {
+    if (strength <= 0f) return
+    val radius = (diameter - stroke) / 2f
+    val sweep = 360f * share.coerceIn(0f, 1f)
+    // Two arcs end to end, not one over the other: the dark part would
+    // otherwise carry the faint one's ink as well.
+    fun arc(from: Float, degrees: Float, alpha: Float, asking: Float) = drawArc(
+        brush = brush(ink.copy(alpha = alpha * strength), asking),
+        startAngle = from - 90f,
+        sweepAngle = degrees,
+        useCenter = false,
+        topLeft = Offset(centre.x - radius, centre.y - radius),
+        size = Size(radius * 2f, radius * 2f),
+        style = Stroke(stroke),
+    )
+    if (sweep < 360f) arc(sweep, 360f - sweep, RingRestAlpha, asking = RingAskingRestAlpha)
+    if (sweep > 0f) arc(0f, sweep, RingKeptAlpha, asking = 1f)
 }
 
 /**
@@ -109,6 +127,8 @@ internal fun KeptWheel(
     /** The bin is red, and the next press deletes. */
     armed: Boolean = false,
     onHold: (() -> Unit)? = null,
+    /** Set where this wheel comes out from under the reciter's portrait. */
+    ringEnd: RingCarry.End? = null,
 ) {
     val glyph = when {
         armed || action == "Delete" -> WheelGlyph.Bin
@@ -116,6 +136,16 @@ internal fun KeptWheel(
         else -> WheelGlyph.Arrow
     }
     val drop = rememberRedDrop(armed)
+    if (ringEnd != null) {
+        val ink = MaterialTheme.colorScheme.onSurface
+        val green = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else WaitingAlpha)
+        SideEffect {
+            ringEnd.wheel = { centre, edge ->
+                keptRingArcs(ink, centre, WheelDp.dp.toPx(), KeptRingStrokeDp.dp.toPx(), share, 1f) { rest, _ -> edge(rest) }
+                wheelGlyph(glyph, centre, edge(green))
+            }
+        }
+    }
     Box(
         modifier = modifier
             .semantics {
@@ -131,11 +161,20 @@ internal fun KeptWheel(
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
-            .keptRing(share, diameter = WheelDp.dp, stroke = WheelStrokeDp.dp, drop = drop)
+            .ringEnd(ringEnd)
+            .keptRing(
+                share,
+                diameter = WheelDp.dp,
+                stroke = KeptRingStrokeDp.dp,
+                drop = drop,
+                strength = { ringEnd?.ink() ?: 1f },
+            )
             .redPool(drop, within = (WheelDp / 2f).dp),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") { WheelMark(it, enabled, drop) }
+        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") {
+            WheelMark(it, enabled, drop, strength = { ringEnd?.ink() ?: 1f })
+        }
     }
 }
 
@@ -168,23 +207,33 @@ internal fun lettingGoInk(): Color = LocalQuranAccents.current.bookmarkRibbon
 
 /** Green, every one of them: each is something to press. Red where the [drop] has run. */
 @Composable
-private fun WheelMark(glyph: WheelGlyph, enabled: Boolean, drop: RedDrop, modifier: Modifier = Modifier) {
+private fun WheelMark(
+    glyph: WheelGlyph,
+    enabled: Boolean,
+    drop: RedDrop,
+    modifier: Modifier = Modifier,
+    strength: () -> Float = { 1f },
+) {
     val green = MaterialTheme.colorScheme.primary
     val red = lettingGoInk()
-    Canvas(modifier.size(WheelGlyphDp.dp).alpha(if (enabled) 1f else 0.4f)) {
-        val ink = with(drop) { ink(green, red) }
-        glyph.strokes.forEach { points ->
-            val path = Path()
-            points.forEachIndexed { n, (x, y) ->
-                val px = center.x + x.dp.toPx()
-                val py = center.y + y.dp.toPx()
-                if (n == 0) path.moveTo(px, py) else path.lineTo(px, py)
-            }
-            drawPath(
-                path, ink,
-                style = Stroke(WheelStrokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
+    Canvas(modifier.size(WheelGlyphDp.dp).alpha(if (enabled) 1f else WaitingAlpha)) {
+        wheelGlyph(glyph, center, with(drop) { ink(green, red) }, strength())
+    }
+}
+
+private fun DrawScope.wheelGlyph(glyph: WheelGlyph, centre: Offset, ink: Brush, strength: Float = 1f) {
+    if (strength <= 0f) return
+    glyph.strokes.forEach { points ->
+        val path = Path()
+        points.forEachIndexed { n, (x, y) ->
+            val px = centre.x + x.dp.toPx()
+            val py = centre.y + y.dp.toPx()
+            if (n == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
+        drawPath(
+            path, ink, strength,
+            style = Stroke(KeptRingStrokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
     }
 }
 
@@ -204,11 +253,14 @@ private enum class WheelGlyph(vararg val strokes: List<Pair<Float, Float>>) {
 }
 
 private const val GlyphMs = 110
-private const val WheelDp = 28
+
+/** The mark of a wheel that cannot be pressed just now. */
+private const val WaitingAlpha = 0.4f
+internal const val WheelDp = 28
 private const val WheelGlyphDp = 15
 
 /** One pen for the ring and the mark inside it, so they weigh the same. */
-private const val WheelStrokeDp = 2
+internal const val KeptRingStrokeDp = 2
 private const val RingKeptAlpha = 0.62f
 private const val RingRestAlpha = 0.13f
 private const val RingAskingRestAlpha = 0.34f
