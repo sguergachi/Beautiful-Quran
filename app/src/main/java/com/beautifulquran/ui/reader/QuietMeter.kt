@@ -92,7 +92,7 @@ internal object QuietMeter {
             try {
                 report.value = listOf("Measuring for about a minute and a half. Keep the phone still on this screen.")
                 val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    runCatching { TarjiVersePulse.verseBytes(app, url) }.getOrNull()
+                    runCatching { VerseReading.verseBytes(app, url) }.getOrNull()
                 }
                 if (bytes == null) {
                     report.value = listOf("Could not read the last verse's audio.")
@@ -113,7 +113,7 @@ internal object QuietMeter {
                 val anyCore = if (levels == null) null else phase(battery, BUSY_MS, "Native, any core", work = nativeWork)
                 val rest2 = phase(battery, IDLE_MS, "At rest") { 0.0 }
                 val decode = phase(battery, BUSY_MS, "Full decode") {
-                    val pcm = TarjiVersePulse.decodeBytes(bytes)
+                    val pcm = FullDecode.decodeBytes(bytes)
                     if (pcm != null) EnglishPauses.analyze(pcm.pcm, pcm.hopSamples, pcm.hopMs)
                     pcm?.let { it.pcm.size / it.hopSamples * it.hopMs } ?: 0.0
                 }

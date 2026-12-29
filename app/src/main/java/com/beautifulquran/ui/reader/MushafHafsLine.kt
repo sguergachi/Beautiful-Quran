@@ -589,8 +589,12 @@ private fun MushafQcfWord(
             ) {
                 // Waiting words carry no bloom at all now: their dim is the
                 // node's own alpha, so nothing rectangular is ever drawn over
-                // a glyph.
-                emptyList()
+                // a glyph. The next word only builds its light.
+                if (glintInk != null && InkEngine.tuning.activeLightInk != null && (motion?.paperAhead ?: -1f) > -1f) {
+                    listOf(ShapedWordBloom.LightWarm(rendered.wordRanges[0]))
+                } else {
+                    emptyList()
+                }
             } else {
                 buildShapedBlooms(
                     motions = listOf(motion),
@@ -692,7 +696,12 @@ private fun MushafQcfWord(
                         // ink is masked by its own coverage and no edge can
                         // fall across a tail, high mark, or circled number.
                         Modifier
-                            .glyphLayerAlpha { recessAlpha() }
+                            // The glimmer's halo is drawn inside this layer.
+                            .glyphLayerAlpha(
+                                bleed = glowLayerBleed(
+                                    if (glintInk != null) InkEngine.tuning.glintGlowRadius else 0f,
+                                ),
+                            ) { recessAlpha() }
                             .letterFadeIn(
                                 progress = { wordSweep() },
                                 rtl = true,

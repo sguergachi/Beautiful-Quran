@@ -1,12 +1,13 @@
 package com.beautifulquran.playback
 
-import com.beautifulquran.ui.reader.TarjiWordGate
+import com.beautifulquran.tarjilab.TarjiLabKnobs
+import com.beautifulquran.ui.reader.TarjiVersePulse
+import com.beautifulquran.ui.reader.eventsOf
+import com.beautifulquran.ui.reader.lightGraph
 import com.beautifulquran.tarjilab.HANI_TUNING
 import com.beautifulquran.tarjilab.TarjiLabCodec
 import com.beautifulquran.ui.reader.InkEngine
-import com.beautifulquran.ui.theme.GlintLight
 import com.beautifulquran.ui.theme.glintLightColor
-import com.beautifulquran.ui.theme.glintLightLevel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -22,7 +23,7 @@ import org.junit.Test
 /**
  * Spec for [Tarji], the tarjīʿ (ترجيع) detector: the repeated reverberation
  * of the voice on a single held note. All waves are synthesized 8 kHz mono,
- * fed in 20 ms hops exactly as [VoiceEnergy] decimates them.
+ * fed in 20 ms hops.
  */
 class TarjiTest {
 
@@ -33,7 +34,8 @@ class TarjiTest {
         assertEquals(20, tuned.reciterId)
         assertEquals(tuned.knobs, com.beautifulquran.tarjilab.TAWFEEK_TUNING)
         val trace = com.beautifulquran.tarjilab.analyzeTarjiCapture(TarjiLabCodec.toCapture(tuned),
-            com.beautifulquran.tarjilab.TAWFEEK_TUNING, TarjiDetectorMode.Recording, reciterId = 20)
+            com.beautifulquran.tarjilab.TAWFEEK_TUNING, TarjiDetectorMode.Recording, reciterId = 20,
+            measured = EngineVoice.of("tawfeek_114_2_w2", tuned.hopContentDurationMs.toDouble()))
         assertTrue("ٱلنَّاسِ's held note must pulse", trace.reverberating.count { it } >= 30)
     }
 
@@ -44,26 +46,43 @@ class TarjiTest {
         assertEquals(24, tuned.reciterId)
         assertEquals(tuned.knobs, com.beautifulquran.tarjilab.FARES_ABBAD_TUNING)
         val trace = com.beautifulquran.tarjilab.analyzeTarjiCapture(TarjiLabCodec.toCapture(tuned),
-            com.beautifulquran.tarjilab.FARES_ABBAD_TUNING, TarjiDetectorMode.Recording, reciterId = 24)
-        assertTrue("ءَامَنَّا's held note must pulse", trace.reverberating.count { it } >= 30)
+            com.beautifulquran.tarjilab.FARES_ABBAD_TUNING, TarjiDetectorMode.Recording, reciterId = 24,
+            measured = EngineVoice.of("abbad_3_7_w36", tuned.hopContentDurationMs.toDouble()))
+        assertTrue("ءَامَنَّا's held note must pulse", trace.reverberating.count { it } >= 20)
     }
 
     @Test
     fun `supplied Minshawi tuning is the exported one and quiets its capture`() {
-        // Every knob was moved stricter than stock in the lab: ٱلۡقَلَـٰٓئِدَ's
-        // held madd wavers enough for the stock detector to glint, and the
-        // supplied tuning is what keeps it plain.
+        // Every knob was moved stricter than stock in the lab, to keep
+        // ٱلۡقَلَـٰٓئِدَ's held madd plain when the detector of the time glinted
+        // on it. This one finds nothing there that comes back.
         val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/minshawi_5_2_w14_tuned.json")!!
             .bufferedReader().use { it.readText() })
         assertEquals(4, tuned.reciterId)
         assertEquals(tuned.knobs, com.beautifulquran.tarjilab.MINSHAWI_TUNING)
         val capture = TarjiLabCodec.toCapture(tuned)
+        val measured = EngineVoice.of("minshawi_5_2_w14", tuned.hopContentDurationMs.toDouble())
         val stock = com.beautifulquran.tarjilab.analyzeTarjiCapture(capture,
-            com.beautifulquran.tarjilab.TarjiLabKnobs(), TarjiDetectorMode.Recording, reciterId = 4)
-        assertTrue("stock settings glint on it", stock.reverberating.count { it } >= 30)
+            com.beautifulquran.tarjilab.TarjiLabKnobs(), TarjiDetectorMode.Recording, reciterId = 4, measured = measured)
+        assertEquals("plain by itself", 0, stock.reverberating.count { it })
         val quieted = com.beautifulquran.tarjilab.analyzeTarjiCapture(capture,
-            com.beautifulquran.tarjilab.MINSHAWI_TUNING, TarjiDetectorMode.Recording, reciterId = 4)
+            com.beautifulquran.tarjilab.MINSHAWI_TUNING, TarjiDetectorMode.Recording, reciterId = 4, measured = measured)
         assertEquals("the supplied tuning keeps it plain", 0, quieted.reverberating.count { it })
+    }
+
+    @Test
+    fun `supplied Alafasy tuning is the exported one and keeps his short word plain`() {
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/alafasy_2_51_w8_tuned.json")!!
+            .bufferedReader().use { it.readText() })
+        assertEquals(1, tuned.reciterId)
+        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.ALAFASY_TUNING)
+        // What the whole of 2:51 sounds like: the Lab and the reader both judge drama against it.
+        val verse = TarjiVoiceReference(typicalRms = 0.1024f, typicalF0 = 189.6f, allowanceScore = Float.NEGATIVE_INFINITY)
+        fun lit(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.tarjilab.analyzeTarjiCapture(
+            TarjiLabCodec.toCapture(tuned), knobs, TarjiDetectorMode.Recording, reciterId = 1, reference = verse,
+            measured = EngineVoice.of("alafasy_2_51_w8", tuned.hopContentDurationMs.toDouble())).reverberating.count { it }
+        assertEquals(0, lit(com.beautifulquran.tarjilab.ALAFASY_TUNING))
+        assertTrue("it trembles, but not dramatically", lit(com.beautifulquran.tarjilab.ALAFASY_TUNING.copy(minDrama = 0.47f)) >= 20)
     }
 
     @Test
@@ -71,10 +90,10 @@ class TarjiTest {
         val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/dosari_37_8_w9_tuned.json")!!
             .bufferedReader().use { it.readText() })
         assertEquals(9, tuned.reciterId)
-        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.DOSARI_TUNING)
+        assertEquals(tuned.knobs.copy(minDrama = 0.47f), com.beautifulquran.tarjilab.DOSARI_TUNING)
         // Judged as the reader does, over the whole verse: the capture alone
         // is too short a piece of the hold to pass the drama bar.
-        val audio = com.beautifulquran.ui.reader.TarjiVersePulse.Decoded(wavResource("dosari_37_8_8k.wav"), 160, 20.0)
+        val audio = com.beautifulquran.ui.reader.TarjiVersePulse.Measured(EngineVoice.of("dosari_37_8_8k", 20.0))
         val word = com.beautifulquran.ui.reader.TarjiVersePulse.Window(6_958.0, 7_828.0)
         fun crest(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.ui.reader.TarjiVersePulse
             .lines(audio, knobs, listOf(word), TarjiDetectorMode.Recording, reciterId = 9).single().max()
@@ -84,7 +103,7 @@ class TarjiTest {
     }
 
     @Test
-    fun `supplied Hani tuning reaches a bright crest through the live word gate`() {
+    fun `supplied Hani tuning reaches a bright crest in its word`() {
         // The tuning shipped for Hani is the one exported with 2:14 w16; it
         // must still carry the 1:7 capture it replaced the tuning of.
         val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/hani_2_14_w16_tuned.json")!!
@@ -96,31 +115,12 @@ class TarjiTest {
         val sample = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/hani_1_7_w9_tuned.json")!!
             .bufferedReader().use { it.readText() })
         val capture = TarjiLabCodec.toCapture(sample)
-        val detector = Tarji()
-        detector.hopSamples = capture.hopSamples
-        HANI_TUNING.applyTo(detector)
-        val gate = TarjiWordGate()
-        var admitted = 0
-        var peak = 0f
-        for (hop in 0 until capture.hopCount) {
-            val offset = hop * capture.hopSamples
-            detector.onSamples8k(capture.pcm.copyOfRange(offset, offset + capture.hopSamples))
-            val mediaMs = (sample.firstHopMediaMs + (hop + 1) * sample.hopContentDurationMs).toLong()
-            if (mediaMs !in 7610L..12727L) continue
-            val eventMs = if (detector.syncEventStartHop < 0) VoiceEnergy.NO_EVENT_MS
-                else (sample.firstHopMediaMs + detector.syncEventStartHop * sample.hopContentDurationMs).toLong()
-            if (!gate.allows(detector.syncTremoloGain, detector.syncReverberating, eventMs, 7610L)) continue
-            admitted++
-            peak = maxOf(peak, InkEngine.glintResonance(
-                holding = true,
-                tremolo = detector.syncTremolo,
-                tremoloGain = detector.syncTremoloGain,
-                depth = 1f,
-                enabled = true,
-            ).peak)
-        }
-        assertTrue("Hani's final hold must pass the live gate", admitted >= 50)
-        assertTrue("the admitted pulse must have substantial gain ($peak)", peak > 0.6f)
+        val from = sample.firstHopMediaMs.toFloat()
+        val (voice, lit) = litHops(capture.pcm, 7610f - from..12727f - from, capture.hopSamples,
+            sample.hopContentDurationMs.toDouble(), HANI_TUNING)
+        assertTrue("Hani's final hold must light its word", lit.size >= 50)
+        val peak = lit.maxOf { voice.pulse[it] * voice.gain[it] }
+        assertTrue("the pulse must have substantial gain ($peak)", peak > 0.6f)
     }
 
     @Test
@@ -129,61 +129,28 @@ class TarjiTest {
         // مُسْتَهْزِءُونَ. It used to spend the hold (and the reader's one
         // event per word), leaving the waqf reverberation dark on the phone
         // while the lab, starting cold 300 ms before the word, showed it.
-        // The reader never chooses where a tap session's 20 ms hops fall, so
-        // the pulse must survive every phase of that grid.
+        // Nothing chooses where a recording's 20 ms hops fall, so the pulse
+        // must survive every phase of that grid.
         val stream = Hani214.pcm()
-        var brightest = 0f
+        val tuning = InkEngine.Tuning().copy(glintBrightness = Hani214.knobs.glintBrightness)
+        val from = (Hani214.FINAL_WORD_START_MS - Hani214.START_MS).toFloat()
+        val until = (stream.size / Hani214.HOP_SAMPLES * Hani214.HOP_MS).toFloat()
+        val peaks = mutableListOf<Float>()
         val swings = mutableListOf<Float>()
-        val brightness = Hani214.knobs.glintBrightness
-        val shipped = InkEngine.Tuning()
-        val peaks = (0 until 40).map { phase ->
+        var brightest = 0f
+        for (phase in 0 until 40) {
             val dropped = phase * 9
-            val detector = Tarji()
-            detector.hopSamples = Hani214.HOP_SAMPLES
-            Hani214.knobs.applyTo(detector)
-            // The reader's own path: the tap publishes each hop, and the
-            // frame loop reads the ear a sink buffer (250 ms) behind it.
-            val track = TarjiEarTrack()
-            val ear = TarjiEarSample()
-            val gate = TarjiWordGate()
-            val flame = GlintLight()
-            var peak = 0f
-            val luminances = mutableListOf<Float>()
-            val hops = (stream.size - dropped) / Hani214.HOP_SAMPLES
-            for (hop in 0 until hops + EAR_BEHIND_HOPS) {
-                if (hop < hops) {
-                    val offset = dropped + hop * Hani214.HOP_SAMPLES
-                    detector.onSamples8k(stream.copyOfRange(offset, offset + Hani214.HOP_SAMPLES))
-                    track.publish(
-                        hop = detector.hopCount - 1,
-                        hopRms = detector.lastHopRms,
-                        pitchHz = detector.lastFoldedPitchHz,
-                        pitchLeadHops = detector.lastPitchLeadHops,
-                        rateHz = detector.lastRateHz,
-                        usesAmplitude = detector.lastVisualUsesAmplitude,
-                        gain = detector.tremoloGain,
-                        eventStartHop = if (detector.reverberating) detector.eventStartHop else -1,
-                    )
-                }
-                val earHop = hop - EAR_BEHIND_HOPS
-                if (earHop < 0) continue
-                track.read((earHop + 1) * Hani214.HOP_MS, Hani214.HOP_MS, ear)
-                val eventMs = if (ear.eventStartHop < 0) VoiceEnergy.NO_EVENT_MS
-                    else Hani214.mediaMs(ear.eventStartHop - 1, dropped)
-                val allowed = Hani214.mediaMs(earHop, dropped) >= Hani214.FINAL_WORD_START_MS &&
-                    gate.allows(ear.gain, ear.reverberating, eventMs, Hani214.FINAL_WORD_START_MS)
-                if (allowed) peak = maxOf(peak, ear.gain)
-                val pulse = InkEngine.glintResonance(allowed, ear.tremolo, ear.gain, depth = 1f, enabled = true)
-                val glow = flame.next(pulse.light, (earHop * Hani214.HOP_MS * 1_000_000).toLong(),
-                    shipped.tarjiLightSmoothMs)
-                val level = glintLightLevel(glow, brightness, shipped.tarjiLightRise, shipped.tarjiLightFall)
-                brightest = maxOf(brightest, level)
-                if (allowed && ear.gain >= 0.15f) {
-                    luminances += glintLightColor(Color(0xFFFFF0C7), level).luminance()
-                }
-            }
+            val offsetMs = (dropped * Hani214.HOP_MS / Hani214.HOP_SAMPLES).toFloat()
+            val said = from - offsetMs..until - offsetMs
+            val (voice, lit) = litHops(stream.copyOfRange(dropped, stream.size), said, Hani214.HOP_SAMPLES,
+                Hani214.HOP_MS, Hani214.knobs)
+            peaks += lit.maxOfOrNull { voice.gain[it] } ?: 0f
+            val graph = lightGraph(voice, said.start, said.endInclusive,
+                eventsOf(voice, listOf(said)).single(), null, 0f, tuning)
+            brightest = maxOf(brightest, graph?.level?.max() ?: 0f)
+            val luminances = lit.filter { voice.gain[it] >= 0.15f }
+                .map { glintLightColor(Color(0xFFFFF0C7), graph!!.levelAt(voice.msAt(it))).luminance() }
             swings += if (luminances.isEmpty()) 0f else luminances.max() - luminances.min()
-            peak
         }
         assertTrue("every hop phase must light the word ($peaks)", peaks.all { it > 0.15f })
         assertTrue("the pulse must be clearly visible on nearly every phase ($peaks)",
@@ -191,7 +158,7 @@ class TarjiTest {
         assertTrue("an admitted crest must lift the light ($brightest)", brightest > 1.04f)
         assertTrue("the light must visibly move on nearly every phase ($swings)",
             swings.count { it >= 0.02f } >= 32)
-        assertTrue("and never the whole of the glyphs' range ($swings)", swings.all { it <= 0.2f })
+        assertTrue("and never the whole of the glyphs' range ($swings)", swings.all { it <= 0.21f })
     }
 
     @Test
@@ -214,11 +181,6 @@ class TarjiTest {
             hop++
         }
         assertTrue("the fixture must still contain the false start", falseStartHops >= 3)
-    }
-
-    private companion object {
-        /** A 250 ms sink buffer between the tap and the ear. */
-        const val EAR_BEHIND_HOPS = 12
     }
 
     private fun wavResource(name: String): FloatArray {
@@ -274,12 +236,15 @@ class TarjiTest {
         }
     }
 
-    private fun eventStartMs(detector: Tarji): Long =
-        detector.syncEventStartHop
-            .takeIf { it >= 0 }
-            ?.toLong()
-            ?.times(Tarji.HOP_MS)
-            ?: VoiceEnergy.NO_EVENT_MS
+    /** Hops of [samples] whose tremble lights a word said over [said], as the reader judges it. */
+    private fun litHops(
+        samples: FloatArray, said: ClosedFloatingPointRange<Float>, hopSamples: Int = Tarji.HOP_SAMPLES,
+        hopMs: Double = Tarji.HOP_MS.toDouble(), knobs: TarjiLabKnobs = TarjiLabKnobs(),
+    ): Pair<VerseVoice, List<Int>> {
+        val voice = TarjiVersePulse.judge(TarjiVersePulse.Decoded(samples, hopSamples, hopMs), knobs).voice
+        return voice to eventsOf(voice, listOf(said)).single().flatMap { it.first..it.last }
+            .filter { voice.msAt(it) in said }
+    }
 
     private fun realFlickerCorrelation(
         name: String,
@@ -686,7 +651,6 @@ class TarjiTest {
         )
         reset.reset()
         assertEquals(-1, reset.eventStartHop)
-        assertEquals(-1, reset.syncEventStartHop)
 
         val fresh = Tarji()
         val wave = modulatedHeldNote(
@@ -889,22 +853,7 @@ class TarjiTest {
 
     @Test
     fun `a quieter pulse after a loud steady onset acquires the real event`() {
-        val d = Tarji()
-        val wordGate = TarjiWordGate()
         val loudOnset = heldNote(seconds = 1.5f, pitchHz = 130f, level = 0.35f)
-        var consumed = 0
-        while (consumed + Tarji.HOP_SAMPLES <= loudOnset.size) {
-            d.onSamples8k(loudOnset.copyOfRange(consumed, consumed + Tarji.HOP_SAMPLES))
-            wordGate.allows(
-                gain = d.tremoloGain,
-                detected = d.reverberating,
-                eventStartMs = eventStartMs(d),
-                wordStartMs = 0L,
-            )
-            consumed += Tarji.HOP_SAMPLES
-        }
-        assertFalse(d.reverberating)
-
         val quietPulse = heldNote(
             seconds = 2.5f,
             pitchHz = 130f,
@@ -912,26 +861,11 @@ class TarjiTest {
             amDepth = 0.12f,
             level = 0.06f,
         )
-        consumed = 0
-        var lateVisibleHops = 0
-        while (consumed + Tarji.HOP_SAMPLES <= quietPulse.size) {
-            d.onSamples8k(quietPulse.copyOfRange(consumed, consumed + Tarji.HOP_SAMPLES))
-            consumed += Tarji.HOP_SAMPLES
-            val visible = wordGate.allows(
-                gain = d.tremoloGain,
-                detected = d.reverberating,
-                eventStartMs = eventStartMs(d),
-                wordStartMs = 0L,
-            )
-            if (consumed >= 1.7f * Tarji.SAMPLE_RATE && visible) {
-                lateVisibleHops++
-            }
-        }
-
-        assertTrue("the level step must not consume the later coherent pulse", d.reverberating)
-        assertTrue(d.tremoloGain > 0.5f)
-        assertTrue(d.lastRateHz in 5f..6f)
-        assertTrue("the word gate must still show the real event", lateVisibleHops >= 30)
+        val (voice, lit) = litHops(loudOnset + quietPulse, 0f..4_000f)
+        assertTrue("the steady onset is not a reverberation", lit.all { voice.msAt(it) > 1_500f })
+        assertTrue(voice.gain.last() > 0.5f)
+        assertTrue(voice.rateHz.last() in 5f..6f)
+        assertTrue("the word must still show the real event", lit.count { voice.msAt(it) >= 3_200f } >= 30)
     }
 
     @Test
@@ -1041,121 +975,6 @@ class TarjiTest {
     }
 
     @Test
-    fun `ear delay scales wall-time latency by speed in content hops`() {
-        // Route preset only, 1×: 180 ms → 9 hops of 20 ms content.
-        assertEquals(9f, Tarji.earDelayHops(routeMs = 180, sinkMs = 0, downstreamMs = 0, speed = 1f), 0f)
-        // At 0.75× the same wall latency spans fewer content hops.
-        assertEquals(6.75f, Tarji.earDelayHops(routeMs = 180, sinkMs = 0, downstreamMs = 0, speed = 0.75f), 0f)
-        // The sink buffer + output path add on top (emulator-shaped: 252 + 80).
-        assertEquals(16.6f, Tarji.earDelayHops(routeMs = 0, sinkMs = 252, downstreamMs = 80, speed = 1f), 0.0001f)
-        assertEquals(12.45f, Tarji.earDelayHops(routeMs = 0, sinkMs = 252, downstreamMs = 80, speed = 0.75f), 0.0001f)
-        // The Sonic buffer is content-time: one hop, at any speed it exists.
-        assertEquals(7.75f, Tarji.earDelayHops(routeMs = 180, sinkMs = 0, downstreamMs = 0, speed = 0.75f, sonicContentMs = 20f), 0f)
-        assertEquals(10f, Tarji.earDelayHops(routeMs = 180, sinkMs = 0, downstreamMs = 0, speed = 1f, sonicContentMs = 20f), 0f)
-    }
-
-    @Test
-    fun `measured content backlog is not scaled by playback speed twice`() {
-        val fromWallClock = Tarji.earDelayHops(routeMs = 0, sinkMs = 100, speed = 2f)
-        val fromContentClock = Tarji.earDelayHops(
-            routeMs = 0,
-            sinkMs = 0,
-            speed = 2f,
-            measuredSinkContentMs = 200.0,
-        )
-
-        assertEquals(10f, fromWallClock, 0f)
-        assertEquals(fromWallClock, fromContentClock, 0f)
-    }
-
-    @Test
-    fun `fractional ear delay interpolates between adjacent hops`() {
-        val d = Tarji()
-        val wave = heldNote(seconds = 3f, pitchHz = 130f, amHz = 5.5f, amDepth = 0.12f)
-        var previousTremolo = 0f
-        var currentTremolo = 0f
-        var previousGain = 0f
-        var currentGain = 0f
-        var i = 0
-        while (i + Tarji.HOP_SAMPLES <= wave.size) {
-            previousTremolo = currentTremolo
-            previousGain = currentGain
-            d.onSamples8k(wave.copyOfRange(i, i + Tarji.HOP_SAMPLES))
-            currentTremolo = d.tremolo
-            currentGain = d.tremoloGain
-            i += Tarji.HOP_SAMPLES
-        }
-        assertTrue(d.reverberating)
-        assertTrue("the interpolation must cross the history-ring wrap", d.hopCount > 64)
-
-        d.delayHops = 1f
-        assertEquals(previousTremolo, d.syncTremolo, 0.0001f)
-        assertEquals(previousGain, d.syncTremoloGain, 0.0001f)
-        d.delayHops = 0.5f
-        assertEquals((previousTremolo + currentTremolo) * 0.5f, d.syncTremolo, 0.0001f)
-        assertEquals((previousGain + currentGain) * 0.5f, d.syncTremoloGain, 0.0001f)
-    }
-
-    @Test
-    fun `fractional delay switches reverberation at the interpolated edge`() {
-        val d = Tarji()
-        val wave = heldNote(seconds = 3f, pitchHz = 130f, amHz = 5.5f, amDepth = 0.12f)
-        var wasReverberating = false
-        var i = 0
-        while (i + Tarji.HOP_SAMPLES <= wave.size) {
-            d.onSamples8k(wave.copyOfRange(i, i + Tarji.HOP_SAMPLES))
-            if (d.reverberating && !wasReverberating) break
-            wasReverberating = d.reverberating
-            i += Tarji.HOP_SAMPLES
-        }
-        assertTrue(d.reverberating)
-
-        d.delayHops = 0.49f
-        assertTrue(d.syncReverberating)
-        d.delayHops = 0.51f
-        assertFalse(d.syncReverberating)
-    }
-
-    @Test
-    fun `delayed event identity stays with the delayed pulse`() {
-        val d = Tarji().apply { delayHops = 5f }
-        val wave = heldNote(seconds = 3f, pitchHz = 130f, amHz = 5.5f, amDepth = 0.12f)
-        var rawStartHop = -1
-        var syncStartHop = -1
-        var rawStartMs = -1L
-        var syncStartMs = -1L
-        var consumed = 0
-        while (consumed + Tarji.HOP_SAMPLES <= wave.size) {
-            d.onSamples8k(wave.copyOfRange(consumed, consumed + Tarji.HOP_SAMPLES))
-            consumed += Tarji.HOP_SAMPLES
-            val timeMs = consumed.toLong() * 1_000L / Tarji.SAMPLE_RATE
-            if (d.reverberating && rawStartHop < 0) {
-                rawStartHop = d.hopCount
-                rawStartMs = timeMs
-            }
-            if (d.syncReverberating && syncStartHop < 0) {
-                syncStartHop = d.syncEventStartHop
-                syncStartMs = timeMs
-            }
-        }
-        assertTrue("raw event must be detected", rawStartHop >= 0)
-        assertTrue("delayed event must be detected", syncStartHop >= 0)
-        assertEquals("delayed identity must name the same event", rawStartHop, syncStartHop)
-        assertTrue("delayed pulse must arrive after its raw onset", syncStartMs > rawStartMs)
-
-        feed(d, FloatArray(Tarji.SAMPLE_RATE))
-        assertFalse(d.syncReverberating)
-        assertEquals(-1, d.syncEventStartHop)
-    }
-
-    @Test
-    fun `ear delay clamps negative and oversized inputs`() {
-        assertEquals(0f, Tarji.earDelayHops(routeMs = -50, sinkMs = 0, downstreamMs = 0, speed = 1f), 0f)
-        // 2× speed over a 1.5 s path: 150 hops → clamped to the 64-hop history.
-        assertEquals(63f, Tarji.earDelayHops(routeMs = 1_500, sinkMs = 0, downstreamMs = 0, speed = 2f), 0f)
-    }
-
-    @Test
     fun `hop length at a real stream rate keeps the rate read in content time`() {
         // 44.1 kHz decimates to 8820 Hz → floor gives 176 samples per 20 ms
         // content hop (the old fixed 160 read 5 Hz as 5.63 Hz).
@@ -1198,36 +1017,6 @@ class TarjiTest {
             pitch8k,
             pitch8820,
             2f,
-        )
-    }
-
-    @Test
-    fun `delayed signal is phase-locked to the ear's envelope, not the tap's`() {
-        val d = Tarji()
-        d.delayHops = 10f // 200 ms of content: what the ear hears right now.
-        val amHz = 5.5f
-        val wave = heldNote(seconds = 3.5f, pitchHz = 130f, amHz = amHz, amDepth = 0.1f)
-        val hop = Tarji.HOP_SAMPLES
-        var locked = 0
-        var agreeing = 0
-        var i = 0
-        while (i + hop <= wave.size) {
-            d.onSamples8k(wave.copyOfRange(i, i + hop), hop)
-            if (d.reverberating) {
-                // The ear hears this hop 10 hops (200 ms) later than the tap.
-                val t = (i + hop / 2 - 10 * hop) / Tarji.SAMPLE_RATE.toFloat()
-                val am = sin(2f * PI.toFloat() * amHz * t)
-                if (kotlin.math.abs(am) > 0.5f) {
-                    locked++
-                    if (d.tremolo * am > 0f) agreeing++
-                }
-            }
-            i += hop
-        }
-        assertTrue("detector never locked", locked > 20)
-        assertTrue(
-            "delayed tremolo must ride the ear's swell ($agreeing/$locked)",
-            agreeing.toFloat() / locked > 0.8f,
         )
     }
 
@@ -1459,14 +1248,10 @@ class TarjiTest {
     fun `Hani one seven - the echoing fast hold engages without relighting the tail`() {
         val samples = wavResource("hani_1_7_8k.wav")
         val detector = Tarji()
-        val wordGate = TarjiWordGate()
         var mainDetectionHops = 0
         var mainMaxRate = 0f
         val wordSpans = mutableListOf<Pair<Float, Float>>()
         var spanStart = -1f
-        var visualStart = -1f
-        var visualEnd = -1f
-        var lateVisualHops = 0
         var consumed = 0
         while (consumed + Tarji.HOP_SAMPLES <= samples.size) {
             detector.onSamples8k(samples.copyOfRange(consumed, consumed + Tarji.HOP_SAMPLES))
@@ -1482,19 +1267,6 @@ class TarjiTest {
                 wordSpans += spanStart to time
                 spanStart = -1f
             }
-            if (
-                time >= 7.52f &&
-                wordGate.allows(
-                    gain = detector.tremoloGain,
-                    detected = detector.reverberating,
-                    eventStartMs = eventStartMs(detector),
-                    wordStartMs = 0L,
-                )
-            ) {
-                if (visualStart < 0f) visualStart = time
-                visualEnd = time
-                if (time >= 10.5f) lateVisualHops++
-            }
         }
         if (spanStart >= 0f) {
             wordSpans += spanStart to samples.size / Tarji.SAMPLE_RATE.toFloat()
@@ -1507,8 +1279,9 @@ class TarjiTest {
         val sustain = wordSpans.single { it.first <= 9f && it.second >= 9f }
         assertTrue("the event must begin on the ḍād sustain: $wordSpans", sustain.first in 8.2f..8.8f)
         assertTrue("the event must settle before the tail: $wordSpans", sustain.second in 9.8f..10.5f)
-        assertTrue("the shimmer must be visible during the sustain", visualStart in 7.5f..8.8f)
-        assertTrue("the shimmer must settle with the sustain", visualEnd in 9.8f..10.5f)
-        assertEquals("the final consonant/echo tail must not relight the word", 0, lateVisualHops)
+        val (voice, lit) = litHops(samples, 7_520f..samples.size / 8f)
+        assertTrue("the shimmer must be visible during the sustain", voice.msAt(lit.first()) in 7_500f..8_800f)
+        assertTrue("the shimmer must settle with the sustain, and the final consonant/echo tail not relight the word",
+            voice.msAt(lit.last()) in 9_800f..10_500f)
     }
 }

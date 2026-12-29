@@ -62,20 +62,6 @@ class InkEngineTest {
     }
 
     @Test
-    fun `turning off visual holds cannot disable an acoustic hold`() {
-        val original = InkEngine.tuning
-        try {
-            InkEngine.tuning = original.copy(tajweedPacing = false, holdMadd = false, holdWaqf = false)
-            assertNull(InkEngine.pacing("ٱلضَّآلِّينَ", active(9, 5000), isAyahFinal = true))
-            assertTrue(InkEngine.tarjiEligible("ٱلضَّآلِّينَ", isAyahFinal = true))
-            assertFalse(InkEngine.tarjiEligible("وَلَا", isAyahFinal = false))
-            assertFalse(InkEngine.tarjiEligible("يَقُولُ", isAyahFinal = false))
-        } finally {
-            InkEngine.tuning = original
-        }
-    }
-
-    @Test
     fun `paper handoff fades outgoing shaped ink without exposing future verses`() {
         val upcomingCover = 0.73f
 
@@ -928,8 +914,6 @@ class InkEngineTest {
         // An over-range crest eases into the top instead of flattening.
         assertEquals(1f, at(1.5f).light, 1e-4f)
         assertEquals(-1f, at(-1.5f).light, 1e-4f)
-        // The mapping alone never animates: the frame loop owns the light.
-        assertEquals(0f, up.glow, 0f)
     }
 
     @Test

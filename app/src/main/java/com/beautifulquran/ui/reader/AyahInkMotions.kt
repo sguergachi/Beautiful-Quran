@@ -54,6 +54,8 @@ internal class AyahWordWash(
     val incomingLeadReach: Float,
     val activeRevealStart: Float,
     val waslPrefixes: List<WaslPrefix?>,
+    /** The letters the reciter holds in the active word, for the glow themes' light. */
+    val said: SaidWord?,
 )
 
 /**
@@ -315,6 +317,8 @@ internal fun rememberAyahWordWash(
     shortWordLeads: Boolean = true,
     /** The voice running into this verse from the one before ([rememberVerseArrival]), or null. */
     arrival: VerseArrival? = null,
+    /** False where the words are English: prose has no letter being held, and its phrases would blink from word to word. */
+    holdsLetters: Boolean = true,
 ): AyahWordWash {
     // The letter fade paces itself to how long the reciter dwells on the
     // word, corrected for the chosen playback speed.
@@ -478,6 +482,21 @@ internal fun rememberAyahWordWash(
         held = arriving?.word?.meetingMs != null,
         incomingHeld = incomingHeld,
     )
+    val lit = com.beautifulquran.ui.theme.LocalQuranAccents.current.glintInk != null
+    val said = remember(lit, holdsLetters, ayah, activeWord, activeIndex, sweepMs, playbackSpeed, segments, incomingStopped, outgoingStopped) {
+        if (!lit || activeWord == null || activeIndex < 0) null else saidWord(
+            verse = ayah,
+            word = activeWord,
+            arabic = ayah.words[activeIndex].arabic,
+            voicedMs = InkEngine.repeatDwellMs(activeWord, playbackSpeed) ?: sweepMs,
+            speed = playbackSpeed,
+            segments = segments,
+            // A stop lengthens its last letter inside a verse as at its end.
+            stops = outgoingStopped || activeIndex == ayah.words.lastIndex && activeWord.runsOnFrom == null,
+            prevArabic = ayah.words.getOrNull(activeIndex - 1)?.arabic?.takeUnless { incomingStopped },
+            holdsLetters = holdsLetters,
+        )
+    }
     return AyahWordWash(
         sweepMs = sweepMs,
         repeatDwellMs = repeatDwellMs,
@@ -490,6 +509,7 @@ internal fun rememberAyahWordWash(
         incomingLeadReach = incomingLeadReach,
         activeRevealStart = activeRevealStart,
         waslPrefixes = waslPrefixes,
+        said = said,
     )
 }
 
@@ -528,9 +548,10 @@ internal fun rememberAyahInkPack(
     /** Mushaf selection enters from the paper cover already on the ayah. */
     initiallyRecessed: Boolean = false,
     arrival: VerseArrival? = null,
+    /** False on the English leaf ([rememberAyahWordWash]). */
+    holdsLetters: Boolean = true,
 ): AyahInkPack {
-    // The Recording detector reads pulse lines worked out for the verse under
-    // the voice only; without `active` the page's glimmer never pulsed.
+    // Only the verse under the voice is judged; without `active` the page's glimmer never pulsed.
     RequestTarjiPulseLines(ayah, active = isActiveAyah)
     val wash = rememberAyahWordWash(
         ayah = ayah,
@@ -539,6 +560,7 @@ internal fun rememberAyahInkPack(
         isActiveAyah = isActiveAyah,
         dimmed = dimmed,
         arrival = arrival,
+        holdsLetters = holdsLetters,
     )
     val rewind = rememberAyahRewind(ayah, wash, activeWord)
     val motions = rememberInkMotions(
@@ -558,6 +580,7 @@ internal fun rememberAyahInkPack(
         activeVoicedSweepMs = wash.sweepMs,
         activeRepeatDwellMs = wash.repeatDwellMs,
         pacing = wash.pacing,
+        said = wash.said,
         activeRevealStart = wash.activeRevealStart,
         waslPrefixes = wash.waslPrefixes,
         activation = wash.activation,

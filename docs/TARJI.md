@@ -16,7 +16,30 @@ al-Fatḥ, *yurajjiʿu* — his voice reverberating on the held vowels (al-Bukh�
 5048, Muslim 793). That is exactly the acoustic event the detector looks for
 and the shimmer rides.
 
-## 2. Architecture — why a PCM tap, not a Visualizer
+## 2. Architecture — the recording, read ahead
+
+**The reader does not listen while it plays.** A verse's own MP3 is read once,
+before its words are said, by the C engine in `native/quiet`: pitch, loudness
+and pauses in one pass, about 30 ms of one little core a minute
+(`VerseReading` → `QuietLevels.read`, `qs_hops`). `TarjiVersePulse.judge` runs
+the detector's rules over that and keeps a `VerseVoice`; `lightGraph` turns it
+into each word's light ([LIGHT_INK.md](LIGHT_INK.md)). What the Tarjīʿ Lab
+captures is measured by `Tarji` itself, and `VoiceHopsParityTest` with
+`tools/test_voice_hops.py` holds the two measurements to one another.
+
+It used to decode the verse with MediaCodec (about a second of CPU a minute),
+measure it in Kotlin, and *also* run the detector live on the audio thread,
+because decoded audio was trusted for decisions but not for phase: its samples
+could not be placed on the player's clock without matching them to the tap. The
+engine reads the player's own bytes and the encoder delay the player trims, so
+its hops are on that clock already. The match, the live detector, its history
+and the per-frame sampler are gone. Before that change the light waited on the
+match for more than half of a verse; now it is ready when the verse is.
+
+The tap below is still there for the Tarjīʿ Lab's recorder, and only counts
+samples unless a capture is armed.
+
+### Why a PCM tap, not a Visualizer
 
 The #665 attempt used `android.media.audiofx.Visualizer` on the player's
 audio session. It requires `RECORD_AUDIO`, which the app did not declare.
@@ -29,10 +52,7 @@ The replacement taps the app's **own PCM** before it reaches the output:
 `VoiceTapAudioProcessor`, a pass-through `BaseAudioProcessor`, sits in the
 player's sink (`PlaybackService.tarjiRenderersFactory` → `DefaultAudioSink`
 with the processor prepended). It mirrors the PCM the listener hears — any
-route, any speed, no permission. The detector (`playback/Tarji`, pure JVM
-DSP) sees the signal in wall-clock order at consumption speed, so the
-shimmer's rate is inherently the *heard* rate; only a constant output-route
-latency shifts it.
+route, any speed, no permission.
 
 ### The byte-order bug that shipped with the tap
 
@@ -50,8 +70,8 @@ Pin this: every new processor must.
 ## 3. The detector (`playback/Tarji`)
 
 Pure, no Android imports, hop-count time only. Unit tests synthesize waves
-at 8 kHz directly. On device the tap decimates the sink's PCM to roughly
-8 kHz mono and publishes one detector state per ~20 ms content hop.
+at 8 kHz directly. It takes one ~20 ms content hop at a time, measured by the
+engine or by itself from samples.
 The original 2,048-sample handoff updated the renderer only every ~232–256 ms:
 four visible states per second cannot express a 5–10 Hz vocal pulse.
 
@@ -66,39 +86,80 @@ setting. A restart, or turning developer mode off, returns to the default.
 
 * **Spectrum** compares weighted trend-only and trend-plus-sinusoid fits,
   requiring compatible evidence in both half-windows.
-* **Recording** analyzes the decoded whole verse, extends strict cycle seeds
-  through weaker supported neighbors in both directions, then runs those
-  regions forward through the experimental event lifecycle.
+* **Recording** hears the whole verse at once ([below](#recording-the-whole-verse-at-once)).
 
-All three share the existing PCM/RMS/short-YIN extractor, with no second YIN.
-Evidence uses 1-2-1 blurred 20 ms log-amplitude and valid-only blurred cents F0;
+All three take the same measured hops, with no second reading.
+Cycles and Spectrum evidence uses 1-2-1 blurred 20 ms log-amplitude and valid-only blurred cents F0;
 an invalid pitch centre remains invalid and never contributes carried F0.
 Their measured floors are at least 3.5% AM and 10 cents FM. The same sensitivity
-setting therefore differs from Current's 80 ms evidence. A separate small
+setting therefore differs from Current's 80 ms evidence. In those two a small
 `TarjiEventStage` retains hold, level-step, climax/tail and channel policy;
 Recording keeps only dramatic events (`TarjiDrama`, Tarjīʿ Lab **Drama**,
 shipped 0.5): sustained pulses on long holds the reciter lifts, judged against
 the verse's own loudness and pitch — the whole recording is in hand.
 
-Current's lifecycle and `TarjiWordGate` are unchanged. Cycles and Recording
-allow at most 1% interpolation uncertainty at cycle-rate band edges, clamping
-only accepted estimates; Spectrum's fitting bands remain strict.
+Current's lifecycle is unchanged. Cycles allows at most 1% interpolation
+uncertainty at cycle-rate band edges, clamping only accepted estimates;
+Spectrum's fitting bands remain strict.
 
-Recording reuses the verse decode cache, raises noise floors conservatively,
-and distinguishes acoustic onset from admitted event start. Live decisions
-require the current reciter/item/knobs key and a unique decoded-to-tap RMS
-correlation of at least 0.9 within ±6 hops, measured after 1.5 s. Pending,
-unaligned, unknown-clock, failed, or stale results remain off; the Detector
-line explains readiness. Decoded audio supplies decisions, never live phase.
+Recording raises noise floors conservatively, and distinguishes acoustic onset
+from admitted event start. It once waited for a decoded-to-tap RMS match before
+it could show anything; the engine's hops are on the player's clock, so there
+is nothing left to match (§2).
 
-Every method paints the same actual PCM-tap history through the existing
-audible clock, route/manual trim and smoothing lead. Mode generations reject
-queued decisions from an old choice. Switching resets experimental evidence
-and word light, while playback, tap counters, capture and source/ear clocks
-continue. These are experiments in acoustic modulation, not a religious
+Every method is judged by the same `TarjiVersePulse.judge`, and paints the same
+measured voice: a method decides whether there is a tremble, never its phase.
+Switching judges the verse again. These are experiments in acoustic modulation, not a religious
 classification or established all-reciter accuracy. See the
 [research report](tarji-detection/methods.md) and the actual
 [Claude Opus 5.5 review](tarji-detection/opus-review.md).
+
+### Recording: the whole verse at once
+
+Judging hop by hop asks each 20 ms to decide alone, so where the hops happened
+to fall decided what trembled: moved by 5 ms, the detector this replaced kept
+barely half of its own findings. With the recording in hand two questions are
+asked of all of it, and each is answered by one path (Viterbi):
+
+1. **Which pitch?** (`qs_hops`, `native/quiet`, after Boersma 1993.) Every hop
+   offers the lags its sound repeats at, 60 to 600 Hz, or none; leaping between
+   notes, and starting or stopping, costs. An octave taken for a moment does not
+   pay for its two leaps. Loudness is tapered over 40 ms: a hop cut square
+   shimmers with the periods of a low voice that happen to fall in it.
+2. **Does it tremble, and how fast?** (`VoiceTremble`.) Around every hop, at
+   every rate allowed, a slow curve (flat, slope, bend) and one sinusoid are
+   fitted to loudness and to pitch. The evidence is how much of what the curve
+   leaves the sinusoid explains, for a swing of a size worth seeing.
+
+What is not a tremble, though it moves as fast:
+
+- **Syllables.** Five a second is ordinary recitation. They swing by more
+  (`MOST_LEVEL`, `MOST_CENTS`), and have consonants between them: a dip of
+  `DIP` under the voice around it is not the note, and a window missing a
+  quarter of its note says nothing. This was most of what glinted wrongly.
+- **A turn of the melody.** Fewer than two returns are not a tarjīʿ.
+- **Slower or faster movement.** Rates just past both ends of the band are
+  weighed too, and what only spills in from them is taken away.
+
+Then the knobs: *Shortest note* is the length of the note it is on, all of it
+(not how long the note had lasted so far: a tremble lights from where it
+begins), *Quietest voice* the floor, *Drama* the bar.
+
+Measured with 24 recitations made to order, whose pitch and trembles are known
+exactly, and not used in choosing any constant; 42 real verses by six reciters;
+and against Praat and SwiftF0 where those two agree:
+
+| | Before | Now |
+|---|---|---|
+| Pitch more than 50 cents off | 4.8 % | 0.3 % |
+| Trembles found | 73 % | 85 % |
+| Found where there is none | 55 % | 22 % |
+| Same answer 5 ms on, made to order | 67 % | 93 % |
+| Same answer 5 ms on, real verses | 53 % | 80 % |
+| Trembles lit in the 42 verses | 63 (87 s) | 69 (93 s) |
+
+The drama weights are as they were fitted: Hani lights 19 of 60 verses taken at
+random, 22 before.
 
 ### Current signal chain
 
@@ -213,7 +274,7 @@ classification or established all-reciter accuracy. See the
     on the same pitch. The released effect uses a 50 ms time constant and
     falls below the visual event gate in about 200 ms.
 
-5.  **Live modulation signal.** Detection and visualization have different
+5.  **Modulation signal.** Detection and visualization have different
     clocks. The long detrended tracks decide whether a periodic held-note
     event exists; they never synthesize its phase. For AM, `tremolo` is the
     current 20 ms RMS relative to a linearly extrapolated local baseline. Its
@@ -225,20 +286,11 @@ classification or established all-reciter accuracy. See the
     curvature to the current hop. Neither path rotates phase from the noisy
     modulation-rate bin. `tremolo` is zero-centred, ~−1.5..1.5.
 
-6.  **Output latency.** The PCM tap hears the voice *before* the listener.
-    Its first source PTS and the sink's actual presentation timestamp locate
-    the heard content without a buffer-capacity guess. `TarjiEarClock` maps
-    that position to the media item's clock and each frame reads the history.
-    Bluetooth and speed processing are already included in that position.
-    Manual wall-time trims scale by playback speed and move the pulse and
-    graph cursor together, while event-start timestamps keep their source
-    meaning. The reported
-    `syncReverberating`/`syncTremolo`/`syncTremoloGain` are read through a
-    64-hop history ring on the same playback-head reference as the word ink;
-    fractional reads interpolate between hops instead of rounding the shimmer
-    as much as 20 ms early.
-    The hop clock includes the 80 ms analysis-frame warm-up; omitting those
-    first three hops under-delays every session by 60 ms.
+6.  **The hop clock.** Hop *h* begins at `originMs + h·hopMs` on the player's
+    gapless clock. What the detector decides is known at a hop's end; what was
+    measured of it stands at its centre. The first three hops, before the 80 ms
+    frame is full, say nothing but still count: omitting them moved every
+    decision 60 ms.
 
 ### What the real recordings taught us
 
@@ -268,37 +320,33 @@ classification or established all-reciter accuracy. See the
 Four gates, all pure alpha (never positional — the reveal edge never moves
 mid-animation, so the bloom can never appear to restart):
 
-1.  **Eligible word:** `TajweedPacing.Curve.hasStrongHold` — a hold on the
-    word's *own* letters (long madd, ghunnah, or the verse-closing waqf).
-    A wasl-entry hold alone sustains the *previous* word's nūn and never
-    qualifies — those are the "shimmer on words with no holds" reports.
-2.  **Audible reverberation:** `VoiceEnergy.shimmerGain (= isLive ?
-    tremoloGain : 0) > 0.01`. No detection → still gold, even on the longest
+1.  **A held note, by ear.** The voice says whether a word holds, never its
+    spelling: *Shortest note* and *Drama* judge the note itself. Until
+    December 2026 a word also had to be written with a long madd or a ghunnah,
+    or close the verse: a stand-in from when the detector
+    lit ordinary syllables ("shimmer on words with no holds"). Reciters hold
+    what tajweed only lets them, and stop mid-verse (Alafasy, 2:45
+    وَٱلصَّلَوٰةِۚ), so the Tarjīʿ Lab drew a pulse the reader then withheld. Over
+    226 verses by nine reciters, 69 % of the words the lab showed trembling
+    for 0.6 s or more were dark in the reader on the shipped dials; now 2 %.
+2.  **Audible reverberation:** the detector's gain over 0.01. No detection → still gold, even on the longest
     steady waqf. This is the product law the last round established.
 3.  **Active word:** `isActive` — first-pass white-gold **and** repeat
     terracotta. The gate hard-closes at handoff: the dry-down dissolve is
-    never modulated.
-4.  **One acoustic event per utterance:** `TarjiWordGate` ignores gain inherited
-    from the preceding word, waits for this utterance's live detection, lets
-    that sustain breathe, then latches off when it settles. A later consonant
-    or room-echo pulse cannot relight the same active word. A repeat transition
-    creates a fresh gate for the new performance event. The detector carries
-    the event's start through the same delayed history as its gain and pulse,
-    then maps that start to the media-item clock. A pulse whose start precedes
-    the active word cannot cross its boundary through output latency.
-
-    Two refinements, found replaying consecutive verses through this chain
-    (played on, and played afresh as a repeat does), where the graph spiked
-    and the light stayed dark until the verse was repeated:
-    - Only an event that reached gain 0.3 **spends** the word. A brief, weak
-      one — often the syllable's own attack — used to spend it, and the
-      reverberation after it was refused; whether it was depended on hop
-      phase and on what came before (Minshawi 1:7: 0.16 → 1.0).
-    - An event caught up to **600 ms before** the word's timing mark is the
-      word's own, unless another word has already shown it. Shown events are
-      kept in one `TarjiEventLedger` per reader, so one event still lights one
-      word, and a replay finds the same owner. Further back, an event still
-      belongs to an earlier utterance.
+    never modulated. With light ink on ([LIGHT_INK.md](LIGHT_INK.md)) it
+    follows the voice to the end instead: the ink leads the voice, and a lamp
+    that froze while he was still holding the note was visibly wrong.
+4.  **One acoustic event per utterance** (`eventsOf`): a tremble is the word's
+    it is said in for longest. Another word has a share only if more than
+    600 ms of it is said there, and only from that word's own mark: less may
+    be the word before still ringing past an inexact mark. A share does not
+    spend the word. It may be caught up to
+    **600 ms before** that word's timing mark, which is not that exact; further
+    back it belongs to the word before. Once a tremble that reached gain 0.3
+    has settled the word is **spent**: a later consonant or the room's echo
+    cannot relight it. A brief, weak one, often the syllable's own attack,
+    does not spend it (Minshawi 1:7: 0.16 → 1.0), and one that runs straight
+    on into the next counts as the same.
 
 When all four pass, tarjīʿ **makes the word's light flicker** with the voice
 (`docs/GLIMMER.md` has the paint). The sign is acoustic phase: positive is a
@@ -308,7 +356,7 @@ vocal swell and negative is its trough.
 swing    = soft-knee(tremolo)                 // −1..1, the voice's own curve
 presence = min(1, 4·g)·depth                  // g = tremoloGain
 light    = presence·swing
-glow     = low-pass(light, 139 ms)             // GlintLight; lag read ahead
+glow     = low-pass(light, forward and back)   // as soft as one 139 ms pass, and never late
 level    = 1 + scale(brightness)·(rise·glow⁺ − fall·glow⁻)   // 1.30 … 0.89 at full scale
 ```
 
@@ -320,39 +368,12 @@ both the loud crest and quiet trough, doubling the visual pulse rate. At
 wash (`smootherstep(glintProgress)`); there is no whole-word formation floor
 when resonance engages.
 
-**Frame gate:** the Active strong-hold word runs a vsync sampler
-(`rememberTarjiGate`) that reads the voice at the ear and writes the light
-every frame. The wash's Animatable stops invalidating draw once the word
-parks; without the sampler the pulse freezes on long closers (1:7) even when
-the detector is live.
-
 ### The pulse the eye sees
 
-Two things used to stand between the voice and the light, and both were
-invisible on the emulator.
-
-**It was read on the tap's clock.** The detector published "the newest hop,
-minus the backlog" each time it analysed a hop, and the frame loop painted
-whatever it found there. The emulator feeds the tap a few milliseconds at a
-time. A phone feeds it in bursts — the Pixel's profile shows ~150 ms of PCM
-every ~150 ms, with 100 ms stretches where no hop arrives — so the value on
-screen was a sample-and-hold at about one and a half samples per cycle of a
-4–6 Hz reverberation: no visible swing, and up to a burst out of step with
-the voice. The playback head, though, moves smoothly, and differs from the
-tap's content clock by a constant for the life of a sink session. So the
-detector's output is now kept as a short per-hop history (`TarjiEarTrack`),
-`TarjiEarClock` obtains that mapping from real source and sink timestamps, and **every
-frame reads the history at the playback head itself** (`VoiceEnergy.
-sampleAtEar`). A stall holds the read-out with the audio; a gapless handoff
-to the next ayah supplies the new media-item mapping. An initial oversized
-PCM burst cannot advance the light by its excess over the sink capacity.
-
-**It was the wrong signal.** The detector's `tremolo` answers "is there a
-periodic reverberation on this hold" from a causal 1.3 s window. What it
-leaves after removing that window's trend is mostly the hold's slow swell —
-on Hani 1:7 one flare 400 ms long where the ear hears five ripples. But the
-tap runs a sink buffer ahead of the speaker: by the time a hop reaches the
-ear, the hops after it are already in hand. `TarjiEarPulse` uses them:
+The detector's `tremolo` answers "is there a periodic reverberation on this
+hold" from a causal 1.3 s window. What it leaves after removing that window's
+trend is mostly the hold's slow swell — on Hani 1:7 one flare 400 ms long where
+the ear hears five ripples. `TarjiEarPulse` looks both ways instead:
 
 ```
 pulse(h) = (series(h) − mean over one pulse period centred on h)
@@ -361,12 +382,11 @@ pulse(h) = (series(h) − mean over one pulse period centred on h)
 
 `series` is the 20 ms hop RMS (1-2-1 blurred, to take out the pitch-period
 beat) or, for a pitch-only vibrato, the folded pitch. A mean over exactly one
-period (the detector's rate, held to 3–8 Hz so half a period plus a hop —
-180 ms at most — fits inside the tap's lead) contains none of the pulse, so
-the swell drops out and the ripple stays, **in phase**: a centred window has
-no lag to correct. The amplitude is floored (3 % of level, ~5 cents of pitch)
-so a steady note's noise is not blown up into a flicker. Gain, event identity
-and the word gate are still the detector's.
+period (the detector's rate, held to 3–8 Hz) contains none of the pulse, so the
+swell drops out and the ripple stays, **in phase**: a centred window has no lag
+to correct. The amplitude is floored (3 % of level, ~5 cents of pitch) so a
+steady note's noise is not blown up into a flicker. Gain and event identity are
+still the detector's.
 
 The Tarjīʿ Lab's replay computes the same pulse (`TarjiEarPulse.series`), so
 its graph and preview show what the reader paints.
@@ -374,27 +394,25 @@ its graph and preview show what the reader paints.
 The free-running sine that used to run inside the waqf window on steady holds
 is gone — steady holds keep still gold.
 
+**Known limit.** Whether a borderline hold counts as a tremble depends on where
+the 20 ms hops fall. Moving them 5 ms changes about half of all verdicts on 42
+real verses, before and after the engine; four in five of the ones found at
+every phase are found by both.
+
 ### Ink Lab
 
 In the **Tarjīʿ** tab, **Cycles / Spectrum / Recording** are mutually exclusive
 toggles; turn all three off for **Current**. Replay the held word after each
 switch so fresh evidence can acquire. The shared choice also appears as four
-labels in Tarjīʿ Lab. Recording may stay pending or unaligned while the audio
-continues; a flat trace in that state is intentional.
+labels in Tarjīʿ Lab.
 
 *   **Tarjīʿ** toggle (`glintResonance`), **Pulse depth**
     (`glintResonanceDepth` 0–1, shipped 1), **rate band**
     (`tarjiMinHz` / `glintResonanceMaxHz`), **Hold before tarjīʿ ms**,
     **Min depth**, **Min periodicity**, **Pitch drift**, **Attack / Release
-    ms**. All push live into `VoiceEnergy` → `Tarji`. The panel shows a live
-    **Detector** line under the toggle (polled every 200 ms while open):
-    `tarjīʿ · hold 1.2s · 4.8 Hz · gain 0.84` / `holding … — no tarjīʿ yet` /
-    `listening…` / `silent — no PCM` — so vanishing shimmer is diagnosable
-    (no hold, wrong rate, depth, silent sink).
-
-Any sink flush/seek/reconfiguration clears the detector, its history, and the
-partial PCM hop. A discontinuity is a new acoustic event; phase or gain from a
-previous word must never leak into it.
+    ms**. A change judges the verse again from what was already read. The
+    panel shows a **Voice** line under the toggle: how bright the word being
+    said is now and at most, or that its voice has nothing to answer.
 
 ## 5. The sweep that must never restart — and the clock that kept restarting it
 
@@ -461,16 +479,14 @@ pixel-identical to a plain word. Do not reintroduce a whole-word halo
 formation floor keyed on detection gain — that lit the entire glyph slightly
 ahead of the directional reveal.
 
-## 6. Tajweed nuance that gates all of this
+## 6. Tajweed nuance: the holds that are written
 
-*   The words that matter here wear their orthography: a long madd (counts ≥
+These shape the ink's pacing, and no longer say which words may tremble (§4).
+
+*   The holds tajweed asks for wear their orthography: a long madd (counts ≥
     `MADD_MUTTASIL`), a mushaddad ن/م **ghunnah** (`counts ≥ GHUNNAH &&
-    isGhunnah`), or the verse-closing **waqf**. The suite's `hasStrongHold`
-    is exactly "a hold on the word's own letters" — a wasl-entry hold alone
-    (idghām of a previous nūn) sustains the *previous* word and does not make
-    the next word eligible. The DB test that pins this is
-    `strong-hold eligibility covers madd ghunnah waqf but never wasl alone`
-    (مِنْ + وَقَالَ  → wasl only).
+    isGhunnah`), or the verse-closing **waqf**. A wasl-entry hold (idghām of a
+    previous nūn) sustains the *previous* word.
 *   The tokenizer's QPC distinction matters: voiced sukūn is `ۡ` (U+06E1);
     `ْ` (U+0652) is the *silent* mark (أُوْلَٰٓئِكَ, أَنَا۠ …). Getting it wrong
     made the wasl test `curve()` return null and blocked the suite — with no

@@ -20,7 +20,7 @@ class ReciterTarjiProfilesTest {
         val profiles = ReciterTarjiProfiles(MemoryPreferences())
         profiles.applyToEngine(DOSARI)
         assertEquals(DOSARI_TUNING, live)
-        profiles.applyToEngine(ALAFASY)
+        profiles.applyToEngine(SHATRI)
         assertEquals(TarjiLabKnobs(), live)
     }
 
@@ -35,19 +35,19 @@ class ReciterTarjiProfilesTest {
         restarted.applyToEngine(DOSARI)
         restarted.applyToEngine(HANI)
         assertEquals(HANI_TUNING, live)
-        restarted.applyToEngine(ALAFASY)
+        restarted.applyToEngine(SHATRI)
         assertEquals(own, live)
     }
 
     @Test
     fun `knobs an older version saved as the lab's own are recognised as a reciter's`() {
         InkEngine.tuning = TarjiLabKnobs.applyToTuning(HANI_TUNING, InkEngine.tuning)
-        ReciterTarjiProfiles(MemoryPreferences()).applyToEngine(ALAFASY)
+        ReciterTarjiProfiles(MemoryPreferences()).applyToEngine(SHATRI)
         assertEquals(TarjiLabKnobs(), live)
     }
 
     private companion object {
-        const val ALAFASY = 1
+        const val SHATRI = 14
         const val HANI = 7
         const val DOSARI = 9
     }

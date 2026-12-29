@@ -9,8 +9,8 @@ import java.nio.ByteBuffer
 
 /**
  * Pass-through audio processor that mirrors the player's PCM into
- * [VoiceEnergy] for tarjīʿ detection. The audio itself is forwarded
- * untouched — this is a tap, not a filter.
+ * [VoiceEnergy] while the Tarjīʿ Lab records it, and otherwise only counts it.
+ * The audio itself is forwarded untouched — this is a tap, not a filter.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class VoiceTapAudioProcessor(
@@ -19,13 +19,10 @@ internal class VoiceTapAudioProcessor(
 
     private var format: AudioProcessor.AudioFormat? = null
 
-    /** The sink's capacity is retained only as a diagnostic. */
-    private var sink: AudioSink? = null
     private var presentationTimeUs: Long? = null
 
     /** Preserve source PTS through internal processor flushes and buffer retries. */
     fun attach(sink: AudioSink): AudioSink {
-        this.sink = sink
         return object : ForwardingAudioSink(sink) {
             private var playing = false
 
@@ -90,11 +87,9 @@ internal class VoiceTapAudioProcessor(
         if (remaining == 0) return
         val f = format
         if (f != null) {
-            val voice = VoiceEnergy.active
-            if (voice != null) {
-                val bufferUs = sink?.getAudioTrackBufferSizeUs() ?: 0L
-                if (bufferUs > 0L) voice.sinkLatencyMs = bufferUs / 1000
-                feedVoiceEnergy(voice, inputBuffer.asReadOnlyBuffer(), f)
+            VoiceEnergy.active?.let { voice ->
+                if (voice.captureActive) feedVoiceEnergy(voice, inputBuffer.asReadOnlyBuffer(), f)
+                else voice.onPassed(remaining / maxOf(1, f.bytesPerFrame), f.sampleRate)
             }
         }
         replaceOutputBuffer(remaining).put(inputBuffer).flip()

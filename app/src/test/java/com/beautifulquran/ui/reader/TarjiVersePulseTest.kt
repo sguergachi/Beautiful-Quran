@@ -3,11 +3,10 @@ package com.beautifulquran.ui.reader
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.playback.EngineVoice
 import com.beautifulquran.playback.Hani214
 import com.beautifulquran.playback.Tarji
-import com.beautifulquran.playback.TarjiEarClock
-import com.beautifulquran.playback.TarjiEarSample
-import com.beautifulquran.playback.TarjiEarTrack
+import com.beautifulquran.playback.TarjiDetectorMode
 import com.beautifulquran.playback.TarjiLabTrim
 import com.beautifulquran.tarjilab.HANI_TUNING
 import com.beautifulquran.tarjilab.TarjiLabCodec
@@ -63,43 +62,6 @@ class TarjiVersePulseTest {
             dot / sqrt(a * b)
         }
         assertTrue("the line follows the lab's graph ($best)", best > 0.85)
-    }
-
-    @Test
-    fun `Hani graph and live history match at the same source instant with no shift`() {
-        val knobs = sample("hani_2_14_w16_tuned.json").knobs
-        val line = TarjiVersePulse.lines(audio, knobs, listOf(TarjiVersePulse.Window(labStart, audioMs))).single()
-        val hops = audio.pcm.size / audio.hopSamples
-        for (queuedHops in listOf(12, 20, 40)) {
-            val detector = Tarji().also { it.hopSamples = audio.hopSamples; knobs.applyTo(it) }
-            val track = TarjiEarTrack()
-            val clock = TarjiEarClock()
-            val out = TarjiEarSample()
-            var fed = 0
-            var strongest = 0f
-            for (hop in 0 until hops) {
-                // Keep the heard hop in the live ring, with real queued audio ahead.
-                while (fed <= hop + queuedHops && fed < hops) {
-                    detector.onSamples8k(audio.pcm.copyOfRange(fed * audio.hopSamples, (fed + 1) * audio.hopSamples))
-                    track.publish(fed, detector.lastHopRms, detector.lastFoldedPitchHz, detector.lastPitchLeadHops,
-                        detector.lastRateHz, detector.lastVisualUsesAmplitude, detector.tremoloGain,
-                        if (detector.reverberating) detector.eventStartHop else -1)
-                    fed++
-                }
-                val sourceMs = (hop + 1) * audio.hopMs
-                if (sourceMs < labStart) continue
-                val index = ((sourceMs - labStart) / audio.hopMs).toInt()
-                if (index >= line.lastIndex) break
-                val mediaMs = (Hani214.START_MS + sourceMs).toLong()
-                clock.onPosition(mediaMs, 0L, sourceMs, 1f, true)
-                assertTrue(clock.sampleAtEar(0L, track, audio.hopMs, out, 0.0, 0f, 0f, true))
-                assertEquals(mediaMs, out.mediaMs)
-                val pulse = (out.tremolo * out.gain).coerceIn(-1f, 1f)
-                assertEquals("source $sourceMs ms, queued $queuedHops hops", line[index], pulse, 1e-6f)
-                strongest = maxOf(strongest, abs(pulse))
-            }
-            assertTrue("matching signals must actually pulse", strongest > 0.9f)
-        }
     }
 
     @Test
@@ -172,7 +134,7 @@ class TarjiVersePulseTest {
     }
 
     @Test
-    fun `only words that may pulse get a line, each across the span the lab shows`() {
+    fun `every timed word gets a line, across the span the lab shows`() {
         val words = listOf(
             Word(1, "قَالُوٓا۟", "", ""),
             Word(2, "نَحۡنُ", "", ""),
@@ -181,24 +143,34 @@ class TarjiVersePulseTest {
         val ayah = Ayah(2, 14, "", "", words = words)
         val segments = listOf(Segment(1, 0, 900), Segment(2, 1_000, 1_400), Segment(3, 1_500, 4_000))
         val windows = TarjiVersePulse.windows(ayah, segments, audioMs = 4_600.0)
-        val eligible = words.filter { InkEngine.tarjiEligible(it.arabic, it.position == 3) }.map { it.position }
-        assertEquals(eligible, windows.keys.toList())
-        assertTrue(3 in windows.keys)
+        assertEquals(listOf(1, 2, 3), windows.keys.toList())
         // 300 ms before the word's first mark, a second after its last — and
         // never past either end of the audio.
         assertEquals(1_200.0, windows.getValue(3).startMs, 0.0)
         assertEquals(4_600.0, windows.getValue(3).endMs, 0.0)
-        windows[1]?.let {
-            assertEquals(0.0, it.startMs, 0.0)
-            assertEquals(1_900.0, it.endMs, 0.0)
-        }
+        assertEquals(0.0, windows.getValue(1).startMs, 0.0)
+        assertEquals(1_900.0, windows.getValue(1).endMs, 0.0)
         // A word the timings do not cover has no line.
-        assertTrue(TarjiVersePulse.windows(ayah, segments.take(1), 4_600.0).keys.all { it == 1 })
+        assertTrue(TarjiVersePulse.windows(ayah, segments.take(1), 4_600.0).keys == setOf(1))
+    }
+
+    @Test
+    fun `the voice says which word trembles, not how the word is written`() {
+        // 2:45, Alafasy: he stops on وَٱلصَّلَوٰةِۚ and trembles there. Nothing long is
+        // written on it and no verse ends, so the reader left it dark while the
+        // Lab drew the pulse. The sound here is Hani's closing hold, in the middle of a verse.
+        val measured = TarjiVersePulse.Measured(EngineVoice.of("hani_2_14_from_12270_8820", Hani214.HOP_MS))
+        val voice = TarjiVersePulse.judge(measured, HANI_TUNING.copy(minDrama = 0f), TarjiDetectorMode.Recording).voice
+        val light = TarjiVersePulse.VerseLight(voice, listOf(
+            Segment(2, 0, finalStart.toLong()), Segment(3, finalStart.toLong(), audioMs.toLong()),
+            Segment(4, audioMs.toLong(), audioMs.toLong() + 900)))
+        assertTrue(light.eventsOf(3, finalStart.toFloat()).isNotEmpty())
+        assertTrue("and not the word after", light.eventsOf(4, audioMs.toFloat()).isEmpty())
     }
 
     @Test
     fun `the decimator is the tap's own`() {
-        val d = TarjiVersePulse.Decimator()
+        val d = FullDecode.Decimator()
         d.configure(44_100)
         repeat(44_100) { d.add(if (it % 5 == 0) 1f else 0f) }
         val out = d.finish()!!

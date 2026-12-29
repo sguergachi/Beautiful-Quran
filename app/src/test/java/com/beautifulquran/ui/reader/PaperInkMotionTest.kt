@@ -24,7 +24,7 @@ class PaperInkMotionTest {
         repeatWash = RepeatWash(mutableStateOf(0f), mutableStateOf(0f), mutableStateOf(null)),
         glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
         glintReplacedByRepeat = false, waslPrefix = prefix,
-        tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+        voice = VoiceLight.Still,
         paperWet = mutableStateOf(wet), previous = previous,
         anticipateNextWord = anticipateNextWord,
     )
@@ -105,7 +105,7 @@ class PaperInkMotionTest {
             repeatWash = RepeatWash(repeat, mutableStateOf(1f), mutableStateOf(null)),
             glintAlpha = mutableStateOf(0f), glintIsRepeat = true,
             glintReplacedByRepeat = false, waslPrefix = null,
-            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            voice = VoiceLight.Still,
             paperWet = freshWet, paperFirstWet = underWet,
         )
         val style = PaperInkStyle(Color.Black, Color.Red)
@@ -136,7 +136,7 @@ class PaperInkMotionTest {
             repeatWash = RepeatWash(repeat, mutableStateOf(if (repeating) 1f else 0f), mutableStateOf(null)),
             glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
             glintReplacedByRepeat = false, waslPrefix = null,
-            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            voice = VoiceLight.Still,
             paperFirstWet = mutableStateOf(.6f),
             rewindShade = { shade.value },
             rewindRunning = { running.value },
@@ -189,7 +189,7 @@ class PaperInkMotionTest {
             repeatWash = RepeatWash(mutableStateOf(0f), mutableStateOf(1f), mutableStateOf(null)),
             glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
             glintReplacedByRepeat = false, waslPrefix = null,
-            tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+            voice = VoiceLight.Still,
             rewindShade = { 0f },
         )
         val style = PaperInkStyle(Color.Black, Color.Red)
@@ -219,7 +219,7 @@ class PaperInkMotionTest {
                     mutableStateOf(1.1092f), letters),
                 glintAlpha = mutableStateOf(0f), glintIsRepeat = repeat,
                 glintReplacedByRepeat = false, waslPrefix = null,
-                tarji = mutableStateOf(InkEngine.GlintResonance.Idle),
+                voice = VoiceLight.Still,
             )
             val style = PaperInkStyle(Color.Black, Color.Red)
             time.value = .85f

@@ -1,5 +1,7 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.ui.theme.lightink.lightInkSupported
+import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -334,7 +336,12 @@ object InkEngine {
         val paperInkFlowing: Boolean = false,
         /** The paper's fibres shape the wet contact line (the plain paper tooth when off). */
         val paperInkFibreFringe: Boolean = true,
-    )
+        /** The glow themes' optics: dispersion, corona, glass, film (docs/LIGHT_INK.md). */
+        val lightInk: LightInkTuning = LightInkTuning(),
+    ) {
+        /** [lightInk] where it applies: switched on, on a device that can draw it. */
+        val activeLightInk: LightInkTuning? get() = lightInk.takeIf { it.enabled && lightInkSupported }
+    }
 
     /**
      * Optional on-device store attached from [com.beautifulquran.QuranApp].
@@ -356,25 +363,8 @@ object InkEngine {
         get() = tuningState
         set(value) {
             tuningState = value
-            // The detector lives in the playback layer; push every Tarjīʿ knob.
-            pushTarjiTuning(value)
             persistLab()
         }
-
-    /** Mirror [Tuning] detector knobs into [com.beautifulquran.playback.VoiceEnergy]. */
-    private fun pushTarjiTuning(t: Tuning) {
-        val ve = com.beautifulquran.playback.VoiceEnergy
-        ve.maxTremoloHz = t.glintResonanceMaxHz
-        ve.minTremoloHz = t.tarjiMinHz
-        ve.holdMinMs = t.tarjiHoldMinMs
-        ve.minTremoloDepth = t.tarjiMinDepth
-        ve.minPeriodicity = t.tarjiMinPeriodicity
-        ve.minVolume = t.tarjiMinVolume
-        ve.maxPitchDrift = t.tarjiPitchDrift
-        ve.attackMs = t.tarjiAttackMs
-        ve.releaseMs = t.tarjiReleaseMs
-        ve.earDelayMs = t.tarjiEarDelayMs
-    }
 
     /** Progressive-vellum guide parameters, persisted by the same Ink Lab snapshot. */
     var contextualGuideTuning: ContextualGuideTuning
@@ -504,7 +494,6 @@ object InkEngine {
             fadeLeadState = snapshot.fadeLeadMs
             scrollLeadState = snapshot.scrollLeadMs
             outputLatencyOverrideState = snapshot.outputLatencyOverrideMs
-            pushTarjiTuning(tuningState)
         } finally {
             suppressLabPersist = previous
         }
@@ -526,7 +515,6 @@ object InkEngine {
             fadeLeadState = DEFAULT_FADE_LEAD_MS
             scrollLeadState = DEFAULT_SCROLL_LEAD_MS
             outputLatencyOverrideState = null
-            pushTarjiTuning(tuningState)
         } finally {
             suppressLabPersist = previous
         }
@@ -899,21 +887,15 @@ object InkEngine {
         set(value) {
             if (value == detectorMode) return
             detectorMode = value
-            com.beautifulquran.playback.VoiceEnergy.setDetectorMode(value)
             clearTarjiTraces()
         }
 
     /**
-     * Ink Lab only: mark every word that may pulse — the ones whose own
-     * letters carry a long madd, a ghunnah or the verse's closing hold
-     * ([tarjiEligible]) — with a sparkline of the pulse it will be given,
+     * Ink Lab only: draw under every word the pulse of the voice in it,
      * worked out from the verse's audio before it plays. Session-only, like
      * the test pulse.
      */
     var tarjiMarkCandidates by mutableStateOf(false)
-
-    /** Which word has shown which tarjīʿ event: one event lights one word. Main thread. */
-    internal val tarjiEventLedger = TarjiEventLedger()
 
     /**
      * The light one word will be given, worked out ahead from the verse's
@@ -965,25 +947,8 @@ object InkEngine {
         tarjiTraces.filterKeys { it in prefix until prefix + 1_000L }.values.forEach { it.clear() }
     }
 
-    /**
-     * What the reader's light last did for the active word, for the Ink Lab's
-     * readout: whether the word may pulse at all, whether the detector's event
-     * was admitted, and the light it asked for. Written by the frame loop.
-     */
-    object TarjiProbe {
-        @Volatile var wordStartMs = -1L
-        @Volatile var eligible = false
-        @Volatile var admitted = false
-        @Volatile var gain = 0f
-        @Volatile var glow = 0f
-    }
-
-    /** Acoustic hold eligibility is independent of visual wash pacing and its lab toggles. */
-    fun tarjiEligible(arabic: String, isAyahFinal: Boolean): Boolean =
-        TajweedPacing.curve(
-            arabic = arabic,
-            hold = TajweedPacing.Hold(isAyahFinal = isAyahFinal),
-        )?.hasStrongHold == true
+    /** The word last lit by the voice, for the Ink Lab's readout. Main thread. */
+    internal var litWord: SaidWord? = null
 
     /** Whether the Arabic needs the verse's pauses: the silence gate, joins judged by voice, or the rewind wash. */
     val readsPauses: Boolean
@@ -1087,26 +1052,17 @@ object InkEngine {
         wetInk && state == State.Active
 
     /**
-     * Draw values for the tarjīʿ pulse on the wet-ink glint. Detected on the
-     * tapped PCM by [com.beautifulquran.playback.VoiceEnergy].
-     *
-     * The wet glint rides the wash for the whole Active word. Tarjīʿ moves
-     * its brightness with the voice: [light] is what the voice asks this
-     * instant and [glow] is the light's smooth answer, painted by
-     * `glintLightLevel` and its glow layers. Idle is always [Idle] — no tell
-     * before the voice reverberates.
+     * What a tarjīʿ asks of the word's light at one moment, before the light
+     * answers ([lightGraph]).
      *
      * @param peak 0..1 how hard the pulse is cresting, scaled by the detector's
      * gain (0 = no detection / trough).
      * @param light signed −1..1 around the ordinary sheen (0): +1 a full
      * vocal crest, −1 a full trough.
-     * @param glow [light] smoothed (see `GlintLight`); set by the frame loop,
-     * zero in a bare mapping.
      */
     data class GlintResonance(
         val peak: Float,
         val light: Float = 0f,
-        val glow: Float = 0f,
     ) {
         companion object {
             val Idle = GlintResonance(peak = 0f)

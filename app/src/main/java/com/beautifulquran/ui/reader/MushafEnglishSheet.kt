@@ -2010,6 +2010,11 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
     /** The rewind's hold on the ink these layers lie on: they go back with it. */
     rewound: List<EnglishRewindShare> = emptyList(),
 ) {
+    val lightInk = InkEngine.tuning.activeLightInk.takeIf { glintInk != null }
+    if (lightInk != null && !repeatLayers) {
+        printedWords.asSequence().filter { it.first >= washEdge }.take(LIGHT_INK_WARM_AHEAD)
+            .forEach { add(ShapedWordBloom.LightWarm(it)) }
+    }
     spans.forEach { owned ->
         val phaseActive = !repeatLayers && washEdge > owned.range.first && washEdge < owned.range.last + 1
         val motion = (if (phaseActive) performingMotion else null)
@@ -2048,11 +2053,19 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
                     ShapedWordBloom.ColorReveal(
                         range = reveal.range,
                         progress = reveal.progress,
-                        color = palette.repeatInkColor,
+                        color = com.beautifulquran.ui.theme.lightink.lightInkRepeat(palette.repeatInkColor, lightInk),
                         restingAlpha = 0f,
                         layerAlpha = repeatAlpha,
                         feather = reveal.feather,
                         colorAlpha = InkEngine.tuning.repeatInkAlpha,
+                        glowAlpha = emberGlow(lightInk, InkEngine.tuning.glintGlowAlpha),
+                        glowRadius = if (lightInk == null) 0f else InkEngine.tuning.glintGlowRadius,
+                        bloomAlpha = emberGlow(lightInk, InkEngine.tuning.glintBloomAlpha),
+                        veilAlpha = emberGlow(lightInk, InkEngine.tuning.glintVeilAlpha),
+                        veilColor = motion.glintVeilColor(palette.repeatInkColor, repeat = true),
+                        light = lightInk,
+                        under = motion.underLight,
+                        flame = true,
                     ),
                 )
             }
@@ -2073,7 +2086,7 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
                     ShapedWordBloom.ColorReveal(
                         range = reveal.range,
                         progress = reveal.progress,
-                        color = motion.glintColor(light),
+                        color = motion.glintColor(light, repeat = onRepeat),
                         restingAlpha = 0f,
                         layerAlpha = motion.glintLayerAlpha,
                         feather = reveal.feather,
@@ -2090,7 +2103,10 @@ private fun MutableList<ShapedWordBloom>.addEnglishInkLayerBlooms(
                         veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
                         // The same warmed veil as the Arabic glimmer (#816); the English
                         // layer had none, so its outer light was the flat glimmer colour.
-                        veilColor = motion.glintVeilColor(light),
+                        veilColor = motion.glintVeilColor(light, repeat = onRepeat),
+                        light = lightInk,
+                        under = motion.underLight,
+                        flame = onRepeat,
                     ),
                 )
             }

@@ -75,12 +75,12 @@ internal fun glintLightColor(base: Color, level: Float, rest: Float = GLINT_REST
  * alpha supplies only the rest — through the display gamma, so the swing is
  * the one stated and not its 2.2th power.
  */
-internal fun glintGlowAlpha(resting: Float, level: Float, gain: Float, rest: Float = GLINT_REST_LIGHT): Float {
+internal fun glintGlowAlpha(resting: Float, level: Float, gain: Float, rest: Float = GLINT_REST_LIGHT, most: Float = 1f): Float {
     if (rest <= 0f) return 0f
     val letters = glintLetterLight(level, rest) / rest.coerceAtMost(1f)
     if (letters <= 0f) return 0f
     val glow = (1f + gain * (level - 1f)).coerceAtLeast(0f)
-    return (resting * (glow / letters).pow(1f / GLOW_GAMMA)).coerceIn(0f, 1f)
+    return (resting * (glow / letters).pow(1f / GLOW_GAMMA)).coerceIn(0f, most)
 }
 
 /** The widest glow layer's colour: the eye's own scatter warms toward its edge. */
@@ -105,7 +105,7 @@ internal fun glintLightLagMs(smoothMs: Float, rateHz: Float, playbackSpeed: Floa
 }
 
 /** The rate assumed until the detector has measured one. */
-private const val GLINT_NOMINAL_PULSE_HZ = 6f
+internal const val GLINT_NOMINAL_PULSE_HZ = 6f
 
 /**
  * The light's response to the voice: a plain low-pass, the same up as down, so

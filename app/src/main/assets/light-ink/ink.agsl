@@ -1,0 +1,185 @@
+// Light ink: a glowing word on Nightfall / Royal Green, seen through glass and
+// through the eye. See docs/LIGHT_INK.md. Colours are carried per channel: red,
+// green and blue stand for 611, 549 and 464 nm, and each effect gives every
+// channel its own wavelength's path.
+//
+// Children are built once per word on device (LightInkField), as opaque data:
+// fine   R = distance to the letter's outline, 16 steps a px, 128 on it and more
+//        inside; G/B = the glyph blurred by 0.45 / 1.1 dp;
+// coarse R/G/B = blurred by 2.6 / 6.2 / 15 dp.
+uniform shader fine;
+uniform shader coarse;
+uniform float2 fineOrigin;
+uniform float coarseScale;
+// Device px per dp.
+uniform float dp;
+// What each blur level gives to red, green and blue: bloom, halo, veil and
+// corona already summed on the CPU, wavelength by wavelength (lightInkWeights).
+uniform float3 glow0;
+uniform float3 glow1;
+uniform float3 glow2;
+uniform float3 glow3;
+uniform float3 glow4;
+uniform float3 glow5;
+layout(color) uniform float4 lightInk;
+uniform float tint;
+// How much of each colour is still lit, in the letters and in the air
+// (lightInkCooling): one number per colour, for a lamp changes hue as it goes.
+uniform float3 inkLayer;
+uniform float3 airLayer;
+// 1 where the letters beneath are already read, 0 where they are still dark.
+uniform float under;
+// 1 for a repeat. Terracotta laid half over cream is salmon, half over an unread
+// letter brown, and thinly over the green page olive: mud, all three. So its
+// letters take the whole colour first and then brighten, as a coal catches.
+uniform float flame;
+// How plainly the letter stands out of its own glow, 0..1: a narrower edge, and
+// air that stops short of the letter's brightness however hard the light burns.
+uniform float definition;
+// Light needs two passes to meet the page colour by colour: 0 returns what the
+// page keeps (drawn MODULATE), 1 what the light brings (drawn PLUS).
+uniform float bring;
+// The reader's wash: a soft edge of width [edge] whose head is [head] px in
+// from the word's leading side. [frontShift] parts the channels along it.
+uniform float leading;
+uniform float direction;
+uniform float head;
+uniform float edge;
+uniform float frontShift;
+uniform float fringe;
+uniform float glass;
+uniform float film;
+uniform float filmPhase;
+
+// The share of the wash's edge a repeat's colour takes to arrive, and how
+// bright it is by then (on an unread letter; a read one hardly dims).
+const float FLAME_TURN = 0.3;
+const float FLAME_LOW = 0.85;
+// Its colour where it has only begun to arrive: deeper, so that mixed with the
+// grey or cream still showing it is terracotta and not brown or peach.
+const float3 FLAME_FRONT = float3(1.0, 0.75, 0.2);
+
+// How far (px) a lit letter's edge takes to fall off, outside its outline and
+// in. A glow has no hard edge: this one runs along the outline itself, not
+// along the pixels, so it cannot step. A repeat's reaches further out, to cover
+// the cream or grey of the page's own letter.
+const float2 EDGE = float2(1.8, 0.8);
+const float2 FLAME_EDGE = float2(1.9, 0.6);
+// The same at full [definition]: as narrow as an edge can be and not step.
+const float2 EDGE_CLEAR = float2(1.0, 0.7);
+const float2 FLAME_EDGE_CLEAR = float2(1.0, 0.4);
+// The most of a letter's brightness its glow may then reach.
+const float AIR_CLEAR = 0.3;
+
+const float3 WAVE = float3(1.113, 1.0, 0.845);
+// Light falls from the upper left, a little steeper than the page's diagonal.
+const float2 FALL = float2(0.55, 0.835);
+
+float3 smoother(float3 t) {
+    t = clamp(t, 0.0, 1.0);
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+float grain(float2 p) {
+    return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))) - 0.5;
+}
+
+float3 fineAt(float2 p) {
+    return fine.eval(p - fineOrigin).rgb;
+}
+
+// Px inside the letter's outline (negative outside).
+float inside(float2 p) {
+    return (fineAt(p).r * 255.0 - 128.0) / 16.0;
+}
+
+// How much of the letter's light stands [depth] px in, colour by colour: red
+// bends out furthest and blue least, so the edge warms as it goes.
+float3 edgeLight(float3 depth) {
+    float2 fall = flame > 0.5 ? mix(FLAME_EDGE, FLAME_EDGE_CLEAR, definition) : mix(EDGE, EDGE_CLEAR, definition);
+    float3 t = clamp((depth + fall.x * WAVE) / (fall.x * WAVE + fall.y), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+half4 main(float2 p) {
+    // The wash masks everything, so light never runs ahead of the ink. Red
+    // refracts least and leads; blue follows; both ends still land exactly.
+    float at = head - direction * (p.x - leading);
+    float3 airWash = smoother((at + frontShift * float3(1.0, 0.0, -1.0)) / edge);
+    // On a letter already read the same edge takes colours away: blue goes
+    // first, so white turns to orange through gold and never through violet.
+    float3 inkWash = smoother((at + frontShift * mix(float3(1.0, 0.0, -1.0), float3(0.0, -0.25, 0.65), under)) / edge);
+    float3 burn = float3(1.0);
+    if (flame > 0.5) {
+        float lit = smoother(float3(at / edge)).r;
+        inkWash = smoother(float3(at / (edge * FLAME_TURN)));
+        burn = mix(mix(FLAME_LOW, 0.95, under), 1.0, lit) * mix(FLAME_FRONT, float3(1.0), inkWash);
+        airWash = float3(lit);
+    }
+    if (max(airWash.r, max(inkWash.r, inkWash.b)) <= 0.0) return bring > 0.5 ? half4(0.0) : half4(1.0);
+
+    float3 near = fineAt(p);
+    float3 far = coarse.eval(p * coarseScale).rgb;
+    float3 depth = float3((near.r * 255.0 - 128.0) / 16.0);
+    float3 cover = edgeLight(depth);
+    float3 light = glow0 * cover.g + glow1 * near.g + glow2 * near.b +
+        glow3 * far.r + glow4 * far.g + glow5 * far.b;
+
+    float3 body = lightInk.rgb;
+    float3 caustic = float3(0.0);
+    // Everything below lives within a couple of dp of a stroke.
+    if (near.b > 0.004) {
+        if (fringe > 0.0 && flame < 0.5) {
+            // Lateral colour: red and blue spill to either side of the stroke.
+            // Only outward, so the letter itself is never short of a colour.
+            // Not a repeat's: orange has no blue to throw, only one red rim.
+            float2 part = float2(0.94, 0.34) * fringe * dp;
+            cover = edgeLight(max(depth, float3(inside(p - part), depth.g, inside(p + part))));
+        }
+        if (glass > 0.0) {
+            // The stroke as a rounded glass thread: its lit shoulder catches
+            // the light, its far one falls off...
+            float r = 0.4 * dp;
+            float2 slope = float2(fineAt(p + float2(r, 0.0)).g - fineAt(p - float2(r, 0.0)).g,
+                fineAt(p + float2(0.0, r)).g - fineAt(p - float2(0.0, r)).g);
+            body *= 1.0 + glass * clamp(dot(slope, FALL) * 0.6, -0.16, 0.16);
+            // ...and what entered it leaves on the far side as a thin caustic,
+            // blue bent a little further than red.
+            // It is light added to the air, never a shade under the letter.
+            float2 bend = FALL * dp * 0.75;
+            float3 thrown = float3(fineAt(p - bend * 0.8).g, fineAt(p - bend).g, fineAt(p - bend * 1.24).g);
+            caustic = glass * 0.55 * max(float3(0.0), thrown - near.g) * (1.0 - cover.g);
+        }
+        if (film > 0.0) {
+            // Thin-film interference, thickest along the stroke's core and
+            // thinning as the word dries: each wavelength's own cosine.
+            float2 at = p / dp;
+            float drift = 0.16 * sin(at.x * 0.13 + at.y * 0.05) + 0.12 * sin(at.y * 0.21 - at.x * 0.04);
+            float thickness = 1.05 + 0.7 * near.b + drift - filmPhase;
+            float3 wave = cos(6.2831853 * thickness / WAVE);
+            // Only the hue drifts: the letter keeps its luminance, so it reads
+            // exactly as strongly wherever the film happens to be.
+            body *= 1.0 + film * 0.2 * (wave - dot(wave, float3(0.2126, 0.7152, 0.0722)));
+        }
+    }
+    body = clamp(body * burn, 0.0, 1.0);
+
+    float most = mix(1.0, AIR_CLEAR, definition);
+    float3 lit = most * (1.0 - exp(-max(light, float3(0.0)) / most));
+    // What the glass throws is a line, not a haze: it is laid over the glow, past its limit.
+    lit += (1.0 - lit) * (1.0 - exp(-caustic));
+    float3 air = lightInk.rgb * lit * airWash * airLayer;
+    float3 ink = tint * cover * inkWash * inkLayer;
+    // The letter takes the light's colour; the air only adds to what it falls
+    // on, so a glow brightens the words beside it and never paints them over.
+    // A repeat's stands in front of the page instead: added to green, orange is olive.
+    float3 veiled = flame > 0.5 ? float3(max(air.r, max(air.g, air.b))) : air;
+    if (bring < 0.5) return half4(half3((1.0 - ink) * (1.0 - veiled)), 1.0);
+    float3 color = body * ink + air * (1.0 - ink);
+    float alpha = max(color.r, max(color.g, color.b));
+    // The far veil is a handful of 8-bit steps on a dark page; half a step of
+    // grain keeps them from reading as contours.
+    float noise = grain(p) / 255.0 * smoothstep(0.0, 0.01, alpha);
+    alpha = clamp(alpha + noise, 0.0, 1.0);
+    return half4(half3(clamp(color + noise, float3(0.0), float3(alpha))), alpha);
+}

@@ -286,12 +286,8 @@ are obfuscated: retain the matching build's `mapping.txt` for retracing.
 Frame callback intervals indicate missed callbacks, not GPU render duration;
 use Perfetto's frame timeline for a full attribution.
 
-During recitation, explicit captures also sample the live tarjīʿ tap and active
-eligible word at most ten times a second. `tarji tap` records the PCM hop count,
-gain, output delays and tuning switches; `tarji word` records acoustic ownership,
-the admitted crest, the light the voice asks for and its smoothed glow — all
-read at the ear's position, as the paint is. To diagnose a missing glint,
-return to the reader and replay that word during the recording window.
+A missing glint is not a frame problem: the light is worked out before the word
+is said. Ink Lab → Tarjīʿ's **Voice** line says what the word was given.
 
 Open a system trace from the advanced performance capture in
 [Perfetto](https://ui.perfetto.dev/).

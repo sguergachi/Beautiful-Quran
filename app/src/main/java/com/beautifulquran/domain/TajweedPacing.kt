@@ -209,11 +209,6 @@ object TajweedPacing {
         private val positions: FloatArray,
         /** Pronounced letters — drives the paced feather width. */
         val letterCount: Int,
-        /** At least one hold park on this word's *own* letters — a long madd,
-         * a ghunnah, or the waqf. A wasl-entry hold alone does not count: it
-         * sustains the *previous* word's nūn, so the listener hears no hold
-         * on this word. Gates the tarjīʿ shimmer's eligibility. */
-        val hasStrongHold: Boolean = false,
         private val letterCurve: Curve? = null,
     ) {
         /** Centre the wash's soft edge on each letter hold. The renderer travels
@@ -238,7 +233,6 @@ object TajweedPacing {
                 rampTimes,
                 rampPositions,
                 letterCount,
-                hasStrongHold,
                 letterCurve ?: this,
             )
         }
@@ -260,7 +254,7 @@ object TajweedPacing {
             return Curve(
                 FloatArray(kept.size + 1) { i -> if (i < kept.size) times[kept[i]] / span else 1f },
                 FloatArray(kept.size + 1) { i -> if (i < kept.size) positions[kept[i]] else 1f },
-                letterCount, hasStrongHold, letterCurve?.cutAt(span),
+                letterCount, letterCurve?.cutAt(span),
             )
         }
 
@@ -286,7 +280,7 @@ object TajweedPacing {
             }
             for (i in 1 until x.size) x[i] = maxOf(x[i], x[i - 1])
             x[x.lastIndex] = 1f
-            return Curve(t.toFloatArray(), x, letterCount, hasStrongHold)
+            return Curve(t.toFloatArray(), x, letterCount)
         }
 
         fun at(t: Float): Float {
@@ -526,8 +520,66 @@ object TajweedPacing {
             times = times.toFloatArray(),
             positions = positions.toFloatArray(),
             letterCount = letters,
-            hasStrongHold = (0 until n).any { held[it] && !(waslEntry && it == 0) },
         )
+    }
+
+    /** A stretch of a word's voice spent on one held letter, in ms from where the voice begins. */
+    data class HeldSpan(val startMs: Float, val endMs: Float)
+
+    /**
+     * When the reciter is holding a letter of [arabic]: a madd of four counts
+     * or more, a ghunnah, the letter a stop lengthens ([stops]), or the opening
+     * letter an idghām, iqlāb or ikhfāʾ from [prevArabic] hums through.
+     *
+     * Unlike [curve], which only hints at a hold because the wash must still
+     * cross the word, this says how long the hold really is. The other letters
+     * take the [beatMs] the reciter keeps in the verse (never more than their
+     * share by count) and the holds share the rest of [voicedMs], so a
+     * madd drawn out longer is longer here. Empty when nothing is held.
+     */
+    fun holds(
+        arabic: String,
+        voicedMs: Float,
+        beatMs: Float? = null,
+        stops: Boolean = false,
+        prevArabic: String? = null,
+    ): List<HeldSpan> {
+        val events = tokenize(arabic)
+        if (events.isEmpty() || voicedMs <= 0f) return emptyList()
+        val counts = FloatArray(events.size) { beats(events, it) }
+        if (stops) iwadIndex(events)?.let { counts[it] = MADD_TABII }
+        val held = BooleanArray(events.size) { i ->
+            val e = events[i]
+            counts[i] >= MADD_MUTTASIL ||
+                (e.base == NOON || e.base == MEEM) && !e.madd && counts[i] >= GHUNNAH
+        }
+        val opening = events[0].base
+        if (!prevArabic.isNullOrEmpty() && opening != LAM && opening != 'ر' && counts[0] > 0f &&
+            connection(prevArabic, arabic) != null) {
+            held[0] = true
+            counts[0] = maxOf(counts[0], GHUNNAH)
+        }
+        val last = counts.indexOfLast { it > 0f }
+        if (stops && last >= 0) {
+            val closer = maddAaridIndex(events, counts, last)
+            held[closer] = true
+            counts[closer] = maxOf(counts[closer], CLOSER_COUNTS)
+        }
+        if (held.none { it }) return emptyList()
+        var plain = 0f
+        var holding = 0f
+        for (i in counts.indices) if (held[i]) holding += counts[i] else plain += counts[i]
+        val byCount = voicedMs / (plain + holding)
+        val beat = beatMs?.takeIf { it > 0f }?.coerceAtMost(byCount) ?: byCount
+        val perHeld = (voicedMs - beat * plain) / holding
+        var at = 0f
+        return buildList {
+            for (i in counts.indices) {
+                val end = at + counts[i] * if (held[i]) perHeld else beat
+                if (held[i]) add(HeldSpan(at, end))
+                at = end
+            }
+        }
     }
 
     /**

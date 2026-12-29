@@ -29,7 +29,7 @@ class GlintColorTest {
     @Test
     fun `a word the voice is not moving keeps its ordinary light`() {
         assertEquals(1f, level(0f), 0f)
-        assertEquals(1f, level(InkEngine.GlintResonance.Idle.glow), 0f)
+        assertEquals(1f, level(InkEngine.GlintResonance.Idle.light), 0f)
         assertEquals(1f, level(1f, brightness = 0f), 0f)
         assertEquals(0.6f, glintGlowAlpha(0.6f, 1f, shipped.tarjiGlowGain), 1e-6f)
         // Rest sits a breath under the colour: the headroom a crest rises into.

@@ -43,6 +43,8 @@ const LAB_TUNED: TarjiKnobs = {
 }
 /** Android `ReciterTarjiProfiles`, by reciter id. */
 const RECITER_KNOBS: Record<number, TarjiKnobs> = {
+  // Mishary Rashid Alafasy
+  1: { ...LAB_TUNED, maxHz: 8.2, holdMinMs: 1200, minDepth: 0.12308814, minVolume: 0.08432699, minDrama: 0.60122895 },
   // Mohamed Siddiq El-Minshawi
   4: { ...LAB_TUNED, maxHz: 8.3, holdMinMs: 1200, minDepth: 0.17320012, minVolume: 0.13432698, minDrama: 0.6526212 },
   // Hani Ar-Rifai

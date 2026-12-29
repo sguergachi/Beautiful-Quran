@@ -210,19 +210,6 @@ internal fun litWithLead(
 internal fun englishInkLeadMs(readingMode: ReadingMode): Long =
     if (readingMode == ReadingMode.ENGLISH_ONLY) InkEngine.tuning.englishLeadMs.toLong().coerceAtLeast(0L) else 0L
 
-/**
- * Hands the sampled media position to the live voice analysis (the glint and
- * tarjīʿ shimmer read it), before any word-only lead. Shared by the reader and
- * the Timings Lab so both shimmer on the same clock.
- */
-internal fun feedVoiceEnergy(sample: HighlightPlaybackSample): com.beautifulquran.playback.VoiceEnergy? {
-    val voice = com.beautifulquran.playback.VoiceEnergy.active ?: return null
-    // Both the pulse and word clock already follow actual presentation.
-    voice.outputLatencyMs = InkEngine.outputLatencyOverrideMs?.toLong()?.coerceAtLeast(0L) ?: 0L
-    voice.updatePlaybackPosition(sample.positionMs, playing = sample.isPlaying)
-    return voice
-}
-
 internal class ActiveWordPollCache {
     private var info: HighlightEngine.ActiveInfo? = null
     private var ayah = 0
@@ -696,8 +683,6 @@ class ReaderViewModel(
     private val emptyPreparedTimings = HighlightEngine.PreparedTimings.prepare(emptyList())
     private val activeWordPollCache = ActiveWordPollCache()
 
-    private var shimmerWasOn = false
-    private var lastTarjiReport = 0L
     /** Media3 already follows presentation time; only an explicit lab lag is extra. */
     private fun outputLatencyMs(sample: HighlightPlaybackSample): Long =
         OutputLatency.mediaLagMs(
@@ -708,44 +693,6 @@ class ReaderViewModel(
     /** Media position at the listener's ear, before any word-only ink lead. */
     private fun heardPositionMs(sample: HighlightPlaybackSample): Long =
         OutputLatency.heardMs(sample.positionMs, outputLatencyMs(sample))
-
-    /**
-     * Acoustic analysis reads the same sampled media position as the word clock,
-     * before word-only lead. Its presentation-clock ownership is unchanged.
-     */
-    private fun updateVoicePosition(sample: HighlightPlaybackSample) {
-        val voice = feedVoiceEnergy(sample)
-        if (voice != null) {
-            val now = System.nanoTime()
-            if (DevProfiling.captureStart.get() != null && now - lastTarjiReport >= 100_000_000L) {
-                lastTarjiReport = now
-                DevProfiling.mark(
-                    "tarji tap media=${sample.positionMs} pcm=${voice.pcmSampleRate} hops=${voice.hopCount} live=${voice.isLive} " +
-                        "origin=${voice.mediaMsOfContent(0.0)} " +
-                        "gain=${voice.shimmerGain} detected=${voice.reverberating} ear=${voice.earDelayTotalMs} " +
-                        "hold=${voice.holdMs} hz=${voice.rateHz} " +
-                        "sink=${voice.sinkLatencyMs} enabled=${InkEngine.tuning.glintResonance} " +
-                        "depth=${InkEngine.tuning.glintResonanceDepth} brightness=${InkEngine.tuning.glintBrightness}",
-                )
-            }
-            // Live tarjīʿ effect log: the shimmer's on/off transitions in
-            // media time (the same gain the renderer gates on), so the
-            // effect's engagement is confirmable in logcat as it happens.
-            val shimmerOn = voice.shimmerGain > 0.01f
-            if (shimmerOn != shimmerWasOn) {
-                shimmerWasOn = shimmerOn
-                android.util.Log.i(
-                    "TarjiEffect",
-                    if (shimmerOn) {
-                        "tarjīʿ shimmer ON at media ${sample.positionMs} ms · " +
-                            "${"%.1f".format(voice.rateHz)} Hz · hold ${"%.1f".format(voice.holdMs / 1000f)}s"
-                    } else {
-                        "tarjīʿ shimmer OFF at media ${sample.positionMs} ms"
-                    },
-                )
-            }
-        }
-    }
 
     /** The verse audio a poll's item plays (the basmalah lead-in is Al-Fatihah 1:1). */
     private fun audioUrlFor(reciterId: Int, surahId: Int, ayah: Int): String? =
@@ -805,7 +752,7 @@ class ReaderViewModel(
         val observation: HighlightObservation,
     )
 
-    /** One owner advances sync, voice analysis, and capture before any renderer reads it. */
+    /** One owner advances sync and capture before any renderer reads it. */
     private val highlightPolls = playbackPolls.map { poll ->
         // A shared packet can be queued before a newer timing table is installed.
         val current = poll?.takeIf { it.timingPublication == timingPublication.value }
@@ -815,7 +762,6 @@ class ReaderViewModel(
             val playback = it.playback
             val prepared = preparedTimings[np.ayah] ?: emptyPreparedTimings
             val voiceMs = firstWordVoiceMs(np.ayah, np.reciterId, prepared.segments)
-            updateVoicePosition(playback)
             val calibration = readerHighlightCalibration(
                 np.reciterId, settings.settings.value.readingMode,
                 settings.settings.value.let { it.smoothInkClock || !it.developerModeEnabled },
