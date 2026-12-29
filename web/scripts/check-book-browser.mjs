@@ -17,6 +17,12 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
         viewport: { width: 1440, height: 900 },
       }),
       errors = []
+    page.setDefaultTimeout(10_000)
+    // The reader's mark opens the More panel; its last row is Settings.
+    const openSettings = async () => {
+      await page.locator('.sheet[data-name="reader"]').getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).first().click()
+      await page.getByRole('menuitem', { name: 'All settings', exact: true }).click()
+    }
     page.on('pageerror', (e) => {
       errors.push(e.message)
       console.error('PAGE ERROR', e.message)
@@ -199,7 +205,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
       originalPlace,
     )
     // Settings, repeat and word sheets all use the left page.
-    await page.locator('.reader-actions .settings-button').click()
+    await openSettings()
     await page.waitForTimeout(750)
     assert.equal(
       await page.locator('.app-shell').getAttribute('data-underlay'),
@@ -220,11 +226,14 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
     await page.screenshot({ path: '/tmp/quran-book-settings-reader.png' })
     await page.keyboard.press('Escape')
     await page.waitForTimeout(550)
-    await page.getByRole('button', { name: 'Open repeat options' }).click()
+    await page.locator('.player-bar').getByRole('button', { name: 'Repeat', exact: true }).click()
     await page.waitForTimeout(750)
-    const repeat = page.getByRole('dialog', { name: 'Repeat', exact: true })
-    box = await repeat.boundingBox()
-    assert(box.x + box.width < 720)
+    const repeat = page.locator('.repeat-spread')
+    // The spread covers the reader it repeats, as on Android.
+    assert.deepEqual(
+      await repeat.boundingBox(),
+      await page.locator('.sheet[data-name="reader"]').boundingBox(),
+    )
     await page.keyboard.press('Escape')
     await repeat.waitFor({ state: 'detached' })
     for (const origin of ['recto', 'verso']) {
@@ -246,7 +255,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
       assert(box.x + box.width < 720)
       // Settings can lie over a word sheet, and Back peels it first.
       if (origin === 'recto') {
-        await page.locator('.reader-actions .settings-button').click()
+        await openSettings()
         await page.waitForTimeout(750)
         await page.keyboard.press('Escape')
         await page.waitForTimeout(550)
@@ -262,7 +271,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
     // Settings cancels an airborne leaf before laying its own sheet down.
     await page.getByRole('button', { name: 'Next pages', exact: true }).click()
     await page.locator('.book-turn .mushaf-flip[data-dir]').first().waitFor()
-    await page.locator('.reader-actions .settings-button').click()
+    await openSettings()
     await page.waitForTimeout(750)
     assert.equal(
       await page.locator('.book-turn .mushaf-flip[data-dir]').count(),
@@ -276,7 +285,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
     await page.waitForTimeout(550)
     await page.setViewportSize({ width: 768, height: 1024 })
     await page.waitForTimeout(1000)
-    await page.locator('.reader-actions .settings-button').click()
+    await openSettings()
     await page.waitForTimeout(750)
     box = await settings.boundingBox()
     assert(box.x > 0 && box.x + box.width < 384)
@@ -284,7 +293,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
     await page.waitForTimeout(550)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(1000)
-    await page.locator('.reader-actions .settings-button').click()
+    await openSettings()
     await page.waitForTimeout(800)
     box = await settings.boundingBox()
     assert.equal(Math.round(box.width), 390)

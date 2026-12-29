@@ -48,6 +48,15 @@ export interface InkTuning {
   tempoSweepLetters: number
   repeatSweepMs: number
   repeatFadeOutMs: number
+  /** The edge that washes back over read words before a repeat ([RepeatRewind]). */
+  rewindPulse: boolean
+  rewindFeather: number
+  /** A jump back of at least this many words gets one. */
+  rewindMinWords: number
+  /** How long after the voice returns the edge lands. */
+  rewindLandMs: number
+  /** Where in the run its breath draws hardest. */
+  rewindEaseIn: number
   /** Dissolve of the white-gold first-gloss glint (see [glinting]) back to
    * plain recited ink once the voice moves on to the next word. */
   glintFadeMs: number
@@ -211,6 +220,11 @@ export function pacing(
 export const MEETING_BLOOM_MS: number = shared.INK_MEETING_BLOOM_MS.get()
 export const MIN_MEETING_MS: number = shared.INK_MIN_MEETING_MS.get()
 export const HELD_LETTER_FEATHER: number = shared.INK_HELD_LETTER_FEATHER.get()
+
+/** The share of a wash that runs before any ink can be seen. */
+export function unseenShare(paced: boolean): number {
+  return policy.unseenShare(paced)
+}
 
 export function heldLetterProgress(prefixFraction: number): number {
   return policy.heldLetterProgress(prefixFraction)

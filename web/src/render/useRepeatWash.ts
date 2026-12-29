@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import {
   getTuning,
   InkState,
   pacing,
+  unseenShare,
   type InkWord,
 } from '../ui/reader/InkEngine'
 import type { Word } from '../data/models'
@@ -11,6 +12,7 @@ import { tarjiSignal } from '../playback/tarjiSignal'
 import { highlightTimeline, mediaWashProgress } from '../playback/highlightTimeline'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import { applyMask, cachedWashMask, runRepeatFadeOut } from './inkWash'
+import { rewindCoversOn, rewindTiming, verseOf } from './rewindWash'
 import { INK_RELEASE } from '../ui/motion/easing'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
@@ -26,6 +28,8 @@ export function useRepeatWash(
   mounted: boolean,
   overlay: RefObject<HTMLSpanElement | null>,
   unmount: () => void,
+  /** The rewind reveals the word under this coat, in the same draw. */
+  moved: MutableRefObject<() => void>,
 ) {
   const previous = useRef({ repeat: false, activation: 0, occurrence: -1 })
   const live = useRef(ink)
@@ -34,6 +38,7 @@ export function useRepeatWash(
   const fading = useRef<(() => void) | null>(null)
   const running = useRef(false)
   const progress = useRef(1)
+  const coatFeather = useRef(getTuning().washFeather)
   const dry = () => {
     const el = overlay.current
     if (!el || live.current.repeat) return
@@ -77,12 +82,15 @@ export function useRepeatWash(
         ? motion.timing.durationMs / tarjiSignal.speed
         : t.repeatSweepMs,
     )
-    const duration = english
+    const whole = english
       ? englishRevealDurationMs(ordinaryDuration, motion?.timing?.spokenMs, tarjiSignal.speed)
       : ordinaryDuration
     const timing = motion?.timing
     const startMs = timing?.startMs ?? null
-    const curve =
+    const verse = motion ? verseOf(motion.key) : ''
+    const { heldMs, holdUntilMs } = startMs == null ? {} : rewindTiming(verse, word.position, startMs)
+    const duration = Math.max(1, Math.min(whole, (heldMs ?? Infinity) / tarjiSignal.speed))
+    const paced =
       !english && motion?.timing
         ? pacing(
             word.arabic,
@@ -92,10 +100,14 @@ export function useRepeatWash(
               ? undefined : motion.previousArabic,
           )
         : null
+    // The letters keep their time in a window a rewind cuts short.
+    const curve = paced && duration < whole ? paced.cutTo(duration / whole) : paced
     const feather = curve ? t.pacedFeather : t.washFeather
+    coatFeather.current = feather
     const mediaWindow = timing && startMs != null ? highlightTimeline.window(startMs, duration, {
       quiet: english ? [] : highlightTimeline.quiet,
       voicedEndMs: startMs + (curve ? timing.spokenMs ?? timing.durationMs : timing.durationMs),
+      ...(holdUntilMs == null ? null : { holdUntilMs, openShare: unseenShare(curve != null) }),
     }) : null
     const ease = english
       ? INK_RELEASE
@@ -108,7 +120,13 @@ export function useRepeatWash(
       cancelled = false
     running.current = true
     progress.current = 0
-    applyMask(el, cachedWashMask(0, 0, !english, feather))
+    const lay = (p: number) => {
+      // The voice is back but the edge is not: the last repeat's orange stays until the edge takes it.
+      const kept = rewindCoversOn(verse)?.orangeTarget === word.position
+      applyMask(el, kept ? 'none' : cachedWashMask(p, 0, !english, feather))
+      moved.current()
+    }
+    lay(0)
     const tick = (now: number) => {
       if (cancelled) return
       const delta = Math.max(0, now - last)
@@ -128,7 +146,7 @@ export function useRepeatWash(
         ? curve.at(clock)
         : cubicBezierEase(clock, ...ease)
       progress.current = p
-      applyMask(el, cachedWashMask(p, 0, !english, feather))
+      lay(p)
       if (clock >= 1) {
         running.current = false
         stop.current = null
@@ -152,5 +170,5 @@ export function useRepeatWash(
     },
     [],
   )
-  return progress
+  return { progress, feather: coatFeather }
 }

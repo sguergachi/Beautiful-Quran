@@ -1,6 +1,6 @@
 import type { TarjiKnobs } from './tarji'
 import { analyzeRecording } from './tarjiRecording'
-import { pcmLoudness } from './voicePauses'
+import { pcmLevels } from './verseLevels'
 self.onmessage = (
   event: MessageEvent<{
     id: number
@@ -12,8 +12,8 @@ self.onmessage = (
   const { id, pcm, knobs, reciterId } = event.data
   try {
     // First: it is quick, and the ink wants it before the verse is under way.
-    const loudness = pcmLoudness(pcm)
-    self.postMessage({ id, loudness }, { transfer: [loudness.db.buffer] })
+    const levels = pcmLevels(pcm)
+    self.postMessage({ id, levels }, { transfer: [levels.db.buffer] })
     const track = analyzeRecording(pcm, knobs, reciterId)
     self.postMessage(
       { id, track },

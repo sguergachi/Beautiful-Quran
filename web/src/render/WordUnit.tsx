@@ -1,4 +1,5 @@
 import { useRepeatWash } from './useRepeatWash'
+import { useRewindWash } from './useRewindWash'
 import { useWordWash, type WordMotion } from './useWordWash'
 import {
   useLayoutEffect,
@@ -156,7 +157,8 @@ export function WordUnit({
     setGlintMounted(true)
   if (searchFlash && !flashMounted) setFlashMounted(true)
 
-  const repeatProgress = useRepeatWash(
+  const rewound = useRef(() => {})
+  const coat = useRepeatWash(
     word,
     ink,
     activation,
@@ -165,7 +167,9 @@ export function WordUnit({
     repeatMounted,
     overlayRef,
     () => setRepeatMounted(false),
+    rewound,
   )
+  const repeatProgress = coat.progress
 
   const { washing: washingRef, latched: motionRef } = useWordWash({
     word,
@@ -186,6 +190,17 @@ export function WordUnit({
     onActive: () => {
       if (glintEnabled()) setGlintMounted(true)
     },
+  })
+  useRewindWash({
+    position: word.position,
+    ink,
+    activation,
+    motion,
+    english: englishMode,
+    target: englishMode ? baseRef : coverRef,
+    washing: washingRef,
+    coat,
+    repaint: rewound,
   })
 
   // Fresh-ink glint (Nightfall/Royal Green, InkEngine.glinting): halo rises with

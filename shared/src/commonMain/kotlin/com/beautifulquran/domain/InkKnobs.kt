@@ -18,6 +18,11 @@ interface InkKnobs {
     val tempoSweepLetters: Float get() = 3f
     val repeatSweepMs: Int get() = 450
     val repeatFadeOutMs: Int get() = 1_800
+    val rewindPulse: Boolean get() = true
+    val rewindFeather: Float get() = 0.6f
+    val rewindMinWords: Int get() = 1
+    val rewindLandMs: Int get() = 0
+    val rewindEaseIn: Float get() = 0.35f
     val glintFadeMs: Int get() = 1_000
     val glintBrightness: Float get() = 1f
     val washFeather: Float get() = 1.8f

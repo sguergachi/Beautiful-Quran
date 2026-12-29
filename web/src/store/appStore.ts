@@ -39,10 +39,12 @@ import {
   SURAH_FATIHA,
   surahOpensWithBasmalahPreface,
 } from '../shared/Basmalah'
-import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightSyncState } from '../shared/HighlightSync'
+import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightFrame, type HighlightSyncState } from '../shared/HighlightSync'
 import { highlightTimeline } from '../playback/highlightTimeline'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { voicePauses, type Loudness } from '../playback/voicePauses'
+import type { VerseLoudness } from '../shared/VerseLoudness'
+import { rewindPlan, type Rewind } from '../shared/RepeatRewind'
+import { runsOn } from '../shared/VerseJoins'
 import { stopBoundaries, type AudibleSilence } from '../shared/WaslByVoice'
 import { heardMs as heardAt } from '../shared/OutputLatency'
 import { ReciterSync } from '../shared/ReciterSync'
@@ -131,6 +133,8 @@ export interface RootViewerState {
 const WORD_CLIP_POLL_MS = 16
 const WORD_CLIP_READY_TIMEOUT_MS = 4_000
 const WORD_CLIP_SEEK_SLACK_MS = 40
+/** How far ahead of the voice a rewind found late must start. */
+const LATE_REWIND_MARGIN_MS = 400
 
 /** Longest a word tap may hold the stream-wait cover off (Android parity). */
 const WORD_TAP_VOICE_WAIT_MAX_MS = 30_000
@@ -1546,7 +1550,7 @@ class AppStore {
     this.forcedHighlight = { ayah, seekMs }
   }
 
-  private pausesFor: { loudness: Loudness; prepared: PreparedTimings | null; pauses: AudibleSilence[] } | null = null
+  private pausesFor: { loudness: VerseLoudness; prepared: PreparedTimings | null; pauses: AudibleSilence[] } | null = null
 
   /** The playing verse's audible pauses, worked out once per analysed verse and timing table. */
   private versePauses(ayah: number, prepared: PreparedTimings | null): AudibleSilence[] {
@@ -1554,9 +1558,46 @@ class AppStore {
     if (!loudness) return []
     if (this.pausesFor?.loudness !== loudness || this.pausesFor.prepared !== prepared) {
       const words = this.state.content?.ayahs.find((a) => a.number === ayah)?.words ?? []
-      this.pausesFor = { loudness, prepared, pauses: voicePauses(loudness, stopBoundaries(words, prepared?.segments ?? [])) }
+      this.pausesFor = { loudness, prepared, pauses: loudness.pauses(stopBoundaries(words, prepared?.segments ?? [])) }
     }
     return this.pausesFor.pauses
+  }
+
+  private rewindFor: { key: readonly unknown[]; rewind: Rewind } | null = null
+  /** When the playing verse's audio was still being read: a rewind found late never lands under a word being said. */
+  private unheard: { generation: number; ayah: number; fromMs: number } | null = null
+
+  /** The playing verse's rewinds before its repeats, worked out once its audio has been read. */
+  private verseRewind(ayah: number, prepared: PreparedTimings | null, frame: HighlightFrame, leadMs: number): Rewind | null {
+    const t = getTuning()
+    if (!t.rewindPulse || !prepared) return null
+    const loudness = tarjiSignal.loudness
+    if (this.unheard?.generation !== frame.inkGeneration || this.unheard.ayah !== ayah)
+      this.unheard = { generation: frame.inkGeneration, ayah, fromMs: 0 }
+    if (!loudness) {
+      if (frame.phase !== 'WaitingForVoice')
+        this.unheard.fromMs = Math.max(frame.inkMs + LATE_REWIND_MARGIN_MS, frame.active?.holdEndMs ?? 0)
+      return null
+    }
+    const { settings, content } = this.state
+    const verse = content?.ayahs.find((a) => a.number === ayah)
+    if (!verse) return null
+    // English Scroll prints the glosses in Arabic order: the edge crosses their letters.
+    const printsGloss = settings.readingMode === 'english_only' && settings.readingLayout === 'scroll'
+    const from = this.unheard.fromMs
+    const key = [loudness, prepared, verse, printsGloss, leadMs, from, t.rewindMinWords, t.rewindLandMs, t.rewindEaseIn]
+    const known = this.rewindFor
+    if (known && key.every((part, i) => part === known.key[i])) return known.rewind
+    const heard = <T extends AudibleSilence>(spans: T[]) => spans.filter((span) => span.startMs >= from)
+    const rewind = rewindPlan(
+      prepared,
+      printsGloss ? verse.words.map((w) => ({ position: w.position, arabic: w.translation })) : verse.words,
+      heard(this.versePauses(ayah, prepared)),
+      heard(loudness.quietBeforeJumps(prepared)),
+      { minWords: t.rewindMinWords, landMs: t.rewindLandMs, easeIn: t.rewindEaseIn, leadMs },
+    )
+    this.rewindFor = { key, rewind }
+    return rewind
   }
 
   /** The next verse's first word, if the reciter joins this verse to it and nothing breaks the join
@@ -1564,9 +1605,12 @@ class AppStore {
   private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): RunsOnInto | null {
     const content = this.state.content
     const join = content && QuranRepository.verseJoin(reciterId, content.surah.id, ayah)
-    if (!content || ps.repeatMode === 'ayah' || (ps.repeatMode === 'range' && ps.repeatRange?.last === ayah) ||
-      pausesBetweenVerses(this.state.settings) || !getTuning().waslByVoice ||
-      !join) return null
+    if (!content || !join || !getTuning().waslByVoice || !runsOn({
+      joined: true, ayah, ayahCount: content.surah.ayahCount,
+      pausesBetweenVerses: pausesBetweenVerses(this.state.settings),
+      repeatsVerse: ps.repeatMode === 'ayah',
+      repeatRangeLast: ps.repeatMode === 'range' ? ps.repeatRange?.last ?? null : null,
+    })) return null
     const arabic = content.ayahs.find((a) => a.number === ayah + 1)?.words[0]?.arabic
     if (!arabic) return null
     // Only a sound tajweed holds between the two is the next word's letter. Ink leads the voice to the file's end.
@@ -1581,6 +1625,7 @@ class AppStore {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
       highlightTimeline.state = null
+      highlightTimeline.setRewind(null, null)
       if (this.highlightSync && !this.highlightSync.suspended)
         this.highlightSync = suspendHighlight(this.highlightSync, performance.now() * 1e6)
       if (this.state.activeWord || this.state.activeAyah || this.state.activeBasmalah) {
@@ -1611,16 +1656,19 @@ class AppStore {
       if (forcedMs == null) this.inkActivation++
     }
     const atNanos = performance.now() * 1e6
+    const leadMs = getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId)
     this.highlightSync = sampleHighlight(this.highlightSync, {
       item: { surah: np.surahId, ayah: np.ayah, reciter: np.reciterId },
       positionMs: Math.max(0, ps.positionMs), sampledAtNanos: atNanos,
       isPlaying: ps.isPlaying, isBuffering: ps.isBuffering || ps.isPlaying && ps.advances === false, speed: ps.speed,
       clockRevision: ps.clockRevision ?? 0, inkGeneration: playerInk,
     }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
-    { outputLagWallMs: 0, wordLeadMs: getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId) })
+    { outputLagWallMs: 0, wordLeadMs: leadMs })
     highlightTimeline.state = this.highlightSync
     highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
-    const highlightPositionMs = highlightFrame(this.highlightSync, atNanos).inkMs
+    const frame = highlightFrame(this.highlightSync, atNanos)
+    const highlightPositionMs = frame.inkMs
+    highlightTimeline.setRewind(this.verseRewind(np.ayah, prepared, frame, leadMs), frame)
     if (this.state.inkActivation !== this.inkActivation) {
       this.state = { ...this.state, inkActivation: this.inkActivation }
     }

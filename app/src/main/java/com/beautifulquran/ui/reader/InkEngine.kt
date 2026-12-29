@@ -108,23 +108,23 @@ object InkEngine : InkPolicy() {
          * newest first, reaching the word the voice returns to as it does
          * ([com.beautifulquran.domain.RepeatRewind]).
          */
-        val rewindPulse: Boolean = true,
+        override val rewindPulse: Boolean = InkKnobs.rewindPulse,
         /**
          * Width of the rewind's edge relative to the word. Sharper than
          * [washFeather] (1.8, a whole-word breath): at that width every word
          * dimmed nearly evenly and the backward motion could not be seen.
          */
-        val rewindFeather: Float = 0.6f,
+        override val rewindFeather: Float = InkKnobs.rewindFeather,
         /** A jump back of at least this many words gets a rewind. */
-        val rewindMinWords: Int = 1,
+        override val rewindMinWords: Int = InkKnobs.rewindMinWords,
         /**
          * The rewind's edge reaches the target this long after the voice
          * returns (at most half the target's voiced span). 0: as it returns;
          * landing later puts the edge under the orange's fresh coat.
          */
-        val rewindLandMs: Int = 0,
+        override val rewindLandMs: Int = InkKnobs.rewindLandMs,
         /** Where in the rewind its breath draws hardest ([com.beautifulquran.domain.RepeatRewind.ease]). */
-        val rewindEaseIn: Float = 0.35f,
+        override val rewindEaseIn: Float = InkKnobs.rewindEaseIn,
         /** Dissolve of the white-gold first-gloss glint (see [glinting]) back
          *  to plain recited ink once the voice moves on to the next word. */
         override val glintFadeMs: Int = InkKnobs.glintFadeMs,

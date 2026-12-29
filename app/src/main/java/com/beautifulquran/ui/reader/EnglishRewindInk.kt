@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.domain.RepeatRewind
+import com.beautifulquran.domain.RewindCovers
 
 /** How much of [range], from its start, shows read ink while a rewind has hold of it; the rest is unread. */
 internal data class EnglishRewindShare(val range: IntRange, val ink: Float, val feather: Float?)

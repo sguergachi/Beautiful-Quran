@@ -1,4 +1,5 @@
 import { useRepeatWash } from './useRepeatWash'
+import { useRewindWash } from './useRewindWash'
 import { useWordWash, type WordMotion } from './useWordWash'
 /**
  * Arabic-only word: full-ink glyph + paper-cover bloom.
@@ -88,7 +89,8 @@ export function HafsWord({
     setGlintMounted(true)
   if (searchFlash && !flashMounted) setFlashMounted(true)
 
-  const repeatProgress = useRepeatWash(
+  const rewound = useRef(() => {})
+  const coat = useRepeatWash(
     word,
     ink,
     activation,
@@ -97,9 +99,11 @@ export function HafsWord({
     repeatMounted,
     overlayRef,
     () => setRepeatMounted(false),
+    rewound,
   )
+  const repeatProgress = coat.progress
 
-  const { latched: motionRef } = useWordWash({
+  const { washing, latched: motionRef } = useWordWash({
     word,
     ink,
     activation,
@@ -110,6 +114,17 @@ export function HafsWord({
     onActive: () => {
       if (glintEnabled()) setGlintMounted(true)
     },
+  })
+  useRewindWash({
+    position: word.position,
+    ink,
+    activation,
+    motion,
+    english: false,
+    target: coverRef,
+    washing,
+    coat,
+    repaint: rewound,
   })
 
   // Fresh-ink glint (Nightfall/Royal Green, InkEngine.glinting): transparent-fill

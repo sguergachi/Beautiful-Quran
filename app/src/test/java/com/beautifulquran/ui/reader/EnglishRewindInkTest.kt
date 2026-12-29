@@ -3,6 +3,7 @@ package com.beautifulquran.ui.reader
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.EnglishWordAlignment
 import com.beautifulquran.domain.RepeatRewind
+import com.beautifulquran.domain.RewindCovers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

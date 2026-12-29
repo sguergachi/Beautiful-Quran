@@ -37,3 +37,34 @@ def compile_jar(sources, jar):
         str(_PLATFORM), str(_PLATFORM_JVM), *map(str, sources),
         "-include-runtime", "-d", str(jar),
     ], check=True)
+
+
+APP_CLASSES = ROOT / "app/build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"
+SHARED_CLASSES = ROOT / "shared/build/classes/kotlin/jvm/main"
+
+
+def app_probe(probe, directory):
+    """Compile the text of [probe] against the app's own built classes, `internal` ones included.
+
+    For audits of code in `:app`, whose files reach too much of the app to be
+    listed one by one. Returns the command that runs it; append its arguments.
+    """
+    subprocess.run(["./gradlew", "-q", ":app:compileDebugKotlin"], cwd=ROOT, check=True)
+    classes = [APP_CLASSES, SHARED_CLASSES]
+    for path in classes:
+        if not path.is_dir():
+            raise FileNotFoundError(f"{path}: Gradle no longer puts compiled classes here")
+    source_file, jar = Path(directory) / "Probe.kt", Path(directory) / "probe.jar"
+    source_file.write_text(probe)
+    subprocess.run([
+        # The standalone compiler may trail Gradle's by a few releases.
+        "kotlinc", "-nowarn", "-Xskip-metadata-version-check",
+        f"-Xfriend-paths={','.join(map(str, classes))}",
+        "-cp", ":".join(map(str, classes)), str(source_file), "-include-runtime", "-d", str(jar),
+    ], check=True)
+    main = "ProbeKt"
+    for line in probe.splitlines():
+        if line.startswith("package "):
+            main = line.split()[1] + ".ProbeKt"
+            break
+    return ["java", "-cp", ":".join(map(str, [jar, *classes])), main]

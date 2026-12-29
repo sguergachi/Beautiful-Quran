@@ -119,7 +119,10 @@ class JsWashClock internal constructor(private val window: HighlightWashWindow) 
     fun glossProgressAt(inkMs: Double): Double = window.glossProgressAt(inkMs.toLong()).toDouble()
 }
 
-/** [span] is a `WashSpan`: `startMs`, `durationMs`, and optionally `glossMinMs`, `quiet`, `voicedEndMs`. */
+/**
+ * [span] is a `WashSpan`: `startMs`, `durationMs`, and optionally `glossMinMs`, `quiet`,
+ * `voicedEndMs`, `holdUntilMs` and `openShare`.
+ */
 @JsExport
 fun washClock(span: dynamic): JsWashClock = JsWashClock(
     HighlightWashWindow(
@@ -130,6 +133,8 @@ fun washClock(span: dynamic): JsWashClock = JsWashClock(
             .map { wholeMs(it.startMs as Double)..wholeMs(it.endMs as Double) },
         glossMinMs = (span.glossMinMs as? Double)?.let(::wholeMs) ?: 0L,
         voicedEndMs = (span.voicedEndMs as? Double)?.takeIf { it.isFinite() }?.let(::wholeMs),
+        holdUntilMs = (span.holdUntilMs as? Double)?.let(::wholeMs),
+        openShare = (span.openShare as? Double)?.toFloat() ?: 0f,
     ),
 )
 

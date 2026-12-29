@@ -1,6 +1,7 @@
 import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../shared/HighlightSync'
 import { washClock, type WashClock, type WashSpan } from '../shared/HighlightWash'
 import { stoppedBefore, type AudibleSilence } from '../shared/WaslByVoice'
+import type { Rewind, RewindCovers } from '../shared/RepeatRewind'
 import { getTuning } from '../ui/reader/InkEngine'
 
 /** Shared frame authority. DOM masks read it without publishing React frame state. */
@@ -8,6 +9,18 @@ class HighlightTimeline {
   state: HighlightSyncState | null = null
   /** The playing verse's audible pauses; empty until its audio is analysed. */
   pauses: readonly AudibleSilence[] = []
+  /** The playing verse's rewinds, and the one holding words at the last sampled frame. */
+  rewind: Rewind | null = null
+  rewindVerse = ''
+  rewindCovers: RewindCovers | null = null
+  /** Paints a changed frame ([paintRewind]). */
+  onRewind: () => void = () => {}
+  setRewind(rewind: Rewind | null, frame: HighlightFrame | null): void {
+    this.rewind = rewind
+    if (frame) this.rewindVerse = `${frame.item.surah}:${frame.item.ayah}`
+    this.rewindCovers = (frame && rewind?.coversAt(frame.occurrence, frame.inkMs, null)) ?? null
+    this.onRewind()
+  }
   /** The pauses the ink stands still in, for a [window]. */
   get quiet(): readonly AudibleSilence[] { return getTuning().silenceGate ? this.pauses : [] }
   /** Whether the reciter stopped between [previousArabic] and the word timed from [boundaryMs]. False while unknown. */

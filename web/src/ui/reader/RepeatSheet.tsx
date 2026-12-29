@@ -137,8 +137,22 @@ export function RepeatSheet({
     const y = button ? button.top + button.height / 2 - box.top : box.height
     const r = Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y)) + 24
     setOrigin({ x, y, r })
-    root.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
   }, [])
+
+  // It takes the keyboard once it can be seen, and hands it back on leaving.
+  const shown = origin != null
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || !shown) return
+    const opener = document.querySelector<HTMLElement>('.repeat-control')
+    root.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
+    return () => queueMicrotask(() => {
+      if (document.activeElement !== document.body) return
+      // On a phone a word sheet may lie over the button by now.
+      const back = opener?.isConnected && !opener.closest('[inert]') ? opener : document.querySelector<HTMLElement>('.ink-bleed')
+      back?.focus({ preventScroll: true })
+    })
+  }, [shown])
 
   const close = (after: () => void) => {
     if (closing) return

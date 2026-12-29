@@ -12,6 +12,10 @@ export interface WashSpan {
   quiet?: readonly AudibleSilence[]
   /** Where the voice ends, when the word is timed past it. */
   voicedEndMs?: number
+  /** The ink waits until here to begin: a rewind is still crossing the word. */
+  holdUntilMs?: number
+  /** The share of the wash already run when held ink begins: its slow, unseen start. */
+  openShare?: number
 }
 
 /** `progressAt(inkMs)` for the Arabic and `glossProgressAt(inkMs)` for the meaning under it, 0…1. */

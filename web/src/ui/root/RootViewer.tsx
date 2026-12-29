@@ -193,7 +193,8 @@ function RootViewerBleed({
     const covered: (Element | null)[] = page
       ? []
       : Array.from(root.parentElement?.children ?? []).filter(
-          (node) => node !== root && !(node instanceof HTMLDialogElement),
+          // The Repeat spread opens above the bleed.
+          (node) => node !== root && !(node instanceof HTMLDialogElement) && !node.classList.contains('repeat-spread'),
         )
     if (page !== 'verso')
       covered.push(document.querySelector<HTMLElement>('#playback-pin'))
@@ -201,7 +202,8 @@ function RootViewerBleed({
       .filter((node): node is HTMLElement => node instanceof HTMLElement)
       .map((node) => [node, node.inert] as const)
     for (const [node] of saved) node.inert = true
-    root.focus({ preventScroll: true })
+    // A resize lays this sheet afresh under an open Repeat spread: that keeps the keyboard.
+    if (!document.activeElement?.closest('.repeat-spread')) root.focus({ preventScroll: true })
     return () => {
       const restore = ownsFocus.current
       for (const [node, inert] of saved) node.inert = inert

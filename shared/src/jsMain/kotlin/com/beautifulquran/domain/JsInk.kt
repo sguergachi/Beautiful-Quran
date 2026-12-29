@@ -55,6 +55,11 @@ fun inkTuningDefaults(): dynamic {
     o.tempoSweepLetters = InkKnobs.tempoSweepLetters.toDouble()
     o.repeatSweepMs = InkKnobs.repeatSweepMs
     o.repeatFadeOutMs = InkKnobs.repeatFadeOutMs
+    o.rewindPulse = InkKnobs.rewindPulse
+    o.rewindFeather = InkKnobs.rewindFeather.toDouble()
+    o.rewindMinWords = InkKnobs.rewindMinWords
+    o.rewindLandMs = InkKnobs.rewindLandMs
+    o.rewindEaseIn = InkKnobs.rewindEaseIn.toDouble()
     o.glintFadeMs = InkKnobs.glintFadeMs
     o.washFeather = InkKnobs.washFeather.toDouble()
     o.sweepEaseX1 = InkKnobs.sweepEaseX1.toDouble()
@@ -175,6 +180,8 @@ class JsInkPolicy(tuning: () -> dynamic, leadMs: () -> Double, ease: (Double) ->
     ): JsPacingCurve? =
         policy.pacing(arabic, activeWordOf(activeWord)!!, isAyahFinal, prevArabic, feather = feather.toFloat())
             ?.let(::JsPacingCurve)
+
+    fun unseenShare(paced: Boolean): Double = policy.unseenShare(paced).toDouble()
 
     fun heldLetterProgress(prefixFraction: Double): Double =
         policy.heldLetterProgress(prefixFraction.toFloat()).toDouble()

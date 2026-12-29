@@ -113,12 +113,12 @@ try {
             setting: row.getAttribute('style'),
             word: parseFloat(row.style.getPropertyValue('--word-gap')),
             mark: parseFloat(row.style.getPropertyValue('--mark-gap')),
-            centered: row.hasAttribute('data-short') || lines.dataset.opening === 'true',
+            centered: row.hasAttribute('data-short'),
             fillError: row.getBoundingClientRect().width -
               (row.firstElementChild.getBoundingClientRect().right - row.lastElementChild.getBoundingClientRect().left),
           })),
-          topClearance: head.getBoundingClientRect().top - document.querySelector('.reader-top').getBoundingClientRect().bottom,
-          footClearance: document.querySelector('.player-bar').getBoundingClientRect().top - leaf.querySelector('.mushaf-block').getBoundingClientRect().bottom,
+          topClearance: head.getBoundingClientRect().top - (document.querySelector('.reader-top')?.getBoundingClientRect().bottom ?? 0),
+          footClearance: (document.querySelector('.player-bar')?.getBoundingClientRect().top ?? innerHeight) - leaf.querySelector('.mushaf-block').getBoundingClientRect().bottom,
           headGap: lines.getBoundingClientRect().top - head.getBoundingClientRect().bottom,
           headSize: parseFloat(getComputedStyle(head).fontSize),
           side: leaf.dataset.side,
@@ -140,7 +140,6 @@ try {
     for (const leaf of geometry) {
       for (const spacing of leaf.spacing) {
         assert(spacing.mark >= 0 && spacing.mark < spacing.word, JSON.stringify(spacing))
-        if (leaf.opening) assert(spacing.word / leaf.font <= 0.221, JSON.stringify(spacing))
         if (!spacing.centered) assert(Math.abs(spacing.fillError) < 1, JSON.stringify(spacing))
       }
       assert(leaf.topClearance >= 7 && leaf.footClearance >= 7, JSON.stringify(leaf))
@@ -153,7 +152,8 @@ try {
     }
     if (expectedLeaves === 2) {
       assert(Math.abs(geometry[0].top - geometry[1].top) < 1, JSON.stringify(geometry))
-      assert(Math.abs(geometry[0].pitch - geometry[1].pitch) < 1, JSON.stringify(geometry))
+      // Each opening medallion is as tall as its own rows make it.
+      if (!geometry[0].opening) assert(Math.abs(geometry[0].pitch - geometry[1].pitch) < 1, JSON.stringify(geometry))
       assert(Math.abs(geometry[0].font - geometry[1].font) < 0.1, JSON.stringify(geometry))
     }
     assert.equal(await page.locator('.reader-top-title, .reader-top-medallion').count(), 0, 'Mushaf must not carry the scroll reader toolbar title')

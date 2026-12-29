@@ -5,6 +5,12 @@ import type { AyahRef } from '../share/gather'
 import { parseVerseHash, verseHash } from './verseRoute'
 import { COVER_LAYER, READER_LAYER } from './paper/stack'
 
+/**
+ * Marks the entries this app has visited. Browsers send popstate for a newly
+ * followed `#surah:ayah` as well as for Back; only the new one is unmarked.
+ */
+const VISITED = { visited: true }
+
 /** Explicit opens add history; settled scroll/page movement updates the current entry. */
 export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: number, onLinkedOpen: () => void) {
   const lastRevision = useRef(revision)
@@ -35,6 +41,7 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
         linkedOpen.current()
       } else if (state.content) appStore.setSheet('home')
     }
+    history.replaceState(VISITED, '')
     read()
     // Back/Forward emits popstate; a hand-edited hash emits hashchange too.
     const changed = (event: Event) => {
@@ -43,7 +50,9 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
       // Back from a sheet over Chapters peels that sheet (Android Back),
       // whatever verse the previous entry names.
       const state = appStore.getSnapshot()
-      if (event.type === 'popstate' && (state.stackLayer > COVER_LAYER || state.rootViewer)) {
+      const returning = event instanceof PopStateEvent && event.state != null
+      if (!returning) history.replaceState(VISITED, '')
+      if (returning && (state.stackLayer > COVER_LAYER || state.rootViewer)) {
         appStore.goBack()
         return
       }
@@ -61,8 +70,8 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
     if (!ready || !place || location.hash.startsWith('#lab')) return
     const hash = verseHash(place)
     if (location.hash !== hash) {
-      if (revision !== lastRevision.current) history.pushState(null, '', hash)
-      else history.replaceState(null, '', hash)
+      if (revision !== lastRevision.current) history.pushState(VISITED, '', hash)
+      else history.replaceState(VISITED, '', hash)
     }
     lastRevision.current = revision
     lastHash.current = location.hash
