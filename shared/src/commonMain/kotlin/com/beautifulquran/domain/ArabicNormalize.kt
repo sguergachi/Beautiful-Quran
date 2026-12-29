@@ -10,27 +10,16 @@ package com.beautifulquran.domain
 fun normalizeArabicForSearch(input: String): String {
     if (input.isEmpty()) return input
     val out = StringBuilder(input.length)
-    var i = 0
-    while (i < input.length) {
-        val cp = input.codePointAt(i)
-        i += Character.charCount(cp)
-        val ch = when (cp) {
-            0x0671, 0x0622, 0x0623, 0x0625 -> 0x0627 // ٱ أ إ آ → ا
-            0x0649 -> 0x064A // ى → ي
-            0x0640 -> continue // tatweel
-            else -> cp
+    for (typed in input) {
+        val ch = when (typed) {
+            '\u0671', '\u0622', '\u0623', '\u0625' -> '\u0627' // ٱ أ إ آ → ا
+            '\u0649' -> '\u064A' // ى → ي
+            '\u0640' -> continue // tatweel
+            else -> typed
         }
-        // Skip combining marks (harakat, Quranic annotation signs, etc.).
-        val type = Character.getType(ch)
-        if (type == Character.NON_SPACING_MARK.toInt() ||
-            type == Character.ENCLOSING_MARK.toInt() ||
-            type == Character.COMBINING_SPACING_MARK.toInt()
-        ) {
-            continue
-        }
-        if (ch in 0x0621..0x064A) {
-            out.appendCodePoint(ch)
-        }
+        // Letters only: harakat, Quranic annotation signs and every other
+        // combining mark lie outside this range.
+        if (ch in '\u0621'..'\u064A') out.append(ch)
     }
     return out.toString()
 }

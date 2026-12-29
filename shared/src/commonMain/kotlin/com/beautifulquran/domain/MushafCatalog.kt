@@ -135,7 +135,7 @@ fun reflowMushafPage(
  * its [printRows] and takes more only while each stays [MUSHAF_ROW_MIN_FILL]
  * full.
  */
-internal fun mushafSectionRows(rows: Float, printRows: Int, tokenCount: Int, endsChapter: Boolean): Int {
+fun mushafSectionRows(rows: Float, printRows: Int, tokenCount: Int, endsChapter: Boolean): Int {
     val wanted = if (endsChapter) {
         kotlin.math.ceil(rows - MUSHAF_ROW_SPILL).toInt()
     } else {

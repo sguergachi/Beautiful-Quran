@@ -423,7 +423,7 @@ fun englishLeaf(
  * closed up — the source keeps a few, and a book page does not break a
  * sentence in the middle for them.
  */
-internal fun englishVerseProse(text: String): String {
+fun englishVerseProse(text: String): String {
     // Same answer as `replace(Regex("\\s+"), " ").trim()`, by hand. The book is
     // paginated by setting every verse of the Quran, often several times over,
     // and Android's Matcher.appendReplacement runs a compat-change check on
@@ -468,10 +468,10 @@ private fun isAsciiSpace(c: Char): Boolean =
 private fun spaceDependsOnEngine(c: Char): Boolean {
     if (c < '\u0080') return c == '\u000B'
     if (c == '\u0085' || c == '\u180E') return true
-    val type = Character.getType(c)
-    return type == Character.SPACE_SEPARATOR.toInt() ||
-        type == Character.LINE_SEPARATOR.toInt() ||
-        type == Character.PARAGRAPH_SEPARATOR.toInt()
+    val type = c.category
+    return type == CharCategory.SPACE_SEPARATOR ||
+        type == CharCategory.LINE_SEPARATOR ||
+        type == CharCategory.PARAGRAPH_SEPARATOR
 }
 
 /**

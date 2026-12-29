@@ -1,6 +1,5 @@
 package com.beautifulquran.domain
 
-import java.security.MessageDigest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -111,9 +110,9 @@ class HighlightTraceRecorder(
         if (samples.size >= maxSamples) { dropped++; return }
         if (previousTiming != timing) {
             val triples = timing.timings.segments.flatMap { listOf(it.position.toLong(), it.startMs, it.endMs) }
-            val bytes = ("${timing.voiceStartMs}:" + triples.joinToString(",")).toByteArray(Charsets.UTF_8)
-            timingDigest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            tables.putIfAbsent(timingDigest, HighlightTraceTiming(timingDigest, timing.voiceStartMs, triples))
+            val bytes = ("${timing.voiceStartMs}:" + triples.joinToString(",")).encodeToByteArray()
+            timingDigest = sha256Hex(bytes)
+            tables.getOrPut(timingDigest) { HighlightTraceTiming(timingDigest, timing.voiceStartMs, triples) }
             previousTiming = timing
         }
         check(observation.visibleEngineVersion == header.visibleEngineVersion)

@@ -44,7 +44,8 @@ When you spawn one, write: `You are a subagent. Don't run memo.`
 # AGENTS.md — working in this repo
 
 Guidance for AI coding agents (and new humans) working on **Beautiful Quran**,
-a single-module Android app written in Kotlin with Jetpack Compose. Its
+an Android app written in Kotlin with Jetpack Compose, plus a web port that
+runs the same Kotlin logic. Its
 signature feature is a lyric-style follow-along view: each Arabic word lights
 up in sync with the reciter's audio, karaoke-style.
 
@@ -55,10 +56,16 @@ you must not break.
 ## Repo map
 
 ```
-app/                    The entire Android app (single Gradle module)
+shared/                 Pure Kotlin both apps run: the JVM build for Android, a
+                        Kotlin/JS library for the web. No Android or DOM here
+  src/commonMain/…/domain/       HighlightEngine — the pure word-sync engine —
+                        tajweed pacing, search, typography, mushaf geometry
+  src/commonMain/…/data/model/   Models
+  src/jsMain/           `@JsExport` facades `web/src/shared/*.ts` wraps
+app/                    The Android app
   src/main/java/com/beautifulquran/
-    data/               SQLite wrapper, repositories, models (no Room)
-    domain/             HighlightEngine — the pure word-sync engine
+    data/               SQLite wrapper, repositories (no Room)
+    domain/             Android-only leftovers (frame timing, diagnostics)
     playback/           Media3: PlaybackService, PlayerController, prefetch
     ui/entrance/        Cold-start ceremony: the closed mushaf cover
     ui/home|reader|settings|theme/   Compose screens + design system
@@ -129,7 +136,8 @@ for the existing review and its limits.
 Requires **JDK 21**. No Android device/emulator is needed for tests.
 
 ```bash
-./gradlew testDebugUnitTest     # unit tests — run these before committing
+./gradlew testDebugUnitTest :shared:jvmTest   # unit tests — run these before committing
+./gradlew :shared:jsBrowserProductionLibraryDistribution   # rebuild the web's copy of :shared after editing it
 ./gradlew assembleDebug         # debug APK
 ./gradlew assembleRelease       # what CI ships (R8-minified; falls back to debug keystore)
 scripts/publish_apk.sh --release                  # build, then put the APK at this worktree's known path

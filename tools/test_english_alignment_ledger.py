@@ -33,10 +33,9 @@ class LedgerTest(unittest.TestCase):
             b64 = lambda s: base64.b64encode(s.encode()).decode()
             (root / "input.tsv").write_text("\t".join(["1:1", b64("Allah helped us"),
                 b64("نَصَرَنَا\0ٱللَّهُ"), b64("helped us\0Allah"), b64("نَصَرَ\0ٱللَّه")]) + "\n")
-            sources = [ledger.SOURCE / p for p in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
+            sources = [ledger.shared_kotlin.source(p) for p in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
                 "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "data/model/Models.kt")]
-            subprocess.run(["kotlinc", *map(str, sources), str(ledger.REPO / "tools/ExportEnglishAlignment.kt"),
-                "-include-runtime", "-d", str(root / "probe.jar")], check=True)
+            ledger.shared_kotlin.compile_jar([*sources, ledger.REPO / "tools/ExportEnglishAlignment.kt"], root / "probe.jar")
             result = subprocess.run(["java", "-jar", str(root / "probe.jar"), str(root / "input.tsv")],
                 check=True, capture_output=True, text=True)
             tokens = result.stdout.strip().split("\t")[3].split(';')

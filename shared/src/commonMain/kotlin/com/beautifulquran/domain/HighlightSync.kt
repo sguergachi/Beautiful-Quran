@@ -105,13 +105,13 @@ data class HighlightSyncState internal constructor(
     val timing: HighlightTimingContext,
     val calibration: HighlightCalibration,
     val acceptedMediaMs: Long,
-    internal val projectionBaseMs: Long,
-    internal val retainedInkMs: Long,
-    internal val settleStartNanos: Long,
-    internal val stableSamples: Int,
-    internal val suspended: Boolean = false,
+    val projectionBaseMs: Long,
+    val retainedInkMs: Long,
+    val settleStartNanos: Long,
+    val stableSamples: Int,
+    val suspended: Boolean = false,
     /** Projection speed multiplier while a small correction is being slewed out; 1.0 otherwise. */
-    internal val rate: Double = 1.0,
+    val rate: Double = 1.0,
 )
 
 /**

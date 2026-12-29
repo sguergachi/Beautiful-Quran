@@ -422,7 +422,7 @@ object RepeatRewind {
      * for its last sixth and read as a breath held. It never draws at more than
      * 1.6× the run's average (peaks near 1.9× read as fast on device).
      */
-    internal fun ease(t: Float, easeIn: Float = Settings().easeIn): Float {
+    fun ease(t: Float, easeIn: Float = Settings().easeIn): Float {
         val x = t.coerceIn(0f, 1f)
         val p = easeIn.coerceIn(0.05f, 0.95f)
         val quarter = (PI / 2).toFloat()

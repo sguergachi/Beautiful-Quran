@@ -94,8 +94,9 @@ class EnglishReadingPaceTest {
     @Test
     fun `only literal verified provenance sets a deadline while cards remain locked`() {
         val mixed = EnglishWordAlignment.align("Mercy mystery [people]", listOf("Mercy", "guides", "people"))!!
+        val reading = mixed.readingText!!
         assertEquals(listOf("Mercy"), mixed.timingWords.map {
-            mixed.readingText!!.substring((it.from * mixed.readingText.length).toInt(), (it.to * mixed.readingText.length).toInt())
+            reading.substring((it.from * reading.length).toInt(), (it.to * reading.length).toInt())
         })
         val card = englishPresentationPlan(alignment.copy(phrases = null), segments)
         assertNull(card.readingFlow)

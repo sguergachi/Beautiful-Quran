@@ -7,4 +7,4 @@ package com.beautifulquran.domain
  * verse itself starts seconds later, inside that word. A pause drawn across
  * a word boundary has the same shape. [endMs] is the next voiced sample.
  */
-internal data class AudibleSilence(val startMs: Long, val endMs: Long)
+data class AudibleSilence(val startMs: Long, val endMs: Long)

@@ -14,9 +14,6 @@ on:
       - 'wrangler.jsonc'
       - 'licenses/**'
       - '.github/workflows/web.yml'
-      - 'app/src/main/java/com/beautifulquran/domain/HighlightEngine.kt'
-      - 'app/src/main/java/com/beautifulquran/domain/TajweedPacing.kt'
-      - 'app/src/main/java/com/beautifulquran/data/model/Models.kt'
       - 'app/src/main/java/com/beautifulquran/data/SettingsRepository.kt'
       - 'shared/**'
       - 'settings.gradle.kts'
@@ -25,6 +22,7 @@ on:
       - 'tools/ExportParityFixtures.kt'
       - 'tools/export_parity_fixtures.py'
       - 'tools/generate_web_contract.py'
+      - 'tools/shared_kotlin.py'
 
 concurrency:
   group: web-${{ github.ref }}

@@ -101,7 +101,7 @@ data class HighlightWashWindow(
  * When the pauses would leave less than [MIN_AUDIBLE_MS] or [MIN_AUDIBLE_SHARE]
  * of the word audible, the detection is not trusted and the plain clock is used.
  */
-internal class VoiceGate private constructor(
+class VoiceGate private constructor(
     private val startMs: Long,
     private val endMs: Long,
     /** Disjoint, sorted silent spans clipped to the word. */

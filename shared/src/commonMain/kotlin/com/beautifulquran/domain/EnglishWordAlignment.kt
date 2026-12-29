@@ -1,8 +1,6 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.SurahContent
-import java.text.Normalizer
-import java.util.concurrent.ConcurrentHashMap
 
 /** A printed English span and the 1-based Arabic word that speaks its meaning. */
 data class EnglishWordSpan(val from: Float, val to: Float, val position: Int)
@@ -36,7 +34,7 @@ data class EnglishAlignment(
 }
 
 /** A later spoken meaning brings every preceding English word into the same wash. */
-internal fun continuousEnglishWash(spans: List<EnglishWordSpan>): List<EnglishWordSpan> = buildList {
+fun continuousEnglishWash(spans: List<EnglishWordSpan>): List<EnglishWordSpan> = buildList {
     var position = Int.MAX_VALUE
     for (span in spans.asReversed()) {
         position = minOf(position, span.position)
@@ -84,7 +82,7 @@ object EnglishWordAlignment {
      * Null when this tokenizer and the ledger's ([ReviewedEnglishAlignment.tokens]) split [text]
      * differently ("it''s"): the record cannot be placed word for word, so the caller falls back.
      */
-    internal fun reviewedPresentation(
+    fun reviewedPresentation(
         text: String, owners: List<Int>, heads: List<Int>, linked: List<Boolean>, glosses: List<String>,
     ): Pair<List<EnglishPhrase>, List<EnglishWordSpan>>? {
         val prose = words(text, emptySet())
@@ -792,7 +790,7 @@ object EnglishWordAlignment {
 
     /** Conservative English inflections, normalized once rather than in each DP cell. */
     private fun inflection(text: String): String {
-        val latin = if (text.any { it.code > 127 }) Normalizer.normalize(text, Normalizer.Form.NFD)
+        val latin = if (text.any { it.code > 127 }) normalizeNfd(text)
             .filterNot { it in '\u0300'..'\u036f' || it == '\u02be' || it == '\u02bf' } else text
         var word = latin.replace('’', '\'').removeSuffix("'s").replace("'", "")
         word = EQUIVALENT_WORDS[word] ?: word
@@ -1012,7 +1010,29 @@ class EnglishVerseAlignments(
     private val useAiReviewed: Boolean = false,
 ) {
 
-    private val solved = ConcurrentHashMap<Int, EnglishAlignment>()
+    private val solved: (Int) -> EnglishAlignment = concurrentMemo { number ->
+        content.ayahs
+            .firstOrNull { it.number == number }
+            ?.let { verse ->
+                val approved = if (wordByWord) null else content.englishAlignmentRecords[number]?.let { record ->
+                    ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                }
+                val aiReviewed = if (wordByWord || !useAiReviewed || approved != null) null else
+                    content.aiEnglishAlignmentRecords[number]?.let { record ->
+                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                            ?.copy(usesApprovedRecord = false, usesAiReviewedRecord = true)
+                    }
+                approved ?: aiReviewed ?: EnglishWordAlignment.align(
+                    if (wordByWord) EnglishTypography.lyricize(
+                        verse.words.map { it.translation }, verse.words.map { it.arabic },
+                    ).filter { it.isNotBlank() }.joinToString(" ") else verse.translation,
+                    verse.words.map { it.translation },
+                    verse.words.map { it.lemma },
+                    verse.words.map { it.arabic },
+                )?.let { if (wordByWord) it.copy(phrases = null) else it }
+            }
+            ?: NONE
+    }
 
     /** Where each Arabic word of [ayah] ends in its English, or null. */
     fun of(ayah: Int?): FloatArray? = alignment(ayah)?.wordEnds
@@ -1020,29 +1040,7 @@ class EnglishVerseAlignments(
     /** The same cached ownership map read by the wash, tap and carried-leaf follow. */
     fun alignment(ayah: Int?): EnglishAlignment? {
         if (ayah == null) return null
-        val ends = solved.computeIfAbsent(ayah) { number ->
-            content.ayahs
-                .firstOrNull { it.number == number }
-                ?.let { verse ->
-                    val approved = if (wordByWord) null else content.englishAlignmentRecords[number]?.let { record ->
-                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
-                    }
-                    val aiReviewed = if (wordByWord || !useAiReviewed || approved != null) null else
-                        content.aiEnglishAlignmentRecords[number]?.let { record ->
-                            ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
-                                ?.copy(usesApprovedRecord = false, usesAiReviewedRecord = true)
-                        }
-                    approved ?: aiReviewed ?: EnglishWordAlignment.align(
-                        if (wordByWord) EnglishTypography.lyricize(
-                            verse.words.map { it.translation }, verse.words.map { it.arabic },
-                        ).filter { it.isNotBlank() }.joinToString(" ") else verse.translation,
-                        verse.words.map { it.translation },
-                        verse.words.map { it.lemma },
-                        verse.words.map { it.arabic },
-                    )?.let { if (wordByWord) it.copy(phrases = null) else it }
-                }
-                ?: NONE
-        }
+        val ends = solved(ayah)
         return ends.takeIf { it !== NONE }
     }
 

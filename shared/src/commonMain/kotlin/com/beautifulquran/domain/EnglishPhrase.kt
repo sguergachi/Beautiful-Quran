@@ -9,7 +9,7 @@ data class EnglishPhrase(
 )
 
 /** Matching evidence before adjacent words with the same semantic owner are coalesced. */
-internal data class EnglishPhraseWord(
+data class EnglishPhraseWord(
     val from: Float,
     val to: Float,
     val position: Int,
@@ -18,7 +18,7 @@ internal data class EnglishPhraseWord(
 )
 
 /** Smallest adjacent source intervals that contain each inversion, fenced by clauses. */
-internal fun englishPhraseSpans(words: List<EnglishPhraseWord>): List<EnglishPhrase> {
+fun englishPhraseSpans(words: List<EnglishPhraseWord>): List<EnglishPhrase> {
     data class Group(val first: Int, val last: Int, val low: Int, val high: Int, val reordered: Boolean)
     val stack = ArrayList<Group>()
     for (clause in words.indices.groupBy { words[it].clause }.values) {

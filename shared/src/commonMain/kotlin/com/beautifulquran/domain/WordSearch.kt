@@ -92,7 +92,7 @@ fun isWordSearchQuery(query: String): Boolean {
 }
 
 /** Candidate term for cold first results; phrases may consist entirely of short words. */
-internal fun quickSearchFallbackTerm(query: String): String? {
+fun quickSearchFallbackTerm(query: String): String? {
     val words = (if (EnglishContractions.mayExpand(query)) EnglishContractions.words(query) else
         query.split(Regex("[^\\p{L}\\p{N}]+")))
         .filter(String::isNotEmpty)
@@ -228,11 +228,11 @@ fun matchWordSearch(
             if (!parsed.exactOnly && score > 0 && entry.root.isNotEmpty()) matchedRoots += entry.root
             val key = entry.surahId * 1_000 + entry.ayahNumber
             if (isArabicQuery && arabicMatch != null && arabicMatch > 0) {
-                arabicSeedGlosses.merge(entry.translationLower, 1, Int::plus)
+                arabicSeedGlosses.add(entry.translationLower, 1)
                 arabicSeedTranslations += entry.ayahTranslation
                 arabicLiteralKeys += key
             }
-            firstIndex.putIfAbsent(key, i)
+            firstIndex.getOrPut(key) { i }
         }
         var at = 0
         while (at < index.size) {
@@ -311,7 +311,7 @@ fun matchWordSearch(
                     arabicWordRelevance(entry.arabicNorm, term, exactOnly = false) > 0
                 }
                 if (hit) {
-                    groups[t].glosses.merge(entry.translationLower, 1, Int::plus)
+                    groups[t].glosses.add(entry.translationLower, 1)
                     groups[t].translations += entry.ayahTranslation
                 }
             }
@@ -668,13 +668,13 @@ private fun isWithinOneEdit(text: String, start: Int, end: Int, query: String): 
     return (first + 2 until wordLength).all { text[start + it] == query[it] }
 }
 
-internal data class WordSearchSnippet(
+data class WordSearchSnippet(
     val text: String,
     val source: WordSearchDisplaySource,
 )
 
 /** Chooses only among text surfaces visible under the active reader settings. */
-internal fun snippetDisplayText(
+fun snippetDisplayText(
     entry: WordSearchIndexEntry,
     index: List<WordSearchIndexEntry>,
     at: Int,
@@ -724,7 +724,7 @@ internal fun snippetDisplayText(
 }
 
 /** Resolves an ayah-level result to the word gloss behind its visible gold term. */
-internal fun visibleSearchTargetIndex(
+fun visibleSearchTargetIndex(
     index: List<WordSearchIndexEntry>,
     at: Int,
     displayText: String,
@@ -827,7 +827,7 @@ private fun alignmentForm(word: String): String = when {
 }
 
 /** Whole-token/stem score for mapping visible translation evidence to a Quran gloss. */
-internal fun glossAlignmentRelevance(gloss: String, visibleTerm: String): Int {
+fun glossAlignmentRelevance(gloss: String, visibleTerm: String): Int {
     val glossWords = alignmentWordPattern.findAll(gloss.lowercase()).map(MatchResult::value).toList()
     val termWords = alignmentWordPattern.findAll(visibleTerm.lowercase()).map(MatchResult::value).toList()
     if (glossWords.isEmpty() || termWords.isEmpty()) return 0
@@ -856,7 +856,7 @@ private fun neighboringVisibleTerms(text: String, needles: List<String>): List<S
 }
 
 /** Space-joined English glosses, coalescing adjacent shared-phrase copies. */
-internal fun sameAyahGlossLine(index: List<WordSearchIndexEntry>, at: Int): String {
+fun sameAyahGlossLine(index: List<WordSearchIndexEntry>, at: Int): String {
     if (at !in index.indices) return ""
     val anchor = index[at]
     var lo = at
@@ -891,7 +891,7 @@ internal fun sameAyahGlossLine(index: List<WordSearchIndexEntry>, at: Int): Stri
 }
 
 /** Space-joined transliteration shown beneath Arabic when that reader option is enabled. */
-internal fun sameAyahTransliterationLine(index: List<WordSearchIndexEntry>, at: Int): String =
+fun sameAyahTransliterationLine(index: List<WordSearchIndexEntry>, at: Int): String =
     sameAyahLine(index, at) { it.transliteration }
 
 private fun sameAyahLine(
@@ -1036,7 +1036,7 @@ fun searchHitHighlightSpans(hit: WordSearchHit, query: String): List<AyahTextSpa
  * occurrence of [needle], adding an ellipsis when the ends were cut.
  * When [needle] is null or missing, returns [text] unchanged.
  */
-internal fun windowAroundMatch(
+fun windowAroundMatch(
     text: String,
     needle: String?,
     wordsBefore: Int = SNIPPET_WORDS_BEFORE,
@@ -1067,7 +1067,7 @@ internal fun windowAroundMatch(
  * vocabulary, query-related gloss words, and non-filler concept-label words.
  * Unrelated fallback words stay ink.
  */
-internal fun highlightNeedles(
+fun highlightNeedles(
     haystack: String,
     query: String,
     wordGloss: String,
@@ -1098,7 +1098,7 @@ private fun highlightNeedleSpecs(
     fun add(text: String, wholeWord: Boolean = true, wordPrefix: Boolean = false) {
         val term = text.trim()
         if (term.isNotEmpty() && firstOccurrence(haystack, term, wholeWord, wordPrefix) >= 0) {
-            needles.putIfAbsent(term.lowercase(), HighlightNeedle(term, wholeWord, wordPrefix))
+            needles.getOrPut(term.lowercase()) { HighlightNeedle(term, wholeWord, wordPrefix) }
         }
     }
     val parsed = parseSearchQuery(query)
@@ -1225,6 +1225,10 @@ private class ArabicSeedGroup(
     val translations: MutableSet<String>,
 )
 
+private fun MutableMap<String, Int>.add(key: String, count: Int) {
+    this[key] = (this[key] ?: 0) + count
+}
+
 /** Content words (and multi-word content phrases) of matched glosses, most-carried first. */
 private fun arabicGlossSeeds(glosses: Map<String, Int>): List<String> {
     val weights = LinkedHashMap<String, Int>()
@@ -1232,8 +1236,8 @@ private fun arabicGlossSeeds(glosses: Map<String, Int>): List<String> {
         val words = gloss.lowercase().split(seedWordSeparator)
             .filter { it.length >= 3 && it !in arabicSeedFillers }
             .distinct()
-        if (words.size > 1) weights.merge(words.joinToString(" "), count, Int::plus)
-        words.forEach { weights.merge(it, count, Int::plus) }
+        if (words.size > 1) weights.add(words.joinToString(" "), count)
+        words.forEach { weights.add(it, count) }
     }
     // Stable: equally carried seeds keep Quran order.
     return weights.entries.sortedByDescending { it.value }.map { it.key }
@@ -1256,7 +1260,7 @@ private fun arabicTranslationSeeds(
         translation.lowercase().split(seedWordSeparator)
             .filter { it.length >= 3 && it !in arabicSeedFillers }
             .distinct()
-            .forEach { counts.merge(it, 1, Int::plus) }
+            .forEach { counts.add(it, 1) }
     }
     return counts.filterValues { it >= minCount }.keys
         .map { word -> word to quranTranslations.count { word in it } }

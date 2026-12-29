@@ -478,7 +478,7 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   an RTL `letterFadeIn` wash; Upcoming while recessed; Plain at rest; `dimmed`
   beats `isActive` so the stream wait covers the preface too). With the
   clip's word `segments` the wash is locked to the voice by
-  [`BasmalahWash`](../app/src/main/java/com/beautifulquran/domain/BasmalahWash.kt):
+  [`BasmalahWash`](../shared/src/commonMain/kotlin/com/beautifulquran/domain/BasmalahWash.kt):
   each of the four words owns the **band of artwork its glyphs cover** (the
   composition is not proportional to time — the elongated sīn gives بِسۡمِ over
   half the width for a ~0.5 s syllable) and is paced inside that band by

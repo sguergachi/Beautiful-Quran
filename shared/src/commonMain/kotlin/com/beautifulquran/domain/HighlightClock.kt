@@ -57,11 +57,11 @@ class HighlightClock(
         val converged: Boolean,
     )
 
-    internal fun checkpoint(): Checkpoint =
+    fun checkpoint(): Checkpoint =
         Checkpoint(clockMs, lastRawMs, acceptNext, settlePolls, stablePolls, converged)
 
     /** Replay only: restore the same filter without restarting its settle window. */
-    internal fun restore(item: Any?, checkpoint: Checkpoint) {
+    fun restore(item: Any?, checkpoint: Checkpoint) {
         key = item
         clockMs = checkpoint.clockMs
         lastRawMs = checkpoint.lastRawMs

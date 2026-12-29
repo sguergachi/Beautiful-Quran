@@ -404,7 +404,7 @@ fun buildEnglishBook(
         // A verse is found on the leaf it *begins* on, so a carried one keeps
         // pointing at where the reader would start reading it.
         run.forEach { r ->
-            if (r.from == 0) leafByVerse.putIfAbsent(quranWordKey(r.surahId, r.ayah, 1), index)
+            if (r.from == 0) leafByVerse.getOrPut(quranWordKey(r.surahId, r.ayah, 1)) { index }
         }
         runPages.forEach { page ->
             if (firstLeafByPage[page] < 0) firstLeafByPage[page] = index
@@ -665,7 +665,7 @@ fun buildEnglishBookByLayout(
  * from a cache is assembled by exactly the code that assembles a book just
  * paginated, rather than by a second reading of the same rules.
  */
-internal fun englishBookOf(
+fun englishBookOf(
     leaves: List<List<EnglishVerseRun>>,
     /** The Madinah page a verse begins on — where the leaf is in the mushaf. */
     pageOf: (surahId: Int, ayah: Int) -> Int,
@@ -682,7 +682,7 @@ internal fun englishBookOf(
             val page = pageOf(run.surahId, run.ayah)
             if (page < firstPage) firstPage = page
             if (page > lastPage) lastPage = page
-            if (run.from == 0) leafByVerse.putIfAbsent(quranWordKey(run.surahId, run.ayah, 1), index)
+            if (run.from == 0) leafByVerse.getOrPut(quranWordKey(run.surahId, run.ayah, 1)) { index }
             if (firstLeafByPage[page] < 0) firstLeafByPage[page] = index
         }
         out += EnglishBookLeaf(

@@ -193,18 +193,19 @@ internal fun englishReadingPace(
     val residualTail = alignment.spans.last().position != segments.last().position
     // The reviewed reading clock stays exact throughout inversions and the
     // entire carried terminal residual, not just its final punctuation.
-    val rendered = Regex("\\S+").findAll(alignment.readingText.orEmpty()).map { it.range }.toList()
+    val reading = alignment.readingText.orEmpty()
+    val rendered = Regex("\\S+").findAll(reading).map { it.range }.toList()
     val protected = ArrayList<Pair<Double, Double>>()
     val voiced = ArrayList<LongRange?>()
     alignment.presentationSpans.filter {
         it.lastPosition > it.position || (residualTail && it == terminal)
     }.map { phrase ->
         val unitsHere = rendered.filter {
-            (it.last + 1f) / alignment.readingText!!.length > phrase.from + .0000001f &&
-                it.first.toFloat() / alignment.readingText.length < phrase.to - .0000001f
+            (it.last + 1f) / reading.length > phrase.from + .0000001f &&
+                it.first.toFloat() / reading.length < phrase.to - .0000001f
         }
-        val from = unitsHere.firstOrNull()?.let { it.first.toFloat() / alignment.readingText!!.length } ?: phrase.from
-        val to = unitsHere.lastOrNull()?.let { (it.last + 1f) / alignment.readingText!!.length } ?: phrase.to
+        val from = unitsHere.firstOrNull()?.let { it.first.toFloat() / reading.length } ?: phrase.from
+        val to = unitsHere.lastOrNull()?.let { (it.last + 1f) / reading.length } ?: phrase.to
         // When its words are heard: from the first onset to the last end of the phrase's Arabic words.
         val words = segments.filter { it.position in phrase.position..phrase.lastPosition }
         Triple(distance(from), distance(to),

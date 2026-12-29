@@ -80,10 +80,10 @@ object HighlightEngine {
             if (segments.isNotEmpty() && positionMs >= segments.last().endMs) infoByIndex.last() else null
 
         /** Stable occurrence identity, including consecutive re-says of the same word. */
-        internal fun activeOccurrence(positionMs: Long): Int? = activeIndex(segments, positionMs)
+        fun activeOccurrence(positionMs: Long): Int? = activeIndex(segments, positionMs)
 
         /** Metadata from the same lookup used to select an occurrence. */
-        internal fun infoAtOccurrence(index: Int): ActiveInfo = infoByIndex[index]
+        fun infoAtOccurrence(index: Int): ActiveInfo = infoByIndex[index]
 
         companion object {
             fun prepare(segments: List<Segment>): PreparedTimings {
@@ -153,7 +153,7 @@ object HighlightEngine {
 
     /** Index of the last segment whose start <= [positionMs], or null when
      * nothing should be lit (before the first word or after the last ends). */
-    internal fun activeIndex(segments: List<Segment>, positionMs: Long): Int? {
+    fun activeIndex(segments: List<Segment>, positionMs: Long): Int? {
         if (segments.isEmpty()) return null
         if (positionMs < segments.first().startMs) return null
         if (positionMs >= segments.last().endMs) return null

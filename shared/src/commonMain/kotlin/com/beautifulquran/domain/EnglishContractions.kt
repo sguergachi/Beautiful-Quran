@@ -1,7 +1,7 @@
 package com.beautifulquran.domain
 
 /** Search-only expansion with source ranges; displayed Quran translations are never rewritten. */
-internal object EnglishContractions {
+object EnglishContractions {
     private val wordPattern = Regex(
         "(?:'(?=tis\\b|twas\\b|twere\\b))?[\\p{L}\\p{N}]+(?:'[\\p{L}\\p{N}]+)*",
         RegexOption.IGNORE_CASE,

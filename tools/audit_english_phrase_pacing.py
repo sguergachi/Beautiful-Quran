@@ -12,6 +12,8 @@ import sqlite3
 import subprocess
 import tempfile
 
+import shared_kotlin
+
 
 PROBE = r'''
 import com.beautifulquran.domain.EnglishWordAlignment
@@ -238,14 +240,13 @@ def main():
     parser.add_argument("--include-bundled", action="store_true", help="Also exercise independent bundled voices; never fill withheld runtime rows")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    source = Path(__file__).resolve().parents[1] / "app/src/main/java/com/beautifulquran"
     names = ["domain/EnglishWordAlignment.kt", "domain/ReviewedEnglishAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
              "domain/ArabicNormalize.kt", "data/model/Models.kt", "ui/reader/EnglishWashPlan.kt",
              "ui/reader/EnglishWashWindow.kt", "ui/reader/EnglishReadingFlow.kt", "ui/reader/EnglishReadingExtent.kt",
              "ui/reader/EnglishReadingPace.kt", "ui/reader/EnglishSmoothTrack.kt", "ui/reader/EnglishRevealTiming.kt",
-             "domain/TajweedPacing.kt", "domain/VerseOpening.kt"]
+             "domain/TajweedPacing.kt", "domain/VerseOpening.kt", "domain/AudibleSilence.kt"]
     names.append("ui/reader/PaperInkEnglishWindows.kt")
-    sources = [source / name for name in names]
+    sources = [shared_kotlin.source(name) for name in names]
     chapters = set(map(int, args.chapters.split(','))) if args.chapters else None
     with sqlite3.connect(f"file:{args.timings_cache.resolve()}?mode=ro", uri=True) as database:
         revisions = dict(database.execute("SELECT reciter_id, revision FROM timing_state"))
@@ -264,7 +265,7 @@ def main():
         silence_by_key = {}
         silence_sources = {}
         for reciter in revisions:
-            asset = source.parents[2] / "assets/silence" / f"{reciter}.txt"
+            asset = shared_kotlin.ROOT / "app/src/main/assets/silence" / f"{reciter}.txt"
             if not asset.exists():
                 silence_sources[reciter] = None
                 continue
@@ -289,7 +290,7 @@ def main():
                                  + ";".join(f"{start},{end}" for start, end in silence_by_key.get((reciter, surah, ayah), [])) + "\n")
             # Compile the actual legacy function, not a second implementation
             # of its repeat/next-owner fences. Its surrounding file needs UI types.
-            clock = source / "ui/reader/EnglishWashClock.kt"
+            clock = shared_kotlin.source("ui/reader/EnglishWashClock.kt")
             legacy_source = clock.read_text().split("internal fun englishWashWindows(", 1)[1].split(
                 "/** A word onset", 1)[0]
             legacy = directory / "Legacy.kt"
@@ -298,7 +299,7 @@ def main():
             probe = directory / "Probe.kt"
             probe.write_text(PROBE)
             jar = directory / "probe.jar"
-            subprocess.run(["kotlinc", *map(str, sources), str(legacy), str(probe), "-include-runtime", "-d", str(jar)], check=True)
+            shared_kotlin.compile_jar([*sources, legacy, probe], jar)
             subprocess.run(["java", "-jar", str(jar), str(args.corpus), str(timings), str(args.output_dir),
                             *([str(args.alignments)] if args.alignments else [])], check=True)
     rows = [row.split("\t") for row in (args.output_dir / "plans.tsv").read_text().splitlines()[1:]]

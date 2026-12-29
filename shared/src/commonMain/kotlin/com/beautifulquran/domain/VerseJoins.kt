@@ -16,7 +16,7 @@ package com.beautifulquran.domain
  * last vowel said into the next verse's first letter, with no pause between
  * (tools/build_verse_joins.py, assets/joins/<reciter>.txt).
  */
-internal object VerseJoins {
+object VerseJoins {
     /**
      * One verse end he does not stop at. [metMs] is the sound the two verses
      * meet on, as far as it is in this verse's own file, from its first moment

@@ -71,7 +71,7 @@ fun searchTextRelevance(
 )
 
 /** Avoids repeated case-folding for index fields and parsed queries already in lowercase. */
-internal fun searchLowerTextRelevance(
+fun searchLowerTextRelevance(
     target: String,
     needle: String,
     exactOnly: Boolean,

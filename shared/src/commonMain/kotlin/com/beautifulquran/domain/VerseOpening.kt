@@ -5,18 +5,18 @@ import com.beautifulquran.data.model.Segment
 /**
  * Keep the stored highlight boundary when the measured voice is this close.
  */
-internal const val SILENCE_SLACK_MS = 40L
+const val SILENCE_SLACK_MS = 40L
 
 /** Preserve the soft attack before a timing mark (Hani 4:148 is 292 ms late). */
-internal const val HIZB_PREROLL_MS = 350L
+const val HIZB_PREROLL_MS = 350L
 
 /** Rubʿ al-ḥizb mark in Uthmani text (۞). */
-internal const val HIZB_MARKER = '\u06DE'
+const val HIZB_MARKER = '\u06DE'
 
 /** Murattal gaps at a ۞ are silence. Mujawwad waqf and Muallim pauses stay. */
-internal fun silenceSkipAllowed(style: String): Boolean = style == "Murattal"
+fun silenceSkipAllowed(style: String): Boolean = style == "Murattal"
 
-internal fun isHizbStop(ayahText: String): Boolean = HIZB_MARKER in ayahText
+fun isHizbStop(ayahText: String): Boolean = HIZB_MARKER in ayahText
 
 /**
  * Default audio entry for a long hizb opening. Ordinary verses return null:
@@ -24,7 +24,7 @@ internal fun isHizbStop(ayahText: String): Boolean = HIZB_MARKER in ayahText
  * Leave some quiet before the voice: a highlight mark is not a sample-accurate
  * audio edit. Tiny openings play through.
  */
-internal fun hizbOpeningStartMs(
+fun hizbOpeningStartMs(
     hizbStop: Boolean,
     segments: List<Segment>,
     silence: List<AudibleSilence>,
@@ -41,14 +41,14 @@ internal fun hizbOpeningStartMs(
 // AudibleSilence moved to shared/src/commonMain/kotlin/com/beautifulquran/domain/AudibleSilence.kt (Phase 1).
 
 /** `surah * 1000 + ayah` for the silence tables (assets/silence). Ayahs stop at 286. */
-internal fun silenceKey(surah: Int, ayah: Int): Int = surah * 1_000 + ayah
+fun silenceKey(surah: Int, ayah: Int): Int = surah * 1_000 + ayah
 
 /**
  * One reciter's table. Lines are `surah ayah startMs endMs`. A blank or `#`
  * line is ignored. Malformed lines are skipped so a torn asset cannot throw
  * on the playback poll.
  */
-internal fun parseAudibleSilence(text: String): Map<Int, List<AudibleSilence>> {
+fun parseAudibleSilence(text: String): Map<Int, List<AudibleSilence>> {
     val out = HashMap<Int, MutableList<AudibleSilence>>()
     for (line in text.lineSequence()) {
         if (line.isEmpty() || line[0] == '#') continue
@@ -66,7 +66,7 @@ internal fun parseAudibleSilence(text: String): Map<Int, List<AudibleSilence>> {
 }
 
 /** The silence span that contains [timeMs], if one does. */
-internal fun spanCovering(silence: List<AudibleSilence>, timeMs: Long): AudibleSilence? {
+fun spanCovering(silence: List<AudibleSilence>, timeMs: Long): AudibleSilence? {
     var found: AudibleSilence? = null
     for (span in silence) {
         val current = found
@@ -88,7 +88,7 @@ internal fun spanCovering(silence: List<AudibleSilence>, timeMs: Long): AudibleS
  * already meets the voice, or a voice that returns in a later word, is left
  * alone.
  */
-internal fun firstWordHighlightMs(
+fun firstWordHighlightMs(
     segments: List<Segment>,
     silence: List<AudibleSilence>,
 ): Long {
@@ -106,7 +106,7 @@ internal fun firstWordHighlightMs(
  * still in the quiet before the first word's voice. Later words keep their
  * stored starts.
  */
-internal fun openingWashStartMs(
+fun openingWashStartMs(
     startMs: Long,
     position: Int,
     segments: List<Segment>,

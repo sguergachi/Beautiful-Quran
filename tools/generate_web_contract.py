@@ -206,7 +206,7 @@ def web_settings_info() -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]
 
 
 def kotlin_models_info() -> dict[str, dict[str, str]]:
-    text = (ROOT / "app/src/main/java/com/beautifulquran/data/model/Models.kt").read_text(encoding="utf-8")
+    text = (ROOT / "shared/src/commonMain/kotlin/com/beautifulquran/data/model/Models.kt").read_text(encoding="utf-8")
     models: dict[str, dict[str, str]] = {}
     for m in re.finditer(r"data class (\w+)\((.*?)\n\)", text, re.S):
         name = m.group(1)

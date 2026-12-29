@@ -36,7 +36,7 @@ object WaslByVoice {
      * True if [pauses] show the reciter stopping before the word timed from
      * [boundaryMs]. [marked] says the previous word carries a waqf sign.
      */
-    internal fun stopped(boundaryMs: Long, pauses: List<AudibleSilence>, marked: Boolean): Boolean =
+    fun stopped(boundaryMs: Long, pauses: List<AudibleSilence>, marked: Boolean): Boolean =
         pauses.any {
             it.startMs <= boundaryMs + JUNCTION_MS && it.endMs >= boundaryMs - JUNCTION_MS &&
                 (marked || it.endMs - it.startMs >= BREATH_MS)

@@ -1,9 +1,12 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
     jvmToolchain(21)
+    // Android consumes this target too: the code is plain Kotlin, so an
+    // Android-flavoured target would add a plugin and change nothing.
     jvm()
     js {
         browser()
@@ -17,6 +20,10 @@ kotlin {
     }
 
     sourceSets {
+        commonMain.dependencies {
+            // HighlightTrace writes the log export's replay block.
+            implementation(libs.kotlinx.serialization.json)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

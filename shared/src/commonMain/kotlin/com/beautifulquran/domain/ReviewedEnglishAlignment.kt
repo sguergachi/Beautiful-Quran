@@ -1,7 +1,6 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.EnglishAlignmentRecord
-import java.security.MessageDigest
 
 /** Approved prose mappings; review evidence stays in the offline ledger. */
 object ReviewedEnglishAlignment {
@@ -14,8 +13,8 @@ object ReviewedEnglishAlignment {
     /** Exact text and ordered surfaces detect even equal-count segmentation changes. */
     fun fingerprint(text: String, arabic: List<String>): String {
         require('\u0000' !in text && arabic.none { '\u0000' in it })
-        val bytes = (listOf(FORMAT, text) + arabic).joinToString("\u0000").toByteArray(Charsets.UTF_8)
-        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val bytes = (listOf(FORMAT, text) + arabic).joinToString("\u0000").encodeToByteArray()
+        return sha256Hex(bytes)
     }
 
     /** Invalid or stale rows keep the existing mapper as an explicit fallback. */

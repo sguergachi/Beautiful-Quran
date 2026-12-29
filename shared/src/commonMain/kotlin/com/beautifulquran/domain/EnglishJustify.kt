@@ -282,7 +282,7 @@ object EnglishJustify {
      * tuning's expansion, the spaces the rest. A line with no space between
      * words has nothing to stretch evenly, and is left as it stands.
      */
-    internal fun drawnOut(
+    fun drawnOut(
         end: Int,
         width: Float,
         spaces: Int,

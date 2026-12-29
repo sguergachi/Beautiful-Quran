@@ -318,7 +318,7 @@ object TajweedPacing {
      * the curve already opens gently (an opening crawl), it is returned as is.
      * The result stays monotone: the ramp and the curve agree where they meet.
      */
-    internal fun openingRamp(times: FloatArray, positions: FloatArray): Pair<FloatArray, FloatArray> {
+    fun openingRamp(times: FloatArray, positions: FloatArray): Pair<FloatArray, FloatArray> {
         fun at(t: Float): Float {
             var i = times.size - 1
             while (i > 0 && times[i] > t) i--

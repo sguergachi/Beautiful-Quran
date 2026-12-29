@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import shared_kotlin
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("corpus", type=Path)
 parser.add_argument("ownership", type=Path)
@@ -22,7 +24,6 @@ parser.add_argument("--runtime-pack", type=Path, action="append", default=[], he
 parser.add_argument("--v2-output", type=Path, help="Export an external TSV for HighlightCorpusTest; no restricted content is committed")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
-source = repo / "app/src/main/java/com/beautifulquran"
 corpus = {key: glosses.split('|') for key, _, glosses in
           (line.split('\t') for line in args.corpus.read_text().splitlines())}
 assert len(corpus) == 6236 and sum(map(len, corpus.values())) == 77428
@@ -168,11 +169,11 @@ data class EnglishInkSpan(val range: IntRange, val from: Float, val to: Float)
             assert segments, (reciter, key, 'empty timings')
             output.write(f'{reciter}\t{key}\t{len(corpus[key])}\t' +
                          ';'.join(','.join(map(str, segment)) for segment in segments) + '\n')
-    subprocess.run(["kotlinc", str(source / "domain/HighlightEngine.kt"),
-                    *[str(source / f) for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
-                        "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "ui/reader/EnglishWashClock.kt")],
-                    str(source / "data/model/Models.kt"), str(directory / "RenderTypes.kt"), str(directory / "Probe.kt"),
-                    "-include-runtime", "-d", str(directory / "probe.jar")], check=True)
+    shared_kotlin.compile_jar([
+                    *[shared_kotlin.source(f) for f in ("domain/HighlightEngine.kt", "domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
+                        "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "ui/reader/EnglishWashClock.kt",
+                        "data/model/Models.kt")],
+                    directory / "RenderTypes.kt", directory / "Probe.kt"], directory / "probe.jar")
     result = subprocess.run(["java", "-jar", str(directory / "probe.jar"),
                              str(args.ownership), str(directory / "timings.tsv")],
                             capture_output=True, text=True, check=True)

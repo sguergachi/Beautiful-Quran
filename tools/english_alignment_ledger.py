@@ -15,8 +15,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import shared_kotlin
+
 REPO = Path(__file__).resolve().parents[1]
-SOURCE = REPO / "app/src/main/java/com/beautifulquran"
 FORMAT = "english-alignments-v1"
 APPROVED = {"reviewed", "blind_gold"}
 STATUSES = APPROVED | {"unresolved", "model_draft", "model_reviewed", "consensus_silver", "disputed"}
@@ -25,12 +26,12 @@ COMPONENTS = [
     "tools/review_english_chapters.py", "tools/english_alignment_evidence.py", "tools/english_chapter_review.md",
     "tools/english_review_wait.py",
     "docs/ENGLISH_ALIGNMENT_LEDGER.md",
-    *[f"app/src/main/java/com/beautifulquran/{name}" for name in (
+    *[shared_kotlin.relative(name) for name in (
         "domain/EnglishTypography.kt", "domain/ArabicNormalize.kt", "domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt",
         "domain/ReviewedEnglishAlignment.kt", "data/model/Models.kt",
     )],
 ]
-BINDING_COMPONENTS = [f"app/src/main/java/com/beautifulquran/domain/{name}" for name in
+BINDING_COMPONENTS = [shared_kotlin.relative(f"domain/{name}") for name in
     ("EnglishTypography.kt", "ReviewedEnglishAlignment.kt")]
 
 
@@ -107,10 +108,9 @@ def export_corpus(output, draft_corpus=None):
         source = directory / "input.tsv"
         source.write_text("\n".join(lines) + "\n")
         jar = directory / "export.jar"
-        kotlin = [SOURCE / f for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
+        kotlin = [shared_kotlin.source(f) for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
             "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "data/model/Models.kt")]
-        subprocess.run(["kotlinc", *map(str, kotlin), str(REPO / "tools/ExportEnglishAlignment.kt"),
-            "-include-runtime", "-d", str(jar)], check=True)
+        shared_kotlin.compile_jar([*kotlin, REPO / "tools/ExportEnglishAlignment.kt"], jar)
         result = subprocess.run(["java", "-jar", str(jar), str(source)], capture_output=True, text=True, check=True)
     bindings = {}; records = []
     for line in result.stdout.splitlines():
