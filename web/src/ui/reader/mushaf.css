@@ -348,30 +348,63 @@
   transform-origin: center;
 }
 
-/* The English leaf is a page of a book: justified prose, its basmalah in
-   the book's italic under the chapter's panel (Android MushafEnglishSheet). */
-/* Prose takes the leaf's measure. The block's max-content width (the Arabic
-   leaf's, written inline once its lines are measured) made a one-line-wide
-   grid track of the whole translation, and no verse wrapped. */
+/* The English leaf is a page of a book (Android MushafEnglishSheet): justified
+   prose in one hand for the whole book, its leading brought flush to the foot
+   (EnglishLeaf setEnglishLeaf). It takes the leaf's full measure. */
 .mushaf-block:has(> .mushaf-english) {
   width: auto;
   min-width: 0;
+  align-self: stretch;
 }
 
 .mushaf-english {
+  --leaf-ink: var(--ink-rung-body);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--english-hand, 1.05rem);
+  line-height: var(--english-leading, 1.4);
+  color: var(--leaf-ink);
+}
+
+.mushaf-english-prose {
+  margin: 0;
   text-align: justify;
-  hyphens: auto;
-  -webkit-hyphens: auto;
+  /* This book does not hyphenate, and no engine should inflate its hand. */
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  overflow-wrap: break-word;
+}
+
+.mushaf-english .mushaf-mark {
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+.mushaf-english-chapter {
+  height: 2.6em;
+  margin-block: 0.3em;
+  display: flex;
+  align-items: center;
+}
+
+.mushaf-english > div > .mushaf-english-chapter:first-child {
+  margin-top: 0;
 }
 
 .mushaf-basmalah[lang='en'] {
   width: 100%;
-  margin: 0 0 0.9em;
+  margin: 0;
+  padding-block: 0.25em;
   font-family: var(--font-body);
   font-style: italic;
-  font-size: 1em;
+  font-size: var(--english-basmalah, 1em);
   line-height: 1.4;
-  white-space: normal;
+  white-space: nowrap;
   text-align: center;
   color: inherit;
 }
@@ -388,30 +421,37 @@
   to { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
 }
 
-/* A verse's ink while the voice is on the leaf: those still to come wait
-   under the recess; the voiced verse washes in from the left with a soft,
-   visible leading edge over the recess it rose from; read verses hold. */
-.mushaf-english-ayah {
-  transition: opacity var(--recess-ms, 520ms) ease;
+/* One printed word. Its canvas reaches past its letters, layout-neutral, so
+   a mask never shears the arm of an "f" (englishLeafInk REACH). A word still
+   to be read waits under the recess; the edge itself is painted per frame. */
+.mushaf-english-word {
+  padding-inline: 0.2em;
+  margin-inline: -0.2em;
+  transition: opacity var(--recess-ms, 520ms) var(--recede-ease, ease);
 }
 
-.mushaf-english-ayah[data-ink='upcoming'] {
+.mushaf-english-text[data-ink='upcoming'] > .mushaf-english-word {
   opacity: var(--upcoming-alpha, 0.2661);
 }
 
-.mushaf-english-ayah[data-ink='active'] {
-  -webkit-mask-image: linear-gradient(to right, #000 40%, rgb(0 0 0 / var(--upcoming-alpha, 0.2661)) 60%);
-  mask-image: linear-gradient(to right, #000 40%, rgb(0 0 0 / var(--upcoming-alpha, 0.2661)) 60%);
-  -webkit-mask-size: 250% 100%;
-  mask-size: 250% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  animation: mushaf-english-verse-wash 1400ms linear both;
+/* Search hit on an English leaf: the found words breathe orange while the rest recedes.
+   Its letters are not Quran ink, so they fade where the Arabic leaf is covered. */
+.mushaf-english[data-search-flash]
+  :is(.mushaf-english-word:not([data-search-hit]), .mushaf-mark, .mushaf-basmalah, .mushaf-english-chapter) {
+  transition: opacity var(--search-focus-fade-ms, 280ms) var(--recede-ease, ease);
 }
 
-@keyframes mushaf-english-verse-wash {
-  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
-  to { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+.mushaf-english[data-search-focus-active]
+  :is(.mushaf-english-text:not([data-ink='upcoming']) > .mushaf-english-word:not([data-search-hit]),
+    .mushaf-mark:not([data-state='Upcoming']), .mushaf-basmalah, .mushaf-english-chapter) {
+  opacity: var(--search-background-alpha, 0.4);
+}
+
+/* Orange and glimmer are laid in the letters themselves. */
+.mushaf-english-word--tint {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 /* A word or verse mark is never squeezed into its line. A line is measured

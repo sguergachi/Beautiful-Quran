@@ -105,7 +105,7 @@
   font-weight: 600;
   letter-spacing: 2px;
   text-transform: uppercase;
-  font-feature-settings: 'kern' 1, 'c2sc' 1, 'onum' 1, 'ss09' 1;
+  font-feature-settings: var(--features-small-caps);
   color: var(--ink-rung-secondary);
 }
 /* Rows dissolve into the paper as they scroll out: a fade, never a shadow. */

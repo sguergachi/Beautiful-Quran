@@ -124,6 +124,11 @@ async function main() {
       document.body.append(host)
       const root = createRoot(host)
       let now = 0
+      // A whole ActiveWord: the Kotlin engines read every field.
+      const said = (ayah, wordPosition, startMs, durationMs, more) => ({
+        ayah, wordPosition, startMs, durationMs, spokenMs: durationMs,
+        isRepeat: false, highWater: wordPosition, repeatStart: 0, ...more,
+      })
       window.inkRender = (
         state = 'Active',
         activation = 0,
@@ -146,7 +151,7 @@ async function main() {
                 activation,
                 motion: {
                   key: '1:7:1',
-                  timing: { startMs: 0, spokenMs: 1400, durationMs: 1400 },
+                  timing: said(7, 1, 0, 1400),
                   isAyahFinal: true,
                 },
                 englishMode: english,
@@ -181,11 +186,7 @@ async function main() {
                     key: `1:2:${i + 1}`,
                     timing:
                       state === 'Active'
-                        ? {
-                            startMs: i ? 100 : 0,
-                            spokenMs: i ? 100 : 400,
-                            durationMs: i ? 100 : 400,
-                          }
+                        ? said(2, i + 1, i ? 100 : 0, i ? 100 : 400, { isRepeat: true, highWater: 2, repeatStart: 1 })
                         : null,
                     isAyahFinal: false,
                   },
@@ -205,8 +206,8 @@ async function main() {
       const { highlightTimeline } = await import(
         '/src/playback/highlightTimeline.ts'
       )
-      const { sampleHighlight } = await import('/src/domain/HighlightSync.ts')
-      const { PreparedTimings } = await import('/src/domain/HighlightEngine.ts')
+      const { sampleHighlight } = await import('/src/shared/HighlightSync.ts')
+      const { PreparedTimings } = await import('/src/shared/HighlightEngine.ts')
       window.stopAt = (positionMs, pauses) => {
         highlightTimeline.pauses = pauses
         highlightTimeline.state = sampleHighlight(
@@ -241,7 +242,7 @@ async function main() {
                     key: `2:255:${i + 1}`,
                     timing: i
                       ? null
-                      : { startMs: 0, spokenMs: 1360, durationMs: 1360, nextWordPosition: 2 },
+                      : said(255, 1, 0, 1360, { nextWordPosition: 2 }),
                     isAyahFinal: false,
                     previousArabic: all[i - 1],
                     nextArabic: all[i + 1],

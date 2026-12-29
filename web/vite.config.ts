@@ -7,6 +7,17 @@ const pagesBase = process.env.VITE_BASE ?? '/'
 export default defineConfig({
   plugins: [react()],
   base: pagesBase,
+  resolve: {
+    alias: {
+      // Built by `./gradlew :shared:jsBrowserProductionLibraryDistribution`.
+      '@bq/shared': decodeURIComponent(
+        new URL(
+          '../shared/build/dist/js/productionLibrary/BeautifulQuran-shared.mjs',
+          import.meta.url,
+        ).pathname,
+      ),
+    },
+  },
   server: {
     port: 5173,
   },

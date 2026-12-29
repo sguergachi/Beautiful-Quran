@@ -5,8 +5,8 @@ How Beautiful Quran is put together, and why each piece is the way it is.
 ## The one-sentence version
 
 A **prepackaged SQLite database** of Quran content and independent timings,
-plus **separate authenticated word/QCF and repeat-timing caches**, feed a **single-module
-Compose app** whose signature feature — words lighting up in time with the
+plus **separate authenticated word/QCF and repeat-timing caches**, feed a **Compose
+app** whose signature feature — words lighting up in time with the
 reciter — is driven by a **pure-function sync engine** polling a **Media3
 player** 30 times a second.
 
@@ -31,6 +31,10 @@ app (runtime)                                           ▼
    UI ── four sheets (Bookmarks, Home, Reader, Settings) + ink-bleed overlays
          (notification prompt, Root Word Viewer, Timings Lab)
 ```
+
+Everything pure lives in the `:shared` Kotlin Multiplatform module. Android
+depends on its JVM build; the web imports the same code compiled to
+JavaScript ([KOTLIN_MULTIPLATFORM_PLAN.md](KOTLIN_MULTIPLATFORM_PLAN.md)).
 
 ## Principles
 

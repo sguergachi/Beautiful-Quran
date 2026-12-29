@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import com.beautifulquran.domain.ActiveWord
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerScope
@@ -64,6 +65,8 @@ import com.beautifulquran.domain.mushafFontPreloadPages
 import com.beautifulquran.domain.mushafLeafBands
 import com.beautifulquran.domain.EnglishBook
 import com.beautifulquran.domain.EnglishVerseAlignments
+import com.beautifulquran.domain.EnglishWashClock
+import com.beautifulquran.domain.englishWashThrough
 import com.beautifulquran.domain.quranWordKey
 import androidx.compose.ui.graphics.drawscope.clipRect
 import kotlinx.coroutines.flow.StateFlow

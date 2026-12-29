@@ -1,6 +1,8 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
+import com.beautifulquran.domain.EnglishSmoothTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

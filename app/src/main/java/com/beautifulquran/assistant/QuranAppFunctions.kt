@@ -8,11 +8,11 @@ import androidx.media3.common.Player
 import com.beautifulquran.QuranApp
 import com.beautifulquran.data.AyahSelectorSide
 import com.beautifulquran.data.ReadingMode
-import com.beautifulquran.ui.settings.applyReadingMode
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.withReciter
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
+import com.beautifulquran.domain.applyReadingMode
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

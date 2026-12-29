@@ -1,0 +1,59 @@
+package com.beautifulquran.domain
+
+/**
+ * The numbers behind the ink's feel that [InkPolicy] reads or both apps' renderers
+ * share, at their shipped values. What each one does is written on Android's
+ * `InkEngine.Tuning`, which the Ink Lab edits live; a feel promoted from the lab
+ * changes here, and both apps follow.
+ */
+interface InkKnobs {
+    val upcomingAlpha: Float get() = 0.2661f
+    val inkFadeMs: Int get() = InkPolicy.CHROME_RECEDE_MS
+    val ayahMarkFadeMs: Int get() = InkPolicy.CHROME_RECEDE_MS
+    val recessMs: Int get() = InkPolicy.CHROME_RECEDE_MS
+    val minSweepMs: Int get() = 260
+    val maxSweepMs: Int get() = 8_000
+    val glossFadeMinMs: Int get() = 1_000
+    val glossEaseIn: Float get() = 1f
+    val tempoSweepLetters: Float get() = 3f
+    val repeatSweepMs: Int get() = 450
+    val repeatFadeOutMs: Int get() = 1_800
+    val rewindPulse: Boolean get() = true
+    val rewindFeather: Float get() = 0.6f
+    val rewindMinWords: Int get() = 1
+    val rewindLandMs: Int get() = 0
+    val rewindEaseIn: Float get() = 0.35f
+    val glintFadeMs: Int get() = 1_000
+    val glintBrightness: Float get() = 1f
+    val washFeather: Float get() = 1.8f
+    val sweepEaseX1: Float get() = 0.55f
+    val sweepEaseY1: Float get() = 0f
+    val sweepEaseX2: Float get() = 0.75f
+    val sweepEaseY2: Float get() = 0.9f
+    val tajweedPacing: Boolean get() = true
+    val englishTajweedTempo: Float get() = 0.6f
+    val englishSmoothMs: Float get() = 140f
+    val englishEaseMs: Float get() = 260f
+    val englishLeadMs: Float get() = 200f
+    val englishConductor: Boolean get() = true
+    val englishInertiaMs: Float get() = ENGLISH_CONDUCTOR_INERTIA_MS
+    val pacedFeather: Float get() = 1.1092f
+    val holdMadd: Boolean get() = true
+    val holdGhunnah: Boolean get() = true
+    val holdWaqf: Boolean get() = true
+    val holdConnect: Boolean get() = true
+    val silenceGate: Boolean get() = true
+    val waslByVoice: Boolean get() = true
+    val waqfByVoice: Boolean get() = true
+    val waslPrefixMs: Int get() = 120
+    val waslHandoff: Float get() = TajweedPacing.DEFAULT_WASL_HANDOFF
+    val cruiseCap: Float get() = 1.4185f
+    val waqfShare: Float get() = 0.5932f
+    val waqfLengthScale: Float get() = 1f
+    val holdCreep: Float get() = 0.3f
+    val glintResonance: Boolean get() = true
+    val glintResonanceDepth: Float get() = InkPolicy.GLINT_RESONANCE_DEPTH
+
+    /** The shipped values themselves. */
+    companion object : InkKnobs
+}

@@ -6,7 +6,7 @@ import {
   waslPrefixCompletion,
   waslPrefixStart,
   tajweedCurve,
-} from '../domain/tajweedPacing'
+} from '../shared/tajweedPacing'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import {
   getTuning,
@@ -34,6 +34,7 @@ import {
   clearPaperCover,
 } from './inkWash'
 import { INK_RELEASE } from '../ui/motion/easing'
+import { rewindTiming, verseOf } from './rewindWash'
 import { useWordMotionRegistry } from './WordMotionContext'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
@@ -195,9 +196,14 @@ export function useWordWash({
     registry.enter(activation)
     const tuning = { ...getTuning() }
     const ordinaryDuration = Math.max(1, durationMs ?? tuning.repeatSweepMs)
-    const duration = english
+    const whole = english
       ? englishRevealDurationMs(ordinaryDuration, motion?.timing?.spokenMs, tarjiSignal.speed)
       : ordinaryDuration
+    // A word the voice is about to rewind from is inked as the voice falls, so
+    // the rewind starts from its far end with nothing still washing in.
+    const heldMs = motion?.timing?.startMs == null ? undefined
+      : rewindTiming(verseOf(key), word.position, motion.timing.startMs).heldMs
+    const duration = Math.max(1, Math.min(whole, (heldMs ?? Infinity) / tarjiSignal.speed))
     const from = !english ? (registry.prefixes.get(key) ?? 0) : 0
     // A join the text writes is drawn only if the reciter made it. Settled once
     // per word, and inherited from the word before, so a pause detected late
@@ -222,7 +228,7 @@ export function useWordWash({
     const ledIn = registry.led.delete(key)
     // The gloss picks up where that lead, or a wasl bloom's edge, left it.
     const glossFrom = ledIn ? leadShare : glossFadeInverse(from)
-    const curve =
+    const paced =
       !english && motion?.timing
         ? pacing(
             word.arabic,
@@ -232,6 +238,8 @@ export function useWordWash({
             from > 0 ? tuning.washFeather : undefined,
           )
         : null
+    // Its letters keep their time: only the rest after them goes.
+    const curve = paced && duration < whole ? paced.cutTo(duration / whole) : paced
     const eligible =
       tajweedCurve(word.arabic, 1, {
         isAyahFinal: motion?.isAyahFinal ?? false,
@@ -287,7 +295,7 @@ export function useWordWash({
             connected != null || stoppedAfter,
           )
         : null
-    const visual = english
+    const visual = english || heldMs != null
       ? duration
       : (visualSweepMs(duration, word.arabic, curve != null, ledIn, lead) ?? duration)
     // Not the verse's last word: the next verse ends its window, and a gloss

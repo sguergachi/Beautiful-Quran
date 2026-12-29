@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { HighlightEngine } from '../../domain/HighlightEngine'
+import { PreparedTimings } from '../../shared/HighlightEngine'
 import type { Segment } from '../../data/models'
 
 /** Mirror of AppStore.segmentStartMs lookup — first segment for a word position. */
 function segmentStartMs(segments: Segment[], wordPosition: number): number | null {
-  const prepared = HighlightEngine.PreparedTimings.prepare(segments)
+  const prepared = PreparedTimings.prepare(segments)
   const segment = prepared.segments.find((s) => s.position === wordPosition)
   return segment != null ? segment.startMs : null
 }

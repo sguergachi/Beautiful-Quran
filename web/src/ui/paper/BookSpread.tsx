@@ -10,7 +10,7 @@ import {
   setTurningLeafSlot,
   setVersoLeafSlot,
   useBookAir,
-  useBookPlace,
+  useBookShare,
 } from './bookSpread'
 import type { StackLayer } from './stack'
 
@@ -63,6 +63,7 @@ export function BookSpread({
   titlePage,
   versoCovered,
   mushaf,
+  boundLeft,
   leaves,
   stack,
   chapterPage,
@@ -74,6 +75,8 @@ export function BookSpread({
   versoCovered: boolean
   /** The book is read as its printed pages (Mushaf layout). */
   mushaf: boolean
+  /** Those pages are the English book's: at its start the whole block lies on the right. */
+  boundLeft: boolean
   /** Facing Mushaf leaves are open on the spread. */
   leaves: boolean
   stack: StackLayer
@@ -93,11 +96,11 @@ export function BookSpread({
   // How the block's leaves are shared between the two piles. Read here, by
   // the one element that draws them: the app shell does not re-render on a
   // page turn, and the eased value restyles the book alone.
-  const leavesPlace = useBookPlace()
+  const leavesShare = useBookShare()
   // Before a chapter is chosen in Mushaf layout the book is at its start.
-  const right = bookRightShare(
-    leaves ? leavesPlace : mushaf ? CHAPTERS_PLACE : chapterPage,
-  )
+  const right = leaves && leavesShare != null ? leavesShare
+    : mushaf ? (boundLeft ? 1 : 0)
+    : bookRightShare(chapterPage)
   // Facing leaves are turned, so their piles change by the leaves that are
   // turned and when they are: no leaf is on a pile while it is in the air.
   const air = useBookAir()
@@ -115,7 +118,7 @@ export function BookSpread({
   // While a leaf is in the air, the shell says so: Chapters, which a pile
   // lands as, is not shown under it until it has landed (styles.css).
   const book = useRef<HTMLDivElement>(null)
-  const flying = air != null
+  const flying = air != null && !air.overChapters
   useLayoutEffect(() => {
     book.current?.closest('.app-shell')?.toggleAttribute('data-air', flying)
   }, [flying])

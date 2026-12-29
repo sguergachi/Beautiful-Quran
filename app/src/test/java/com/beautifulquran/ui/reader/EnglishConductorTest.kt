@@ -2,6 +2,15 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
+import com.beautifulquran.domain.ENGLISH_CONDUCTOR_IDLE_TARGET
+import com.beautifulquran.domain.ENGLISH_CONDUCTOR_INERTIA_MS
+import com.beautifulquran.domain.EnglishConductor
+import com.beautifulquran.domain.EnglishWashPlan
+import com.beautifulquran.domain.englishConduct
+import com.beautifulquran.domain.englishConductorStops
+import com.beautifulquran.domain.englishPresentedPlans
+import com.beautifulquran.domain.englishRepeatSpans
+import com.beautifulquran.domain.englishTautString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

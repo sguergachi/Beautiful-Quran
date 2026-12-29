@@ -13,7 +13,9 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // Kotlin/JS adds the nodejs.org / yarnpkg Ivy distribution repos during task
+    // resolution; FAIL_ON_PROJECT_REPOS rejects them (KT-51379).
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
         mavenCentral()
@@ -23,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "BeautifulQuran"
 include(":app")
 include(":baselineprofile")
+include(":shared")

@@ -44,7 +44,8 @@ When you spawn one, write: `You are a subagent. Don't run memo.`
 # AGENTS.md — working in this repo
 
 Guidance for AI coding agents (and new humans) working on **Beautiful Quran**,
-a single-module Android app written in Kotlin with Jetpack Compose. Its
+an Android app written in Kotlin with Jetpack Compose, plus a web port that
+runs the same Kotlin logic. Its
 signature feature is a lyric-style follow-along view: each Arabic word lights
 up in sync with the reciter's audio, karaoke-style.
 
@@ -55,10 +56,16 @@ you must not break.
 ## Repo map
 
 ```
-app/                    The entire Android app (single Gradle module)
+shared/                 Pure Kotlin both apps run: the JVM build for Android, a
+                        Kotlin/JS library for the web. No Android or DOM here
+  src/commonMain/…/domain/       HighlightEngine — the pure word-sync engine —
+                        tajweed pacing, search, typography, mushaf geometry
+  src/commonMain/…/data/model/   Models
+  src/jsMain/           `@JsExport` facades `web/src/shared/*.ts` wraps
+app/                    The Android app
   src/main/java/com/beautifulquran/
-    data/               SQLite wrapper, repositories, models (no Room)
-    domain/             HighlightEngine — the pure word-sync engine
+    data/               SQLite wrapper, repositories (no Room)
+    domain/             Android-only leftovers (frame timing, diagnostics)
     playback/           Media3: PlaybackService, PlayerController, prefetch
     ui/entrance/        Cold-start ceremony: the closed mushaf cover
     ui/home|reader|settings|theme/   Compose screens + design system
@@ -129,7 +136,9 @@ for the existing review and its limits.
 Requires **JDK 21**. No Android device/emulator is needed for tests.
 
 ```bash
-./gradlew testDebugUnitTest     # unit tests — run these before committing
+./gradlew testDebugUnitTest :shared:jvmTest   # unit tests — run these before committing
+./gradlew :shared:jsBrowserProductionLibraryDistribution   # rebuild the web's copy of :shared after editing it
+python3 tools/generate_web_tokens.py   # rewrite the web's colours and type roles after editing Theme.kt or Type.kt
 ./gradlew assembleDebug         # debug APK
 ./gradlew assembleRelease       # what CI ships (R8-minified; falls back to debug keystore)
 scripts/publish_apk.sh --release                  # build, then put the APK at this worktree's known path
@@ -397,7 +406,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
   the first edit.
 - **Prefer the extracted policy file over the composable.** Most reader
   decisions already live in small pure files next to their tests —
-  `InkEngine.kt`, `OrderedWashGate.kt`, `FastForwardPolicy.kt`,
+  `InkPolicy.kt`, `OrderedWashGate.kt`, `FastForwardPolicy.kt`,
   `ReaderSessionGate.kt`, `SearchHitFlash.kt`, `RootReturnTarget.kt`. If a
   behavior has a name, it usually has its own file; find that first.
 - **`docs/DESIGN.md` is ~12k tokens across 11 sections.** Read the section for
@@ -439,7 +448,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 | `docs/quality-reviews/` | Multi-agent Android quality audits (summary + Grok/Codex; Claude when available) |
 | `docs/quality-reviews/AGENT_REVIEWS.md` | **How to run real Codex (`gpt-5.6-sol`) and Claude Opus reviews** — CLI flags, gotchas; do not fake them with Grok |
 | `docs/HIGHLIGHT_ENGINE.md` | The pure word-sync engine — karaoke model, binary search, repeat/high-water logic |
-| `docs/INK_ENGINE.md` | **The wash itself** — `InkEngine.kt`, the most-changed subsystem in the repo |
+| `docs/INK_ENGINE.md` | **The wash itself** — `InkPolicy.kt` (both apps) under `InkEngine.kt`, the most-changed subsystem in the repo |
 | `docs/TAJWEED_PACING.md` | Letter-level ink pacing, wasl handoff, QPC orthography pitfalls |
 | `docs/ENGLISH_PACING.md` | **English ink in time with the voice** — tajweed tempo, one smoothed verse clock, lead, pauses heard from the audio and the Mushaf's stop marks; its fences |
 | `docs/CHESTERTON.md` | Worked examples for invariant #9 — guards that look wrong and aren't |
@@ -529,7 +538,7 @@ build/test commands from the "Build, test, run" section above work as-is.
   (`compileSdk` uses API 37.1; Compose 1.13 requires it).
 - **Emulator / GUI run works here** (KVM available): `scripts/run_android_app.sh`
   after a one-time `scripts/setup_android_emulator.sh`. Still verify with
-  `./gradlew testDebugUnitTest` before committing — the signature word-sync
+  `./gradlew testDebugUnitTest :shared:jvmTest` before committing — the signature word-sync
   feature is pure-JVM `HighlightEngine` and needs no device. Inspect bundled
   data with `sqlite3 data/quran.db`.
 

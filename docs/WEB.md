@@ -50,9 +50,9 @@ optional timing-content backend.
 
 | Layer | Android source of truth | Web starting point |
 |---|---|---|
-| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | `web/src/domain/HighlightEngine.ts` + shared cases |
+| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | Same Kotlin via `@bq/shared`; thin wrapper in `web/src/shared/` |
 | Focus / scroll | `ui/reader/focus/FocusEngine.kt` + `ReaderFocusController` | Mirrored under `web/src/ui/reader/focus/`; DOM controller stays platform-specific |
-| Ink policy | `ui/reader/InkEngine.kt` + `InkEngineTest` | `web/src/ui/reader/InkEngine.ts`; render policy stays outside the engine |
+| Ink policy | `shared/…/domain/InkPolicy.kt` + `InkEngineTest` | Same Kotlin; `web/src/ui/reader/InkEngine.ts` adds the web's tuning and easing. Render policy stays outside the engine |
 | Draw primitives | `ui/theme/Fade.kt` (`letterFadeIn`, `shapedWordBloom`, `inkSmootherstep`) | Port math; web uses the same smootherstep mask wash (soft faded edge — never hard peels) |
 | Marketing ink demo | `docs/ink-fade.js`, `docs/reveal.js` | **Prototype only** — whole-word opacity, not product-grade directional wash |
 | Data | `data/quran.db` (committed) | Timing-free derived core via WASM SQLite + lazy reciter corpora |
@@ -121,8 +121,8 @@ Port exactly:
 - `PreparedTimings` with precomputed `maxBefore` / `repeatStart`
 - `ActiveInfo` fields: `position`, `startMs`, `endMs`, `isRepeat`, `highWater`, `repeatStart`
 
-Acceptance: every case in `HighlightEngineTest` has a Vitest twin; same
-inputs → same outputs.
+Both apps run the same Kotlin; Vitest replays JVM-generated fixtures through the
+web build (`web/src/shared/__fixtures__/parity.json`).
 
 ### 5.2 `FocusEngine` (pure)
 
@@ -562,12 +562,12 @@ margins hold scaled furniture on a desk-sized page); inner and fore are not.
 The scrolling reader's column is the same block (`--reader-max`, and the
 sheet's `padding-right` of fore − inner). The block's two piles: `App` sets `--book-right` (a registered `<number>`,
 eased over 900 ms) from `bookRightShare`, the share of the 302 leaves on the
-right, taken from the page the leaves are open at (`setBookPlace` from
+right, taken from the page the leaves are open at (`setBookShare` from
 `MushafReader`) or where a scrolling chapter begins. `--edge-l` / `--edge-r`
 size the two fanned edges inside the fixed band; the rest of the band shows
 `--book-pastedown`. With facing leaves the piles are
 not eased: `bookPiles` gives each pile only the leaves that lie on it, the
-reader reports the place the book last *settled* on (`setBookPlace`) and the
+reader reports the share at the place the book last *settled* on (`setBookShare`) and the
 leaves of a turn while they are in the air (`setBookAir`), so a pile shrinks
 as its leaves lift and the other grows as they land. A turn carries a pile: `TurningLeaf` takes `wad` (share
 of the block; the thickness is share × `--book-block`) and `ms` (`turnMs`),
@@ -633,7 +633,31 @@ their few lines in the well.
 Chapter openings carry the Android cartouche's doubled wings, pointed paper
 window, chapter-specific weave and two shamsas (`MushafChapterBand`). The name
 hangs from a shared writing baseline, with long names fitted inside the open
-window. English leaves use the same band with a Latin name. Arabic places
+window. English leaves use the same band with a Latin name.
+
+**The English book has its own leaves** (`ui/reader/leafBook.ts`,
+`EnglishLeaf.tsx`, `englishLeafInk.ts`). The pages, the word alignment and the
+plan of the ink are Android's Kotlin (`shared/EnglishBook.ts`); the web sets the
+text and paints it. The book is cut by character count (`buildEnglishBook`), not
+by measured lines as on Android, so a leaf that runs on can end on a short line;
+such a line is drawn out only when it is nearly full. One hand serves every leaf
+of a size, and the leading brings each flush to its foot. The reader moves by
+*place*, not page: a book of English is bound on the left, so on a spread leaf
+1 stands on the right with a blank before it, and going on goes down through the
+places (`LeafBook.step`). Chapters lies still while the English book opens and
+closes over it (`BookAir.overChapters`). Every printed word is a span;
+`EnglishLeafPainter` masks only the words the edge is in, and paints a repeat's
+orange and the glimmer through the letters. A verse's number is a span, never a
+button: a line may break beside a button, and a number must not open a line.
+
+Setting the book is up to a second and a half of work, so `prepareEnglishBook` does it a
+chapter at a time between frames; the book in hand stays open until the new one is ready.
+When the word cache refreshes, the same text gives the same book and nothing moves; a text
+that changed gives a new setting, and the reader is kept at the words they were on.
+A search hit breathes in the letters of the printed words that answer it, on the leaf that
+prints them. Verse numbers follow `verseNumberScript`, as on Android.
+
+Arabic places
 the band and preface in the source's spare slots; where a chapter heading is
 counted outside the source grid, it adds the missing furniture and fits both
 facing leaves to the taller slot count (up to seventeen), retaining every word
@@ -676,7 +700,7 @@ two-faced leaf (`TurningLeaf`) into `BookSpread`'s turn slot (`.mushaf-flip`,
   DOM: every word set by the canvas's own text shaping, in the element's
   font and colour, at the box layout measured for it, plus flat backgrounds
   (the paper cover of a waiting word), opacity, clipping, 2D transforms, the
-  English leaf's foot fade, an inline SVG's line work (paths and basic
+  an inline SVG's line work (paths and basic
   shapes, flat or linear-gradient paint), rounded and linear-gradient
   backgrounds, placed `::before` / `::after` boxes, a text field's value or
   prompt, and children raised by `z-index` after their siblings. Boxes off
@@ -1016,12 +1040,8 @@ web/
     timings/          # generated lazy corpora keyed by reciter id
     fonts/            # hafs, eb-garamond, cormorant
   src/
-    domain/
-      HighlightEngine.ts
-      HighlightSync.ts
-      HighlightClock.ts  # V1 comparison fixtures only
-      Basmalah.ts
-      WordSearch.ts
+    shared/              # thin wrappers over ../shared's Kotlin/JS build (@bq/shared)
+    domain/              # web-only Mushaf page helpers
     data/
       database.ts
       repository.ts
@@ -1086,7 +1106,7 @@ A phase is done only when:
 | React per-frame jank | Boundary-only store updates; rAF/CSS for wash progress |
 | Safari audio / autoplay | User gesture to start; Media Session; clear play affordance |
 | Font licensing / size | Bundle existing app fonts; subset Latin if needed; Hafs full |
-| Drift from Android engines | Shared test vectors; when Android engine changes, update web twin in same PR when possible |
+| Drift from Android engines | The web runs the Android engines themselves (`:shared` → Kotlin/JS); parity fixtures check the build |
 | Marketing opacity wash confusion | Product code lives under `web/src/render`; leave `docs/ink-fade.js` as site-only |
 
 ## 15. Decision checklist (approve before coding)

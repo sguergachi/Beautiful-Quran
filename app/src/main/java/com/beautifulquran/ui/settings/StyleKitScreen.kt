@@ -43,6 +43,10 @@ import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.ScrollArabicFace
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.domain.MUSHAF_VIEW_MODES
+import com.beautifulquran.domain.applyReadingLayout
+import com.beautifulquran.domain.readingModeLabel
+import com.beautifulquran.domain.themeLabel
 import com.beautifulquran.ui.reader.InkLabPanel
 import com.beautifulquran.ui.reader.MushafSurahTitleBand
 import com.beautifulquran.ui.reader.PaperInkStudyActivity

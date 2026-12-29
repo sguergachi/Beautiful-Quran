@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.domain.INK_WASH_FEATHER
 import com.beautifulquran.ui.theme.lightink.LightInk
 import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import kotlin.math.ceil
@@ -2182,7 +2183,7 @@ internal fun linePaperCoverBounds(lineBounds: Rect, horizontalPad: Float): Rect 
 // The ink wash feathers over 1.6× the word's own width, so the reveal reads as a
 // whole-word breath with a gentle directional lead rather than a hard moving
 // edge. The wash head therefore travels the word plus that feather (see below).
-internal const val InkWashFeather = 1.6f
+internal const val InkWashFeather = INK_WASH_FEATHER
 
 /**
  * smootherstep (6t⁵−15t⁴+10t³): zero first *and* second derivative at both ends,

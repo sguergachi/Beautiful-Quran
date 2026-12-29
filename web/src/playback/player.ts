@@ -26,7 +26,7 @@ import {
   type Reciter,
   type SurahContent,
 } from '../data/models'
-import { BASMALAH_PLAYLIST_AYAH, surahOpensWithBasmalahPreface } from '../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH, surahOpensWithBasmalahPreface } from '../shared/Basmalah'
 import { AudioPrefetcher } from './audioPrefetch'
 import { MIN_END_TRIM_S } from './audioBounds'
 import { VERSE_FADE_IN_MS } from './audioFade'

@@ -13,7 +13,7 @@
  * with per-chapter pause / resume.
  */
 import { audioUrl, basmalahAudioUrl, type Reciter, type Surah } from '../data/models'
-import { surahOpensWithBasmalahPreface } from '../domain/Basmalah'
+import { surahOpensWithBasmalahPreface } from '../shared/Basmalah'
 import { AUDIO_CACHE, AUDIO_KEEP_CACHE, isAudioResponse } from './audioPrefetch'
 
 // ── Pure model ────────────────────────────────────────────────────────────

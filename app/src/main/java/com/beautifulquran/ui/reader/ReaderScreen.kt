@@ -137,6 +137,7 @@ import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.RuntimeCachePhase
 import com.beautifulquran.data.model.Surah
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.EnglishVerseAlignments
 import com.beautifulquran.domain.MushafToken

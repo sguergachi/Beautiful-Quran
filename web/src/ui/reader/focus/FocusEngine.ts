@@ -6,7 +6,7 @@
  * adaptive anchor / placement path as any short verse.
  */
 
-import { BASMALAH_PLAYLIST_AYAH } from '../../../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../../../shared/Basmalah'
 
 export const FIT_TOP_MARGIN_FRACTION = 0.1
 export const TALL_TOP_MARGIN_FRACTION = 0.04

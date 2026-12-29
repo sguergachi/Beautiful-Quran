@@ -39,8 +39,8 @@
 }
 
 .sheet[data-name='settings'] .settings-nav-label {
-  font-size: 17px;
-  line-height: 26px;
+  font-size: var(--type-body-large-size);
+  line-height: var(--type-body-large-line);
   font-weight: 500;
 }
 
@@ -61,8 +61,8 @@
   display: block;
   width: 100%;
   padding: 8px 0;
-  font-size: 17px;
-  line-height: 26px;
+  font-size: var(--type-body-large-size);
+  line-height: var(--type-body-large-line);
   font-weight: 500;
   text-align: start;
 }
@@ -81,8 +81,8 @@
 }
 
 .sheet[data-name='settings'] .settings-dev-row .settings-body-label {
-  font-size: 17px;
-  line-height: 26px;
+  font-size: var(--type-body-large-size);
+  line-height: var(--type-body-large-line);
   font-weight: 500;
   margin: 0;
 }
@@ -125,8 +125,8 @@
 }
 
 .sheet[data-name='settings'] .customize-toggles .paper-check-label {
-  font-size: 17px;
-  line-height: 26px;
+  font-size: var(--type-body-large-size);
+  line-height: var(--type-body-large-line);
   font-weight: 500;
 }
 
@@ -305,22 +305,22 @@
      verb sits exactly where a line with one does. */
   min-height: 44px;
   margin-block: -14px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--type-label-small-size);
+  line-height: var(--type-label-small-line);
   color: var(--ink-rung-muted);
 }
 
 .download-fact-row--lead {
   margin-block: -11px;
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--type-body-medium-size);
+  line-height: var(--type-body-medium-line);
 }
 
 /* A voice's line: a rung above a fact, in body ink. */
 .download-fact-row.download-voice-line {
   margin-block: -13.5px;
-  font-size: 13px;
-  line-height: 17px;
+  font-size: var(--type-label-medium-size);
+  line-height: var(--type-label-medium-line);
   color: var(--ink-rung-body);
 }
 
@@ -397,8 +397,8 @@
 
 /* A rung under the voices' names: chapters belong to the voice above them. */
 .download-chapter-name {
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--type-body-medium-size);
+  line-height: var(--type-body-medium-line);
   font-weight: 400;
   color: var(--ink-rung-body);
   overflow: hidden;
@@ -473,8 +473,8 @@
 
 .component-kit-blurb {
   margin: 0 0 16px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--type-label-small-size);
+  line-height: var(--type-label-small-line);
   color: var(--ink-rung-muted);
 }
 
@@ -493,8 +493,8 @@
 
 .component-kit-version-label {
   margin: 0 0 4px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--type-label-small-size);
+  line-height: var(--type-label-small-line);
   color: var(--ink-rung-muted);
 }
 

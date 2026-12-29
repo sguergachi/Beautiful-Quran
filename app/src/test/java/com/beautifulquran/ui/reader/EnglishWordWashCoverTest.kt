@@ -1,6 +1,16 @@
 package com.beautifulquran.ui.reader
 
 import androidx.compose.ui.graphics.Color
+import com.beautifulquran.domain.ENGLISH_CREEP_LETTERS
+import com.beautifulquran.domain.EnglishGlowReveal
+import com.beautifulquran.domain.EnglishTrail
+import com.beautifulquran.domain.englishCreepFeather
+import com.beautifulquran.domain.englishCreepTrail
+import com.beautifulquran.domain.englishGlowReveals
+import com.beautifulquran.domain.englishPaperInkWordProgress
+import com.beautifulquran.domain.englishRepeatReveals
+import com.beautifulquran.domain.englishTrailedWordProgress
+import com.beautifulquran.domain.englishWordTrails
 import com.beautifulquran.ui.theme.InkWashFeather
 import com.beautifulquran.ui.theme.ShapedWordBloom
 import org.junit.Assert.*

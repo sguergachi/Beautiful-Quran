@@ -1,5 +1,5 @@
 import { VERSE_GAP_AUTO } from '../data/settings'
-import { BASMALAH_PLAYLIST_AYAH } from '../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../shared/Basmalah'
 
 /**
  * The pause between verses (Settings → Playback): a moment of silence after

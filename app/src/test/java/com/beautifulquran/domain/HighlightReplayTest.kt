@@ -32,10 +32,11 @@ class HighlightReplayTest {
                 val at = event.getValue("atMs").jsonPrimitive.long
                 val raw = event.getValue("rawMs").jsonPrimitive.long
                 val result = session.observe(sample(raw, at).copy(speed = speed), timing, calibration, 1)
+                val candidateMs = result.candidate!!.inkMs
                 assertEquals("$name V1 at $at", event.getValue("v1Ms").jsonPrimitive.long, result.baselinePositionMs)
-                assertEquals("$name V2 at $at", event.getValue("v2Ms").jsonPrimitive.long, result.candidate!!.inkMs)
+                assertEquals("$name V2 at $at", event.getValue("v2Ms").jsonPrimitive.long, candidateMs)
                 assertEquals(1, result.visibleEngineVersion)
-                different = different || result.baselinePositionMs != result.candidate.inkMs
+                different = different || result.baselinePositionMs != candidateMs
             }
             assertEquals("$name must justify its exact expected difference", difference != "none", different)
         }
@@ -305,8 +306,9 @@ class HighlightReplayTest {
             assertEquals(event.baselineMs, v1)
             assertEquals(event.baselineWord, context.timings.activeInfo(v1)?.position)
             assertEquals(event.baselineOccurrenceStartMs, context.timings.activeInfo(v1)?.startMs)
-            candidate = if (candidate == null && event.syncCheckpoint != null) {
-                HighlightSync.restore(input, context, knobs, event.syncCheckpoint)
+            val checkpoint = event.syncCheckpoint
+            candidate = if (candidate == null && checkpoint != null) {
+                HighlightSync.restore(input, context, knobs, checkpoint)
             } else HighlightSync.sample(candidate, input, context, knobs)
             val frame = HighlightSync.frame(candidate, event.atNanos)
             assertEquals(event.candidateMs, frame.inkMs)

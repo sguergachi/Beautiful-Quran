@@ -7,10 +7,10 @@ import {
   type TarjiTrack,
   type TarjiSample,
 } from './tarji'
-import type { Loudness } from './voicePauses'
+import { VerseLoudness, type VerseLevels } from '../shared/VerseLoudness'
 
 interface VerseAnalysis {
-  loudness?: Loudness
+  loudness?: VerseLoudness
   track?: TarjiTrack
 }
 
@@ -61,7 +61,7 @@ class TarjiSignal {
     return this.key
   }
   /** The playing verse's loudness, once worked out. */
-  get loudness(): Loudness | undefined {
+  get loudness(): VerseLoudness | undefined {
     return this.cache.get(this.key)?.loudness
   }
   get eventLedger(): TarjiEventLedger {
@@ -168,10 +168,10 @@ class TarjiSignal {
       type: 'module',
     })
     worker.onmessage = (
-      event: MessageEvent<VerseAnalysis & { id: number }>,
+      event: MessageEvent<{ id: number; levels?: VerseLevels; track?: TarjiTrack }>,
     ) => {
-      const { id, loudness, track } = event.data
-      this.jobs.get(id)?.(loudness ? { loudness } : { track })
+      const { id, levels, track } = event.data
+      this.jobs.get(id)?.(levels ? { loudness: new VerseLoudness(levels) } : { track })
     }
     worker.onerror = () => {
       for (const finish of this.jobs.values()) finish({})

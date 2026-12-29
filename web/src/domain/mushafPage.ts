@@ -1,4 +1,4 @@
-import { surahOpensWithBasmalahPreface } from './Basmalah'
+import { surahOpensWithBasmalahPreface } from '../shared/Basmalah'
 
 /** One Hafs word placed on a printed Madinah line. */
 export interface MushafToken {
@@ -129,29 +129,13 @@ export function mushafTokenEndsAyah(position: number, lastPosition: number): boo
   return lastPosition > 0 && position === lastPosition
 }
 
-/** Ayahs on a page, in reading order, for the English leaf of that same page. */
-export function pageAyahs(words: readonly MushafWordPlacement[]): { surahId: number; ayah: number }[] {
-  const seen = new Set<string>()
-  const out: { surahId: number; ayah: number }[] = []
-  const sorted = words.slice().sort(
-    (a, b) => a.line - b.line || a.surahId - b.surahId || a.ayah - b.ayah || a.position - b.position,
-  )
-  for (const word of sorted) {
-    const key = `${word.surahId}:${word.ayah}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push({ surahId: word.surahId, ayah: word.ayah })
-  }
-  return out
-}
-
 /**
  * The two leaves that face each other in the bound book. It reads right to
  * left, so the odd page stands on the right and the even one after it on the
  * left: 1|2, 3|4 … 603|604.
  */
-export function mushafFacingPages(page: number): { right: number; left: number } {
-  const clamped = Math.min(MUSHAF_PAGE_COUNT, Math.max(1, Math.round(page)))
+export function mushafFacingPages(page: number, places = MUSHAF_PAGE_COUNT): { right: number; left: number } {
+  const clamped = Math.min(places, Math.max(1, Math.round(page)))
   const right = clamped % 2 === 1 ? clamped : clamped - 1
   return { right, left: right + 1 }
 }

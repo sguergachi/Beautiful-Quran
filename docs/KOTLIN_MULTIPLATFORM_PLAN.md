@@ -1,6 +1,7 @@
 # Kotlin Multiplatform plan — one logic core for Android + web
 
-Status: **plan, not started** · Date: 2026-12-28 · Builds on
+Status: **Phases 0–5 built** (2026-12-29); only the optional §6.3 spike is
+undone · Date: 2026-12-28 · Builds on
 [WEB_CODE_SHARING.md](/docs/WEB_CODE_SHARING.md) (the duplication review).
 Owner decisions needed are marked **DECIDE**; everything else is sequenced so
 each step can stop without stranding the next.
@@ -174,11 +175,19 @@ its twin. Original text follows:
 - **Gate:** a deliberate one-line change to `TajweedPacing.kt` constants turns
   a web test red. If it doesn't, the fixtures aren't wired.
 
-### Phase 1 — `:shared` pilot on four small files (~1 week incl. CI)
+### Phase 1 — `:shared` pilot on four small files ✅ DONE
 
-Move (git mv, package unchanged): `ReciterSync.kt` (34), `WaslByVoice.kt`
-(44), `Basmalah.kt` (31), `OutputLatency.kt` (83), plus their tests to
-`commonTest`. Android keeps compiling them from the `jvm()` target via a
+Landed: new `:shared` KMP module (`jvm()` + `js { browser(); nodejs(); useEsModules(); binaries.library(); generateTypeScriptDefinitions() }`, Kotlin 2.4.21, kotlinx-serialization 1.13.0). `ReciterSync.kt`, `WaslByVoice.kt`, `Basmalah.kt`, `OutputLatency.kt` (plus 1-line `AudibleSilence.kt`) moved via `git mv` into `shared/src/commonMain/kotlin/com/beautifulquran/domain/` with packages unchanged; `:app` links `shared/src/commonMain/kotlin` via AGP `kotlin.directories.add(...)` until Phase 2 switches it to `project(":shared")`. `settings.gradle.kts` switched to `RepositoriesMode.PREFER_PROJECT` so Kotlin/JS can register the `nodejs.org`/`yarnpkg` distribution repos (`KT-51379`).
+
+Thin `@JsExport` ES-module facade (`shared/src/jsMain/kotlin/com/beautifulquran/domain/JsPilotExports.kt`) uses JS `number`/`boolean`/`string`/`Float64Array`/`Int32Array` (no `BigInt`, no boxed collections). Vite/Vitest and `tsc` resolve `@bq/shared` directly from `shared/build/dist/js/productionLibrary/BeautifulQuran-shared.{mjs,d.mts}`, wrapped in `web/src/shared/*.ts`. `web/src/domain/ReciterSync.ts` is **deleted**; `web/src/shared/__tests__/pilot.test.ts` cross-checks all four Kotlin/JS exports against the remaining three TS twins. `.github/workflows/web.yml` builds `:shared:jsBrowserProductionLibraryDistribution` before `npm test` / `npm run build`.
+
+**Measured bundle delta (Gate):**
+- Emitted library: `BeautifulQuran-shared.mjs` 17 KB raw + `kotlin-kotlin-stdlib.mjs` 83 KB raw (`kotlinx-serialization-*.mjs` dead-code eliminated to 123 B each), zero npm dependencies.
+- After Vite/Rollup tree-shaking: `dist/assets/index-*.js` `1,025.21 kB` → `1,056.58 kB` (**+31.37 kB raw**); total `dist/assets/*.js` `2,369,217 B` → `2,400,582 B` (**+31,365 B raw**), gzipped `802,967 B` → `813,530 B` (**+10,563 B / +10.3 KB gz**).
+
+Original text follows:
+
+Move (git mv, package unchanged): `ReciterSync.kt` (34), `WaslByVoice.kt` (44), `Basmalah.kt` (31), `OutputLatency.kt` (83), plus their tests to `commonTest`. Android keeps compiling them from the `jvm()` target via a
 temporary source-set link in `:app` — or, simpler, `:app` does not consume
 `:shared` yet and Phase 1 proves only: JS package builds, Vite imports it,
 Vitest calls `ReciterSync` from Kotlin and matches the TS twin's answers,
@@ -191,7 +200,17 @@ then `web/src/domain/ReciterSync.ts` is **deleted**.
   more than the week, abandon KMP, keep Phase 0 permanently. The fixtures
   already end silent divergence; KMP is the upgrade, not the only fix.
 
-### Phase 2 — `:app` consumes `:shared` (androidTarget)
+### Phase 2 — `:app` consumes `:shared` (androidTarget) ✅ DONE
+
+Landed: `:app` depends on `project(":shared")`, and all pure domain code plus
+the models and settings it needs live in `shared/src/commonMain`. There is no
+`androidTarget()`: the code is plain Kotlin, so Android consumes the `jvm()`
+target and the KMP Android plugin is not needed. Release APK: 209,294,648 B,
+the same as before (dex code grew 5.8 kB, absorbed by zip alignment). Python
+tools find moved files through `tools/shared_kotlin.py`.
+
+Original text follows:
+
 
 - Add `androidTarget()`, point `:app` at `project(":shared")`, delete the
   copied sources from `app/src/main`. AGP is 9.5.2 / KGP 2.4.21 — use the
@@ -201,7 +220,30 @@ then `web/src/domain/ReciterSync.ts` is **deleted**.
 - **Gate:** `./gradlew testDebugUnitTest assembleRelease` green, APK size
   delta reported, R8 keeps the moved classes (they are the same packages).
 
-### Phase 3 — Engine migrations, in divergence order (per-engine PRs)
+### Phase 3 — Engine migrations, in divergence order (per-engine PRs) ✅ DONE
+
+Landed in one commit rather than per-engine PRs. The web runs the Kotlin
+tajweed, highlight, basmalah, English typography, fast-forward, search and
+settings-default code through the wrappers in `web/src/shared/`; the TypeScript
+twins are deleted. `web/src/domain/` keeps only the web-only `mushafPage.ts`.
+
+- Old against new: 201 searches (35,053 hits) had no differences; the engines
+  agree to 1.5e-7, the basmalah wash to 0.001 (whole-millisecond rounding).
+- Total web JS after this phase: 2,547,571 B, 859,203 B gzipped (+45.7 kB
+  gzipped over Phase 1).
+- Cost: short one-word searches take 2–3 times longer, in 12 ms slices so the
+  page stays responsive.
+- **Added to the web since:** `RepeatRewind`, `VerseJoins`, and the English
+  book: its leaves, word alignment, wash plan and conductor. The English ink
+  files moved from `ui/reader` to `:shared` for it (`JsEnglishBook.kt`).
+- **Shared, but not used by the web:** the Arabic Mushaf's fit
+  (`MushafPageFit`, `MushafGrid`), which measures the QCF page fonts the web
+  does not ship, and Android's layout-measured pagination and paragraph setter
+  (`buildEnglishBookByLayout`, `EnglishJustify`): the web cuts the book by
+  character count and lets the browser break the lines.
+
+Original text follows:
+
 
 1. `TajweedPacing` (928 vs 351 — web is a subset today; behaviour differs now)
 2. `HighlightEngine` + `HighlightClock` + `HighlightSync` (+ `HighlightTrace` with the common SHA-256)
@@ -220,7 +262,16 @@ Each PR: move Kotlin, wire JS export, port or delete the TS twin's tests into
 commonTest/Phase-0 fixtures, delete the twin. **Gate per PR:** both test
 suites green, no fixture changes unless the PR is the behaviour change.
 
-### Phase 4 — Ink policy extraction (see §6; can run parallel to Phase 3)
+### Phase 4 — Ink policy extraction (see §6; can run parallel to Phase 3) ✅ DONE
+
+Landed: `InkPolicy.kt` and `InkKnobs.kt` in `:shared`. Android's `InkEngine`
+extends the policy; the web's `InkEngine.ts` stays as a thin wrapper over it.
+`InkEngineTest` passes unmodified. Old against new web ink: 419,966 comparisons
+over 13,920 words, identical but for one half-millisecond rounding. A 128-word
+verse now costs about 130 µs to work out, up from about 4 µs.
+
+Original text follows:
+
 
 Extract the pure half of `ui/reader/InkEngine.kt` into
 `domain/InkPolicy.kt` in `:shared`; Android `InkEngine` becomes a thin
@@ -229,7 +280,15 @@ Compose-state adapter over it; web deletes `web/src/ui/reader/InkEngine.ts`
 (1,068 lines) passes against the extracted policy with zero changes to its
 expectations.
 
-### Phase 5 — Design tokens (independent, days)
+### Phase 5 — Design tokens (independent, days) ✅ DONE
+
+Landed: `tools/generate_web_tokens.py` writes `tokens.css` and `tokens.ts` from
+the Android theme; `web.yml` runs it with `--check`. It replaced 172 hand-copied
+values, none of which differed. Total web JS after all phases: 2,557,734 B,
+861,816 B gzipped (+58.8 kB gzipped over the build before KMP).
+
+Original text follows:
+
 
 Generate CSS custom properties from `ui/theme/Theme.kt` + `Type.kt` into
 `web/src/ui/theme/tokens.css`, CI-checked like Phase 0's contract. This is
@@ -297,6 +356,11 @@ whole-word opacity or hard cuts. Any sharing scheme is judged against that.
 **DECIDE 2:** run the §6.3 spike after Phase 4, or close the question with
 D+E (my recommendation: D+E, spike only if the mask approximation visibly
 bothers you on web — it is the shipped, invariant-#7-compliant wash today).
+**Closed: D+E without the spike.** The web's wash now takes its policy, plan
+and edge from the same Kotlin as Android and paints them with masks on the real
+text, so selection, find-in-page and screen readers keep working. A canvas over
+the page could only change the texture of the ink, and would risk its place on
+the words. Reopen it if the paper-ink texture itself is wanted on the web.
 
 ## 7. Risks and how the plan contains them
 

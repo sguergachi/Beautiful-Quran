@@ -295,7 +295,8 @@ this section is the whole of what changes when the leaf is set in English, and
 nothing here overrides them — the Arabic leaf is unaffected.
 
 *Code: `domain/EnglishLeaf.kt` (what a leaf carries), `domain/EnglishLeafFit.kt`
-(what it is set in), `ui/reader/MushafEnglishSheet.kt` (how it is drawn).
+(what it is set in), `ui/reader/MushafEnglishSheet.kt` (how it is drawn). The web shares the book,
+the alignment and the ink's plan, and sets the page itself (WEB.md).
 Measurements: `tools/measure_english_leaves.py`.*
 
 ### 13.1 The book paginates itself

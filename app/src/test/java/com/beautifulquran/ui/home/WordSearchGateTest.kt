@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.home
 
+import com.beautifulquran.domain.shouldRunWordSearch
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

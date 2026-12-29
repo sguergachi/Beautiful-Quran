@@ -4,8 +4,17 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.domain.EnglishAlignment
 import com.beautifulquran.domain.EnglishPhrase
+import com.beautifulquran.domain.EnglishReadingFlow
+import com.beautifulquran.domain.EnglishReadingWindow
+import com.beautifulquran.domain.EnglishWashWindow
 import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.EnglishWordAlignment
+import com.beautifulquran.domain.englishPauseCheckpoints
+import com.beautifulquran.domain.englishPhrasePlan
+import com.beautifulquran.domain.englishPresentationPlan
+import com.beautifulquran.domain.englishRepeatSpans
+import com.beautifulquran.domain.englishWashThrough
+import com.beautifulquran.domain.englishWordExposure
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -66,7 +75,7 @@ class EnglishReadingFlowTest {
         val clock = plan.readingFlow!!.clock
         assertEquals(listOf(300L..500L, 1000L..1800L), clock.spoken)
         // 200 of 1000 audible ms in, but the quiet after word 1 is a checkpoint: its English end.
-        assertEquals(listOf(500L to 1f / 3), plan.readingFlow.pace!!.checkpoints)
+        assertEquals(listOf(500L to 1f / 3), plan.readingFlow!!.pace!!.checkpoints)
         assertEquals(1f / 3, englishWashThrough(plan, 900)!!, .000001f)
         assertEquals(1f, englishWashThrough(plan, 1900)!!, 0f)
     }
@@ -186,12 +195,12 @@ class EnglishReadingFlowTest {
         // The pause is a checkpoint: word 12's English end is pinned to the pause's start
         // (it was a literal finish at the same place); word 10 keeps its literal finish.
         assertEquals(listOf(10), plan.readingFlow!!.pace!!.finishes.map { it.word.position })
-        assertEquals(9442L, plan.readingFlow.pace!!.checkpoints.single().first)
+        assertEquals(9442L, plan.readingFlow!!.pace!!.checkpoints.single().first)
         for (at in 9442L..9813L step 17) assertEquals(held, englishWashThrough(plan, at)!!, .000001f)
         assertEquals(held, englishWashThrough(plan, 9813)!!, .000001f)
         assertTrue(englishWashThrough(plan, 9814)!! > held)
         assertEquals(9442L, plan.readingFlow!!.mediaAt(held))
-        assertEquals(9813L, plan.readingFlow.mediaAt(held, afterGap = true))
+        assertEquals(9813L, plan.readingFlow!!.mediaAt(held, afterGap = true))
     }
 
     @Test

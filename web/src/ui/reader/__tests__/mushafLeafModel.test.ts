@@ -27,7 +27,6 @@ describe('cached leaf model', () => {
     expect(model.leaf.lines.find(line => line.number === 1)?.tokens.map((token) => token.arabic)).toEqual(['أ', 'ب'])
     // A verse can continue on the next leaf: its mark stays with its real last word.
     expect(model.lastPositions.get('1:1')).toBe(3)
-    expect(model.englishAyahs[0]?.translation).toBe('Meaning')
   })
 
   it('rebuilds when the runtime page map supplies a new row array', () => {

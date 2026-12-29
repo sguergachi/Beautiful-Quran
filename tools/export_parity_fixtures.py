@@ -3,7 +3,7 @@
 
 Compiles HighlightEngine + TajweedPacing (and their model) with kotlinc,
 runs tools/ExportParityFixtures.kt, and writes (or diffs with --check)
-web/src/domain/__fixtures__/parity.json. CI/web tests consume that file;
+web/src/shared/__fixtures__/parity.json. CI/web tests consume that file;
 a Kotlin behaviour change that is not reflected in the committed fixture
 fails `--check`, and a Kotlin behaviour change not reflected in TypeScript
 turns the Vitest fixture test red after regeneration.
@@ -18,14 +18,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+import shared_kotlin
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = [
-    ROOT / "app/src/main/java/com/beautifulquran/data/model/Models.kt",
-    ROOT / "app/src/main/java/com/beautifulquran/domain/HighlightEngine.kt",
-    ROOT / "app/src/main/java/com/beautifulquran/domain/TajweedPacing.kt",
+    shared_kotlin.source("data/model/Models.kt"),
+    shared_kotlin.source("domain/HighlightEngine.kt"),
+    shared_kotlin.source("domain/TajweedPacing.kt"),
     ROOT / "tools/ExportParityFixtures.kt",
 ]
-OUT = ROOT / "web/src/domain/__fixtures__/parity.json"
+OUT = ROOT / "web/src/shared/__fixtures__/parity.json"
 
 
 def main() -> int:
@@ -37,9 +39,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="parity-fixtures-") as tmp:
         jar = Path(tmp) / "fixtures.jar"
         generated = Path(tmp) / "parity.json"
-        cmd = ["kotlinc", *map(str, SOURCES), "-include-runtime", "-d", str(jar)]
-        print("+", " ".join(cmd))
-        subprocess.run(cmd, check=True)
+        shared_kotlin.compile_jar(SOURCES, jar)
         subprocess.run(["java", "-jar", str(jar), str(generated)], check=True)
         new_text = generated.read_text(encoding="utf-8")
         if check:

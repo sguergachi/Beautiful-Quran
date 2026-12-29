@@ -15,6 +15,7 @@ try {
       colorScheme: 'light',
     }),
     errors = []
+  page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -61,6 +62,11 @@ try {
   const home = page.locator('.app-shell > .sheet[data-name="home"]')
   const slot = page.locator('.book-loose')
   const settings = page.locator('.reader-actions .settings-button')
+  // The reader's mark opens the More panel; its last row is Settings.
+  const openSettings = async () => {
+    await settings.click()
+    await page.getByRole('menuitem', { name: 'All settings', exact: true }).click()
+  }
   await page.goto(base + '#1:1', { waitUntil: 'networkidle' })
   await page.waitForTimeout(900)
   await modules()
@@ -70,14 +76,14 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute('content'),
-    '#0C0B09',
+    '#0c0b09',
   )
   await page.emulateMedia({ colorScheme: 'light' })
   await page.waitForTimeout(150)
   assert.equal(await page.locator('html').getAttribute('data-theme'), null)
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute('content'),
-    '#FAF3E8',
+    '#faf3e8',
   )
   await update({ themeMode: 'royal_green' })
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -96,7 +102,7 @@ try {
   await page.waitForTimeout(700)
   assert(await home.evaluate((e) => e.inert))
   assert(await root.evaluate((e) => e === document.activeElement))
-  await settings.click()
+  await openSettings()
   await page.waitForTimeout(700)
   assert(await slot.evaluate((e) => e.inert))
   for (let i = 0; i < 4; i++) {
@@ -151,14 +157,12 @@ try {
       .evaluate((e) => e.inert),
     false,
   )
-  // A native Repeat modal above the word sheet stays usable across resizing.
+  // The Repeat spread above the word sheet stays usable across resizing.
   await openWord()
   await root.waitFor()
   await page.waitForTimeout(700)
-  await page
-    .getByRole('button', { name: 'Open repeat options', exact: true })
-    .click()
-  const repeat = page.getByRole('dialog', { name: 'Repeat', exact: true })
+  await page.locator('.player-bar').getByRole('button', { name: 'Repeat', exact: true }).click()
+  const repeat = page.locator('.repeat-spread')
   await repeat.waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(500)
@@ -167,7 +171,7 @@ try {
     false,
   )
   assert(await repeat.evaluate((e) => e.contains(document.activeElement)))
-  await repeat.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.keyboard.press('Escape')
   await repeat.waitFor({ state: 'detached' })
   assert(await root.evaluate((e) => e.contains(document.activeElement)))
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -184,7 +188,7 @@ try {
   await openWord()
   await root.waitFor()
   await page.waitForTimeout(700)
-  await settings.click()
+  await openSettings()
   await page.waitForTimeout(700)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(600)
@@ -207,7 +211,7 @@ try {
   await root.waitFor()
   await page.waitForTimeout(700)
   assert(await verso.evaluate((e) => e.inert))
-  await settings.click()
+  await openSettings()
   await page.waitForTimeout(700)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(600)
@@ -220,7 +224,7 @@ try {
   assert.equal(await page.locator('.app-shell').getAttribute('data-stack'), '0')
   assert.equal(await home.evaluate((e) => e.inert), false)
   assert(await home.evaluate((e) => e.contains(document.activeElement)))
-  // Browser Back to the chapter list clears the sheet without resuming old audio.
+  // Going back to the chapter list clears the sheet without resuming old audio.
   await page.goto(base, { waitUntil: 'networkidle' })
   await page.locator('.app-shell:not([data-booting])').waitFor()
   await page.keyboard.press('Escape')
@@ -238,9 +242,13 @@ try {
   await openWord()
   await root.waitFor()
   await page.waitForTimeout(700)
+  // Like Android's Back, it peels the word sheet first and the chapter next.
   await page.goBack()
   await root.waitFor({ state: 'detached' })
   await page.waitForTimeout(100)
+  assert.equal(await page.locator('.app-shell').getAttribute('data-stack'), '1')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(700)
   assert.equal(await page.locator('.app-shell').getAttribute('data-stack'), '0')
   assert.equal(await home.evaluate((e) => e.inert), false)
   assert(await home.evaluate((e) => e.contains(document.activeElement)))

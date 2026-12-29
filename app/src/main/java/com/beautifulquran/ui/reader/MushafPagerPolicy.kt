@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.MushafCatalog
 import com.beautifulquran.domain.EnglishBook
 import com.beautifulquran.domain.EnglishAlignment

@@ -1,6 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import {
-  InkEngine,
   InkState,
   resetTuning,
   wordState,
@@ -174,7 +173,7 @@ describe('InkEngine', () => {
   })
 
   it('only upcoming ink is faint', () => {
-    expect(inkAlpha(InkState.Upcoming)).toBe(InkEngine.tuning.upcomingAlpha)
+    expect(inkAlpha(InkState.Upcoming)).toBe(getTuning().upcomingAlpha)
     expect(inkAlpha(InkState.Plain)).toBe(1)
     expect(inkAlpha(InkState.Active)).toBe(1)
     expect(inkAlpha(InkState.Recited)).toBe(1)

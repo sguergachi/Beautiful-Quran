@@ -1,5 +1,7 @@
 package com.beautifulquran.ui.home
 
+import com.beautifulquran.domain.AyahReference
+import com.beautifulquran.domain.parseAyahReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -15,12 +15,11 @@ import com.beautifulquran.data.togglePinned
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahWordSearchSection
 import com.beautifulquran.data.model.WordSearchHit
-import com.beautifulquran.domain.isWordSearchQuery
-import com.beautifulquran.domain.normalizeArabicForSearch
-import com.beautifulquran.domain.parseSearchQuery
-import com.beautifulquran.domain.searchTextRelevance
+import com.beautifulquran.domain.filterSurahs
 import com.beautifulquran.domain.sectionWordSearchHits
+import com.beautifulquran.domain.shouldRunWordSearch
 import com.beautifulquran.domain.WordSearchSources
+import com.beautifulquran.domain.wordSearchSources
 import com.beautifulquran.playback.PlayerController
 import com.beautifulquran.playback.PlayerUiState
 import kotlinx.coroutines.FlowPreview
@@ -68,95 +67,6 @@ data class HomeUiState(
     /** True while a debounced word search is in flight. */
     val wordSearchLoading: Boolean = false,
 )
-
-/** A `surah:ayah` reference parsed from a search query, e.g. `2:255`. Ayah is null for `2:`. */
-internal data class AyahReference(val surah: Int, val ayah: Int?)
-
-/** Matches `aa:bb` or `aa:` (surah number, optional ayah number), ignoring surrounding space. */
-private val ayahReferenceRegex = Regex("""^\s*(\d+)\s*:\s*(\d+)?\s*$""")
-
-internal fun parseAyahReference(query: String): AyahReference? {
-    val match = ayahReferenceRegex.matchEntire(query) ?: return null
-    // toIntOrNull, not toInt: the regex matches digit runs of any length, so a
-    // long number (e.g. "99999999999:1") overflows Int and would otherwise
-    // throw NumberFormatException from the search flow. An unparseable number
-    // is simply not a reference.
-    val surah = match.groupValues[1].toIntOrNull() ?: return null
-    val ayahText = match.groupValues[2]
-    val ayah = if (ayahText.isEmpty()) null else (ayahText.toIntOrNull() ?: return null)
-    return AyahReference(surah = surah, ayah = ayah)
-}
-
-/** What a search query resolves to: the surahs to list, and — when the query
- * was a valid `surah:ayah` reference — the ayah to open the match at. */
-internal data class SurahFilterResult(val surahs: List<Surah>, val ayahTarget: Int? = null)
-
-/** The home search: blank shows everything; a `surah:ayah` reference resolves
- * to that one surah (empty when out of range); anything else matches names
- * (transliteration/translation case-insensitively, Arabic exactly) or the
- * bare surah number. Text matches are relevance-ranked; quotes disable fuzzy
- * matching just as they do for Quran-wide results. */
-internal fun filterSurahs(surahs: List<Surah>, query: String): SurahFilterResult {
-    val reference = parseAyahReference(query)
-    return when {
-        query.isBlank() -> SurahFilterResult(surahs)
-        reference != null -> {
-            val surah = surahs.firstOrNull { it.id == reference.surah }
-            val ayahInRange = reference.ayah == null ||
-                reference.ayah in 1..(surah?.ayahCount ?: 0)
-            if (surah != null && ayahInRange) {
-                SurahFilterResult(listOf(surah), reference.ayah)
-            } else {
-                SurahFilterResult(emptyList())
-            }
-        }
-        else -> {
-            // Match on the trimmed query so stray leading/trailing whitespace
-            // (common from keyboard autocomplete) never hides an otherwise
-            // matching surah name or number.
-            val parsed = parseSearchQuery(query)
-            val arabic = normalizeArabicForSearch(parsed.text)
-            SurahFilterResult(
-                surahs.mapNotNull { surah ->
-                    val score = maxOf(
-                        searchTextRelevance(surah.nameTransliteration, parsed),
-                        searchTextRelevance(surah.nameTranslation, parsed),
-                        if (arabic.isEmpty()) 0 else searchTextRelevance(
-                            normalizeArabicForSearch(surah.nameArabic),
-                            parsed.copy(text = arabic),
-                        ),
-                        if (surah.id.toString() == parsed.text) 3_200 else 0,
-                    )
-                    score.takeIf { it > 0 }?.let { surah to it }
-                }.sortedWith(
-                    compareByDescending<Pair<Surah, Int>> { it.second }.thenBy { it.first.id },
-                ).map { it.first },
-            )
-        }
-    }
-}
-
-/** Word search runs for typed queries that are not `surah:ayah` jumps. */
-internal fun shouldRunWordSearch(query: String): Boolean {
-    if (!isWordSearchQuery(query)) return false
-    return parseAyahReference(query.trim()) == null
-}
-
-/** Search uses the selected layout's English: timed gloss Scroll or flowing Mushaf prose. */
-internal fun wordSearchSources(settings: Settings): WordSearchSources = when {
-    settings.readingLayout == ReadingLayout.MUSHAF -> WordSearchSources(
-        arabic = false,
-        wordGloss = false,
-        transliteration = false,
-        verseTranslation = true,
-    )
-    else -> WordSearchSources(
-        arabic = false,
-        wordGloss = true,
-        transliteration = false,
-        verseTranslation = false,
-    )
-}
 
 @OptIn(FlowPreview::class)
 class HomeViewModel(

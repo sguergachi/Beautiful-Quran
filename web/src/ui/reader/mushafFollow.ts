@@ -2,7 +2,7 @@
  * Which leaf the voice is on, and when to turn to the next one — Android
  * `MushafPager` follow. Pure: the page map is passed in.
  */
-import { BASMALAH_PLAYLIST_AYAH } from '../../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../../shared/Basmalah'
 
 export interface PageWord {
   surah_id: number
@@ -11,6 +11,8 @@ export interface PageWord {
 }
 
 export interface PageMap {
+  /** The next page in reading order is this many on: -1 in a book whose spreads are bound on the left. */
+  step?: 1 | -1
   pageOfAyah: (surahId: number, ayah: number) => number | null
   pageWords: (page: number) => readonly PageWord[] | null
 }
@@ -29,11 +31,15 @@ export function mushafTurnLeadDelayMs(durationMs: number, speed: number): number
   return Math.max(0, Math.round(durationMs / Math.max(0.1, speed)) - MUSHAF_TURN_LEAD_MS)
 }
 
-/** The leaf a word stands on: a verse the book carried over stands on two. */
+/** A verse the book carries over stands on two leaves; the longest, on a small English leaf, on three. */
+const LEAVES_OF_A_VERSE = 3
+
+/** The leaf a word stands on. */
 export function mushafWordPage(map: PageMap, surahId: number, ayah: number, position: number): number | null {
   const first = map.pageOfAyah(surahId, ayah)
   if (first == null) return null
-  for (const page of [first, first + 1]) {
+  for (let leaf = 0; leaf < LEAVES_OF_A_VERSE; leaf++) {
+    const page = first + leaf * (map.step ?? 1)
     const rows = map.pageWords(page)
     if (rows?.some((row) => row.surah_id === surahId && row.ayah_number === ayah && row.position === position)) {
       return page
@@ -79,13 +85,14 @@ export function mushafLeadsTurn(
   word: { ayah: number; wordPosition: number },
   pausesAtVerseEnd = false,
 ): boolean {
-  if (page >= pageCount) return false
+  const onward = page + (map.step ?? 1)
+  if (onward > pageCount || onward < 1) return false
   const rows = map.pageWords(page)
   const tail = rows?.[rows.length - 1]
   if (!tail || tail.surah_id !== surahId || tail.ayah_number !== word.ayah || tail.position !== word.wordPosition) {
     return false
   }
-  const next = map.pageWords(page + 1)
+  const next = map.pageWords(onward)
   // A verse that ends the page stays up through the pause after it.
   return next?.some((row) => row.surah_id === surahId &&
     (!pausesAtVerseEnd || row.ayah_number === word.ayah)) ?? false

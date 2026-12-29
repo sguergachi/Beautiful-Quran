@@ -639,7 +639,7 @@ pass 1–11 is normal white karaoke. On the jump back to 7 the chain opens
 reaches word 12 (past `highWater = 11`) the chain closes and 7–11 dissolve back to
 read ink together while 12 fades in white as a new word.
 
-## The rewind wash (experiment, Android)
+## The rewind wash
 
 Before a reciter goes back to repeat words there is a silence,
 and in it a reader cannot tell where the voice will come back in. The rewind
@@ -832,7 +832,12 @@ too fast and abrupt, so it became this single continuous edge.)
   under the app's `files/rewind/`. No player or network voice is needed.
 - **Is it firing?** `adb logcat -s RepeatRewind` logs, per verse, how many far
   jumps it has and how many found a silence to rewind in, with their windows
-  (`from->to start-land (timed jump)`). Web has no port yet.
+  (`from->to start-land (timed jump)`).
+- **On the web** the plan is the same Kotlin (`JsRewind.kt`, wrapped by
+  `web/src/shared/RepeatRewind.ts`); `highlightTimeline` samples it once a frame
+  and each word paints its own cover. Every reading mode and both Mushaf
+  languages have it. The silences come from the bundled per-voice files, or from
+  the verse audio once its loudness has been read.
 
 ## Traps we hit (read before touching this)
 

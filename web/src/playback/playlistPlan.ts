@@ -7,7 +7,7 @@ import {
 import {
   BASMALAH_PLAYLIST_AYAH,
   surahOpensWithBasmalahPreface,
-} from '../domain/Basmalah'
+} from '../shared/Basmalah'
 
 export interface PlaylistItem {
   ayah: number
