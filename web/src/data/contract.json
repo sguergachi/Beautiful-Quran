@@ -1,0 +1,312 @@
+{
+  "generatedBy": "tools/generate_web_contract.py — do not hand-edit; run the generator",
+  "settings": {
+    "shared": [
+      "annotationsEnabled",
+      "autoplayNextChapter",
+      "ayahSelectorSide",
+      "brushCircleStyle",
+      "developerMode",
+      "educationGuidesEnabled",
+      "englishLeafText",
+      "favoriteReciterIds",
+      "fontScale",
+      "lastAyah",
+      "lastSurah",
+      "pageNumberScript",
+      "pinnedSurahIds",
+      "readingLayout",
+      "readingMode",
+      "reciterId",
+      "showTranslation",
+      "showTransliteration",
+      "showWordGloss",
+      "skipRepeatedBasmalah",
+      "soundEffectsEnabled",
+      "themeMode",
+      "verseGapSeconds",
+      "verseNumberScript"
+    ],
+    "androidOnly": [
+      "aiEnglishAlignmentEnabled",
+      "bookTypeface",
+      "fpsOverlayEnabled",
+      "highFrameRateInk",
+      "mushafBannerStyle",
+      "scrollArabicFace",
+      "smoothInkClock"
+    ],
+    "webOnly": [
+      "gapless5Playback",
+      "mushafGlyphWiden",
+      "pagePresentation",
+      "playbackSpeed"
+    ],
+    "renames": {
+      "developerModeEnabled": "developerMode"
+    },
+    "spec": {
+      "annotationsEnabled": {
+        "type": "boolean",
+        "default": true
+      },
+      "autoplayNextChapter": {
+        "type": "boolean",
+        "default": false
+      },
+      "ayahSelectorSide": {
+        "type": "AyahSelectorSide",
+        "default": "left"
+      },
+      "brushCircleStyle": {
+        "type": "BrushCircleStyle",
+        "default": "baseline"
+      },
+      "developerMode": {
+        "type": "boolean",
+        "default": false,
+        "kotlinName": "developerModeEnabled"
+      },
+      "educationGuidesEnabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "englishLeafText": {
+        "type": "EnglishLeafText",
+        "default": "translation"
+      },
+      "favoriteReciterIds": {
+        "type": "number[]",
+        "default": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "fontScale": {
+        "type": "number",
+        "default": 1
+      },
+      "lastAyah": {
+        "type": "number",
+        "default": 1
+      },
+      "lastSurah": {
+        "type": "number",
+        "default": 0
+      },
+      "pageNumberScript": {
+        "type": "PageNumberScript",
+        "default": "both"
+      },
+      "pinnedSurahIds": {
+        "type": "number[]",
+        "default": []
+      },
+      "readingLayout": {
+        "type": "ReadingLayout",
+        "default": "scroll"
+      },
+      "readingMode": {
+        "type": "ReadingMode",
+        "default": "arabic_english"
+      },
+      "reciterId": {
+        "type": "number",
+        "default": 1
+      },
+      "showTranslation": {
+        "type": "boolean",
+        "default": false
+      },
+      "showTransliteration": {
+        "type": "boolean",
+        "default": false
+      },
+      "showWordGloss": {
+        "type": "boolean",
+        "default": true
+      },
+      "skipRepeatedBasmalah": {
+        "type": "boolean",
+        "default": true
+      },
+      "soundEffectsEnabled": {
+        "type": "boolean",
+        "default": true
+      },
+      "themeMode": {
+        "type": "ThemeMode",
+        "default": "system"
+      },
+      "verseGapSeconds": {
+        "type": "number",
+        "default": 0
+      },
+      "verseNumberScript": {
+        "type": "VerseNumberScript",
+        "default": "arabic"
+      }
+    },
+    "enums": {
+      "AyahSelectorSide": [
+        "left",
+        "right"
+      ],
+      "BrushCircleStyle": [
+        "baseline",
+        "hairline",
+        "heavy",
+        "tight",
+        "loose",
+        "sharp_nib",
+        "soft_nib",
+        "long_overshoot",
+        "closed_ring",
+        "lively",
+        "dry_brush"
+      ],
+      "EnglishLeafText": [
+        "translation",
+        "gloss"
+      ],
+      "PageNumberScript": [
+        "both",
+        "arabic",
+        "english"
+      ],
+      "ReadingLayout": [
+        "scroll",
+        "mushaf"
+      ],
+      "ReadingMode": [
+        "arabic_english",
+        "english_only",
+        "arabic_only"
+      ],
+      "ThemeMode": [
+        "system",
+        "light",
+        "dark",
+        "royal_green"
+      ],
+      "VerseNumberScript": [
+        "arabic",
+        "english"
+      ]
+    }
+  },
+  "models": {
+    "shared": [
+      "Ayah",
+      "Reciter",
+      "RootLemmaSummary",
+      "RootOccurrence",
+      "RootSummary",
+      "Segment",
+      "Surah",
+      "SurahContent",
+      "Word",
+      "WordMorphology"
+    ],
+    "androidOnly": [
+      "BookmarkedAyah",
+      "DictionaryEntry",
+      "DictionarySenseGroup",
+      "EnglishAlignmentRecord",
+      "LexiconEntry"
+    ],
+    "webOnly": [
+      "ActiveWord",
+      "RunsOnInto"
+    ],
+    "androidOnlyFields": {
+      "SurahContent": [
+        "aiEnglishAlignmentRecords",
+        "englishAlignmentRecords"
+      ],
+      "Word": [
+        "lemma",
+        "qcfLine",
+        "qcfPage",
+        "qcfSpanEnd",
+        "qcfV2"
+      ]
+    },
+    "sharedFields": {
+      "Ayah": {
+        "number": "number",
+        "page": "number",
+        "surahId": "number",
+        "text": "string",
+        "translation": "string",
+        "words": "Word[]"
+      },
+      "Reciter": {
+        "hasTimings": "boolean",
+        "id": "number",
+        "name": "string",
+        "rangeSourced": "boolean",
+        "slug": "string",
+        "sourceHost": "string",
+        "style": "string"
+      },
+      "RootLemmaSummary": {
+        "gloss": "string",
+        "lemma": "string",
+        "occurrenceCount": "number",
+        "pos": "string"
+      },
+      "RootOccurrence": {
+        "arabic": "string",
+        "ayahNumber": "number",
+        "position": "number",
+        "surahId": "number",
+        "surahNameTransliteration": "string",
+        "translation": "string"
+      },
+      "RootSummary": {
+        "lemmas": "RootLemmaSummary[]",
+        "occurrenceCount": "number",
+        "occurrences": "RootOccurrence[]",
+        "root": "string"
+      },
+      "Segment": {
+        "endMs": "number",
+        "position": "number",
+        "startMs": "number"
+      },
+      "Surah": {
+        "ayahCount": "number",
+        "id": "number",
+        "nameArabic": "string",
+        "nameTranslation": "string",
+        "nameTransliteration": "string",
+        "revelationPlace": "string"
+      },
+      "SurahContent": {
+        "ayahs": "Ayah[]",
+        "surah": "Surah"
+      },
+      "Word": {
+        "arabic": "string",
+        "position": "number",
+        "translation": "string",
+        "transliteration": "string"
+      },
+      "WordMorphology": {
+        "ayahNumber": "number",
+        "features": "string",
+        "lemma": "string",
+        "pos": "string",
+        "position": "number",
+        "root": "string",
+        "surahId": "number"
+      }
+    }
+  }
+}

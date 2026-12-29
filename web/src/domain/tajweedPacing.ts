@@ -32,6 +32,7 @@ export class PacingCurve {
     readonly positions: number[],
     readonly letterCount: number,
     readonly hasStrongHold: boolean,
+    private readonly letterCurve?: PacingCurve,
   ) {}
   /** Centre the wash's soft edge on each hold, then ease the opening in
    * ([openingRamp]) so the half-feather lead-in is not crossed in a sliver of
@@ -42,7 +43,38 @@ export class PacingCurve {
       x <= 0 || x >= 1 ? x : (x + edge / 2) / (1 + edge),
     )
     const [times, positions] = openingRamp(this.times, mapped)
-    return new PacingCurve(times, positions, this.letterCount, this.hasStrongHold)
+    return new PacingCurve(times, positions, this.letterCount, this.hasStrongHold, this.letterCurve ?? this)
+  }
+  /** Letter position before the paper-cover feather extends travel (Android `atLetters`). */
+  atLetters(t: number): number {
+    return (this.letterCurve ?? this).at(t)
+  }
+  /** This curve cut to [share] of the hold (Android `Curve.cutTo`). */
+  cutTo(share: number): PacingCurve {
+    const settledIdx = this.positions.findIndex((p) => p >= 1)
+    const settled = settledIdx < 0 ? 1 : this.times[settledIdx]!
+    return this.cutAt(Math.max(share, settled))
+  }
+  private cutAt(span: number): PacingCurve {
+    if (span >= 1 || span <= 0) return this
+    const kept = this.times.map((_, i) => i).filter((i) => this.times[i]! < span)
+    const times = [...kept.map((i) => this.times[i]! / span), 1]
+    const positions = [...kept.map((i) => this.positions[i]!), 1]
+    return new PacingCurve(times, positions, this.letterCount, this.hasStrongHold, this.letterCurve?.cutAt(span))
+  }
+  /** Voice-tempo blend for English (Android `Curve.tempo`): [strength] of the
+   * letter map's speed, the rest a steady clock, reaching 1 at the voiced end. */
+  tempo(strength: number, spokenFraction: number): PacingCurve {
+    const share = clamp(strength)
+    const spoken = clamp(spokenFraction, 0.001, 1)
+    const samples = Array.from({ length: 49 }, (_, i) => i / 48)
+    const t = [...new Set([...samples, spoken])].sort((a, b) => a - b)
+    const x = t.map((ti) =>
+      clamp((1 - share) * Math.min(1, ti / spoken) + share * this.atLetters(ti)),
+    )
+    for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i]!, x[i - 1]!)
+    x[x.length - 1] = 1
+    return new PacingCurve(t, x, this.letterCount, this.hasStrongHold)
   }
   at(t: number): number {
     if (t >= 1) return 1
