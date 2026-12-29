@@ -13,11 +13,16 @@ export const PULL_FLING_PX = 1100
 export const PULL_FRICTION = 0.55
 
 /**
- * The bar's picker list: favourites in catalog order. The playing voice is
+ * The bar's picker list: favourites by name, and within a name
+ * murattal first, as the Reciters page lists them. The playing voice is
  * always offered, so the picker never hides the reciter you are hearing.
  */
 export function reciterQuickPicks(catalog: Reciter[], favoriteIds: readonly number[], selectedId: number): Reciter[] {
-  return catalog.filter((reciter) => reciter.id === selectedId || favoriteIds.includes(reciter.id))
+  return catalog
+    .filter((reciter) => reciter.id === selectedId || favoriteIds.includes(reciter.id))
+    .sort((a, b) => a.name.localeCompare(b.name)
+      || Number(a.style !== 'Murattal') - Number(b.style !== 'Murattal')
+      || a.id - b.id)
 }
 
 /**

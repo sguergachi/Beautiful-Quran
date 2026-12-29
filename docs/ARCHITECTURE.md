@@ -560,38 +560,43 @@ listening cache; Delete all intentionally clears both trees. Every reciter
 starts collapsed; only an explicit tap opens
 one. Loading and loaded facts reserve the same row heights, so applying the
 initial cache scan changes the ink without moving the page. Each voice is
-its select row (name, then style · bitrate · source) with its download line
-under it in the names' column, then its gauge (`chaptersProgressFraction`,
-the kept share of all verses). The line is a fact then its verbs
-(`FactVerbsLine`, the grammar of the storage line and each chapter too):
-`voiceLineFact` (live progress, else kept count and size, else nothing when
-the line is only Download all), then the one verb of `allChaptersLabels` — Pause
-while any chapter fetches, else Resume (paused chapters only), else Download
-all (every chapter not yet whole, partials included), else Delete once
-nothing is left to fetch — worded by `voiceVerbText` ("Download all 114
-chapters" while nothing is kept). A partly kept voice has no Delete of its
-own: each chapter lets its own go, and the page's Delete all clears all. Delete asks in place (`deletePrompt`). The
-line shows only while the voice is open (`footer` is null when closed): a
-closed voice is its name, its facts and its gauge, nothing to press. A tap
-on the voice opens them; only the nuqta selects it (`ReciterChoiceRow`'s
-`onOpen`; the player's picker leaves it unset and selects on any tap). The
+its select row (name, then style · riwāya, the share kept as a
+`keptRing` round the portrait) with,
+while open, an All chapters row and then each chapter, all one composable
+(`DownloadRow`): a `KeptWheel`, the ring that is also the button, then a name over
+its facts. `allChaptersAction` and `chapterActionLabel` pick the wheel's one next
+step: Pause while anything fetches, Resume when paused (or, for a chapter, part
+kept), Delete once whole, else Download. Nothing on the page is a word to press.
+Deleting asks first: a tap on the bin sets `pending`, which turns the bin and
+`deletePrompt`, now where the facts were, red; a tap on either deletes. Left
+alone, `pending` clears after 4 s (longer if accessibility settings ask). A
+part-kept or paused chapter's tap is Resume, so a hold puts up its red bin
+(`chapterCanLetGo`), as it does on a part-kept voice's All chapters. The storage
+line ends in a bare bin (`ClearMark`), which asks the same way and clears both trees. A
+closed voice is its name and its facts, nothing to press. A tap on the voice
+selects it; only the chevron opens its chapters (`ReciterChoiceRow`'s `onOpen`,
+which the player's picker leaves unset). The
+page lists people, not recordings: `reciterGroups` gathers the catalogue by name,
+and a reciter with several recordings is a `ReciterRowKind.Group` row over a
+`ReciterRowKind.Style` row for each. Everything stored, starred, chosen or
+downloaded is still keyed by the recording's own id; a group owns nothing. What
+unfolds is a `PaperFold`: the rows stay items of the one lazy list, each asking
+its fold how much room and ink it has; while a fold moves the list holds only a
+screenful of its chapters, and the rest join, out of sight, once it is still. The
 right edge is `ReciterChoiceRow`'s `trailing` column — the disclosure
 chevron, centred on the voice — and every line keeps clear of it; the star
 is a mark right after the name. The bitrate comes
 from the catalogue slug (every slug's rate was measured against its files); the
 source is everyayah.com, or the site of a range-sourced voice's `audio_clips`
 URL. Open catalog is flush with the names' column,
-a gauge (gold hairline track) below each chapter. While a chapter downloads, its hairline becomes
-a dark page-ink progress fill based only on ayahs already complete in permanent
-storage; the whole completed/total verses and percentage line uses that exact
-same dark ink as one active progress state. Completed chapters keep the full
-divider and their downloaded facts in that dark ink, so completion remains active;
-pausing freezes the same partial divider at its last fully stored ayah and shows
-only the matching completed/total verse fraction in dark ink.
-A chapter row is bodyMedium name, then labelSmall verses · size · status
-ending in its verbs (`chapterLineLabels`: Download, Pause, Resume, Delete).
-A paused chapter shows Resume then Delete. Fetch verbs are green;
-delete is quiet ink. Pause keeps ayahs
+each chapter's wheel under the portrait
+and no rules between them. While a chapter downloads, its line
+counts completed/total verses and a percentage in dark page ink, based only on
+ayahs already complete in permanent storage. Completed chapters keep their facts
+in that dark ink; pausing freezes the count at the last fully stored ayah.
+A chapter row is bodyMedium name, then labelSmall verses · size · status.
+Every ring glyph is
+green, and only a bin that is asking turns red. Pause keeps ayahs
 already fetched. Chapter Pause parks only that chapter and the worker continues
 with the next waiting chapter. Reciter Pause parks only that reciter’s active
 and waiting chapters; queued work for other reciters continues. Each paused
@@ -610,8 +615,8 @@ cache holds that full length; partial spans stay resumable. A chapter download
 also keeps the shared basmalah clip when its playback queue begins with one. Playback
 strips Media3's `FLAG_DONT_CACHE_IF_LENGTH_UNKNOWN` so streamed ayahs stay
 on disk the same way Download all / Wi‑Fi prefetch already did. Storage
-changes and the catalog scan form one visible transition: the affected action
-shows an ellipsis until the post-operation scan is applied. Completion tokens
+changes and the catalog scan form one visible transition: the affected ring
+fades and takes no taps until the post-operation scan is applied. Completion tokens
 are revisioned, so an older scan cannot uncover a stale Download / Resume /
 Delete state or acknowledge a newer disk change. Delete also cancels and waits
 for the affected blocking `CacheWriter` before removing its spans. Pause and

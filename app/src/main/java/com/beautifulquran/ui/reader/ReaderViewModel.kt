@@ -1246,12 +1246,13 @@ class ReaderViewModel(
             currentReciter = reciter,
             hasTimings = timings.isNotEmpty(),
         )
-        val np = player.state.value.nowPlaying
+        val playback = player.state.value
+        val np = playback.nowPlaying
         if (np != null && np.surahId == id && np.reciterId != reciter.id) {
-            val preservedRange = player.state.value.repeatRange
+            val preservedRange = playback.repeatRange
             // Basmalah lead-in (ayah 0) restarts as a chapter opening.
             val resumeAyah = np.ayah.coerceAtLeast(1)
-            playFromAyah(resumeAyah)
+            playFromAyah(resumeAyah, autoplay = playback.playRequested)
             if (preservedRange != null) {
                 player.setRepeatRange(
                     preservedRange.first,
@@ -1416,12 +1417,18 @@ class ReaderViewModel(
         return true
     }
 
-    fun playFromAyah(ayah: Int) {
+    fun playFromAyah(ayah: Int, autoplay: Boolean = true) {
         // Not a word tap: an ordinary download wait covers the page again.
         endWordTapWait()
         // Playing a specific ayah abandons any active repeat range.
         // Chapter openings (ayah 1) include the basmalah lead-in.
-        if (startSurah(ayah, preserveRepeatRange = false, startWithBasmalah = ayah == 1)) {
+        if (startSurah(
+                ayah,
+                preserveRepeatRange = false,
+                startWithBasmalah = ayah == 1,
+                autoplay = autoplay,
+            )
+        ) {
             rememberListened(ayah)
         }
     }

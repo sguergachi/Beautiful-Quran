@@ -2,13 +2,20 @@ import { describe, expect, it } from 'vitest'
 import type { Reciter } from '../../data/models'
 import { PULL_FRICTION, PULL_MAX_PX, pullCloses, pullStep, reciterQuickPicks } from './reciterQuickPicks'
 
-const catalog = Array.from({ length: 10 }, (_, i) => ({ id: i + 1 }) as Reciter)
+const catalog = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Reciter ${i}`, style: 'Murattal' }) as Reciter)
 const ids = (favorites: number[], selected: number) =>
   reciterQuickPicks(catalog, favorites, selected).map((reciter) => reciter.id)
 
 describe('reciter quick picks', () => {
-  it('favourites keep catalog order', () => {
-    expect(ids([7, 2, 5], 2)).toEqual([2, 5, 7])
+  it('lists favourites by name, murattal first, with the playing voice among them', () => {
+    const voices = [
+      { id: 1, name: 'Mishary', style: 'Murattal' },
+      { id: 2, name: 'Husary', style: 'Muallim' },
+      { id: 3, name: 'Husary', style: 'Murattal' },
+      { id: 4, name: 'Abdurrahman', style: 'Murattal' },
+    ] as Reciter[]
+    expect(reciterQuickPicks(voices, [1, 2, 3], 4).map((reciter) => reciter.id)).toEqual([4, 3, 2, 1])
+    expect(voices.map((reciter) => reciter.id)).toEqual([1, 2, 3, 4])
   })
   it('the playing voice is offered even when not a favourite', () => {
     expect(ids([3], 9)).toEqual([3, 9])

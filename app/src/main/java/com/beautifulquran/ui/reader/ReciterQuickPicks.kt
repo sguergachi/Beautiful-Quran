@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.ReciterNameOrder
 
 /** How long a freshly chosen voice's nuqta shows before the picker folds. */
 internal const val ReciterPickerSettleMs = 260L
@@ -17,7 +18,8 @@ internal val ReciterPickerMinHeight = 120.dp
 
 /**
  * The favourite voices the player bar's reciter button raises, in catalog
- * order (as on main Settings), plus the catalog size for "Show all N".
+ * order (as on main Settings), plus how many reciters "Show all N" leads to:
+ * people, as the Reciters leaf lists them, not their recordings.
  */
 @Immutable
 data class ReciterQuickPicks(
@@ -27,7 +29,7 @@ data class ReciterQuickPicks(
 )
 
 /**
- * The bar's picker list: favourites in catalog order. The playing voice is
+ * The bar's picker list: favourites by name, as the Reciters page lists them. The playing voice is
  * always offered even if an older preference set left it out of favourites,
  * so the picker never hides the reciter you are hearing.
  */
@@ -36,9 +38,9 @@ internal fun reciterQuickPicks(
     favoriteIds: Set<Int>,
     selectedId: Int,
 ): ReciterQuickPicks = ReciterQuickPicks(
-    favorites = catalog.filter { it.id in favoriteIds || it.id == selectedId },
+    favorites = catalog.filter { it.id in favoriteIds || it.id == selectedId }.sortedWith(ReciterNameOrder),
     selectedId = selectedId,
-    total = catalog.size,
+    total = catalog.distinctBy { it.name }.size,
 )
 
 /**
@@ -61,6 +63,15 @@ internal fun reciterPickerRows(opened: List<Reciter>, current: List<Reciter>): L
     val openedIds = opened.mapTo(HashSet()) { it.id }
     return if (current.all { it.id in openedIds }) opened else current
 }
+
+/**
+ * The voices among [rows] whose name alone would not say which they are: both
+ * of a reciter's styles are listed. Everyone else stays a bare name.
+ */
+internal fun reciterPickerNeedsStyle(rows: List<Reciter>): Set<Int> =
+    rows.groupBy { it.name }.values
+        .filter { it.size > 1 }
+        .flatMapTo(HashSet()) { same -> same.map { it.id } }
 
 /**
  * Whether the bar's favourite-reciter picker is raised, hoisted so the screen

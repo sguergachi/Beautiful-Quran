@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 
 internal data class ChapterDownload(
     val surah: Surah,
@@ -263,17 +264,6 @@ internal fun downloadPercent(ayah: Int, ayahCount: Int): Int? {
     return ((100 * ayah) / ayahCount).coerceIn(1, 100)
 }
 
-internal fun chapterProgressFraction(
-    downloading: Boolean,
-    paused: Boolean,
-    percent: Int?,
-    complete: Boolean,
-): Float? = when {
-    complete -> 1f
-    downloading || paused -> (percent ?: 0).coerceIn(0, 100) / 100f
-    else -> null
-}
-
 /**
  * Queue updates must not wipe the in-flight ayah clock. Passing both [ayah]
  * and [ayahCount] is a real tick; otherwise keep the previous pair when the
@@ -345,54 +335,33 @@ internal fun reciterProgressLabel(progress: DownloadProgress, reciterId: Int): S
 }
 
 /**
- * A voice's one verb, ending its download line ("7 of 114 · 85 MB · Download
- * all"): the next step forward, never two. Pause while any chapter fetches,
- * Resume while some are paused (only those: Resume never starts a chapter),
- * else Download all, which fetches every chapter not yet whole, partials
- * included. Only once nothing is left to fetch does Delete take the place;
- * before that each chapter lets its own go, and the page's Delete all clears
- * every voice.
+ * The next step for all of a voice's chapters, the one its ring takes: Pause
+ * while any chapter fetches, Resume while some are paused (only those: Resume
+ * never starts a chapter), Delete once every chapter is whole, else Download
+ * all, which fetches every chapter not yet whole, partials included.
  */
-internal fun allChaptersLabels(
-    busy: Boolean,
-    paused: Boolean,
-    hasDownloadable: Boolean,
-    hasBytes: Boolean,
-): List<String> = when {
-    busy -> listOf("Pause")
-    paused -> listOf("Resume")
-    hasDownloadable -> listOf("Download all")
-    hasBytes -> listOf("Delete")
-    else -> emptyList()
+internal fun allChaptersAction(busy: Boolean, paused: Boolean, whole: Boolean): String = when {
+    busy -> "Pause"
+    paused -> "Resume"
+    whole -> "Delete"
+    else -> "Download all"
 }
 
-/**
- * How a voice verb reads on its line. While nothing is kept the line is the
- * verb alone (see [voiceLineFact]), so Download all names what it fetches.
- */
-internal fun voiceVerbText(label: String, nothingKept: Boolean, total: Int): String =
-    if (label == "Download all" && nothingKept) {
-        "Download all $total ${if (total == 1) "chapter" else "chapters"}"
-    } else {
-        label
-    }
-
-/**
- * The fact a voice's line opens with: live work while it runs, else what is
- * kept. Null while nothing is kept and Download all would follow, since
- * "Download all 114 chapters" already says there is nothing yet.
- */
-internal fun voiceLineFact(row: ReciterDownloads, liveLabel: String, labels: List<String>): String? = when {
-    liveLabel.isNotEmpty() -> liveLabel
-    row.bytes <= 0L && labels.firstOrNull() == "Download all" -> null
-    else -> reciterDownloadLabel(row)
-}
-
-/** The in-place question before a voice or chapter is let go. */
+/** What stands in red where the facts were, before a voice or chapter is let go. */
 internal fun deletePrompt(bytes: Long): String =
-    if (bytes > 0L) "Delete ${formatBytesAmount(bytes)}?" else "Delete?"
+    if (bytes > 0L) "Tap again to delete ${formatBytesAmount(bytes)}" else "Tap again to cancel"
 
-/** Kept share of a voice's verses, for the gauge under its line. */
+/**
+ * How much of a voice is kept, as the last of its facts: "74% downloaded",
+ * "Downloaded" once whole, nothing while nothing is. Never a rounded 0 or 100.
+ */
+internal fun voiceKeptFact(row: ReciterDownloads): String? {
+    val share = chaptersProgressFraction(row) ?: return null
+    if (share >= 1f) return "Downloaded"
+    return "${(share * 100f).roundToInt().coerceIn(1, 99)}% downloaded"
+}
+
+/** Kept share of a voice's verses, for the last of its facts. */
 internal fun chaptersProgressFraction(row: ReciterDownloads): Float? {
     val verses = row.chapters.sumOf { it.ayahCount }
     if (verses <= 0 || row.cachedAyahs <= 0) return null
@@ -426,9 +395,9 @@ internal fun chapterFactLine(
             verses + p
         }
         waiting -> "$verses · Waiting"
+        paused && row.empty -> "$verses · Paused"
         paused || (!row.empty && !row.complete) -> buildString {
-            append(verses)
-            if (!row.empty && !row.complete) append(" · ${row.cached} of ${row.ayahCount}")
+            append(chapterDownloadCountLabel(row.cached, row.ayahCount))
             if (row.bytes > 0L) append(" · ${formatBytesAmount(row.bytes)}")
         }
         row.complete -> if (row.bytes > 0L) {
@@ -452,21 +421,17 @@ internal fun chapterActionLabel(
     else -> "Download"
 }
 
-/** Paused or partial chapters also offer Delete, after Resume. */
-internal fun chapterOffersDelete(
+/**
+ * Whether holding a chapter's ring brings up its cross. A paused or partial
+ * chapter's tap is taken by Resume, so this is how it is let go. One paused
+ * before anything was saved counts too: it could otherwise only be resumed.
+ */
+internal fun chapterCanLetGo(
     row: ChapterDownload,
     downloading: Boolean,
     waiting: Boolean,
     paused: Boolean,
-): Boolean = !downloading && !waiting &&
-    (paused || (!row.complete && !row.empty))
-
-/**
- * A chapter's verbs, ending its fact line: the live or forward verb, then
- * Delete when a partial or paused chapter can also be let go.
- */
-internal fun chapterLineLabels(action: String, alsoDelete: Boolean): List<String> =
-    if (alsoDelete) listOf(action, "Delete") else listOf(action)
+): Boolean = !downloading && !waiting && (paused || !row.empty)
 
 internal fun chapterActionIsFetch(action: String): Boolean =
     action == "Download" || action == "Download all" || action == "Pause" || action == "Resume"
@@ -517,15 +482,13 @@ internal fun chapterStateIsAction(
     waiting: Boolean,
 ): Boolean = downloading || waiting || !row.complete
 
+/** What of a voice is kept: "114 chapters", "49 of 114 · 1.3 GB", "114 chapters · 3.1 GB". */
 internal fun reciterDownloadLabel(row: ReciterDownloads): String {
+    val total = row.chapters.size
+    val chapters = if (total == 1) "1 chapter" else "$total chapters"
+    if (row.bytes <= 0L) return chapters
     val done = row.chapters.count { it.complete }
-    val size = if (row.bytes > 0L) formatBytesAmount(row.bytes) else null
-    val count = when {
-        row.bytes <= 0L -> "Nothing downloaded"
-        done == row.chapters.size -> "All chapters"
-        else -> "$done of ${row.chapters.size}"
-    }
-    return if (size != null) "$count · $size" else count
+    return "${if (done == total) chapters else "$done of $total"} · ${formatBytesAmount(row.bytes)}"
 }
 
 internal fun countCachedAyahs(ayahCount: Int, cached: (ayah: Int) -> Boolean): Int {
