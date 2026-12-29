@@ -785,14 +785,22 @@ gesture by these rules:
 - **One turn per gesture.** Releasing past 15% of the width, or flinging at
   0.30 screen-widths/s, commits the turn; a gesture never advances more than
   one sheet.
-- **An open chapter holds on.** Leaving the reader, for Chapters or Settings,
-  takes a deliberate pull so a stray brush while reading never loses the page.
-  The sheet is elastic: it follows only a quarter of the finger's travel at
-  first, gives way, and is back under the finger by 40% of the width. It turns
-  past a 28% pull, or on a fling of 1.2 widths/s that has pulled at least 12%;
-  anything less springs back, and so does flinging any sheet back against its
-  own pull. Android only: the web reader keeps the light feel. Turning *into* the reader stays light.
-  `StackPull.kt` holds both feels and is where swipe eagerness is tuned.
+- **An open chapter holds on.** Leaving the reader takes a deliberate pull so a
+  stray brush while reading never loses the page. The sheet is elastic: it
+  follows only part of the finger's travel at first, gives way, and is back
+  under the finger further on. Anything short of a turn springs back, and so
+  does flinging any sheet back against its own pull. Settings gives way a little
+  sooner than Chapters:
+
+  | Pull from an open chapter | to Chapters | to Settings |
+  |---|---|---|
+  | Turns on release past | 28% of width | 23% |
+  | A fling turns, speed (widths/s) and least pull | 1.2, 12% | 1.0, 10% |
+  | Follows at first, back under the finger by | 25%, 40% of width | 30%, 34% |
+
+  Android only: the web reader keeps the light feel. Turning *into* the reader
+  stays light. `StackPull.kt` holds all three feels and is where swipe eagerness
+  is tuned.
 
 Vertical chapter boundaries in the reader are soft stops too. A scroll or
 fling may arrive at the opening header or next-chapter footer, but it never
