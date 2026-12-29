@@ -9,36 +9,51 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The chosen row of a list, ruled across the page: a pale tint between two
- * hairlines, square and straight, running edge to edge.
+ * The chosen block of a list, ruled across the page: a pale tint between two
+ * hairlines, square and straight, running edge to edge. The block is the chosen
+ * row and everything unfolded beneath it, so it may be many list items long:
+ * each lays its own stretch of the tint, end to end, and only the first and the
+ * last rule it off ([ruleTop], [ruleBottom]).
  *
  * The geometry is a ledger's, not a brush's. With rounded corners or a
  * drifting edge the wash becomes an object lying on the page, a bubble; ruled
- * straight across, it is a line of the page itself.
+ * straight across, it is a stretch of the page itself.
  *
- * It answers the tap at once: the whole band inks in where it stands while the
+ * It answers the tap at once: the whole wash inks in where it stands while the
  * old one lifts. Ink that ran along the row from the finger took half a second
  * and made choosing feel slow.
  *
  * Reads its clock only while drawing, so the fade costs no recomposition.
  */
 @Composable
-fun Modifier.inkRowWash(selected: Boolean, color: Color): Modifier {
+fun Modifier.inkBlockWash(
+    selected: Boolean,
+    color: Color,
+    /** How far past its own sides it runs, to reach the sheet's edges. */
+    bleed: Dp,
+    ruleTop: Boolean,
+    /** Asked while drawing: as the block unfolds, its foot travels from row to row. */
+    ruleBottom: () -> Boolean,
+): Modifier {
     val ink = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(RowChoiceMs, easing = LinearOutSlowInEasing),
-        label = "row wash",
+        label = "block wash",
     )
     return drawBehind {
-        if (ink.value <= 0f) return@drawBehind
-        drawRect(color.copy(alpha = RowWashTint * ink.value))
-        val rule = Size(size.width, RowWashRuleDp.dp.toPx())
+        // A folded-away item has no height, and must leave no stray rule.
+        if (ink.value <= 0f || size.height <= 0f) return@drawBehind
+        val left = -bleed.toPx()
+        val width = size.width + 2 * bleed.toPx()
+        drawRect(color.copy(alpha = RowWashTint * ink.value), Offset(left, 0f), Size(width, size.height))
+        val rule = Size(width, RowWashRuleDp.dp.toPx())
         val ruleInk = color.copy(alpha = RowWashRule * ink.value)
-        drawRect(ruleInk, Offset.Zero, rule)
-        drawRect(ruleInk, Offset(0f, size.height - rule.height), rule)
+        if (ruleTop) drawRect(ruleInk, Offset(left, 0f), rule)
+        if (ruleBottom()) drawRect(ruleInk, Offset(left, size.height - rule.height), rule)
     }
 }
 

@@ -42,6 +42,10 @@ internal data class AcknowledgementLink(
     val url: String,
 )
 
+/** The one Creative Commons licence YouTube offers; it does not name a version. */
+private val YouTubeAttributionLicense =
+    AcknowledgementLink("CC BY on YouTube", "https://support.google.com/youtube/answer/2797468")
+
 /** The sources this app stands on — same list as README's Data & attribution. */
 internal val ACKNOWLEDGEMENTS = listOf(
     Acknowledgement(
@@ -147,35 +151,34 @@ internal val ACKNOWLEDGEMENTS = listOf(
     ),
     Acknowledgement(
         title = "Saud Ash-Shuraym portrait",
-        body = "Sobi2203, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
+        body = "Vice President's Secretariat, India (3 March 2012). GODL-India; background removed, cropped, and toned to one ink.",
         links = listOf(
             AcknowledgementLink(
                 "Wikimedia Commons source",
-                "https://commons.wikimedia.org/wiki/File:Saud_Shuraim_doing_the_Khutbah.png",
+                "https://commons.wikimedia.org/wiki/File:The_IMAM_of_Holy_Mosque_in_Makka_Al_Mukarramah,_Saudi_Arabia,_Sheikh_Dr._Saud_Bin_Ibrahem_Al_Shuraim_meeting_the_Vice_President,_Shri_Mohd._Hamid_Ansari,_in_New_Delhi_on_March_03,_2012.jpg",
             ),
-            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+            AcknowledgementLink(
+                "GODL-India license",
+                "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+            ),
         ),
     ),
     Acknowledgement(
         title = "Yasser Al-Dosari portrait",
-        body = "MAL MALDIVE, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
+        body = "Lectures from Al-Masjid Al-Haram, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
         links = listOf(
-            AcknowledgementLink(
-                "Wikimedia Commons source",
-                "https://commons.wikimedia.org/wiki/File:Yasser_Al-Dosari.jpg",
-            ),
-            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=c8n0vH9U3bU"),
+            YouTubeAttributionLicense,
         ),
     ),
     Acknowledgement(
         title = "Saad Al-Ghamdi portrait",
-        body = "الشيخ هيثم الدخين, CC BY-SA 4.0; background removed, cropped, and toned to one ink.",
+        body = "آيات, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
         links = listOf(
-            AcknowledgementLink(
-                "Wikimedia Commons source",
-                "https://commons.wikimedia.org/wiki/File:Saad_al_Ghamdi.jpg",
-            ),
-            AcknowledgementLink("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=R9Ub_B_L_wo"),
+            YouTubeAttributionLicense,
         ),
     ),
     Acknowledgement(
@@ -212,6 +215,42 @@ internal val ACKNOWLEDGEMENTS = listOf(
                 "https://commons.wikimedia.org/wiki/File:Ali_al-Hudhayfi.jpg",
             ),
             AcknowledgementLink("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"),
+        ),
+    ),
+    Acknowledgement(
+        title = "Abu Bakr Al-Shatri portrait",
+        body = "Al-Hidaayah Foundation, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=u4tpUhGfEaQ"),
+            YouTubeAttributionLicense,
+        ),
+    ),
+    Acknowledgement(
+        title = "Noreen Muhammad Siddique portrait",
+        body = "مركز الرائد للخدمات الصحفية والإعلامية, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=58v2lVycFT8"),
+            YouTubeAttributionLicense,
+        ),
+    ),
+    Acknowledgement(
+        title = "Tawfeek As-Sawaigh portrait",
+        body = "مركز الذكر الحكيم, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=ZZzQNNGQitk"),
+            YouTubeAttributionLicense,
+        ),
+    ),
+    Acknowledgement(
+        title = "Mohammad Mahmoud Al-Tablawi portrait",
+        body = "مع د/عاطف عبد الرشيد, a frame of their video on YouTube, Creative Commons Attribution; " +
+            "background removed, cropped, and toned to one ink.",
+        links = listOf(
+            AcknowledgementLink("Video", "https://www.youtube.com/watch?v=xOD4-oiae88"),
+            YouTubeAttributionLicense,
         ),
     ),
 )

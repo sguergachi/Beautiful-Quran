@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -77,8 +78,8 @@ internal fun Modifier.keptRing(share: Float, diameter: Dp, stroke: Dp): Modifier
 @Composable
 internal fun KeptWheel(
     share: Float,
-    /** "Download", "Download all", "Resume", "Pause", "Delete" once whole, or "Clear"; null draws no glyph. */
-    action: String?,
+    /** "Download", "Download all", "Resume", "Pause", or "Delete" once it is whole. */
+    action: String,
     /** What a press does, for TalkBack: the ring itself carries no words. */
     description: String,
     enabled: Boolean,
@@ -89,8 +90,7 @@ internal fun KeptWheel(
     onHold: (() -> Unit)? = null,
 ) {
     val glyph = when {
-        action == null -> null
-        armed || action == "Clear" -> WheelGlyph.Cross
+        armed -> WheelGlyph.Cross
         action == "Pause" -> WheelGlyph.Pause
         action == "Delete" -> WheelGlyph.Tick
         else -> WheelGlyph.Arrow
@@ -104,7 +104,7 @@ internal fun KeptWheel(
                 if (enabled && onHold != null) onLongClick(label = "Delete", action = null)
             }
             .quietClickable(
-                enabled = enabled && action != null,
+                enabled = enabled,
                 role = Role.Button,
                 onLongClick = onHold,
                 onClick = onClick,
@@ -113,23 +113,48 @@ internal fun KeptWheel(
             .keptRing(share, diameter = WheelDp.dp, stroke = WheelStrokeDp.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Green, every one of them: each is something to press.
-        val ink = MaterialTheme.colorScheme.primary
-        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") { shown ->
-            Canvas(Modifier.size(WheelGlyphDp.dp).alpha(if (enabled) 1f else 0.4f)) {
-                shown?.strokes?.forEach { points ->
-                    val path = Path()
-                    points.forEachIndexed { n, (x, y) ->
-                        val px = center.x + x.dp.toPx()
-                        val py = center.y + y.dp.toPx()
-                        if (n == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                    }
-                    drawPath(
-                        path, ink,
-                        style = Stroke(WheelStrokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
+        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") { WheelMark(it, enabled) }
+    }
+}
+
+/** The bare cross that clears all storage: no ring, since nothing is gauged. */
+@Composable
+internal fun ClearMark(
+    description: String,
+    armed: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .semantics {
+                contentDescription = description
+                if (armed) liveRegion = LiveRegionMode.Polite
             }
+            .quietClickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        // A mark right after its line, as a star after a name; the target runs on.
+        contentAlignment = Alignment.CenterStart,
+    ) { WheelMark(WheelGlyph.Cross, enabled, Modifier.padding(start = 6.dp)) }
+}
+
+/** Green, every one of them: each is something to press. */
+@Composable
+private fun WheelMark(glyph: WheelGlyph, enabled: Boolean, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.primary
+    Canvas(modifier.size(WheelGlyphDp.dp).alpha(if (enabled) 1f else 0.4f)) {
+        glyph.strokes.forEach { points ->
+            val path = Path()
+            points.forEachIndexed { n, (x, y) ->
+                val px = center.x + x.dp.toPx()
+                val py = center.y + y.dp.toPx()
+                if (n == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            drawPath(
+                path, ink,
+                style = Stroke(WheelStrokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
         }
     }
 }

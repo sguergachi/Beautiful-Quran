@@ -3,13 +3,15 @@
 
     python3 tools/artwork/reciter_portraits.py ORIGINALS MODELS OUT
 
-ORIGINALS holds the Wikimedia Commons originals named <key>.img (sources and
-licences: AcknowledgementsScreen.kt). MODELS holds birefnet.onnx (rembg's
+ORIGINALS holds the unedited originals named <key>.img: Wikimedia Commons files,
+or single frames of YouTube videos their makers released as CC BY (sources, times
+and licences: AcknowledgementsScreen.kt). Never an AI-altered picture: it is still
+the photographer's, and it is no longer the man. MODELS holds birefnet.onnx (rembg's
 BiRefNet-general swin-tiny) and yunet.onnx (OpenCV zoo's face detector).
 
 Nothing is drawn or invented: the background is masked away, the crop puts
 every face at one size, each bust stands centred, and one tone curve per photo brings the
-prints to the same exposure. The app tints the grey result with its own ink.
+prints to a like exposure. The app tints the grey result with its own ink.
 """
 import sys
 from pathlib import Path
@@ -20,7 +22,7 @@ import numpy as np
 SIZE = 256
 FACE_HEIGHT = 0.49   # of the canvas, brow to chin as the detector boxes it
 FACE_CENTRE = (0.5, 0.52)  # while cut and toned; `centred` then moves it
-FACE_TONE = 0.60     # median luminance of every face
+FACE_TONE = 0.60     # median luminance of a face, unless TONE has its own
 # Whites stop short of the paper so a white headdress keeps its outline.
 BLACK, WHITE = 0.10, 0.88
 
@@ -40,10 +42,27 @@ KEEP = {
         (36, 60), (43, 42), (52, 32), (68, 27), (95, 25), (122, 26), (142, 28), (156, 34),
         (166, 46), (187, 60), (187, 300), (0, 300), (0, 60),
     ],
+    # Up to the left edge of his microphone, not the men behind it.
+    "siddique": [
+        (480, 100), (480, 284), (482, 340), (478, 356), (480, 366), (477, 386), (465, 418), (440, 464),
+        (414, 516), (398, 546), (398, 719), (1000, 719), (1000, 100),
+    ],
+}
+
+# What the matte left out and the portrait wants: the head of his microphone.
+ADD = {
+    "siddique": [
+        (516, 299), (536, 299), (554, 306), (564, 320), (568, 336), (568, 352), (575, 360), (578, 372),
+        (574, 386), (564, 396), (552, 402), (528, 405), (484, 396), (478, 380), (480, 366), (479, 356),
+        (482, 342), (490, 323), (502, 307),
+    ],
 }
 
 # Things beside the sitter that the matte took for part of them: x0, y0, x1, y1.
 DROP = {"maher": (0, 85, 122, 160)}
+
+# Skin this dark must stay so: the shared tone would bleach him.
+TONE = {"siddique": 0.45}
 
 # Newspaper halftone: blur, in source pixels, that melts its dots.
 SCREEN = {"abdul_basit": 2.3}
@@ -57,6 +76,12 @@ def matte(session, bgr):
     y = 1 / (1 + np.exp(-np.squeeze(y)))
     y = np.clip((y - y.min()) / (y.max() - y.min() + 1e-6), 0, 1)
     return cv2.resize(y, (bgr.shape[1], bgr.shape[0]), interpolation=cv2.INTER_CUBIC).clip(0, 1)
+
+
+def outline(points, shape):
+    inside = np.zeros(shape, np.uint8)
+    cv2.fillPoly(inside, [np.int32(points)], 255, cv2.LINE_AA)
+    return cv2.GaussianBlur(inside, (0, 0), 1.2).astype(np.float32) / 255
 
 
 def face_box(models, key, bgr):
@@ -118,10 +143,10 @@ def main():
                     str(models / "birefnet.onnx"), options, providers=["CPUExecutionProvider"])
             cv2.imwrite(str(saved), (matte(session, bgr) * 255).round().astype(np.uint8))
         alpha = cv2.imread(str(saved), cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+        if key in ADD:
+            alpha = np.maximum(alpha, outline(ADD[key], alpha.shape))
         if key in KEEP:
-            keep = np.zeros(alpha.shape, np.uint8)
-            cv2.fillPoly(keep, [np.int32(KEEP[key])], 255, cv2.LINE_AA)
-            alpha = np.minimum(alpha, cv2.GaussianBlur(keep, (0, 0), 1.2).astype(np.float32) / 255)
+            alpha = np.minimum(alpha, outline(KEEP[key], alpha.shape))
         if key in DROP:
             x0, y0, x1, y1 = DROP[key]
             alpha[y0:y1, x0:x1] = 0
@@ -147,7 +172,7 @@ def main():
         yy, xx = np.mgrid[0:SIZE, 0:SIZE] / SIZE
         face = (((xx - 0.5) / 0.13) ** 2 + ((yy - 0.49) / 0.16) ** 2 < 1) & body
         mid = float(np.median(grey[face]))
-        gamma = np.clip(np.log(FACE_TONE) / np.log(np.clip(mid, 0.05, 0.95)), 0.5, 1.9)
+        gamma = np.clip(np.log(TONE.get(key, FACE_TONE)) / np.log(np.clip(mid, 0.05, 0.95)), 0.5, 1.9)
         grey = BLACK + grey ** gamma * (WHITE - BLACK)
         bust = np.dstack([(grey * 255).round()] * 3 + [(alpha * 255).round()]).astype(np.uint8)
         cv2.imwrite(str(out / f"reciter_{key}.webp"), centred(bust), [cv2.IMWRITE_WEBP_QUALITY, 92])

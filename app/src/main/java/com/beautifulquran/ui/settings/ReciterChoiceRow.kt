@@ -3,6 +3,7 @@ package com.beautifulquran.ui.settings
 import com.beautifulquran.ui.theme.fitOneLine
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import com.beautifulquran.ui.theme.QuranTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
@@ -36,13 +39,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.layout
 import com.beautifulquran.ui.theme.RowChoiceMs
-import com.beautifulquran.ui.theme.inkRowWash
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.ui.theme.InkNuqta
 import com.beautifulquran.ui.theme.LocalQuranAccents
+import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
+
+internal enum class ReciterRowKind {
+    /** A reciter with one recording; the row chooses it. */
+    Voice,
+
+    /** A reciter with several; the row unfolds them as it chooses one. */
+    Group,
+
+    /** One of a group's recordings, named by its style. */
+    Style,
+}
 
 /** One voice line: a calligraphic nuqta selects; optional gilding keeps it close. */
 @Composable
@@ -55,14 +69,20 @@ internal fun ReciterChoiceRow(
     /** The full list sets every voice's facts on a second line (style, audio
      * quality, source) so all rows share one height; the player's picker
      * stays one line. */
-    detail: String? = null,
-    /** The full Reciters list's portrait, standing where the nuqta would; a
-     * band ruled across the page then marks the chosen voice. */
+    detail: AnnotatedString? = null,
+    /** What the row is called, when that is not the reciter: a style, under a
+     * reciter's name that already stands above it. */
+    title: AnnotatedString = AnnotatedString(reciter.name),
+    /** What TalkBack calls the voice where [title] or the name alone would not say which. */
+    spokenName: String = reciter.name,
+    kind: ReciterRowKind = ReciterRowKind.Voice,
+    /** The full Reciters list's portrait, standing where the nuqta would; the
+     * page then marks the chosen voice, with a wash (`inkBlockWash`). */
     portrait: (@Composable () -> Unit)? = null,
     /** Said by TalkBack with the row: what its portrait shows and no line spells out. */
     note: String? = null,
-    /** With a [portrait]: the page's margin on either side, which the band and
-     * the row's own tap run out over to the edges of the sheet. */
+    /** With a [portrait]: the page's margin on either side, which
+     * the row's own tap runs out over to the edges of the sheet. */
     pageMargin: Dp = 0.dp,
     /** When set, [trailing] is a button that opens the voice's chapters (the
      * Reciters page), named [openLabel] for TalkBack. A tap anywhere else on
@@ -76,7 +96,8 @@ internal fun ReciterChoiceRow(
 ) {
     val view = LocalView.current
     val choose = {
-        if (!selected) view.paperSelectHaptic()
+        // A group's row may only be folding; the page says when it chooses.
+        if (!selected && kind != ReciterRowKind.Group) view.paperSelectHaptic()
         onSelect()
     }
     // Unselected voices sit on the secondary rung, not a 55 % fade: they are
@@ -90,30 +111,38 @@ internal fun ReciterChoiceRow(
     // facts on a second line, so no row is taller than another; on Settings
     // and the player's picker no facts are shown and rows are one line.
     // Nuqta and star centre on the measured text block.
-    val washInk = MaterialTheme.colorScheme.primary
+    // A style stands a rung under the reciter's name it belongs to.
+    val nameStyle = if (kind == ReciterRowKind.Style) {
+        MaterialTheme.typography.bodyMedium
+    } else {
+        MaterialTheme.typography.bodyLarge
+    }
     Layout(
         modifier = Modifier
             .fillMaxWidth()
-            // The chosen voice is ruled across the page in green, out over the
-            // sheet's margins to its edges and half the gap to its neighbours.
+            // The tap runs out over the sheet's margins to its edges and half
+            // the gap to its neighbours, as far as the page's wash does.
             .then(
                 if (portrait != null) {
                     Modifier
-                        .bleed(pageMargin, WashBleedYDp.dp)
+                        .bleed(pageMargin, RowBleedYDp.dp)
                         .semantics {
                             this.selected = selected
                             if (note != null) stateDescription = note
                         }
-                        .quietClickable(role = Role.RadioButton, onClick = choose)
-                        .inkRowWash(selected = selected, color = washInk)
-                        .padding(horizontal = pageMargin, vertical = WashBleedYDp.dp)
+                        .quietClickable(
+                            role = if (kind == ReciterRowKind.Group) Role.Button else Role.RadioButton,
+                            onClick = choose,
+                        )
+                        .padding(horizontal = pageMargin, vertical = RowBleedYDp.dp)
                 } else {
                     Modifier
                         .semantics { this.selected = selected }
                         .quietClickable(role = Role.RadioButton, onClick = choose)
                 },
             )
-            .padding(vertical = 8.dp),
+            // A style's ring brings its own 48 dp of air.
+            .padding(vertical = if (kind == ReciterRowKind.Style) 2.dp else 8.dp),
         content = {
             if (portrait != null) {
                 Box(
@@ -125,14 +154,14 @@ internal fun ReciterChoiceRow(
                 Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
             }
             Text(
-                text = reciter.name,
-                style = MaterialTheme.typography.bodyLarge,
+                text = title,
+                style = nameStyle,
                 fontWeight = FontWeight.Medium,
                 color = nameInk,
                 maxLines = 1,
                 // One height per row (#897), so a long name at a large text
                 // size is set down to fit instead of losing its surname.
-                autoSize = fitOneLine(MaterialTheme.typography.bodyLarge.fontSize),
+                autoSize = fitOneLine(nameStyle.fontSize),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.layoutId(NameSlot),
             )
@@ -157,13 +186,34 @@ internal fun ReciterChoiceRow(
                         Modifier
                             .layoutId(TrailingSlot)
                             .bleed(OpenBleedXDp.dp, OpenBleedYDp.dp)
-                            .semantics { contentDescription = "$openLabel of ${reciter.name}" }
+                            .semantics { contentDescription = "$openLabel of $spokenName" }
                             .quietClickable(role = Role.Button, onClick = onOpen)
                             .padding(horizontal = OpenBleedXDp.dp, vertical = OpenBleedYDp.dp)
                     },
                 ) { trailing() }
             }
-            if (favorite != null && onToggleFavorite != null) {
+            if (favorite != null && onToggleFavorite == null) {
+                // Only told, not asked: one of the group's styles is starred,
+                // and the star to press is on the style itself. It fades as the
+                // group unfolds and that one comes into view.
+                val told by animateFloatAsState(
+                    if (favorite) 1f else 0f,
+                    if (favorite) PaperPhysics.ink() else PaperPhysics.inkOut(),
+                    label = "told star",
+                )
+                if (told > 0f) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = "Starred",
+                        tint = LocalQuranAccents.current.gold,
+                        modifier = Modifier
+                            .layoutId(StarSlot)
+                            .padding(start = StarGapDp.dp)
+                            .size(StarGlyphDp.dp)
+                            .graphicsLayer { alpha = told },
+                    )
+                }
+            } else if (favorite != null && onToggleFavorite != null) {
                 val gold = LocalQuranAccents.current.gold
                 Box(
                     modifier = Modifier
@@ -171,9 +221,9 @@ internal fun ReciterChoiceRow(
                         .size(48.dp)
                         .semantics {
                             contentDescription = if (favorite) {
-                                "Remove ${reciter.name} from favorites"
+                                "Remove $spokenName from favorites"
                             } else {
-                                "Add ${reciter.name} to favorites"
+                                "Add $spokenName to favorites"
                             }
                             toggleableState = if (favorite) {
                                 ToggleableState.On
@@ -253,7 +303,7 @@ internal fun ReciterChoiceRow(
 }
 
 /** Draws [this] that much larger on every side without taking the room. */
-private fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, constraints ->
     val dx = x.roundToPx()
     val dy = y.roundToPx()
     val placeable = measurable.measure(constraints.offset(dx * 2, dy * 2))
@@ -262,7 +312,7 @@ private fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, constr
 
 private const val OpenBleedXDp = 28
 private const val OpenBleedYDp = 21
-private const val WashBleedYDp = 3
+private const val RowBleedYDp = 3
 private const val StarGapDp = 6
 private const val StarGlyphDp = 18
 internal const val ReciterPortraitSizeDp = 46

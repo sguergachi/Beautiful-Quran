@@ -17,7 +17,8 @@ internal val ReciterPickerMinHeight = 120.dp
 
 /**
  * The favourite voices the player bar's reciter button raises, in catalog
- * order (as on main Settings), plus the catalog size for "Show all N".
+ * order (as on main Settings), plus how many reciters "Show all N" leads to:
+ * people, as the Reciters leaf lists them, not their recordings.
  */
 @Immutable
 data class ReciterQuickPicks(
@@ -38,7 +39,7 @@ internal fun reciterQuickPicks(
 ): ReciterQuickPicks = ReciterQuickPicks(
     favorites = catalog.filter { it.id in favoriteIds || it.id == selectedId },
     selectedId = selectedId,
-    total = catalog.size,
+    total = catalog.distinctBy { it.name }.size,
 )
 
 /**
@@ -61,6 +62,15 @@ internal fun reciterPickerRows(opened: List<Reciter>, current: List<Reciter>): L
     val openedIds = opened.mapTo(HashSet()) { it.id }
     return if (current.all { it.id in openedIds }) opened else current
 }
+
+/**
+ * The voices among [rows] whose name alone would not say which they are: both
+ * of a reciter's styles are listed. Everyone else stays a bare name.
+ */
+internal fun reciterPickerNeedsStyle(rows: List<Reciter>): Set<Int> =
+    rows.groupBy { it.name }.values
+        .filter { it.size > 1 }
+        .flatMapTo(HashSet()) { same -> same.map { it.id } }
 
 /**
  * Whether the bar's favourite-reciter picker is raised, hoisted so the screen

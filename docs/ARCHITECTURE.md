@@ -571,10 +571,17 @@ glyph into a cross and the facts into `deletePrompt`; the second deletes. Left
 alone, `pending` clears after 4 s (longer if accessibility settings ask). A
 part-kept or paused chapter's tap is Resume, so a hold puts up its cross
 (`chapterCanLetGo`), as it does on a part-kept voice's All chapters. The storage
-line has the same ring, whose cross clears both trees. A
+line ends in a bare cross (`ClearMark`), whose two taps clear both trees. A
 closed voice is its name and its facts, nothing to press. A tap on the voice
 selects it; only the chevron opens its chapters (`ReciterChoiceRow`'s `onOpen`,
 which the player's picker leaves unset). The
+page lists people, not recordings: `reciterGroups` gathers the catalogue by name,
+and a reciter with several recordings is a `ReciterRowKind.Group` row over a
+`ReciterRowKind.Style` row for each. Everything stored, starred, chosen or
+downloaded is still keyed by the recording's own id; a group owns nothing. What
+unfolds is a `PaperFold`: the rows stay items of the one lazy list, each asking
+its fold how much room and ink it has; while a fold moves the list holds only a
+screenful of its chapters, and the rest join, out of sight, once it is still. The
 right edge is `ReciterChoiceRow`'s `trailing` column — the disclosure
 chevron, centred on the voice — and every line keeps clear of it; the star
 is a mark right after the name. The bitrate comes

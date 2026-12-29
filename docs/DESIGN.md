@@ -648,7 +648,7 @@ may use them** — they are not Settings-only, which is where they started.
 | Pick one of a few short options, side by side | `InkCircledChoiceRow` |
 | Pick one of several longer options, stacked | `InkCircledChoiceColumn` |
 | On / off | `InkCheck` — an empty ring that a brush check paints into |
-| One of a list whose rows lead with a picture (Reciters leaf) | `Modifier.inkRowWash` — the row ruled across the page |
+| One of a list whose rows lead with a picture (Reciters leaf) | `Modifier.inkBlockWash` — the row, and all it unfolds, ruled across the page |
 | One of a stacked list of rows (reciter, theme, display…) | `SelectRow` → `InkNuqta` — a qalam-cut Arabic dot whose wet ink spreads to its outline (web: `PaperChoiceList`) |
 | Circle something that is *not* a plain text choice | `rememberInkBrushCircle` + `Modifier.inkBrushCircleTarget` / `Modifier.inkBrushCircleMark` |
 | A short tool or icon strip | `InkSpotChoiceRow` / `InkSpotChoice` — circular vellum ink-drop. Effect alone: `Modifier.inkSpotHighlight` |
@@ -926,7 +926,8 @@ The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
 as nuqta rows and a "Show all N reciters" link (which turns to the Reciters
-leaf). This is the only place favourites are listed; Settings itself has a
+leaf, and counts people as that leaf does). Rows are bare names, unless two of
+one reciter's styles are listed: then each says its own (`· Mujawwad`, muted). This is the only place favourites are listed; Settings itself has a
 single Reciters row. While open, the name reads **Close** and the arrow turns to
 point down. Name and Close cross through a feathered window, drawn
 entirely in the draw phase on the panel's own motion, shared with the arrow's turn:
@@ -1226,16 +1227,34 @@ not the app's.
   line says what is kept and the recording's facts (`49 of 114 · 1.3 GB · 128 kbps
   · everyayah.com`), or the live work (`Al-Baqarah · 38% · 1 waiting`). The page's
   storage line (`17 MB stored · 0 MB cached`, `bodyMedium` with lining figures)
-  has the same ring in the same column, 4 dp under the leaf intro: empty when
-  nothing is stored, else a cross, two taps to clear everything.
-  **A tap anywhere on the
+  is plain text at the margin, 4 dp under the leaf intro, then a bare green cross
+  while anything is stored: two taps clear it all. No ring: nothing is gauged there,
+  and at the head of the page it read as one more download.
+  **A reciter stands on the page once** (`ReciterGroup`). One with several
+  recordings (murattal and mujawwad, or two narrations) says them together,
+  `Murattal & Mujawwad · Hafs`, and unfolds into its styles, each a row a rung down
+  (`bodyMedium`) with its own ring in the portrait column, star and chevron over
+  its chapters; that ring stands in for the All chapters row. The same portrait
+  and name twice in a row read as a mistake. A tap on such a reciter
+  chooses their starred style, else murattal, and unfolds them in the same
+  motion, so the other is one tap away; once one is chosen, the tap only folds
+  and unfolds, and so does the chevron always. Folded, its
+  facts line picks out the style in use in darker ink; a folded reciter shows a gold star if any
+  style has one, and the portrait's ring counts them all.
+  **For everyone else a tap anywhere on the
   voice chooses it**, margins included; only the chevron opens its chapters.
   A portrait (56 dp print over a 46 dp slot, or initials) leads each voice in the nuqta's place: a bust
   printed on the sheet in the theme's ink, with no frame and no backdrop, every
   face one size and one exposure, each bust centred on the row by what shows of it
   (`tools/artwork/reciter_portraits.py`). The
-  chosen voice is **ruled across the page** (`inkRowWash`): a pale green tint
+  chosen voice is **ruled across the page** (`inkBlockWash`): a pale green tint
   between two green hairlines, square and straight, out to the sheet's edges.
+  **Unfolded, the wash covers all of it**: the row and its chapters are one block,
+  ruled off above the name and below the last chapter, so it is never in doubt whose
+  chapters these are. **Only one thing is ever washed.** A reciter with several
+  styles is washed while folded; unfolded, only the style in use is, with its own
+  chapters, and the reciter above it is plain (a wash over the reciter with a deeper
+  one for the style said "chosen" twice).
   The band and the
   name's ink answer the tap in 110 ms, in place, as the old band lifts; ink
   running along the row from the finger (560 ms) felt slow. Choosing never
@@ -1255,7 +1274,7 @@ not the app's.
   only its name and its facts — the list is for choosing, and a
   download line under every voice crowded it (#952, a dozen green "Download
   all 114 chapters" in a row); an All chapters row opens with the chapters, as
-  their header: it unrolls over them (220 ms), 8 dp clear of the voice's row.
+  their header: the first row of the fold (see *Motion*), 8 dp clear of the voice's row.
   Rejected: the line tight under the facts, where it read as one more fact of
   the voice. **Progress is a ring, never a bar** (`keptRing`):
   2 dp of page ink, 13 % all the way round and 62 % clockwise from the top to the
@@ -1267,7 +1286,9 @@ not the app's.
   with the voice (`74% downloaded`). A bar under every voice ran a few
   pixels from the chosen band's own rule, and one under every kept chapter was a
   page of full black bars that said only what the tick already did. On this leaf
-  a line across the page means one thing, *chosen*. A closed block keeps one
+  a line out to the sheet's edges means one thing, *chosen*. The one other rule stays
+  between the margins, 0.75 dp of page ink at 20 %: under All chapters (or an open
+  style's row), where a ledger rules off a total from its entries. A closed block keeps one
   height. Chapters hang from the names' column under their voice, one rung
   down (`bodyMedium` 15 / 22 `body`, not the 17 / 26 Medium of a voice), so
   they never read as more voices; their controls stand under the portrait, never in
@@ -1717,6 +1738,17 @@ one quiet rule per line.
   The rows below ride the same expansion, which is what shows the reader where
   the field came from. 300 ms in, 300 ms out — fade and slide only, no scale.
   See `CustomizeReveal`.
+- **A list section unfolds as one sheet** (`PaperFold`, on Reciters: a reciter's
+  styles, a voice's chapters, and a style's chapters inside its reciter). One
+  `PaperPhysics` clock moves one edge down the page. The rows below ride that
+  edge, the wash's foot rule travels on it, and each row's ink comes up over the
+  84 dp after the edge has passed, so it is never cut and never crushed. Folding
+  is the same in reverse, ink first. A fold inside a fold rides the outer edge and
+  keeps no time of its own; touched half-way, it turns round where it is. It
+  travels only as far as the foot of the screen, so 114 chapters land as softly as
+  two styles. Rejected: a tween per row, with the chapters simply appearing, which
+  threw the page down in one frame. The disclosure chevron folds through a flat
+  line into the other arrow.
 - Auto-scroll keeps the active ayah in the upper third and yields instantly
   to the reader's hand; the return-to-ayah roundel (gilt corolla + painted
   qalam arrow) offers the way back. In the scrolling reader it points up or

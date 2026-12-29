@@ -1,13 +1,8 @@
 package com.beautifulquran.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,28 +10,44 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +56,7 @@ import com.beautifulquran.QuranApp
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.reciterSourceLine
+import com.beautifulquran.data.model.reciterRiwaya
 import com.beautifulquran.data.model.reciterVoiceLine
 import com.beautifulquran.playback.ChapterRef
 import com.beautifulquran.playback.RecitationCache
@@ -82,6 +94,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.inkBlockWash
+import com.beautifulquran.ui.theme.paperSelectHaptic
 
 private sealed class Pending {
     data object DeleteAll : Pending()
@@ -110,6 +124,9 @@ private const val ClearPrompt = "Tap again to delete everything"
 /** Settings SelectRow rhythm — name + note, no forced cell height. */
 private val RowPad = 8.dp
 
+/** Half the gap between two reciters, inside the block each of them washes. */
+private val BlockPad = 3.dp
+
 /**
  * Every voice, and what of each is on this device: choose a reciter, star the
  * ones Settings keeps, and fetch or let go of their chapters — per reciter,
@@ -131,12 +148,13 @@ internal fun RecitersPage(
     showing: Boolean = true,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val progress by RecitationDownloads.progress.collectAsStateWithLifecycle()
     var usage by remember { mutableStateOf(RecitationUsage()) }
     var reciterRows by remember { mutableStateOf<List<ReciterDownloads>>(emptyList()) }
     var catalogLoaded by remember { mutableStateOf(false) }
-    var expandedReciterIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var pending by remember { mutableStateOf<Pending?>(null) }
     var deleting by remember { mutableStateOf<Pending?>(null) }
     val refreshLock = remember { Mutex() }
@@ -213,12 +231,18 @@ internal fun RecitersPage(
         // The list keeps a 640 dp measure by its margins, not by its width, so
         // the chosen voice's band can reach the sheet's edges on a tablet too.
         val pageMargin = 28.dp + ((maxWidth - 640.dp) / 2).coerceAtLeast(0.dp)
-        val visibleRows = if (catalogLoaded) {
+        val list = rememberLazyListState()
+        val folds = remember(reciters, surahs, density) { ReciterFolds(reciters, surahs.size, list, density) }
+        // A new catalogue is on the page a moment before its scan is.
+        val visibleRows = if (catalogLoaded && folds.fit(reciterRows)) {
             reciterRows
         } else {
             reciters.map { ReciterDownloads(it, emptyList()) }
-        }.sortedBy { it.reciter.name }
+        }
+        val groups = remember(visibleRows) { reciterGroups(visibleRows) }
+        val washInk = MaterialTheme.colorScheme.primary
         LazyColumn(
+            state = list,
             modifier = Modifier
                 .fillMaxSize()
                 .verticalFadingEdges(
@@ -241,57 +265,64 @@ internal fun RecitersPage(
                     Spacer(Modifier.height(2.dp))
                     // Only what the page does not already say: what a star does.
                     LeafIntro("Starred reciters show in the player.")
-                    // The page's storage, with its own ring in the rings' column:
-                    // empty when nothing is stored, else a cross that clears it.
-                    // The ring's 48 dp target carries the air around the line.
+                    // The page's storage: a plain line, then a cross that
+                    // clears it all in two taps. Its 48 dp target carries the
+                    // air around the line.
                     Spacer(Modifier.height(4.dp))
                     val clearing = pending == Pending.DeleteAll
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        KeptWheel(
-                            share = if (clearing) 1f else 0f,
-                            action = "Clear".takeIf { catalogLoaded && usage.total > 0L },
-                            description = if (clearing) ClearPrompt else "Delete all downloads",
-                            enabled = deleting == null,
-                            armed = clearing,
-                            onClick = {
-                                if (clearing) {
-                                    delete(Pending.DeleteAll) {
-                                        RecitationDownloads.clearKept(context)
-                                        RecitationDownloads.clearListen(context)
+                    val storageStyle = MaterialTheme.typography.bodyMedium.lining()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        // Both sayings hold their width, so the cross stays
+                        // under the finger for its second tap.
+                        Box(Modifier.weight(1f, fill = false)) {
+                            @Composable
+                            fun line(text: String, shown: Boolean) = Text(
+                                text = text,
+                                style = storageStyle,
+                                color = QuranTheme.ink.muted,
+                                modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+                            )
+                            line(if (catalogLoaded) formatUsage(usage) else "Downloads …", shown = !clearing)
+                            line(ClearPrompt, shown = clearing)
+                        }
+                        if (catalogLoaded && usage.total > 0L) {
+                            ClearMark(
+                                description = if (clearing) ClearPrompt else "Delete all downloads",
+                                armed = clearing,
+                                enabled = deleting == null,
+                                onClick = {
+                                    if (clearing) {
+                                        delete(Pending.DeleteAll) {
+                                            RecitationDownloads.clearKept(context)
+                                            RecitationDownloads.clearListen(context)
+                                        }
+                                    } else {
+                                        pending = Pending.DeleteAll
                                     }
-                                } else {
-                                    pending = Pending.DeleteAll
-                                }
-                            },
-                            modifier = Modifier.width(ReciterPortraitSizeDp.dp),
-                        )
-                        Spacer(Modifier.width(ReciterPortraitGapDp.dp))
-                        Text(
-                            text = when {
-                                !catalogLoaded -> "Downloads …"
-                                clearing -> ClearPrompt
-                                else -> formatUsage(usage)
-                            },
-                            style = MaterialTheme.typography.bodyMedium.lining(),
-                            color = QuranTheme.ink.muted,
-                        )
+                                },
+                            )
+                        }
                     }
                     // No "All reciters" label: the title already says it.
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(11.dp))
                 }
             }
-            visibleRows.forEachIndexed { index, reciterRow ->
+            // One recording: its row, and its chapters while it is open. A
+            // style belongs to a reciter whose row stands above it, and hangs
+            // [within] that one's fold.
+            fun voice(reciterRow: ReciterDownloads, within: FoldPlace? = null) {
+                val style = within != null
+                val isChosen = reciterRow.reciter.id == selectedReciterId
                 val reciterId = reciterRow.reciter.id
-                val expanded = catalogLoaded && reciterId in expandedReciterIds
+                val fold = folds.chapters.getValue(reciterId)
+                val expanded = catalogLoaded && fold.open
+                // Folding its reciter lifts a style's wash as the reciter's lays.
+                val washed = isChosen && within?.fold?.open != false
                 val reconciling = isReciterActionSettling(progress, reciterId) ||
                     deleting.affectsReciter(reciterId)
-                val downloadable = reciterRow.chapters.filter { ch ->
-                    !ch.complete &&
-                        !isChapterReconciling(progress, reciterId, ch.surah.id) &&
-                        !isChapterDownloading(progress, reciterId, ch.surah.id) &&
-                        !isChapterWaiting(progress, reciterId, ch.surah.id) &&
-                        !isChapterPaused(progress, reciterId, ch.surah.id)
-                }
                 val busy = isReciterBusy(progress, reciterId)
                 val paused = isReciterPaused(progress, reciterId) && !busy
                 val liveLabel = reciterProgressLabel(progress, reciterId)
@@ -309,81 +340,166 @@ internal fun RecitersPage(
                         "Download all" -> RecitationDownloads.downloadAll(
                             context,
                             reciterRow.reciter,
-                            downloadable.map { it.surah },
+                            reciterRow.chapters.filter { ch ->
+                                !ch.complete &&
+                                    !isChapterReconciling(progress, reciterId, ch.surah.id) &&
+                                    !isChapterDownloading(progress, reciterId, ch.surah.id) &&
+                                    !isChapterWaiting(progress, reciterId, ch.surah.id) &&
+                                    !isChapterPaused(progress, reciterId, ch.surah.id)
+                            }.map { it.surah },
                         )
                     }
                 }
                 val toggle: () -> Unit = {
                     if (catalogLoaded) {
                         pending = null
-                        expandedReciterIds = if (expanded) {
-                            expandedReciterIds - reciterId
-                        } else {
-                            expandedReciterIds + reciterId
-                        }
+                        coroutineScope.launch { fold.toggle() }
                     }
                 }
-                item(key = "reciter-$reciterId") {
+                val voiceCanLetGo = !busy && (paused || reciterRow.bytes > 0L)
+                val voiceEnabled = deleting == null && !reconciling
+                val onVoiceDelete: () -> Unit = {
+                    delete(Pending.DeleteReciter(reciterId)) {
+                        RecitationDownloads.clearReciter(context, reciterRow.reciter)
+                    }
+                }
+                if (within != null) {
                     val reciter = reciterRow.reciter
-                    Column {
-                        if (index > 0) Spacer(Modifier.height(6.dp))
-                        ReciterChoiceRow(
-                            reciter = reciter,
-                            selected = reciterId == selectedReciterId,
-                            onSelect = { onSelect(reciter) },
-                            favorite = reciterId in favoriteReciterIds,
-                            onToggleFavorite = { onToggleFavorite(reciter) },
-                            detail = reciterVoiceLine(reciter),
-                            // How much is kept is drawn round the portrait.
-                            portrait = {
-                                ReciterPortrait(reciter, kept = voiceShare)
-                            },
-                            note = voiceKeptFact(reciterRow),
-                            pageMargin = pageMargin,
-                            // The right edge is the chevron's alone, on every voice.
-                            trailing = { DisclosureChevron(expanded = expanded) },
-                            onOpen = toggle,
-                            openLabel = if (expanded) "Hide chapters" else "Show chapters",
-                        )
-                        // Closed, a voice is its name, its facts and its ring.
-                        // Opening unrolls the row for all its chapters, and
-                        // then each of them.
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = expandVertically(tween(220), expandFrom = Alignment.Bottom),
-                            exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom),
+                    val spoken = "${reciter.name}, ${reciter.style}"
+                    item(key = "reciter-$reciterId") {
+                            val armed = pending == Pending.DeleteReciter(reciterId)
+                            Box(
+                                Modifier
+                                    .inkBlockWash(washed, washInk, pageMargin, ruleTop = true) {
+                                        fold.edge() == 0 || within.atEdge()
+                                    }
+                                    .unfolds(within)
+                                    .padding(vertical = 2.dp),
+                            ) {
+                                ReciterChoiceRow(
+                                    reciter = reciter,
+                                    kind = ReciterRowKind.Style,
+                                    title = AnnotatedString(reciter.style),
+                                    spokenName = spoken,
+                                    selected = reciterId == selectedReciterId,
+                                    onSelect = { onSelect(reciter) },
+                                    favorite = reciterId in favoriteReciterIds,
+                                    onToggleFavorite = { onToggleFavorite(reciter) },
+                                    detail = AnnotatedString(
+                                        when {
+                                            armed -> deletePrompt(reciterRow.bytes)
+                                            liveLabel.isNotEmpty() -> liveLabel
+                                            else -> listOfNotNull(
+                                                reciterRiwaya(reciter),
+                                                reciterDownloadLabel(reciterRow).takeIf { reciterRow.bytes > 0L },
+                                                reciterSourceLine(reciter),
+                                            ).joinToString(" · ")
+                                        },
+                                    ),
+                                    // The reciter's portrait stands above, so a
+                                    // style leads with the ring that fetches it.
+                                    portrait = {
+                                        DownloadWheel(
+                                            subject = "all chapters of $spoken",
+                                            share = voiceShare,
+                                            action = voiceAction,
+                                            prompt = deletePrompt(reciterRow.bytes).takeIf { armed },
+                                            canLetGo = voiceCanLetGo,
+                                            enabled = voiceEnabled,
+                                            onAction = onVoiceAction,
+                                            onArm = { pending = Pending.DeleteReciter(reciterId) },
+                                            onDelete = onVoiceDelete,
+                                        )
+                                    },
+                                    note = voiceKeptFact(reciterRow),
+                                    pageMargin = pageMargin,
+                                    trailing = { DisclosureChevron(expanded = expanded) },
+                                    onOpen = toggle,
+                                    openLabel = if (expanded) "Hide chapters" else "Show chapters",
+                                )
+                            }
+                    }
+                } else {
+                    item(key = "reciter-$reciterId") {
+                        val reciter = reciterRow.reciter
+                        Column(
+                            Modifier
+                                .inkBlockWash(washed, washInk, pageMargin, ruleTop = true) { fold.edge() == 0 }
+                                .padding(vertical = BlockPad),
                         ) {
-                            Box(Modifier.padding(top = 8.dp)) {
+                            ReciterChoiceRow(
+                                reciter = reciter,
+                                selected = reciterId == selectedReciterId,
+                                onSelect = { onSelect(reciter) },
+                                favorite = reciterId in favoriteReciterIds,
+                                onToggleFavorite = { onToggleFavorite(reciter) },
+                                detail = AnnotatedString(reciterVoiceLine(reciter)),
+                                // How much is kept is drawn round the portrait.
+                                portrait = {
+                                    ReciterPortrait(reciter, kept = voiceShare)
+                                },
+                                note = voiceKeptFact(reciterRow),
+                                pageMargin = pageMargin,
+                                // The right edge is the chevron's alone, on every voice.
+                                trailing = { DisclosureChevron(expanded = expanded) },
+                                onOpen = toggle,
+                                openLabel = if (expanded) "Hide chapters" else "Show chapters",
+                            )
+                        }
+                    }
+                    // Closed, a voice is its name, its facts and its ring. The
+                    // first row to unfold is the one for all its chapters.
+                    if (catalogLoaded && fold.present) {
+                        item(key = "chapters-$reciterId") {
+                            val place = FoldPlace(fold, 0)
+                            Column(
+                                Modifier
+                                    .inkBlockWash(washed, washInk, pageMargin, ruleTop = false) { place.atEdge() }
+                                    .unfolds(place)
+                                    .padding(top = 8.dp),
+                            ) {
                                 DownloadRow(
                                     name = "All chapters",
-                                    subject = "all chapters of ${reciter.name}",
+                                    subject = "all chapters of ${reciterRow.reciter.name}",
                                     fact = liveLabel.ifEmpty {
-                                        "${reciterDownloadLabel(reciterRow)} · ${reciterSourceLine(reciter)}"
+                                        "${reciterDownloadLabel(reciterRow)} · ${reciterSourceLine(reciterRow.reciter)}"
                                     },
                                     kept = reciterRow.bytes > 0L,
                                     share = voiceShare,
                                     action = voiceAction,
                                     prompt = deletePrompt(reciterRow.bytes)
                                         .takeIf { pending == Pending.DeleteReciter(reciterId) },
-                                    canLetGo = !busy && (paused || reciterRow.bytes > 0L),
-                                    enabled = deleting == null && !reconciling,
+                                    canLetGo = voiceCanLetGo,
+                                    enabled = voiceEnabled,
                                     onAction = onVoiceAction,
                                     onArm = { pending = Pending.DeleteReciter(reciterId) },
-                                    onDelete = {
-                                        delete(Pending.DeleteReciter(reciterId)) {
-                                            RecitationDownloads.clearReciter(context, reciter)
-                                        }
-                                    },
+                                    onDelete = onVoiceDelete,
                                 )
+                                TotalsRule()
                             }
                         }
                     }
                 }
-                if (expanded) {
+                if (catalogLoaded && fold.present) {
                     itemsIndexed(
-                        items = reciterRow.chapters,
+                        // On the move, only as many as the screen can hold.
+                        items = if (fold.moving || within?.fold?.moving == true) {
+                            reciterRow.chapters.take(folds.screenful())
+                        } else {
+                            reciterRow.chapters
+                        },
                         key = { _, row -> "chapter-$reciterId-${row.surah.id}" },
-                    ) { _, row ->
+                    ) { i, row ->
+                        val place = remember(fold, within?.fold) {
+                            FoldPlace(fold, if (style) i else i + 1, within)
+                        }
+                        // Written only as the paper's edge comes to it, so the
+                        // first frame does not have a whole screen to compose.
+                        val near by remember(place) {
+                            derivedStateOf { !place.moving || place.left() > -folds.ahead }
+                        }
+                        if (!near) return@itemsIndexed
+                        val last = i == reciterRow.chapters.lastIndex
                         val confirming = pending ==
                             Pending.DeleteChapter(reciterId, row.surah.id)
                         val downloading = isChapterDownloading(
@@ -421,60 +537,189 @@ internal fun RecitersPage(
                             (completedAyahs ?: row.cached) / row.ayahCount.coerceAtLeast(1).toFloat()
                         }
                         val live = downloading || (chapterPaused && pausedAyahs > 0)
-                        DownloadRow(
-                            name = row.surah.nameTransliteration,
-                            subject = row.surah.nameTransliteration,
-                            fact = if (live) {
-                                chapterProgressFactLine(
-                                    completed = completedAyahs ?: 0,
-                                    total = row.ayahCount,
-                                    percent = chapterPercent.takeIf { downloading },
+                        Column(
+                            Modifier
+                                .inkBlockWash(washed, washInk, pageMargin, ruleTop = false) {
+                                    last || place.atEdge()
+                                }
+                                .unfolds(place)
+                                .padding(bottom = if (last) BlockPad else 0.dp),
+                        ) {
+                            // A style's own row is its total, as All chapters is
+                            // a lone voice's.
+                            if (style && i == 0) TotalsRule()
+                            DownloadRow(
+                                name = row.surah.nameTransliteration,
+                                subject = row.surah.nameTransliteration,
+                                fact = if (live) {
+                                    chapterProgressFactLine(
+                                        completed = completedAyahs ?: 0,
+                                        total = row.ayahCount,
+                                        percent = chapterPercent.takeIf { downloading },
+                                    )
+                                } else {
+                                    chapterFactLine(row, downloading, waiting, chapterPaused)
+                                },
+                                kept = live || row.complete,
+                                share = share,
+                                action = chapterActionLabel(row, downloading, waiting, chapterPaused),
+                                canLetGo = chapterCanLetGo(row, downloading, waiting, chapterPaused),
+                                prompt = deletePrompt(row.bytes).takeIf { confirming },
+                                enabled = deleting == null && !chapterReconciling,
+                                onAction = { action ->
+                                    pending = null
+                                    when (action) {
+                                        "Download" -> RecitationDownloads.downloadChapter(
+                                            context,
+                                            reciterRow.reciter,
+                                            row.surah,
+                                        )
+                                        "Resume" -> RecitationDownloads.resumeChapter(
+                                            context,
+                                            reciterRow.reciter,
+                                            row.surah,
+                                        )
+                                        "Pause" -> RecitationDownloads.pauseChapter(
+                                            reciterId,
+                                            row.surah.id,
+                                        )
+                                    }
+                                },
+                                onArm = { pending = Pending.DeleteChapter(reciterId, row.surah.id) },
+                                onDelete = {
+                                    delete(Pending.DeleteChapter(reciterId, row.surah.id)) {
+                                        RecitationDownloads.clearChapter(
+                                            context,
+                                            reciterRow.reciter,
+                                            row.surah,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            groups.forEach { group ->
+                if (!group.several) {
+                    voice(group.voices.single())
+                    return@forEach
+                }
+                val groupFold = folds.styles.getValue(group.name)
+                val open = groupFold.open
+                val ids = group.voices.map { it.reciter.id }
+                val chosen = group.voices.map { it.reciter }.firstOrNull { it.id == selectedReciterId }
+                // One thing on the page is chosen, and one thing is washed: the
+                // style itself while it can be seen, the reciter while folded.
+                val standsForChosen = chosen != null && !open
+                val fold: () -> Unit = {
+                    pending = null
+                    coroutineScope.launch { groupFold.toggle() }
+                }
+                // Choosing the reciter chooses one of the styles and unfolds
+                // them, so the other is one tap away. With one of them already
+                // chosen there is nothing to choose, and the row just folds.
+                val choose: () -> Unit = {
+                    if (chosen == null) {
+                        view.paperSelectHaptic()
+                        onSelect(group.styleToChoose(favoriteReciterIds))
+                        if (!open) fold()
+                    } else {
+                        fold()
+                    }
+                }
+                item(key = "group-${group.name}") {
+                    val together = group.together
+                    Box(
+                        Modifier
+                            .inkBlockWash(standsForChosen, washInk, pageMargin, ruleTop = true) { true }
+                            .padding(vertical = BlockPad),
+                    ) {
+                        ReciterChoiceRow(
+                            reciter = group.voices.first().reciter,
+                            kind = ReciterRowKind.Group,
+                            selected = standsForChosen,
+                            onSelect = choose,
+                            favorite = !open && ids.any { it in favoriteReciterIds },
+                            detail = groupDetail(group, chosen.takeIf { standsForChosen }),
+                            portrait = {
+                                ReciterPortrait(
+                                    group.voices.first().reciter,
+                                    kept = chaptersProgressFraction(together) ?: 0f,
                                 )
-                            } else {
-                                chapterFactLine(row, downloading, waiting, chapterPaused)
                             },
-                            kept = live || row.complete,
-                            share = share,
-                            action = chapterActionLabel(row, downloading, waiting, chapterPaused),
-                            canLetGo = chapterCanLetGo(row, downloading, waiting, chapterPaused),
-                            prompt = deletePrompt(row.bytes).takeIf { confirming },
-                            enabled = deleting == null && !chapterReconciling,
-                            onAction = { action ->
-                                pending = null
-                                when (action) {
-                                    "Download" -> RecitationDownloads.downloadChapter(
-                                        context,
-                                        reciterRow.reciter,
-                                        row.surah,
-                                    )
-                                    "Resume" -> RecitationDownloads.resumeChapter(
-                                        context,
-                                        reciterRow.reciter,
-                                        row.surah,
-                                    )
-                                    "Pause" -> RecitationDownloads.pauseChapter(
-                                        reciterId,
-                                        row.surah.id,
-                                    )
-                                }
-                            },
-                            onArm = { pending = Pending.DeleteChapter(reciterId, row.surah.id) },
-                            onDelete = {
-                                delete(Pending.DeleteChapter(reciterId, row.surah.id)) {
-                                    RecitationDownloads.clearChapter(
-                                        context,
-                                        reciterRow.reciter,
-                                        row.surah,
-                                    )
-                                }
-                            },
+                            note = listOfNotNull(
+                                chosen?.let { "${it.style} chosen" },
+                                voiceKeptFact(together),
+                            ).joinToString().ifEmpty { null },
+                            pageMargin = pageMargin,
+                            trailing = { DisclosureChevron(expanded = open) },
+                            onOpen = fold,
+                            openLabel = if (open) "Hide styles" else "Show styles",
                         )
                     }
+                }
+                if (groupFold.present) {
+                    // The first style's band stays off the portrait's ring.
+                    item(key = "styles-${group.name}") {
+                        Spacer(Modifier.unfolds(FoldPlace(groupFold, 0)).height(4.dp))
+                    }
+                    group.voices.forEachIndexed { i, one -> voice(one, FoldPlace(groupFold, i + 1)) }
                 }
             }
             item(key = "reciters-foot") { Spacer(Modifier.height(48.dp)) }
         }
     }
+}
+
+/** Every fold on the page: each voice's chapters, and each reciter's styles. */
+private class ReciterFolds(
+    reciters: List<Reciter>,
+    private val chapterCount: Int,
+    private val list: LazyListState,
+    density: Density,
+) {
+    private val guess = with(density) { 54.dp.roundToPx() }
+    private val soft = with(density) { 84.dp.roundToPx() }
+
+    /** How far past the edge rows are made ready. */
+    val ahead = guess * 2
+
+    // Unobserved: this is asked while the list is being laid out, and answers
+    // with how it last stood.
+    private fun roomUnder(head: String): Int = Snapshot.withoutReadObservation {
+        val info = list.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.key == head }
+        // A row more than shows, so rows joining past the edge are never seen.
+        info.viewportEndOffset - (item?.let { it.offset + it.size } ?: 0) + guess
+    }
+
+    /** Rows enough to fill the screen whatever they measure. */
+    fun screenful(): Int = Snapshot.withoutReadObservation {
+        list.layoutInfo.viewportSize.height / (guess * 3 / 4) + 3
+    }
+
+    // A lone voice's fold starts with the row for all its chapters.
+    private val several = reciterGroups(reciters.map { ReciterDownloads(it, emptyList()) })
+        .filter { it.several }
+        .associate { group -> group.name to group.voices.map { it.reciter } }
+    val chapters: Map<Int, PaperFold> = reciters.associate { reciter ->
+        val rows = if (reciter.name in several) chapterCount else chapterCount + 1
+        reciter.id to PaperFold(rows, guess, soft) { roomUnder("reciter-${reciter.id}") }
+    }
+
+    // Row 0 is the air above the first style.
+    val styles: Map<String, PaperFold> = several.mapValues { (name, voices) ->
+        PaperFold(
+            rows = voices.size + 1,
+            guess = guess,
+            soft = soft,
+            inner = listOf(null) + voices.map { chapters.getValue(it.id) },
+        ) { roomUnder("group-$name") }
+    }
+
+    fun fit(rows: List<ReciterDownloads>): Boolean =
+        rows.size == chapters.size && rows.all { it.reciter.id in chapters && it.chapters.size == chapterCount }
 }
 
 /**
@@ -504,22 +749,7 @@ private fun DownloadRow(
     val armed = prompt != null
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Under the portrait and its ring, a smaller one of its own.
-        KeptWheel(
-            share = share,
-            action = action,
-            description = prompt?.let { "$it, $subject" } ?: "${action.removeSuffix(" all")} $subject",
-            enabled = enabled,
-            armed = armed,
-            onHold = onArm.takeIf { canLetGo && !armed },
-            onClick = {
-                when {
-                    armed -> onDelete()
-                    action == "Delete" -> onArm()
-                    else -> onAction(action)
-                }
-            },
-            modifier = Modifier.width(ReciterPortraitSizeDp.dp),
-        )
+        DownloadWheel(subject, share, action, prompt, canLetGo, enabled, onAction, onArm, onDelete)
         Spacer(Modifier.width(ReciterPortraitGapDp.dp))
         Column(
             modifier = Modifier
@@ -548,4 +778,70 @@ private fun DownloadRow(
             )
         }
     }
+}
+
+/**
+ * The rule between a total and the chapters it totals, as in a ledger. Page ink,
+ * and only between the margins: a green line out to the sheet's edges is the
+ * chosen block's.
+ */
+@Composable
+private fun TotalsRule() {
+    val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = TotalsRuleAlpha)
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(9.dp)
+            .drawBehind {
+                val weight = 0.75.dp.toPx()
+                drawRect(ink, Offset(0f, (size.height - weight) / 2f), Size(size.width, weight))
+            },
+    )
+}
+
+private const val TotalsRuleAlpha = 0.2f
+
+/** A recording's or a chapter's ring, wired for the two taps that delete. */
+@Composable
+private fun DownloadWheel(
+    subject: String,
+    share: Float,
+    action: String,
+    prompt: String?,
+    canLetGo: Boolean,
+    enabled: Boolean,
+    onAction: (String) -> Unit,
+    onArm: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val armed = prompt != null
+    KeptWheel(
+        share = share,
+        action = action,
+        description = prompt?.let { "$it, $subject" } ?: "${action.removeSuffix(" all")} $subject",
+        enabled = enabled,
+        armed = armed,
+        onHold = onArm.takeIf { canLetGo && !armed },
+        onClick = {
+            when {
+                armed -> onDelete()
+                action == "Delete" -> onArm()
+                else -> onAction(action)
+            }
+        },
+        modifier = Modifier.width(ReciterPortraitSizeDp.dp),
+    )
+}
+
+/** A folded group's facts, with the style in use picked out in darker ink. */
+@Composable
+private fun groupDetail(group: ReciterGroup, chosen: Reciter?): AnnotatedString {
+    val line = reciterGroupLine(group.voices.map { it.reciter })
+    val at = chosen?.let { line.indexOf(it.style) } ?: -1
+    if (at < 0) return AnnotatedString(line)
+    val ink = MaterialTheme.colorScheme.onSurface
+    return AnnotatedString(
+        line,
+        listOf(AnnotatedString.Range(SpanStyle(color = ink, fontWeight = FontWeight.SemiBold), at, at + chosen!!.style.length)),
+    )
 }

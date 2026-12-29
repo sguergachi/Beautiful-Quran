@@ -99,9 +99,11 @@ private val RECITER_RIWAYA_BY_SLUG = mapOf(
     "Noreen_Siddiq_128kbps" to "ad-Duri",
 )
 
+fun reciterRiwaya(reciter: Reciter): String? = RECITER_RIWAYA_BY_SLUG[reciter.slug]
+
 /** A voice's facts under its name: style and riwāya. */
 fun reciterVoiceLine(reciter: Reciter): String =
-    listOfNotNull(reciter.style, RECITER_RIWAYA_BY_SLUG[reciter.slug]).joinToString(" · ")
+    listOfNotNull(reciter.style, reciterRiwaya(reciter)).joinToString(" · ")
 
 /** The recording's facts, read with its chapters: audio quality and source. */
 fun reciterSourceLine(reciter: Reciter): String =

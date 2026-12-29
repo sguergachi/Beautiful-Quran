@@ -34,6 +34,15 @@ class ReciterQuickPicksTest {
     }
 
     @Test
+    fun aRowSaysItsStyleOnlyBesideTheSameNameAgain() {
+        val mujawwad = reciter(11).copy(name = "Reciter 3", style = "Mujawwad")
+        assertEquals(setOf(3, 11), reciterPickerNeedsStyle(listOf(reciter(1), reciter(3), mujawwad)))
+        assertEquals(emptySet<Int>(), reciterPickerNeedsStyle(listOf(reciter(1), mujawwad)))
+        // The link counts people, as the leaf it opens lists them.
+        assertEquals(10, reciterQuickPicks(catalog + mujawwad, setOf(1), selectedId = 1).total)
+    }
+
+    @Test
     fun anEmptyFavouriteSetStillShowsTheCurrentVoice() {
         val picks = reciterQuickPicks(catalog, favoriteIds = emptySet(), selectedId = 4)
         assertEquals(listOf(4), picks.favorites.map { it.id })

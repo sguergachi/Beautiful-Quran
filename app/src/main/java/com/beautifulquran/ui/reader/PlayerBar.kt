@@ -73,6 +73,9 @@ import kotlinx.coroutines.Job
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -561,9 +564,19 @@ private fun ReciterQuickPicker(
         height = { 0.dp..maxHeight },
         onPulledClosed = onPulledClosed,
     ) {
+        val needsStyle = remember(rows) { reciterPickerNeedsStyle(rows) }
+        val styleInk = QuranTheme.ink.muted
         rows.forEach { reciter ->
             ReciterChoiceRow(
                 reciter = reciter,
+                title = buildAnnotatedString {
+                    append(reciter.name)
+                    if (reciter.id in needsStyle) {
+                        withStyle(SpanStyle(color = styleInk, fontWeight = FontWeight.Normal)) {
+                            append(" · ${reciter.style}")
+                        }
+                    }
+                },
                 selected = reciter.id == picks.selectedId,
                 onSelect = { onSelect(reciter) },
             )
