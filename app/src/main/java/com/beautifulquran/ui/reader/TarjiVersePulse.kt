@@ -52,18 +52,6 @@ internal object TarjiVersePulse {
         override fun feed(detector: Tarji, hop: Int) = detector.onHop(voice, hop)
     }
 
-    /** Plain samples, measured by [Tarji] itself: the checks' recordings. */
-    class Decoded(val pcm: FloatArray, val hopSamples: Int, override val hopMs: Double) : Heard {
-        private val scratch = FloatArray(hopSamples)
-        override val hops get() = pcm.size / hopSamples
-        override val originMs get() = 0.0
-        override fun feed(detector: Tarji, hop: Int) {
-            detector.hopSamples = hopSamples
-            pcm.copyInto(scratch, 0, hop * hopSamples, (hop + 1) * hopSamples)
-            detector.onSamples8k(scratch)
-        }
-    }
-
     /** A verse's voice, and for a whole verse the bar it sets for drama. */
     class Judged(val voice: VerseVoice, val reference: TarjiVoiceReference?)
 
@@ -122,22 +110,14 @@ internal object TarjiVersePulse {
      * draws in green as the reader's output (`tarjiAcceptedPulseWave`), so a
      * word's line and its lab graph are one picture. Windows may overlap. Pure.
      */
-    fun lines(
-        audio: Heard,
-        knobs: TarjiLabKnobs,
-        windows: List<Window>,
-        mode: TarjiDetectorMode = TarjiDetectorMode.Current,
-        reciterId: Int = 0,
-        wanted: () -> Boolean = { true },
-    ): List<FloatArray> = judge(audio, knobs, mode, reciterId, wanted).voice.lines(windows, audio.hopMs)
-
-    private fun VerseVoice.lines(windows: List<Window>, hopMs: Double): List<FloatArray> = windows.map { window ->
-        FloatArray(((window.endMs - window.startMs) / hopMs).toInt().coerceAtLeast(2)).also { line ->
-            for (hop in 0 until size) {
-                val ms = msAt(hop).toDouble()
-                if (ms < window.startMs || ms >= window.endMs) continue
-                line[((ms - window.startMs) / hopMs).toInt().coerceIn(0, line.lastIndex)] =
-                    (pulse[hop] * gain[hop]).coerceIn(-1f, 1f)
+    fun lines(voice: VerseVoice, windows: List<Window>): List<FloatArray> = windows.map { window ->
+        FloatArray(((window.endMs - window.startMs) / voice.hopMs).toInt().coerceAtLeast(2)).also { line ->
+            for (hop in voice.hopAt(window.startMs.toFloat()) until voice.size) {
+                val ms = voice.msAt(hop).toDouble()
+                if (ms < window.startMs) continue
+                if (ms >= window.endMs) break
+                line[((ms - window.startMs) / voice.hopMs).toInt().coerceIn(0, line.lastIndex)] =
+                    (voice.pulse[hop] * voice.gain[hop]).coerceIn(-1f, 1f)
             }
         }
     }
@@ -186,10 +166,12 @@ internal object TarjiVersePulse {
     enum class Outcome { Done, Failed }
 
     private data class Key(val reciter: Int, val surah: Int, val ayah: Int, val url: String,
-                           val mode: TarjiDetectorMode, val knobs: TarjiLabKnobs,
-                           val version: Int = 1)
+                           val mode: TarjiDetectorMode, val knobs: TarjiLabKnobs)
     private data class ChapterKey(val reciter: Int, val surah: Int)
-    private class Result(val key: Key, val lines: Map<Int, FloatArray>, val windows: Map<Int, Window>, val light: VerseLight)
+    private class Result(val key: Key, val light: VerseLight, val audioMs: Double, val segments: List<Segment>) {
+        /** Each word's window and line, for the Ink Lab: worked out only while it marks candidates. */
+        var marks: Map<Int, Pair<Window, FloatArray>>? = null
+    }
 
     // Main thread only. A verse is read once and kept ([VerseReading]):
     // retuning the detector reruns only its rules, a fraction of the work.
@@ -290,29 +272,30 @@ internal object TarjiVersePulse {
                 knobs != detectorKnobs(InkEngine.tuning)) throw kotlinx.coroutines.CancellationException("retuned")
         }
         checkCurrent()
-        results[key]?.let { apply(ayah, it); return Outcome.Done }
+        val known = results[key]
+        if (known != null && (known.marks != null || !InkEngine.tarjiMarkCandidates)) {
+            apply(ayah, known)
+            return Outcome.Done
+        }
         working++
         try {
-            val heard = readAudio()
+            val heard = if (known == null) readAudio() else null
             checkCurrent()
             // On the engine's own efficiency core: a verse is a few milliseconds, and never waited for.
             val result = withContext(com.beautifulquran.playback.QuietLevels.dispatcher) {
                 val job = coroutineContext[Job]
-                val windows = windows(ayah, segments, heard.audioMs)
-                val voice = judge(heard, knobs, mode, reciter.id) { job?.isActive != false && wanted() }.voice
-                Result(key, windows.keys.zip(voice.lines(windows.values.toList(), heard.hopMs)).toMap(), windows,
-                    VerseLight(voice, segments))
+                val result = known ?: Result(key, VerseLight(judge(heard!!, knobs, mode, reciter.id) {
+                    job?.isActive != false && wanted()
+                }.voice, segments), heard.audioMs, segments)
+                if (InkEngine.tarjiMarkCandidates) {
+                    val windows = windows(ayah, segments, result.audioMs)
+                    result.marks = windows.keys.zip(windows.values.zip(lines(result.light.voice, windows.values.toList()))).toMap()
+                }
+                result
             }
             checkCurrent()
             results[key] = result
             apply(ayah, result)
-            val strongest = result.lines.maxByOrNull { (_, line) -> line.maxOfOrNull { kotlin.math.abs(it) } ?: 0f }
-            lastReport = "$name ${reciter.name}: " +
-                "%.1f s of audio, ".format(heard.audioMs / 1000.0) +
-                "${segments.size} timings, ${result.lines.size} lines" +
-                (strongest?.let { (position, line) ->
-                    ", strongest %.2f on word $position".format(line.maxOfOrNull { kotlin.math.abs(it) } ?: 0f)
-                } ?: "")
             lastFailure = null
             return Outcome.Done
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -340,11 +323,16 @@ internal object TarjiVersePulse {
         lit.addLast(verse)
         lights[verse] = result.light
         while (lit.size > LIT_KEPT) lights.remove(lit.removeFirst())
-        for (word in ayah.words) {
-            val line = result.lines[word.position] ?: continue
-            val window = result.windows.getValue(word.position)
-            InkEngine.tarjiTrace(ayah.surahId, ayah.number, word.position).set(line, window.startMs.toFloat(), (window.endMs - window.startMs).toFloat())
+        val marks = result.marks ?: return
+        for ((position, mark) in marks) {
+            val (window, line) = mark
+            InkEngine.tarjiTrace(ayah.surahId, ayah.number, position)
+                .set(line, window.startMs.toFloat(), (window.endMs - window.startMs).toFloat())
         }
+        val strongest = marks.mapValues { (_, mark) -> mark.second.maxOfOrNull { kotlin.math.abs(it) } ?: 0f }.maxByOrNull { it.value }
+        lastReport = "${ayah.surahId}:${ayah.number}: %.1f s of audio, ".format(result.audioMs / 1000.0) +
+            "${result.segments.size} timings, ${marks.size} lines" +
+            (strongest?.let { ", strongest %.2f on word ${it.key}".format(it.value) } ?: "")
     }
 
     private const val LIT_KEPT = 24
@@ -370,7 +358,7 @@ internal fun RequestTarjiPulseLines(ayah: Ayah, active: Boolean = false) {
     val knobs = TarjiVersePulse.detectorKnobs(tuning)
     val app = context.applicationContext as? com.beautifulquran.QuranApp
     val reciterId = app?.settings?.settings?.collectAsState()?.value?.reciterId
-    androidx.compose.runtime.LaunchedEffect(ayah, knobs, reciterId, mode) {
+    androidx.compose.runtime.LaunchedEffect(ayah, knobs, reciterId, mode, InkEngine.tarjiMarkCandidates) {
         InkEngine.clearTarjiTraces(ayah.surahId, ayah.number)
         // A dial being dragged changes the key every frame; wait for it to
         // rest before doing anything, and let the restart cancel the rest.

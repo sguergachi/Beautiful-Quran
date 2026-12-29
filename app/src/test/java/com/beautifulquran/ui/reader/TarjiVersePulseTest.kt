@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 
 class TarjiVersePulseTest {
 
-    private val audio = TarjiVersePulse.Decoded(Hani214.pcm(), Hani214.HOP_SAMPLES, Hani214.HOP_MS)
+    private val audio = Decoded(Hani214.pcm(), Hani214.HOP_SAMPLES, Hani214.HOP_MS)
     private val audioMs = audio.pcm.size / audio.hopSamples * audio.hopMs
     /** The fixture starts 12 270 ms into the verse; its final word at 17 330. */
     private val finalStart = Hani214.FINAL_WORD_START_MS - Hani214.START_MS
@@ -38,7 +38,7 @@ class TarjiVersePulseTest {
         // audio — same settings, same span.
         val exported = sample("hani_2_14_w16_tuned.json")
         val lab = tarjiAcceptedPulseWave(analyzeTarjiCapture(TarjiLabCodec.toCapture(exported), exported.knobs))
-        val line = TarjiVersePulse.lines(
+        val line = linesOf(
             audio, exported.knobs, listOf(TarjiVersePulse.Window(labStart, audioMs)),
         ).single()
         // The lab's capture starts on the same instant, to within a hop or two.
@@ -72,10 +72,10 @@ class TarjiVersePulseTest {
         val strengths = (0 until 40).map { phase ->
             val dropped = phase * 4
             val offsetMs = dropped * Hani214.HOP_MS / Hani214.HOP_SAMPLES
-            val shifted = TarjiVersePulse.Decoded(
+            val shifted = Decoded(
                 audio.pcm.copyOfRange(dropped, audio.pcm.size), audio.hopSamples, audio.hopMs,
             )
-            TarjiVersePulse.lines(
+            linesOf(
                 shifted, HANI_TUNING.copy(minVolume = 0.06f),
                 listOf(TarjiVersePulse.Window(labStart - offsetMs, audioMs - offsetMs)),
             ).single().maxOf { abs(it) }
@@ -89,8 +89,8 @@ class TarjiVersePulseTest {
     fun `Hani's closing word of the Fatihah draws a wave under the shipped tuning`() {
         val exported = sample("hani_1_7_w9_tuned.json")
         val capture = TarjiLabCodec.toCapture(exported)
-        val heard = TarjiVersePulse.Decoded(capture.pcm, capture.hopSamples, exported.hopContentDurationMs.toDouble())
-        val line = TarjiVersePulse.lines(
+        val heard = Decoded(capture.pcm, capture.hopSamples, exported.hopContentDurationMs.toDouble())
+        val line = linesOf(
             heard, HANI_TUNING, listOf(TarjiVersePulse.Window(0.0, capture.hopCount * heard.hopMs)),
         ).single()
         assertTrue("crest ${line.max()} trough ${line.min()}", line.max() > 0.3f && line.min() < -0.3f)
@@ -99,7 +99,7 @@ class TarjiVersePulseTest {
     @Test
     fun `a volume threshold keeps the pulse to a full voice`() {
         val window = listOf(TarjiVersePulse.Window(labStart, audioMs))
-        fun swing(minVolume: Float) = TarjiVersePulse.lines(
+        fun swing(minVolume: Float) = linesOf(
             audio, Hani214.knobs.copy(minVolume = minVolume), windows = window,
         ).single().maxOf { abs(it) }
         val open = swing(0f)
@@ -118,7 +118,7 @@ class TarjiVersePulseTest {
     fun `work no longer wanted is abandoned, and paint dials do not ask for it again`() {
         var asked = 0
         val abandoned = runCatching {
-            TarjiVersePulse.lines(audio, Hani214.knobs, listOf(TarjiVersePulse.Window(0.0, audioMs))) {
+            linesOf(audio, Hani214.knobs, listOf(TarjiVersePulse.Window(0.0, audioMs))) {
                 ++asked < 3
             }
         }

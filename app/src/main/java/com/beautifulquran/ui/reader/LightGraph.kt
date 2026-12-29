@@ -63,7 +63,7 @@ internal fun lightGraph(
     val until = voice.hopAt(endMs)
     for (event in events) for (hop in maxOf(event.first, first)..minOf(event.last, until)) {
         tremble[hop - first] = InkEngine.glintResonance(
-            true, voice.pulse[hop], voice.gain[hop], t.glintResonanceDepth, t.glintResonance).light
+            voice.pulse[hop], voice.gain[hop], t.glintResonanceDepth, t.glintResonance)
     }
     smooth(tremble, bothWays(t.tarjiLightSmoothMs * speed) / step)
 

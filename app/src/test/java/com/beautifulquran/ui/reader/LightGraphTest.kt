@@ -150,7 +150,7 @@ class LightGraphTest {
         val knobs = TarjiLabKnobs.fromTuning(t)
         val peaks = (0 until 20).map { phase ->
             val dropped = phase * 9
-            val audio = TarjiVersePulse.Decoded(minshawi.copyOfRange(dropped, minshawi.size), 176, 176 * 1000.0 / 8820)
+            val audio = Decoded(minshawi.copyOfRange(dropped, minshawi.size), 176, 176 * 1000.0 / 8820)
             val voice = TarjiVersePulse.judge(audio, knobs, TarjiDetectorMode.Current).voice
             val start = 2000f - dropped / 8.82f
             eventsOf(voice, listOf(start..voice.msAt(voice.size - 1))).single()

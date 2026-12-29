@@ -209,7 +209,7 @@ chosen loop. Release bridges brief detection gaps, while the real end of a
 hold still uses its own fast decay.
 
 Each detector edit replays the same PCM through the shared pure extractor and
-selected detector used by the live audio tap. Background analysis is canceled
+selected detector the reader judges a verse with. Background analysis is canceled
 on a new target, mode, import, or exit; a result can publish only for its
 original capture, knobs and mode.
 During a drag, one worker coalesces edits into the latest replay instead of

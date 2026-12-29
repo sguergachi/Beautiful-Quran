@@ -347,8 +347,8 @@ fun ReaderScreen(
     val markHoldHost = rememberMarkHoldHost()
     LaunchedEffect(surahId) { viewModel.load(surahId) }
     // The glow themes' word light, ready before the first word is said.
-    val lightInkOn = LocalQuranAccents.current.glintInk != null && InkEngine.tuning.activeLightInk != null
-    LaunchedEffect(lightInkOn) { if (lightInkOn) LightInk.prime() }
+    val lit = lightInkOn(LocalQuranAccents.current.glintInk) != null
+    LaunchedEffect(lit) { if (lit) LightInk.prime() }
     DisposableEffect(onAyahSelectorExpandedChange) {
         onDispose { onAyahSelectorExpandedChange(false) }
     }

@@ -48,21 +48,12 @@ internal object TarjiEarPulse {
         }
 
     /**
-     * Pulse at [hop] of [series], a ring of [size] slots holding hops
-     * [oldest]..[newest] (a plain array is a ring that never wraps).
-     * [floor] is the smallest flutter, as a fraction of the level, that is
-     * shown at full swing.
+     * Pulse at [hop] of [series]. [floor] is the smallest flutter, as a
+     * fraction of the level, that is shown at full swing.
      */
-    fun at(
-        series: FloatArray,
-        size: Int,
-        hop: Int,
-        oldest: Int,
-        newest: Int,
-        periodHops: Int,
-        floor: Float,
-    ): Float {
-        if (newest < oldest) return 0f
+    fun at(series: FloatArray, hop: Int, periodHops: Int, floor: Float): Float {
+        val newest = series.lastIndex
+        if (newest < 0) return 0f
         val half = periodHops / 2
         var sumSq = 0f
         var level = 0f
@@ -72,13 +63,13 @@ internal object TarjiEarPulse {
             var mean = 0f
             for (k in j - half..j + half) {
                 val weight = if (periodHops % 2 == 0 && (k == j - half || k == j + half)) 0.5f else 1f
-                mean += weight * series[k.coerceIn(oldest, newest) % size]
+                mean += weight * series[k.coerceIn(0, newest)]
             }
             mean /= if (periodHops % 2 == 0) periodHops.toFloat() else (2 * half + 1).toFloat()
             // A 1-2-1 blur takes the pitch-period beat out of a 20 ms RMS.
-            val value = (series[(j - 1).coerceIn(oldest, newest) % size] +
-                2f * series[j.coerceIn(oldest, newest) % size] +
-                series[(j + 1).coerceIn(oldest, newest) % size]) * 0.25f
+            val value = (series[(j - 1).coerceIn(0, newest)] +
+                2f * series[j.coerceIn(0, newest)] +
+                series[(j + 1).coerceIn(0, newest)]) * 0.25f
             val residual = value - mean
             sumSq += residual * residual
             if (j == hop) {
@@ -103,17 +94,18 @@ internal object TarjiEarPulse {
         usesAmplitude: BooleanArray,
         hopMs: Double,
         from: Int,
-    ): FloatArray {
-        val newest = hopRms.size - 1
-        return FloatArray(hopRms.size - from) { i ->
-            val hop = from + i
-            val period = periodHops(rateHz[hop], hopMs)
-            if (usesAmplitude[hop]) {
-                at(hopRms, hopRms.size, hop, 0, newest, period, AMPLITUDE_FLOOR)
-            } else {
-                between(pitch, hop + pitchLeadHops[hop], period, PITCH_FLOOR)
-            }
-        }
+    ): FloatArray = FloatArray(hopRms.size - from) { i ->
+        pulse(hopRms, pitch, pitchLeadHops, rateHz, usesAmplitude, hopMs, from + i)
+    }
+
+    /** The pulse of [hop], [into] it from its centre: of its strength, or of its pitch, as [usesAmplitude] has it. */
+    fun pulse(
+        hopRms: FloatArray, pitch: FloatArray, pitchLeadHops: FloatArray, rateHz: FloatArray,
+        usesAmplitude: BooleanArray, hopMs: Double, hop: Int, into: Float = 0f,
+    ): Float {
+        val period = periodHops(rateHz[hop], hopMs)
+        return if (usesAmplitude[hop]) between(hopRms, hop + into, period, AMPLITUDE_FLOOR)
+            else between(pitch, hop + into + pitchLeadHops[hop], period, PITCH_FLOOR)
     }
 
     /** [at] between two hops of [series]: at [centre], counted in hops. */
@@ -121,8 +113,8 @@ internal object TarjiEarPulse {
         val newest = series.lastIndex
         val at = centre.coerceIn(0f, newest.toFloat())
         val first = at.toInt()
-        val a = at(series, series.size, first, 0, newest, periodHops, floor)
-        val b = at(series, series.size, minOf(first + 1, newest), 0, newest, periodHops, floor)
+        val a = at(series, first, periodHops, floor)
+        val b = at(series, minOf(first + 1, newest), periodHops, floor)
         return a + (at - first) * (b - a)
     }
 

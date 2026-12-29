@@ -1,6 +1,5 @@
 package com.beautifulquran.playback
 
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log10

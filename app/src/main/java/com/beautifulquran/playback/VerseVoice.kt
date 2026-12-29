@@ -13,7 +13,7 @@ internal class VoiceEvent(val first: Int, val last: Int, val startMs: Float, val
  * here is measured while it plays.
  */
 internal class VerseVoice(
-    private val hopMs: Double,
+    val hopMs: Double,
     private val originMs: Double,
     rms: FloatArray,
     pitchHz: FloatArray,
@@ -36,12 +36,8 @@ internal class VerseVoice(
 
     /** The voice's own flutter as each hop ends, −1..1 ([TarjiEarPulse]); 0 where no tremble is shown. */
     val pulse = FloatArray(size) { hop ->
-        if (gain[hop] <= 0f) 0f else TarjiEarPulse.between(
-            if (usesAmplitude[hop]) rms else pitchHz,
-            hop + 0.5f + if (usesAmplitude[hop]) 0f else pitchLeadHops[hop],
-            TarjiEarPulse.periodHops(rateHz[hop], hopMs),
-            if (usesAmplitude[hop]) TarjiEarPulse.AMPLITUDE_FLOOR else TarjiEarPulse.PITCH_FLOOR,
-        )
+        if (gain[hop] <= 0f) 0f
+        else TarjiEarPulse.pulse(rms, pitchHz, pitchLeadHops, rateHz, usesAmplitude, hopMs, hop, into = 0.5f)
     }
 
     val events: List<VoiceEvent> = ArrayList<VoiceEvent>().also { found ->

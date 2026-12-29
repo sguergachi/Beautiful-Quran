@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextLayoutInput
 import androidx.compose.ui.text.TextLayoutResult
+import com.beautifulquran.ui.theme.GLOW_BLOOM_RADIUS
+import com.beautifulquran.ui.theme.GLOW_VEIL_RADIUS
 import com.beautifulquran.ui.theme.setManagedColorUniform
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
@@ -50,14 +52,15 @@ object LightInk {
     private var primed = false
 
     /**
-     * Runs the build once on a made-up letter. Code the runtime has not compiled
-     * yet takes twenty times as long (1.1 s for one word on a fresh install), and
-     * every word after the first waits behind it.
+     * Compiles the shader, and runs the build once on a made-up letter: code the
+     * runtime has not compiled yet takes twenty times as long (1.1 s for one word
+     * on a fresh install), and every word after the first waits behind it.
      */
     fun prime() {
         if (!supported || primed) return
         primed = true
         worker.execute {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { Program.shader }
             val size = 200
             val ring = ByteArray(size * size) {
                 val d = kotlin.math.hypot(it % size - 100f, it / size - 100f)
@@ -80,8 +83,6 @@ object LightInk {
         val bloomAlpha: Float,
         val haloAlpha: Float,
         val veilAlpha: Float,
-        val bloomRadius: Float,
-        val veilRadius: Float,
         val rtl: Boolean,
         /** Host x of the edge the wash enters by, its soft edge's width and how far its head has come. */
         val leading: Float,
@@ -110,10 +111,41 @@ object LightInk {
         internal val phaseY: Float,
         internal val coarsePad: Float,
         internal val cell: Float,
+        /** How bright each coarse level still is so many cells in from the edge ([LightInkField.rims]). */
+        private val rims: Array<FloatArray>,
     ) {
         internal val bytes: Int get() = fine.byteCount + coarse.byteCount
-        internal var shader: Any? = null
-        internal var color = Color.Unspecified
+        internal val fineShader = texture(fine)
+        internal val coarseShader = texture(coarse)
+
+        /**
+         * Cells of dark margin on every side when its levels are drawn at
+         * [weights] (18, as [lightInkWeights] gives them): all of them together
+         * come to too little there to move the page by one step of 255.
+         */
+        internal fun margin(weights: FloatArray): Int {
+            val most = ((coarsePad - finePad) / cell).toInt()
+            var k = 0
+            while (k < most) {
+                var light = 0f
+                for (level in rims.indices) {
+                    val at = (level + 3) * 3
+                    light += rims[level].let { it[minOf(k, it.lastIndex)] } * maxOf(weights[at], weights[at + 1], weights[at + 2], 0f)
+                }
+                if (light > UNSEEN) break
+                k++
+            }
+            return k
+        }
+
+        private companion object {
+            const val UNSEEN = 0.25f / 255f
+
+            // Nothing past the edge: clamped, a mark touching it would be drawn on as a bar.
+            fun texture(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) filterMode = BitmapShader.FILTER_MODE_LINEAR
+            }
+        }
     }
 
     private data class Key(val input: TextLayoutInput, val phaseX: Float, val phaseY: Float)
@@ -152,8 +184,7 @@ object LightInk {
         if (key in pending || key in empty) return null
         val capture = capture(layout, key.phaseX, key.phaseY)
         if (capture == null) {
-            if (empty.size > EMPTY_LIMIT) empty.clear()
-            empty += key
+            rememberEmpty(key)
             return null
         }
         pending += key
@@ -161,14 +192,26 @@ object LightInk {
             val word = runCatching { build(capture) }.getOrNull()
             main.post {
                 pending -= key
-                if (word != null) cache.put(key, word) else {
-                    if (empty.size > EMPTY_LIMIT) empty.clear()
-                    empty += key
-                }
+                if (word != null) cache.put(key, word) else rememberEmpty(key)
                 generation.intValue++
             }
         }
         return null
+    }
+
+    private fun rememberEmpty(key: Key) {
+        if (empty.size > EMPTY_LIMIT) empty.clear()
+        empty += key
+    }
+
+    /**
+     * Whether a word ahead of the voice may be asked for now. One at a time: a
+     * line warms several, and drawing them all in one frame is a long frame. It
+     * subscribes the caller's draw, which comes back as each one lands.
+     */
+    fun mayWarm(): Boolean {
+        generation.intValue
+        return supported && pending.isEmpty()
     }
 
     /** The part of a pixel [origin] is past a whole one, to the nearest eighth so close words share a drawing. */
@@ -186,16 +229,21 @@ object LightInk {
         // At the screen's own resolution, so its edge pixels are the page's.
         val width = layout.size.width + pad * 2 + 1
         val height = layout.size.height + pad * 2 + 1
+        val mask = draw(layout, width, height) { translate(pad + phaseX, pad + phaseY) }
+        return Capture(mask, width, height, pad, phaseX, phaseY, density)
+    }
+
+    /** [layout]'s coverage on a canvas of [width] by [height], a byte a pixel, standing where [place] puts it. */
+    private inline fun draw(layout: TextLayoutResult, width: Int, height: Int, place: Canvas.() -> Unit): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
         val canvas = Canvas(android.graphics.Canvas(bitmap))
-        canvas.translate(pad + phaseX, pad + phaseY)
+        canvas.place()
         layout.multiParagraph.paint(canvas, color = Color.White)
-        val bytes = ByteArray(bitmap.rowBytes * height)
-        bitmap.copyPixelsToBuffer(ByteBuffer.wrap(bytes))
         val stride = bitmap.rowBytes
+        val bytes = ByteArray(stride * height)
+        bitmap.copyPixelsToBuffer(ByteBuffer.wrap(bytes))
         bitmap.recycle()
-        val mask = if (stride == width) bytes else ByteArray(width * height) { bytes[it / width * stride + it % width] }
-        return Capture(mask, width, height, pad, phaseX, phaseY, density)
+        return if (stride == width) bytes else ByteArray(width * height) { bytes[it / width * stride + it % width] }
     }
 
     /**
@@ -207,17 +255,13 @@ object LightInk {
         val most = COARSE_PAD_DP * density
         val width = ceil((layout.size.width + most * 2) / PROBE).toInt()
         val height = ceil((layout.size.height + most * 2) / PROBE).toInt()
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
-        val canvas = Canvas(android.graphics.Canvas(bitmap))
-        canvas.scale(1f / PROBE, 1f / PROBE)
-        canvas.translate(most, most)
-        layout.multiParagraph.paint(canvas, color = Color.White)
-        val bytes = ByteArray(bitmap.rowBytes * height)
-        bitmap.copyPixelsToBuffer(ByteBuffer.wrap(bytes))
-        val over = LightInkField.overhang(bytes, bitmap.rowBytes, width, height, most / PROBE,
+        val mask = draw(layout, width, height) {
+            scale(1f / PROBE, 1f / PROBE)
+            translate(most, most)
+        }
+        val over = LightInkField.overhang(mask, width, height, most / PROBE,
             layout.size.width / PROBE, layout.size.height / PROBE) * PROBE
-        bitmap.recycle()
-        return ceil(maxOf(FINE_PAD_DP * density, over + BLUR_ROOM_DP * density).coerceAtMost(most)).toInt()
+        return ceil((over + BLUR_ROOM_DP * density).coerceAtMost(most)).toInt()
     }
 
     /** The worker's own arrays, kept between words: a word's worth is some 1 MB of garbage otherwise. */
@@ -265,6 +309,7 @@ object LightInk {
             phaseY = c.phaseY,
             coarsePad = pad,
             cell = cell,
+            rims = Array(3) { LightInkField.rims(far[it], w, h) },
         )
     }
 
@@ -276,7 +321,7 @@ object LightInk {
     /** Draw [word], whose layout's origin sits at [originX], [originY], lit as [frame] says. */
     fun DrawScope.drawLightInk(word: Word, originX: Float, originY: Float, frame: Frame) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || frame.layer <= 0f) return
-        val shader = shaderFor(word)
+        val shader = Program.shader
         // Its pixels on the page's: what is left of the origin is a whole number.
         val left = (originX - word.phaseX).roundToInt() - word.coarsePad
         val top = (originY - word.phaseY).roundToInt() - word.coarsePad
@@ -285,35 +330,50 @@ object LightInk {
         veilTint[1] = ratio(veil.green, frame.color.green)
         veilTint[2] = ratio(veil.blue, frame.color.blue)
         val t = frame.tuning
+        val flame = frame.flame
         lightInkWeights(
-            t, frame.glowRadiusDp, frame.bloomAlpha, frame.haloAlpha, if (frame.flame) 0f else frame.veilAlpha,
-            frame.bloomRadius, frame.veilRadius, veilTint, weights,
-            corona = if (frame.flame) 0f else t.corona,
+            t, frame.glowRadiusDp, frame.bloomAlpha, frame.haloAlpha, if (flame) 0f else frame.veilAlpha,
+            GLOW_BLOOM_RADIUS, GLOW_VEIL_RADIUS, veilTint, weights,
+            corona = if (flame) 0f else t.corona,
         )
-        val cooling = if (frame.flame) FLAME_COOLING else t.cooling
+        // Only as much of the word as is lit: up to where the wash has come, and
+        // no further out than its light can be seen.
+        val margin = word.margin(weights) * word.cell
+        val shift = lightInkFrontShift(t.front, frame.edge, frame.progress)
+        val lit = frame.head + shift
+        val start = frame.leading - left
+        val x0 = floor(if (frame.rtl) maxOf(margin, start - lit) else margin)
+        val x1 = ceil((word.coarse.width * word.cell - margin).let { if (frame.rtl) it else minOf(it, start + lit) })
+        val y1 = ceil(word.coarse.height * word.cell - margin)
+        val y0 = floor(margin)
+        if (x1 <= x0 || y1 <= y0) return
+        val cooling = if (flame) FLAME_COOLING else t.cooling
+        shader.setInputBuffer("fine", word.fineShader)
+        shader.setInputBuffer("coarse", word.coarseShader)
+        val inset = word.coarsePad - word.finePad
+        shader.setFloatUniform("fineOrigin", inset, inset)
+        shader.setFloatUniform("coarseScale", 1f / word.cell)
         for (i in 0 until 6) {
             val peak = word.peaks[i]
             shader.setFloatUniform(GLOW[i], weights[i * 3] * peak, weights[i * 3 + 1] * peak, weights[i * 3 + 2] * peak)
         }
-        if (word.color != frame.color) {
-            shader.setManagedColorUniform("lightInk", frame.color, alpha = 1f)
-            word.color = frame.color
-        }
+        shader.setManagedColorUniform("lightInk", frame.color, alpha = 1f)
         shader.setFloatUniform("dp", density)
-        shader.setFloatUniform("tint", if (frame.flame) 1f else frame.tint.coerceIn(0f, 1f))
+        shader.setFloatUniform("tint", if (flame) 1f else frame.tint.coerceIn(0f, 1f))
         shader.setFloatUniform("definition", t.definition.coerceIn(0f, 1f))
-        shader.setFloatUniform("flame", if (frame.flame) 1f else 0f)
+        shader.setFloatUniform("flame", if (flame) 1f else 0f)
         lightInkCooling(cooling, frame.layer, air = false, left3)
         shader.setFloatUniform("inkLayer", left3[0], left3[1], left3[2])
         lightInkCooling(cooling, frame.layer, air = true, left3)
         shader.setFloatUniform("airLayer", left3[0], left3[1], left3[2])
         shader.setFloatUniform("under", frame.under.coerceIn(0f, 1f))
-        shader.setFloatUniform("leading", frame.leading - left)
+        shader.setFloatUniform("leading", start)
         shader.setFloatUniform("direction", if (frame.rtl) -1f else 1f)
         shader.setFloatUniform("head", frame.head)
         shader.setFloatUniform("edge", frame.edge.coerceAtLeast(1f))
-        shader.setFloatUniform("frontShift", lightInkFrontShift(t.front, frame.edge, frame.progress))
-        shader.setFloatUniform("fringe", t.fringe)
+        shader.setFloatUniform("frontShift", shift)
+        // Not a repeat's: orange has no blue to throw, only one red rim.
+        shader.setFloatUniform("fringe", if (flame) 0f else t.fringe)
         shader.setFloatUniform("glass", t.glass)
         shader.setFloatUniform("film", t.film)
         shader.setFloatUniform("filmPhase", (1f - frame.layer) * FILM_DRY)
@@ -326,7 +386,7 @@ object LightInk {
                 // A recorded draw keeps the uniforms it was given, so one shader serves both.
                 shader.setFloatUniform("bring", pass.toFloat())
                 paint.blendMode = if (pass == 0) BlendMode.MODULATE else BlendMode.PLUS
-                native.drawRect(0f, 0f, word.coarse.width * word.cell, word.coarse.height * word.cell, paint)
+                native.drawRect(x0, y0, x1, y1, paint)
             }
             native.restore()
         }
@@ -334,26 +394,14 @@ object LightInk {
 
     private fun ratio(veil: Float, light: Float): Float = if (light <= 0.01f) 1f else veil / light
 
+    /** The one shader every word is drawn with. Compiled on first touch, which [prime] sees is not the first lit word's frame. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun shaderFor(word: Word): RuntimeShader {
-        (word.shader as RuntimeShader?)?.let { return it }
+    private object Program {
         val shader = RuntimeShader(shaderSource!!)
-        for ((name, bitmap) in listOf("fine" to word.fine, "coarse" to word.coarse)) {
-            // Nothing past the edge: clamped, a mark touching it would be drawn on as a bar.
-            shader.setInputBuffer(name, BitmapShader(bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
-                filterMode = BitmapShader.FILTER_MODE_LINEAR
-            })
-        }
-        val inset = word.coarsePad - word.finePad
-        shader.setFloatUniform("fineOrigin", inset, inset)
-        shader.setFloatUniform("coarseScale", 1f / word.cell)
-        word.shader = shader
-        return shader
     }
 
     private val GLOW = Array(6) { "glow$it" }
-    /** The least room round a word's box, and what the fine blurs need past its ink (three σ of 1.1 dp). */
-    private const val FINE_PAD_DP = 10f
+    /** What the fine blurs need past the ink (three σ of 1.1 dp). */
     private const val BLUR_ROOM_DP = 4f
     /** Device pixels to one of the drawing a word's reach is found on. */
     private const val PROBE = 4f

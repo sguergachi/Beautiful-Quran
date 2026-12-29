@@ -127,22 +127,24 @@ half4 main(float2 p) {
 
     float3 body = lightInk.rgb;
     float3 caustic = float3(0.0);
-    // Everything below lives within a couple of dp of a stroke.
+    // Everything below lives within a couple of dp of a stroke. The letter's own
+    // colour is only asked for by the pass that brings light.
     if (near.b > 0.004) {
-        if (fringe > 0.0 && flame < 0.5) {
+        if (fringe > 0.0) {
             // Lateral colour: red and blue spill to either side of the stroke.
             // Only outward, so the letter itself is never short of a colour.
-            // Not a repeat's: orange has no blue to throw, only one red rim.
             float2 part = float2(0.94, 0.34) * fringe * dp;
             cover = edgeLight(max(depth, float3(inside(p - part), depth.g, inside(p + part))));
         }
         if (glass > 0.0) {
             // The stroke as a rounded glass thread: its lit shoulder catches
             // the light, its far one falls off...
-            float r = 0.4 * dp;
-            float2 slope = float2(fineAt(p + float2(r, 0.0)).g - fineAt(p - float2(r, 0.0)).g,
-                fineAt(p + float2(0.0, r)).g - fineAt(p - float2(0.0, r)).g);
-            body *= 1.0 + glass * clamp(dot(slope, FALL) * 0.6, -0.16, 0.16);
+            if (bring > 0.5) {
+                float r = 0.4 * dp;
+                float2 slope = float2(fineAt(p + float2(r, 0.0)).g - fineAt(p - float2(r, 0.0)).g,
+                    fineAt(p + float2(0.0, r)).g - fineAt(p - float2(0.0, r)).g);
+                body *= 1.0 + glass * clamp(dot(slope, FALL) * 0.6, -0.16, 0.16);
+            }
             // ...and what entered it leaves on the far side as a thin caustic,
             // blue bent a little further than red.
             // It is light added to the air, never a shade under the letter.
@@ -150,7 +152,7 @@ half4 main(float2 p) {
             float3 thrown = float3(fineAt(p - bend * 0.8).g, fineAt(p - bend).g, fineAt(p - bend * 1.24).g);
             caustic = glass * 0.55 * max(float3(0.0), thrown - near.g) * (1.0 - cover.g);
         }
-        if (film > 0.0) {
+        if (film > 0.0 && bring > 0.5) {
             // Thin-film interference, thickest along the stroke's core and
             // thinning as the word dries: each wavelength's own cosine.
             float2 at = p / dp;

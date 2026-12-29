@@ -72,7 +72,7 @@ public final class DetectorAudit {
                     var measured = new ArrayList<Long>();
                     var result = new Stats();
                     for (int run = -WARMUP; run < RUNS; run++) {
-                        experiment.clear(0);
+                        experiment.clear();
                         for (var frame : frames) {
                             long start = System.nanoTime();
                             experiment.next(frame, mode, knobs);

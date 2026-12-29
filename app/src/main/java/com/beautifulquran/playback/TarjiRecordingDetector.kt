@@ -24,9 +24,6 @@ internal class TarjiRecordingResult(
     val rate: FloatArray,
     val amplitude: BooleanArray,
     val eventStart: IntArray,
-    val rms: FloatArray,
-    val acousticOnset: IntArray,
-    val hopMs: Double,
     val volumeFloor: Float,
     val calibrated: Boolean,
     /** The bar this analysis set, for judging part of the same verse alike. */
@@ -68,19 +65,18 @@ internal object TarjiRecordingDetector {
         )
         val gain = FloatArray(n)
         val starts = IntArray(n) { -1 }
-        val acoustic = IntArray(n) { -1 }
         val held = heldFor(frames, knobs.holdMinMs)
         var from = 0
         while (from < n) {
             val onset = trembling.onset[from]
             var to = from + 1
             while (to < n && trembling.onset[to] == onset) to++
-            if (onset >= 0) admit(frames, from, to, held, floor, gain, starts, acoustic)
+            if (onset >= 0) admit(frames, from, to, held, floor, gain, starts)
             from = to
         }
-        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, acoustic, hopMs, verse)
+        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, hopMs, verse)
         ease(gain, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
-        return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, rms, acoustic, hopMs, floor, calibrated, made)
+        return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated, made)
     }
 
     /** Where the note being sung is one held for [leastMs] or more, from its first hop to its last. */
@@ -102,7 +98,7 @@ internal object TarjiRecordingDetector {
      * falls to half its height, and what comes after is the room.
      */
     private fun admit(frames: List<TarjiFrame>, from: Int, to: Int, held: BooleanArray, floor: Float,
-                      gain: FloatArray, starts: IntArray, acoustic: IntArray) {
+                      gain: FloatArray, starts: IntArray) {
         var first = from
         while (first < to && !(held[first] && frames[first].level >= floor)) first++
         var peak = 0f
@@ -113,7 +109,7 @@ internal object TarjiRecordingDetector {
             gain[i] = ((frames[i].level / peak - 0.52f) / 0.23f).coerceIn(0f, 1f)
             if (gain[i] > 0f) last = i
         }
-        for (i in first..last) { starts[i] = first + 1; acoustic[i] = from }
+        for (i in first..last) starts[i] = first + 1
     }
 
     /** Lets [gain] come and go no faster than the knobs say. */
@@ -131,7 +127,7 @@ internal object TarjiRecordingDetector {
      * "lifted" means above how this reciter sounds in this verse.
      */
     private fun keepDramatic(frames: List<TarjiFrame>, minDrama: Float, weights: TarjiDramaWeights, gain: FloatArray,
-                             starts: IntArray, acoustic: IntArray, hopMs: Double,
+                             starts: IntArray, hopMs: Double,
                              reference: TarjiVoiceReference?): TarjiVoiceReference {
         val voicedRms = frames.sorted({ it.voiced }) { it.hopRms }
         val f0 = frames.sorted({ it.f0Valid }) { it.f0Hz }
@@ -169,7 +165,7 @@ internal object TarjiRecordingDetector {
         val kept = ranked.filter { it.second >= bar }.take(weights.maxPerVerse).map { it.first }.toSet()
         for ((hops, _) in scored) {
             if (hops in kept) continue
-            for (i in hops) { gain[i] = 0f; starts[i] = -1; acoustic[i] = -1 }
+            for (i in hops) { gain[i] = 0f; starts[i] = -1 }
         }
         return TarjiVoiceReference(typicalRms, typicalF0, bar)
     }
@@ -180,15 +176,6 @@ internal object TarjiRecordingDetector {
         var n = 0
         for (i in indices) if (kept(this[i])) out[n++] = value(this[i])
         return out.copyOf(n).also { it.sort() }
-    }
-
-    private fun TarjiEvidence.set(there: Boolean, rate: Float) {
-        clear()
-        open = there
-        keep = there
-        rateHz = if (there) rate else 0f
-        levelBalance = 1f
-        score = if (there) 1f else 0f
     }
 
     /** This far under the loudest (nepers: 32 dB) there is only the room. */

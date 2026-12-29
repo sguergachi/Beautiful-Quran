@@ -46,7 +46,6 @@ internal class AyahWordWash(
     val sweepMs: Int?,
     val repeatDwellMs: Int?,
     val activation: Long,
-    val activeWordStartMs: Long,
     val pacing: TajweedPacing.Curve?,
     val inks: List<InkEngine.Word>,
     val activeIndex: Int,
@@ -327,7 +326,6 @@ internal fun rememberAyahWordWash(
     // ordinary sweep's visual minimum and continue past the spoken word.
     val repeatDwellMs = InkEngine.repeatDwellMs(activeWord, playbackSpeed)
     val activation = activeWord?.activation ?: 0L
-    val activeWordStartMs = activeWord?.startMs ?: Long.MIN_VALUE
     // Each word's ink behaviour, derived once for the whole ayah. All the
     // policy (upcoming/active/recited/high-water, repeat chain) lives in
     // InkEngine; the render branches only draw what it decided.
@@ -501,7 +499,6 @@ internal fun rememberAyahWordWash(
         sweepMs = sweepMs,
         repeatDwellMs = repeatDwellMs,
         activation = activation,
-        activeWordStartMs = activeWordStartMs,
         pacing = pacing,
         inks = inks,
         activeIndex = activeIndex,
@@ -584,7 +581,6 @@ internal fun rememberAyahInkPack(
         activeRevealStart = wash.activeRevealStart,
         waslPrefixes = wash.waslPrefixes,
         activation = wash.activation,
-        activeWordStartMs = wash.activeWordStartMs,
         activeWord = activeWord,
         playbackSpeed = playbackSpeed,
         verse = ayah,

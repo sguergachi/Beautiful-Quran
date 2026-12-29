@@ -4,11 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
@@ -139,14 +137,17 @@ internal fun saidWord(
 @Composable
 internal fun rememberVoiceLight(active: Boolean, said: SaidWord?): VoiceLight {
     val timeline = LocalHighlightTimeline.current
-    var latest by remember { mutableStateOf<SaidWord?>(null) }
-    if (active && latest !== said) {
-        latest = said
+    val latest = remember { mutableStateOf<SaidWord?>(null) }
+    val saying = remember { mutableStateOf(active) }
+    // Only ever written here: read, they would have the whole verse composed
+    // again each time a word begins. The drawing reads them.
+    if (active) {
+        latest.value = said
         if (said != null) InkEngine.litWord = said
     }
-    val saying = remember { mutableStateOf(active) }.also { if (it.value != active) it.value = active }
+    saying.value = active
     return remember(timeline) {
-        VoiceLight(derivedStateOf { latest?.now(saying.value, timeline) ?: VoiceLight.REST })
+        VoiceLight(derivedStateOf { latest.value?.now(saying.value, timeline) ?: VoiceLight.REST })
     }
 }
 

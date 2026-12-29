@@ -207,7 +207,7 @@ random, 22 before.
     oscillates; autocorrelation then measures its period.
 
     *   depth = `√2 · rms(residual) / mean` — the shipped
-        tarjīʿ band is 1.5–10 Hz (`VoiceEnergy.maxTremoloHz`).
+        tarjīʿ band is 1.5–10 Hz (`Tarji.maxTremoloHz`).
     *   rate = envelope autocorrelation peak. Lags `ceil(minLag(maxTremoloHz))`..33
         (1.5 Hz floor) with a **ceiling-only harmonic guard**: a true period
         above the scan floor still correlates at double its lag — without the

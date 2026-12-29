@@ -31,10 +31,6 @@ import com.beautifulquran.ui.theme.BeautifulQuranTheme
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.QuranTextFontFamily
 import com.beautifulquran.ui.theme.ShapedWordBloom
-import com.beautifulquran.ui.theme.glintLightColor
-import com.beautifulquran.ui.theme.glintVeilColor
-import com.beautifulquran.ui.theme.lightink.lightInkColor
-import com.beautifulquran.ui.theme.lightink.lightInkRepeat
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.shapedWordBloom
 
@@ -145,8 +141,7 @@ private fun SpecimenLine(timeMs: () -> Long?) {
                         }
                         if (!word.repeat) add(ShapedWordBloom.InkReveal(range, word.progress, paper, unread))
                         if (word.layer <= 0f) return@forEachIndexed
-                        val base = if (word.repeat) lightInkRepeat(orange, t.activeLightInk) else lightInkColor(gold, t.activeLightInk)
-                        val lit = glintLightColor(base, 1f, if (word.repeat && t.activeLightInk != null) 1f else t.glintRestLight)
+                        val lit = t.litColor(if (word.repeat) orange else gold, word.repeat)
                         add(
                             ShapedWordBloom.ColorReveal(
                                 range = range,
@@ -159,8 +154,7 @@ private fun SpecimenLine(timeMs: () -> Long?) {
                                 glowRadius = t.glintGlowRadius,
                                 bloomAlpha = InkEngine.glintRestAlpha(t.glintBloomAlpha),
                                 veilAlpha = InkEngine.glintRestAlpha(t.glintVeilAlpha),
-                                veilColor = glintVeilColor(lit, t.glintVeilWarmth *
-                                    (t.activeLightInk?.let { if (word.repeat) 0f else it.warmth } ?: 1f)),
+                                veilColor = t.veilColor(lit, word.repeat),
                                 light = t.activeLightInk,
                                 under = if (word.repeat) 1f else 0f,
                                 flame = word.repeat,

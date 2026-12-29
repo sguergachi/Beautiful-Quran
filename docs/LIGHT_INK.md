@@ -114,9 +114,9 @@ Tuned by eye on a Pixel 10, December 2026.
    the very part of a pixel it stands on, so its marks land on the page's. Then
    a background thread finds the distance to its outline and blurs it to five
    widths (`LightInkLevels`, 0.45 to 15 dp), packed in two bitmaps. Words are cached
-   (16 MB), and the next few are warmed ahead of the reciter.
+   (16 MB), and the next few are warmed ahead of the reciter, one at a time.
    The thread runs just under the drawing, and builds one made-up letter as the
-   reader opens (`prime`). As a cold background thread its first word took 4.9 s
+   reader opens (`prime`), which also compiles the one shader every word shares. As a cold background thread its first word took 4.9 s
    beside the verse's analysis, and every word said till then was the plain
    glimmer: blurrier, with none of these dials.
    The picture has room for all the word inks: a stop sign (ۖ) hangs past its
@@ -125,11 +125,16 @@ Tuned by eye on a Pixel 10, December 2026.
 2. Each frame, `lightInkWeights` works out on the CPU how much of each width
    each colour receives. Bloom, halo, veil and corona are all sums of the same
    six blurs, so wider light costs no extra sampling.
+   Only what can be seen is shaded: up to where the wash has come, and no
+   further out than the glow is worth a quarter of one step of 255 (`Word.margin`).
 3. `assets/light-ink/ink.agsl` adds them up, applies the fringe, glass and
    film near the strokes, and masks everything with the reader's wash. It is
    drawn twice: `MODULATE` with what the page keeps, then `PLUS` with what the
    light brings. One source-over pass has one alpha for all three colours, so
    it cannot let blue leave a letter before red.
+
+The three views (tiles, paragraph and Mushaf) take a lit word's colours and
+strengths from one place, `ui/reader/WordLight.kt`.
 
 A word falls back to the plain glimmer while its blurs are being made, on
 Android 11–12, and when its layout runs over more than one line.

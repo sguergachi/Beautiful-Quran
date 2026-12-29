@@ -158,7 +158,7 @@ def paint(word, look, page, ink, light, progress=1., layer=1., under=0., rest=.8
                   tint=1. if flame else .88, flame=float(flame), definition=tuning['definition'], under=under, inkLayer=cooling(tuning['cooling'], layer, False),
                   airLayer=cooling(tuning['cooling'], layer, True), leading=word.pad + word.w, direction=-1., head=head, edge=edge,
                   frontShift=tuning['front'] * edge * .06 * min(1., min(progress, 1 - progress) / .08),
-                  fringe=tuning['fringe'], glass=tuning['glass'], film=tuning['film'], filmPhase=(1 - layer) * .5)
+                  fringe=0. if flame else tuning['fringe'], glass=tuning['glass'], film=tuning['film'], filmPhase=(1 - layer) * .5)
     for i in range(6):
         values[f'glow{i}'] = [float(v) for v in glow[i]]
     for name, value in values.items():

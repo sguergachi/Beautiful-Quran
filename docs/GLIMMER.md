@@ -418,12 +418,11 @@ a paint one.
   again as much light. `glintGlowAlpha` converts, so the swing is the one
   stated. The first cut scaled alpha directly; its "ten percent" pulse measured
   +63–75 % in the glow, and two to three times that on a 200 % reciter.
-- The motion is a plain low-pass (`GlintLight`, 139 ms), the same up as down,
-  and the voice's curve is not sharpened into beats. Its lag is read ahead of
-  the ear (the tap leads the speaker), so smoothing costs no sync. The lag is
-  the filter's phase delay at the pulse's own rate (`glintLightLagMs`): 37 ms
-  for a 6 Hz pulse through 139 ms, not 139 — reading the whole constant ahead
-  showed each crest a tenth of a second before it was heard.
+- The motion is smoothed (139 ms), the same up as down, and the voice's curve is
+  not sharpened into beats. The verse is read before it is said, so the
+  smoothing runs forward and back and no crest is late (`lightGraph`,
+  [LIGHT_INK.md](LIGHT_INK.md)). The Tarjīʿ Lab's preview smooths as it plays
+  (`GlintLight`), and the web reads ahead by that filter's delay.
 
 **It is meant to be barely there.** The eye is most sensitive to flicker at
 exactly the rates tarjīʿ lives at — under 1 % of modulation is visible around
@@ -433,7 +432,7 @@ brightness above 100 % scales the swing only, at half weight (200 % is one
 and a half times); it never raises the resting glow. All of this is live on the Ink Lab's **Tarjīʿ** tab.
 
 Both shaped and layered readers sample the level at draw time, inside the same
-soft directional mask, and the lab preview runs the same light.
+soft directional mask.
 
 When a phone differs from a simulator, read Ink Lab → Tarjīʿ's **Voice** line
 while the word is said: it tells a recording not read yet, a voice with nothing

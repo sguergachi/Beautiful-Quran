@@ -207,7 +207,7 @@ class LightInkTest {
     fun `a mark hanging past the word's box is measured, on whichever side it hangs`() {
         val stride = 24
         fun over(vararg ink: Pair<Int, Int>) = LightInkField.overhang(
-            ByteArray(stride * 20).also { for ((x, y) in ink) it[y * stride + x] = 90 }, stride, 22, 20, 6f, 10f, 8f)
+            ByteArray(stride * 20).also { for ((x, y) in ink) it[y * stride + x] = 90 }, stride, 20, 6f, 10f, 8f)
         assertEquals(0f, over(), 0f)
         assertEquals(0f, over(6 to 6, 15 to 13), 0f)
         assertEquals("left", 4f, over(2 to 8, 10 to 8), 0f)
@@ -249,6 +249,30 @@ class LightInkTest {
             // Within a tenth of a pixel of the true edge, wherever it crosses the grid.
             assertEquals(real, (out[y * n + x] * 255f - 128f) / 16f, 0.1f)
         }
+    }
+
+    @Test
+    fun `an outline is read only as far as its edges show`() {
+        // The faint end of the letter's outside, past the light's own falloff, needs no exact distance.
+        val n = 60
+        val glyph = FloatArray(n * n) { (6f - kotlin.math.hypot(it % n - 30f, it / n - 30f)).coerceIn(0f, 1f) }
+        val out = LightInkField.outline(glyph, n, n)
+        for (i in out.indices) {
+            val real = 5.5f - kotlin.math.hypot(i % n - 30f, i / n - 30f)
+            val read = (out[i] * 255f - 128f) / 16f
+            if (real > -2.5f) assertEquals(real.coerceAtMost(7.9f), read, 0.2f) else assertTrue("$real read as $read", read < -2f)
+        }
+    }
+
+    @Test
+    fun `a rim is the brightest a level gets within so many cells of the edge`() {
+        val w = 9; val h = 7
+        val level = FloatArray(w * h).also { it[3 * w + 4] = 1f; it[1 * w + 4] = .25f }
+        val rims = LightInkField.rims(level, w, h)
+        assertEquals(0f, rims[0], 0f)
+        assertEquals(.25f, rims[1], 0f)
+        assertEquals(1f, rims[3], 0f)
+        for (i in 1 until rims.size) assertTrue(rims[i] >= rims[i - 1])
     }
 
     @Test

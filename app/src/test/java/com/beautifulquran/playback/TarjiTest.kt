@@ -95,8 +95,8 @@ class TarjiTest {
         // is too short a piece of the hold to pass the drama bar.
         val audio = com.beautifulquran.ui.reader.TarjiVersePulse.Measured(EngineVoice.of("dosari_37_8_8k", 20.0))
         val word = com.beautifulquran.ui.reader.TarjiVersePulse.Window(6_958.0, 7_828.0)
-        fun crest(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.ui.reader.TarjiVersePulse
-            .lines(audio, knobs, listOf(word), TarjiDetectorMode.Recording, reciterId = 9).single().max()
+        fun crest(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.ui.reader
+            .linesOf(audio, knobs, listOf(word), TarjiDetectorMode.Recording, reciterId = 9).single().max()
         assertEquals("stock settings leave it plain", 0f, crest(com.beautifulquran.tarjilab.TarjiLabKnobs()), 0f)
         val crest = crest(com.beautifulquran.tarjilab.DOSARI_TUNING)
         assertTrue("جَانِبٖ's held note must pulse, was $crest", crest > 0.9f)
@@ -241,7 +241,7 @@ class TarjiTest {
         samples: FloatArray, said: ClosedFloatingPointRange<Float>, hopSamples: Int = Tarji.HOP_SAMPLES,
         hopMs: Double = Tarji.HOP_MS.toDouble(), knobs: TarjiLabKnobs = TarjiLabKnobs(),
     ): Pair<VerseVoice, List<Int>> {
-        val voice = TarjiVersePulse.judge(TarjiVersePulse.Decoded(samples, hopSamples, hopMs), knobs).voice
+        val voice = TarjiVersePulse.judge(com.beautifulquran.ui.reader.Decoded(samples, hopSamples, hopMs), knobs).voice
         return voice to eventsOf(voice, listOf(said)).single().flatMap { it.first..it.last }
             .filter { voice.msAt(it) in said }
     }

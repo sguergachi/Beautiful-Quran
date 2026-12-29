@@ -53,7 +53,18 @@ Java_com_beautifulquran_playback_QuietLevels_pinToEfficiencyCores(JNIEnv *env, j
     return sched_setaffinity(0, sizeof(set), &set) == 0 ? mask : 0;
 }
 
-/* The hops (qs_hops) of samples already decoded; null if there are none. */
+/* The hops (qs_hops) of n samples at rate as a Java array; NULL if there are none. */
+static jfloatArray hops_of(JNIEnv *env, const float *heard, int n, int rate, int hop) {
+    jfloatArray result = NULL;
+    float *hops = malloc(sizeof(float) * QS_HOP_FIELDS * (size_t)(n / hop + 1));
+    int count = hops ? qs_hops(heard, n, rate, hop, hops) : -1;
+    if (count > 0 && (result = (*env)->NewFloatArray(env, count * QS_HOP_FIELDS)))
+        (*env)->SetFloatArrayRegion(env, result, 0, count * QS_HOP_FIELDS, hops);
+    free(hops);
+    return result;
+}
+
+/* The hops of samples already decoded; null if there are none. */
 JNIEXPORT jfloatArray JNICALL
 Java_com_beautifulquran_playback_QuietLevels_hops(JNIEnv *env, jclass cls, jfloatArray samples, jint rate, jint hop) {
     (void)cls;
@@ -61,19 +72,16 @@ Java_com_beautifulquran_playback_QuietLevels_hops(JNIEnv *env, jclass cls, jfloa
     jsize n = (*env)->GetArrayLength(env, samples);
     if (rate <= 0 || hop <= 0 || n < hop) return NULL;
     float *heard = malloc(sizeof(float) * (size_t)n);
-    float *hops = malloc(sizeof(float) * QS_HOP_FIELDS * (size_t)(n / hop));
-    if (heard && hops) {
+    if (heard) {
         (*env)->GetFloatArrayRegion(env, samples, 0, n, heard);
-        int count = qs_hops(heard, n, rate, hop, hops);
-        if (count > 0 && (result = (*env)->NewFloatArray(env, count * QS_HOP_FIELDS)))
-            (*env)->SetFloatArrayRegion(env, result, 0, count * QS_HOP_FIELDS, hops);
+        result = hops_of(env, heard, n, rate, hop);
     }
-    free(heard); free(hops);
+    free(heard);
     return result;
 }
 
 /* Fills out with granule levels and meta with {rate, trim, how many levels or
- * -1, source samples in a hop}; with voice, returns its hops (qs_hops), else
+ * -1, source samples in a hop}; with voice, returns its hops, else
  * null. The MP3 is copied out of the Java heap (a few hundred KB, ~50 us)
  * rather than pinned, so the collector is never held up. */
 JNIEXPORT jfloatArray JNICALL
@@ -86,7 +94,7 @@ Java_com_beautifulquran_playback_QuietLevels_read(JNIEnv *env, jclass cls, jbyte
     jsize max_out = (*env)->GetArrayLength(env, out);
     uint8_t *bytes = malloc((size_t)length);
     float *levels = malloc(sizeof(float) * (size_t)(max_out > 0 ? max_out : 1));
-    float *heard = NULL, *hops = NULL;
+    float *heard = NULL;
     if (bytes && levels) {
         (*env)->GetByteArrayRegion(env, mp3, 0, length, (jbyte *)bytes);
         int rate = 0, trim = 0;
@@ -95,14 +103,11 @@ Java_com_beautifulquran_playback_QuietLevels_read(JNIEnv *env, jclass cls, jbyte
         info[0] = rate; info[1] = trim; info[2] = n;
         if (heard && n > 0 && rate > 0) {
             int step = qs_step(rate), kept = n * (QS_GRANULE / step), slow = rate / step, hop = (slow + 25) / 50;
-            hops = malloc(sizeof(float) * QS_HOP_FIELDS * (size_t)(kept / hop + 1));
-            int count = hops ? qs_hops(heard, kept, slow, hop, hops) : -1;
             info[3] = hop * step;
-            if (count > 0 && (result = (*env)->NewFloatArray(env, count * QS_HOP_FIELDS)))
-                (*env)->SetFloatArrayRegion(env, result, 0, count * QS_HOP_FIELDS, hops);
+            result = hops_of(env, heard, kept, slow, hop);
         }
     }
     (*env)->SetIntArrayRegion(env, meta, 0, 4, info);
-    free(bytes); free(levels); free(heard); free(hops);
+    free(bytes); free(levels); free(heard);
     return result;
 }

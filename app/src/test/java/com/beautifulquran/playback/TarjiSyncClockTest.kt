@@ -59,7 +59,7 @@ class TarjiSyncClockTest {
             val series = FloatArray(200) { voiceRms(it, depth) }
             val pulse = FloatArray(200) {
                 if (it !in 40..150) 0f
-                else TarjiEarPulse.at(series, series.size, it, 0, 199, period, TarjiEarPulse.AMPLITUDE_FLOOR)
+                else TarjiEarPulse.at(series, it, period, TarjiEarPulse.AMPLITUDE_FLOOR)
             }
             /** Correlation with the ripple as heard [lagHops] later. */
             fun match(lagHops: Int): Float {
@@ -83,7 +83,7 @@ class TarjiSyncClockTest {
         val deep = FloatArray(200) { voiceRms(it, 0.3f) }
         for (hop in 40..150) {
             assertEquals(ripple((hop + 0.5) * hopMs),
-                TarjiEarPulse.at(deep, 200, hop, 0, 199, period, TarjiEarPulse.AMPLITUDE_FLOOR), 0.25f)
+                TarjiEarPulse.at(deep, hop, period, TarjiEarPulse.AMPLITUDE_FLOOR), 0.25f)
         }
     }
 
@@ -95,12 +95,12 @@ class TarjiSyncClockTest {
         val breath = FloatArray(200) { 0.1f * (1f + 0.004f * if (it % 2 == 0) 1f else -1f) }
         for (hop in 40..150) {
             val floor = TarjiEarPulse.AMPLITUDE_FLOOR
-            assertEquals(0f, TarjiEarPulse.at(steady, 200, hop, 0, 199, period, floor), 1e-4f)
+            assertEquals(0f, TarjiEarPulse.at(steady, hop, period, floor), 1e-4f)
             // A slow, deep swell is the level; what is left of it stays
             // under half a swing instead of a second-long flare.
-            assertEquals(0f, TarjiEarPulse.at(swell, 200, hop, 0, 199, period, floor), 0.5f)
+            assertEquals(0f, TarjiEarPulse.at(swell, hop, period, floor), 0.5f)
             // Flutter under the floor is not blown up into a flicker.
-            assertEquals(0f, TarjiEarPulse.at(breath, 200, hop, 0, 199, period, floor), 0.2f)
+            assertEquals(0f, TarjiEarPulse.at(breath, hop, period, floor), 0.2f)
         }
     }
 

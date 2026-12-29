@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -159,9 +160,9 @@ import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.ui.reader.focus.FocusEngine
 import com.beautifulquran.ui.theme.cachedAlpha
+import com.beautifulquran.ui.theme.lightFrame
 import com.beautifulquran.ui.theme.lightink.LightInk
 import com.beautifulquran.ui.theme.lightink.LightInkTuning
-import com.beautifulquran.ui.theme.lightink.lightInkColor
 import com.beautifulquran.ui.theme.lightink.lightInkRepeat
 import com.beautifulquran.ui.theme.paperink.PaperInk
 import com.beautifulquran.ui.theme.cachedWhileStill
@@ -174,6 +175,8 @@ import com.beautifulquran.ui.theme.ArabicTitleStyle
 import com.beautifulquran.ui.theme.drawPulseTrace
 import com.beautifulquran.ui.theme.ArabicWordStyle
 import com.beautifulquran.ui.theme.GeneratedChapterRosette
+import com.beautifulquran.ui.theme.GLOW_BLOOM_RADIUS
+import com.beautifulquran.ui.theme.GLOW_VEIL_RADIUS
 import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -1205,7 +1208,7 @@ internal class InkMotion(
     /**
      * How far the first pass has lit this word. The plain glimmer starts on the
      * word's own clock, or it would snap over letters the join had already
-     * inked. Light ink has lit those letters with the join ([joinLight]), so
+     * inked. Light ink has lit those letters with the join ([joinReveal]), so
      * it goes on from the edge the join reached.
      */
     private val firstPassLight: Float
@@ -1242,28 +1245,8 @@ internal class InkMotion(
     private val glintLevel: Float get() = if (showGlintLayer) voice.level else 1f
 
     /** Live lit colour, read by both paint adapters inside their draw scopes. */
-    fun glintColor(base: Color, repeat: Boolean = glintIsRepeat): Color {
-        val t = InkEngine.tuning
-        val light = if (repeat) lightInkRepeat(base, t.activeLightInk) else lightInkColor(base, t.activeLightInk)
-        return com.beautifulquran.ui.theme.lightink.lightInkHotter(
-            com.beautifulquran.ui.theme.glintLightColor(light, glintLevel, restLight(repeat)),
-            if (showGlintLayer) voice.heat else 0f, repeat)
-    }
-
-    /**
-     * The letters' light at rest. White keeps headroom for the voice; a repeat's
-     * terracotta burns full, for dimmed it was darkest just as it was said, and
-     * its glow does the rising.
-     */
-    private fun restLight(repeat: Boolean): Float =
-        if (repeat && InkEngine.tuning.activeLightInk != null) 1f else InkEngine.tuning.glintRestLight
-
-    /** The veil's colour: the same light, warmed toward its edge (a whiter light less, terracotta not at all). */
-    fun glintVeilColor(base: Color, repeat: Boolean = glintIsRepeat): Color {
-        val t = InkEngine.tuning
-        val warmth = t.activeLightInk?.let { if (repeat) 0f else it.warmth } ?: 1f
-        return com.beautifulquran.ui.theme.glintVeilColor(glintColor(base, repeat), t.glintVeilWarmth * warmth)
-    }
+    fun glintColor(base: Color, repeat: Boolean = glintIsRepeat): Color =
+        InkEngine.tuning.litColor(base, repeat, glintLevel, if (showGlintLayer) voice.heat else 0f)
 
     /** Tint alpha: the wet strength. The light changes its brightness, not its cover. */
     fun glintTintColorAlpha(base: Float): Float = InkEngine.glintRestAlpha(base)
@@ -1273,7 +1256,7 @@ internal class InkMotion(
     fun glintGlowColorAlpha(base: Float): Float =
         com.beautifulquran.ui.theme.glintGlowAlpha(
             InkEngine.glintRestAlpha(base), glintLevel, InkEngine.tuning.tarjiGlowGain,
-            restLight(glintIsRepeat),
+            InkEngine.tuning.restLight(glintIsRepeat),
             // Light ink saturates as light does, in its shader; a layer's alpha just stops.
             most = if (InkEngine.tuning.activeLightInk != null) Float.MAX_VALUE else 1f)
 
@@ -1432,7 +1415,10 @@ private fun Modifier.layeredGlintHalo(
     // strength via [glintLayerAlpha].
     bleedAlphaLayer(
         alpha = { motion.glintLayerAlpha * motion.glintGlowColorAlpha(strength()).coerceAtMost(1f) },
-        color = { if (veil) motion.glintVeilColor(color) else motion.glintColor(color) },
+        color = {
+            val lit = motion.glintColor(color)
+            if (veil) InkEngine.tuning.veilColor(lit, motion.glintIsRepeat) else lit
+        },
     ).letterFadeIn(
         progress = { motion.glintProgress },
         rtl = rtl,
@@ -1440,63 +1426,10 @@ private fun Modifier.layeredGlintHalo(
         liveFeather = { motion.glintFeather ?: InkEngine.tuning.washFeather },
     )
 
-/** This frame of a tile's optical light, on the travel [letterFadeIn] gives the plain glimmer. */
-private fun InkMotion.lightFrame(
-    light: LightInkTuning, color: Color, tintBase: Float, rtl: Boolean, width: Float,
-): LightInk.Frame {
-    val t = InkEngine.tuning
-    return lightFrame(
-        light, glintColor(color), glintVeilColor(color), glintTintColorAlpha(tintBase), glintLayerAlpha,
-        glintGlowColorAlpha(t.glintBloomAlpha), glintGlowColorAlpha(t.glintGlowAlpha),
-        glintGlowColorAlpha(t.glintVeilAlpha), rtl, width, glintProgress, glintFeather, underLight,
-        flame = glintIsRepeat,
-    )
-}
-
-private fun lightFrame(
-    light: LightInkTuning, color: Color, veilColor: Color, tint: Float, layer: Float,
-    bloom: Float, halo: Float, veil: Float,
-    rtl: Boolean, width: Float, progress: Float, feather: Float?, under: Float, flame: Boolean,
-): LightInk.Frame {
-    val t = InkEngine.tuning
-    val edge = width * (feather ?: t.washFeather)
-    val p = progress.coerceIn(0f, 1f)
-    return LightInk.Frame(
-        tuning = light, color = color, veilColor = veilColor,
-        tint = tint, layer = layer, glowRadiusDp = t.glintGlowRadius,
-        bloomAlpha = bloom, haloAlpha = halo, veilAlpha = veil,
-        bloomRadius = InkEngine.GLINT_BLOOM_RADIUS, veilRadius = InkEngine.GLINT_VEIL_RADIUS,
-        rtl = rtl, leading = if (rtl) width else 0f, edge = edge,
-        head = p * (width + edge), progress = p, under = under, flame = flame,
-    )
-}
-
-/** The repeat's held orange as light: an ember, glowing at [LightInkTuning.ember] of a lit word. */
-private fun InkMotion.emberFrame(light: LightInkTuning, orange: Color, rtl: Boolean, width: Float): LightInk.Frame {
-    val t = InkEngine.tuning
-    fun glow(base: Float) = InkEngine.glintRestAlpha(base) * light.ember
-    return lightFrame(
-        light, lightInkRepeat(orange, light), glintVeilColor(orange, repeat = true), t.repeatInkAlpha, repeatAlpha,
-        glow(t.glintBloomAlpha), glow(t.glintGlowAlpha), glow(t.glintVeilAlpha),
-        rtl, width, repeatInkProgress, repeatInkFeather, underLight, flame = true,
-    )
-}
-
-/**
- * The opening of a word the voice is already joining to, lit as the word
- * itself will be: the reciter does not stop between the two, so neither does
- * the light. The word's own glimmer goes on from the same edge.
- */
-private fun InkMotion.joinFrame(light: LightInkTuning, gold: Color, rtl: Boolean, width: Float): LightInk.Frame? {
-    val prefix = waslPrefix ?: return null
-    val opening = prefix.displayProgress()
-    if (opening <= 0f) return null
-    val t = InkEngine.tuning
-    return lightFrame(
-        light, glintColor(gold, repeat = false), glintVeilColor(gold, repeat = false), glintTintColorAlpha(t.glintTintAlpha), 1f,
-        glintGlowColorAlpha(t.glintBloomAlpha), glintGlowColorAlpha(t.glintGlowAlpha),
-        glintGlowColorAlpha(t.glintVeilAlpha), rtl, width, opening, prefix.feather, 0f, flame = false,
-    )
+/** Draws a tile's [reveal] as light, on the travel [letterFadeIn] gives the plain glimmer. */
+private fun DrawScope.drawTileLight(word: LightInk.Word, reveal: ShapedWordBloom.ColorReveal, light: LightInkTuning, rtl: Boolean) {
+    val frame = reveal.lightFrame(light, Rect(Offset.Zero, size), rtl, reveal.feather ?: InkEngine.tuning.washFeather)
+    with(LightInk) { drawLightInk(word, 0f, 0f, frame) }
 }
 
 @Composable
@@ -1506,7 +1439,7 @@ internal fun rememberInkMotions(
     activeSweepMs: Int?,
     activeRepeatDwellMs: Int?,
     pacing: TajweedPacing.Curve? = null,
-    /** The letters the reciter holds in the active word, for its light; null in English, which has none. */
+    /** The active word as it is being said, for its light. */
     said: SaidWord? = null,
     /**
      * The active word's voiced sweep, before [InkEngine.tempoSweepMs] stretched
@@ -1523,7 +1456,6 @@ internal fun rememberInkMotions(
     activeRevealStart: Float = 0f,
     waslPrefixes: List<WaslPrefix?>,
     activation: Long = 0L,
-    activeWordStartMs: Long = Long.MIN_VALUE,
     activeWord: ActiveWord? = null,
     playbackSpeed: Float = 1f,
     /** The verse these words belong to, for the Ink Lab's pulse lines; null draws none. */
@@ -1567,7 +1499,7 @@ internal fun rememberInkMotions(
         val wordActivation = if (isActive) activation else 0L
         // Freeze tajweed for this activation so an Ink Lab toggle mid-word
         // cannot remap the wash (or swap feather) and look like a reset.
-        val entryPacing = remember(isActive, wordActivation, activeWordStartMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
+        val entryPacing = remember(isActive, wordActivation, activeWord?.startMs, activeWord?.fromTap, activeWord?.playbackActivation, activeWord?.reciterId) {
             pacing.takeIf { isActive }
         }
         val sweepPacing = remember(entryPacing, sweepMs, activeSweepMs) {
@@ -1787,7 +1719,7 @@ private fun HighlightLayeredText(
     val paperInk = rememberPaperInkStyle(color)
     // The glow themes' optics draw tint and glow together, over the ink; the
     // plain layers stand aside once this word's light is built.
-    val light = InkEngine.tuning.activeLightInk
+    val light = lightInkOn(glintInk)
     val plainGlint = Modifier.drawWithContent {
         if (light == null || paperNode.layout?.let { LightInk.word(it) } == null) drawContent()
     }
@@ -1801,7 +1733,7 @@ private fun HighlightLayeredText(
                 InkOverlayText(
                     text = text,
                     style = style.copy(
-                        shadow = Shadow(color = glimmerInk, blurRadius = halo * InkEngine.GLINT_VEIL_RADIUS),
+                        shadow = Shadow(color = glimmerInk, blurRadius = halo * GLOW_VEIL_RADIUS),
                     ),
                     color = glimmerInk.copy(alpha = 0.01f),
                     modifier = plainGlint.layeredGlintHalo(
@@ -1823,7 +1755,7 @@ private fun HighlightLayeredText(
                 InkOverlayText(
                     text = text,
                     style = style.copy(
-                        shadow = Shadow(color = glimmerInk, blurRadius = halo * InkEngine.GLINT_BLOOM_RADIUS),
+                        shadow = Shadow(color = glimmerInk, blurRadius = halo * GLOW_BLOOM_RADIUS),
                     ),
                     color = glimmerInk.copy(alpha = 0.01f),
                     modifier = plainGlint.layeredGlintHalo(
@@ -1899,20 +1831,11 @@ private fun HighlightLayeredText(
             InkOverlayText(
                 text = text,
                 style = style,
-                color = lightInkRepeat(repeatInk, light.takeIf { glintInk != null })
+                color = lightInkRepeat(repeatInk, light)
                     .copy(alpha = InkEngine.tuning.repeatInkAlpha),
                 modifier = plainGlint.then(with(paperNode) { Modifier.hiddenWhilePaperInk() }).repeatInkLayer(
                     orangeWash, rtl, { motion.repeatInkProgress }, { motion.repeatInkFeather }),
             )
-        }
-        if (glintInk != null && light != null && (orangeWash != null || motion.waslPrefix != null)) {
-            Spacer(Modifier.matchParentSize().drawBehind {
-                val word = paperNode.layout?.let { LightInk.word(it) } ?: return@drawBehind
-                with(LightInk) {
-                    if (orangeWash != null) drawLightInk(word, 0f, 0f, motion.emberFrame(light, repeatInk, rtl, size.width))
-                    motion.joinFrame(light, glintInk, rtl, size.width)?.let { drawLightInk(word, 0f, 0f, it) }
-                }
-            })
         }
         // Base hue stays latched; accepted crests lift either hue toward white.
         if (glintInk != null && motion.showGlintLayer) {
@@ -1927,13 +1850,17 @@ private fun HighlightLayeredText(
                 color = glimmerInk,
                 modifier = plainGlint.layeredGlintInk(motion, rtl, glimmerInk, tintBase),
             )
-            if (light != null) {
-                Spacer(Modifier.matchParentSize().drawBehind {
-                    val layout = paperNode.layout ?: return@drawBehind
-                    val word = LightInk.word(layout) ?: return@drawBehind
-                    with(LightInk) { drawLightInk(word, 0f, 0f, motion.lightFrame(light, glimmerInk, tintBase, rtl, size.width)) }
-                })
-            }
+        }
+        if (glintInk != null && light != null &&
+            (orangeWash != null || motion.waslPrefix != null || motion.showGlintLayer)
+        ) {
+            Spacer(Modifier.matchParentSize().drawBehind {
+                val word = paperNode.layout?.let { LightInk.word(it) } ?: return@drawBehind
+                val all = 0 until text.length
+                if (orangeWash != null) drawTileLight(word, motion.emberReveal(all, repeatInk, light), light, rtl)
+                motion.joinReveal(all, glintInk, light)?.let { drawTileLight(word, it, light, rtl) }
+                if (motion.showGlintLayer) drawTileLight(word, motion.glintReveal(all, glintInk, repeatInk, light), light, rtl)
+            })
         }
     }
 }
@@ -2255,6 +2182,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
     // Warm the words just ahead of the voice; a long verse's whole field set
     // would not fit the cache (about 1 MB a word at 2x).
     val firstLive = if (paperInk == null) -1 else motions.indexOfFirst { it.paperInkLive }
+    val light = lightInkOn(glintInk)
     motions.forEachIndexed { index, motion ->
         val range = ranges.getOrNull(index) ?: return@forEachIndexed
         val evaporating = paperInk != null && motion.paperDeparture?.active == true
@@ -2336,85 +2264,15 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
             )
         }
         if (heldLetter != null) add(heldLetter)
-        val light = InkEngine.tuning.activeLightInk.takeIf { glintInk != null }
-        if (light != null && glintInk != null && waslInk != null && wasl != null && waslProgress > 0f) {
-            // The opening of the word being joined to is lit with it: see [joinFrame].
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = range,
-                    progress = waslProgress,
-                    color = motion.glintColor(glintInk, repeat = false),
-                    feather = wasl.feather,
-                    colorAlpha = motion.glintTintColorAlpha(InkEngine.tuning.glintTintAlpha),
-                    glowAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintGlowAlpha),
-                    glowRadius = InkEngine.tuning.glintGlowRadius,
-                    bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
-                    veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
-                    veilColor = motion.glintVeilColor(glintInk, repeat = false),
-                    light = light,
-                ),
-            )
-        }
-        if (motion.repeatAlpha > 0f) {
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = range,
-                    progress = motion.repeatInkProgress,
-                    color = lightInkRepeat(palette.repeatInkColor, light),
-                    restingAlpha = 0f,
-                    layerAlpha = motion.repeatAlpha,
-                    feather = motion.repeatInkFeather,
-                    colorAlpha = InkEngine.tuning.repeatInkAlpha,
-                    glowAlpha = emberGlow(light, InkEngine.tuning.glintGlowAlpha),
-                    glowRadius = if (light == null) 0f else InkEngine.tuning.glintGlowRadius,
-                    bloomAlpha = emberGlow(light, InkEngine.tuning.glintBloomAlpha),
-                    veilAlpha = emberGlow(light, InkEngine.tuning.glintVeilAlpha),
-                    veilColor = motion.glintVeilColor(palette.repeatInkColor, repeat = true),
-                    light = light,
-                    under = motion.underLight,
-                    flame = true,
-                ),
-            )
-        }
+        // The opening of a word being joined to is lit with it.
+        if (light != null && glintInk != null && waslInk != null) motion.joinReveal(range, glintInk, light)?.let(::add)
+        if (motion.repeatAlpha > 0f) add(motion.emberReveal(range, palette.repeatInkColor, light))
         if (glintInk != null && motion.showGlintLayer) {
-            val tintBase = if (motion.glintIsRepeat) {
-                InkEngine.tuning.repeatInkAlpha
-            } else {
-                InkEngine.tuning.glintTintAlpha
-            }
-            add(
-                ShapedWordBloom.ColorReveal(
-                    range = range,
-                    progress = motion.glintProgress,
-                    color = motion.glintColor(if (motion.glintIsRepeat) {
-                        palette.repeatInkColor
-                    } else {
-                        glintInk
-                    }),
-                    restingAlpha = 0f,
-                    layerAlpha = motion.glintLayerAlpha,
-                    colorAlpha = motion.glintTintColorAlpha(tintBase),
-                    glowAlpha = motion.glintGlowColorAlpha(
-                        InkEngine.tuning.glintGlowAlpha,
-                    ),
-                    glowRadius = InkEngine.tuning.glintGlowRadius,
-                    bloomAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintBloomAlpha),
-                    veilAlpha = motion.glintGlowColorAlpha(InkEngine.tuning.glintVeilAlpha),
-                    veilColor = motion.glintVeilColor(if (motion.glintIsRepeat) {
-                        palette.repeatInkColor
-                    } else {
-                        glintInk
-                    }),
-                    feather = motion.glintFeather,
-                    light = light,
-                    under = motion.underLight,
-                    flame = motion.glintIsRepeat,
-                ),
-            )
+            add(motion.glintReveal(range, glintInk, palette.repeatInkColor, light))
         }
     }
     // A shared line lists every word; the mushaf's one-word nodes warm themselves.
-    if (glintInk != null && motions.size > 1 && InkEngine.tuning.activeLightInk != null) {
+    if (light != null && motions.size > 1) {
         val active = motions.indexOfFirst { it.isActive }
         if (active >= 0) {
             for (k in active + 1..minOf(ranges.lastIndex, active + LIGHT_INK_WARM_AHEAD)) {
@@ -2423,10 +2281,6 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
         }
     }
 }
-
-/** A held repeat's glow layer of base strength [base]; none where the orange is flat ink. */
-internal fun emberGlow(light: LightInkTuning?, base: Float): Float =
-    if (light == null) 0f else InkEngine.glintRestAlpha(base) * light.ember
 
 /** Words ahead of the voice whose light is built in advance. */
 internal const val LIGHT_INK_WARM_AHEAD = 4
@@ -2445,18 +2299,8 @@ private const val PAPER_INK_WARM_AHEAD = 10
 private fun WarmPaperInkAhead(motions: List<InkMotion>, nodes: List<PaperInkNode>) {
     val accents = LocalQuranAccents.current
     val active = motions.indexOfFirst { it.isActive }
-    if (accents.glintInk != null) {
-        val light = InkEngine.tuning.activeLightInk != null
-        LaunchedEffect(active, nodes, light) {
-            if (!light || active < 0) return@LaunchedEffect
-            for (k in active + 1..minOf(nodes.lastIndex, active + LIGHT_INK_WARM_AHEAD)) {
-                nodes[k].layout?.let(LightInk::word)
-                withFrameNanos { }
-            }
-        }
-        return
-    }
-    if (!PaperInk.supported || !InkEngine.tuning.paperInk) return
+    if (accents.glintInk != null || !PaperInk.supported ||
+        !InkEngine.tuning.paperInk) return
     // The words already warmed, so each step ahead only starts the one entering.
     val warmedThrough = remember(nodes) { intArrayOf(-1) }
     LaunchedEffect(active, nodes) {
@@ -2476,6 +2320,20 @@ private fun WarmPaperInkAhead(motions: List<InkMotion>, nodes: List<PaperInkNode
 }
 
 private const val PAPER_INK_WARM_FRAMES = 30
+
+/** The glow themes' [WarmPaperInkAhead]: word tiles build their light before the voice reaches them. */
+@Composable
+private fun WarmLightInkAhead(motions: List<InkMotion>, nodes: List<PaperInkNode>) {
+    val light = lightInkOn(LocalQuranAccents.current.glintInk) != null
+    val active = motions.indexOfFirst { it.isActive }
+    LaunchedEffect(active, nodes, light) {
+        if (!light || active < 0) return@LaunchedEffect
+        for (k in active + 1..minOf(nodes.lastIndex, active + LIGHT_INK_WARM_AHEAD)) {
+            nodes[k].layout?.let(LightInk::word)
+            withFrameNanos { }
+        }
+    }
+}
 
 /**
  * Every word of the verse is quiet and some rest faded: the verse would replay
@@ -3781,7 +3639,6 @@ fun AyahBlock(
             List(ayah.words.size) { null }
         } else wash.waslPrefixes,
         activation = wash.activation,
-        activeWordStartMs = wash.activeWordStartMs,
         verse = ayah,
         sequentialSweeps = readingMode == ReadingMode.ENGLISH_ONLY,
         animateLyricInk =
@@ -3926,6 +3783,7 @@ fun AyahBlock(
                     }
                 }
                 WarmPaperInkAhead(motions, paperNodes)
+                WarmLightInkAhead(motions, paperNodes)
                 val glossesPending = LocalContentSyncing.current.value && ayah.words.any {
                     it.translation.isBlank() || (showTransliteration && it.transliteration.isBlank())
                 }

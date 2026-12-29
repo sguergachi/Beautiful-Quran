@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import com.beautifulquran.ui.theme.GLOW_BLOOM_RADIUS
+import com.beautifulquran.ui.theme.GLOW_VEIL_RADIUS
 import com.beautifulquran.ui.theme.rememberMirroredSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -332,11 +334,11 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(glintResonance = it)
                         }
                         LabCaption(
-                            "Tarjīʿ (reverberation on a held note), detected " +
-                                "live on the tapped PCM, lifts and lowers the " +
-                                "word's light with the voice. No reverberation, " +
-                                "no pulse: still wet gold. The look is tuned on " +
-                                "the Tarjīʿ tab; these are the detector's gates.",
+                            "Tarjīʿ (reverberation on a held note), found in " +
+                                "the verse's recording before it is said, lifts " +
+                                "and lowers the word's light with the voice. No " +
+                                "reverberation, no pulse: still wet gold. The look " +
+                                "is tuned on the Tarjīʿ tab; these are the detector's gates.",
                         )
                         VoiceLightLine()
                         TuningSlider(
@@ -569,8 +571,8 @@ fun InkLabPanel(
                             InkEngine.tuning = t.copy(glintBloomAlpha = it)
                         }
                         LabCaption(
-                            "Blur is in dp. Veil is ${InkEngine.GLINT_VEIL_RADIUS}× the halo's blur and faintly " +
-                                "warm; bloom is ${InkEngine.GLINT_BLOOM_RADIUS}× and hugs the letters.",
+                            "Blur is in dp. Veil is ${GLOW_VEIL_RADIUS}× the halo's blur and faintly " +
+                                "warm; bloom is ${GLOW_BLOOM_RADIUS}× and hugs the letters.",
                         )
                     }
                     InkLabTab.Guide -> {

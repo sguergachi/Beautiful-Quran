@@ -159,8 +159,8 @@ object InkEngine {
         /**
          * The rest of the glow, as a light's falloff rather than one outline:
          * a tight bloom hugging the glyphs and a wide, faint, slightly warm
-         * veil, either side of the halo above ([GLINT_BLOOM_RADIUS],
-         * [GLINT_VEIL_RADIUS] of its blur). Together the three fall away
+         * veil, either side of the halo above ([GLOW_BLOOM_RADIUS],
+         * [GLOW_VEIL_RADIUS] of its blur). Together the three fall away
          * from the ink roughly as glare does — steeply, then a long thin tail.
          */
         val glintBloomAlpha: Float = 0.75f,
@@ -1053,61 +1053,32 @@ object InkEngine {
 
     /**
      * What a tarjīʿ asks of the word's light at one moment, before the light
-     * answers ([lightGraph]).
+     * answers ([lightGraph]): −1..1 around the ordinary sheen (0), +1 a full
+     * vocal crest, −1 a full trough. The sign is load-bearing: brightness
+     * follows that one cycle directly; taking `abs` would double the visual
+     * rate and flash on the quiet trough as well as the loud crest. Pure and
+     * unit-tested.
      *
-     * @param peak 0..1 how hard the pulse is cresting, scaled by the detector's
-     * gain (0 = no detection / trough).
-     * @param light signed −1..1 around the ordinary sheen (0): +1 a full
-     * vocal crest, −1 a full trough.
-     */
-    data class GlintResonance(
-        val peak: Float,
-        val light: Float = 0f,
-    ) {
-        companion object {
-            val Idle = GlintResonance(peak = 0f)
-        }
-    }
-
-    /**
-     * Maps the detected tarjīʿ signal into [GlintResonance] for the glint
-     * paint path. The signed envelope is load-bearing: a positive value is a
-     * vocal swell and a negative value is a vocal trough. Brightness follows
-     * that one cycle directly; taking `abs` would double the visual rate and
-     * flash on the quiet trough as well as the loud crest. Pure and unit-tested.
-     *
-     * @param holding true while a reverberant hold is detected on an eligible
-     * word (see the glint layer in ReaderComponents)
      * @param tremolo synced tarjīʿ band signal −1..1 (0 = nothing detected)
      * @param tremoloGain 0..1 attack/release ramp of the detected signal
      */
     fun glintResonance(
-        holding: Boolean,
-        tremolo: Float = 0f,
-        tremoloGain: Float = 0f,
+        tremolo: Float,
+        tremoloGain: Float,
         depth: Float = tuning.glintResonanceDepth,
         enabled: Boolean = tuning.glintResonance,
-    ): GlintResonance {
-        if (!holding || !enabled || depth <= 0f) return GlintResonance.Idle
+    ): Float {
         val g = tremoloGain.coerceIn(0f, 1f)
-        if (g <= 0f) return GlintResonance.Idle
+        if (!enabled || depth <= 0f || g <= 0f) return 0f
         // The light follows the voice's own curve. No sharpening into beats:
         // that is what made the pulse a flicker instead of a swell. A soft
         // knee, not a clamp, keeps an over-range crest from flattening.
         val raw = tremolo.coerceIn(-1.5f, 1.5f)
         val swing = (1.4142f * raw / kotlin.math.sqrt(1f + raw * raw)).coerceIn(-1f, 1f)
-        val crest = inkSmootherstep(swing.coerceAtLeast(0f))
-        val d = depth.coerceIn(0f, 1f)
         // The detector's gain is a one-second swell; the light is fully the
         // voice's a quarter of the way into it and leaves the same way.
-        val presence = (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * d
-        return GlintResonance(peak = g * crest * d, light = presence * swing)
+        return (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * depth.coerceIn(0f, 1f) * swing
     }
-
-    /** Scale tint and halo together, preserving the measured pulse and its troughs. */
-    fun glintColorAlpha(base: Float, peak: Float, brightness: Float = tuning.glintBrightness): Float =
-        (base * (1f + GLINT_RESONANCE_PEAK_BOOST * peak.coerceIn(0f, 1f)) *
-            brightness.coerceIn(0f, 2f)).coerceIn(0f, 1f)
 
     /**
      * How hard tarjīʿ crests boost the wet-ink sheen (0 = no pulse, 1 = full
@@ -1122,20 +1093,9 @@ object InkEngine {
      */
     const val GLINT_RESONANCE_PRESENCE = 4f
 
-    /** Bloom and veil blur, as multiples of the halo's ([Tuning.glintGlowRadius]). */
-    const val GLINT_BLOOM_RADIUS = 0.28f
-    const val GLINT_VEIL_RADIUS = 4.5f
-
     /** Resting strength of a glint layer: brightness can turn it off, never up. */
     fun glintRestAlpha(base: Float, brightness: Float = tuning.glintBrightness): Float =
         (base * brightness.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-
-    /**
-     * Extra tint/halo strength at a full tarjīʿ peak, as a fraction of the
-     * shipped glint alphas. Peaks must clearly outshine the always-on wet
-     * sheen or the pulse is invisible on parchment.
-     */
-    const val GLINT_RESONANCE_PEAK_BOOST = 1.15f
 
     /** Shipped tarjīʿ rate ceiling (Hz) — see [Tuning.glintResonanceMaxHz]. */
     const val GLINT_RESONANCE_MAX_HZ = 10f

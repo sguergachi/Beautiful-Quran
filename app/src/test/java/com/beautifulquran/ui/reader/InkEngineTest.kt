@@ -831,102 +831,41 @@ class InkEngineTest {
     }
 
     @Test
-    fun `glint brightness scales sheen and crest without changing the pulse`() {
-        val pulse = InkEngine.glintResonance(true, tremolo = 0.7f, tremoloGain = 0.8f)
-        for (peak in listOf(0f, pulse.peak)) {
-            val normal = InkEngine.glintColorAlpha(0.2f, peak, 1f)
-            assertEquals(normal * 0.5f, InkEngine.glintColorAlpha(0.2f, peak, 0.5f), 0.0001f)
-            assertEquals(normal * 2f, InkEngine.glintColorAlpha(0.2f, peak, 2f), 0.0001f)
-            assertEquals(0f, InkEngine.glintColorAlpha(0.2f, peak, 0f), 0f)
-        }
-        assertEquals(1f, InkEngine.glintColorAlpha(0.88f, 1f, 2f), 0f)
-        assertEquals(0f, InkEngine.glintColorAlpha(0.88f, 1f, -1f), 0f)
-    }
-
-    @Test
-    fun `one hundred percent brightness preserves shipped glint alphas`() {
-        for (base in listOf(0f, 0.3f, 0.78f, 0.88f)) {
-            for (peak in listOf(0f, 0.5f, 1f)) {
-                val shipped = (base * (1f + InkEngine.GLINT_RESONANCE_PEAK_BOOST * peak)).coerceIn(0f, 1f)
-                assertEquals(shipped, InkEngine.glintColorAlpha(base, peak, 1f), 0f)
-            }
-        }
-    }
-
-    @Test
-    fun `glint resonance is idle when not holding or disabled`() {
-        assertEquals(InkEngine.GlintResonance.Idle, InkEngine.glintResonance(holding = false))
-        assertEquals(
-            InkEngine.GlintResonance.Idle,
-            InkEngine.glintResonance(
-                holding = true,
-                tremolo = 1f,
-                tremoloGain = 1f,
-                depth = 0.4f,
-                enabled = false,
-            ),
-        )
-        assertEquals(
-            InkEngine.GlintResonance.Idle,
-            InkEngine.glintResonance(
-                holding = true,
-                tremolo = 1f,
-                tremoloGain = 1f,
-                depth = 0f,
-            ),
-        )
+    fun `glint resonance is still when disabled or without depth`() {
+        assertEquals(0f, InkEngine.glintResonance(1f, 1f, depth = 0.4f, enabled = false), 0f)
+        assertEquals(0f, InkEngine.glintResonance(1f, 1f, depth = 0f), 0f)
     }
 
     @Test
     fun `glint resonance follows one signed vocal envelope cycle`() {
         // Positive is the audible swell, negative the trough. The old abs()
         // mapping made both bright and therefore flickered at twice the voice.
-        fun at(tremolo: Float, gain: Float = 1f, depth: Float = 1f) = InkEngine.glintResonance(
-            holding = true,
-            tremolo = tremolo,
-            tremoloGain = gain,
-            depth = depth,
-        )
-        val up = at(1f)
-        val mid = at(0f)
-        val down = at(-1f)
-        assertEquals(1f, up.peak, 1e-4f)
-        assertEquals(1f, up.light, 1e-4f) // vocal crest: the light lifts
-        assertEquals(0f, mid.peak, 1e-4f)
-        assertEquals(0f, mid.light, 1e-4f) // mean level: the ordinary sheen
-        assertEquals(0f, down.peak, 1e-4f)
-        assertEquals(-1f, down.light, 1e-4f) // vocal trough: it lowers
+        fun at(tremolo: Float, gain: Float = 1f, depth: Float = 1f) =
+            InkEngine.glintResonance(tremolo, gain, depth, enabled = true)
+        assertEquals(1f, at(1f), 1e-4f) // vocal crest: the light lifts
+        assertEquals(0f, at(0f), 1e-4f) // mean level: the ordinary sheen
+        assertEquals(-1f, at(-1f), 1e-4f) // vocal trough: it lowers
         // The light follows the voice's own curve — odd, monotonic, and with
         // no flat spot or step that would sharpen a swell into a beat.
-        assertEquals(-at(0.6f).light, at(-0.6f).light, 1e-5f)
-        val sweep = (-15..15).map { at(it / 10f).light }
+        assertEquals(-at(0.6f), at(-0.6f), 1e-5f)
+        val sweep = (-15..15).map { at(it / 10f) }
         assertTrue(sweep.zipWithNext().all { (a, b) -> a <= b })
         assertTrue(sweep.zipWithNext().all { (a, b) -> b - a < 0.15f })
         // Depth scales the whole swing.
-        assertEquals(0.4f, at(1f, depth = 0.4f).peak, 1e-4f)
-        assertEquals(0.4f, at(1f, depth = 0.4f).light, 1e-4f)
-        assertEquals(-0.4f, at(-1f, depth = 0.4f).light, 1e-4f)
-        // The detector's gain still reports strength, but the light is fully
-        // the voice's well before its one-second swell completes.
-        assertEquals(0.5f, at(1f, gain = 0.5f).peak, 1e-4f)
-        assertEquals(1f, at(1f, gain = 0.5f).light, 1e-4f)
-        assertEquals(0.4f, at(1f, gain = 0.1f).light, 1e-4f)
+        assertEquals(0.4f, at(1f, depth = 0.4f), 1e-4f)
+        assertEquals(-0.4f, at(-1f, depth = 0.4f), 1e-4f)
+        // The light is fully the voice's well before the detector's one-second
+        // swell completes.
+        assertEquals(1f, at(1f, gain = 0.5f), 1e-4f)
+        assertEquals(0.4f, at(1f, gain = 0.1f), 1e-4f)
         // An over-range crest eases into the top instead of flattening.
-        assertEquals(1f, at(1.5f).light, 1e-4f)
-        assertEquals(-1f, at(-1.5f).light, 1e-4f)
+        assertEquals(1f, at(1.5f), 1e-4f)
+        assertEquals(-1f, at(-1.5f), 1e-4f)
     }
 
     @Test
     fun `glint resonance shows no tell before the voice reverberates`() {
-        assertEquals(
-            InkEngine.GlintResonance.Idle,
-            InkEngine.glintResonance(
-                holding = true,
-                tremolo = 1f,
-                tremoloGain = 0f,
-                depth = 1f,
-            ),
-        )
+        assertEquals(0f, InkEngine.glintResonance(1f, 0f, depth = 1f, enabled = true), 0f)
     }
 
     @Test
