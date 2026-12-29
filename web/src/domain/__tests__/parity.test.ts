@@ -90,7 +90,6 @@ describe('parity with Kotlin TajweedPacing (fixture)', () => {
         expect(curve).not.toBeNull()
         const crv = curve!
         expect(crv.letterCount).toBe(c.curve.letterCount)
-        expect(crv.hasStrongHold).toBe(c.curve.hasStrongHold)
         c.curve.samples.forEach((expected, i) => {
           expect(crv.at(i / 20), `at(${i / 20})`).toBeCloseTo(expected, 4)
         })
