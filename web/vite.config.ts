@@ -10,10 +10,12 @@ export default defineConfig({
   resolve: {
     alias: {
       // Built by `./gradlew :shared:jsBrowserProductionLibraryDistribution`.
-      '@bq/shared': new URL(
-        '../shared/build/dist/js/productionLibrary/BeautifulQuran-shared.mjs',
-        import.meta.url,
-      ).pathname,
+      '@bq/shared': decodeURIComponent(
+        new URL(
+          '../shared/build/dist/js/productionLibrary/BeautifulQuran-shared.mjs',
+          import.meta.url,
+        ).pathname,
+      ),
     },
   },
   server: {

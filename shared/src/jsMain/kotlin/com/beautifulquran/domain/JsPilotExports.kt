@@ -87,9 +87,11 @@ fun waslStopped(
     pauseEnds: DoubleArray,
     marked: Boolean,
 ): Boolean {
-    val count = minOf(pauseStarts.size, pauseEnds.size)
-    val pauses = ArrayList<AudibleSilence>(count)
-    for (i in 0 until count) {
+    require(pauseStarts.size == pauseEnds.size) {
+        "pauseStarts (${pauseStarts.size}) and pauseEnds (${pauseEnds.size}) must have equal length"
+    }
+    val pauses = ArrayList<AudibleSilence>(pauseStarts.size)
+    for (i in pauseStarts.indices) {
         pauses.add(AudibleSilence(pauseStarts[i].toLong(), pauseEnds[i].toLong()))
     }
     return WaslByVoice.stopped(boundaryMs.toLong(), pauses, marked)

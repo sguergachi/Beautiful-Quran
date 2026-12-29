@@ -38,14 +38,7 @@ internal fun hizbOpeningStartMs(
     return landing
 }
 
-/**
- * Quiet that the word timings still call a sounding word.
- *
- * The onset scan stores a few-millisecond click as the first letter, and the
- * verse itself starts seconds later, inside that word. A pause drawn across
- * a word boundary has the same shape. [endMs] is the next voiced sample.
- * (`AudibleSilence` moved to `:shared` in Phase 1.)
- */
+// AudibleSilence moved to shared/src/commonMain/kotlin/com/beautifulquran/domain/AudibleSilence.kt (Phase 1).
 
 /** `surah * 1000 + ayah` for the silence tables (assets/silence). Ayahs stop at 286. */
 internal fun silenceKey(surah: Int, ayah: Int): Int = surah * 1_000 + ayah

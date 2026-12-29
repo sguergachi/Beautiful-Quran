@@ -1,3 +1,4 @@
+import * as rawShared from '@bq/shared'
 import { describe, expect, it } from 'vitest'
 import * as KotlinBasmalah from '../Basmalah'
 import * as KotlinOutputLatency from '../OutputLatency'
@@ -14,18 +15,16 @@ import { marksStop, stoppedBefore } from '../../domain/WaslByVoice'
  * are cross-checked here until their full Phase-3 migrations.
  */
 describe('Kotlin/JS :shared Phase-1 pilot', () => {
-  it('ReciterSync runs from Kotlin/JS', () => {
+  it('ReciterSync runs from Kotlin/JS with expected table', () => {
+    const expectedOffsets = new Map<number, number>([
+      [1, 50], [2, 50], [3, 50], [4, 50], [5, 50], [6, 50],
+      [7, 150],
+      [9, 200],
+      [14, 50], [16, 50], [17, 50], [18, 50], [19, 50],
+      [20, 100], [21, 100], [22, 100], [23, 100], [24, 100], [25, 100], [26, 100],
+    ])
     for (let id = 0; id <= 30; id++) {
-      const expected =
-        id === 7
-          ? 150
-          : id === 9
-            ? 200
-            : id >= 20 && id <= 26
-              ? 100
-              : [1, 2, 3, 4, 5, 6, 14, 16, 17, 18, 19].includes(id)
-                ? 50
-                : 0
+      const expected = expectedOffsets.get(id) ?? 0
       expect(highlightAdvanceMs(id), `reciter ${id}`).toBe(expected)
       expect(ReciterSync.highlightAdvanceMs(id)).toBe(expected)
     }
@@ -65,6 +64,17 @@ describe('Kotlin/JS :shared Phase-1 pilot', () => {
     expect(KotlinWasl.BREATH_MS).toBe(350)
   })
 
+  it('waslStopped rejects mismatched pauseStart/pauseEnd lengths', () => {
+    expect(() =>
+      rawShared.waslStopped(
+        10_000,
+        new Float64Array([9_900, 10_100]),
+        new Float64Array([10_050]),
+        true,
+      ),
+    ).toThrow(/equal length/)
+  })
+
   it('OutputLatency matches TS twin on shared API and exposes Kotlin-only helpers', () => {
     expect(KotlinOutputLatency.NON_BLUETOOTH_LEAD_MS).toBe(100)
     expect(KotlinOutputLatency.routeLeadMs(false)).toBe(100)
@@ -73,6 +83,8 @@ describe('Kotlin/JS :shared Phase-1 pilot', () => {
     expect(KotlinOutputLatency.mediaLagMs(120, 1.5)).toBe(180)
     expect(KotlinOutputLatency.heardMs(1_000, 180)).toBe(TsOutputLatency.heardMs(1_000, 180))
     expect(KotlinOutputLatency.heardMs(50, 180)).toBe(TsOutputLatency.heardMs(50, 180))
+    expect(KotlinOutputLatency.heardMs(1_000, -100)).toBe(TsOutputLatency.heardMs(1_000, -100))
+    expect(KotlinOutputLatency.heardMs(1_000, -100)).toBe(1_000)
     expect(KotlinOutputLatency.highlightMs(3_800, 0, 1_200)).toBe(
       TsOutputLatency.highlightMs(3_800, 0, 1_200),
     )

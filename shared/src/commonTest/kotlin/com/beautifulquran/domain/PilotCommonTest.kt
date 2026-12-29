@@ -53,6 +53,7 @@ class PilotCommonTest {
         assertEquals(180L, OutputLatency.mediaLagMs(120L, 1.5f))
         assertEquals(820L, OutputLatency.heardMs(1_000L, 180L))
         assertEquals(0L, OutputLatency.heardMs(50L, 180L))
+        assertEquals(1_000L, OutputLatency.heardMs(1_000L, -100L))
         assertEquals(2_020L, OutputLatency.highlightMs(1_000L, 180L, 1_200L))
         assertEquals(1_100L, OutputLatency.highlightMs(1_100L, 0L, 114L, leadNotBeforeMs = 1_179L))
         assertEquals(210L, OutputLatency.highlightMs(210L, 0L, 114L, leadNotBeforeMs = 210L))

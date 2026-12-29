@@ -28,7 +28,7 @@ object OutputLatency {
      * listener *hears*, not the decoder playhead.
      */
     fun heardMs(mediaPositionMs: Long, latencyMs: Long): Long =
-        (mediaPositionMs - latencyMs).coerceAtLeast(0L)
+        (mediaPositionMs - latencyMs.coerceAtLeast(0L)).coerceAtLeast(0L)
 
     /**
      * Karaoke query time fed to [HighlightEngine]: start from the heard
