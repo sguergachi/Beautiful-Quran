@@ -147,6 +147,13 @@ internal class FoldPlace(val fold: PaperFold, val row: Int, private val under: F
 
     /** The sheet's edge crosses this row, so whatever rules it off is drawn here. */
     fun atEdge(): Boolean = moving && left() <= fold.height(row)
+
+    /** The same of the outermost sheet's edge alone: a block that holds this one
+     * is ruled off there, whatever this row's own fold is doing. */
+    fun atOuterEdge(): Boolean = when (under) {
+        null -> atEdge()
+        else -> under.fold.moving && under.fold.left(yUnder(under)) <= fold.height(row)
+    }
 }
 
 /** Gives the row the room its fold has opened, and its ink when that has come up. */

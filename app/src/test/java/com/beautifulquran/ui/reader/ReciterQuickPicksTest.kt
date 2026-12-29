@@ -20,7 +20,20 @@ class ReciterQuickPicksTest {
     private val catalog = (1..10).map(::reciter)
 
     @Test
-    fun favouritesKeepCatalogOrderAndCountTheWholeCatalog() {
+    fun favouritesAreListedByNameWithMurattalFirst() {
+        val voices = listOf(
+            reciter(1).copy(name = "Mishary"),
+            reciter(2).copy(name = "Husary", style = "Muallim"),
+            reciter(3).copy(name = "Husary"),
+            reciter(4).copy(name = "Abdurrahman"),
+        )
+        // The playing voice takes its place in the order too, starred or not.
+        val picks = reciterQuickPicks(voices, favoriteIds = setOf(1, 2, 3), selectedId = 4)
+        assertEquals(listOf(4, 3, 2, 1), picks.favorites.map { it.id })
+    }
+
+    @Test
+    fun onlyFavouritesAreListedButTheWholeCatalogIsCounted() {
         val picks = reciterQuickPicks(catalog, favoriteIds = setOf(7, 2, 5), selectedId = 2)
         assertEquals(listOf(2, 5, 7), picks.favorites.map { it.id })
         assertEquals(2, picks.selectedId)

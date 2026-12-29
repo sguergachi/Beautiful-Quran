@@ -347,7 +347,7 @@ internal fun allChaptersAction(busy: Boolean, paused: Boolean, whole: Boolean): 
     else -> "Download all"
 }
 
-/** The in-place question before a voice or chapter is let go. */
+/** What stands in red where the facts were, before a voice or chapter is let go. */
 internal fun deletePrompt(bytes: Long): String =
     if (bytes > 0L) "Tap again to delete ${formatBytesAmount(bytes)}" else "Tap again to cancel"
 

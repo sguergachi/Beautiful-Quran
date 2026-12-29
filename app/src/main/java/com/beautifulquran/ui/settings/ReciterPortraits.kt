@@ -1,6 +1,8 @@
 package com.beautifulquran.ui.settings
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
@@ -25,21 +27,33 @@ import androidx.compose.ui.unit.dp
 import com.beautifulquran.R
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.RowChoiceMs
 
 /**
  * A bust printed straight onto the sheet in the active theme's ink: no frame,
- * no backdrop. The row's band, not the portrait, says which voice is chosen.
+ * no backdrop. The [chosen] voice's is in full ink and every other is printed
+ * pale, so one face on the page stands out before a word is read.
  *
  * The files are already cut out, set to one face size and exposure, and faded
  * at the shoulders by `tools/artwork/reciter_portraits.py`; add a voice there
  * rather than correcting its crop here.
  */
 @Composable
-internal fun ReciterPortrait(reciter: Reciter, kept: Float, modifier: Modifier = Modifier) {
+internal fun ReciterPortrait(
+    reciter: Reciter,
+    kept: Float,
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val strength = animateFloatAsState(
+        if (chosen) 1f else UnchosenPrintAlpha,
+        tween(RowChoiceMs),
+        label = "portrait ink",
+    )
     Box(
         modifier = modifier
             .size(ReciterPortraitSizeDp.dp)
-            .keptRing(kept, diameter = PortraitRingDp.dp, stroke = 2.dp),
+            .keptRing(kept, diameter = PortraitRingDp.dp, stroke = 2.dp, whenEmpty = false),
         contentAlignment = Alignment.Center,
     ) {
         val portrait = reciterPortraitResource(reciter)
@@ -53,17 +67,20 @@ internal fun ReciterPortrait(reciter: Reciter, kept: Float, modifier: Modifier =
                 // Capitals hang nothing under the line, so the line's middle
                 // is below theirs: they come down to stand centred.
                 modifier = Modifier
-                    .graphicsLayer { translationY = style.fontSize.toPx() * InitialsDropEm }
+                    .graphicsLayer {
+                        translationY = style.fontSize.toPx() * InitialsDropEm
+                        alpha = strength.value
+                    }
                     .clearAndSetSemantics { },
             )
         } else {
-            PrintedPortrait(portrait)
+            PrintedPortrait(portrait, Modifier.graphicsLayer { alpha = strength.value })
         }
     }
 }
 
 @Composable
-private fun PrintedPortrait(@DrawableRes portrait: Int) {
+private fun PrintedPortrait(@DrawableRes portrait: Int, modifier: Modifier) {
     val paper = MaterialTheme.colorScheme.background
     val ink = QuranTheme.ink.body.compositeOver(paper)
     val lightPaper = paper.luminance() > DarkPaperLuminanceThreshold
@@ -78,7 +95,7 @@ private fun PrintedPortrait(@DrawableRes portrait: Int) {
         colorFilter = print,
         // The faded shoulders overhang the slot, so the face can be larger
         // without setting the row's height or pushing the names along.
-        modifier = Modifier.requiredSize(PortraitPrintDp.dp),
+        modifier = modifier.requiredSize(PortraitPrintDp.dp),
     )
 }
 
@@ -110,6 +127,9 @@ private fun reciterPortraitInkMatrix(shadow: Color, highlight: Color): ColorMatr
 }
 
 private const val PortraitPrintDp = 56
+
+/** Pale enough to stand back, strong enough to know the face by. */
+private const val UnchosenPrintAlpha = 0.55f
 private const val PortraitRingDp = 60
 private const val InitialsDropEm = 0.13f
 private const val LuminanceRed = 0.2126f

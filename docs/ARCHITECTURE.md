@@ -566,12 +566,12 @@ while open, an All chapters row and then each chapter, all one composable
 its facts. `allChaptersAction` and `chapterActionLabel` pick the wheel's one next
 step: Pause while anything fetches, Resume when paused (or, for a chapter, part
 kept), Delete once whole, else Download. Nothing on the page is a word to press.
-Deleting is two taps on the ring: the first sets `pending`, which turns the
-glyph into a cross and the facts into `deletePrompt`; the second deletes. Left
+Deleting asks first: a tap on the bin sets `pending`, which turns the bin and
+`deletePrompt`, now where the facts were, red; a tap on either deletes. Left
 alone, `pending` clears after 4 s (longer if accessibility settings ask). A
-part-kept or paused chapter's tap is Resume, so a hold puts up its cross
+part-kept or paused chapter's tap is Resume, so a hold puts up its red bin
 (`chapterCanLetGo`), as it does on a part-kept voice's All chapters. The storage
-line ends in a bare cross (`ClearMark`), whose two taps clear both trees. A
+line ends in a bare bin (`ClearMark`), which asks the same way and clears both trees. A
 closed voice is its name and its facts, nothing to press. A tap on the voice
 selects it; only the chevron opens its chapters (`ReciterChoiceRow`'s `onOpen`,
 which the player's picker leaves unset). The
@@ -595,7 +595,7 @@ ayahs already complete in permanent storage. Completed chapters keep their facts
 in that dark ink; pausing freezes the count at the last fully stored ayah.
 A chapter row is bodyMedium name, then labelSmall verses · size · status.
 Every ring glyph is
-green, tick and cross included. Pause keeps ayahs
+green, and only a bin that is asking turns red. Pause keeps ayahs
 already fetched. Chapter Pause parks only that chapter and the worker continues
 with the next waiting chapter. Reciter Pause parks only that reciter’s active
 and waiting chapters; queued work for other reciters continues. Each paused

@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.settings
 
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.ReciterNameOrder
 import com.beautifulquran.data.model.reciterRiwaya
 import com.beautifulquran.playback.ReciterDownloads
 
@@ -16,16 +17,16 @@ internal data class ReciterGroup(val voices: List<ReciterDownloads>) {
     /** All the recordings as one, for the ring round the portrait they share. */
     val together: ReciterDownloads
         get() = ReciterDownloads(voices.first().reciter, voices.flatMap { it.chapters })
+
+    fun placeOf(chosen: Reciter): IntRange? = reciterGroupPlace(voices.map { it.reciter }, chosen)
 }
 
 /** The page's order: by name, and within a name murattal first, as the plainest reading. */
 internal fun reciterGroups(rows: List<ReciterDownloads>): List<ReciterGroup> =
-    rows.groupBy { it.reciter.name }
-        .toSortedMap()
+    rows.sortedWith(compareBy(ReciterNameOrder) { it.reciter })
+        .groupBy { it.reciter.name }
         .values
-        .map { voices ->
-            ReciterGroup(voices.sortedWith(compareBy({ it.reciter.style != "Murattal" }, { it.reciter.id })))
-        }
+        .map(::ReciterGroup)
 
 /**
  * The style that choosing the reciter chooses: the first one starred, since
@@ -42,3 +43,13 @@ internal fun reciterGroupLine(voices: List<Reciter>): String = listOf(
     voices.map { it.style },
     voices.mapNotNull { reciterRiwaya(it) },
 ).map { it.distinct().joinToString(" & ") }.filter(String::isNotEmpty).joinToString(" · ")
+
+/**
+ * Where [chosen] stands in its [reciterGroupLine]: its style, or its narration
+ * where the styles are the same and do not tell the recordings apart.
+ */
+internal fun reciterGroupPlace(voices: List<Reciter>, chosen: Reciter): IntRange? {
+    val word = chosen.style.takeIf { voices.distinctBy { it.style }.size > 1 } ?: reciterRiwaya(chosen) ?: return null
+    val at = reciterGroupLine(voices).indexOf(word)
+    return if (at < 0) null else at until at + word.length
+}

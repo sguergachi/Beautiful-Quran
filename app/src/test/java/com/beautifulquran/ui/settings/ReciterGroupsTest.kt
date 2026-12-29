@@ -39,6 +39,19 @@ class ReciterGroupsTest {
     }
 
     @Test
+    fun theVoiceInUseIsFoundInTheGroupLine() {
+        fun word(voices: List<Reciter>, chosen: Reciter) =
+            reciterGroupLine(voices).substring(reciterGroupPlace(voices, chosen)!!)
+        val styles = listOf(basitMurattal.reciter, basitMujawwad.reciter)
+        assertEquals("Murattal", word(styles, basitMurattal.reciter))
+        assertEquals("Mujawwad", word(styles, basitMujawwad.reciter))
+        // One style in two narrations: the narration tells them apart.
+        val duri = voice(26, "Noreen_Siddiq_128kbps", "AbdulBaset AbdulSamad", "Murattal").reciter
+        assertEquals("ad-Duri", word(listOf(basitMurattal.reciter, duri), duri))
+        assertEquals("Hafs", word(listOf(basitMurattal.reciter, duri), basitMurattal.reciter))
+    }
+
+    @Test
     fun choosingTheReciterTakesTheStarredStyleElseMurattal() {
         val group = reciterGroups(listOf(basitMujawwad, basitMurattal)).single()
         assertEquals(3, group.styleToChoose(emptySet()).id)

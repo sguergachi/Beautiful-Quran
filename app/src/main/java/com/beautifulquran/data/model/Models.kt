@@ -101,6 +101,12 @@ private val RECITER_RIWAYA_BY_SLUG = mapOf(
 
 fun reciterRiwaya(reciter: Reciter): String? = RECITER_RIWAYA_BY_SLUG[reciter.slug]
 
+/**
+ * The order reciters are listed in, on their page and in the player: by name,
+ * and within a name murattal first, as the plainest reading.
+ */
+val ReciterNameOrder: Comparator<Reciter> = compareBy({ it.name }, { it.style != "Murattal" }, { it.id })
+
 /** A voice's facts under its name: style and riwāya. */
 fun reciterVoiceLine(reciter: Reciter): String =
     listOfNotNull(reciter.style, reciterRiwaya(reciter)).joinToString(" · ")

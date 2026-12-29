@@ -925,7 +925,7 @@ and `lap`: watched, but still no bounce.
 The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
-as nuqta rows and a "Show all N reciters" link (which turns to the Reciters
+as nuqta rows, by name as that leaf lists them, and a "Show all N reciters" link (which turns to the Reciters
 leaf, and counts people as that leaf does). Rows are bare names, unless two of
 one reciter's styles are listed: then each says its own (`· Mujawwad`, muted). This is the only place favourites are listed; Settings itself has a
 single Reciters row. While open, the name reads **Close** and the arrow turns to
@@ -1214,21 +1214,27 @@ not the app's.
   much is here, and the button that changes it. **The ring takes the one obvious
   next step, and no words are ever pressed.** Nothing kept: an arrow down, downloads.
   Waiting or downloading: two bars, pause. Paused or part kept: the arrow again,
-  over its arc, resumes. Whole: a tick. **Deleting is two taps on the ring:** the
-  first turns the tick into a cross and the facts into `Tap again to delete
-  85 MB`, the second deletes; left alone, the tick is back after 4 s. Where a tap
-  already resumes, holding the ring puts up the same cross. Text verbs beside the
+  over its arc, resumes. Whole: a bin. **The bin asks in red before it deletes:**
+  pressed, it and its ring turn the ribbon's ruby and the facts beside it become `Tap again to
+  delete 85 MB` in the same red. The red arrives as **one drop of ink** (`RedDrop`, the
+  nuqta's own drop and clock): it lands just off the can's centre, runs out ragged and
+  thinning, and the can, then the ring, take the red as its front reaches them; let go,
+  the red lifts as a whole. The words change at once; a tap on either deletes, and left alone it is green again
+  after 4 s. Where a tap already resumes, holding the ring puts up the same red
+  bin. A tick that turned into a cross was rejected: a tick says *done*, not *press
+  me*, and `Tap again` in quiet grey went unread. Red is for this alone on the
+  page. Text verbs beside the
   ring (`Keep · Delete`) were rejected: two controls for one thing. An arrow, never
-  a play triangle, which on this page would promise sound; a tick, never a bin,
-  because a kept chapter is good news. Every glyph is green, the
-  tick and the cross too, because each can be pressed, and
+  a play triangle, which on this page would promise sound; the closed ring alone
+  says a chapter is whole. Every glyph is green at rest, because each can be
+  pressed, and
   drawn with the ring's own 2 dp round-ended pen (the icon set's pause bars are
-  twice its tick's weight); the ring is 28 dp with a 15 dp glyph and a 48 dp target. All chapters'
+  twice the weight of its other marks); the ring is 28 dp with a 15 dp glyph and a 48 dp target. All chapters'
   line says what is kept and the recording's facts (`49 of 114 · 1.3 GB · 128 kbps
   · everyayah.com`), or the live work (`Al-Baqarah · 38% · 1 waiting`). The page's
   storage line (`17 MB stored · 0 MB cached`, `bodyMedium` with lining figures)
-  is plain text at the margin, 4 dp under the leaf intro, then a bare green cross
-  while anything is stored: two taps clear it all. No ring: nothing is gauged there,
+  is plain text at the margin, 4 dp under the leaf intro, then a bare green bin
+  while anything is stored, which asks in red the same way and clears it all. No ring: nothing is gauged there,
   and at the head of the page it read as one more download.
   **A reciter stands on the page once** (`ReciterGroup`). One with several
   recordings (murattal and mujawwad, or two narrations) says them together,
@@ -1238,7 +1244,11 @@ not the app's.
   and name twice in a row read as a mistake. A tap on such a reciter
   chooses their starred style, else murattal, and unfolds them in the same
   motion, so the other is one tap away; once one is chosen, the tap only folds
-  and unfolds, and so does the chevron always. Folded, its
+  and unfolds, and so does the chevron always. **Picking a style folds them again**:
+  the band lands on it (110 ms), then the styles close up into the reciter, whose line
+  names the pick. The style in use, tapped, closes them too; a style's star, ring and
+  chevron do not. Picked from below another style's open chapters, the list first
+  brings the reciter back into view. Folded, its
   facts line picks out the style in use in darker ink; a folded reciter shows a gold star if any
   style has one, and the portrait's ring counts them all.
   **For everyone else a tap anywhere on the
@@ -1246,15 +1256,30 @@ not the app's.
   A portrait (56 dp print over a 46 dp slot, or initials) leads each voice in the nuqta's place: a bust
   printed on the sheet in the theme's ink, with no frame and no backdrop, every
   face one size and one exposure, each bust centred on the row by what shows of it
-  (`tools/artwork/reciter_portraits.py`). The
+  (`tools/artwork/reciter_portraits.py`). **The chosen voice stands out by what the
+  others go without**: its face is in full ink and every other is printed at 55 %,
+  no portrait has a ring until something of that voice is kept, and an empty star is
+  fainter on the others (22 %, not 35 %). With a full-strength
+  ring and star on every row, the band was one mark among many and did not say
+  *this is your reciter*. Hiding the other empty stars was rejected: starring then
+  took two taps. A green play triangle says *this is
+  who you will hear*. It stands right before the chosen style's own word
+  (`Murattal & ▶ Mujawwad · Hafs`; unfolded, in the style's title), as tall as a
+  capital and on the same baseline; it is a mark, not a button. The
   chosen voice is **ruled across the page** (`inkBlockWash`): a pale green tint
   between two green hairlines, square and straight, out to the sheet's edges.
   **Unfolded, the wash covers all of it**: the row and its chapters are one block,
   ruled off above the name and below the last chapter, so it is never in doubt whose
-  chapters these are. **Only one thing is ever washed.** A reciter with several
-  styles is washed while folded; unfolded, only the style in use is, with its own
-  chapters, and the reciter above it is plain (a wash over the reciter with a deeper
-  one for the style said "chosen" twice).
+  chapters these are. **A reciter with several
+  styles is one block too, and it contains the style in use**: unfolded, the wash runs
+  from the name past the last style, every style and its chapters inside it, ruled off
+  only at its top and its foot. The style in use, with its chapters, is washed once
+  more inside that, between hairlines of its own, and 10 dp of the reciter's wash
+  shows below the last style so that one is held as well. In the names' column a quiet
+  `Pick which recitation style` says that the rows under it are choices. Rejected: two
+  separate bands with bare paper between (they said "chosen" twice, of two things), and
+  the style's alone (the reciter left plain looked unchosen). One
+  play mark only: the style's while it can be seen, else the reciter's.
   The band and the
   name's ink answer the tap in 110 ms, in place, as the old band lifts; ink
   running along the row from the finger (560 ms) felt slow. Choosing never
@@ -1279,13 +1304,13 @@ not the app's.
   the voice. **Progress is a ring, never a bar** (`keptRing`):
   2 dp of page ink, 13 % all the way round and 62 % clockwise from the top to the
   share kept. Empty, part full and whole are the same ring, one width and one
-  ink, and every voice and chapter has one: 60 dp round the portrait for the voice,
-  28 dp beneath it for each chapter, so the portrait column is where progress is
+  ink: 60 dp round the portrait for a voice with anything kept,
+  28 dp beneath it for every chapter, so the portrait column is where progress is
   read. A gold hairline filled in thick ink that went grey when whole, on some
   voices and not others, read as three different marks. TalkBack hears the share
   with the voice (`74% downloaded`). A bar under every voice ran a few
   pixels from the chosen band's own rule, and one under every kept chapter was a
-  page of full black bars that said only what the tick already did. On this leaf
+  page of full black bars that said only what the closed ring already did. On this leaf
   a line out to the sheet's edges means one thing, *chosen*. The one other rule stays
   between the margins, 0.75 dp of page ink at 20 %: under All chapters (or an open
   style's row), where a ledger rules off a total from its entries. A closed block keeps one

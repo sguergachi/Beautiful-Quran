@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +96,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.RowChoiceMs
 import com.beautifulquran.ui.theme.inkBlockWash
 import com.beautifulquran.ui.theme.paperSelectHaptic
 
@@ -117,7 +120,7 @@ private fun Pending?.affectsChapter(reciterId: Int, surahId: Int): Boolean = whe
     null -> false
 }
 
-/** How long a ring's cross waits for its second tap. */
+/** How long a red bin waits for the tap that deletes. */
 private const val ArmedMs = 4_000L
 private const val ClearPrompt = "Tap again to delete everything"
 
@@ -127,12 +130,15 @@ private val RowPad = 8.dp
 /** Half the gap between two reciters, inside the block each of them washes. */
 private val BlockPad = 3.dp
 
+/** What a reciter's wash shows of itself below the last of their styles. */
+private val GroupFoot = 10.dp
+
 /**
  * Every voice, and what of each is on this device: choose a reciter, star the
  * ones Settings keeps, and fetch or let go of their chapters — per reciter,
  * per chapter, or all at once (#952). Each voice names its style, audio
  * quality and source. Nothing here is a word to press: every download is a ring
- * ([KeptWheel]), and deleting is two taps on it.
+ * ([KeptWheel]), and a kept one's bin asks in red before it deletes.
  */
 @Composable
 internal fun RecitersPage(
@@ -193,7 +199,7 @@ internal fun RecitersPage(
         }
     }
 
-    // A cross left alone goes back to what it was, so a stray tap minutes later
+    // A red bin left alone goes back to what it was, so a stray tap minutes later
     // cannot delete. TalkBack and slow readers get the time they ask for.
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(pending) {
@@ -265,24 +271,34 @@ internal fun RecitersPage(
                     Spacer(Modifier.height(2.dp))
                     // Only what the page does not already say: what a star does.
                     LeafIntro("Starred reciters show in the player.")
-                    // The page's storage: a plain line, then a cross that
-                    // clears it all in two taps. Its 48 dp target carries the
-                    // air around the line.
+                    // The page's storage: a plain line, then a bin that
+                    // clears it all, once it has asked in red. Its 48 dp
+                    // target carries the air around the line.
                     Spacer(Modifier.height(4.dp))
                     val clearing = pending == Pending.DeleteAll
                     val storageStyle = MaterialTheme.typography.bodyMedium.lining()
+                    val clearAll = {
+                        delete(Pending.DeleteAll) {
+                            RecitationDownloads.clearKept(context)
+                            RecitationDownloads.clearListen(context)
+                        }
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        // Both sayings hold their width, so the cross stays
+                        // Both sayings hold their width, so the bin stays
                         // under the finger for its second tap.
-                        Box(Modifier.weight(1f, fill = false)) {
+                        Box(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .pressedToo(clearing, clearAll),
+                        ) {
                             @Composable
                             fun line(text: String, shown: Boolean) = Text(
                                 text = text,
                                 style = storageStyle,
-                                color = QuranTheme.ink.muted,
+                                color = if (clearing) lettingGoInk() else QuranTheme.ink.muted,
                                 modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
                             )
                             line(if (catalogLoaded) formatUsage(usage) else "Downloads …", shown = !clearing)
@@ -294,14 +310,7 @@ internal fun RecitersPage(
                                 armed = clearing,
                                 enabled = deleting == null,
                                 onClick = {
-                                    if (clearing) {
-                                        delete(Pending.DeleteAll) {
-                                            RecitationDownloads.clearKept(context)
-                                            RecitationDownloads.clearListen(context)
-                                        }
-                                    } else {
-                                        pending = Pending.DeleteAll
-                                    }
+                                    if (clearing) clearAll() else pending = Pending.DeleteAll
                                 },
                             )
                         }
@@ -312,8 +321,14 @@ internal fun RecitersPage(
             }
             // One recording: its row, and its chapters while it is open. A
             // style belongs to a reciter whose row stands above it, and hangs
-            // [within] that one's fold.
-            fun voice(reciterRow: ReciterDownloads, within: FoldPlace? = null) {
+            // [within] that one's fold and, when it is the chosen reciter's
+            // ([held]), inside that one's wash. [onPicked] follows its choosing.
+            fun voice(
+                reciterRow: ReciterDownloads,
+                within: FoldPlace? = null,
+                held: Boolean = false,
+                onPicked: () -> Unit = {},
+            ) {
                 val style = within != null
                 val isChosen = reciterRow.reciter.id == selectedReciterId
                 val reciterId = reciterRow.reciter.id
@@ -370,6 +385,7 @@ internal fun RecitersPage(
                             val armed = pending == Pending.DeleteReciter(reciterId)
                             Box(
                                 Modifier
+                                    .inkBlockWash(held, washInk, pageMargin, ruleTop = false) { within.atEdge() }
                                     .inkBlockWash(washed, washInk, pageMargin, ruleTop = true) {
                                         fold.edge() == 0 || within.atEdge()
                                     }
@@ -382,7 +398,10 @@ internal fun RecitersPage(
                                     title = AnnotatedString(reciter.style),
                                     spokenName = spoken,
                                     selected = reciterId == selectedReciterId,
-                                    onSelect = { onSelect(reciter) },
+                                    onSelect = {
+                                        onSelect(reciter)
+                                        onPicked()
+                                    },
                                     favorite = reciterId in favoriteReciterIds,
                                     onToggleFavorite = { onToggleFavorite(reciter) },
                                     detail = AnnotatedString(
@@ -396,6 +415,7 @@ internal fun RecitersPage(
                                             ).joinToString(" · ")
                                         },
                                     ),
+                                    onDetail = onVoiceDelete.takeIf { armed },
                                     // The reciter's portrait stands above, so a
                                     // style leads with the ring that fetches it.
                                     portrait = {
@@ -436,7 +456,7 @@ internal fun RecitersPage(
                                 detail = AnnotatedString(reciterVoiceLine(reciter)),
                                 // How much is kept is drawn round the portrait.
                                 portrait = {
-                                    ReciterPortrait(reciter, kept = voiceShare)
+                                    ReciterPortrait(reciter, kept = voiceShare, chosen = isChosen)
                                 },
                                 note = voiceKeptFact(reciterRow),
                                 pageMargin = pageMargin,
@@ -539,6 +559,7 @@ internal fun RecitersPage(
                         val live = downloading || (chapterPaused && pausedAyahs > 0)
                         Column(
                             Modifier
+                                .inkBlockWash(held, washInk, pageMargin, ruleTop = false) { place.atOuterEdge() }
                                 .inkBlockWash(washed, washInk, pageMargin, ruleTop = false) {
                                     last || place.atEdge()
                                 }
@@ -609,8 +630,10 @@ internal fun RecitersPage(
                 val open = groupFold.open
                 val ids = group.voices.map { it.reciter.id }
                 val chosen = group.voices.map { it.reciter }.firstOrNull { it.id == selectedReciterId }
-                // One thing on the page is chosen, and one thing is washed: the
-                // style itself while it can be seen, the reciter while folded.
+                // The reciter's wash holds everything under them, and the style
+                // in use lies inside it, washed once more.
+                // Only the row that names the style in use carries its play mark:
+                // the style's own while it can be seen, the reciter's while folded.
                 val standsForChosen = chosen != null && !open
                 val fold: () -> Unit = {
                     pending = null
@@ -632,20 +655,23 @@ internal fun RecitersPage(
                     val together = group.together
                     Box(
                         Modifier
-                            .inkBlockWash(standsForChosen, washInk, pageMargin, ruleTop = true) { true }
+                            .inkBlockWash(chosen != null, washInk, pageMargin, ruleTop = true) { groupFold.edge() == 0 }
                             .padding(vertical = BlockPad),
                     ) {
                         ReciterChoiceRow(
                             reciter = group.voices.first().reciter,
                             kind = ReciterRowKind.Group,
-                            selected = standsForChosen,
+                            selected = chosen != null,
+                            plays = standsForChosen,
                             onSelect = choose,
                             favorite = !open && ids.any { it in favoriteReciterIds },
                             detail = groupDetail(group, chosen.takeIf { standsForChosen }),
+                            playsAt = chosen?.let(group::placeOf)?.first ?: 0,
                             portrait = {
                                 ReciterPortrait(
                                     group.voices.first().reciter,
                                     kept = chaptersProgressFraction(together) ?: 0f,
+                                    chosen = chosen != null,
                                 )
                             },
                             note = listOfNotNull(
@@ -660,11 +686,44 @@ internal fun RecitersPage(
                     }
                 }
                 if (groupFold.present) {
-                    // The first style's band stays off the portrait's ring.
+                    // Says the rows under it are choices, not more reciters.
                     item(key = "styles-${group.name}") {
-                        Spacer(Modifier.unfolds(FoldPlace(groupFold, 0)).height(4.dp))
+                        val place = FoldPlace(groupFold, 0)
+                        Text(
+                            text = "Pick which recitation style",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = QuranTheme.ink.muted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .inkBlockWash(chosen != null, washInk, pageMargin, ruleTop = false) { place.atEdge() }
+                                .unfolds(place)
+                                .padding(start = (ReciterPortraitSizeDp + ReciterPortraitGapDp).dp, top = 12.dp, bottom = 8.dp),
+                        )
                     }
-                    group.voices.forEachIndexed { i, one -> voice(one, FoldPlace(groupFold, i + 1)) }
+                    group.voices.forEachIndexed { i, one -> 
+                        voice(one, FoldPlace(groupFold, i + 1), held = chosen != null) {
+                            // Picked, so the question is answered: once the band
+                            // has landed on the style, the styles fold away.
+                            pending = null
+                            coroutineScope.launch {
+                                delay(RowChoiceMs.toLong())
+                                if (!groupFold.open) return@launch
+                                folds.showHead(group, i)
+                                if (groupFold.open) groupFold.toggle()
+                            }
+                        }
+                    }
+                    // The reciter's wash runs on past the last style, so that one
+                    // chosen lies inside it like any other.
+                    item(key = "styles-foot-${group.name}") {
+                        Spacer(
+                            Modifier
+                                .fillMaxWidth()
+                                .inkBlockWash(chosen != null, washInk, pageMargin, ruleTop = false) { true }
+                                .unfolds(FoldPlace(groupFold, group.voices.size + 1))
+                                .height(GroupFoot),
+                        )
+                    }
                 }
             }
             item(key = "reciters-foot") { Spacer(Modifier.height(48.dp)) }
@@ -708,14 +767,34 @@ private class ReciterFolds(
         reciter.id to PaperFold(rows, guess, soft) { roomUnder("reciter-${reciter.id}") }
     }
 
-    // Row 0 is the air above the first style.
+    // Row 0 is the line that says they are choices, the last one the foot.
     val styles: Map<String, PaperFold> = several.mapValues { (name, voices) ->
         PaperFold(
-            rows = voices.size + 1,
+            rows = voices.size + 2,
             guess = guess,
             soft = soft,
             inner = listOf(null) + voices.map { chapters.getValue(it.id) },
         ) { roomUnder("group-$name") }
+    }
+
+    /**
+     * Brings the head of [group] back when a style picked under it, its [place]th,
+     * was reached by scrolling past another's chapters: the styles fold up into
+     * their head, and without it the list would be left wherever its rows ran out.
+     */
+    suspend fun showHead(group: ReciterGroup, place: Int) {
+        val style = "reciter-${group.voices[place].reciter.id}"
+        val at = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == style }?.index ?: return
+        // Over the style: the styles before it with their open chapters, the
+        // line that says they are choices, then the head.
+        val over = group.voices.take(place).sumOf {
+            1 + if (chapters.getValue(it.reciter.id).present) chapterCount else 0
+        }
+        val head = at - over - 2
+        val first = list.firstVisibleItemIndex
+        if (head < first || (head == first && list.firstVisibleItemScrollOffset > 0)) {
+            list.animateScrollToItem(head, -soft / 3)
+        }
     }
 
     fun fit(rows: List<ReciterDownloads>): Boolean =
@@ -725,8 +804,9 @@ private class ReciterFolds(
 /**
  * One thing to keep, all of a voice's chapters or a single one: its ring, which
  * is the whole control, then its name over its facts. The words are only ever
- * read, never pressed. A whole one's tap, or a hold on any other with something
- * to let go, puts up the ring's cross and the [prompt]; the next tap deletes.
+ * read, until they ask: a whole one's tap, or a hold on any other with something
+ * to let go, turns the bin red and the facts into the [prompt], and the next tap
+ * on either deletes.
  */
 @Composable
 private fun DownloadRow(
@@ -738,7 +818,7 @@ private fun DownloadRow(
     kept: Boolean,
     share: Float,
     action: String,
-    /** What the next tap will let go, while the cross is up. */
+    /** What the next tap will let go, while the bin is red. */
     prompt: String?,
     canLetGo: Boolean,
     enabled: Boolean,
@@ -754,6 +834,7 @@ private fun DownloadRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .pressedToo(armed && enabled, onDelete)
                 .padding(vertical = RowPad),
         ) {
             // A rung under the voices' names: chapters belong to the voice
@@ -768,10 +849,10 @@ private fun DownloadRow(
             Text(
                 text = prompt ?: fact,
                 style = MaterialTheme.typography.labelSmall.lining(),
-                color = if (kept || armed) {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = KeptInkAlpha)
-                } else {
-                    QuranTheme.ink.muted
+                color = when {
+                    armed -> lettingGoInk()
+                    kept -> MaterialTheme.colorScheme.onSurface.copy(alpha = KeptInkAlpha)
+                    else -> QuranTheme.ink.muted
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -801,7 +882,11 @@ private fun TotalsRule() {
 
 private const val TotalsRuleAlpha = 0.2f
 
-/** A recording's or a chapter's ring, wired for the two taps that delete. */
+/** Red words that say what a tap does take the tap as well; TalkBack has the bin. */
+private fun Modifier.pressedToo(asking: Boolean, onDelete: () -> Unit): Modifier =
+    if (asking) pointerInput(Unit) { detectTapGestures { onDelete() } } else this
+
+/** A recording's or a chapter's ring, whose bin asks before it deletes. */
 @Composable
 private fun DownloadWheel(
     subject: String,
@@ -837,11 +922,10 @@ private fun DownloadWheel(
 @Composable
 private fun groupDetail(group: ReciterGroup, chosen: Reciter?): AnnotatedString {
     val line = reciterGroupLine(group.voices.map { it.reciter })
-    val at = chosen?.let { line.indexOf(it.style) } ?: -1
-    if (at < 0) return AnnotatedString(line)
+    val place = chosen?.let(group::placeOf) ?: return AnnotatedString(line)
     val ink = MaterialTheme.colorScheme.onSurface
     return AnnotatedString(
         line,
-        listOf(AnnotatedString.Range(SpanStyle(color = ink, fontWeight = FontWeight.SemiBold), at, at + chosen!!.style.length)),
+        listOf(AnnotatedString.Range(SpanStyle(color = ink, fontWeight = FontWeight.SemiBold), place.first, place.last + 1)),
     )
 }

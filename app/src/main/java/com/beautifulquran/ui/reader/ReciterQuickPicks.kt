@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.ReciterNameOrder
 
 /** How long a freshly chosen voice's nuqta shows before the picker folds. */
 internal const val ReciterPickerSettleMs = 260L
@@ -28,7 +29,7 @@ data class ReciterQuickPicks(
 )
 
 /**
- * The bar's picker list: favourites in catalog order. The playing voice is
+ * The bar's picker list: favourites by name, as the Reciters page lists them. The playing voice is
  * always offered even if an older preference set left it out of favourites,
  * so the picker never hides the reciter you are hearing.
  */
@@ -37,7 +38,7 @@ internal fun reciterQuickPicks(
     favoriteIds: Set<Int>,
     selectedId: Int,
 ): ReciterQuickPicks = ReciterQuickPicks(
-    favorites = catalog.filter { it.id in favoriteIds || it.id == selectedId },
+    favorites = catalog.filter { it.id in favoriteIds || it.id == selectedId }.sortedWith(ReciterNameOrder),
     selectedId = selectedId,
     total = catalog.distinctBy { it.name }.size,
 )

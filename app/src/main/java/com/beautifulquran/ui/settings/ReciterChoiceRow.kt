@@ -5,7 +5,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,16 +20,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import com.beautifulquran.ui.theme.QuranTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +49,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.layout
 import com.beautifulquran.ui.theme.RowChoiceMs
@@ -46,6 +60,7 @@ import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.paperToggleHaptic
 import com.beautifulquran.ui.theme.quietClickable
+import kotlin.math.roundToInt
 
 internal enum class ReciterRowKind {
     /** A reciter with one recording; the row chooses it. */
@@ -70,6 +85,13 @@ internal fun ReciterChoiceRow(
      * quality, source) so all rows share one height; the player's picker
      * stays one line. */
     detail: AnnotatedString? = null,
+    /** Where in [detail] the chosen voice's own style begins: the play mark stands
+     * right before it, so of two styles it is clear which one plays. */
+    playsAt: Int = 0,
+    /** Off on a chosen reciter whose styles stand open: the style in use has the mark. */
+    plays: Boolean = selected,
+    /** While [detail] asks, in red, whether to delete: what a tap on it does. */
+    onDetail: (() -> Unit)? = null,
     /** What the row is called, when that is not the reciter: a style, under a
      * reciter's name that already stands above it. */
     title: AnnotatedString = AnnotatedString(reciter.name),
@@ -153,28 +175,59 @@ internal fun ReciterChoiceRow(
             } else {
                 Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
             }
-            Text(
-                text = title,
-                style = nameStyle,
-                fontWeight = FontWeight.Medium,
-                color = nameInk,
-                maxLines = 1,
-                // One height per row (#897), so a long name at a large text
-                // size is set down to fit instead of losing its surname.
-                autoSize = fitOneLine(nameStyle.fontSize),
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.layoutId(NameSlot),
+            // The play mark stands right before the word that names the chosen
+            // recording's style: in the facts under a reciter, or, where the row
+            // is a style, its title.
+            val there = animateFloatAsState(
+                if (portrait != null && plays) 1f else 0f,
+                tween(RowChoiceMs),
+                label = "plays",
             )
-            if (detail != null) {
+            val marked by remember { derivedStateOf { there.value > 0f } }
+            Row(Modifier.layoutId(NameSlot)) {
+                if (marked && kind == ReciterRowKind.Style) PlaysMark(there, nameStyle.fontSize)
                 Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    // A fact under a name: the same rung as Settings' row notes.
-                    color = QuranTheme.ink.muted,
+                    text = title,
+                    style = nameStyle,
+                    fontWeight = FontWeight.Medium,
+                    color = nameInk,
                     maxLines = 1,
+                    // One height per row (#897), so a long name at a large text
+                    // size is set down to fit instead of losing its surname.
+                    autoSize = fitOneLine(nameStyle.fontSize),
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.layoutId(StyleSlot),
+                    modifier = Modifier.alignBy(FirstBaseline),
                 )
+            }
+            if (detail != null) {
+                val style = MaterialTheme.typography.labelSmall
+                val inFacts = marked && kind != ReciterRowKind.Style
+                // The line is only cut while the mark stands in it, and the mark
+                // leaves from where it stood.
+                val held = remember { intArrayOf(0) }
+                if (plays) held[0] = playsAt
+                val cut = if (inFacts) held[0].coerceIn(0, detail.length) else 0
+                Row(Modifier.layoutId(StyleSlot)) {
+                    @Composable
+                    fun fact(text: AnnotatedString) = Text(
+                        text = text,
+                        style = style,
+                        // A fact under a name: the same rung as Settings' row notes.
+                        color = if (onDetail != null) lettingGoInk() else QuranTheme.ink.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alignBy(FirstBaseline).then(
+                            if (onDetail == null) {
+                                Modifier
+                            } else {
+                                Modifier.pointerInput(Unit) { detectTapGestures { onDetail() } }
+                            },
+                        ),
+                    )
+                    if (cut > 0) fact(detail.subSequence(0, cut))
+                    if (inFacts) PlaysMark(there, style.fontSize, midLine = cut > 0)
+                    fact(detail.subSequence(cut, detail.length))
+                }
             }
             if (trailing != null) {
                 Box(
@@ -245,7 +298,11 @@ internal fun ReciterChoiceRow(
                         tint = if (favorite) {
                             gold
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            // Always there and one tap away, but fainter on the
+                            // rows not chosen: seventeen at full strength hid
+                            // which one was.
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                                .copy(alpha = if (selected) 0.35f else 0.22f)
                         },
                         modifier = Modifier
                             .padding(start = StarGapDp.dp)
@@ -302,6 +359,45 @@ internal fun ReciterChoiceRow(
     }
 }
 
+/**
+ * The play triangle before the chosen voice's style: this is the one you will
+ * hear. A mark and not a button, so it stands on the line like a capital, as
+ * tall as one and level with it (the line's own box hangs lower than its
+ * letters), and the row around it takes the tap. It makes its own room as it
+ * inks in.
+ */
+@Composable
+private fun RowScope.PlaysMark(there: State<Float>, textSize: TextUnit, midLine: Boolean = false) {
+    val ink = MaterialTheme.colorScheme.primary
+    val capital = with(LocalDensity.current) { (textSize * CapitalEm).toPx() }
+    Canvas(
+        Modifier
+            .alignBy { it.measuredHeight }
+            .layout { measurable, _ ->
+                val mark = capital.roundToInt()
+                val placeable = measurable.measure(Constraints.fixed(mark, mark))
+                // After a word it stands off that word's space as well.
+                val lead = if (midLine) mark * PlaysMarkLead * there.value else 0f
+                layout((lead + mark * PlaysMarkRoom * there.value).roundToInt(), mark) {
+                    placeable.place(lead.roundToInt(), 0)
+                }
+            }
+            .graphicsLayer { alpha = there.value },
+    ) {
+        // Its corners are rounded by a pen, as the rings' own marks are.
+        val pen = 1.5.dp.toPx()
+        val edge = pen / 2f
+        val triangle = Path().apply {
+            moveTo(edge, edge)
+            lineTo(size.width - edge, size.height / 2f)
+            lineTo(edge, size.height - edge)
+            close()
+        }
+        drawPath(triangle, ink)
+        drawPath(triangle, ink, style = Stroke(pen, join = StrokeJoin.Round))
+    }
+}
+
 /** Draws [this] that much larger on every side without taking the room. */
 internal fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, constraints ->
     val dx = x.roundToPx()
@@ -313,6 +409,12 @@ internal fun Modifier.bleed(x: Dp, y: Dp): Modifier = layout { measurable, const
 private const val OpenBleedXDp = 28
 private const val OpenBleedYDp = 21
 private const val RowBleedYDp = 3
+/** The height of a capital in the app's serifs, in ems. */
+private const val CapitalEm = 0.66f
+
+/** The play mark and the space after it, in marks. */
+private const val PlaysMarkRoom = 1.6f
+private const val PlaysMarkLead = 0.25f
 private const val StarGapDp = 6
 private const val StarGlyphDp = 18
 internal const val ReciterPortraitSizeDp = 46

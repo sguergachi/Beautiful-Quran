@@ -16,10 +16,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.quietClickable
 
 /**
@@ -38,21 +41,37 @@ import com.beautifulquran.ui.theme.quietClickable
  * Empty, part full and whole are the same ring: one width, one ink, two
  * strengths. Only how far the dark runs ever changes.
  *
+ * A chapter's ring is a button and always there. A portrait's is only a gauge,
+ * so with nothing to gauge it is left off ([whenEmpty]): seventeen empty circles
+ * down the page looked like seventeen things to select.
+ *
  * It is centred on whatever it stands behind and takes no
  * room of its own.
  */
 @Composable
-internal fun Modifier.keptRing(share: Float, diameter: Dp, stroke: Dp): Modifier {
+internal fun Modifier.keptRing(
+    share: Float,
+    diameter: Dp,
+    stroke: Dp,
+    whenEmpty: Boolean = true,
+    /** The bin inside may ask: the ring takes the same red as the drop reaches it. */
+    drop: RedDrop? = null,
+): Modifier {
     val ink = MaterialTheme.colorScheme.onSurface
+    val red = lettingGoInk()
     val kept = animateFloatAsState(share, tween(240), label = "kept ring")
+    val present = animateFloatAsState(if (whenEmpty || share > 0f) 1f else 0f, tween(240), label = "ring present")
     return drawBehind {
+        if (present.value <= 0f) return@drawBehind
         val width = stroke.toPx()
         val radius = (diameter.toPx() - width) / 2f
         val sweep = 360f * kept.value.coerceIn(0f, 1f)
         // Two arcs end to end, not one over the other: the dark part would
         // otherwise carry the faint one's ink as well.
-        fun arc(from: Float, degrees: Float, alpha: Float) = drawArc(
-            color = ink.copy(alpha = alpha),
+        fun arc(from: Float, degrees: Float, alpha: Float, asking: Float) = drawArc(
+            brush = ink.copy(alpha = alpha * present.value).let { rest ->
+                if (drop == null) SolidColor(rest) else with(drop) { ink(rest, red.copy(alpha = asking)) }
+            },
             startAngle = from - 90f,
             sweepAngle = degrees,
             useCenter = false,
@@ -60,20 +79,22 @@ internal fun Modifier.keptRing(share: Float, diameter: Dp, stroke: Dp): Modifier
             size = Size(radius * 2f, radius * 2f),
             style = Stroke(width),
         )
-        if (sweep < 360f) arc(sweep, 360f - sweep, RingRestAlpha)
-        if (sweep > 0f) arc(0f, sweep, RingKeptAlpha)
+        if (sweep < 360f) arc(sweep, 360f - sweep, RingRestAlpha, asking = RingAskingRestAlpha)
+        if (sweep > 0f) arc(0f, sweep, RingKeptAlpha, asking = 1f)
     }
 }
 
 /**
  * A whole download control in one mark: its [keptRing], and inside it the one
  * obvious next step. An arrow down fetches it or takes it up again, two bars
- * hold it, a tick says it is all here. Letting go is two taps on the same spot:
- * the first turns the tick into a cross ([armed]), the second deletes. Where a
- * tap is already taken, [onHold] brings up the same cross.
+ * hold it, a bin lets go of what is all here. The bin asks first: pressed, it
+ * takes a [RedDrop] and the words beside it turn red ([armed]), and the next
+ * press deletes. Where
+ * a tap is already taken, [onHold] brings up the same red bin.
  *
  * The arrow, never a play triangle: on this page that would promise sound. The
- * tick, never a bin: a kept chapter is good news, and a column of bins is not.
+ * bin, not a tick: the closed ring already says a chapter is whole, and a tick
+ * that deleted when pressed was a trap.
  */
 @Composable
 internal fun KeptWheel(
@@ -85,21 +106,21 @@ internal fun KeptWheel(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The cross is up, and the next press deletes. */
+    /** The bin is red, and the next press deletes. */
     armed: Boolean = false,
     onHold: (() -> Unit)? = null,
 ) {
     val glyph = when {
-        armed -> WheelGlyph.Cross
+        armed || action == "Delete" -> WheelGlyph.Bin
         action == "Pause" -> WheelGlyph.Pause
-        action == "Delete" -> WheelGlyph.Tick
         else -> WheelGlyph.Arrow
     }
+    val drop = rememberRedDrop(armed)
     Box(
         modifier = modifier
             .semantics {
                 contentDescription = description
-                // The cross asks for a second press, so it is read out when it comes.
+                // It asks for a second press, so it is read out when it comes.
                 if (armed) liveRegion = LiveRegionMode.Polite
                 if (enabled && onHold != null) onLongClick(label = "Delete", action = null)
             }
@@ -110,14 +131,15 @@ internal fun KeptWheel(
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
-            .keptRing(share, diameter = WheelDp.dp, stroke = WheelStrokeDp.dp),
+            .keptRing(share, diameter = WheelDp.dp, stroke = WheelStrokeDp.dp, drop = drop)
+            .redPool(drop, within = (WheelDp / 2f).dp),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") { WheelMark(it, enabled) }
+        Crossfade(glyph, animationSpec = tween(GlyphMs), label = "wheel glyph") { WheelMark(it, enabled, drop) }
     }
 }
 
-/** The bare cross that clears all storage: no ring, since nothing is gauged. */
+/** The bare bin that clears all storage: no ring, since nothing is gauged. */
 @Composable
 internal fun ClearMark(
     description: String,
@@ -126,6 +148,7 @@ internal fun ClearMark(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val drop = rememberRedDrop(armed)
     Box(
         modifier = modifier
             .size(48.dp)
@@ -136,14 +159,20 @@ internal fun ClearMark(
             .quietClickable(enabled = enabled, role = Role.Button, onClick = onClick),
         // A mark right after its line, as a star after a name; the target runs on.
         contentAlignment = Alignment.CenterStart,
-    ) { WheelMark(WheelGlyph.Cross, enabled, Modifier.padding(start = 6.dp)) }
+    ) { WheelMark(WheelGlyph.Bin, enabled, drop, Modifier.padding(start = 6.dp).redPool(drop, within = (WheelDp / 2f).dp)) }
 }
 
-/** Green, every one of them: each is something to press. */
+/** The red of a bin that will delete on the next press, and of the words that say so. */
 @Composable
-private fun WheelMark(glyph: WheelGlyph, enabled: Boolean, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.primary
+internal fun lettingGoInk(): Color = LocalQuranAccents.current.bookmarkRibbon
+
+/** Green, every one of them: each is something to press. Red where the [drop] has run. */
+@Composable
+private fun WheelMark(glyph: WheelGlyph, enabled: Boolean, drop: RedDrop, modifier: Modifier = Modifier) {
+    val green = MaterialTheme.colorScheme.primary
+    val red = lettingGoInk()
     Canvas(modifier.size(WheelGlyphDp.dp).alpha(if (enabled) 1f else 0.4f)) {
+        val ink = with(drop) { ink(green, red) }
         glyph.strokes.forEach { points ->
             val path = Path()
             points.forEachIndexed { n, (x, y) ->
@@ -160,15 +189,18 @@ private fun WheelMark(glyph: WheelGlyph, enabled: Boolean, modifier: Modifier = 
 }
 
 /**
- * The wheel's four marks as pen strokes, in dp from the ring's centre. Drawn
+ * The wheel's three marks as pen strokes, in dp from the ring's centre. Drawn
  * here and not taken from the icon set, whose pause bars are twice as thick as
  * its other strokes: one pen, so they weigh the same as each other.
  */
 private enum class WheelGlyph(vararg val strokes: List<Pair<Float, Float>>) {
     Arrow(listOf(0f to -4.6f, 0f to 4.6f), listOf(-4f to 0.6f, 0f to 4.6f, 4f to 0.6f)),
     Pause(listOf(-2.4f to -4f, -2.4f to 4f), listOf(2.4f to -4f, 2.4f to 4f)),
-    Tick(listOf(-4.6f to 0.4f, -1.5f to 3.5f, 4.6f to -3.2f)),
-    Cross(listOf(-3.6f to -3.6f, 3.6f to 3.6f), listOf(3.6f to -3.6f, -3.6f to 3.6f)),
+    Bin(
+        listOf(-5f to -3.2f, 5f to -3.2f),
+        listOf(-1.7f to -3.2f, -1.7f to -5.6f, 1.7f to -5.6f, 1.7f to -3.2f),
+        listOf(-3.8f to -3.2f, -3.1f to 5.4f, 3.1f to 5.4f, 3.8f to -3.2f),
+    ),
 }
 
 private const val GlyphMs = 110
@@ -179,6 +211,7 @@ private const val WheelGlyphDp = 15
 private const val WheelStrokeDp = 2
 private const val RingKeptAlpha = 0.62f
 private const val RingRestAlpha = 0.13f
+private const val RingAskingRestAlpha = 0.34f
 
 /** The ink a chapter's facts take once any of it is being kept. */
 internal const val KeptInkAlpha = 0.72f
