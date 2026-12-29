@@ -1,4 +1,4 @@
-import type { SurahContent } from '../../data/models'
+import type { Riwaya, SurahContent } from '../../data/models'
 import type { RuntimeMushafWord } from '../../data/runtimeMushaf'
 import { buildMushafPage, pageAyahs } from '../../domain/mushafPage'
 
@@ -24,7 +24,8 @@ function buildLeafModel(page: number, rows: readonly RuntimeMushafWord[], conten
     }
   })
   return {
-    leaf: buildMushafPage(page, placements),
+    // A slot this reading leaves empty is said by the word before it: no word, no gap.
+    leaf: buildMushafPage(page, placements.filter((word) => word.arabic !== '')),
     headSurah: rows[0] ? contentOf(rows[0].surah_id).surah : null,
     englishAyahs: pageAyahs(placements).map((item) => ({
       ...item,
@@ -35,14 +36,20 @@ function buildLeafModel(page: number, rows: readonly RuntimeMushafWord[], conten
   }
 }
 
-const models = new WeakMap<readonly RuntimeMushafWord[], ReturnType<typeof buildLeafModel>>()
+type Models = WeakMap<readonly RuntimeMushafWord[], ReturnType<typeof buildLeafModel>>
+const models: Record<Riwaya, Models> = { hafs: new WeakMap(), duri: new WeakMap() }
 
-/** Page rows are immutable until a cache refresh; all copies share their model. */
-export function mushafLeafModel(page: number, rows: readonly RuntimeMushafWord[], contentOf: (id: number) => SurahContent) {
-  let model = models.get(rows)
+/** Page rows are immutable until a cache refresh; all copies in one reading share their model. */
+export function mushafLeafModel(
+  page: number,
+  rows: readonly RuntimeMushafWord[],
+  contentOf: (id: number) => SurahContent,
+  riwaya: Riwaya = 'hafs',
+) {
+  let model = models[riwaya].get(rows)
   if (!model) {
     model = buildLeafModel(page, rows, contentOf)
-    models.set(rows, model)
+    models[riwaya].set(rows, model)
   }
   return model
 }

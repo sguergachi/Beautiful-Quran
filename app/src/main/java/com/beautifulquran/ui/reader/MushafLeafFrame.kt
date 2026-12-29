@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.domain.MUSHAF_MEDALLION_DIAMETER_EM
 import com.beautifulquran.domain.MushafGrid
 import com.beautifulquran.domain.MushafPage
@@ -64,7 +65,7 @@ internal data class MushafLeafFrame(
                 wellHeightPx = unitPx * MushafGrid.TEXT_LINES,
                 slots = mushafGridSlots(mushafLeafSlotCount(page)),
             ),
-        )
+        ) * if (page.riwaya == Riwaya.HAFS) 1f else MUSHAF_TEXT_FACE_HAND
 
     /** One slot of [displayPage]'s grid: one unit of it, whatever it holds. */
     /** How many ems of [page]'s type a row holds — what its reflow fills. */
@@ -122,3 +123,10 @@ internal fun mushafMedallion(
     )
     return MushafMedallion(widths, pitch)
 }
+
+/**
+ * What the leaf's type is multiplied by when it is set in a Unicode text face
+ * rather than the print's page faces, to stand in the same hand: the page
+ * faces draw a word 1.10 times as tall per em (measured over 15 pages).
+ */
+internal const val MUSHAF_TEXT_FACE_HAND = 1.1f

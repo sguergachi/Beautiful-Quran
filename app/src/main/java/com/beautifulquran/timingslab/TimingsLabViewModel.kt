@@ -324,7 +324,7 @@ class TimingsLabViewModel(
             recitersCache = reciters
             val reciter = reciters.firstOrNull { it.id == settingsRepo.settings.value.reciterId }
                 ?: reciters.first()
-            val content = repository.surahContent(surahId)
+            val content = repository.surahContent(surahId, riwaya = reciter.riwaya)
             if (surahId != _ui.value.surahId || ayah != _ui.value.ayah) return@launch
             val ayahRow = content.ayahs[(ayah - 1).coerceIn(0, content.ayahs.lastIndex)]
             // Reset and listening use the same reviewed provider baseline.

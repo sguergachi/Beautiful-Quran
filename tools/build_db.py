@@ -126,6 +126,7 @@ YASSER_SLUG = "Yasser_Ad-Dussary_128kbps"
 # alignment of those recordings (tools/reciter_align).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from range_reciters import BY_ID as RANGE_BY_ID, RANGE_RECITERS  # noqa: E402
+import riwaya_text  # noqa: E402
 
 # EveryAyah voices whose word times are our own alignment of the exact clips streamed
 # (tools/reciter_align `join`, then load_clip_alignment_timings). Maher has no published
@@ -156,6 +157,9 @@ RECITERS = sorted([
     *((r.reciter_id, r.slug, r.name, "Murattal") for r in RANGE_RECITERS),
     *((rid, slug, name, style) for rid, (slug, name, style, _) in CLIP_ALIGNED_RECITERS.items()),
 ])
+
+# Every other voice recites Hafs.
+RECITER_RIWAYA = {r.reciter_id: r.riwaya for r in RANGE_RECITERS}
 
 YASSER_QUA_URL = (
     "https://github.com/Wider-Community/quranic-universal-audio/releases/download"
@@ -3332,8 +3336,17 @@ CREATE TABLE reciters (
   slug TEXT NOT NULL,
   name TEXT NOT NULL,
   style TEXT NOT NULL,
-  has_timings INTEGER NOT NULL
+  has_timings INTEGER NOT NULL,
+  riwaya TEXT NOT NULL
 );
+CREATE TABLE riwaya_words (
+  riwaya TEXT NOT NULL,
+  surah_id INTEGER NOT NULL,
+  ayah_number INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  arabic TEXT NOT NULL,
+  PRIMARY KEY (riwaya, surah_id, ayah_number, position)
+) WITHOUT ROWID;
 CREATE TABLE audio_clips (
   reciter_id INTEGER NOT NULL,
   surah_id INTEGER NOT NULL,
@@ -3865,6 +3878,15 @@ def main(argv=None):
     for m in gloss_mismatch:
         print(f"    surah {m[0]} ayah {m[1]}: text={m[2]} wbw={m[3]}")
 
+    print("[4a/6] fetching the ad-Duri text")
+    duri_zip = fetch(riwaya_text.DURI_URL, "quran-data-duri-2.0.zip")
+    verify_source(duri_zip, riwaya_text.DURI_SHA256, "King Fahd Complex ad-Duri text")
+    slots = [row[:4] for row in words]
+    # The private views number 2:72 as older versions do, and none of those shows ad-Duri.
+    riwaya_rows = [] if include_qdc_timings else riwaya_text.differing_rows(
+        riwaya_text.DURI, slots, riwaya_text.on_slots(slots, riwaya_text.load_duri_surahs(duri_zip)))
+    print(f"  ad-Duri writes {len(riwaya_rows)} words otherwise")
+
     word_counts = {}
     word_text = {}
     for s, a, pos, arabic, *_ in words:
@@ -4170,7 +4192,11 @@ def main(argv=None):
         [(s, a, t, tr, page_of.get((s, a), 0)) for (s, a), (t, tr) in sorted(ayahs.items())],
     )
     db.executemany("INSERT INTO words VALUES (?,?,?,?,?,?,?,?,?,?)", words)
-    db.executemany("INSERT INTO reciters VALUES (?,?,?,?,?)", reciter_rows)
+    db.executemany("INSERT INTO riwaya_words VALUES (?,?,?,?,?)", riwaya_rows)
+    db.executemany(
+        "INSERT INTO reciters VALUES (?,?,?,?,?,?)",
+        [(*row, RECITER_RIWAYA.get(row[0], riwaya_text.HAFS)) for row in reciter_rows],
+    )
     db.executemany(
         "INSERT INTO audio_clips VALUES (?,?,?,?,?,?,?,?,?)", range_audio_clip_rows()
     )

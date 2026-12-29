@@ -62,7 +62,6 @@ import com.beautifulquran.QuranApp
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.reciterSourceLine
-import com.beautifulquran.data.model.reciterRiwaya
 import com.beautifulquran.data.model.reciterVoiceLine
 import com.beautifulquran.playback.ChapterRef
 import com.beautifulquran.playback.RecitationCache
@@ -425,7 +424,7 @@ internal fun RecitersPage(
                                             armed -> deletePrompt(reciterRow.bytes)
                                             liveLabel.isNotEmpty() -> liveLabel
                                             else -> listOfNotNull(
-                                                reciterRiwaya(reciter),
+                                                reciter.riwaya.label,
                                                 reciterDownloadLabel(reciterRow).takeIf { reciterRow.bytes > 0L },
                                                 reciterSourceLine(reciter),
                                             ).joinToString(" · ")

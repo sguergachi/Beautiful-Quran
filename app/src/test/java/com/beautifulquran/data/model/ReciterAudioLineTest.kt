@@ -6,8 +6,12 @@ import org.junit.Test
 
 class ReciterAudioLineTest {
 
-    private fun reciter(slug: String, style: String = "Murattal", host: String = "everyayah.com") =
-        Reciter(id = 1, slug = slug, name = "Test", style = style, hasTimings = true, sourceHost = host)
+    private fun reciter(
+        slug: String,
+        style: String = "Murattal",
+        host: String = "everyayah.com",
+        riwaya: Riwaya = Riwaya.HAFS,
+    ) = Reciter(id = 1, slug = slug, name = "Test", style = style, hasTimings = true, sourceHost = host, riwaya = riwaya)
 
     @Test
     fun `bitrate is read from the catalogue slug`() {
@@ -29,9 +33,9 @@ class ReciterAudioLineTest {
         )
         assertEquals(
             "Murattal · ad-Duri · 128 kbps · everyayah.com",
-            reciterAudioLine(reciter("Noreen_Siddiq_128kbps")),
+            reciterAudioLine(reciter("Noreen_Siddiq_128kbps", riwaya = Riwaya.DURI)),
         )
-        assertEquals("Murattal · everyayah.com", reciterAudioLine(reciter("No_Rate")))
+        assertEquals("Murattal · Hafs · everyayah.com", reciterAudioLine(reciter("No_Rate")))
     }
 
     @Test

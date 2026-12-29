@@ -150,6 +150,7 @@ export function openingRamp(
 }
 interface Event {
   base: string
+  marked: boolean
   shadda: boolean
   sukoon: boolean
   maddah: boolean
@@ -170,6 +171,7 @@ function tokenize(arabic: string): Event[] {
     if ((ch >= 'ء' && ch <= 'غ') || (ch >= 'ف' && ch <= 'ي') || ch === 'ٱ') {
       out.push({
         base: ch === 'آ' ? 'ا' : ch,
+        marked: false,
         shadda: false,
         sukoon: false,
         maddah: ch === 'آ',
@@ -184,6 +186,11 @@ function tokenize(arabic: string): Event[] {
     }
     const e = out[out.length - 1]
     if (!e) continue
+    // ad-Duri's print (Android `Event.mark`): no ٱ, so a plain alef whose first mark is a vowel is the
+    // hamzat wasl, and a dot below stands for the fatḥa of a letter bent toward yāʾ.
+    if (!e.marked && e.base === 'ا' && '\u064E\u064F\u0650'.includes(ch)) e.base = 'ٱ'
+    if ('\u06EA\u06ED'.includes(ch) && !haraka(e) && !e.tanween) e.fatha = true
+    e.marked = true
     if (ch === 'ّ') e.shadda = true
     else if (ch === 'ۡ') e.sukoon = true
     else if ('ْ۟۠'.includes(ch)) e.silent = true

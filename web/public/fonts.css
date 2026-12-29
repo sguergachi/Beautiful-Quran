@@ -16,6 +16,12 @@
   src: url('./fonts/uthmanic_hafs_v22.ttf') format('truetype');
   font-display: swap;
 }
+/* KFGQPC ad-Duri v2.0 — the same hand for ad-Duri's words; fetched only when a reciter of his is chosen. */
+@font-face {
+  font-family: 'Duri Quran';
+  src: url('./fonts/uthmanic_duri_v20.ttf') format('truetype');
+  font-display: swap;
+}
 /*
  * Junicode 2 (Peter S. Baker, SIL OFL 1.1), set as Garamond — the English
  * face, the same cut Android ships (tools/build_junicode_fonts.py). Its

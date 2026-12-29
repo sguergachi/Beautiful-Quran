@@ -5,6 +5,7 @@ import { runtimeMushafCache } from './runtimeMushaf'
 import type {
   Ayah,
   Reciter,
+  Riwaya,
   RootOccurrence,
   RootLemmaSummary,
   RootSummary,
@@ -43,8 +44,23 @@ let wordSearchIndexPromise: Promise<WordSearchIndexEntry[]> | null = null
 let searchConcepts: SearchConcept[] | null = null
 let searchThesaurus = new Map<string, RelatedSearchTerm[]>()
 let searchConceptPromise: Promise<SearchConcept[]> | null = null
-/** Per-surah content — reopening a chapter must not re-scan sql.js. */
-const surahContentCache = new Map<number, SurahContent>()
+/** Per-surah content in each reading — reopening a chapter must not re-scan sql.js. */
+const surahContentCaches: Record<Riwaya, Map<number, SurahContent>> = { hafs: new Map(), duri: new Map() }
+/** The reading the book is written in: the chosen reciter's. */
+let writtenRiwaya: Riwaya = 'hafs'
+
+export function riwaya(): Riwaya {
+  return writtenRiwaya
+}
+
+/** Writes the book in [reciterId]'s reading, words and face together; true when that changed it. */
+export function writeForReciter(reciterId: number): boolean {
+  const next = reciters().find((reciter) => reciter.id === reciterId)?.riwaya ?? 'hafs'
+  if (next === writtenRiwaya) return false
+  writtenRiwaya = next
+  document.documentElement.dataset.riwaya = next
+  return true
+}
 /** Per-reciter+surah timing segments (raw); PreparedTimings are built lazily. */
 const timingsCache = new Map<string, Map<number, Segment[]>>()
 /** Surah → ayah → segments; `joins` lists the verses he runs into the next, as "surah:ayah" or
@@ -89,7 +105,7 @@ export function surahs(): Surah[] {
 export function reciters(): Reciter[] {
   if (recitersCache) return recitersCache
   recitersCache = queryAll(
-    `SELECT id, slug, name, style, has_timings,
+    `SELECT id, slug, name, style, has_timings, riwaya,
             (SELECT source_url FROM audio_clips WHERE reciter_id = reciters.id LIMIT 1) AS clip_source
      FROM reciters ORDER BY id`,
     [],
@@ -101,6 +117,7 @@ export function reciters(): Reciter[] {
       hasTimings: Number(r.has_timings) === 1,
       rangeSourced: r.clip_source != null,
       sourceHost: r.clip_source != null ? audioSourceHost(String(r.clip_source)) : 'everyayah.com',
+      riwaya: String(r.riwaya) as Riwaya,
     }),
   )
   return recitersCache
@@ -152,6 +169,7 @@ function verseClips(): Map<string, VerseClip> {
 }
 
 export function surahContent(surahId: number): SurahContent {
+  const surahContentCache = surahContentCaches[writtenRiwaya]
   const cached = surahContentCache.get(surahId)
   if (cached) return cached
 
@@ -160,9 +178,12 @@ export function surahContent(surahId: number): SurahContent {
 
   const wordsByAyah = new Map<number, Word[]>()
   queryAll(
-    `SELECT ayah_number, position, arabic
-     FROM words WHERE surah_id = ? ORDER BY ayah_number, position`,
-    [surahId],
+    `SELECT w.ayah_number, w.position, w.arabic AS hafs, COALESCE(r.arabic, w.arabic) AS arabic
+     FROM words w
+     LEFT JOIN riwaya_words r ON r.riwaya = ? AND r.surah_id = w.surah_id
+       AND r.ayah_number = w.ayah_number AND r.position = w.position
+     WHERE w.surah_id = ? ORDER BY w.ayah_number, w.position`,
+    [writtenRiwaya, surahId],
     (r) => {
       const ayah = Number(r.ayah_number)
       const position = Number(r.position)
@@ -171,6 +192,7 @@ export function surahContent(surahId: number): SurahContent {
       list.push({
         position,
         arabic: String(r.arabic),
+        ...(r.arabic === r.hafs ? null : { hafs: String(r.hafs) }),
         translation: typesetEnglishName(runtime?.translation_en ?? ''),
         transliteration: runtime?.transliteration ?? '',
       })
@@ -187,7 +209,8 @@ export function surahContent(surahId: number): SurahContent {
       return {
         surahId,
         number: n,
-        text: String(r.text_uthmani),
+        text: writtenRiwaya === 'hafs' ? String(r.text_uthmani)
+          : (wordsByAyah.get(n) ?? []).map((word) => word.arabic).filter(Boolean).join(' '),
         translation: String(r.translation_en),
         page: runtimeMushafCache?.word(surahId, n, 1)?.ayah_page ?? 0,
         words: wordsByAyah.get(n) ?? [],
@@ -207,7 +230,6 @@ export function surahContent(surahId: number): SurahContent {
 /** Materialize every chapter a little at a time during startup idle periods. */
 export async function preloadAllSurahContent(preferredSurahId?: number): Promise<void> {
   const allSurahs = surahs()
-  if (surahContentCache.size >= allSurahs.length) return
 
   const ids = allSurahs.map((s) => s.id)
   if (preferredSurahId != null && ids.includes(preferredSurahId)) {
@@ -216,7 +238,7 @@ export async function preloadAllSurahContent(preferredSurahId?: number): Promise
   }
 
   for (const id of ids) {
-    if (surahContentCache.has(id)) continue
+    if (surahContentCaches[writtenRiwaya].has(id)) continue
     await new Promise<void>((resolve) => {
       const run = () => {
         surahContent(id)
@@ -546,7 +568,7 @@ function wordSearchIndexRows(): WordSearchIndexEntry[] {
 
 /** Drop views that embed runtime word content after an atomic cache update. */
 export function invalidateRuntimeMushafViews(): void {
-  surahContentCache.clear()
+  Object.values(surahContentCaches).forEach((cache) => cache.clear())
   wordSearchIndex = null
   wordSearchIndexPromise = null
 }
@@ -621,6 +643,8 @@ export const QuranRepository = {
   ensureReady,
   surahs,
   reciters,
+  riwaya,
+  writeForReciter,
   surahContent,
   preloadAllSurahContent,
   ensureTimings,

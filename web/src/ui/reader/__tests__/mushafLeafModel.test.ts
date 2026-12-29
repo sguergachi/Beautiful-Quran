@@ -30,6 +30,17 @@ describe('cached leaf model', () => {
     expect(model.englishAyahs[0]?.translation).toBe('Meaning')
   })
 
+  it('keeps each reading its own leaf, without the slot a reading leaves empty', () => {
+    const rows = [row(1), row(2), row(3)]
+    const duri: SurahContent = { ...content, ayahs: [{ ...content.ayahs[0]!,
+      words: content.ayahs[0]!.words.map((word) => word.position === 2 ? { ...word, arabic: '', hafs: 'ب' } : word) }] }
+    const words = (model: ReturnType<typeof mushafLeafModel>) =>
+      model.leaf.lines.find((line) => line.number === 1)?.tokens.map((token) => token.position)
+    expect(words(mushafLeafModel(1, rows, () => content))).toEqual([1, 2, 3])
+    expect(words(mushafLeafModel(1, rows, () => duri, 'duri'))).toEqual([1, 3])
+    expect(words(mushafLeafModel(1, rows, () => content))).toEqual([1, 2, 3])
+  })
+
   it('rebuilds when the runtime page map supplies a new row array', () => {
     const before = mushafLeafModel(1, [row(1)], () => content)
     const after = mushafLeafModel(1, [row(1), row(2)], () => content)

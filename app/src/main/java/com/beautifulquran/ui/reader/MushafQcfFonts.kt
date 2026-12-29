@@ -3,6 +3,8 @@ package com.beautifulquran.ui.reader
 import android.content.Context
 import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
+import com.beautifulquran.R
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.domain.MushafCatalog
 import com.beautifulquran.domain.mushafFontPreloadPages
 
@@ -50,8 +52,12 @@ internal object MushafQcfFonts {
         }
     }
 
+    /** A reading written in Unicode has one face for the whole book, never evicted. */
+    private val readings = HashMap<Riwaya, MushafQcfFace>()
+
     @Synchronized
-    fun cached(page: Int): MushafQcfFace? = families[page]
+    fun cached(page: Int, riwaya: Riwaya = Riwaya.HAFS): MushafQcfFace? =
+        if (riwaya == Riwaya.HAFS) families[page] else readings[riwaya]
 
     /**
      * Everything measured from a face goes with it: its laid-out cells hold
@@ -65,8 +71,14 @@ internal object MushafQcfFonts {
         forgetMushafDisplayPages(face.typeface)
     }
 
-    fun face(context: Context, page: Int): MushafQcfFace? {
-        cached(page)?.let { return it }
+    fun face(context: Context, page: Int, riwaya: Riwaya = Riwaya.HAFS): MushafQcfFace? {
+        cached(page, riwaya)?.let { return it }
+        quranTextFontRes(riwaya)?.let { font ->
+            val typeface = context.resources.getFont(font)
+            return synchronized(this) {
+                readings.getOrPut(riwaya) { MushafQcfFace(FontFamily(typeface), typeface) }
+            }
+        }
         // Built outside the lock: createFromAsset reads the file, and the UI
         // thread asks for the settled page while a warm-up is still running.
         val typeface = typeface(context, page) ?: return null
@@ -77,8 +89,14 @@ internal object MushafQcfFonts {
     private fun put(page: Int, face: MushafQcfFace): MushafQcfFace =
         families.getOrPut(page) { face }
 
-    fun preload(context: Context, pages: Iterable<Int>) {
-        pages.forEach { face(context, it) }
+    fun preload(context: Context, pages: Iterable<Int>, riwaya: Riwaya = Riwaya.HAFS) {
+        pages.forEach { face(context, it, riwaya) }
+    }
+
+    /** The text face a leaf in [riwaya] is set in; null for Hafs, which has the print's glyphs. */
+    private fun quranTextFontRes(riwaya: Riwaya): Int? = when (riwaya) {
+        Riwaya.HAFS -> null
+        Riwaya.DURI -> R.font.uthmanic_duri_v20
     }
 
     private fun typeface(context: Context, page: Int): Typeface? {

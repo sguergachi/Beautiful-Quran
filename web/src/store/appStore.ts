@@ -514,6 +514,7 @@ class AppStore {
       await runtimeMushafCache.restore()
       const surahs = QuranRepository.surahs()
       const reciters = QuranRepository.reciters()
+      QuranRepository.writeForReciter(this.state.settings.reciterId)
       this.set({
         ready: true,
         surahs,
@@ -675,7 +676,9 @@ class AppStore {
     const layoutChanged = patch.readingLayout != null && patch.readingLayout !== this.state.settings.readingLayout
     const settings = normalizeSettings({ ...this.state.settings, ...patch })
     saveSettings(settings)
-    this.set({ settings })
+    // The words change with the voice, in one commit.
+    const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content
+    this.set({ settings, ...(content ? { content: QuranRepository.surahContent(content.surah.id) } : null) })
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)

@@ -22,6 +22,8 @@ import com.beautifulquran.share.inQuranOrder
 import com.beautifulquran.share.toggleGatheredAyah
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import com.beautifulquran.data.SettingsRepository
+import com.beautifulquran.data.model.Riwaya
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +36,7 @@ data class ShareVerseLine(
     val surahName: String,
     val arabic: String,
     val translation: String,
+    val riwaya: Riwaya = Riwaya.HAFS,
 ) {
     val reference: String
         get() {
@@ -70,6 +73,7 @@ private const val TAG = "ShareViewModel"
 class ShareViewModel(
     private val repository: QuranRepository,
     private val player: PlayerController,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ShareUiState())
@@ -407,9 +411,13 @@ class ShareViewModel(
         }
     }
 
-    private suspend fun loadComposerVerses(refs: List<AyahRef>): List<VerseTextComposer.Verse> {
+    private suspend fun loadComposerVerses(
+        refs: List<AyahRef>,
+        riwaya: Riwaya? = null,
+    ): List<VerseTextComposer.Verse> {
+        val written = riwaya ?: selectedRiwaya()
         val uniqueSurahIds = refs.map { it.surahId }.distinct()
-        val contents = uniqueSurahIds.associateWith { repository.surahContent(it) }
+        val contents = uniqueSurahIds.associateWith { repository.surahContent(it, riwaya = written) }
         return inQuranOrder(refs).mapNotNull { ref ->
             val content = contents[ref.surahId] ?: return@mapNotNull null
             val ayah = content.ayahs.firstOrNull { it.number == ref.ayah }
@@ -424,13 +432,19 @@ class ShareViewModel(
         }
     }
 
-    private suspend fun loadVerseLines(refs: List<AyahRef>): List<ShareVerseLine> =
-        loadComposerVerses(refs).map { v ->
+    /** A verse is shared as the reader has it: in the chosen reciter's reading. */
+    private suspend fun selectedRiwaya(): Riwaya = repository.riwayaOf(settings.settings.value.reciterId)
+
+    private suspend fun loadVerseLines(refs: List<AyahRef>): List<ShareVerseLine> {
+        val riwaya = selectedRiwaya()
+        return loadComposerVerses(refs, riwaya).map { v ->
             ShareVerseLine(
                 ref = AyahRef(v.surahId, v.ayah),
                 surahName = v.surahNameTransliteration,
                 arabic = v.arabic,
                 translation = v.translation,
+                riwaya = riwaya,
             )
         }
+    }
 }

@@ -195,7 +195,7 @@ function AyahBlockInner({
   const englishWords = useMemo(
     () => lyricizeEnglishGlosses(
       words.map((word) => word.translation),
-      words.map((word) => word.arabic),
+      words.map((word) => word.hafs ?? word.arabic),
     ),
     [words],
   )
@@ -208,7 +208,7 @@ function AyahBlockInner({
   )
   const visibleEnglishFlashPositions = useMemo(() => {
     const glosses = words.map((word) => word.translation)
-    const arabic = words.map((word) => word.arabic)
+    const arabic = words.map((word) => word.hafs ?? word.arabic)
     return new Set([...searchTargets].flatMap((position) => {
       const requestedIndex = words.findIndex((word) => word.position === position)
       const owner = coalescedGlossOwnerIndex(glosses, arabic, requestedIndex)

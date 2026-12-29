@@ -2569,7 +2569,7 @@ private fun ResponsiveEnglishAyah(
     val lyricGlosses = remember(ayah) {
         EnglishTypography.lyricize(
             glosses = ayah.words.map { it.translation },
-            arabicWords = ayah.words.map { it.arabic },
+            arabicWords = ayah.words.map { it.hafs },
         )
     }
     // A gloss folded into its neighbour's lyric line is shown by that owner.
@@ -2578,7 +2578,7 @@ private fun ResponsiveEnglishAyah(
             val requestedIndex = ayah.words.indexOfFirst { it.position == position }
             EnglishTypography.coalescedGlossOwnerIndex(
                 glosses = ayah.words.map { it.translation },
-                arabicWords = ayah.words.map { it.arabic },
+                arabicWords = ayah.words.map { it.hafs },
                 requestedIndex = requestedIndex,
             )?.let { ayah.words[it].position }
         }
@@ -2903,7 +2903,8 @@ private fun ResponsiveHafsAyah(
                 // The last word binds to its mark: Hafs' U+00A0 is its own word
                 // space, so nothing moves, but the mark can no longer open a
                 // line and read as the start of the next verse.
-                append(if (index == ayah.words.lastIndex) "\u00A0" else " ")
+                // An empty slot belongs to the word before it and takes no space.
+                if (index == ayah.words.lastIndex) append("\u00A0") else if (word.arabic.isNotEmpty()) append(" ")
             }
             val markStart = if (length > 0) length - 1 else 0
             appendAyahNumberMark(

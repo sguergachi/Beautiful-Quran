@@ -227,7 +227,8 @@
     "androidOnlyFields": {
       "SurahContent": [
         "aiEnglishAlignmentRecords",
-        "englishAlignmentRecords"
+        "englishAlignmentRecords",
+        "riwaya"
       ],
       "Word": [
         "lemma",
@@ -251,6 +252,7 @@
         "id": "number",
         "name": "string",
         "rangeSourced": "boolean",
+        "riwaya": "Riwaya",
         "slug": "string",
         "sourceHost": "string",
         "style": "string"
@@ -294,6 +296,7 @@
       },
       "Word": {
         "arabic": "string",
+        "hafs": "string",
         "position": "number",
         "translation": "string",
         "transliteration": "string"

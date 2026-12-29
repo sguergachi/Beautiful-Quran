@@ -228,16 +228,18 @@ internal fun MushafPageSheet(
     // path is for. (It used to load inline on a miss, which cost a frame the
     // first time a leaf was opened, and every time after the cache window had
     // moved on from it.)
-    val residentFace = remember(page.page) { MushafQcfFonts.cached(page.page) }
-    var pageFace by remember(page.page) { mutableStateOf(residentFace) }
-    LaunchedEffect(page.page, context) {
+    // Another reading is another setting of the leaf, in another face.
+    val leafKey = page.page to page.riwaya
+    val residentFace = remember(leafKey) { MushafQcfFonts.cached(page.page, page.riwaya) }
+    var pageFace by remember(leafKey) { mutableStateOf(residentFace) }
+    LaunchedEffect(leafKey, context) {
         if (pageFace != null) {
             DevProfiling.mark("leafFaceCached p${page.page}")
             return@LaunchedEffect
         }
         DevProfiling.mark("leafFaceLoadStart p${page.page}")
         pageFace = withContext(Dispatchers.Default) {
-            MushafQcfFonts.face(context, page.page)
+            MushafQcfFonts.face(context, page.page, page.riwaya)
         }
         DevProfiling.mark("leafFaceLoaded p${page.page}")
     }
@@ -252,8 +254,8 @@ internal fun MushafPageSheet(
     // had to be fetched: a cached face otherwise meant a chapter snapped into
     // existence while an uncached one faded, so the same act looked like two
     // different things depending on what had been read before.
-    var faceOverdue by remember(page.page) { mutableStateOf(false) }
-    LaunchedEffect(page.page) {
+    var faceOverdue by remember(leafKey) { mutableStateOf(false) }
+    LaunchedEffect(leafKey) {
         delay(MushafLeafFaceWaitMs)
         faceOverdue = true
     }
@@ -264,13 +266,13 @@ internal fun MushafPageSheet(
     // to hide and the leaf starts fully inked. The chapter's own entrance is
     // the reader's (see ReaderEntranceFadeMs); running a second fade inside it
     // only made the text arrive later than the page it is written on.
-    val leafFade = remember(page.page) { Animatable(if (residentFace != null) 1f else 0f) }
+    val leafFade = remember(leafKey) { Animatable(if (residentFace != null) 1f else 0f) }
     // Settled is its own flag so the fade itself can be read in the draw phase:
     // reading an Animatable in composition would recompose the whole leaf on
     // every frame of its own entrance.
-    var leafSettled by remember(page.page) { mutableStateOf(residentFace != null) }
+    var leafSettled by remember(leafKey) { mutableStateOf(residentFace != null) }
     SideEffect { leafStill.value = leafSettled }
-    LaunchedEffect(page.page, leafReady) {
+    LaunchedEffect(leafKey, leafReady) {
         if (leafSettled || !leafReady) return@LaunchedEffect
         DevProfiling.mark("leafFadeStart p${page.page}")
         leafFade.animateTo(

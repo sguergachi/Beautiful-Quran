@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.settings
 
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.playback.ChapterDownload
 import com.beautifulquran.playback.ReciterDownloads
@@ -11,8 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReciterGroupsTest {
-    private fun voice(id: Int, slug: String, name: String, style: String) =
-        ReciterDownloads(Reciter(id, slug, name, style, hasTimings = true), emptyList())
+    private fun voice(id: Int, slug: String, name: String, style: String, riwaya: Riwaya = Riwaya.HAFS) =
+        ReciterDownloads(Reciter(id, slug, name, style, hasTimings = true, riwaya = riwaya), emptyList())
 
     private val basitMujawwad = voice(16, "Abdul_Basit_Mujawwad_128kbps", "AbdulBaset AbdulSamad", "Mujawwad")
     private val basitMurattal = voice(3, "Abdul_Basit_Murattal_64kbps", "AbdulBaset AbdulSamad", "Murattal")
@@ -34,7 +35,7 @@ class ReciterGroupsTest {
             reciterGroupLine(listOf(basitMurattal.reciter, basitMujawwad.reciter)),
         )
         // The same style in two narrations.
-        val duri = voice(26, "Noreen_Siddiq_128kbps", "AbdulBaset AbdulSamad", "Murattal")
+        val duri = voice(26, "Noreen_Siddiq_128kbps", "AbdulBaset AbdulSamad", "Murattal", Riwaya.DURI)
         assertEquals("Murattal · Hafs & ad-Duri", reciterGroupLine(listOf(basitMurattal.reciter, duri.reciter)))
     }
 
@@ -46,7 +47,7 @@ class ReciterGroupsTest {
         assertEquals("Murattal", word(styles, basitMurattal.reciter))
         assertEquals("Mujawwad", word(styles, basitMujawwad.reciter))
         // One style in two narrations: the narration tells them apart.
-        val duri = voice(26, "Noreen_Siddiq_128kbps", "AbdulBaset AbdulSamad", "Murattal").reciter
+        val duri = voice(26, "Noreen_Siddiq_128kbps", "AbdulBaset AbdulSamad", "Murattal", Riwaya.DURI).reciter
         assertEquals("ad-Duri", word(listOf(basitMurattal.reciter, duri), duri))
         assertEquals("Hafs", word(listOf(basitMurattal.reciter, duri), basitMurattal.reciter))
     }

@@ -43,7 +43,8 @@ WEB_ONLY_MODELS = {"RunsOnInto", "ActiveWord"}
 # Deliberate platform-only fields on shared models.
 ANDROID_ONLY_MODEL_FIELDS: dict[str, set[str]] = {
     "Word": {"qcfV2", "qcfPage", "qcfLine", "qcfSpanEnd", "lemma"},
-    "SurahContent": {"englishAlignmentRecords", "aiEnglishAlignmentRecords"},
+    # Web writes the whole book in one reading at a time (repository.riwaya).
+    "SurahContent": {"englishAlignmentRecords", "aiEnglishAlignmentRecords", "riwaya"},
 }
 WEB_ONLY_MODEL_FIELDS: dict[str, set[str]] = {}
 

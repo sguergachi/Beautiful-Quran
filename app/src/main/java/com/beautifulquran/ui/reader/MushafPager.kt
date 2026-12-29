@@ -514,7 +514,7 @@ internal fun MushafPager(
                     // read as the whole screen flashing out and back.
                     DevProfiling.mark("followTurnStart p${index + 1}")
                     withContext(Dispatchers.Default) {
-                        MushafQcfFonts.face(context, index + 1)
+                        MushafQcfFonts.face(context, index + 1, catalog.riwaya)
                     }
                     val currentVoice = playback.value
                     if (!currentVoice.playingHere || !currentVoice.isPlaying) return@collect
@@ -691,7 +691,7 @@ internal fun MushafPager(
             .collectLatest { (settled, current, target) ->
                 val pages = mushafFontPreloadPages(settled, catalog.pageCount)
                 withContext(Dispatchers.Default) {
-                    MushafQcfFonts.preload(context, pages)
+                    MushafQcfFonts.preload(context, pages, catalog.riwaya)
                     if (book != null) return@withContext
                     mushafWarmOrder(settled, current, target, catalog.pageCount).forEach { number ->
                         val leaf = catalog.page(number) ?: return@forEach
