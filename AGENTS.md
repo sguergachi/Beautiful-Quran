@@ -138,6 +138,7 @@ Requires **JDK 21**. No Android device/emulator is needed for tests.
 ```bash
 ./gradlew testDebugUnitTest :shared:jvmTest   # unit tests — run these before committing
 ./gradlew :shared:jsBrowserProductionLibraryDistribution   # rebuild the web's copy of :shared after editing it
+python3 tools/generate_web_tokens.py   # rewrite the web's colours and type roles after editing Theme.kt or Type.kt
 ./gradlew assembleDebug         # debug APK
 ./gradlew assembleRelease       # what CI ships (R8-minified; falls back to debug keystore)
 scripts/publish_apk.sh --release                  # build, then put the APK at this worktree's known path

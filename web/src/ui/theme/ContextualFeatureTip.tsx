@@ -20,6 +20,7 @@ import {
   type Point,
 } from './contextualTipPlacement'
 import { InkSpillField } from './InkSpillField'
+import { THEME_TOKENS } from './tokens'
 
 type Props = {
   visible: boolean
@@ -41,7 +42,6 @@ type Props = {
   contentPadding?: { start: number; end: number }
 }
 
-const ROYAL_GREEN_PAPER = '#062c24'
 
 export function ContextualFeatureTip({
   visible,
@@ -216,7 +216,7 @@ export function ContextualFeatureTip({
         spotlight={spotlight}
         body={bodyCenter}
         action={action}
-        color={ROYAL_GREEN_PAPER}
+        color={THEME_TOKENS.royal_green.paper}
         width={surface.width}
         height={surface.height}
       />

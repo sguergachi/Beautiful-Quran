@@ -17,6 +17,7 @@ import { BookmarksScreen } from './bookmarks/BookmarksScreen'
 import { ReaderChapterHost } from './reader/ReaderChapterHost'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { EntranceCover } from './entrance/EntranceCover'
+import { THEME_TOKENS } from './theme/tokens'
 import { OrnamentsLab } from './lab/OrnamentsLab'
 import { bookmarkSwipeDestination, closesBook, spreadLayers, useBookSpread } from './paper/bookSpread'
 import { BookSpread } from './paper/BookSpread'
@@ -41,7 +42,7 @@ function useLabRoute(): boolean {
   return isLab
 }
 
-export function resolveTheme(mode: string): string {
+export function resolveTheme(mode: string): keyof typeof THEME_TOKENS {
   if (mode === 'light') return 'light'
   if (mode === 'dark') return 'dark'
   if (mode === 'royal_green') return 'royal_green'
@@ -155,7 +156,7 @@ export function App() {
       if (meta) {
         meta.setAttribute(
           'content',
-          resolved === 'light' ? '#FAF3E8' : resolved === 'royal_green' ? '#062C24' : '#0C0B09',
+          THEME_TOKENS[resolved].paper,
         )
       }
     }

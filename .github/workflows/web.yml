@@ -21,6 +21,9 @@ on:
       - 'tools/ExportParityFixtures.kt'
       - 'tools/export_parity_fixtures.py'
       - 'tools/generate_web_contract.py'
+      - 'tools/generate_web_tokens.py'
+      - 'app/src/main/java/com/beautifulquran/ui/theme/Theme.kt'
+      - 'app/src/main/java/com/beautifulquran/ui/theme/Type.kt'
       - 'tools/shared_kotlin.py'
 
 concurrency:
@@ -65,6 +68,9 @@ jobs:
       - name: Check web contract against Kotlin sources
         working-directory: ${{ github.workspace }}
         run: python3 tools/generate_web_contract.py --check
+      - name: Check design tokens against Android's theme
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/generate_web_tokens.py --check
       - name: Check parity fixtures against Kotlin sources
         working-directory: ${{ github.workspace }}
         run: python3 tools/export_parity_fixtures.py --check

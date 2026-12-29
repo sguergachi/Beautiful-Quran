@@ -27,6 +27,7 @@ import {
 import { animate, type AnimationPlaybackControls } from 'motion'
 import { createWheelTurn, isSidewaysWheel } from '../reader/wheelTurn'
 import { washMaskImage } from '../theme/Fade'
+import { COVER_LEATHER_EDGE } from '../theme/tokens'
 import { coverLayout, coverLayoutCssVars, sealBox } from './coverLayout'
 import { coverSweep, glintPoint, loadSweepLeft } from './coverSweep'
 import './entrance.css'
@@ -397,7 +398,7 @@ export function EntranceCover({
   useEffect(() => {
     const prevTheme = document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
     const meta = document.querySelector('meta[name="theme-color"]')
-    meta?.setAttribute('content', '#031C15')
+    meta?.setAttribute('content', COVER_LEATHER_EDGE)
     document.documentElement.dataset.entrance = 'true'
     return () => {
       document.documentElement.removeAttribute('data-entrance')
