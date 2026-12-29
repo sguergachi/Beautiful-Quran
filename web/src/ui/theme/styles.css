@@ -3988,6 +3988,11 @@ button.ayah-mark {
   cursor: pointer;
 }
 
+/* A row that only tells: nothing to press. */
+.settings-nav-still {
+  cursor: default;
+}
+
 /* Unselected voices are live choices: the secondary rung, not a 55% fade. */
 .reciter-choices .paper-choice-label {
   color: var(--ink-rung-secondary);

@@ -35,6 +35,12 @@ describe('coverLayout', () => {
     expect(landscape.medallion).toBeLessThanOrEqual(500 * 0.3 + 0.5)
   })
 
+  it('sizes the type by height on a phone held sideways, and only there', () => {
+    expect(coverLayout(844, 390).titleAr).toBeLessThan(30)
+    expect(coverLayout(390, 844).titleAr).toBeCloseTo(390 * 0.095, 5)
+    expect(coverLayout(896, 900).titleAr).toBe(40)
+  })
+
   it('emits CSS pixel vars for the board', () => {
     const vars = coverLayoutCssVars(coverLayout(400, 700))
     expect(vars['--cover-seal-c']).toMatch(/px$/)

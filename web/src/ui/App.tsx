@@ -26,6 +26,7 @@ import {
   setSoundEffectsEnabled,
   unlockPageTurnSounds,
 } from './paper/pageTurnSounds'
+import { assetUrl } from '../assetUrl'
 import { useSheetFocus } from './paper/sheetFocus'
 import { useVerseRoute } from './useVerseRoute'
 import { STACK_SWIPE_AXIS_BIAS, stackDragPosition, stackDragRange, stackSwipeDestination } from './paper/stackSwipe'
@@ -52,11 +53,13 @@ export function resolveTheme(mode: string): string {
 function retryBoot() {
   void (async () => {
     try {
-      if ('serviceWorker' in navigator) {
+      // Offline, the kept copy is all there is: only try it again.
+      const online = await fetch(assetUrl('sw.js'), { cache: 'no-store' }).then((res) => res.ok, () => false)
+      if (online && 'serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations()
         await Promise.all(regs.map((r) => r.unregister()))
       }
-      if (window.caches) {
+      if (online && window.caches) {
         // Recitation audio (incl. downloads) cannot break boot; keep it.
         const keys = (await caches.keys()).filter((k) => !k.startsWith('beautiful-quran-audio-'))
         await Promise.all(keys.map((k) => caches.delete(k)))

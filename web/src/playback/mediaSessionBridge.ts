@@ -1,3 +1,5 @@
+import { assetUrl } from '../assetUrl'
+
 export interface MediaSessionActions {
   play: () => void
   pause: () => void
@@ -9,7 +11,15 @@ export interface MediaSessionTrack {
   title: string
   artist: string
   album: string
+  artwork?: MediaImage[]
 }
+
+/** The app's mark: without it the lock screen shows the browser's own. */
+export const LOCK_SCREEN_ARTWORK: MediaImage[] = [192, 512].map((size) => ({
+  src: assetUrl(`icon-${size}.png`),
+  sizes: `${size}x${size}`,
+  type: 'image/png',
+}))
 
 type SessionPort = Pick<MediaSession, 'metadata' | 'setActionHandler'> &
   Partial<Pick<MediaSession, 'playbackState'>>

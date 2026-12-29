@@ -537,7 +537,7 @@ class AppStore {
       void QuranRepository.preloadAllSurahContent(this.state.settings.lastSurah)
       // Only install the offline worker after a successful boot so a failed
       // first paint cannot pin a poisoned shell in the Cache API.
-      void import('../swRegistration').then((m) => m.registerServiceWorker())
+      void import('../swRegistration').then((m) => m.registerServiceWorker(this.state.settings.reciterId))
     } catch (e) {
       // The raw cause (sql.js / wasm / fetch detail) is for the console only.
       console.warn('[boot] Quran data failed to load', e)

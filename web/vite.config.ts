@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { offlineList } from './scripts/offline-list.mjs'
 
 /** GitHub Pages serves this repo from /Beautiful-Quran/ (docs/). The app lives at /app/. */
 const pagesBase = process.env.VITE_BASE ?? '/'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlineList()],
   base: pagesBase,
   server: {
     port: 5173,
