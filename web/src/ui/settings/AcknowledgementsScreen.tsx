@@ -16,6 +16,10 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
     body: 'Word-by-word translation, transliteration, and QCF layout from the Quran Foundation authenticated Content API, held in a seven-day local cache. Governed by the QF Developer Terms.',
   },
   {
+    title: 'Tafsir',
+    body: 'Tafsir Ibn Kathir (Abridged), in English, provided by Quran Foundation through its Content API and kept on your device. Governed by the QF Developer Terms.',
+  },
+  {
     title: 'Roots and morphology',
     body: 'Root, lemma, and morphological annotation from the Quranic Arabic Corpus (corpus.quran.com), © Kais Dukes, University of Leeds. Free with attribution and link.',
   },

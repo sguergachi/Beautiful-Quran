@@ -21,6 +21,8 @@ import com.beautifulquran.data.RuntimeMushafCache
 import com.beautifulquran.data.readCanonicalWords
 import com.beautifulquran.data.SearchConceptRepository
 import com.beautifulquran.data.SettingsRepository
+import com.beautifulquran.data.TAFSIR_RESOURCE
+import com.beautifulquran.data.TafsirRepository
 import com.beautifulquran.ornamentslab.OrnamentSeedStore
 import com.beautifulquran.playback.AudioOutputRoutes
 import com.beautifulquran.playback.PlayerController
@@ -77,6 +79,10 @@ class QuranApp : Application() {
     var runtimeMushaf: RuntimeMushafCache? = null
         private set
 
+    /** Ibn Kathir, downloaded after the words and kept on the device. */
+    lateinit var tafsir: TafsirRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
         CrashTrace.install(this)
@@ -90,6 +96,17 @@ class QuranApp : Application() {
             store,
             appScope,
             canonicalWords = { readCanonicalWords(database) },
+            onAccessRevoked = { tafsir.clear() },
+        )
+        tafsir = TafsirRepository(
+            QfContentSyncHttpApi(
+                BuildConfig.QF_CONTENT_BASE_URL, cacheDir,
+                resources = setOf(TAFSIR_RESOURCE), supplementVerses = emptyList(),
+            ),
+            QfContentCacheDatabase(this, "qf-tafsir-cache.db"),
+            appScope,
+            ayahCounts = { repository.surahs().map { it.ayahCount } },
+            onAccessRevoked = { runtimeMushaf?.clearRevokedContent() },
         )
         repository = QuranRepository(
             database,
@@ -101,6 +118,9 @@ class QuranApp : Application() {
             runtimeMushaf?.refreshIfNeeded()
             // Word times are bundled for every voice; earlier versions kept six of them here.
             SQLiteDatabase.deleteDatabase(File(noBackupFilesDir, "qf-timing-cache.db"))
+            // The words hold the entrance on a new install, so they download first.
+            runtimeMushaf?.awaitSettled()
+            tafsir.refreshIfNeeded()
         }
         if (runtimeMushaf != null) {
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
@@ -108,6 +128,8 @@ class QuranApp : Application() {
                     override fun onAvailable(network: Network) {
                         appScope.launch {
                             runtimeMushaf?.refreshIfNeeded()
+                            runtimeMushaf?.awaitSettled()
+                            tafsir.refreshIfNeeded()
                         }
                     }
                 },

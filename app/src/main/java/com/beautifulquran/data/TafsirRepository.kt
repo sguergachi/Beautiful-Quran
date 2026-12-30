@@ -1,0 +1,110 @@
+package com.beautifulquran.data
+
+import com.beautifulquran.domain.TafsirPassage
+import com.beautifulquran.domain.tafsirPassage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Ibn Kathir's commentary, kept on the device through QF Content Sync. It has its own
+ * checkpoint and file, so neither it nor the reader's words can hold up or empty the other.
+ * Unlike the words' verse supplements it may be read past seven days offline: the terms ask
+ * only that a synced copy catch up when there is a connection.
+ */
+class TafsirRepository(
+    api: QfContentSyncApi,
+    private val store: QfContentCacheDatabase,
+    private val scope: CoroutineScope,
+    /** Verses in each chapter, in order: the rows are numbered through the whole book. */
+    private val ayahCounts: suspend () -> List<Int>,
+    private val onAccessRevoked: () -> Unit,
+) {
+    private val _revision = MutableStateFlow(0)
+
+    /** Moves whenever the stored commentary changes. */
+    val revision: StateFlow<Int> = _revision
+
+    private val syncer = QfContentSyncer(api, store, validate = {
+        check(store.count(TAFSIR_RESOURCE) >= MIN_ROWS) { "QF tafsir is incomplete" }
+    })
+    private var job: Job? = null
+    @Volatile private var syncing = false
+
+    /** Launch and connectivity hook: syncs when the copy is missing or six days old. */
+    @Synchronized
+    fun refreshIfNeeded() {
+        if (syncing) return
+        job?.cancel()
+        job = scope.launch {
+            val age = store.state(FILTER)?.let { System.currentTimeMillis() - it.updatedAtMs }
+            if (age != null && age in 0..QF_REVALIDATE_AFTER_MS) return@launch
+            for (retryDelay in RETRY_DELAYS_MS) {
+                if (sync()) return@launch
+                delay(retryDelay)
+            }
+        }
+    }
+
+    /** False when it is worth trying again. */
+    private suspend fun sync(): Boolean {
+        syncing = true
+        try {
+            if (syncer.sync(FILTER)) _revision.update { it + 1 }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: QfAccessRevokedException) {
+            clear()
+            onAccessRevoked()
+        } catch (error: Exception) {
+            android.util.Log.w("Tafsir", "sync failed", error)
+            return false
+        } finally {
+            syncing = false
+        }
+        return true
+    }
+
+    fun clear() {
+        store.clear()
+        _revision.update { it + 1 }
+    }
+
+    /** The chapter's passages by the last verse each explains, the one it is set under. */
+    suspend fun passages(surahId: Int): Map<Int, TafsirPassage> {
+        // An app left open for days catches up here; the first download waits its turn at launch.
+        if (store.state(FILTER) != null) refreshIfNeeded()
+        val counts = ayahCounts()
+        val before = counts.take(surahId - 1).sum()
+        return store.payloads(TAFSIR_RESOURCE, before + 1..before + counts[surahId - 1])
+            .mapNotNull(::parseTafsirRow).associateBy { it.toAyah }
+    }
+
+    private companion object {
+        val FILTER = QfResourceFilter("tafsirs:169")
+        val RETRY_DELAYS_MS = longArrayOf(5_000, 15_000, 60_000, 5 * 60_000)
+        const val MIN_ROWS = 1_500
+    }
+}
+
+internal fun parseTafsirRow(payload: String): TafsirPassage? {
+    val row = Json.parseToJsonElement(payload).jsonObject
+    fun int(name: String) = row.getValue(name).jsonPrimitive.int
+    return tafsirPassage(
+        verseKey = row.getValue("verse_key").jsonPrimitive.content,
+        verseId = int("verse_id"),
+        startVerseId = int("start_verse_id"),
+        endVerseId = int("end_verse_id"),
+        html = row["text"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+    )
+}

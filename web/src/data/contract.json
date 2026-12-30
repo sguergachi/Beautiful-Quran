@@ -23,6 +23,7 @@
       "showWordGloss",
       "skipRepeatedBasmalah",
       "soundEffectsEnabled",
+      "tafsirEnabled",
       "themeMode",
       "verseGapSeconds",
       "verseNumberScript"
@@ -138,6 +139,10 @@
       "soundEffectsEnabled": {
         "type": "boolean",
         "default": true
+      },
+      "tafsirEnabled": {
+        "type": "boolean",
+        "default": false
       },
       "themeMode": {
         "type": "ThemeMode",

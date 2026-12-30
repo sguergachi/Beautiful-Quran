@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -68,6 +69,8 @@ class RuntimeMushafCache(
     private val minimumWords: Int = 77_428,
     private val expectedQcfPages: IntRange = 1..604,
     private val canonicalWords: () -> Map<Int, Map<Int, List<String>>> = { emptyMap() },
+    /** QF withdrew access: everything else it supplied goes too. */
+    private val onAccessRevoked: () -> Unit = {},
 ) {
     private val _diagnostics = MutableStateFlow(RuntimeCacheDiagnostics())
     val diagnostics: StateFlow<RuntimeCacheDiagnostics> = _diagnostics
@@ -124,6 +127,11 @@ class RuntimeMushafCache(
             updated?.plus(QF_MAX_CACHE_AGE_MS), diagnostics.apiCalls, resource?.lastError,
             resource?.lastRefreshApiCalls,
         )
+    }
+
+    /** Returns once a book is saved and no refresh is running. */
+    suspend fun awaitSettled() {
+        diagnostics.first { it.resources[MUSHAF_ID]?.run { updatedAtMs != null && !refreshing } == true }
     }
 
     /** Parse and retain the complete fresh snapshot before the reader opens. */
@@ -206,6 +214,7 @@ class RuntimeMushafCache(
                 blockReadRefresh = true
                 if (error is QfAccessRevokedException) {
                     clearRevokedContent()
+                    onAccessRevoked()
                 } else {
                     cachedState = store.state(FILTER)
                     updateResource { it.copy(lastError = error.message ?: error::class.simpleName) }

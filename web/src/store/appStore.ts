@@ -20,6 +20,7 @@ import {
   type AnnotationMap,
 } from '../data/annotations'
 import { runtimeMushafCache } from '../data/runtimeMushaf'
+import { tafsirCache } from '../data/tafsir'
 import {
   loadBookmarks,
   loadSettings,
@@ -160,6 +161,8 @@ export interface AppState {
   bookmarks: Bookmark[]
   /** Reader-written verse notes by `annotationKey` (Android `AnnotationRepository`). */
   annotations: AnnotationMap
+  /** Moves when the stored commentary changes. */
+  tafsirRevision: number
   content: SurahContent | null
   player: PlayerState
   /** A verse is loaded *for listening* (not just parked by a chapter open):
@@ -296,6 +299,7 @@ class AppStore {
     settings: loadSettings(),
     bookmarks: loadBookmarks(),
     annotations: loadAnnotations(),
+    tafsirRevision: 0,
     content: null,
     player: player.getState(),
     playbackSession: false,
@@ -324,6 +328,7 @@ class AppStore {
   constructor() {
     runtimeMushafCache?.subscribe(() => {
       QuranRepository.invalidateRuntimeMushafViews()
+      if (runtimeMushafCache.status().lastError === 'revoked') void tafsirCache.clear()
       const current = this.state.content
       if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
     })
@@ -347,8 +352,10 @@ class AppStore {
         })
       }
     })
+    tafsirCache.subscribe(() => this.set({ tafsirRevision: this.state.tafsirRevision + 1 }))
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
+      void tafsirCache.refreshIfNeeded()
       this.retryTimings()
     })
     player.subscribe((ps) => {
@@ -528,6 +535,7 @@ class AppStore {
         loadLabel: '',
         loadProgress: 1,
       })
+      void tafsirCache.restore()
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
       void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)

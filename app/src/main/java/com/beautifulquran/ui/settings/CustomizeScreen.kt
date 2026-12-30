@@ -438,6 +438,13 @@ internal fun CustomizeDetails(
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
             )
+            ToggleRow(
+                label = "Tafsir of Ibn Kathir",
+                checked = settings.tafsirEnabled,
+                onChange = { v -> onUpdate { it.copy(tafsirEnabled = v) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
         }
     }
 

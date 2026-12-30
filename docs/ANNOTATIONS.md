@@ -1,14 +1,15 @@
 # Verse annotations (ḥawāshī)
 
-An **annotation** is a paragraph of commentary attached to one verse. Today the
-only source is the reader's own hand; the model is built so a scholar's voice —
-a tafsir, a lexical gloss — can join it later without reshaping storage or UI.
+An **annotation** is commentary attached to a verse. There are two voices: the
+reader's own hand, and the [tafsir of Ibn Kathir](#tafsir). They share the place
+under the verse but not storage or type. Everything before "Tafsir" is about the
+reader's own notes.
 
 A reader's own writing on the page: a short note attached to one verse, kept
 in the margin of the sheet it belongs to. This is the app's third piece of
 user data, after settings and bookmarks.
 
-**Status: built on Android and web (reader-written annotations only).** Sections marked *Not yet built*
+**Status: built on Android and web.** Sections marked *Not yet built*
 are spec, not description — everything else describes shipped behaviour.
 
 ## Why it exists, and what it is not
@@ -23,7 +24,7 @@ second document parallel to the Quran. There is no title, no tag, no folder,
 no rich text, no formatting bar. A note is a few sentences in the reader's
 own hand, and it lives beside the verse that provoked it.
 
-It is also not a translation or a tafsir. The app ships one voice for the
+A note is also not a translation or a tafsir. The app ships one voice for the
 scripture and its gloss; the note is visibly, typographically the *reader's*
 voice, and the two must never be confusable.
 
@@ -201,8 +202,8 @@ dependency (invariant #5).
 and `write(surahId, ayah, text)` where blank text removes the entry.
 
 Every annotation carries an [AnnotationSource]. Today only `READER` exists and
-it is the only writable one; a bundled tafsir would be read-only and belong in
-`quran.db`, with this store staying the writable half. The source travels in the
+it is the only writable one. Tafsir is not stored here: it is licensed content
+kept in its own device cache (see [Tafsir](#tafsir)). The source travels in the
 key as a **stable string** (`reader`), never an ordinal, so inserting or
 reordering enum entries can never silently reattribute a reader's own writing to
 a scholar. Unknown sources are dropped on read rather than guessed. Keys written
@@ -224,8 +225,36 @@ Settings → Customize → **Verse annotations** hides every annotation and disa
 gesture on saved ribbons. Stored writing is never deleted — switching it back
 on brings it back wherever its verse is still bookmarked. Mushaf layout hides
 the toggle — a printed page has no annotation margin. The toggle remains for
-scroll readers who want a clean leaf, and because a future scholar's gloss
-must be refusable too.
+scroll readers who want a clean leaf. Tafsir has its own switch.
+
+## Tafsir
+
+Ibn Kathir (abridged, English), under the verses, on Android and web. Settings →
+Customize → **Tafsir of Ibn Kathir**, off at first. Turning it on downloads the
+whole work once (about 3.6 MB) and keeps it for offline reading; see
+[QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir). It is never bundled.
+
+- **Placement.** One passage often explains several verses (1,895 passages for
+  6,236 verses). It is set once, under the **last** verse it explains, and its
+  label names the range: *Ibn Kathir · verses 1–11*.
+- **Folded** it is the label and three lines. A tap unfolds it in place.
+- **Unfolded** it shows about 5,000 characters at a time, since the longest
+  passage runs to some 11,000 words; *Read on* adds more.
+- **Folding.** A tap anywhere on the open text folds it, and *Fold* stands at
+  its foot. Folding from deep inside returns the page to the verse, not to
+  wherever the shorter page would have landed.
+- **Type.** Upright book face in secondary ink, never the maroon italic: the
+  scholar's words and the reader's must not be confusable. Quoted Arabic is set
+  in Scheherazade, right to left.
+- **Recitation** clears it from the page as it does notes. The verse being read
+  is held still while the commentary above it closes or returns
+  (`ReaderFocusController.holdFocusedAyah`); otherwise Play starts from
+  whichever verse slid into its place.
+- Only the scrolling reader shows it. A Mushaf page has no room for it.
+
+`:shared` `domain/Tafsir.kt` turns the source's HTML into plain blocks for both
+apps, lazily and with a hand-written scanner: parsing a whole chapter up front
+took seconds on Android.
 
 ## Export *(not yet built)*
 

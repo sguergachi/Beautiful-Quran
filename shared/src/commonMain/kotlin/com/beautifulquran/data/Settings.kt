@@ -131,10 +131,11 @@ data class Settings(
     val showWordGloss: Boolean = true,
     val showTransliteration: Boolean = false,
     val showTranslation: Boolean = false,
-    /** Verse annotations — the reader's own ḥawāshī today, and any scholar's
-     * gloss the app ships later. Off hides every annotation and its entry
+    /** Verse annotations — the reader's own ḥawāshī. Off hides every one and its entry
      * gesture; stored writing is never deleted. See docs/ANNOTATIONS.md. */
     val annotationsEnabled: Boolean = true,
+    /** Ibn Kathir's commentary under the verses it explains, on a scroll page. */
+    val tafsirEnabled: Boolean = false,
     /** Page-turn and cover-open sound effects; on for every reader until turned off. */
     val soundEffectsEnabled: Boolean = true,
     /** Developer switch: top refresh-rate vote (true) or a normal-rate vote (false) while the Scroll reader follows the voice. */

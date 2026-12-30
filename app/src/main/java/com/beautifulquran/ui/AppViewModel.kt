@@ -32,6 +32,7 @@ object AppViewModelFactory : ViewModelProvider.Factory {
                     app.bookmarks,
                     app.player,
                     app.annotations,
+                    app.tafsir,
                     app.englishBookCache,
                 ) as T
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->

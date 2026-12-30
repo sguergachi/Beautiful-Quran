@@ -21,12 +21,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** On-device implementation of QF's separate cache and sync-token tables. */
-class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMushafStore {
+class QfContentCacheDatabase(
+    context: Context,
+    /** A bootstrap empties its file, so content synced on another checkpoint keeps its own. */
+    fileName: String = "qf-content-cache.db",
+) : QfContentSyncStore, QfRuntimeMushafStore {
     private var contentChangedInApply = false
     // The first background cache read owns opening and migration, not Application.onCreate.
     private val db by lazy {
         SQLiteDatabase.openOrCreateDatabase(
-            File(context.noBackupFilesDir, "qf-content-cache.db"),
+            File(context.noBackupFilesDir, fileName),
             null,
         ).apply {
             execSQL("""
@@ -139,6 +143,17 @@ class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMu
             }
         }
     }
+
+    fun count(resource: QfResource): Long = android.database.DatabaseUtils.queryNumEntries(
+        db, "cached_rows", "resource_group=? AND resource_id=?", arrayOf(resource.group, "${resource.id}"),
+    )
+
+    /** Payloads of [resource]'s rows filed under the verses [verseIds] (1..6236), in order. */
+    fun payloads(resource: QfResource, verseIds: IntRange): List<String> = db.rawQuery(
+        "SELECT payload FROM cached_rows WHERE resource_group=? AND resource_id=? " +
+            "AND verse_id BETWEEN ? AND ? ORDER BY verse_id",
+        arrayOf(resource.group, "${resource.id}", "${verseIds.first}", "${verseIds.last}"),
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     override fun clear() = db.transaction {
         delete("cached_rows", null, null)
@@ -375,6 +390,7 @@ class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMu
                             val type = when (snapshot.resource) {
                                 WORD_TRANSLATION_RESOURCE -> "word_translation"
                                 WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
+                                TAFSIR_RESOURCE -> TAFSIR_RECORD
                                 else -> payload["record_type"]?.jsonPrimitive?.contentOrNull
                                     ?: error("QF snapshot record type is missing")
                             }
@@ -462,7 +478,7 @@ class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMu
         positionInVerse: Int? = null,
         compareExisting: Boolean = false,
     ): Boolean {
-        val order = if (row.resource == QF_MUSHAF_RESOURCE && row.recordType == "mushaf_word" && verseId == null) {
+        val order = if (verseId == null && (row.recordType == "mushaf_word" || row.recordType == TAFSIR_RECORD)) {
             Json.parseToJsonElement(row.payload).jsonObject.let {
                 it.longOrNull("verse_id") to it.intOrNull("position_in_verse")
             }

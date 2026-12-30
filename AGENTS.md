@@ -466,7 +466,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 | `docs/GLIMMER.md` | Nightfall glimmer lifecycle, repeat retriggering, halo rendering, tuning, and visual checks |
 | `docs/PAPER_INK.md` | Paper theme's wet-ink pipeline: one generator + shader every reader surface draws through, its fallbacks and tuning |
 | `docs/LIGHT_INK.md` | Light ink, the glow themes' counterpart of paper ink (dispersion, corona, glass, film, the voice as light): Ink Lab → Light ink, on by default |
-| `docs/ANNOTATIONS.md` | Verse annotations (ḥawāshī) — reader's notes now, scholars' glosses later |
+| `docs/ANNOTATIONS.md` | Verse annotations (ḥawāshī) — reader's notes, and the tafsir of Ibn Kathir |
 | `docs/ROOT_VIEWER.md` | Hold-to-reveal root lexicon — concordance counts, ayah jumps, QAC data |
 | `docs/SEARCH.md` | Home search ranking, exact quotes, QAC roots, QSAC concepts, asset rebuild |
 | `docs/SHARE.md` | Gather mode and verse sharing — text + full-ink image shipped; video proposed |

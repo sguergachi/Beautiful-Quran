@@ -284,6 +284,14 @@ export function CustomizeScreen({
                 paintToken={checkPaintToken}
                 onChange={(checked) => appStore.updateSettings({ annotationsEnabled: checked })}
               />
+              <PaperSwitch
+                id="setting-tafsir"
+                label="Tafsir of Ibn Kathir"
+                checked={settings.tafsirEnabled}
+                checkParams={checkParams}
+                paintToken={checkPaintToken}
+                onChange={(checked) => appStore.updateSettings({ tafsirEnabled: checked })}
+              />
             </div>
           </CustomizeReveal>
 

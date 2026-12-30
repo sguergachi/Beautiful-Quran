@@ -35,6 +35,7 @@ Android / web
                          word_by_word_translations:59
                          word_by_word_transliterations:60
         -> five fixed by-verse transliteration supplements
+        -> only with Tafsir switched on, a separate Content Sync: tafsirs:169
   -> atomic device cache + opaque sync checkpoint
 
 private timing backend (for app versions before quran-v81.db; the current app bundles its own timings)
@@ -122,6 +123,26 @@ phase, update/refresh/expiry times, errors, calls this launch, and calls made by
 the last successful refresh. Android shows a toast only after the atomic commit
 succeeds.
 
+## Tafsir
+
+Ibn Kathir (abridged, English) is Content Sync resource `tafsirs:169`, fetched
+only while the reader's Tafsir switch is on.
+
+- **Its own sync and its own file.** A bootstrap empties the file it fills, so
+  tafsir has a separate checkpoint and cache: `noBackupFilesDir/qf-tafsir-cache.db`
+  on Android, IndexedDB `beautiful-quran-qf-tafsir-v1` on web. It waits for the
+  reader's words to settle first, so it never holds the entrance.
+- **Size.** About 3.6 MB compressed, 12.6 MB of text.
+- **Age.** It refreshes at day six like the words. It has no non-Content-Sync
+  rows, so an overdue copy stays readable offline until the next sync.
+- **Purge.** Confirmed QF access rejection, from either sync, removes it.
+- **Credit.** The source is named on every passage and in Acknowledgements.
+- Rows name a verse range (`start_verse_id`..`end_verse_id`); rows with no text
+  belong to a passage held by another verse and are skipped.
+
+The live bootstrap can only be exercised once the Worker that allows
+`tafsirs:169` is deployed.
+
 ## Implemented compliance controls
 
 - [x] Production QF client credentials are stored only as Cloudflare secrets.
@@ -132,7 +153,7 @@ succeeds.
 - [x] QF content is displayed only in the reader and is not sold, sublicensed,
   exposed as raw data, indexed, used for advertising, or used to train models.
 - [x] `quran.db`, the APK, Git source, and the Pages artifact contain no QF word
-  gloss, transliteration, QCF glyph, QCF page/line, span, or ayah-page values.
+  gloss, transliteration, QCF glyph, QCF page/line, span, ayah-page values or tafsir.
 - [x] Android stores QF rows in `noBackupFilesDir/qf-content-cache.db`; web uses
   IndexedDB. Neither cache is committed or included in a release artifact.
 - [x] Content Sync checkpoints, idempotent mutations, relative paths, snapshot

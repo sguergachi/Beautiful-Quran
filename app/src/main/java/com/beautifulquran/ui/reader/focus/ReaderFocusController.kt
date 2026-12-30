@@ -11,6 +11,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -212,6 +213,32 @@ class ReaderFocusController internal constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Keeps the verse being read where it stands while annotations open in the verses around
+     * it. The list anchors on its first visible verse, so one opening there would otherwise
+     * push the page down, and Play would start a verse early. Any scroll ends the hold.
+     */
+    suspend fun holdFocusedAyah(durationMs: Int) {
+        val itemIndex = itemIndexOfAyah[focusedAyah.value] ?: return
+        val offset = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == itemIndex }?.offset ?: return
+        val startNanos = withFrameNanos { it }
+        do {
+            if (listState.isScrollInProgress || focusMutex.isLocked) return
+            listState.requestScrollToItem(itemIndex, -offset)
+            val nanos = withFrameNanos { it }
+        } while (nanos - startNanos < durationMs * 1_000_000L)
+    }
+
+    /**
+     * Shows [ayahNumber] from its start if that has scrolled off, in the same frame its long
+     * commentary folds: the list would otherwise land some verses further on.
+     */
+    fun returnToTop(ayahNumber: Int) {
+        val itemIndex = itemIndexOfAyah[ayahNumber] ?: return
+        val top = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == itemIndex }?.offset ?: return
+        if (top < 0) listState.requestScrollToItem(itemIndex)
     }
 
     /** Two measured passes absorb layout settling after the first glide. */

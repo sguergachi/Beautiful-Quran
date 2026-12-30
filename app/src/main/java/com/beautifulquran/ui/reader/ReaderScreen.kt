@@ -574,6 +574,7 @@ fun ReaderScreen(
     // Like bookmarkedAyahs: read per-ayah so a note change recomposes only
     // that one block.
     val annotationsForSurah = viewModel.annotationsForSurah.collectAsStateWithLifecycle()
+    val tafsirForSurah = viewModel.tafsirForSurah.collectAsStateWithLifecycle()
     // Saveable: an in-progress note must survive rotation and process death —
     // it is the one piece of user data with no other copy anywhere. The draft
     // carries its own (surah, ayah) so a chapter advance mid-edit can never
@@ -1015,6 +1016,11 @@ fun ReaderScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // Commentary opens under several verses at once: when it arrives, and when the voice stops.
+    LaunchedEffect(tafsirForSurah.value, recitingActive, initialFocusSettled) {
+        if (tafsirForSurah.value.isEmpty() || recitingActive || !initialFocusSettled) return@LaunchedEffect
+        focusController.holdFocusedAyah(ANNOTATION_FADE_MS + 100)
     }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = rememberCoroutineScope()
@@ -3994,6 +4000,10 @@ fun ReaderScreen(
                                         editingAnnotationAyah = ayah.number
                                     }
                                 },
+                                // A chapter change lands a moment before its own commentary.
+                                tafsir = tafsirForSurah.value[ayah.number]
+                                    ?.takeIf { it.surahId == ayah.surahId },
+                                onTafsirFold = { focusController.returnToTop(ayah.number) },
                                 annotationsHidden = recitingActive,
                                 reciting = recitingActive,
                                 onAnnotationDelete = {

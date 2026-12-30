@@ -70,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -157,6 +158,7 @@ import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.EnglishTypography
+import com.beautifulquran.domain.TafsirPassage
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.domain.englishRevealDurationMs
@@ -3216,7 +3218,7 @@ private val ANNOTATION_DELETE_LANE = 20.dp
 
 /** Annotations leaving / returning to the page when recitation starts and stops.
  * Matches the verse ink recess so the whole sheet settles as one move. */
-private const val ANNOTATION_FADE_MS = 400
+internal const val ANNOTATION_FADE_MS = 400
 
 /** Rule ⇄ delete-mark crossfade when the editor opens and closes. */
 private const val ANNOTATION_EDIT_FADE_MS = 220
@@ -3526,6 +3528,9 @@ fun AyahBlock(
     onAnnotationEditDone: (() -> Unit)? = null,
     /** Opens the editor from a saved ribbon hold or a settled note tap. */
     onEditAnnotation: (() -> Unit)? = null,
+    /** The commentary set under this verse: it explains this one and any before it back to its start. */
+    tafsir: TafsirPassage? = null,
+    onTafsirFold: () -> Unit = {},
     /** True while recitation is running: annotations leave the page entirely, the
      * same rule the ribbon and rail marks follow. */
     annotationsHidden: Boolean = false,
@@ -3960,6 +3965,33 @@ fun AyahBlock(
                         onDelete = onAnnotationDelete,
                         listCoordinates = listCoordinates,
                         onKeepInView = onKeepAnnotationInView,
+                    )
+                }
+            }
+            var tafsirUnfolds by rememberSaveable(ayah.surahId, ayah.number) { mutableIntStateOf(0) }
+            // Kept through the fold, so switching it off closes over text rather than a blank.
+            val lastTafsir = remember { mutableStateOf(tafsir) }
+            if (tafsir != null) lastTafsir.value = tafsir
+            AnimatedVisibility(
+                visible = tafsir != null && !annotationsHidden,
+                enter = fadeIn(tween(ANNOTATION_FADE_MS)) +
+                    expandVertically(tween(ANNOTATION_FADE_MS)),
+                exit = fadeOut(tween(ANNOTATION_FADE_MS)) +
+                    shrinkVertically(tween(ANNOTATION_FADE_MS)),
+            ) {
+                lastTafsir.value?.let { passage ->
+                    VerseTafsir(
+                        passage = passage,
+                        unfolds = tafsirUnfolds,
+                        onUnfoldsChange = {
+                            tafsirUnfolds = it
+                            if (it == 0) onTafsirFold()
+                        },
+                        fontScale = fontScale,
+                        recess = { translationRecess.value },
+                        // Gathering, the commentary is part of the verse's tap target.
+                        onGatherTap = if (gathering) onAyahClick else null,
+                        modifier = Modifier.padding(top = ScrollGrid.VOICE_GAP),
                     )
                 }
             }

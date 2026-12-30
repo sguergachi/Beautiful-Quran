@@ -52,7 +52,7 @@ val QuranTextFontFamily = FontFamily(Font(R.font.uthmanic_hafs_v22))
 @androidx.compose.runtime.Immutable
 data class ScrollArabicType(val fontFamily: FontFamily, val sizeScale: Float)
 
-private val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_regular))
+internal val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_regular))
 
 /** Scheherazade New (SIL Global, SIL OFL 1.1); alef 0.700 em. */
 private val ScheherazadeScrollType = ScrollArabicType(ScheherazadeFontFamily, 0.633f / 0.700f)

@@ -25,6 +25,8 @@ class QfContentSyncHttpApi internal constructor(
     baseUrl: String,
     private val cacheDir: File? = null,
     private val json: Json = Json { ignoreUnknownKeys = true },
+    private val resources: Set<QfResource> = READER_RESOURCES,
+    private val supplementVerses: List<String> = SUPPLEMENT_VERSES,
     transport: ((String) -> JsonElement)? = null,
 ) : QfContentSyncApi, QfNetworkCallReporter, QfSyncProgressReporter {
     private val baseUrl = baseUrl.removeSuffix("/").also {
@@ -64,12 +66,12 @@ class QfContentSyncHttpApi internal constructor(
         }
         val finalPage = page.nextPagePath == null
         expectedCalls = 1 + page.changes.count { it is QfContentChange.Snapshot } +
-            if (finalPage) SUPPLEMENT_VERSES.size else 0
+            if (finalPage) supplementVerses.size else 0
         completedCalls = 1
         reportProgress(QfSyncProgress(completedCalls, expectedCalls))
         if (!finalPage) return@withContext page
 
-        val supplements = SUPPLEMENT_VERSES.flatMap { verseKey ->
+        val supplements = supplementVerses.flatMap { verseKey ->
             parseSupplement(verseKey, get(supplementPath(verseKey))).also {
                 completedCalls++
                 reportProgress(QfSyncProgress(completedCalls, expectedCalls))
@@ -97,7 +99,7 @@ class QfContentSyncHttpApi internal constructor(
     private fun downloadSnapshot(path: String): QfSnapshot {
         val match = SNAPSHOT_PATH.matchEntire(path) ?: error("Unexpected QF snapshot path")
         val resource = QfResource(match.groupValues[1], match.groupValues[2].toLong())
-        check(resource in READER_RESOURCES) { "Unexpected QF snapshot resource" }
+        check(resource in resources) { "Unexpected QF snapshot resource" }
         reportNetworkCall()
         val file = File.createTempFile(SNAPSHOT_FILE_PREFIX, ".json", cacheDir)
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -211,7 +213,7 @@ class QfContentSyncHttpApi internal constructor(
 
     private fun parseMutation(value: JsonObject): QfContentChange {
         val resource = QfResource(value.requiredString("resource_group"), value.requiredLong("resource_id"))
-        check(resource in READER_RESOURCES) { "Unexpected QF resource mutation" }
+        check(resource in resources) { "Unexpected QF resource mutation" }
         return when (value.requiredString("type")) {
             "RESOURCE_CREATE", "RESOURCE_INVALIDATE" -> QfContentChange.Snapshot(
                 resource,
@@ -246,10 +248,11 @@ class QfContentSyncHttpApi internal constructor(
         val value = root.jsonObject
         check(value["schema_version"]?.jsonPrimitive?.intOrNull == 1) { "Unsupported QF snapshot schema" }
         val resource = QfResource(value.requiredString("resource_group"), value.requiredLong("resource_id"))
-        check(resource in READER_RESOURCES) { "Unexpected QF snapshot resource" }
+        check(resource in resources) { "Unexpected QF snapshot resource" }
         val inferredType = when (resource) {
             WORD_TRANSLATION_RESOURCE -> "word_translation"
             WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
+            TAFSIR_RESOURCE -> TAFSIR_RECORD
             else -> null
         }
         val rows = value["records"]?.jsonArray?.map { element ->
@@ -311,6 +314,9 @@ internal val QF_MUSHAF_RESOURCE = QfResource("mushafs", 1)
 internal val WORD_TRANSLATION_RESOURCE = QfResource("word_by_word_translations", 59)
 internal val WORD_TRANSLITERATION_RESOURCE = QfResource("word_by_word_transliterations", 60)
 internal val WORD_SUPPLEMENT_RESOURCE = QfResource("word_supplements", 1)
+/** Ibn Kathir (Abridged), in English. */
+internal val TAFSIR_RESOURCE = QfResource("tafsirs", 169)
+internal const val TAFSIR_RECORD = "tafsir"
 internal val QF_READER_FILTER = QfResourceFilter(
     "mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60",
 )

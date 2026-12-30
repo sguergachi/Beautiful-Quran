@@ -3,6 +3,8 @@ import { foldEnglish } from '../shared/EnglishTypography'
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { markHold, MARK_HOLD_SLOP } from './markHold'
 import { VerseAnnotation } from './VerseAnnotation'
+import { VerseTafsir } from './VerseTafsir'
+import type { TafsirPassage } from '../shared/Tafsir'
 import { GatherOrdinal } from './GatherOrdinal'
 import { paperToggleHaptic } from '../ui/kit/paperHaptics'
 import './readerVerse.css'
@@ -76,6 +78,7 @@ interface Props {
   annotationText?: string | null
   isEditingAnnotation?: boolean
   annotationsHidden?: boolean
+  tafsir?: TafsirPassage | null
   recededForAnnotationEdit?: boolean
   onAnnotationChange?: (text: string) => void
   onAnnotationEditDone?: (ayah: number) => void
@@ -181,6 +184,7 @@ function AyahBlockInner({
   annotationText = null,
   isEditingAnnotation = false,
   annotationsHidden = false,
+  tafsir = null,
   recededForAnnotationEdit = false,
   onAnnotationChange,
   onAnnotationEditDone,
@@ -366,7 +370,7 @@ function AyahBlockInner({
           return
         }
         // Off the words (translation, paper between words): play from here.
-        if (!onAyahTap || target.closest('[data-reader-word], button, a, input, textarea, .verse-annotation')) return
+        if (!onAyahTap || target.closest('[data-reader-word], button, a, input, textarea, .verse-annotation, .verse-tafsir')) return
         const selection = window.getSelection()
         if (selection && !selection.isCollapsed) return
         onAyahTap(ayah.number)
@@ -538,6 +542,20 @@ function AyahBlockInner({
           onDelete={() => onAnnotationDelete?.(ayah.number)}
         />
       ) : null}
+
+      {tafsir ? (
+        <VerseTafsir
+          passage={tafsir}
+          hidden={annotationsHidden}
+          // Gathering, the commentary is part of the verse's tap target.
+          onGatherTap={gathering
+            ? () => {
+                paperToggleHaptic(gatherOrdinal == null)
+                onVerseBodyTap?.()
+              }
+            : undefined}
+        />
+      ) : null}
     </article>
     </WordMotionProvider>
   )
@@ -576,6 +594,7 @@ export const AyahBlock = memo(AyahBlockInner, (prev, next) => {
     prev.placeUnfurlSignal === next.placeUnfurlSignal &&
     prev.idleTipAlways === next.idleTipAlways &&
     prev.annotationText === next.annotationText &&
+    prev.tafsir === next.tafsir &&
     prev.isEditingAnnotation === next.isEditingAnnotation &&
     prev.annotationsHidden === next.annotationsHidden &&
     prev.recededForAnnotationEdit === next.recededForAnnotationEdit &&

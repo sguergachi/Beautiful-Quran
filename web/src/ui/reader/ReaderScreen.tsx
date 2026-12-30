@@ -83,6 +83,8 @@ import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './readingPlaceRibbon'
 import { annotationFor } from '../../data/annotations'
+import { tafsirCache } from '../../data/tafsir'
+import type { TafsirPassage } from '../../shared/Tafsir'
 import { BackToPlacePill, ReturnPill } from './ReturnPill'
 import { ReciterButton, ReciterPanel } from './ReciterPicker'
 import { WAY_BACK_MS } from './chapterPlace'
@@ -413,6 +415,14 @@ export function ReaderScreen({
       appStore.openRootViewer(surahIdRef.current, a, word)
     },
     [],
+  )
+
+  // The chapter's commentary by the verse it is set under; empty while switched off.
+  const tafsir = useMemo(
+    () => state.settings.tafsirEnabled && content
+      ? tafsirCache.passages(content.surah.id) : new Map<number, TafsirPassage>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the cache's contents
+    [state.settings.tafsirEnabled, content?.surah.id, state.tafsirRevision],
   )
 
   const bookmarkedAyahs = useMemo(() => {
@@ -1898,6 +1908,7 @@ export function ReaderScreen({
                         bookmarkedAyahs.has(ayah.number) && editingNote?.ayah === ayah.number
                       }
                       annotationsHidden={recitingActive}
+                      tafsir={tafsir.get(ayah.number)}
                       recededForAnnotationEdit={editingNote != null && editingNote.ayah !== ayah.number}
                       onAnnotationChange={onAnnotationChange}
                       onAnnotationEditDone={onAnnotationEditDone}

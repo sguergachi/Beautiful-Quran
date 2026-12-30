@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.beautifulquran.data.BookmarkRepository
 import com.beautifulquran.data.AnnotationRepository
+import com.beautifulquran.data.TafsirRepository
+import com.beautifulquran.domain.TafsirPassage
 import com.beautifulquran.data.EducationMoment
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.DevProfiling
@@ -55,6 +57,7 @@ import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.playback.verseGapFollows
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
@@ -66,8 +69,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
@@ -368,6 +373,7 @@ class ReaderViewModel(
     private val bookmarks: BookmarkRepository,
     val player: PlayerController,
     private val annotations: AnnotationRepository,
+    private val tafsir: TafsirRepository,
     private val englishBookCache: EnglishBookCache,
 ) : ViewModel() {
 
@@ -545,6 +551,19 @@ class ReaderViewModel(
         combine(annotations.annotations, loadedSurah) { all, surah ->
             all.filter { it.surahId == surah }.associate { it.ayah to it.text }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
+    /** The surah on screen's commentary by the verse it is set under; empty while switched off. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val tafsirForSurah: StateFlow<Map<Int, TafsirPassage>> =
+        combine(
+            loadedSurah,
+            settings.settings.map { it.tafsirEnabled }.distinctUntilChanged(),
+            tafsir.revision,
+        ) { surah, enabled, _ -> surah.takeIf { enabled && it > 0 } }
+            .mapLatest { surah -> surah?.let { tafsir.passages(it) }.orEmpty() }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
     /** Raw segments for seek / Timings Lab; prepared tables power the poll. */
     private var timings: Map<Int, List<Segment>> = emptyMap()
     /** Per-ayah repeat/high-water tables built once at load — hot-path lookups

@@ -71,6 +71,7 @@ class SettingsRepository(context: Context) {
         showTransliteration = prefs.getBoolean("showTransliteration", false),
         showTranslation = prefs.getBoolean("showTranslation", false),
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
+        tafsirEnabled = prefs.getBoolean("tafsirEnabled", false),
         soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
         highFrameRateInk = prefs.getBoolean("highFrameRateInk", true),
         smoothInkClock = prefs.getBoolean("smoothInkClock", true),
@@ -255,6 +256,7 @@ class SettingsRepository(context: Context) {
             putBoolean("showTransliteration", next.showTransliteration)
             putBoolean("showTranslation", next.showTranslation)
             putBoolean("annotationsEnabled", next.annotationsEnabled)
+            putBoolean("tafsirEnabled", next.tafsirEnabled)
             putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
             putBoolean("highFrameRateInk", next.highFrameRateInk)
             putBoolean("smoothInkClock", next.smoothInkClock)

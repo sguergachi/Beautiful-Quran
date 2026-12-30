@@ -60,6 +60,11 @@ internal val ACKNOWLEDGEMENTS = listOf(
             "Governed by the QF Developer Terms.",
     ),
     Acknowledgement(
+        title = "Tafsir",
+        body = "Tafsir Ibn Kathir (Abridged), in English, provided by Quran Foundation " +
+            "through its Content API and kept on your device. Governed by the QF Developer Terms.",
+    ),
+    Acknowledgement(
         title = "Roots and morphology",
         body = "Root, lemma, and morphological annotation from the Quranic Arabic Corpus " +
             "(corpus.quran.com), © Kais Dukes, University of Leeds. Free with attribution and link.",

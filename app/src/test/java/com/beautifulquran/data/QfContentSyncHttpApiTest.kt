@@ -8,6 +8,35 @@ import org.junit.Test
 
 class QfContentSyncHttpApiTest {
     @Test
+    fun `a tafsir client asks for its own resource and nothing else`() = runBlocking {
+        val paths = mutableListOf<String>()
+        val row = """{"id":9,"verse_id":6205,"verse_key":"108:1","start_verse_id":6205,"end_verse_id":6207,"text":"<p>Text</p>"}"""
+        val api = QfContentSyncHttpApi(
+            "https://content.example",
+            resources = setOf(TAFSIR_RESOURCE),
+            supplementVerses = emptyList(),
+            transport = { path ->
+                paths += path
+                if (path.contains("/snapshots/tafsirs/169")) snapshot("tafsirs", 169, row)
+                else json(
+                    """{"sync":{"mutations":[{"type":"RESOURCE_CREATE","resource_group":"tafsirs","resource_id":169,""" +
+                        """"snapshot_url":"/api/v4/resources/snapshots/tafsirs/169"}],"has_more":false,""" +
+                        """"next_page_url":null,"next_sync_token":"t"}}""",
+                )
+            },
+        )
+
+        val page = api.sync(QfSyncRequest.Bootstrap(QfResourceFilter("tafsirs:169")))
+        val saved = api.snapshot((page.changes.single() as QfContentChange.Snapshot).relativePath).rows.single()
+
+        assertEquals(2, paths.size)
+        assertTrue(paths.first().endsWith("resources=tafsirs%3A169"))
+        assertEquals(TAFSIR_RECORD, saved.recordType)
+        val passage = parseTafsirRow(saved.payload)!!
+        assertEquals(listOf(108, 1, 3), listOf(passage.surahId, passage.fromAyah, passage.toAyah))
+    }
+
+    @Test
     fun `decodes the production sync shape and all reader resources`() = runBlocking {
         val paths = mutableListOf<String>()
         val progress = mutableListOf<QfSyncProgress>()
