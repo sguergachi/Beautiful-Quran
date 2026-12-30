@@ -1,11 +1,13 @@
 # Output latency (Bluetooth karaoke sync)
 
 **Status: Android uses Media3’s output-corrected presentation clock; web uses
-its media clock. No automatic extra Bluetooth lag is subtracted.**
+its media clock, less what Web Audio reports while Gapless-5 plays through it
+(capped at 500 ms). No automatic extra Bluetooth lag is guessed.**
 An explicit Ink Lab lag is an additional wall-time correction, converted to
 media time at the current playback speed by `HighlightSync`. V2 reconciles and
 projects media first, then applies `OutputLatency` and the word-only opening
-lead. Web uses the same pure policy with no extra output lag.
+lead. Web uses the same pure policy; its media-element path adds no lag, since
+the browser's element clock already answers for the route.
 See [the V2 contract](HIGHLIGHT_ENGINE_V2_CONTRACT.md).
 
 ## Why

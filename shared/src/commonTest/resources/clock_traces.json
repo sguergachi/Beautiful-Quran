@@ -1,0 +1,644 @@
+{
+ "words": [
+  [
+   1,
+   0,
+   500
+  ],
+  [
+   2,
+   500,
+   1100
+  ],
+  [
+   3,
+   1100,
+   1800
+  ],
+  [
+   4,
+   1800,
+   2600
+  ]
+ ],
+ "scenarios": [
+  {
+   "name": "steady playback",
+   "why": "frames between samples run on the audio",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 0,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1016,
+     "voiceMs": 16,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 100,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1200,
+     "positionMs": 200,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1300,
+     "positionMs": 300,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1400,
+     "positionMs": 400,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1500,
+     "positionMs": 500,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1516,
+     "voiceMs": 516,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1600,
+     "positionMs": 600,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1650,
+     "voiceMs": 650,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "a stall holds the ink",
+   "why": "the wait must not count as recitation",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 0,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 100,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1200,
+     "positionMs": 200,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1300,
+     "positionMs": 300,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1300,
+     "positionMs": 300,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": false,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 2000,
+     "voiceMs": 300,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Buffering"
+    },
+    {
+     "type": "frame",
+     "atMs": 4000,
+     "voiceMs": 300,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Buffering"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 4000,
+     "positionMs": 300,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 4100,
+     "voiceMs": 400,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 4200,
+     "positionMs": 500,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 4300,
+     "positionMs": 600,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 4300,
+     "voiceMs": 600,
+     "toleranceMs": 60,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "a pause holds mid-word",
+   "why": "a long pause does not move the ink",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 600,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 700,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 700,
+     "isPlaying": false,
+     "isBuffering": false,
+     "advances": false,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1100,
+     "voiceMs": 700,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Paused"
+    },
+    {
+     "type": "frame",
+     "atMs": 31100,
+     "voiceMs": 700,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Paused"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 31100,
+     "positionMs": 700,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 31200,
+     "voiceMs": 800,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "a faster voice",
+   "why": "projection runs at the voice's speed",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 0,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 2,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 200,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 2,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1350,
+     "voiceMs": 700,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1400,
+     "positionMs": 800,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 2,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1500,
+     "voiceMs": 1000,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "a delayed route",
+   "why": "the ink waits for the ear",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 600,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 200
+    },
+    {
+     "type": "frame",
+     "atMs": 1000,
+     "voiceMs": 400,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 700,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 200
+    },
+    {
+     "type": "frame",
+     "atMs": 1150,
+     "voiceMs": 550,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "a delayed route at speed",
+   "why": "delay is wall time: twice the audio at 2x",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 1000,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 2,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 200
+    },
+    {
+     "type": "frame",
+     "atMs": 1000,
+     "voiceMs": 600,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "out of sight",
+   "why": "a page told nothing does not run on",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 0,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 100,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "suspend",
+     "atMs": 1150
+    },
+    {
+     "type": "frame",
+     "atMs": 9000,
+     "voiceMs": 150,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Speaking"
+    },
+    {
+     "type": "sample",
+     "readAtMs": 9000,
+     "positionMs": 1200,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 9050,
+     "voiceMs": 1250,
+     "toleranceMs": 10,
+     "word": 3,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "seek back",
+   "why": "a new performance starts where the seek landed",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 1900,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 2000,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1150,
+     "positionMs": 0,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 1,
+     "inkGeneration": 1,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1200,
+     "voiceMs": 50,
+     "toleranceMs": 10,
+     "word": 1,
+     "phase": "Speaking"
+    }
+   ]
+  },
+  {
+   "name": "an older sample is ignored",
+   "why": "a late callback cannot move the clock back",
+   "events": [
+    {
+     "type": "sample",
+     "readAtMs": 1000,
+     "positionMs": 600,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1100,
+     "positionMs": 700,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "sample",
+     "readAtMs": 1040,
+     "positionMs": 100,
+     "isPlaying": true,
+     "isBuffering": false,
+     "advances": true,
+     "speed": 1,
+     "clockRevision": 0,
+     "inkGeneration": 0,
+     "outputLagMs": 0
+    },
+    {
+     "type": "frame",
+     "atMs": 1150,
+     "voiceMs": 750,
+     "toleranceMs": 10,
+     "word": 2,
+     "phase": "Speaking"
+    }
+   ]
+  }
+ ]
+}
