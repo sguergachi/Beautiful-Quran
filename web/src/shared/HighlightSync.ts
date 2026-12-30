@@ -20,6 +20,8 @@ export interface HighlightTimingContext { revision: number; timings: PreparedTim
 export interface HighlightCalibration {
   outputLagWallMs: number
   wordLeadMs: number
+  /** Wall time a verse's first word is given to ink before the lead builds up. 0 unless set. */
+  openingFadeMs?: number
   /** Slew small corrections out of the clock instead of snapping to them. On unless false. */
   smoothCorrections?: boolean
 }
@@ -28,6 +30,8 @@ export interface HighlightCalibration {
 export interface HighlightSyncState {
   readonly sample: HighlightPlaybackSample
   readonly suspended: boolean
+  /** How far the ink runs ahead as the voice ends. */
+  readonly closingLeadMs: number
   readonly core: shared.JsHighlightState
 }
 
@@ -56,7 +60,7 @@ export function sampleHighlight(
   const core = shared.highlightSample(
     previous?.core, sample, timing.revision, timing.timings.core, timing.voiceStartMs, calibration,
   )
-  return previous && core === previous.core ? previous : { sample, suspended: core.suspended, core }
+  return previous && core === previous.core ? previous : { sample, suspended: core.suspended, closingLeadMs: core.closingLeadMs, core }
 }
 
 export function highlightFrame(state: HighlightSyncState, atNanos: number): HighlightFrame {
@@ -68,5 +72,5 @@ export function highlightFrame(state: HighlightSyncState, atNanos: number): High
 /** Stops the clock while the page is out of sight: it must not run on without being told where the voice is. */
 export function suspendHighlight(state: HighlightSyncState, atNanos: number): HighlightSyncState {
   const core = shared.highlightSuspend(state.core, atNanos)
-  return { sample: state.sample, suspended: core.suspended, core }
+  return { ...state, suspended: core.suspended, core }
 }

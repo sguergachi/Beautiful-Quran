@@ -67,6 +67,8 @@ fun inkTuningDefaults(): dynamic {
     o.sweepEaseX2 = InkKnobs.sweepEaseX2.toDouble()
     o.sweepEaseY2 = InkKnobs.sweepEaseY2.toDouble()
     o.tajweedPacing = InkKnobs.tajweedPacing
+    o.englishLeadMs = InkKnobs.englishLeadMs.toDouble()
+    o.openingFadeMs = InkKnobs.openingFadeMs.toDouble()
     o.pacedFeather = InkKnobs.pacedFeather.toDouble()
     o.holdMadd = InkKnobs.holdMadd
     o.holdGhunnah = InkKnobs.holdGhunnah

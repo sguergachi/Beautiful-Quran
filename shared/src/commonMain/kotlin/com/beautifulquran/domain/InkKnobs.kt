@@ -38,6 +38,7 @@ interface InkKnobs {
     val englishSmoothMs: Float get() = 140f
     val englishEaseMs: Float get() = 260f
     val englishLeadMs: Float get() = 200f
+    val openingFadeMs: Float get() = 400f
     val englishConductor: Boolean get() = true
     val englishInertiaMs: Float get() = ENGLISH_CONDUCTOR_INERTIA_MS
     val pacedFeather: Float get() = 1.1092f

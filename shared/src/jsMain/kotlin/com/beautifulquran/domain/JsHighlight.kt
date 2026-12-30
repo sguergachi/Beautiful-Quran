@@ -50,6 +50,8 @@ fun highlightPrepare(segments: Array<dynamic>): JsPreparedTimings =
 class JsHighlightState internal constructor(
     internal val state: HighlightSyncState,
     internal val timings: JsPreparedTimings,
+    /** [HighlightCalibration.closingLeadMs]: the lead the clock has built up as the voice ends. */
+    val closingLeadMs: Double,
 ) {
     val suspended: Boolean get() = state.suspended
 }
@@ -68,6 +70,15 @@ fun highlightSample(
     voiceStartMs: Double,
     calibration: dynamic,
 ): JsHighlightState {
+    val speed = (sample.speed as Double).toFloat()
+    val context = HighlightTimingContext(timingRevision.toLong(), timings.timings, voiceStartMs.toLong())
+    val calibrated = HighlightCalibration(
+        outputLagWallMs = (calibration.outputLagWallMs as Double).toLong(),
+        wordLeadMs = (calibration.wordLeadMs as Double).toLong(),
+        smoothCorrections = (calibration.smoothCorrections as? Boolean) ?: true,
+        openingFadeMs = (calibration.openingFadeMs as? Double)?.toLong() ?: 0L,
+        subMillisecond = true,
+    )
     val next = HighlightSync.sample(
         previous?.state,
         HighlightPlaybackSample(
@@ -76,24 +87,21 @@ fun highlightSample(
             sampledAtNanos = (sample.sampledAtNanos as Double).toLong(),
             isPlaying = sample.isPlaying as Boolean,
             isBuffering = sample.isBuffering as Boolean,
-            speed = (sample.speed as Double).toFloat(),
+            speed = speed,
             clockRevision = (sample.clockRevision as Double).toLong(),
             inkGeneration = (sample.inkGeneration as Double).toLong(),
         ),
-        HighlightTimingContext(timingRevision.toLong(), timings.timings, voiceStartMs.toLong()),
-        HighlightCalibration(
-            outputLagWallMs = (calibration.outputLagWallMs as Double).toLong(),
-            wordLeadMs = (calibration.wordLeadMs as Double).toLong(),
-            smoothCorrections = (calibration.smoothCorrections as? Boolean) ?: true,
-            subMillisecond = true,
-        ),
+        context,
+        calibrated,
     )
-    return if (previous != null && next === previous.state) previous else JsHighlightState(next, timings)
+    return if (previous != null && next === previous.state) previous else JsHighlightState(next, timings, calibrated.closingLeadMs(speed, context).toDouble())
 }
 
 @JsExport
 fun highlightSuspend(state: JsHighlightState, atNanos: Double): JsHighlightState =
-    JsHighlightState(HighlightSync.suspendObservation(state.state, atNanos.toLong()), state.timings)
+    JsHighlightState(
+        HighlightSync.suspendObservation(state.state, atNanos.toLong()), state.timings, state.closingLeadMs,
+    )
 
 /** [HighlightSync.frame] as a plain object, all but `item`, which the wrapper adds from its own sample. */
 @JsExport

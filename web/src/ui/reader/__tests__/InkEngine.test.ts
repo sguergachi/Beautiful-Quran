@@ -42,8 +42,8 @@ function states(count: number, activeWord: ActiveWord | null): InkState[] {
 describe('InkEngine', () => {
   beforeEach(() => resetTuning())
 
-  it('ships with no word-boundary lead', () => {
-    expect(DEFAULT_HIGHLIGHT_LEAD_MS).toBe(0)
+  it('ships with Android\'s word lead', () => {
+    expect(DEFAULT_HIGHLIGHT_LEAD_MS).toBe(240)
   })
 
   it('idle ayah words are plain, recessed ayah words are upcoming', () => {
@@ -121,6 +121,7 @@ describe('InkEngine', () => {
   })
 
   it('sweep follows the word duration corrected for speed', () => {
+    setHighlightLeadMs(0) // the sweep floor rises with the lead
     expect(sweepMs(active(1, 600), 1)).toBe(600)
     expect(sweepMs(active(1, 600), 2)).toBe(300)
     expect(sweepMs(active(1, 600), 0.5)).toBe(1200)
@@ -229,6 +230,7 @@ describe('short-word lead (Android InkEngine.shortWordLead parity)', () => {
     expect(shortWordLead(386, false, false, 'إِذۡ', 335, false, false)?.reach).toBeCloseTo(0.09170327, 6)
     expect(leadAt(lead, 0)).toBe(0)
     expect(leadAt(lead, 1)).toBeCloseTo(lead.reach, 6)
+    setHighlightLeadMs(0)
     expect(visualSweepMs(579, 'بَعۡدَ', false, false, lead)).toBe(377)
     expect(visualSweepMs(503, 'إِذۡ', false, true, null)).toBe(503)
     expect(visualSweepMs(503, 'إِذۡ', false, false, null)).toBe(754)
