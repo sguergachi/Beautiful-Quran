@@ -12,6 +12,12 @@ object OutputLatency {
      */
     const val NON_BLUETOOTH_LEAD_MS = 100L
 
+    /**
+     * The word lead both apps ship, on every reciter and route: the owner's,
+     * set in the Ink Lab on the phone (2026-12-25).
+     */
+    const val WORD_LEAD_MS = 240
+
     /** [NON_BLUETOOTH_LEAD_MS] unless the player's routed output is Bluetooth. */
     fun routeLeadMs(bluetoothOutput: Boolean): Long = if (bluetoothOutput) 0L else NON_BLUETOOTH_LEAD_MS
 

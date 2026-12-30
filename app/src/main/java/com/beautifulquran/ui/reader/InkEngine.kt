@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.domain.InkKnobs
+import com.beautifulquran.domain.OutputLatency
 import com.beautifulquran.domain.InkPolicy
 import com.beautifulquran.domain.WaslByVoice
 import com.beautifulquran.ui.theme.lightink.lightInkSupported
@@ -195,7 +196,7 @@ object InkEngine : InkPolicy() {
         /** How long a verse's first word takes to ink (ms), when the reciter
          *  gives it that long. It has no word before it to lead in from, and
          *  the highlight lead would run through it in half its time. */
-        val openingFadeMs: Float = 400f,
+        override val openingFadeMs: Float = InkKnobs.openingFadeMs,
         /** Re-time each English Mushaf verse so its light bridges the stalls
          *  between words ([EnglishConductor]). Off reads the plan as is. */
         override val englishConductor: Boolean = InkKnobs.englishConductor,
@@ -440,10 +441,9 @@ object InkEngine : InkPolicy() {
 
     /**
      * Shipped defaults for highlight sync (lab knobs start here). The word lead
-     * is the app owner's, set in the Ink Lab on the phone (2026-12-25) for every
-     * reciter and route.
+     * is [OutputLatency.WORD_LEAD_MS], which the web ships too.
      */
-    const val DEFAULT_HIGHLIGHT_LEAD_MS = 240
+    const val DEFAULT_HIGHLIGHT_LEAD_MS = OutputLatency.WORD_LEAD_MS
     const val DEFAULT_FADE_LEAD_MS = 500
     const val DEFAULT_SCROLL_LEAD_MS = 100
 

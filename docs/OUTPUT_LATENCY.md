@@ -5,7 +5,7 @@ its media clock. No automatic extra Bluetooth lag is subtracted.**
 An explicit Ink Lab lag is an additional wall-time correction, converted to
 media time at the current playback speed by `HighlightSync`. V2 reconciles and
 projects media first, then applies `OutputLatency` and the word-only opening
-lead. Web uses the same pure policy with LOCAL (0 ms) extra output lag.
+lead. Web uses the same pure policy with no extra output lag.
 See [the V2 contract](HIGHLIGHT_ENGINE_V2_CONTRACT.md).
 
 ## Why
@@ -64,9 +64,9 @@ latch. V1's `acceptNextSample` survives only in the diagnostic comparator.
 item*, because the fade-led ayah names the next verse before a note of it is
 heard — persisting that recorded verses the listener never reached.
 
-**Highlight lead** (Ink Lab → Highlight, default 240 ms on Android, set by the
-owner on the phone on 2026-12-25 for every reciter and route; 0 on web, whose
-clock is a different one; persists with other lab numbers) advances the query
+**Highlight lead** (Ink Lab → Highlight, `OutputLatency.WORD_LEAD_MS` = 240 ms
+on both apps, set by the owner on the phone on 2026-12-25 for every reciter and
+route; persists with other lab numbers on Android) advances the query
 time so each word’s wash can start *before* its segment `startMs`. It is
 the opposite direction of output lag: lag delays ink to match late audio; lead
 runs ink ahead of the timing table. That early budget also raises the short-hold
@@ -88,7 +88,7 @@ to lead it in, that word also opens past the unseen start of its wash
 last word is held only for the lead the clock has reached by then
 (`HighlightCalibration.closingLeadMs`). A verse of a single word takes the plain ramp:
 its window already stretches by that lead, and slowed it was still inking when
-the file ended (103:1 at double speed). The web port has the ramp only: no fade setting, no opening share.
+the file ended (103:1 at double speed).
 Neither lag nor lead is baked into `HighlightEngine`.
 
 **Reciter calibration.** `ReciterSync` adds a 200 ms word-only lead for Yasser
@@ -122,8 +122,8 @@ slightly. It was set by ear, not measured, and it is not the old Alafasy
 Bluetooth trim above, which pushed in the opposite direction on the other
 route. Like any lead it uses the opening ramp. A route change mid-verse moves the
 ink: switching to Bluetooth makes it hold about 100 ms while the voice catches
-up, since ink never goes backwards. Web cannot tell the route and has no
-such lead. The log export records it as `routeLeadMs`.
+up, since ink never goes backwards. The web cannot tell the route, so it gives
+every output this lead (`readerLead` in `web/src/ui/reader/InkEngine.ts`). The log export records it as `routeLeadMs`.
 
 ## PCM on the presentation clock
 
@@ -209,7 +209,7 @@ compensation is separate — see [TIMINGS_LAB.md](TIMINGS_LAB.md)).
 | `playback/AudioRouteRefreshTest.kt` | Disconnect/reconnect commands, idle protection, collector lifetime |
 | `ui/reader/ReaderViewModel.kt` | Applies heard clock on the poll path |
 | `web/src/shared/OutputLatency.ts` | Thin wrapper over the same Kotlin (`@bq/shared`) |
-| `web/src/store/appStore.ts` | Applies lead (+ LOCAL lag) on the poll path |
+| `web/src/store/appStore.ts` | Applies `readerLead` on the poll path |
 
 ## Tuning
 

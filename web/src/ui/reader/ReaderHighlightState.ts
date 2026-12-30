@@ -16,6 +16,8 @@ export interface ReaderHighlightInput {
    * Defaults to [positionMs] when omitted (tests / idle paths).
    */
   highlightPositionMs?: number
+  /** How long past its timing the last word is held, so it ends with the voice (`readerLead`). */
+  closingLeadMs?: number
   durationMs: number
   isPlaying: boolean
   ayahCount: number
@@ -153,18 +155,22 @@ export function readerHighlightState(
   let activeWord: ActiveWord | null = null
   if (!activeBasmalah && input.ayah > 0) {
     const queryMs = input.highlightPositionMs ?? input.positionMs
-    const lit = prepared?.activeInfo(queryMs)
+    const closingLeadMs = input.closingLeadMs ?? 0
+    const lit = prepared?.activeInfo(queryMs, closingLeadMs)
     const info = lit ?? (input.pauseFollows ? prepared?.closingInfo(queryMs) : null)
     if (info) {
       const runsOn = lit && info.nextPosition == null ? input.runsOnInto : null
       // Where the next verse's first letter begins to be said, this word is over.
       const metMs = runsOn?.meetingMs && runsOn.meetingMs[0] > info.startMs ? runsOn.meetingMs[0] : Infinity
+      // Words before the last end where the next begins, as far ahead of the
+      // voice as they started; the last has only the voice to end with.
+      const lead = info.nextPosition == null && metMs === Infinity ? closingLeadMs : 0
       activeWord = {
         ayah: input.ayah,
         wordPosition: info.position,
-        durationMs: Math.max(0, Math.min(info.holdEndMs, metMs) - info.startMs),
+        durationMs: Math.max(0, Math.min(info.holdEndMs + lead, metMs) - info.startMs),
         startMs: info.startMs,
-        spokenMs: Math.max(0, Math.min(info.endMs, metMs) - info.startMs),
+        spokenMs: Math.max(0, Math.min(info.endMs + lead, metMs) - info.startMs),
         isRepeat: info.isRepeat,
         highWater: info.highWater,
         repeatStart: info.repeatStart,
