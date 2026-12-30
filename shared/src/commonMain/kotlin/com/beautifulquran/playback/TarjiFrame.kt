@@ -27,4 +27,6 @@ data class TarjiFrame(
     var f0Valid: Boolean = false,
     var pitchQuality: Float = 0f,
     var pitchLeadHops: Float = 0f,
+    /** dB the sound's colour is changing ([VoiceHops.CHANGE]); 0 where no engine read it. */
+    var change: Float = 0f,
 )

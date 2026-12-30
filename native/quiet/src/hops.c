@@ -1,4 +1,4 @@
-/* A voice's loudness and pitch, hop by hop (see qs_hops in include/quiet.h). */
+/* A voice's loudness, pitch and colour, hop by hop (see qs_hops in include/quiet.h). */
 #include "quiet.h"
 #include <math.h>
 #include <stdlib.h>
@@ -56,11 +56,43 @@ static void choose(const float *near, int from, int to, int rate, pitch *found) 
     }
 }
 
+/* A sound's colour: the shape of its spectrum, apart from how loud it is, read
+ * in BANDS spread as the ear hears them. COLOUR_US of autocorrelation is
+ * enough to show the vowel and too little to show the pitch (up to about
+ * 400 Hz), so a note may waver or shake and keep its colour. Colours are
+ * compared APART hops either side of a hop. */
+enum { BANDS = 10, COLOUR_US = 2000, APART = 3 };
+static const double BAND_HZ[BANDS] = { 200, 371, 574, 816, 1104, 1446, 1853, 2338, 2914, 3600 };
+
+/* [bands]: dB, their mean taken away, of the sound whose products with itself
+ * 0..[lags] samples on are [r]; [waves] holds BANDS rows of cos for lags 1..[lags]. */
+static void colour(float own, const float *r, const float *waves, int lags, float *bands) {
+    float mean = 0;
+    for (int b = 0; b < BANDS; b++) {
+        float power = own;
+        for (int l = 0; l < lags; l++) power += 2 * r[l] * waves[b * lags + l];
+        /* A band 30 dB under the whole is empty: what is left there is noise. */
+        if (power < 1e-3f * own) power = 1e-3f * own;
+        bands[b] = 3.0103f * log2f(power);
+        mean += bands[b] / BANDS;
+    }
+    for (int b = 0; b < BANDS; b++) bands[b] -= mean;
+}
+
+/* The waves [colour] reads bands with, tapered so that each band is broad. */
+static void tune(int rate, int lags, float *waves) {
+    for (int b = 0; b < BANDS; b++)
+        for (int l = 0; l < lags; l++)
+            waves[b * lags + l] = (float)((1 - (l + 1.0) / (lags + 1)) * cos(6.283185307179586 * BAND_HZ[b] * (l + 1) / rate));
+}
+
 int qs_hops(const float *samples, int n, int rate, int hop, float *out) {
     static const float TAPER[WINDOW] = { 0.1464f, 0.8536f, 0.8536f, 0.1464f }; /* Hann, over 40 ms */
     const int hops = hop > 0 ? n / hop : 0, halves = 2 * hops;
     const int longest = rate / MIN_HZ + 1, lags = (longest + 8) / 8 * 8;
     const int shortest = rate / MAX_HZ > 2 ? rate / MAX_HZ : 2;
+    const int near_by = (int)((long long)rate * COLOUR_US / 1000000);
+    const int shades = near_by < lags ? near_by : lags;
     if (hops <= 0) return 0;
     if (shortest >= longest) return -1;
     const size_t all = (size_t)hops * hop;
@@ -74,8 +106,12 @@ int qs_hops(const float *samples, int n, int rate, int hop, float *out) {
     pitch *found = calloc((size_t)hops * CHOICES, sizeof(pitch));
     float *total = malloc(sizeof(float) * CHOICES * 2);
     signed char *from = malloc((size_t)hops * CHOICES);
+    float *waves = malloc(sizeof(float) * BANDS * (size_t)(shades + 1));
+    float *bands = calloc((size_t)hops * BANDS, sizeof(float));
+    float *r = malloc(sizeof(float) * (size_t)(shades + 1));
     int done = -1;
-    if (!x || !energy || !sums || !later || !near || !found || !total || !from) goto end;
+    if (!x || !energy || !sums || !later || !near || !found || !total || !from || !waves || !bands || !r) goto end;
+    tune(rate, shades, waves);
     memcpy(x, samples, sizeof(float) * all);
     energy[0] = 0;
     for (size_t i = 0; i <= all + lags; i++) energy[i + 1] = energy[i] + (double)x[i] * x[i];
@@ -121,6 +157,8 @@ int qs_hops(const float *samples, int n, int rate, int hop, float *out) {
             if (inside) own += w[k] * ENERGY(half, 0);
         }
         if (own <= 1e-9f) continue;
+        for (int l = 0; l < shades; l++) r[l] = w[0] * s[0][l] + w[1] * s[1][l] + w[2] * s[2][l] + w[3] * s[3][l];
+        colour(own, r, waves, shades, bands + (size_t)h * BANDS);
         for (int l = 0; l < lags; l += 4) {
 #define AT(p) (*(const f4 *)((p) + l))
             f4 pair = w[0] * AT(s[0]) + w[1] * AT(s[1]) + w[2] * AT(s[2]) + w[3] * AT(s[3]);
@@ -129,6 +167,14 @@ int qs_hops(const float *samples, int n, int rate, int hop, float *out) {
             for (int k = 0; k < 4; k++) near[l + 1 + k] = pair[k] / sqrtf(other[k]);
         }
         choose(near, shortest, longest - 1, rate, f);
+    }
+
+    for (int h = 0; h < hops; h++) {
+        const float *before = bands + (size_t)(h > APART ? h - APART : 0) * BANDS;
+        const float *after = bands + (size_t)(h + APART < hops ? h + APART : hops - 1) * BANDS;
+        float sum = 0;
+        for (int b = 0; b < BANDS; b++) sum += (after[b] - before[b]) * (after[b] - before[b]);
+        out[(size_t)h * QS_HOP_FIELDS + QS_CHANGE] = sqrtf(sum / BANDS);
     }
 
     /* The one path through the verse that scores best: a voice does not leap
@@ -170,6 +216,6 @@ int qs_hops(const float *samples, int n, int rate, int hop, float *out) {
 #undef START
 #undef ENERGY
 end:
-    free(x); free(energy); free(sums); free(later); free(near); free(found); free(total); free(from);
+    free(x); free(energy); free(sums); free(later); free(near); free(found); free(total); free(from); free(waves); free(bands); free(r);
     return done;
 }

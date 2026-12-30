@@ -4,4 +4,5 @@
 #define fabsf __builtin_fabsf
 #define floorf __builtin_floorf
 double log10(double);
+double cos(double);
 float log2f(float);
