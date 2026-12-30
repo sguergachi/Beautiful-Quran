@@ -15,8 +15,8 @@ class GlowReachTest {
 
     @Test
     fun aLitWordAsksForAllTheRoomItsLightTakes() {
-        assertEquals(LightInk.COARSE_PAD_DP.dp, listOf(word(5f, LightInkTuning(enabled = true))).glowReach())
-        assertEquals(LightInk.COARSE_PAD_DP.dp, listOf(word(1f, LightInkTuning(enabled = true))).glowReach())
+        assertEquals(com.beautifulquran.ui.theme.lightink.LightInkTextures.COARSE_PAD_DP.dp, listOf(word(5f, LightInkTuning(enabled = true))).glowReach())
+        assertEquals(com.beautifulquran.ui.theme.lightink.LightInkTextures.COARSE_PAD_DP.dp, listOf(word(1f, LightInkTuning(enabled = true))).glowReach())
         assertTrue(listOf(word(5f)).glowReach() >= glowLayerBleed(5f))
     }
 

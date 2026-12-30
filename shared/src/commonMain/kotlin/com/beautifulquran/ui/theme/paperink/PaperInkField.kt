@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  * underneath the new one and darkens it. Visible antialiasing stays in the
  * shader's original fractional coverage; this mask only clears its support.
  */
-internal fun paperInkEraseMask(coverage: ByteArray): ByteArray =
+fun paperInkEraseMask(coverage: ByteArray): ByteArray =
     ByteArray(coverage.size) { if (coverage[it] == 0.toByte()) 0 else 0xFF.toByte() }
 
 /**
@@ -26,7 +26,7 @@ internal fun paperInkEraseMask(coverage: ByteArray): ByteArray =
  * Coordinates are mask pixels at [scale] samples per device pixel. Distances
  * and the stroke radii are in device pixels, as the shader measures them.
  */
-internal object PaperInkField {
+object PaperInkField {
     /** Slot-map smoothing, in mean letter widths. */
     const val LETTER_SMOOTHING = 0.45f
     /** Neighbourhood for the local stroke half-width, in px at a 160 px font. */
@@ -105,7 +105,7 @@ internal object PaperInkField {
     }
 
     /** [count] letter centres spaced evenly across the ink, in reading order. */
-    internal fun evenCenters(ink: BooleanArray, width: Int, count: Int, rtl: Boolean): FloatArray {
+    fun evenCenters(ink: BooleanArray, width: Int, count: Int, rtl: Boolean): FloatArray {
         var left = width
         var right = -1
         for (i in ink.indices) if (ink[i]) {
@@ -119,7 +119,7 @@ internal object PaperInkField {
     }
 
     /** Swelling channels: see `swelling_channels` in the Python reference. */
-    internal fun swellingChannels(
+    fun swellingChannels(
         ink: BooleanArray,
         depth: FloatArray,
         width: Int,
@@ -139,7 +139,7 @@ internal object PaperInkField {
      * stroke widths and baseline footing are the same for both; only the swell
      * differs, so they are worked out once.
      */
-    internal fun swellingBoth(
+    fun swellingBoth(
         ink: BooleanArray,
         depth: FloatArray,
         width: Int,
@@ -222,7 +222,7 @@ internal object PaperInkField {
     }
 
     /** numpy `interp(x, arange(len), values)`: linear between columns, clamped. */
-    internal fun sampleColumns(values: FloatArray, x: Float): Float {
+    fun sampleColumns(values: FloatArray, x: Float): Float {
         if (x <= 0f) return values[0]
         val last = values.size - 1
         if (x >= last) return values[last]
@@ -235,7 +235,7 @@ internal object PaperInkField {
      * prefer vertical steps, so a leaning alif maps its whole height to its foot;
      * the projection fades as drift per rise grows past a stem's lean.
      */
-    internal fun baselineFooting(
+    fun baselineFooting(
         ink: BooleanArray,
         width: Int,
         height: Int,
@@ -288,7 +288,7 @@ internal object PaperInkField {
     }
 
     /** Normal XY of the rounded liquid film (see `liquid_surface`), per mask pixel. */
-    internal fun liquidSurface(
+    fun liquidSurface(
         distance: FloatArray,
         width: Int,
         height: Int,
@@ -335,7 +335,7 @@ internal object PaperInkField {
      * (scipy `distance_transform_edt`), with that pixel's index when asked.
      * Felzenszwalb–Huttenlocher lower envelopes, columns then rows.
      */
-    internal fun edt(feature: BooleanArray, width: Int, height: Int, wantIndex: Boolean): Edt {
+    fun edt(feature: BooleanArray, width: Int, height: Int, wantIndex: Boolean): Edt {
         val n = width * height
         val inf = 1e20f
         // Column pass: squared vertical distance to the nearest background row.
@@ -412,7 +412,7 @@ internal object PaperInkField {
     }
 
     /** Square-window maximum (scipy `maximum_filter`), separable sliding windows. */
-    internal fun maximumFilter(values: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
+    fun maximumFilter(values: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
         if (radius <= 0) return values.copyOf()
         val rows = FloatArray(values.size)
         for (y in 0 until height) slidingMax(values, y * width, 1, width, radius, rows)
@@ -440,7 +440,7 @@ internal object PaperInkField {
     }
 
     /** scipy `gaussian_filter1d(mode='nearest')`, truncate 4. */
-    internal fun gaussian1dNearest(values: FloatArray, sigma: Float): FloatArray {
+    fun gaussian1dNearest(values: FloatArray, sigma: Float): FloatArray {
         if (sigma <= 0f) return values.copyOf()
         val kernel = gaussianKernel(sigma)
         val r = kernel.size / 2
@@ -461,7 +461,7 @@ internal object PaperInkField {
      * and the rest are summed in the same order, so the result is unchanged
      * to the bit.
      */
-    internal fun gaussian2dReflect(values: FloatArray, width: Int, height: Int, sigma: Float): FloatArray {
+    fun gaussian2dReflect(values: FloatArray, width: Int, height: Int, sigma: Float): FloatArray {
         if (sigma <= 0f) return values.copyOf()
         val kernel = gaussianKernel(sigma)
         val r = kernel.size / 2
@@ -520,7 +520,7 @@ internal object PaperInkField {
     }
 
     /** numpy `interp` over ascending [xs]: clamped at both ends. */
-    internal fun interp(x: Float, xs: FloatArray, vs: FloatArray): Float {
+    fun interp(x: Float, xs: FloatArray, vs: FloatArray): Float {
         if (x <= xs[0]) return vs[0]
         val last = xs.size - 1
         if (x >= xs[last]) return vs[last]

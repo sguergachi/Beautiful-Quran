@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  * Each word samples it at its own offset ([PaperInk]), so the same word
  * printed twice does not bleed in the same shape.
  */
-internal object PaperInkSubstrate {
+object PaperInkSubstrate {
     /** Edge of the square tile, in reference px. Every lattice period divides it. */
     const val TILE = 720
     const val SEED = 0x2d1b5a37
@@ -76,9 +76,9 @@ internal object PaperInkSubstrate {
             val iy = floor(y).toInt()
             val fx = ease(x - ix)
             val fy = ease(y - iy)
-            val x0 = Math.floorMod(ix, periodX)
+            val x0 = ix.mod(periodX)
             val x1 = if (x0 + 1 == periodX) 0 else x0 + 1
-            val r0 = Math.floorMod(iy, periodY) * periodX
+            val r0 = iy.mod(periodY) * periodX
             val r1 = if (r0 + periodX == periodX * periodY) 0 else r0 + periodX
             val a = values[r0 + x0]
             val b = values[r0 + x1]
@@ -98,4 +98,19 @@ internal object PaperInkSubstrate {
 }
 
 /** One round of the integer hash behind the paper tile and each word's patch of it. */
-internal fun paperInkMix(h: Int): Int = (h xor (h ushr 16)) * 0x45d9f3b
+fun paperInkMix(h: Int): Int = (h xor (h ushr 16)) * 0x45d9f3b
+
+/**
+ * Where in the shared paper tile the occurrence [placement] starts, as a
+ * hash; [paperInkFibreOffsetX]/[paperInkFibreOffsetY] read it in reference
+ * px. Well spread, so neighbouring placements land on unrelated fibres.
+ * Plain ints and floats: it runs for every wet word on every frame.
+ */
+fun paperInkFibreSpot(placement: Int): Int {
+    val h = paperInkMix(placement * -0x61c88647)
+    return h xor (h ushr 16)
+}
+
+fun paperInkFibreOffsetX(spot: Int): Float = (spot and 0xFFFF) / 65536f * PaperInkSubstrate.TILE
+
+fun paperInkFibreOffsetY(spot: Int): Float = (spot ushr 16) / 65536f * PaperInkSubstrate.TILE

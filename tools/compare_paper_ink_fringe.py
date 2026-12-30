@@ -16,6 +16,8 @@ import numpy as np
 from PIL import Image
 import skia
 
+import shared_kotlin
+
 import test_paper_ink_antialiasing as ink
 
 
@@ -78,7 +80,7 @@ def main():
     (args.output / 'comparison.html').write_text(html.replace('ASSETS', payload).replace('LABELS', json.dumps(labels))
                                                .replace('MAX', str(len(frames_at) - 1)))
     metadata = dict(shader_sha256=hashlib.sha256(ink.SOURCE.encode()).hexdigest(),
-                    substrate_sha256=hashlib.sha256((ink.ROOT / 'app/src/main/java/com/beautifulquran/ui/theme/paperink/PaperInkSubstrate.kt').read_bytes()).hexdigest(),
+                    substrate_sha256=hashlib.sha256(shared_kotlin.source('ui/theme/paperink/PaperInkSubstrate.kt').read_bytes()).hexdigest(),
                     native=False, frames=frames_at, records=records)
     (args.output / 'metrics.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(args.output / 'comparison.html')

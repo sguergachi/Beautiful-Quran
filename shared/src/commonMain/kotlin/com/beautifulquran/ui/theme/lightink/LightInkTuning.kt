@@ -1,9 +1,5 @@
 package com.beautifulquran.ui.theme.lightink
 
-import android.os.Build
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import androidx.compose.ui.graphics.lerp
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.cos
@@ -48,17 +44,11 @@ data class LightInkTuning(
     val held: Float = 0.2642f,
 )
 
-/**
- * RuntimeShader is Android 13+. Older devices keep the plain glimmer. Out here
- * and not in [LightInk], which cannot load off a device: unit tests ask too.
- */
-val lightInkSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
 /** Blur widths (dp, σ) of the six levels the shader reads; the first is the glyph itself. */
-internal val LightInkLevels = floatArrayOf(0.2f, 0.45f, 1.1f, 2.6f, 6.2f, 15f)
+val LightInkLevels = floatArrayOf(0.2f, 0.45f, 1.1f, 2.6f, 6.2f, 15f)
 
 /** Red, green and blue wavelengths over green's: diffraction spreads light in this proportion. */
-internal val LightInkWaves = floatArrayOf(1.113f, 1f, 0.845f)
+val LightInkWaves = floatArrayOf(1.113f, 1f, 0.845f)
 
 /** How much of the bloom goes at full [LightInkTuning.definition]. */
 private const val BLOOM_CLEARED = 0.7f
@@ -77,7 +67,7 @@ private const val RING_PEAK = 1.139f
  * split between the two levels either side of it by log distance. A blur wider
  * than the last level takes the last.
  */
-internal fun addBlurWeight(weights: FloatArray, channel: Int, sigma: Float, strength: Float) {
+fun addBlurWeight(weights: FloatArray, channel: Int, sigma: Float, strength: Float) {
     val levels = LightInkLevels
     var i = 0
     while (i < levels.size - 2 && sigma > levels[i + 1]) i++
@@ -94,7 +84,7 @@ internal fun addBlurWeight(weights: FloatArray, channel: Int, sigma: Float, stre
  * blue, which leaves the light cool against the letters and warm at its edge.
  * Pure; [out] is reused between frames.
  */
-internal fun lightInkWeights(
+fun lightInkWeights(
     tuning: LightInkTuning,
     glowRadiusDp: Float,
     bloomAlpha: Float,
@@ -135,7 +125,7 @@ internal fun lightInkWeights(
  * a finished one is whole in every colour; full for all the travel between, so
  * the colours do not close up at a word's end and part again at the next.
  */
-internal fun lightInkFrontShift(front: Float, edge: Float, progress: Float): Float {
+fun lightInkFrontShift(front: Float, edge: Float, progress: Float): Float {
     val p = progress.coerceIn(0f, 1f)
     return front * edge * FRONT_SHARE * (minOf(p, 1f - p) / FRONT_OPENS).coerceAtMost(1f)
 }
@@ -151,7 +141,7 @@ private const val FRONT_OPENS = 0.08f
  * the colours come back the way a warming lamp finds them: green first, blue
  * last, orange to gold to white. Whole and gone are the same for every colour.
  */
-internal fun lightInkCooling(cooling: Float, layer: Float, air: Boolean, out: FloatArray = FloatArray(3)): FloatArray {
+fun lightInkCooling(cooling: Float, layer: Float, air: Boolean, out: FloatArray = FloatArray(3)): FloatArray {
     val l = layer.coerceIn(0f, 1f)
     out[0] = if (air) l.pow(1f / (1f + 0.6f * cooling)) else l
     out[1] = if (air) l else l.pow(1f + 0.35f * cooling)
@@ -159,38 +149,20 @@ internal fun lightInkCooling(cooling: Float, layer: Float, air: Boolean, out: Fl
     return out
 }
 
-/** The theme's [gold] as this light burns: white, with [LightInkTuning.warmth] of the gold left in it. */
-internal fun lightInkColor(gold: Color, tuning: LightInkTuning?): Color =
-    if (tuning == null) gold else lerp(Color.White, gold, tuning.warmth.coerceIn(0f, 1f))
+/** At full [LightInkTuning.front], the most of the soft edge red may lead by. */
+private const val FRONT_SHARE = 0.06f
 
-/**
- * The repeat's orange as this light burns, in place of the theme's [orange]:
- * lightness and strength on their own dials, even to the eye (Oklab). The hue
- * turns from red toward amber as it lightens, for at one hue a lighter orange
- * is peach (#834) and a paler one salmon.
- */
-internal fun lightInkRepeat(orange: Color, tuning: LightInkTuning?): Color {
-    if (tuning == null) return orange
+/** The repeat's orange at these dials, as Oklab lightness, a and b. */
+fun lightInkRepeatOklab(tuning: LightInkTuning): FloatArray {
     val light = tuning.repeatLight.coerceIn(0f, 1f)
     val hue = (47f + 10f * light) * PI.toFloat() / 180f
     val chroma = 0.075f + 0.125f * tuning.repeatSaturation.coerceIn(0f, 1f)
-    return Color(0.65f + 0.2f * light, chroma * cos(hue), chroma * sin(hue), 1f, ColorSpaces.Oklab)
-        .convert(ColorSpaces.Srgb)
+    return floatArrayOf(0.65f + 0.2f * light, chroma * cos(hue), chroma * sin(hue))
 }
 
-/**
- * [light] with the voice [climb] above where its hold began (0 and up): past
- * full a lamp can only burn whiter. A repeat turns toward its own flame's gold,
- * for its colour is what says it is a repeat. Only the slow climb may do this;
- * a hue that shook with the tarjīʿ would be a flicker.
- */
-internal fun lightInkHotter(light: Color, climb: Float, repeat: Boolean): Color = when {
-    climb <= 0f -> light
-    repeat -> lerp(light, HotOrange, (climb * 0.3f).coerceAtMost(1f))
-    else -> lerp(light, Color.White, (climb * 0.35f).coerceAtMost(1f))
-}
+/** How far the voice's [climb] takes a light toward white, or a repeat's toward [LIGHT_INK_HOT_ORANGE]. */
+fun lightInkHeat(climb: Float, repeat: Boolean): Float =
+    (climb * if (repeat) 0.3f else 0.35f).coerceIn(0f, 1f)
 
-private val HotOrange = Color(0xFFFFB56F)
-
-/** At full [LightInkTuning.front], the most of the soft edge red may lead by. */
-private const val FRONT_SHARE = 0.06f
+/** The gold of a repeat's own flame. */
+const val LIGHT_INK_HOT_ORANGE = 0xFFFFB56F

@@ -1,7 +1,7 @@
 package com.beautifulquran.ui.reader
 
 /** The last deposited film, independent of fonts, surfaces and playback clocks. */
-internal data class PaperInkDeposit(
+data class PaperInkDeposit(
     val progress: Float,
     val wet: Float,
     val repeatPass: Float,
@@ -12,11 +12,35 @@ internal data class PaperInkDeposit(
 )
 
 /**
+ * What lies on a word this frame. An [upcoming] word has only what runs ahead
+ * into it: its first letter fading in ([ahead], -1..0 of a word before it), or
+ * the opening the voice already joins to ([joined]). It cannot keep an old wet
+ * or repeat clock after a seek. A repeat lays its coat over the first one.
+ */
+fun paperInkDeposit(
+    upcoming: Boolean, repeating: Boolean, rewindHoldsOrange: Boolean,
+    sweep: Float, wet: Float, repeatSweep: Float, repeatAlpha: Float, underWet: Float,
+    ahead: Float, joined: Float?, joinedWet: Float,
+): PaperInkDeposit = PaperInkDeposit(
+    progress = when {
+        repeating -> if (rewindHoldsOrange) 1f else repeatSweep
+        upcoming -> joined?.let { maxOf(ahead, it) } ?: ahead
+        else -> sweep
+    },
+    wet = if (upcoming) joinedWet else if (rewindHoldsOrange) 0f else wet,
+    repeatPass = if (repeating) 1f else 0f,
+    repeatTint = if (repeating) repeatAlpha else 0f,
+    retained = if (repeating) 1f else 0f,
+    underProgress = sweep,
+    underWet = if (repeating) underWet else 0f,
+)
+
+/**
  * Remembers visible ink when a word becomes unread again. The transport can
  * reset immediately while drawing dissolves the old deposit in place. A word
  * mounted unread has no departure; re-entering it cancels any old departure.
  */
-internal class PaperInkEvaporation(
+class PaperInkEvaporation(
     private var upcoming: Boolean,
     private var read: Boolean = !upcoming,
 ) {

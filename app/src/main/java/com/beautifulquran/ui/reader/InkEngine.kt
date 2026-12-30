@@ -101,7 +101,7 @@ object InkEngine : InkPolicy() {
         /** Peak strength of the orange repeat overlay (and search-hit flash).
          *  Multiplies [com.beautifulquran.ui.theme.QuranAccents.repeatInk]
          *  so the hue stays theme-owned while visibility is live-tunable. */
-        val repeatInkAlpha: Float = 1f,
+        override val repeatInkAlpha: Float = InkKnobs.repeatInkAlpha,
         /**
          * Experiment: in the silence before a reciter goes back several words
          * to repeat them, one soft edge washes backwards over the read words,
@@ -131,10 +131,10 @@ object InkEngine : InkPolicy() {
         /** Tint strength plus the glyph-outline halo around Nightfall's glint.
          *  Must read over parchment base ink mid-wash and through long holds —
          *  the old 0.62/0.49 pair was nearly invisible gold-on-parchment. */
-        val glintTintAlpha: Float = 0.88f,
-        val glintGlowAlpha: Float = 0.4514f,
+        override val glintTintAlpha: Float = InkKnobs.glintTintAlpha,
+        override val glintGlowAlpha: Float = InkKnobs.glintGlowAlpha,
         /** Halo blur radius in dp, the same in every reading mode. */
-        val glintGlowRadius: Float = 5f,
+        override val glintGlowRadius: Float = InkKnobs.glintGlowRadius,
         /**
          * The rest of the glow, as a light's falloff rather than one outline:
          * a tight bloom hugging the glyphs and a wide, faint, slightly warm
@@ -142,28 +142,28 @@ object InkEngine : InkPolicy() {
          * [GLOW_VEIL_RADIUS] of its blur). Together the three fall away
          * from the ink roughly as glare does — steeply, then a long thin tail.
          */
-        val glintBloomAlpha: Float = 0.75f,
-        val glintVeilAlpha: Float = 0.6f,
-        val glintVeilWarmth: Float = 0.5195f,
+        override val glintBloomAlpha: Float = InkKnobs.glintBloomAlpha,
+        override val glintVeilAlpha: Float = InkKnobs.glintVeilAlpha,
+        override val glintVeilWarmth: Float = InkKnobs.glintVeilWarmth,
         /** Glint sheen: 0 = off, 1 = shipped. Above 1 it only scales how far
          * the tarjīʿ light swings, at half weight (`glintSwingScale`) — the
          * resting glow is already where it should be. */
         override val glintBrightness: Float = InkKnobs.glintBrightness,
         /** How much brighter the glyphs' light gets on a vocal crest (fraction
          * of luminance). `GLINT_REST_LIGHT` is the headroom it rises into. */
-        val tarjiLightRise: Float = 0.3f,
+        override val tarjiLightRise: Float = InkKnobs.tarjiLightRise,
         /** Resting light of the glyphs as a fraction of the glint colour: the
          * headroom a crest rises into (`glintLetterLight`). */
-        val glintRestLight: Float = 0.8858f,
+        override val glintRestLight: Float = InkKnobs.glintRestLight,
         /** How much dimmer it gets in a trough — less than the rise: the light
          * should seem to lift with the voice, not to drop out between pulses. */
-        val tarjiLightFall: Float = 0.1101f,
+        override val tarjiLightFall: Float = InkKnobs.tarjiLightFall,
         /** Smoothing of the light's motion (ms); its lag is read ahead and cancelled.
          * Tuned by eye on a Pixel with the swing above: a long smoothing takes a
          * 6 Hz pulse down to about a fifth, so the large rise reads as a soft swell. */
-        val tarjiLightSmoothMs: Float = 139f,
+        override val tarjiLightSmoothMs: Float = InkKnobs.tarjiLightSmoothMs,
         /** How many times further the glow's light swings than the glyphs'. */
-        val tarjiGlowGain: Float = 8.6696f,
+        override val tarjiGlowGain: Float = InkKnobs.tarjiGlowGain,
         /** Width of the ink feather relative to the word (see
          *  ui/theme/Fade.kt: the wash reads as a whole-word breath). */
         override val washFeather: Float = InkKnobs.washFeather,
@@ -307,16 +307,16 @@ object InkEngine : InkPolicy() {
          */
         val paperInk: Boolean = true,
         /** Wet stroke-weight gain (study "Ink pooling"). */
-        val paperInkPooling: Float = 0.28f,
-        val paperInkReflection: Float = 0.5f,
+        override val paperInkPooling: Float = InkKnobs.paperInkPooling,
+        override val paperInkReflection: Float = InkKnobs.paperInkReflection,
         /** Fade-in ahead of the wet edge: 0.5 is one letter, 1 is two. */
-        val paperInkLeadFade: Float = 0.5f,
+        override val paperInkLeadFade: Float = InkKnobs.paperInkLeadFade,
         /** Flowing ink (quicker, cleaner swell) instead of Inside out. */
-        val paperInkFlowing: Boolean = false,
+        override val paperInkFlowing: Boolean = InkKnobs.paperInkFlowing,
         /** The paper's fibres shape the wet contact line (the plain paper tooth when off). */
-        val paperInkFibreFringe: Boolean = true,
+        override val paperInkFibreFringe: Boolean = InkKnobs.paperInkFibreFringe,
         /** The glow themes' optics: dispersion, corona, glass, film (docs/LIGHT_INK.md). */
-        val lightInk: LightInkTuning = LightInkTuning(),
+        override val lightInk: LightInkTuning = InkKnobs.lightInk,
     ) : InkKnobs {
         /** [lightInk] where it applies: switched on, on a device that can draw it. */
         val activeLightInk: LightInkTuning? get() = lightInk.takeIf { it.enabled && lightInkSupported }
