@@ -27,8 +27,10 @@ describe('gapless-5 clock', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.resetModules()
+    // The library sets its registry on `window` once, as it loads, and another file may have loaded it.
     vi.stubGlobal('window', globalThis)
     vi.stubGlobal('document', { addEventListener() {}, getElementById: () => null })
+    vi.stubGlobal('gapless5Players', {})
     vi.stubGlobal('Audio', FakeAudio)
   })
   afterEach(() => {
@@ -76,6 +78,7 @@ describe('gapless-5 looping one verse through Web Audio', () => {
     const node = () => ({ connect() {}, disconnect() {} })
     vi.stubGlobal('window', globalThis)
     vi.stubGlobal('document', { addEventListener() {}, getElementById: () => null })
+    vi.stubGlobal('gapless5Players', {})
     vi.stubGlobal('gapless5AudioContext', undefined)
     vi.stubGlobal('Audio', FakeAudio)
     vi.stubGlobal('AudioContext', class {
