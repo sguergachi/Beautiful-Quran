@@ -27,6 +27,13 @@ SPECS = os.path.join(HERE, "specs")
 CACHE = os.environ.get("BQ_PROMO_CACHE", os.path.expanduser("~/.cache/bq-promo"))
 OUT = os.environ.get("BQ_PROMO_OUT", os.path.expanduser("~/Videos/beautiful-quran-promo"))
 
+# The studio calls plain `adb`, but a systemd service (or a desktop launcher)
+# does not get the shell's PATH. Every entry point imports this module, and the
+# recorder and job processes inherit the result. Appended, so an adb already on
+# PATH still wins.
+SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or os.path.expanduser("~/Android/Sdk")
+os.environ["PATH"] = os.environ.get("PATH", os.defpath) + os.pathsep + os.path.join(SDK, "platform-tools")
+
 RECITERS = {
     "alafasy": {"id": 1, "slug": "Alafasy_128kbps", "name": "Mishary Rashid Alafasy"},
     "hani": {"id": 7, "slug": "Hani_Rifai_192kbps", "name": "Hani Ar-Rifai"},
