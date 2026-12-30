@@ -12,7 +12,7 @@ export function ReadingHelp({ onBack }: { onBack: () => void }) {
         <h2>On the page</h2>
         <dl>
           <dt>Explore a word</dt><dd>Press and hold an Arabic word for its root and dictionary entry. On a desktop, you can also right-click it.</dd>
-          <dt>Move between verses</dt><dd>In Scroll, tap or drag the small rail along the page edge. In Mushaf, swipe a leaf or scroll sideways to turn the page.</dd>
+          <dt>Move between verses</dt><dd>In Scroll, tap, drag or mouse-wheel the small rail along the page edge. In Mushaf, swipe a leaf or scroll sideways to turn the page.</dd>
           <dt>Keep your place</dt><dd>Tap the outer margin beside a verse to add its ruby bookmark. Tap the ribbon again to remove it. The ruby ribbon on Chapters opens your saved passages.</dd>
           <dt>Share a verse</dt><dd>Tap a verse number to gather it, then tap other verses to add them. Share text or an image, or select one verse and copy its link. Links open paused.</dd>
         </dl>

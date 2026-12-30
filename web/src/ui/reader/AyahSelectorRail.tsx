@@ -13,10 +13,10 @@ import { animate, type AnimationPlaybackControls } from 'motion'
 import {
   collapsedRailHitHeightPx,
   dialDeltaFromPointerDy,
+  dialDeltaFromWheel,
   dialFromTickY,
   dialOnCollapsedActivate,
   focusRadiusForHeight,
-  MOBILE_RAIL_MEDIA,
   railAnchorY,
   railCollapsedBarRect,
   railExpandedLayout,
@@ -26,7 +26,6 @@ import {
   symbolicAyahBarCount,
   tickFocus,
   tickLength,
-  type RailGrowFrom,
 } from './ayahRailMath'
 import {
   collapsedAyahBarIndex,
@@ -68,6 +67,8 @@ const WASH_STEPS = 10
 const WASH_MS = 240
 /** Pointer travel before a collapsed-stack press counts as a drag. */
 const TOUCH_SLOP_PX = 8
+/** A wheel gesture is released once it has been quiet this long. */
+const WHEEL_IDLE_MS = 180
 
 export interface AyahSelectorRailHandle {
   schedulePaint: () => void
@@ -116,11 +117,6 @@ function withAlpha(color: string, alpha: number): string {
   return `color-mix(in srgb, ${color} ${Math.round(a * 100)}%, transparent)`
 }
 
-function railGrowFrom(): RailGrowFrom {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'center'
-  return window.matchMedia(MOBILE_RAIL_MEDIA).matches ? 'edge' : 'center'
-}
-
 function reducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -146,14 +142,13 @@ type ReleaseRun = { cancelled: boolean; raf: number; controls: AnimationPlayback
  * Ayah scrub rail — Android `AyahSelectorRail`.
  *
  * Collapsed: a symbolic dash stack flush with the edge (green = reading
- * place, ruby = bookmark). A tap opens the wheel; a vertical drag opens and
- * scrubs it in one gesture. The open wheel carries every verse number plus
+ * place, ruby = bookmark). A tap or click opens the wheel; a vertical drag or
+ * the mouse wheel opens and scrubs it in one gesture. The open wheel carries every verse number plus
  * the page / ۞ / JUZ / ۩ marks over a clean-paper wash; the page itself never
  * fades. On release the wheel coasts, settles onto a verse, and a gold
  * underline drains for 1.5s before the jump commits; touching the wheel
- * again hands it back. Tapping anywhere else commits at once.
- *
- * Desktop keeps hover-to-open with a centred midline (web-only affordance).
+ * again hands it back. Tapping anywhere else commits at once. Hovering does
+ * nothing, as on Android.
  */
 export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(function AyahSelectorRail(
   {
@@ -196,7 +191,8 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
   const rafRef = useRef(0)
 
   // Gesture state.
-  const hoverRef = useRef(false)
+  const hitRef = useRef<HTMLDivElement>(null)
+  const wheelTimerRef = useRef(0)
   const pointerRef = useRef<{
     id: number
     type: string
@@ -210,8 +206,6 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     rawDial: number
     samples: { t: number; y: number }[]
   } | null>(null)
-  /** Mouse hover-scrub: pointer movement nudges the dial by tick spacing. */
-  const hoverLastYRef = useRef<number | null>(null)
 
   const [ariaAyah, setAriaAyah] = useState(currentAyah)
   /** Full-height hit zone (and the tap-away catcher) while the wheel shows. */
@@ -232,8 +226,6 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     const root = rootRef.current
     if (!canvas || !root) return
 
-    const growFrom = railGrowFrom()
-    root.dataset.flush = growFrom === 'edge' ? 'true' : 'false'
     const dpr = window.devicePixelRatio || 1
     const railW = root.clientWidth
     const cssH = root.clientHeight
@@ -308,7 +300,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
         if (exit <= 0.01) continue
         const focus = Math.min(1, Math.max(0, 1 - Math.abs(index - collapsedActive)))
         const barW = COLLAPSED_BAR_W * (0.7 + 0.45 * focus)
-        const rect = railCollapsedBarRect(railW, side, growFrom, barW, COLLAPSED_BAR_H, exit)
+        const rect = railCollapsedBarRect(railW, side, barW, COLLAPSED_BAR_H, exit)
         ctx.beginPath()
         roundRect(ctx, rect.x, y - COLLAPSED_BAR_H / 2, rect.width, COLLAPSED_BAR_H, COLLAPSED_BAR_H)
         ctx.fillStyle =
@@ -334,7 +326,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
 
       ctx.font = `700 ${SELECTED_NUMBER_PX}px ${serif}`
       const labelWidth = ctx.measureText(String(ayahCount)).width
-      const layout = railExpandedLayout(railW, side, labelWidth, growFrom)
+      const layout = railExpandedLayout(railW, side, labelWidth)
       const { maxBarLen, majorBonus } = layout
       const dir = side === 'left' ? 1 : -1
       const hold = commitProgressRef.current
@@ -437,8 +429,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
         expandTargetRef.current < 0.01 &&
         expandRef.current < 0.01 &&
         pointerRef.current == null &&
-        releaseRef.current == null &&
-        !hoverRef.current
+        releaseRef.current == null
       ) {
         dialRef.current = readingPos()
         lastHapticAyahRef.current = clampAyah(currentAyahRef.current)
@@ -453,6 +444,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
   }, [ayahCount, bookmarkedAyahs, currentAyah, placeAyah, marks, schedulePaint])
 
   const cancelRelease = () => {
+    window.clearTimeout(wheelTimerRef.current)
     const run = releaseRef.current
     if (!run) return
     run.cancelled = true
@@ -464,11 +456,8 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
   useEffect(() => {
     const onResize = () => schedulePaint()
     window.addEventListener('resize', onResize)
-    const mq = window.matchMedia(MOBILE_RAIL_MEDIA)
-    mq.addEventListener('change', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      mq.removeEventListener('change', onResize)
       if (rafRef.current) cancelAnimationFrame(rafRef.current)
       rafRef.current = 0
       expandControlsRef.current?.stop()
@@ -577,8 +566,6 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     pendingCommitRef.current = null
     if (target !== clampAyah(currentAyahRef.current)) onJumpRef.current(target)
     railHaptic(true)
-    hoverRef.current = false
-    hoverLastYRef.current = null
     setAriaAyah(target)
     setExpanded(false)
   }
@@ -661,8 +648,9 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
         dismiss()
       }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Capture: claim Escape before the app's handler peels the reader away.
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hitExpanded])
 
@@ -675,24 +663,35 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     return Math.min(ayahCount, Math.max(1, dialFromTickY(clientY - rect.top, dial, anchorY, TICK_SPACING_PX)))
   }
 
-  // —— Mouse hover (desktop web affordance) ——
-  const onPointerEnter = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (receded || e.pointerType !== 'mouse' || pointerRef.current) return
-    hoverRef.current = true
-    hoverLastYRef.current = e.clientY
+  // Mouse wheel / trackpad: scrubs like a drag, released once it goes quiet.
+  const onWheelRef = useRef<(e: WheelEvent) => void>(() => {})
+  onWheelRef.current = (e) => {
+    if (receded || e.ctrlKey) return
+    e.preventDefault()
+    if (pointerRef.current) return
+    const delta = dialDeltaFromWheel(e.deltaY, e.deltaMode, TICK_SPACING_PX)
+    if (delta === 0) return
+    cancelRelease()
+    pendingCommitRef.current = null
+    commitProgressRef.current = 0
     if (expandTargetRef.current < 0.5) openWheel()
+    // A notch always lands on a whole verse.
+    const from = Math.abs(delta) === 1 ? Math.round(dialRef.current) : dialRef.current
+    setDial(Math.min(ayahCount, Math.max(1, from + delta)))
+    wheelTimerRef.current = window.setTimeout(
+      () => scheduleReleaseCommit(dialRef.current, 0),
+      WHEEL_IDLE_MS,
+    )
   }
 
-  const onPointerLeave = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse') return
-    hoverRef.current = false
-    hoverLastYRef.current = null
-    // A pending release finishes its countdown; a plain hover just closes.
-    if (pointerRef.current == null && releaseRef.current == null && expandTargetRef.current >= 0.5) {
-      setAriaAyah(clampAyah(currentAyahRef.current))
-      setExpanded(false)
-    }
-  }
+  useEffect(() => {
+    // Native listener: React's wheel handler is passive and cannot stop the page.
+    const hit = hitRef.current
+    if (!hit) return
+    const onWheel = (e: WheelEvent) => onWheelRef.current(e)
+    hit.addEventListener('wheel', onWheel, { passive: false })
+    return () => hit.removeEventListener('wheel', onWheel)
+  }, [])
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (receded) return
@@ -718,27 +717,13 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
       pendingCommitRef.current = null
       commitProgressRef.current = 0
       schedulePaint()
-    } else if (e.pointerType === 'mouse') {
-      openWheel()
-      pointerRef.current.mode = 'scrub'
-      pointerRef.current.rawDial = dialRef.current
     }
   }
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (receded) return
     const p = pointerRef.current
-    if (!p || p.id !== e.pointerId) {
-      // Mouse hover scrub on the open wheel.
-      if (hoverRef.current && e.pointerType === 'mouse' && releaseRef.current == null) {
-        const last = hoverLastYRef.current
-        hoverLastYRef.current = e.clientY
-        if (last != null && expandTargetRef.current >= 0.5) {
-          setDial(rubberBandDialPosition(dialRef.current + dialDeltaFromPointerDy(e.clientY - last, TICK_SPACING_PX), 1, ayahCount))
-        }
-      }
-      return
-    }
+    if (!p || p.id !== e.pointerId) return
     if (p.mode === 'wait') {
       const dx = e.clientX - p.downX
       const dy = e.clientY - p.downY
@@ -774,7 +759,6 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
       if (e.type !== 'pointercancel') openWheel()
       return
     }
-    hoverLastYRef.current = e.clientY
     let velocity = 0
     if (p.dragged) {
       const first = p.samples[0]
@@ -823,9 +807,8 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
         />
       ) : null}
       <div
+        ref={hitRef}
         className="ayah-rail-hit"
-        onPointerEnter={onPointerEnter}
-        onPointerLeave={onPointerLeave}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

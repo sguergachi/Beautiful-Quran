@@ -28,7 +28,7 @@ export function AyahRailTip({
     <ContextualFeatureTip
       visible={visible}
       title="Find any ayah"
-      body="Tap, or drag up and down on this rail."
+      body="Tap, or drag or scroll up and down on this rail."
       onDismiss={onDismiss}
       onRenderedChange={onRenderedChange}
       spotlightSide={railSide}

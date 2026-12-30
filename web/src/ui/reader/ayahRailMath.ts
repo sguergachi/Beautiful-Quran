@@ -1,12 +1,8 @@
 /**
- * Pure geometry for the web ayah selector rail — a cousin of Android's
- * `AyahSelectorRail`. Desktop blooms bars from a centered midline; mobile
- * (≤640px) grows them flush from the screen edge like Android, with numbers
- * hanging inward. Focus falls off with distance from the hovered / selected ayah.
+ * Pure geometry for the web ayah selector rail — Android's `AyahSelectorRail`.
+ * Bars grow flush from the sheet edge at every width, with numbers hanging
+ * inward. Focus falls off with distance from the selected ayah.
  */
-
-/** Matches the `@media (max-width: 640px)` rail breakpoint in styles.css. */
-export const MOBILE_RAIL_MEDIA = '(max-width: 640px)'
 
 /** Collapsed stack size: grows with surah length, sqrt-mapped like Android. */
 export function symbolicAyahBarCount(ayahCount: number): number {
@@ -110,6 +106,15 @@ export function dialDeltaFromPointerDy(dy: number, tickSpacingPx: number): numbe
 }
 
 /**
+ * Ayah delta from one wheel event. A mouse notch (large or line-mode delta) is
+ * one verse; a trackpad's small pixel deltas travel like a drag.
+ */
+export function dialDeltaFromWheel(deltaY: number, deltaMode: number, tickSpacingPx: number): number {
+  const ticks = deltaMode === 0 ? deltaY / Math.max(1, tickSpacingPx) : deltaY
+  return Math.min(1, Math.max(-1, ticks))
+}
+
+/**
  * Dial value for the tick drawn under [y], given the wheel's current dial and
  * its track anchor. Used for a no-drag click/tap onto a visible tick label.
  */
@@ -155,15 +160,8 @@ const MIN_BAR_LEN = 8
 const LABEL_GAP = 6
 const EDGE_PAD = 2
 
-/** Desktop: centered midline. Mobile: Android-style edge flush. */
-export type RailGrowFrom = 'center' | 'edge'
-
 export type RailExpandedLayout = {
-  growFrom: RailGrowFrom
-  /**
-   * `center`: horizontal center of each bar.
-   * `edge`: outer screen-edge X (0 for left, railWidth for right).
-   */
+  /** Outer screen-edge X: 0 for left, railWidth for right. */
   originX: number
   maxBarLen: number
   majorBonus: number
@@ -172,26 +170,19 @@ export type RailExpandedLayout = {
 }
 
 /**
- * Horizontal layout for expanded rail ticks + labels.
- *
- * - `center` (desktop): prefers a centered midline; biases toward the outer
- *   edge only when the canvas would otherwise clip the ayah number.
- * - `edge` (mobile): Android parity — bars grow from the screen edge, numbers
- *   hang inward. Shortens bars only when the rail cannot fit peak + label.
+ * Horizontal layout for expanded rail ticks + labels (Android): bars grow from
+ * the screen edge, numbers hang inward. Shortens bars only when the rail cannot
+ * fit peak + label.
  */
 export function railExpandedLayout(
   railWidth: number,
   side: 'left' | 'right',
   labelWidth: number,
-  growFrom: RailGrowFrom = 'center',
 ): RailExpandedLayout {
   const width = Math.max(1, railWidth)
   const labelBudget = LABEL_GAP + Math.max(0, labelWidth) + EDGE_PAD
-  // Edge-anchored peak: bar grows from the outer edge; only the page side
-  // must stay inside the canvas for the label.
-  const maxPeakEdgeAnchored = Math.max(MIN_BAR_LEN, width - labelBudget)
   const idealPeak = IDEAL_MAX_BAR_LEN + IDEAL_MAJOR_BONUS
-  const peakLen = Math.min(idealPeak, maxPeakEdgeAnchored)
+  const peakLen = Math.min(idealPeak, Math.max(MIN_BAR_LEN, width - labelBudget))
 
   let maxBarLen = IDEAL_MAX_BAR_LEN
   let majorBonus = IDEAL_MAJOR_BONUS
@@ -201,57 +192,18 @@ export function railExpandedLayout(
     majorBonus = Math.max(0, peakLen - maxBarLen)
   }
 
-  if (growFrom === 'edge') {
-    return {
-      growFrom: 'edge',
-      originX: side === 'left' ? 0 : width,
-      maxBarLen,
-      majorBonus,
-      labelGap: LABEL_GAP,
-    }
-  }
-
-  const half = peakLen / 2
-  const centered = width / 2
-
-  if (side === 'left') {
-    // Numbers hang to the right (toward the page).
-    const maxMid = width - half - labelBudget
-    return {
-      growFrom: 'center',
-      originX: Math.min(centered, maxMid),
-      maxBarLen,
-      majorBonus,
-      labelGap: LABEL_GAP,
-    }
-  }
-
-  // Right rail: numbers hang to the left.
-  const minMid = half + labelBudget
-  return {
-    growFrom: 'center',
-    originX: Math.max(centered, minMid),
-    maxBarLen,
-    majorBonus,
-    labelGap: LABEL_GAP,
-  }
+  return { originX: side === 'left' ? 0 : width, maxBarLen, majorBonus, labelGap: LABEL_GAP }
 }
 
-/** Left edge + width of an expanded tick bar. */
+/** Left edge + width of an expanded tick bar; the outer cap hides past the edge. */
 export function railTickBarRect(
   layout: RailExpandedLayout,
   side: 'left' | 'right',
   length: number,
   thickness: number,
 ): { x: number; width: number } {
-  if (layout.growFrom === 'center') {
-    return { x: layout.originX - length / 2, width: length }
-  }
-  // Hide the outer rounded cap behind the screen edge (Android).
   const full = length + thickness
-  if (side === 'left') {
-    return { x: layout.originX - thickness, width: full }
-  }
+  if (side === 'left') return { x: layout.originX - thickness, width: full }
   return { x: layout.originX - length, width: full }
 }
 
@@ -264,43 +216,26 @@ export function railTickLabelX(
   side: 'left' | 'right',
   length: number,
 ): number {
-  if (layout.growFrom === 'center') {
-    return side === 'left'
-      ? layout.originX + length / 2 + layout.labelGap
-      : layout.originX - length / 2 - layout.labelGap
-  }
   return side === 'left'
     ? layout.originX + length + layout.labelGap
     : layout.originX - length - layout.labelGap
 }
 
 /**
- * Collapsed stack bar rect. On expand, bars retract so the wheel can bloom
- * out of the minimized stack:
- * - `center` (desktop): dashes shrink toward the midline
- * - `edge` (mobile): hide the outer rounded cap and slip bars off-screen
- *   (Android parity)
+ * Collapsed stack bar rect: the outer rounded cap sits past the edge and bars
+ * slip off-screen as the wheel blooms out of the stack (Android).
  */
 export function railCollapsedBarRect(
   railWidth: number,
   side: 'left' | 'right',
-  growFrom: RailGrowFrom,
   barW: number,
   barH: number,
   exit: number,
 ): { x: number; width: number } {
   const t = Math.min(1, Math.max(0, exit))
-  if (growFrom === 'center') {
-    const midX = railWidth * 0.5
-    const w = barW * t
-    return { x: midX - w / 2, width: w }
-  }
-  // Extra width so the rounded outer cap sits past the edge; slip on exit.
   const fullW = barW + barH
   const slip = (1 - t) * 4
-  if (side === 'left') {
-    return { x: -barH - slip, width: fullW }
-  }
+  if (side === 'left') return { x: -barH - slip, width: fullW }
   return { x: railWidth - barW + slip, width: fullW }
 }
 
