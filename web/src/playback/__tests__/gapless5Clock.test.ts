@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * The patched library (`patches/@regosen+gapless-5`) must report the audio's
+ * own clock. Unpatched it counts wall time, so the ink ran on through a stall.
+ */
+class FakeAudio {
+  static last: FakeAudio
+  currentTime = 0
+  duration = 10
+  paused = true
+  seeking = false
+  readyState = 4
+  playbackRate = 1
+  volume = 1
+  seekable = { length: 0, end: () => 0 }
+  private listeners: Record<string, () => void> = {}
+  constructor() { FakeAudio.last = this }
+  addEventListener(type: string, fn: () => void) { this.listeners[type] = fn }
+  emit(type: string) { this.listeners[type]?.() }
+  load() {}
+  pause() { this.paused = true }
+  play() { this.paused = false; return Promise.resolve() }
+}
+
+describe('gapless-5 clock', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('document', { addEventListener() {}, getElementById: () => null })
+    vi.stubGlobal('Audio', FakeAudio)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  async function playing() {
+    const module = await import('@regosen/gapless-5') as any
+    const Gapless5 = module.Gapless5 ?? module.default.Gapless5 ?? module.default
+    const player = new Gapless5({ useWebAudio: false, useHTML5Audio: true, tracks: ['verse.mp3'] })
+    await vi.advanceTimersByTimeAsync(50)
+    const audio = FakeAudio.last
+    audio.emit('canplaythrough')
+    player.play()
+    await vi.advanceTimersByTimeAsync(50)
+    return { player, audio }
+  }
+
+  it('reads the element, not the time since it started', async () => {
+    const { player, audio } = await playing()
+    audio.currentTime = 1.25
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(player.getPosition()).toBe(1250)
+    expect(player.isAdvancing()).toBe(true)
+  })
+
+  it('stands still and says so while the element waits for data', async () => {
+    const { player, audio } = await playing()
+    audio.currentTime = 2
+    audio.readyState = 2
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(player.getPosition()).toBe(2000)
+    expect(player.isAdvancing()).toBe(false)
+  })
+})

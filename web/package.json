@@ -4,7 +4,7 @@
   "version": "0.13.0",
   "type": "module",
   "scripts": {
-    "postinstall": "cp node_modules/sql.js/dist/sql-wasm.wasm public/sql-wasm.wasm && cp node_modules/sql.js/dist/sql-wasm-browser.wasm public/sql-wasm-browser.wasm",
+    "postinstall": "patch-package && cp node_modules/sql.js/dist/sql-wasm.wasm public/sql-wasm.wasm && cp node_modules/sql.js/dist/sql-wasm-browser.wasm public/sql-wasm-browser.wasm",
     "sync:data": "node scripts/sync-data.mjs && node scripts/copy-licenses.mjs",
     "build:ornaments": "node scripts/build-marketing-ornaments.mjs",
     "predev": "node scripts/check-shared.mjs && npm run sync:data",
@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
-    "@regosen/gapless-5": "^1.6.2",
+    "@regosen/gapless-5": "1.6.2",
     "motion": "^12.42.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -33,6 +33,7 @@
     "@types/react-dom": "^19.1.2",
     "@types/sql.js": "^1.4.9",
     "@vitejs/plugin-react": "^4.4.1",
+    "patch-package": "^8.0.1",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.1.3"

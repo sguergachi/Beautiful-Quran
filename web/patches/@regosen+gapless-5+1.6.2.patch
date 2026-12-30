@@ -1,0 +1,110 @@
+--- a/node_modules/@regosen/gapless-5/gapless5.js
++++ b/node_modules/@regosen/gapless-5/gapless5.js
+@@ -56,7 +56,8 @@
+   let gainNode = null;
+ 
+   // states
+-  let lastTick = 0;
++  // Where the running AudioBufferSourceNode started, on the context's clock.
++  let anchor = null;
+   let position = 0;
+   let endpos = 0;
+   let queuedState = Gapless5State.None;
+@@ -108,10 +109,34 @@
+     return Math.min(1, Math.max(0, volume * player.volume));
+   };
+ 
+-  const setState = (newState) => {
+-    if (state !== newState && newState === Gapless5State.Play) {
+-      lastTick = new Date().getTime();
++  // The audio's own clock. A wall-clock count runs on through a stall.
++  const readClock = () => {
++    if (state !== Gapless5State.Play) {
++      return position;
++    }
++    if (anchor) {
++      const ms = anchor.ms + (Math.max(0, player.context.currentTime - anchor.at) * 1000 * anchor.rate);
++      if (endpos <= 0) {
++        return ms;
++      }
++      return source.loop ? ms % endpos : Math.min(ms, endpos);
++    }
++    return audio ? audio.currentTime * 1000 : position;
++  };
++
++  this.isAdvancing = () => {
++    if (state !== Gapless5State.Play) {
++      return false;
++    }
++    if (anchor) {
++      return player.context.state === 'running';
+     }
++    return audio !== null && !audio.paused && !audio.seeking && audio.readyState >= 3;
++  };
++
++  this.getOutputLatencyMs = () => (anchor ? (player.context.outputLatency || 0) * 1000 : 0);
++
++  const setState = (newState) => {
+     state = newState;
+     queuedState = Gapless5State.None;
+     player.uiDirty = true;
+@@ -234,6 +259,8 @@
+       source.disconnect();
+     }
+ 
++    position = readClock();
++    anchor = null;
+     setState(Gapless5State.Stop);
+     if (resetPosition) {
+       this.setPosition(0);
+@@ -303,6 +330,8 @@
+           const offsetSec = getStartOffsetMS(syncPosition, player.context.baseLatency) / 1000;
+           log.debug(`Playing WebAudio${looped ? ' (looped)' : ''}: ${this.audioPath} at ${offsetSec.toFixed(2)} sec`);
+           source.start(0, offsetSec);
++          anchor = { at: player.context.currentTime, ms: offsetSec * 1000, rate: player.playbackRate };
++          position = anchor.ms;
+           setState(Gapless5State.Play);
+ 
+           if (webAudioSwitched) {
+@@ -358,7 +387,7 @@
+   this.isPlayActive = (checkStarting) => (this.inPlayState(checkStarting) ||
+     queuedState === Gapless5State.Play);
+ 
+-  this.getPosition = () => position;
++  this.getPosition = () => readClock();
+ 
+   this.getLength = () => endpos;
+ 
+@@ -373,6 +402,9 @@
+   };
+ 
+   this.setPlaybackRate = (rate) => {
++    if (anchor) {
++      anchor = { at: player.context.currentTime, ms: readClock(), rate };
++    }
+     if (source) {
+       source.playbackRate.value = rate;
+     }
+@@ -384,10 +416,7 @@
+ 
+   this.tick = (updateLoopState) => {
+     if (state === Gapless5State.Play) {
+-      const nextTick = new Date().getTime();
+-      const elapsed = nextTick - lastTick;
+-      position = position + (elapsed * player.playbackRate);
+-      lastTick = nextTick;
++      position = readClock();
+       if (updateLoopState) {
+         const shouldLoop = player.isSingleLoop();
+         if (source && source.loop !== shouldLoop) {
+@@ -1649,6 +1678,10 @@
+ 
+   this.isPlaying = () => this.currentSource() && this.currentSource().inPlayState() || false;
+ 
++  this.isAdvancing = () => this.currentSource()?.isAdvancing() ?? false;
++
++  this.getOutputLatencyMs = () => this.currentSource()?.getOutputLatencyMs() ?? 0;
++
+   // INIT AND UI
+ 
+   const enableButton = (buttonId, bEnable) => {

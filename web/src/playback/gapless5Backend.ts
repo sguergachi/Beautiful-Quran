@@ -70,6 +70,10 @@ interface Gapless5Player {
   currentLength(): number
   getIndex(): number
   isPlaying(): boolean
+  /** Added by `patches/@regosen+gapless-5`: the audio's own clock is moving. */
+  isAdvancing(): boolean
+  /** Added by the same patch: what Web Audio has not yet sounded. */
+  getOutputLatencyMs(): number
   totalTracks(): number
 }
 
@@ -388,6 +392,15 @@ export class Gapless5Backend {
 
   isPlaying(): boolean {
     return Boolean(this.g5?.isPlaying())
+  }
+
+  /** False through a stall, a start still pending, or a suspended context. */
+  isAdvancing(): boolean {
+    return Boolean(this.g5?.isAdvancing())
+  }
+
+  getOutputLatencyMs(): number {
+    return this.g5?.getOutputLatencyMs() ?? 0
   }
 
   dispose(): void {

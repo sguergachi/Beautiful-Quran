@@ -1,4 +1,5 @@
 import { tarjiSignal } from './tarjiSignal'
+import { steadyOutputLag } from './clockSample'
 import { backRestartsVerse } from './backSeek'
 /**
  * Audio playback controller — HTMLAudioElement + Media Session.
@@ -69,6 +70,10 @@ export interface PlayerState {
   /** True while fetching / waiting for enough audio to play (Android parity). */
   isBuffering: boolean
   positionMs: number
+  /** `performance.now()` when [positionMs] was read; the two are only ever set together. */
+  positionReadAtMs?: number
+  /** Wall time between the transport's clock and the ear, where the browser does not account for it. */
+  outputLagMs?: number
   durationMs: number
   speed: number
   repeatMode: 'off' | 'ayah' | 'surah' | 'range'
@@ -600,8 +605,10 @@ export class PlayerController {
   }
 
   private patch(partial: Partial<PlayerState>) {
-    const wasPlaying = this.state.isPlaying
+    const before = this.state
+    const wasPlaying = before.isPlaying
     this.state = { ...this.state, ...partial }
+    if ('positionMs' in partial) this.state.positionReadAtMs = performance.now()
     if (this.state.isPlaying) {
       this.state.finishedSurahId = null
       if (this.playlist[this.index]?.ayah === BASMALAH_PLAYLIST_AYAH) this.basmalahHeard = true
@@ -611,8 +618,16 @@ export class PlayerController {
       this.mediaSession.setPlaying(this.state.isPlaying)
     }
     this.state = { ...this.state, advances: this.state.isPlaying && !this.state.isBuffering &&
-      (this.gapless5Enabled ? this.gapless5?.isPlaying() === true :
+      (this.gapless5Enabled ? this.gapless5?.isAdvancing() === true :
         !this.awaitingClip && !this.active.paused && !this.active.seeking && this.active.readyState >= HAVE_FUTURE_DATA) }
+    // Read while sounding and kept while not: a pause does not change the route.
+    this.state.outputLagMs = !this.gapless5Enabled ? 0 : !this.state.advances ? before.outputLagMs ?? 0
+      : steadyOutputLag(before.outputLagMs ?? 0, this.gapless5?.getOutputLatencyMs() ?? 0)
+    // A clock that starts, stops or changes pace holds its position as of now.
+    // Left with the time it was read, a resume would count the wait as recitation.
+    if (this.state.advances !== before.advances || this.state.speed !== before.speed) {
+      this.state.positionReadAtMs = performance.now()
+    }
     tarjiSignal.setClock(this.playlist[this.index]?.url ?? '', this.state.positionMs, this.state.isPlaying, this.reciter?.id ?? 0, this.state.speed)
     for (const fn of this.listeners) fn(this.state)
   }
@@ -1116,6 +1131,7 @@ export class PlayerController {
         ...this.state,
         nowPlaying: nextNow,
         positionMs: startMs,
+        positionReadAtMs: performance.now(),
         error: null,
       }
     }
@@ -1333,6 +1349,7 @@ export class PlayerController {
           reciterId: this.reciter?.id ?? 0,
         },
         positionMs: startMs,
+        positionReadAtMs: performance.now(),
         error: null,
       }
     }

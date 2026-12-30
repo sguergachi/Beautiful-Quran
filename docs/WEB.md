@@ -74,6 +74,7 @@ web/                          ▼ core DB + per-reciter timing JSON
   domain/          HighlightEngine / HighlightSync + domain policy
   data/            WASM SQLite + typed queries + separate IndexedDB word/QCF cache
   playback/        Gapless-5 (default) / dual-`<audio>` fallback + Media Session + Cache API LRU
+                   (Gapless-5 is patched to report the audio's clock: web/patches/)
   ui/reader/       InkEngine + focus engine/controller + reader state policy
   ui/theme/        shared fade math; DOM masks remain render adapters
   render/          mode-specific word drawing (gloss / English / Arabic-only)

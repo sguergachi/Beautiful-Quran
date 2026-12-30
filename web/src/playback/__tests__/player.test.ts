@@ -520,7 +520,7 @@ describe('repeat sheet playback application', () => {
       index: number
       playIndex: ReturnType<typeof vi.fn>
       gapless5Enabled: boolean
-      gapless5: { goto: ReturnType<typeof vi.fn>; getDurationMs: () => number; isPlaying: () => boolean }
+      gapless5: { goto: ReturnType<typeof vi.fn>; getDurationMs: () => number; isPlaying: () => boolean; isAdvancing: () => boolean; getOutputLatencyMs: () => number }
       createGapless5Backend(): { handlers: { onFinishedAll(): void } }
     }
     internal.state = { ...p.getState(), nowPlaying: { surahId: 1, reciterId: 1, ayah }, isPlaying: playing, positionMs: 432 }
@@ -567,7 +567,7 @@ describe('repeat sheet playback application', () => {
   it('wraps a range ending at the final clip, including a single final ayah', async () => {
     const { p, internal } = await fixture(1, true, 3)
     internal.gapless5Enabled = true
-    internal.gapless5 = { goto: vi.fn(), getDurationMs: () => 4000, isPlaying: () => true }
+    internal.gapless5 = { goto: vi.fn(), getDurationMs: () => 4000, isPlaying: () => true, isAdvancing: () => true, getOutputLatencyMs: () => 0 }
     internal.state = { ...internal.state, repeatMode: 'range', repeatRange: { first: 3, last: 3 } }
     internal.createGapless5Backend().handlers.onFinishedAll()
     expect(internal.gapless5.goto).toHaveBeenCalledWith(2, true)
@@ -600,7 +600,7 @@ describe('changing speed, chapter and place', () => {
       isReady: () => ready, bootSync: () => (ready = true), resumeContext: async () => {},
       syncPlaylist: vi.fn(), applyRepeat: vi.fn(), setSpeed: vi.fn(), startAt: vi.fn(), goto: vi.fn(),
       play: vi.fn(), pause: vi.fn(), clear: vi.fn(), seekMs: vi.fn(), currentFailed: () => false,
-      isPlaying: () => true, getIndex: () => 0, getPositionMs: () => 0, getDurationMs: () => 4000,
+      isPlaying: () => true, isAdvancing: () => true, getOutputLatencyMs: () => 0, getIndex: () => 0, getPositionMs: () => 0, getDurationMs: () => 4000,
     }
     const internal = player as unknown as {
       createGapless5Backend: () => unknown
@@ -712,7 +712,7 @@ describe('changing speed, chapter and place', () => {
     const goto = vi.fn()
     live.index = live.playlist.length - 1
     live.gapless5Enabled = true
-    live.gapless5 = { clear() {}, goto, getDurationMs: () => 1, isPlaying: () => true }
+    live.gapless5 = { clear() {}, goto, getDurationMs: () => 1, isPlaying: () => true, isAdvancing: () => true, getOutputLatencyMs: () => 0 }
     handlersOf().handlers.onFinishedAll()
     expect(goto).toHaveBeenCalledWith(1, true)
   })

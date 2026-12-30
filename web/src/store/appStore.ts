@@ -49,6 +49,7 @@ import { rewindPlan, type Rewind } from '../shared/RepeatRewind'
 import { runsOn } from '../shared/VerseJoins'
 import { stopBoundaries, type AudibleSilence } from '../shared/WaslByVoice'
 import { heardMs as heardAt } from '../shared/OutputLatency'
+import { clockSample } from '../playback/clockSample'
 import {
   fastForwardAction,
   midpointMs,
@@ -352,6 +353,13 @@ class AppStore {
           loadLabel,
           loadProgress: runtimeMushafCache.haveRequestsSettled() ? 1 : progress?.fraction ?? null,
         })
+      }
+    })
+    // Frozen out of sight, the clock is told nothing: hold it until the next sample.
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && this.highlightSync) {
+        this.highlightSync = suspendHighlight(this.highlightSync, performance.now() * 1e6)
+        if (highlightTimeline.state) highlightTimeline.state = this.highlightSync
       }
     })
     window.addEventListener('online', () => {
@@ -1678,7 +1686,8 @@ class AppStore {
     }
     const prepared = this.ensurePrepared(np.ayah)
     const firstWordStartMs = prepared?.segments[0]?.startMs ?? 0
-    const heardMs = heardAt(ps.positionMs, 0)
+    const lagMs = ps.outputLagMs ?? 0
+    const heardMs = heardAt(ps.positionMs, lagMs * ps.speed)
     const playerInk = ps.inkGeneration ?? 0
     if (playerInk !== this.observedPlayerInk) {
       this.observedPlayerInk = playerInk
@@ -1688,13 +1697,8 @@ class AppStore {
     const { settings } = this.state
     const english = settings.readingMode === 'english_only'
     const leadMs = readerLead(np.reciterId, english).wordLeadMs
-    this.highlightSync = sampleHighlight(this.highlightSync, {
-      item: { surah: np.surahId, ayah: np.ayah, reciter: np.reciterId },
-      positionMs: Math.max(0, ps.positionMs), sampledAtNanos: atNanos,
-      isPlaying: ps.isPlaying, isBuffering: ps.isBuffering || ps.isPlaying && ps.advances === false, speed: ps.speed,
-      clockRevision: ps.clockRevision ?? 0, inkGeneration: playerInk,
-    }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
-    { outputLagWallMs: 0, wordLeadMs: leadMs, openingFadeMs: getTuning().openingFadeMs })
+    this.highlightSync = sampleHighlight(this.highlightSync, clockSample(ps, playerInk)!, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
+    { outputLagWallMs: lagMs, wordLeadMs: leadMs, openingFadeMs: getTuning().openingFadeMs })
     const { closingLeadMs } = readerLead(np.reciterId, english, this.highlightSync.closingLeadMs)
     highlightTimeline.state = this.highlightSync
     highlightTimeline.pauses = this.versePauses(np.ayah, prepared)

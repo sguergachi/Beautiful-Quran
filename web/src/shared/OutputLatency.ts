@@ -1,4 +1,4 @@
-/** `OutputLatency.kt`'s clock arithmetic, from Kotlin/JS. The web cannot see the output route, so only the clocks cross. */
+/** `OutputLatency.kt`'s clock arithmetic, from Kotlin/JS. The web knows no route, only the delay Web Audio reports (`PlayerState.outputLagMs`). */
 import * as shared from '@bq/shared'
 
 /** The player's clock less what has not reached the ear yet; never negative. */
