@@ -111,15 +111,18 @@ describe('TafsirCache', () => {
     }
   })
 
-  it('tries again at once when the reader opens a verse', async () => {
+  it('tries again at once when the reader opens a chapter, and not at every verse scrolled past', async () => {
     quiet()
     vi.stubGlobal('window', globalThis)
-    const { cache, server } = setup()
+    const { cache, asked, server } = setup()
     server.answer = async () => down()
     await cache.restore(true)
     await vi.waitFor(() => expect(cache.status).toBe('waiting'), 4_000)
     server.answer = async () => undefined
-    cache.near({ surahId: 108, verseId: 6205 })
+    const before = asked.length
+    for (let verseId = 294; verseId < 320; verseId += 1) cache.near({ surahId: 3, verseId })
+    expect(asked.length).toBe(before)
+    void cache.refreshIfNeeded(true)
     await vi.waitFor(() => expect(cache.status).toBe('kept'), 500)
   })
 
@@ -164,6 +167,18 @@ describe('TafsirCache', () => {
     expect(cache.passages(108).size).toBe(1)
   })
 
+  it('stops when it is no longer wanted, and goes on from there when asked again', async () => {
+    quiet()
+    const { cache, asked, server } = setup()
+    server.answer = async (name) => { if (name === 'a') void cache.refreshIfNeeded(false) }
+    await cache.restore(true)
+    expect(asked).toEqual(['list', 'a'])
+    expect(cache.status).toBe('absent')
+    await cache.refreshIfNeeded(true)
+    expect(asked).toEqual(['list', 'a', 'list', 'b', 'c', 'd'])
+    expect(cache.status).toBe('kept')
+  })
+
   it('lets go of a copy from before parts', async () => {
     const { cache, records } = setup(new Map([[1, { id: 1, token: 'x', updatedAtMs: 0, rows: [] } as never]]))
     await cache.restore(false)
@@ -200,5 +215,10 @@ describe('TafsirCache', () => {
     await cache.refreshIfNeeded(true)
     expect(cache.passages(108).size).toBe(0)
     expect(records.size).toBe(0)
+    expect(cache.status).toBe('withdrawn')
+    // Offered again, it can be asked for again.
+    server.answer = async () => undefined
+    await cache.refreshIfNeeded(true)
+    expect(cache.status).toBe('kept')
   })
 })

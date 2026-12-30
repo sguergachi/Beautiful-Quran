@@ -95,6 +95,7 @@ export class QfTextCache {
   private readonly parts = new Map<string, TextRow[]>()
   private place: TextPlace | null = null
   private wanted = false
+  private withdrawn = false
   private inFlight: Promise<void> | null = null
   /** `attempt`: failed tries since anything last arrived. */
   private retry: { timer: number | null; attempt: number } = { timer: null, attempt: 0 }
@@ -119,9 +120,9 @@ export class QfTextCache {
   }
 
   /** Android `TextStatus`: how the first download stands. */
-  get status(): 'absent' | 'downloading' | 'waiting' | 'kept' {
+  get status(): 'absent' | 'downloading' | 'waiting' | 'kept' | 'withdrawn' {
     if (this.copy) return 'kept'
-    if (!this.inFlight && this.retry.timer == null) return 'absent'
+    if (!this.inFlight && this.retry.timer == null) return this.withdrawn ? 'withdrawn' : 'absent'
     // A single slip is made good before anyone need hear of it.
     return this.retry.attempt > 1 ? 'waiting' : 'downloading'
   }
@@ -141,10 +142,9 @@ export class QfTextCache {
     return () => this.watchers.delete(listener)
   }
 
-  /** The reader has come to [place]: what is still to come starts from there, and one held up tries again. */
+  /** The reader has come to [place]: what is still to come starts from there. */
   near(place: TextPlace | null) {
     this.place = place
-    if (place && this.status === 'waiting') void this.refresh()
   }
 
   /** [wanted]: the reader has asked for it. Nothing is downloaded before that. */
@@ -164,7 +164,7 @@ export class QfTextCache {
   }
 
   /**
-   * Launch, connectivity and switch hook: brings in a copy that is missing or six days old.
+   * Launch, connectivity, switch and opening hook: brings in a copy that is missing or six days old.
    * One already here keeps up to date while not in use, as its licence asks.
    */
   refreshIfNeeded(wanted: boolean): Promise<void> {
@@ -181,10 +181,12 @@ export class QfTextCache {
       .sort((a, b) => a.verseId - b.verseId)
   }
 
-  async clear(): Promise<void> {
+  /** The reader's own delete, or Quran Foundation's withdrawal. */
+  async clear(withdrawn = false): Promise<void> {
     this.generation += 1
     this.copy = null
     this.wanted = false
+    this.withdrawn = withdrawn
     this.parts.clear()
     this.here = 0
     if (this.retry.timer != null) window.clearTimeout(this.retry.timer)
@@ -198,10 +200,11 @@ export class QfTextCache {
     if (this.copy ? !refreshDue(this.copy.updatedAtMs, this.now()) : !this.wanted) return Promise.resolve()
     if (this.retry.timer != null) window.clearTimeout(this.retry.timer)
     this.retry.timer = null
+    this.withdrawn = false
     this.inFlight = this.download().catch(async (error: unknown) => {
       console.warn(`[${this.resource}] refresh failed`, error)
       if (error instanceof AccessRevoked) {
-        await this.clear()
+        await this.clear(true)
       } else if (typeof window !== 'undefined' && (this.copy || this.wanted)) {
         this.retry.timer = window.setTimeout(() => void this.refresh(), RETRY_DELAYS_MS[Math.min(this.retry.attempt++, RETRY_DELAYS_MS.length - 1)])
       }
@@ -251,6 +254,8 @@ export class QfTextCache {
       const next = textPartsNearest(firsts, this.place?.verseId ?? 1).map((index) => list[index].hash)
         .filter((hash) => !this.parts.has(hash)).slice(0, together)
       if (!next.length) return
+      // Stopped by the reader; the parts here wait for them to ask again.
+      if (!this.copy && !this.wanted) throw new Error(`${this.resource} is no longer wanted`)
       // One that fails must not take the others' work with it.
       const results = await Promise.allSettled(next.map(async (hash) => {
         const rows = array(object(await this.get(`/${hash}`)).records).map((record) => textRow(object(record)))

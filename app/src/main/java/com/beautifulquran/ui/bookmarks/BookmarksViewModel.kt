@@ -10,8 +10,11 @@ import com.beautifulquran.data.BookmarkRepository
 import com.beautifulquran.data.AnnotationRepository
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.SettingsRepository
+import com.beautifulquran.data.TranslationRepository
+import com.beautifulquran.data.changes
 import com.beautifulquran.data.model.BookmarkedAyah
 import com.beautifulquran.data.model.Surah
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.normalizeArabicForSearch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -93,6 +96,7 @@ class BookmarksViewModel(
     private val bookmarks: BookmarkRepository,
     private val annotations: AnnotationRepository,
     private val settings: SettingsRepository,
+    translations: Map<TranslationEdition, TranslationRepository>,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -102,7 +106,9 @@ class BookmarksViewModel(
     private val resolved = combine(
         bookmarks.bookmarks,
         settings.settings.map { it.reciterId }.distinctUntilChanged(),
-    ) { saved, reciterId -> saved to repository.bookmarkedAyahs(saved, repository.riwayaOf(reciterId)) }
+        // The list stays composed beneath the other sheets, so it is told rather than reopened.
+        translations.changes(settings.settings.map { it.translationEdition }),
+    ) { saved, reciterId, _ -> saved to repository.bookmarkedAyahs(saved, repository.riwayaOf(reciterId)) }
 
     /** Kept separate so typing in search never recomposes the whole paper stack. */
     val bookmarkCount = bookmarks.bookmarks

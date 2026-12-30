@@ -2439,7 +2439,7 @@ rail, no English under the type, and its own circled QCF marks.
 - **Translations & tafsir** is a Settings page of its own, after Reciters: two lists of
   nuqta rows. The row chooses what is read under the verses and downloads it; the mark at its
   end (Android the Reciters wheel, web the word Download or Delete) downloads without
-  choosing, or deletes after asking. While one is coming its second line says `38% downloaded` or
+  choosing, stops one that is coming, or deletes after asking. While one is coming its second line says `38% downloaded` or
   `Interrupted, trying again · 38%` (`textProgress`), and on Android its ring fills. Customize offers the downloaded translations under Ayah translation.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.

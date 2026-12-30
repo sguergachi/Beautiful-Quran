@@ -8,7 +8,7 @@ import { tafsirOf } from '../../data/tafsir'
 import { keepText } from '../../data/texts'
 import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource, type TafsirEdition } from '../../shared/Tafsir'
-import { textProgress } from '../../shared/TextParts'
+import { TEXT_WITHDRAWN, textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES, translationSource } from '../../shared/Translation'
 import { useBackClose } from '../backStack'
 import { appStore, useAppSelector, type TafsirPageState } from '../../store/appStore'
@@ -235,9 +235,8 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
                   {work}
                   {/* The passage soaks in under a page already open. */}
                   <div key={`${ayah} ${passage != null}`} className="tafsir-turn">
-                    {passage || !tafsirOf(edition).downloaded ? null : (
-                      <p className="tafsir-prose">He has no separate comment on this verse.</p>
-                    )}
+                    {passage ? null : tafsirOf(edition).status === 'withdrawn' ? <p className="tafsir-prose">{TEXT_WITHDRAWN}</p>
+                      : tafsirOf(edition).downloaded ? <p className="tafsir-prose">He has no separate comment on this verse.</p> : null}
                     {passage?.blocks().map(({ kind, text }, index) => kind === 'heading' ? <h3 key={index} dir="auto">{text}</h3> : (
                       <p
                         key={index}

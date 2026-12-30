@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.data.QfTextRepository
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TextStatus
+import com.beautifulquran.domain.TEXT_WITHDRAWN
 import com.beautifulquran.domain.textProgress
 import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.source
@@ -79,7 +80,8 @@ internal fun TextsPage(viewModel: SettingsViewModel, onBack: () -> Unit) {
             wanted = settings.wantsText(resourceId),
             asking = asking == resourceId,
             onSelect = { asking = null; onSelect() },
-            onDownload = { viewModel.keepText(resourceId) },
+            onDownload = { text?.let { viewModel.keepText(resourceId, it) } },
+            onStop = { viewModel.stopText(resourceId) },
             onAsk = { asking = resourceId },
             onDelete = { asking = null; text?.let { viewModel.deleteText(resourceId, it) } },
         )
@@ -143,6 +145,7 @@ private fun TextRow(
     asking: Boolean,
     onSelect: () -> Unit,
     onDownload: () -> Unit,
+    onStop: () -> Unit,
     onAsk: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -151,7 +154,8 @@ private fun TextRow(
     val share = text?.share?.collectAsStateWithLifecycle()?.value ?: 0f
     val kept = status == TextStatus.KEPT
     // Asked for, but the reader's own words are still downloading ahead of it.
-    val coming = text != null && wanted && !kept
+    val withdrawn = wanted && status == TextStatus.WITHDRAWN
+    val coming = text != null && wanted && !kept && !withdrawn
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -177,6 +181,7 @@ private fun TextRow(
                 Text(
                     text = when {
                         asking -> "Tap again to delete"
+                        withdrawn -> TEXT_WITHDRAWN
                         coming -> textProgress(share, waiting = status == TextStatus.WAITING, verse = null)
                         else -> about
                     },
@@ -190,18 +195,19 @@ private fun TextRow(
         if (text != null) {
             KeptWheel(
                 share = share,
-                action = if (kept) "Delete" else "Download",
+                action = if (kept) "Delete" else if (coming) "Pause" else "Download",
                 description = when {
                     asking -> "Tap again to delete $name"
                     kept -> "Delete $name"
-                    coming -> "Downloading $name"
+                    coming -> "Stop downloading $name"
                     else -> "Download $name"
                 },
-                enabled = !coming,
+                enabled = true,
                 armed = asking,
                 onClick = when {
                     asking -> onDelete
                     kept -> onAsk
+                    coming -> onStop
                     else -> onDownload
                 },
                 modifier = Modifier.width(48.dp),

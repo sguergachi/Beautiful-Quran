@@ -237,7 +237,9 @@ Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers
 switches it and changes scholar while reading. Choosing one downloads the whole work
 once (0.7 to 4 MB) and keeps it for offline reading. It comes in parts, the one with the verse
 on screen first, so the commentary there shows within a moment; one never chosen, downloaded there,
-nor opened on the tafsir page, is never fetched. See
+nor opened on the tafsir page, is never fetched. Stopping one in Settings, or switching Tafsir off,
+leaves its parts where they are, and asking again goes on from there. One Quran Foundation has withdrawn
+is cleared and says so (`TEXT_WITHDRAWN`), with Download to try again. See
 [QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir-and-translations). It is never bundled.
 
 - **Placement.** One passage often explains several verses (Ibn Kathir has 1,895

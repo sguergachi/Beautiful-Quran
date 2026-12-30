@@ -6,7 +6,7 @@ import { tafsirOf } from '../../data/tafsir'
 import { keepText, tafsirChoice, translationChoice, wantsText, withoutText } from '../../data/texts'
 import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES } from '../../shared/Tafsir'
-import { textProgress } from '../../shared/TextParts'
+import { TEXT_WITHDRAWN, textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES } from '../../shared/Translation'
 import { BackChevron } from '../kit/BackChevron'
 import { PaperChoiceList, type PaperChoiceOption } from '../kit/PaperChoiceList'
@@ -34,7 +34,8 @@ export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: 
   ): PaperChoiceOption<T> => {
     if (!cache) return { value, label, description: about }
     const kept = cache.status === 'kept'
-    const coming = !kept && wantsText(settings, id)
+    const withdrawn = cache.status === 'withdrawn' && wantsText(settings, id)
+    const coming = !kept && !withdrawn && wantsText(settings, id)
     const action = (text: string, onClick: () => void, fetch = false) => (
       <button type="button" className="download-action" data-fetch={fetch || undefined} aria-label={`${text} ${label}`} onClick={onClick}>
         {text}
@@ -44,7 +45,7 @@ export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: 
       value,
       label,
       description: asking === id ? 'Delete it from this device?'
-        : coming ? <Progress cache={cache} /> : about,
+        : withdrawn ? TEXT_WITHDRAWN : coming ? <Progress cache={cache} /> : about,
       trailing: (
         <span className="texts-actions">
           {asking === id ? (
@@ -57,7 +58,8 @@ export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: 
               })}
             </>
           ) : kept ? action('Delete', () => setAsking(id))
-            : coming ? null : action('Download', () => appStore.updateSettings(keepText(settings, id)), true)}
+            // What has come of it stays, so asking again goes on from there.
+            : coming ? action('Stop', () => appStore.updateSettings(withoutText(settings, id))) : action('Download', () => appStore.updateSettings(keepText(settings, id)), true)}
         </span>
       ),
     }

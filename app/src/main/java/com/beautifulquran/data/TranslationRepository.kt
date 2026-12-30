@@ -5,6 +5,12 @@ import com.beautifulquran.domain.EnglishTypography
 import com.beautifulquran.domain.source
 import com.beautifulquran.domain.translationText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -31,6 +37,11 @@ class TranslationRepository(
 }
 
 internal val TranslationEdition.resource get() = QfResource("translations", source.resourceId.toLong())
+
+/** Moves when the verses read differently: another translation [chosen], or that one arriving or deleted. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun Map<TranslationEdition, TranslationRepository>.changes(chosen: Flow<TranslationEdition>): Flow<Pair<TranslationEdition, Int>> =
+    chosen.distinctUntilChanged().flatMapLatest { edition -> this[edition]?.revision?.map { edition to it } ?: flowOf(edition to 0) }
 
 /** A chapter in the translation the reader chose. */
 data class ChapterRendering(val edition: TranslationEdition, val verses: Map<Int, String>)

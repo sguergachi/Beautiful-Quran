@@ -237,7 +237,9 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
 2. **The data pipeline is a build step, not app code.** All data messiness
    (source mismatches, basmalah offsets, truncated upstream files) is resolved
    in `tools/build_db.py` with validation. The app assumes a clean, consistent,
-   read-only database — never add data-repair logic to the app.
+   read-only database — never add data-repair logic to the app. The one exception is
+   text downloaded from Quran Foundation, which no build step sees: `translationText` and
+   `tafsirPassage` in `:shared` put right the lost spaces and stray codes of its source.
 3. **`HighlightEngine` stays pure.** It is a pure function over immutable data
    with no Android dependencies, and it is where sync correctness lives. Keep
    it that way, and keep its unit tests passing and extended.

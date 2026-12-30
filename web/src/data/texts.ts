@@ -57,5 +57,5 @@ export const texts = {
   refreshIfNeeded: (choice: Choice) => { for (const [id, cache] of all) void cache.refreshIfNeeded(wantsText(choice, id)) },
   /** The reader has come to [place]: works still downloading start from there. */
   near: (place: TextPlace | null) => { for (const [, cache] of all) cache.near(place) },
-  clear: () => { for (const [, cache] of all) void cache.clear() },
+  clear: () => { for (const [, cache] of all) void cache.clear(true) },
 }

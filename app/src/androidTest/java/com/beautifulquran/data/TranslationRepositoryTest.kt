@@ -8,7 +8,10 @@ import com.beautifulquran.data.model.TranslationEdition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -18,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** A translation downloaded, read, deleted and downloaded again, on the real database. */
 @RunWith(AndroidJUnit4::class)
@@ -89,6 +93,26 @@ class TranslationRepositoryTest {
             awaitStatus(TextStatus.ABSENT)
             assertTrue(repository.verses(2).isEmpty())
         }
+    }
+
+    @Test
+    fun tellsWhoShowsItThatTheVersesReadDifferently() = runBlocking {
+        val chosen = MutableStateFlow(TranslationEdition.SAHEEH)
+        val seen = CopyOnWriteArrayList<TranslationEdition>()
+        val watching = scope.launch {
+            mapOf(TranslationEdition.ABDEL_HALEEM to repository).changes(chosen).collect { seen += it.first }
+        }
+        suspend fun awaitSeen(count: Int) = withTimeout(20_000) { while (seen.size < count) delay(20) }
+        awaitSeen(1)
+        chosen.value = TranslationEdition.ABDEL_HALEEM
+        awaitSeen(2)
+        wanted = true
+        repository.refreshIfNeeded()
+        awaitSeen(3)
+        assertEquals(2, repository.verses(2).size)
+        repository.clear()
+        awaitSeen(4)
+        watching.cancel()
     }
 
     @Test

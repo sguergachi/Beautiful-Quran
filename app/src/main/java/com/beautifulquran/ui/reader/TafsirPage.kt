@@ -76,6 +76,7 @@ import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.TafsirPassage
 import com.beautifulquran.domain.source
 import com.beautifulquran.domain.tafsirExplaining
+import com.beautifulquran.domain.TEXT_WITHDRAWN
 import com.beautifulquran.domain.textProgress
 import com.beautifulquran.ui.rootviewer.ProseMeasure
 import com.beautifulquran.ui.rootviewer.RootSectionTitle
@@ -175,9 +176,7 @@ internal fun TafsirPage(
                 val sections = remember(shown, chapter, order, tafsirs, downloads, open) {
                     order.map { edition ->
                         val tafsir = tafsirs[edition]
-                        // A chapter change lands a moment before its own commentary.
                         val passage = tafsir?.let { tafsirExplaining(it.passages, shown) }
-                            ?.takeIf { it.surahId == chapter.surah.id }
                         Section(edition, shown, passage, tafsir?.downloaded, downloads.getValue(edition), open = edition in open)
                     }
                 }
@@ -415,7 +414,7 @@ private fun WorkLine(section: Section) {
     val share by section.download.share.collectAsStateWithLifecycle()
     val waiting = status == TextStatus.WAITING
     // An open one has been asked for, even while the reader's own words download ahead of it.
-    val coming = waiting || status == TextStatus.DOWNLOADING || (section.open && section.downloaded == false && share < 1f)
+    val coming = waiting || status == TextStatus.DOWNLOADING || (section.open && section.downloaded == false && share < 1f && status != TextStatus.WITHDRAWN)
     val lift = tween<Float>(LiftMs, delayMillis = ClosedMs)
     val close = tween<IntSize>(LiftMs, delayMillis = ClosedMs)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -454,9 +453,10 @@ private fun WorkName(section: Section) {
 @Composable
 private fun SectionNote(section: Section) {
     WorkLine(section)
-    if (section.passage != null || section.downloaded != true) return
+    val withdrawn = section.download.status.collectAsStateWithLifecycle().value == TextStatus.WITHDRAWN
+    if (section.passage != null || section.downloaded != true && !withdrawn) return
     Text(
-        text = "He has no separate comment on this verse.",
+        text = if (withdrawn) TEXT_WITHDRAWN else "He has no separate comment on this verse.",
         style = MaterialTheme.typography.bodyLarge,
         color = QuranTheme.ink.secondary,
         modifier = Modifier.padding(top = 10.dp),

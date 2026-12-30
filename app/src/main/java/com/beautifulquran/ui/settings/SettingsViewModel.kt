@@ -45,7 +45,14 @@ class SettingsViewModel(
     }
 
     /** Asks for a work without choosing it; the app's own hook downloads what is asked for. */
-    fun keepText(resourceId: Int) = settings.update { it.copy(keptTexts = it.keptTexts + resourceId) }
+    fun keepText(resourceId: Int, text: QfTextRepository) {
+        settings.update { it.copy(keptTexts = it.keptTexts + resourceId) }
+        // One withdrawn is still asked for in the settings, which do not change.
+        text.refreshIfNeeded()
+    }
+
+    /** What has come of it stays, so asking again goes on from there. */
+    fun stopText(resourceId: Int) = settings.update { it.withoutText(resourceId) }
 
     fun deleteText(resourceId: Int, text: QfTextRepository) {
         settings.update { it.withoutText(resourceId) }

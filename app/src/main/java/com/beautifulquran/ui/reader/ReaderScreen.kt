@@ -131,6 +131,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.DevProfiling
 import com.beautifulquran.QuranApp
+import com.beautifulquran.data.tafsirsOf
 import com.beautifulquran.data.AyahSelectorSide
 import com.beautifulquran.data.EnglishLeafText
 import com.beautifulquran.data.ReadingLayout
@@ -4338,10 +4339,13 @@ fun ReaderScreen(
                     ayah = tafsirAyah,
                     main = settings.tafsirEdition,
                     // The reader's own is already here; the others follow in a moment.
-                    tafsirs = mapOf(tafsirForSurah.value.edition to tafsirForSurah.value) +
+                    tafsirs = tafsirsOf(
+                        tafsirChapter.surah.id, tafsirForSurah.value,
                         viewModel.allTafsirsForSurah.collectAsStateWithLifecycle().value,
+                    ),
                     downloads = viewModel.tafsirs,
-                    translations = viewModel.translationsForSurah.collectAsStateWithLifecycle().value,
+                    translations = viewModel.translationsForSurah.collectAsStateWithLifecycle().value
+                        .takeIf { it.first == tafsirChapter.surah.id }?.second.orEmpty(),
                     fontScale = settings.fontScale,
                     useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
                     onAyahChange = { ayah ->

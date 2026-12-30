@@ -114,7 +114,7 @@ class QuranApp : Application() {
             canonicalWords = { readCanonicalWords(database) },
             onRevoked = {
                 readingEnglish.clear()
-                texts.forEach { it.clear() }
+                texts.forEach { it.clear(withdrawn = true) }
             },
         )
         val ayahCounts = suspend { repository.surahs().map { it.ayahCount } }

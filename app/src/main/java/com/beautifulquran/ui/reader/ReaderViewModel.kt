@@ -10,6 +10,7 @@ import com.beautifulquran.data.ChapterTafsir
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TafsirRepository
 import com.beautifulquran.data.TranslationRepository
+import com.beautifulquran.data.changes
 import com.beautifulquran.data.EducationMoment
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.DevProfiling
@@ -576,7 +577,7 @@ class ReaderViewModel(
             .flatMapLatest { (surah, edition) ->
                 val source = tafsirs.getValue(edition)
                 if (surah == null) flowOf(ChapterTafsir(edition))
-                else source.revision.mapLatest { ChapterTafsir(edition, source.passages(surah), source.downloaded()) }
+                else source.revision.mapLatest { ChapterTafsir(edition, surah, source.passages(surah), source.downloaded()) }
             }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), ChapterTafsir())
@@ -588,22 +589,22 @@ class ReaderViewModel(
             .mapLatest { surah ->
                 if (surah <= 0) emptyMap()
                 else tafsirs.mapValues { (edition, source) ->
-                    ChapterTafsir(edition, source.passages(surah), source.downloaded())
+                    ChapterTafsir(edition, surah, source.passages(surah), source.downloaded())
                 }
             }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
 
-    /** The other downloaded translations of the surah on screen, by verse, for the tafsir page. */
+    /** That surah's number, and its other downloaded translations by verse, for the tafsir page. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val translationsForSurah: StateFlow<Map<TranslationEdition, Map<Int, String>>> =
+    val translationsForSurah: StateFlow<Pair<Int, Map<TranslationEdition, Map<Int, String>>>> =
         combine(loadedSurah, combine(translations.values.map { it.revision }) { it.sum() }) { surah, _ -> surah }
             .mapLatest { surah ->
-                if (surah <= 0) emptyMap()
+                surah to if (surah <= 0) emptyMap()
                 else translations.mapValues { it.value.verses(surah) }.filterValues { it.isNotEmpty() }
             }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0 to emptyMap())
 
     /** The verse at the reading line: works still downloading start from there. */
     fun readTextsNear(surahId: Int, ayah: Int) = (tafsirs.values + translations.values).forEach { it.near(surahId, ayah) }
@@ -1085,9 +1086,7 @@ class ReaderViewModel(
         }
         // Another translation chosen, or the chosen one arriving or deleted.
         viewModelScope.launch {
-            settings.settings.map { it.translationEdition }.distinctUntilChanged()
-                .flatMapLatest { edition -> translations[edition]?.revision?.map { edition to it } ?: flowOf(edition to 0) }
-                .drop(1).collect { rereadContent() }
+            translations.changes(settings.settings.map { it.translationEdition }).drop(1).collect { rereadContent() }
         }
     }
 

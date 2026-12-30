@@ -9,6 +9,9 @@ fun partsNearest(firsts: List<Int>, verse: Int): List<Int> {
     return firsts.indices.sortedBy { if (it > home) 2 * (it - home) - 1 else 2 * (home - it) }
 }
 
+/** Said of a work the reader asked for that Quran Foundation has withdrawn. */
+const val TEXT_WITHDRAWN = "Quran Foundation does not offer this now"
+
 /**
  * How far a work's first download has come, in words. [share] is the part of it here, 0 to 1;
  * [verse] is the one being read about while its own passage is still to come.

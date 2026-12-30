@@ -29,10 +29,16 @@ internal val TafsirEdition.resource get() = QfResource("tafsirs", source.resourc
 /** A chapter's commentary as the reader has it: as much as has arrived until it is [downloaded]. */
 data class ChapterTafsir(
     val edition: TafsirEdition = TafsirEdition.IBN_KATHIR,
+    /** The chapter: a kept flow still holds the last one's for a moment after another is opened. */
+    val surahId: Int = 0,
     /** By the last verse each explains, the one it is set under. */
     val passages: Map<Int, TafsirPassage> = emptyMap(),
     val downloaded: Boolean = false,
 )
+
+/** [surahId]'s commentary by every scholar at hand: [main]'s own is read first, [all] follow. */
+internal fun tafsirsOf(surahId: Int, main: ChapterTafsir, all: Map<TafsirEdition, ChapterTafsir>): Map<TafsirEdition, ChapterTafsir> =
+    listOf(mapOf(main.edition to main), all).map { by -> by.filterValues { it.surahId == surahId } }.reduce { a, b -> a + b }
 
 internal fun parseTafsirRow(edition: TafsirEdition, payload: String): TafsirPassage? {
     val row = Json.parseToJsonElement(payload).jsonObject

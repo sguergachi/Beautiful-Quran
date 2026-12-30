@@ -23,6 +23,9 @@ enum class TextStatus {
     /** Asked for, but the last tries brought nothing: it goes on by itself, at once when a chapter is opened. */
     WAITING,
     KEPT,
+
+    /** Quran Foundation took it back: it is asked for again only on new cause, such as the next launch. */
+    WITHDRAWN,
 }
 
 /** A piece of a work, named by its content, and the first verse (1..6236) it holds. */
@@ -133,7 +136,7 @@ open class QfTextRepository(
             throw error
         } catch (error: QfAccessRevokedException) {
             // Only this: the words' own sync finds out for itself if everything was withdrawn.
-            clear()
+            clear(withdrawn = true)
         } catch (error: Exception) {
             android.util.Log.w("QfText", "sync failed", error)
             failures++
@@ -188,6 +191,8 @@ open class QfTextRepository(
             if (!downloaded()) _share.value = parts.count { it.hash in here } / parts.size.toFloat()
             val next = partsNearest(parts.map { it.first }, before + ayah).filter { parts[it].hash !in here }.take(together)
             if (next.isEmpty()) return
+            // Stopped by the reader; the parts here wait for them to ask again.
+            check(downloaded() || wanted()) { "$resource is no longer wanted" }
             val failed = coroutineScope {
                 next.map { index ->
                     async {
@@ -213,14 +218,14 @@ open class QfTextRepository(
         }
     }
 
-    /** The reader's own delete, and a withdrawal of access. */
-    fun clear() {
+    /** The reader's own delete, or Quran Foundation's withdrawal. */
+    fun clear(withdrawn: Boolean = false) {
         synchronized(store) {
             generation++
             store.clear()
         }
         _share.value = 0f
-        _status.value = TextStatus.ABSENT
+        _status.value = if (withdrawn) TextStatus.WITHDRAWN else TextStatus.ABSENT
         _revision.update { it + 1 }
     }
 

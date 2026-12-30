@@ -117,7 +117,7 @@ class ReciterRiwayaTest {
                 app.settings.update { it.copy(reciterId = reciter) }
                 app.bookmarks.ensure(1, 4)
                 share = ShareViewModel(app.repository, app.player, app.settings)
-                bookmarks = BookmarksViewModel(app.repository, app.bookmarks, app.annotations, app.settings)
+                bookmarks = BookmarksViewModel(app.repository, app.bookmarks, app.annotations, app.settings, app.translations)
                 viewer = RootViewerViewModel(app.repository, app.lexicon, app.dictionary, app.settings, app.player)
                 share.enterShare(1, 4)
                 share.toggle(40, 26)

@@ -239,9 +239,13 @@ class TafsirRepositoryTest {
         repository.await(TextStatus.KEPT)
         age()
         before = { throw QfAccessRevokedException() }
-        repository.await(TextStatus.ABSENT)
+        repository.await(TextStatus.WITHDRAWN)
         assertTrue(repository.passages(1).isEmpty())
         assertTrue(store.parts().isEmpty())
+        // Offered again, it can be asked for again.
+        delay(200)
+        before = {}
+        repository.await(TextStatus.KEPT)
     }
 
     @Test
@@ -251,6 +255,19 @@ class TafsirRepositoryTest {
         assertTrue(asked.isEmpty())
         wanted = true
         repository.await(TextStatus.KEPT)
+    }
+
+    @Test
+    fun stopsWhenNoLongerWantedAndGoesOnFromThere() = runBlocking {
+        before = { if (it == "a") wanted = false }
+        repository.refreshIfNeeded()
+        withTimeout(10_000) { repository.status.first { it == TextStatus.ABSENT } }
+        assertEquals(listOf("list", "a"), asked.toList())
+        assertEquals(setOf("a"), store.parts())
+        before = {}
+        wanted = true
+        repository.await(TextStatus.KEPT)
+        assertEquals(1, asked.count { it == "a" })
     }
 
     @Test

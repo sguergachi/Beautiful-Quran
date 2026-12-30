@@ -29,8 +29,8 @@ vi.mock('./translations', () => ({ translationOf: () => undefined }))
 const own = new Map<string, string>()
 vi.mock('./readingEnglish', () => ({ readingEnglish: { words: (asked: string) => asked === 'duri' ? own : new Map() } }))
 const { glossLine, invalidateReading, reciters, riwaya, surahContent, writeForReciter } = await import('./repository')
-// The worker's other files share its modules: leave none holding these mocks.
-afterAll(() => vi.resetModules())
+// The worker's other files share its modules and globals: leave none of these behind.
+afterAll(() => { vi.unstubAllGlobals(); vi.resetModules() })
 
 const root = { dataset: {} as Record<string, string> }
 vi.stubGlobal('document', { documentElement: root })
