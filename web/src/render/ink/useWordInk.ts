@@ -48,6 +48,7 @@ export function useWordInk({ word, text, ink, activation, motion, english, shell
     const made = new InkWord({ shell: el, glyph, rtl: !english, verse, position, placement: (surah! * 1000 + ayah!) * 1000 + position }, clock)
     drawn.current = made
     registry.inks.set(key, made)
+    inkStage.prepare()
     return () => {
       inkStage.drop(made)
       drawn.current = null

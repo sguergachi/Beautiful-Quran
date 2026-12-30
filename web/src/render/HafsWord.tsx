@@ -138,6 +138,7 @@ export function HafsWord({
   // Chromium can rasterize its overhanging terminal differently from the base.
   useLayoutEffect(() => {
     if (!glintMounted) {
+      clock.glint = 0
       prevGlint.current = false
       return
     }

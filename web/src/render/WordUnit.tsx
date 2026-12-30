@@ -217,6 +217,7 @@ export function WordUnit({
   // authoritative filled glyph so Hafs overhang cannot rasterize differently.
   useLayoutEffect(() => {
     if (!glintMounted) {
+      clock.glint = 0
       prevGlint.current = false
       return
     }

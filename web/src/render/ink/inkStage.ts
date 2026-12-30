@@ -132,6 +132,9 @@ export class InkWord {
   }
 }
 
+const whenIdle = (run: () => void) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 200 }) : setTimeout(run, 16)
+
 const isRead = (state: InkState) => state === InkState.Active || state === InkState.Recited
 
 class InkStage {
@@ -143,6 +146,7 @@ class InkStage {
   private raf = 0
   private warming = false
   private listening = false
+  private prepared: InkKind | null = null
 
   /** Draws [word] from the next frame, for as long as it has ink to show. */
   wake(word: InkWord): void {
@@ -160,6 +164,14 @@ class InkStage {
     this.warmNext()
   }
 
+  /** Gets the GPU going, so that the first word read is already its. */
+  prepare(): void {
+    const kind = this.kind()
+    if (this.prepared === kind) return
+    this.prepared = kind
+    whenIdle(() => this.pictures.prepare(kind))
+  }
+
   drop(word: InkWord): void {
     this.live.delete(word)
     this.release(word)
@@ -168,9 +180,7 @@ class InkStage {
   private warmNext(): void {
     if (this.warming || this.ahead.length === 0) return
     this.warming = true
-    const idle = (run: () => void) =>
-      typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 200 }) : setTimeout(run, 16)
-    idle(() => {
+    whenIdle(() => {
       this.warming = false
       const word = this.ahead.shift()
       const kind = this.kind()
@@ -278,9 +288,10 @@ class InkStage {
     const { clock, parts } = word
     const { shade, over, inked, feather: rewindFeather, orangeHeld } = rewindOf(word)
     const upcoming = clock.state === InkState.Upcoming
-    const live = clock.state === InkState.Active || (upcoming && clock.joined > 0) ||
+    const live = clock.state === InkState.Active || (upcoming && (clock.joined > 0 || (clock.drawn && clock.glint > 0))) ||
       (!upcoming && (clock.orange > 0 || clock.glint > 0 || clock.wash < 1))
-    if (!live || (over && inked <= 0)) return false
+    // Washed back whole, its light went with it: kept until the page's own glow, which did not, is out.
+    if (!live || (over && inked <= 0 && clock.glint <= 0)) return false
     const progress = upcoming ? clock.joined : clock.repeat ? clock.coat : clock.wash
     const taken = this.take(word, 'light', ready, progress, now)
     if (!taken) return true

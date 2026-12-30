@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { inkStage, type InkWord } from './ink/inkStage'
 import { forgetLead } from './ink/wordClock'
+import { InkState } from '../ui/reader/InkEngine'
 
 export interface WashTarget {
   /** [gloss] is where the gloss's own fade stands ([glossFade]d progress); [held] is the wash
@@ -45,11 +46,16 @@ export class WordMotionRegistry {
     }
     this.activation = activation
   }
+  private comeTo(ink: InkWord): void {
+    // The voice went back for a repeat instead: the word it was coming to waits again.
+    if (this.approached !== ink && this.approached?.clock.state === InkState.Upcoming) forgetLead(this.approached.clock)
+    this.approached = ink
+  }
   /** [key] is [ahead] of its start (-1..0 of the word before it): its first letter fades in. */
   approach(key: string, ahead: number): void {
     const ink = this.inks.get(key)
     if (!ink) return
-    this.approached = ink
+    this.comeTo(ink)
     ink.clock.ahead = Math.min(0, Math.max(-1, ahead))
     inkStage.wake(ink)
   }
@@ -59,7 +65,7 @@ export class WordMotionRegistry {
     this.letterPrefixes.set(key, letters)
     const ink = this.inks.get(key)
     if (ink) {
-      this.approached = ink
+      this.comeTo(ink)
       Object.assign(ink.clock, {
         joined: progress, joinedLetters: letters, joinedFeather: feather, held: this.held.get(key) ?? 0,
       })

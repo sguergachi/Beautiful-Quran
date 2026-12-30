@@ -46,6 +46,12 @@ export class InkPictures {
     return this.gl?.ready(kind) === true
   }
 
+  /** Starts all that [kind]'s first word would otherwise wait for. */
+  prepare(kind: InkKind): void {
+    this.ready(kind)
+    if (this.gl) this.worker ??= this.hire()
+  }
+
   /** The browser took the GPU back. The words go on in plain ink until it gives it again. */
   private lose(): void {
     this.gl?.canvas.addEventListener('webglcontextrestored', () => {
