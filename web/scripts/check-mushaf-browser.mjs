@@ -23,6 +23,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => {
     localStorage.setItem('beautiful-quran-settings', JSON.stringify({
+    pagePresentation: 'spread',
     readingLayout: 'mushaf', readingMode: 'arabic_only', themeMode: 'dark',
     educationGuidesEnabled: true, gapless5Playback: false,
     }))
