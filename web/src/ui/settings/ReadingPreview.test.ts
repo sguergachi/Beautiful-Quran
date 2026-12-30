@@ -26,6 +26,15 @@ describe('Customize reading preview', () => {
     expect(body({ showTranslation: false, showTransliteration: false })).not.toContain('reading-preview__english')
   })
 
+  it('sets the ayah translation in every Scroll view, and never on printed paper', () => {
+    const translation = '<p class="reading-preview__english">And indeed, it is an oath'
+    for (const readingMode of ['arabic_english', 'arabic_only', 'english_only'] as const) {
+      expect(body({ readingMode, showTranslation: true })).toContain(translation)
+      expect(body({ readingMode, showTranslation: false })).not.toContain(translation)
+    }
+    expect(body({ readingLayout: 'mushaf', readingMode: 'english_only', showTranslation: true })).not.toContain(translation)
+  })
+
   it('draws the page break in every Scroll view', () => {
     for (const readingMode of ['arabic_english', 'arabic_only', 'english_only'] as const) {
       expect(body({ readingMode })).toContain('Page 536')

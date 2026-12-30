@@ -38,6 +38,7 @@ export function BookmarksScreen({ stackLayer }: { stackLayer: StackLayer }) {
   const [collapsedSurahs, setCollapsedSurahs] = useState<Set<number>>(new Set())
   const active = stackLayer === BOOKMARKS_LAYER
   const searching = query.trim().length > 0
+  const renderRevision = useAppSelector((s) => s.renderRevision)
   const verses = useMemo<BookmarkedVerse[]>(() => {
     return [...bookmarks]
       .sort((a, b) => a.surahId - b.surahId || a.ayah - b.ayah)
@@ -46,7 +47,8 @@ export function BookmarksScreen({ stackLayer }: { stackLayer: StackLayer }) {
         const ayah = content.ayahs.find((item) => item.number === bookmark.ayah)
         return ayah ? [{ surah: content.surah, ayah }] : []
       })
-  }, [bookmarks])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the chapters' translation
+  }, [bookmarks, renderRevision])
   const sections = useMemo(
     () => filterBookmarkSections(verses, query),
     [verses, query],
@@ -341,7 +343,7 @@ function BookmarkVerse({
         <span className="bookmark-verse-ar" lang="ar" dir="rtl">
           {ayah.text}
         </span>
-        <span className="bookmark-verse-translation">{suppliedWords(ayah.translation)}</span>
+        <span className="bookmark-verse-translation">{suppliedWords(ayah.rendering ?? ayah.translation)}</span>
       </button>
       {showNote ? (
         <BookmarkNote text={note} editing={editing} onStartEdit={onEditNote} onChange={onNoteChange} onDone={onNoteDone} />

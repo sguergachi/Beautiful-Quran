@@ -7,9 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Who wrote an annotation. A verse can carry the reader's own ḥāshiya *and*,
- * later, glosses that ship with the app (a tafsir, a lexical note), so every
- * annotation is filed under its voice rather than assumed to be the reader's.
+ * Who wrote an annotation, so that each is filed under its voice rather than
+ * assumed to be the reader's.
  *
  * The stable [key] is what goes in storage — never the ordinal, so reordering
  * or inserting entries can't silently reattribute existing writing.
@@ -44,8 +43,8 @@ data class Annotation(
  * for `surah:ayah:createdAt` cannot carry it. Still no JSON and no Room
  * (invariant #5).
  *
- * Bundled sources (tafsir and the like) would be read-only and belong in the
- * database, not here; this store stays the writable half. Reads go through
+ * Tafsir is not here: it is licensed content in its own cache
+ * ([TafsirRepository]); this store is the writable half. Reads go through
  * [annotationFor] with an explicit source so a future scholar's gloss and the
  * reader's own note on the same verse never collide.
  */

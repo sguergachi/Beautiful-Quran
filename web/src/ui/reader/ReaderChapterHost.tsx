@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { appStore, useAppState } from '../../store/appStore'
+import { appStore, referencePageOpen, useAppState } from '../../store/appStore'
 import type { Surah } from '../../data/models'
 import type { StackLayer } from '../paper/stack'
 import { ReaderScreen } from './ReaderScreen'
@@ -93,7 +93,7 @@ export function ReaderChapterHost({ chapterId, ...props }: {
       const current = appStore.getSnapshot()
       if (!handingOff && (
           current.readerOpenRevision !== revision ||
-          current.stackLayer !== layer || current.rootViewer != null ||
+          current.stackLayer !== layer || referencePageOpen(current) ||
           current.settings.readingLayout !== 'scroll'
       )) controller.abort()
     })

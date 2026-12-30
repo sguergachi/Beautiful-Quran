@@ -21,6 +21,9 @@ import {
 } from '../data/annotations'
 import { readingEnglish } from '../data/readingEnglish'
 import { runtimeMushafCache } from '../data/runtimeMushaf'
+import { texts } from '../data/texts'
+import type { TranslationEdition } from '../shared/Translation'
+import { translationOf } from '../data/translations'
 import {
   loadBookmarks,
   loadSettings,
@@ -93,6 +96,17 @@ import { opensWithVoice } from './opensWithVoice'
 
 export type Sheet = 'bookmarks' | 'home' | 'reader' | 'settings'
 
+/** The verse whose tafsir is open, and where on the sheet its ink spreads from (0–1). */
+export interface TafsirPageState {
+  chapter: SurahContent
+  ayah: number
+  origin: { x: number; y: number }
+}
+
+/** Whether a reference page, the word viewer's or the tafsir's, lies over the reader. */
+export const referencePageOpen = (state: Pick<AppState, 'rootViewer' | 'tafsirPage'>) =>
+  state.rootViewer != null || state.tafsirPage != null
+
 export interface RootViewerState {
   surahId: number
   ayah: number
@@ -161,6 +175,10 @@ export interface AppState {
   bookmarks: Bookmark[]
   /** Reader-written verse notes by `annotationKey` (Android `AnnotationRepository`). */
   annotations: AnnotationMap
+  /** Moves when the stored commentary changes. */
+  textsRevision: number
+  /** Moves when the verses read in another translation. */
+  renderRevision: number
   content: SurahContent | null
   player: PlayerState
   /** A verse is loaded *for listening* (not just parked by a chapter open):
@@ -184,6 +202,9 @@ export interface AppState {
   rootViewer: RootViewerState | null
   /** True while the ink-bleed exit hole is animating; data stays until it ends. */
   rootViewerClosing: boolean
+  tafsirPage: TafsirPageState | null
+  /** As [rootViewerClosing]. */
+  tafsirPageClosing: boolean
   followEnabled: boolean
   /**
    * Session-only verse the reader should settle on when a chapter opens.
@@ -298,6 +319,8 @@ class AppStore {
     settings: loadSettings(),
     bookmarks: loadBookmarks(),
     annotations: loadAnnotations(),
+    textsRevision: 0,
+    renderRevision: 0,
     content: null,
     player: player.getState(),
     playbackSession: false,
@@ -311,6 +334,8 @@ class AppStore {
     hasTimings: false,
     rootViewer: null,
     rootViewerClosing: false,
+    tafsirPage: null,
+    tafsirPageClosing: false,
     followEnabled: true,
     openAyah: 1,
     readingPlace: null,
@@ -327,6 +352,7 @@ class AppStore {
   constructor() {
     runtimeMushafCache?.subscribe(() => {
       QuranRepository.invalidateRuntimeMushafViews()
+      if (runtimeMushafCache.status().lastError === 'revoked') texts.clear()
       const current = this.state.content
       if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
     })
@@ -355,6 +381,11 @@ class AppStore {
         })
       }
     })
+    texts.subscribe(() => {
+      this.set({ textsRevision: this.state.textsRevision + 1 })
+      // The chosen translation arrived, or was deleted.
+      if (this.state.ready && this.renderedBy !== this.chosenRendering()) this.renderAgain()
+    })
     // Frozen out of sight, the clock is told nothing: hold it until the next sample.
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && this.highlightSync) {
@@ -364,6 +395,7 @@ class AppStore {
     })
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
+      texts.refreshIfNeeded(this.state.settings)
       readingEnglish.retry()
       this.retryTimings()
     })
@@ -458,7 +490,7 @@ class AppStore {
     const sheet = deriveSheet(stackLayer, this.hasReader())
     // Popping Settings reveals its original paper, including an open word sheet.
     if (this.state.sheet !== 'settings' && (sheet === 'home' || sheet === 'bookmarks')) {
-      this.closeRootViewer(false)
+      this.closeReferencePage(false)
     }
     const leave = onLeaveReaderSheet(this.state.gathering && leavesReader(
       bookSpreadEnabled(window.matchMedia(BOOK_SPREAD_QUERY).matches, this.state.settings.pagePresentation),
@@ -484,6 +516,10 @@ class AppStore {
     // Match Android: only consume back while the bleed is open (not mid-exit).
     if (this.state.rootViewer && !this.state.rootViewerClosing) {
       this.closeRootViewer()
+      return
+    }
+    if (this.state.tafsirPage && !this.state.tafsirPageClosing) {
+      this.closeTafsir()
       return
     }
     if (this.state.gathering && readerVisible(
@@ -537,6 +573,7 @@ class AppStore {
       const surahs = QuranRepository.surahs()
       const reciters = QuranRepository.reciters()
       QuranRepository.writeForReciter(this.state.settings.reciterId)
+      QuranRepository.renderIn(this.state.settings.translationEdition)
       this.set({
         ready: true,
         surahs,
@@ -545,6 +582,7 @@ class AppStore {
         loadLabel: '',
         loadProgress: 1,
       })
+      texts.restore(this.state.settings)
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
       void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
@@ -627,7 +665,7 @@ class AppStore {
       const ayah = content.ayahs.find((item) => item.number === ref.ayah)
       return {
         arabic: ayah?.text ?? '',
-        translation: ayah?.translation ?? '',
+        translation: ayah?.rendering ?? ayah?.translation ?? '',
         surahNameTransliteration: content.surah.nameTransliteration,
         surahId: ref.surahId,
         ayah: ref.ayah,
@@ -694,6 +732,25 @@ class AppStore {
     }
   }
 
+  /** The downloaded translation every chapter prepared so far is in, open or not. */
+  private renderedBy: TranslationEdition | undefined
+
+  private chosenRendering(): TranslationEdition | undefined {
+    const chosen = this.state.settings.translationEdition
+    return translationOf(chosen)?.downloaded ? chosen : undefined
+  }
+
+  /** Reads every chapter again in the chosen translation, the open one at once. */
+  private renderAgain() {
+    QuranRepository.renderIn(this.state.settings.translationEdition)
+    this.renderedBy = this.chosenRendering()
+    const current = this.state.content
+    this.set({
+      renderRevision: this.state.renderRevision + 1,
+      ...(current ? { content: QuranRepository.surahContent(current.surah.id) } : null),
+    })
+  }
+
   updateSettings(patch: Partial<Settings>) {
     const settings = normalizeSettings({ ...this.state.settings, ...patch })
     // Leaving developer mode changes the layout without naming it.
@@ -702,6 +759,11 @@ class AppStore {
     // The words change with the voice, in one commit.
     const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content
     this.set({ settings, ...(content ? { content: QuranRepository.surahContent(content.surah.id) } : null) })
+    if (patch.tafsirEnabled != null || patch.tafsirEdition || patch.translationEdition || patch.keptTexts) {
+      texts.refreshIfNeeded(settings)
+      this.readTextsNear()
+    }
+    if (patch.translationEdition) this.renderAgain()
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)
@@ -844,6 +906,21 @@ class AppStore {
     const previous = this.state.readingPlace
     if (previous?.surahId === place.surahId && previous.ayah === place.ayah) return
     this.set({ readingPlace: place })
+    this.readTextsNear()
+  }
+
+  /** A chapter or the tafsir page was opened: a download held up tries again at once. */
+  private openTextsNear() {
+    this.readTextsNear()
+    texts.refreshIfNeeded(this.state.settings)
+  }
+
+  /** Works still downloading start from the verse in hand: the tafsir page's, or the reader's. */
+  private readTextsNear() {
+    const { tafsirPage, readingPlace, surahs } = this.state
+    const place = tafsirPage ? { surahId: tafsirPage.chapter.surah.id, ayah: tafsirPage.ayah } : readingPlace
+    const before = surahs.filter((surah) => surah.id < (place?.surahId ?? 0)).reduce((sum, surah) => sum + surah.ayahCount, 0)
+    texts.near(place && { surahId: place.surahId, verseId: before + place.ayah })
   }
 
   /** Queues the opened chapter's audio; null once that is done. */
@@ -887,6 +964,8 @@ class AppStore {
       this.stopWordAudition(true)
     }
 
+    const tafsirPageClosing = this.state.tafsirPage != null
+
     // Same chapter already loaded — peel only (no remount). The CSS sheet
     // glide is the whole point of this path.
     if (this.state.content?.surah.id === surahId) {
@@ -907,8 +986,10 @@ class AppStore {
         followEnabled: withVoice,
         rootViewer: this.state.rootViewer,
         rootViewerClosing,
+        tafsirPageClosing,
         pendingSearchFlash: flash,
       })
+      this.openTextsNear()
       // Paused: Play goes on from the verse asked for (Android's parked jump).
       if (!withVoice && !this.state.player.isPlaying) void this.seekToAyah(openAyah)
       return
@@ -951,8 +1032,10 @@ class AppStore {
       }),
       rootViewer: this.state.rootViewer,
       rootViewerClosing,
+      tafsirPageClosing,
       pendingSearchFlash: flash,
     })
+    this.openTextsNear()
 
     // Audio and timings begin only after the content-bearing reader frame has
     // been handed to the browser. Neither can delay chapter navigation.
@@ -1173,7 +1256,7 @@ class AppStore {
       return
     }
     const readerWatching = this.state.stackLayer === READER_LAYER && !document.hidden &&
-      this.state.rootViewer == null && this.state.settings.readingLayout === 'scroll'
+      !referencePageOpen(this.state) && this.state.settings.readingLayout === 'scroll'
     if (!readerWatching) {
       this.playOnNow(next)
       return
@@ -1424,6 +1507,38 @@ class AppStore {
     this.set({ rootViewer: null, rootViewerClosing: false })
   }
 
+  /** Opens the tafsir on [ayah], or turns the open page to it. */
+  openTafsir(ayah: number, origin: TafsirPageState['origin']) {
+    const chapter = this.state.content
+    if (!chapter) return
+    // The two share one place over the reader.
+    this.finishCloseRootViewer()
+    const open = this.state.tafsirPageClosing ? null : this.state.tafsirPage
+    this.set({ tafsirPage: { chapter, ayah, origin: open?.origin ?? origin }, tafsirPageClosing: false })
+    this.openTextsNear()
+  }
+
+  stepTafsir(ayah: number) {
+    const page = this.state.tafsirPage
+    if (!page || this.state.tafsirPageClosing) return
+    this.set({ tafsirPage: { ...page, ayah } })
+    this.readTextsNear()
+  }
+
+  closeTafsir() {
+    if (this.state.tafsirPage && !this.state.tafsirPageClosing) this.set({ tafsirPageClosing: true })
+  }
+
+  finishCloseTafsir() {
+    if (this.state.tafsirPage) this.set({ tafsirPage: null, tafsirPageClosing: false })
+  }
+
+  /** Closes whichever reference page is open; [resumeReading] as for [closeRootViewer]. */
+  closeReferencePage(resumeReading = true) {
+    this.closeRootViewer(resumeReading)
+    this.closeTafsir()
+  }
+
   openRootViewer(surahId: number, ayah: number, word: Word, origin: 'recto' | 'verso' = 'recto') {
     // A touch hold can fire both the hold timer and the browser's own context
     // menu: the second must not re-capture the voice it has just paused.
@@ -1431,6 +1546,7 @@ class AppStore {
     if (open && !this.state.rootViewerClosing && open.surahId === surahId && open.ayah === ayah &&
       open.position === word.position) return
     this.stopWordAudition(true)
+    this.finishCloseTafsir()
     // Android pauseForRootViewer: capture when this chapter is on the player
     // (playing or paused) so exit can restore a full queue after word audition.
     const ps = this.state.player

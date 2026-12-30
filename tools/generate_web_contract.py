@@ -167,11 +167,12 @@ def kotlin_settings_info() -> tuple[dict[str, dict[str, Any]], dict[str, list[st
     for m in re.finditer(r"^\s*val\s+(\w+)\s*:\s*([^=,\n]+?)\s*=\s*([^,\n]+)", cleaned, re.M):
         name, raw_type, raw_default = m.group(1), m.group(2).strip(), m.group(3).strip()
         fields[name] = {"rawType": raw_type, "type": norm_kt_type(raw_type), "rawDefault": raw_default}
+    models = (ROOT / "shared/src/commonMain/kotlin/com/beautifulquran/data/model/Models.kt").read_text(encoding="utf-8")
     enums: dict[str, list[str]] = {}
     for info in fields.values():
         rt = info["rawType"]
         if rt not in enums and rt not in ("Int", "Long", "Float", "Double", "Boolean", "String") and "<" not in rt:
-            vals = parse_kt_enum_values(text, rt)
+            vals = parse_kt_enum_values(text, rt) or parse_kt_enum_values(models, rt)
             if vals is not None:
                 enums[rt] = vals
     for info in fields.values():

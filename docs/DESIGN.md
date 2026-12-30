@@ -841,6 +841,7 @@ that use it today / by design:
 |---|---|---|
 | Repeat range | Player-bar repeat control | The repeat-mode / range question |
 | [Root Word Viewer](ROOT_VIEWER.md) | Long-pressed word | Root, form, and concordance for that word |
+| [Tafsir](ANNOTATIONS.md#tafsir) | Tapped commentary under a verse | That verse and all one scholar says of it, with the verses either side |
 | [Timings Lab](TIMINGS_LAB.md) | Long-pressed word (developer mode only) | The timing workbench |
 | Ornaments Lab | Settings → Developer (developer mode only) | The procedural ornament generator workbench — explore/design/save seeds |
 | [Share Send page](SHARE.md) | Share host / gather mode (not on player bar) | Ordered selection + text/image share (video later) |
@@ -1415,7 +1416,7 @@ vertical rules, and its margin says what kind of sheet it is:
 | Margin | Sheets |
 |---|---|
 | 28 | information: Home (its ribbon lane), Settings, Customize, Reciters, Downloads |
-| 24 | reference: Bookmarks, the word viewer |
+| 24 | reference: Bookmarks, the word viewer, the tafsir |
 | 38 | the scrolling chapter |
 | 10 | a Mushaf leaf, which is a printed page and keeps its own |
 
@@ -2420,7 +2421,7 @@ on the chosen left or right edge; Mushaf has none. The verse mark sits
 vertically centred on the Arabic line, or glued to the last English word
 in English-only — same as the reader. Arabic-only and English-only carry
 the next verse after the folio, using a real page turn (56:76 ends 536,
-56:77 opens 537). The leaf height is the max of that Both page (with gloss
+56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of that Both page (with gloss
 and a note) and the mushaf miniature, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
 translation 13) so the leaf does not wear full-page sizes. The
 hairline is the leaf's edge, not a card.
@@ -2435,6 +2436,13 @@ rail, no English under the type, and its own circled QCF marks.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
+- **Translations & tafsir** is a Settings page of its own, after Reciters: two lists of
+  nuqta rows. The row chooses what is read under the verses and downloads it; the mark at its
+  end (Android the Reciters wheel, web the word Download or Delete) downloads without
+  choosing, stops one that is coming, or deletes after asking. While one is coming its second line says `38% downloaded` or
+  `Interrupted, trying again · 38%` (`textProgress`), and on Android its ring fills. Customize offers the downloaded translations under Ayah translation.
+- **Ayah translation** is one choice for every scroll view: the flowing
+  translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it
   locks the view to Arabic. The Customize preview is 21:91–93 as four
   exclusive printed lines (page 330), scaled to the measure — never by

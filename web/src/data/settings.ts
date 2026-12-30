@@ -1,7 +1,14 @@
 import * as shared from '@bq/shared'
+import { TAFSIR_SOURCES } from '../shared/Tafsir'
+import { TRANSLATION_SOURCES } from '../shared/Translation'
 import type { BrushCircleStyle } from '../ui/kit/brushMark'
 import { BRUSH_CIRCLE_STYLE_IDS } from '../ui/kit/brushMark'
 
+/** Whose English the verse translation is; `shared/Translation.ts` says what each is. The first is bundled. */
+export type TranslationEdition = 'saheeh' | 'abdel_haleem' | 'hilali_khan' | 'maududi' | 'pickthall' | 'taqi_usmani' | 'yusuf_ali'
+
+/** Whose commentary is read; `shared/Tafsir.ts` says what each is. */
+export type TafsirEdition = 'ibn_kathir' | 'mufti_shafi' | 'wahiduddin_khan'
 export type ThemeMode = 'system' | 'light' | 'dark' | 'royal_green'
 export type ReadingMode = 'arabic_english' | 'english_only' | 'arabic_only'
 /** Android `ReadingLayout`. A printed leaf, or the scrolling chapter. */
@@ -63,6 +70,8 @@ export interface Settings {
   showWordGloss: boolean
   showTransliteration: boolean
   showTranslation: boolean
+  /** What [showTranslation] and the tafsir page show; the English Mushaf stays Saheeh International. */
+  translationEdition: TranslationEdition
   /** Android `englishLeafText`: the English Mushaf leaf's text source. */
   englishLeafText: EnglishLeafText
   /**
@@ -70,6 +79,11 @@ export interface Settings {
    * Off hides them; stored writing is never deleted.
    */
   annotationsEnabled: boolean
+  /** Android `tafsirEnabled`: [tafsirEdition] under the verses it explains. */
+  tafsirEnabled: boolean
+  tafsirEdition: TafsirEdition
+  /** Quran Foundation ids of the translations and tafsirs asked for besides the ones in use. */
+  keptTexts: number[]
   /** Paper page-turn and cover-open sound effects, on until the reader turns them off. */
   soundEffectsEnabled: boolean
   themeMode: ThemeMode
@@ -200,6 +214,10 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     developerMode,
     englishLeafText: partial.englishLeafText === 'gloss' ? 'gloss' : 'translation',
     annotationsEnabled: Boolean(partial.annotationsEnabled ?? DEFAULTS.annotationsEnabled),
+    tafsirEnabled: partial.tafsirEnabled === true,
+    tafsirEdition: TAFSIR_SOURCES.find((source) => source.edition === partial.tafsirEdition)?.edition ?? DEFAULTS.tafsirEdition,
+    translationEdition: TRANSLATION_SOURCES.find((source) => source.edition === partial.translationEdition)?.edition ?? DEFAULTS.translationEdition,
+    keptTexts: cleanIds(partial.keptTexts, DEFAULTS.keptTexts),
     soundEffectsEnabled: partial.soundEffectsEnabled !== false,
     // A developer toggle. The web used to default it on and saved that for
     // every reader, so a stored `true` only counts while developer mode is on.

@@ -424,7 +424,7 @@ class ShareViewModel(
                 ?: return@mapNotNull null
             VerseTextComposer.Verse(
                 arabic = ayah.text,
-                translation = ayah.translation,
+                translation = ayah.rendering,
                 surahNameTransliteration = content.surah.nameTransliteration,
                 surahId = ref.surahId,
                 ayah = ref.ayah,

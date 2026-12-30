@@ -17,7 +17,7 @@ export type PaperChoiceOption<T extends string = string> = {
   value: T
   label: string
   /** Quieter second line (e.g. “No word highlighting”). */
-  description?: string
+  description?: ReactNode
   /** Optional ornament or action, outside the selection label. */
   trailing?: ReactNode
   /** When set, the label opens something (the Reciters page's chapters) and

@@ -3,6 +3,8 @@ import { foldEnglish } from '../shared/EnglishTypography'
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { markHold, MARK_HOLD_SLOP } from './markHold'
 import { VerseAnnotation } from './VerseAnnotation'
+import { VerseTafsir } from './VerseTafsir'
+import type { TafsirPassage } from '../shared/Tafsir'
 import { GatherOrdinal } from './GatherOrdinal'
 import { paperToggleHaptic } from '../ui/kit/paperHaptics'
 import './readerVerse.css'
@@ -77,6 +79,8 @@ interface Props {
   annotationText?: string | null
   isEditingAnnotation?: boolean
   annotationsHidden?: boolean
+  tafsir?: TafsirPassage | null
+  onOpenTafsir?: (ayah: number, at: { x: number; y: number }) => void
   recededForAnnotationEdit?: boolean
   onAnnotationChange?: (text: string) => void
   onAnnotationEditDone?: (ayah: number) => void
@@ -182,6 +186,8 @@ function AyahBlockInner({
   annotationText = null,
   isEditingAnnotation = false,
   annotationsHidden = false,
+  tafsir = null,
+  onOpenTafsir,
   recededForAnnotationEdit = false,
   onAnnotationChange,
   onAnnotationEditDone,
@@ -236,15 +242,16 @@ function AyahBlockInner({
     query != null && foldEnglish(translation).toLowerCase().includes(query)
   const tiles = useMemo(() => wordTiles(words), [words])
   const translationRef = useRef<HTMLParagraphElement>(null)
+  const rendering = ayah.rendering ?? ayah.translation
   const translationContent = useMemo<ReactNode>(() => {
-    if (flashWordPosition !== 0) return markSearchMatches(ayah.translation, query)
-    const ranges = searchHitTextRanges(ayah.translation, searchFlashText)
-    if (!ranges.length) return suppliedWords(ayah.translation)
+    if (flashWordPosition !== 0) return markSearchMatches(rendering, query)
+    const ranges = searchHitTextRanges(rendering, searchFlashText)
+    if (!ranges.length) return suppliedWords(rendering)
     const parts: ReactNode[] = []
     let cursor = 0
     for (const [start, end] of ranges) {
-      if (start > cursor) parts.push(...suppliedWords(ayah.translation.slice(cursor, start), `p${cursor}`))
-      const match = ayah.translation.slice(start, end)
+      if (start > cursor) parts.push(...suppliedWords(rendering.slice(cursor, start), `p${cursor}`))
+      const match = rendering.slice(start, end)
       parts.push(
         <span className="translation-search-term" key={`${start}-${end}`}>
           {match}
@@ -255,9 +262,9 @@ function AyahBlockInner({
       )
       cursor = end
     }
-    if (cursor < ayah.translation.length) parts.push(...suppliedWords(ayah.translation.slice(cursor), `p${cursor}`))
+    if (cursor < rendering.length) parts.push(...suppliedWords(rendering.slice(cursor), `p${cursor}`))
     return parts
-  }, [ayah.translation, flashWordPosition, searchFlashText, query])
+  }, [rendering, flashWordPosition, searchFlashText, query])
 
   useEffect(() => {
     if (flashWordPosition !== 0) return
@@ -362,13 +369,13 @@ function AyahBlockInner({
         const target = event.target as HTMLElement
         if (gathering) {
           // Words toggle through their own handler; never toggle twice.
-          if (target.closest('button, [data-reader-word]')) return
+          if (target.closest('button, [data-reader-word], .verse-tafsir')) return
           paperToggleHaptic(gatherOrdinal == null)
           onVerseBodyTap?.()
           return
         }
         // Off the words (translation, paper between words): play from here.
-        if (!onAyahTap || target.closest('[data-reader-word], button, a, input, textarea, .verse-annotation')) return
+        if (!onAyahTap || target.closest('[data-reader-word], button, a, input, textarea, .verse-annotation, .verse-tafsir')) return
         const selection = window.getSelection()
         if (selection && !selection.isCollapsed) return
         onAyahTap(ayah.number)
@@ -504,7 +511,7 @@ function AyahBlockInner({
         </div>
       )}
 
-      {showTranslation && readingMode === 'arabic_english' && ayah.translation ? (
+      {showTranslation && rendering ? (
         <p
           ref={translationRef}
           className="ayah-translation"
@@ -535,6 +542,20 @@ function AyahBlockInner({
               : onEditAnnotation ? () => onEditAnnotation(ayah.number) : undefined
           }
           onDelete={() => onAnnotationDelete?.(ayah.number)}
+        />
+      ) : null}
+
+      {tafsir ? (
+        <VerseTafsir
+          passage={tafsir}
+          hidden={annotationsHidden}
+          // Gathering, the commentary is part of the verse's tap target.
+          onOpen={(at) => {
+            if (gathering) {
+              paperToggleHaptic(gatherOrdinal == null)
+              onVerseBodyTap?.()
+            } else onOpenTafsir?.(ayah.number, at)
+          }}
         />
       ) : null}
     </article>
@@ -575,6 +596,7 @@ export const AyahBlock = memo(AyahBlockInner, (prev, next) => {
     prev.placeUnfurlSignal === next.placeUnfurlSignal &&
     prev.idleTipAlways === next.idleTipAlways &&
     prev.annotationText === next.annotationText &&
+    prev.tafsir === next.tafsir &&
     prev.isEditingAnnotation === next.isEditingAnnotation &&
     prev.annotationsHidden === next.annotationsHidden &&
     prev.recededForAnnotationEdit === next.recededForAnnotationEdit &&

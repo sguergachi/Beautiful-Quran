@@ -131,11 +131,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.DevProfiling
 import com.beautifulquran.QuranApp
+import com.beautifulquran.data.tafsirsOf
 import com.beautifulquran.data.AyahSelectorSide
 import com.beautifulquran.data.EnglishLeafText
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.RuntimeCachePhase
+import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
@@ -575,6 +577,7 @@ fun ReaderScreen(
     // Like bookmarkedAyahs: read per-ayah so a note change recomposes only
     // that one block.
     val annotationsForSurah = viewModel.annotationsForSurah.collectAsStateWithLifecycle()
+    val tafsirForSurah = viewModel.tafsirForSurah.collectAsStateWithLifecycle()
     // Saveable: an in-progress note must survive rotation and process death —
     // it is the one piece of user data with no other copy anywhere. The draft
     // carries its own (surah, ayah) so a chapter advance mid-edit can never
@@ -1017,6 +1020,21 @@ fun ReaderScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // Commentary opens under several verses at once, when it arrives and when the voice stops,
+    // and closes under them when switched off.
+    val hadTafsir = remember { booleanArrayOf(false) }
+    LaunchedEffect(tafsirForSurah.value, recitingActive, initialFocusSettled) {
+        val has = tafsirForSurah.value.passages.isNotEmpty()
+        if (!has && !hadTafsir[0]) return@LaunchedEffect
+        hadTafsir[0] = has
+        if (recitingActive || !initialFocusSettled) return@LaunchedEffect
+        focusController.holdFocusedAyah(ANNOTATION_FADE_MS + 100)
+    }
+    // The verse whose tafsir page lies over the reader; 0 before the first.
+    var tafsirAyah by rememberSaveable(renderedSurahId) { mutableIntStateOf(0) }
+    var showTafsir by rememberSaveable(renderedSurahId) { mutableStateOf(false) }
+    var tafsirRendered by remember { mutableStateOf(false) }
+    var tafsirOrigin by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = rememberCoroutineScope()
     // Stay in the word modifier's LaunchedEffect: advancing the word, pausing,
@@ -1058,6 +1076,12 @@ fun ReaderScreen(
         val ayah = scrolledAyah.value
         if (ayah >= 1) viewModel.onAyahBecameActive(ayah)
     }
+    // Until the page rests at its verse, the one it is opening at: the first is under the line in passing.
+    LaunchedEffect(scrolledAyah.value, surahId, renderedSurahId, initialFocusSettled) {
+        val settled = initialFocusSettled && renderedSurahId > 0
+        val ayah = if (settled) scrolledAyah.value else startAyah ?: 1
+        viewModel.readTextsNear(if (settled) renderedSurahId else surahId, ayah.coerceAtLeast(1))
+    }
 
     // While reciting, chrome recedes into the paper — the words and core
     // transport controls stay present. Read inside graphicsLayer / Canvas
@@ -1084,11 +1108,14 @@ fun ReaderScreen(
         bookmarkNoteTipRendered,
         ayahRailTipVisible,
         ayahRailTipRendered,
+        showTafsir,
+        tafsirRendered,
     ) {
         onInkOverlayVisibilityChangeLatest.value(
             showRepeatDialog || repeatRendered ||
                 bookmarkNoteTipVisible || bookmarkNoteTipRendered ||
-                ayahRailTipVisible || ayahRailTipRendered,
+                ayahRailTipVisible || ayahRailTipRendered ||
+                showTafsir || tafsirRendered,
         )
     }
     DisposableEffect(Unit) {
@@ -1097,6 +1124,7 @@ fun ReaderScreen(
     // System Back must dismiss the bleed, not pop the paper stack beneath it
     // (MainActivity's stack BackHandlers fire otherwise — see overlay backs there).
     BackHandler(enabled = showRepeatDialog) { showRepeatDialog = false }
+    BackHandler(enabled = showTafsir) { showTafsir = false }
     BackHandler(enabled = bookmarkNoteTipVisible) {
         viewModel.dismissBookmarkNoteTip()
         bookmarkNoteTipOpen = false
@@ -3999,6 +4027,14 @@ fun ReaderScreen(
                                         editingAnnotationAyah = ayah.number
                                     }
                                 },
+                                // A chapter change lands a moment before its own commentary.
+                                tafsir = tafsirForSurah.value.passages[ayah.number]
+                                    ?.takeIf { it.surahId == ayah.surahId },
+                                onOpenTafsir = { from ->
+                                    tafsirOrigin = from
+                                    tafsirAyah = ayah.number
+                                    showTafsir = true
+                                },
                                 annotationsHidden = recitingActive,
                                 reciting = recitingActive,
                                 onAnnotationDelete = {
@@ -4285,6 +4321,41 @@ fun ReaderScreen(
         if (!mushafMode) {
             HeaderPanelSlot(header, playbackBarBodyHeight, Modifier.zIndex(1.75f)) { room ->
                 readerPanels(room, Modifier)
+            }
+        }
+
+        val tafsirChapter = uiState.content?.takeIf { it.surah.id == renderedSurahId }
+        InkRevealOverlay(
+            visible = showTafsir && tafsirChapter != null,
+            backgroundColor = contrastingOverlayColorScheme(LocalThemeMode.current).background,
+            modifier = Modifier.zIndex(1.8f),
+            originX = tafsirOrigin.x,
+            originY = tafsirOrigin.y,
+            onRenderedChange = { tafsirRendered = it },
+        ) {
+            if (tafsirChapter != null) {
+                TafsirPage(
+                    chapter = tafsirChapter,
+                    ayah = tafsirAyah,
+                    main = settings.tafsirEdition,
+                    // The reader's own is already here; the others follow in a moment.
+                    tafsirs = tafsirsOf(
+                        tafsirChapter.surah.id, tafsirForSurah.value,
+                        viewModel.allTafsirsForSurah.collectAsStateWithLifecycle().value,
+                    ),
+                    downloads = viewModel.tafsirs,
+                    translations = viewModel.translationsForSurah.collectAsStateWithLifecycle().value
+                        .takeIf { it.first == tafsirChapter.surah.id }?.second.orEmpty(),
+                    fontScale = settings.fontScale,
+                    useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
+                    onAyahChange = { ayah ->
+                        tafsirAyah = ayah
+                        // The reader keeps up beneath, so closing uncovers the verse just read about.
+                        scope.launch { focusController.focus(ayah, animate = false) }
+                    },
+                    onOpenEdition = viewModel::openTafsir,
+                    onClose = { showTafsir = false },
+                )
             }
         }
 

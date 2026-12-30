@@ -31,6 +31,8 @@ beforeAll(async () => {
   vi.doMock('../data/runtimeMushaf', () => ({ runtimeMushafCache: {
     subscribe: vi.fn(), subscribeDiagnostics: vi.fn(),
   } }))
+  vi.doMock('../data/texts', () => ({ texts: { subscribe: vi.fn() } }))
+  vi.doMock('../data/translations', () => ({ translationOf: vi.fn() }))
   vi.doMock('../data/readingEnglish', () => ({ readingEnglish: { subscribe: vi.fn() } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),
@@ -51,7 +53,7 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
-  for (const name of ['../data/runtimeMushaf', '../data/readingEnglish', '../data/repository', '../playback/player']) {
+  for (const name of ['../data/runtimeMushaf', '../data/texts', '../data/translations', '../data/readingEnglish', '../data/repository', '../playback/player']) {
     vi.doUnmock(name)
   }
   vi.unstubAllGlobals()
@@ -74,6 +76,7 @@ beforeEach(() => {
     player: playback as typeof app.state.player,
     activeWord: null,
     rootViewer: null,
+    tafsirPage: null,
   }
   timingState().timingSegments = new Map([[1, firstPass]])
   timingState().prepared = new Map([[1, PreparedTimings.prepare(firstPass)]])

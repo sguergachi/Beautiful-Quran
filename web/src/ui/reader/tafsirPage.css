@@ -1,0 +1,337 @@
+/* The tafsir's page, on the word viewer's sheet. The figures are Android `TafsirPage`'s, 1px = 1dp;
+   --tafsir-scale is the reader's text size, damped. */
+.ink-bleed.tafsir-bleed {
+  /* The steps stand on the sheet's foot. */
+  padding-bottom: 0;
+}
+
+/* On the deck the ink takes the whole sheet, player and all, as Android's does. */
+#playback-pin {
+  transition: opacity 200ms ease;
+}
+
+.app-shell:not([data-spread='true']):has(.tafsir-bleed:not([data-closing])) #playback-pin {
+  opacity: 0;
+}
+
+/* Shallower than the word viewer's: a title holds beneath it. */
+.tafsir-page > .ink-bleed-chrome {
+  min-height: 48px;
+}
+
+/* Over the chevrons beneath it. */
+.tafsir-page > .ink-bleed-chrome .close {
+  margin-inline-end: -12px;
+}
+
+.tafsir-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.tafsir-page > .root-prose-measure {
+  width: 100%;
+}
+
+.tafsir-page > main {
+  flex: 1;
+  padding-bottom: 48px;
+}
+
+.tafsir-turn {
+  animation: tafsir-turn 260ms ease 90ms backwards;
+}
+
+@keyframes tafsir-turn {
+  from {
+    opacity: 0;
+  }
+}
+
+.tafsir-chapter {
+  color: var(--gold);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.root-opening .tafsir-number {
+  --word-arabic-size: calc(25px * var(--tafsir-scale));
+  margin-top: 4px;
+  font-variant-numeric: lining-nums;
+}
+
+.root-opening .tafsir-verse {
+  margin-top: 12px;
+  color: var(--ink);
+  font-family: var(--font-quran);
+  font-size: calc(25px * var(--tafsir-scale));
+  line-height: calc(48px * var(--tafsir-scale));
+  text-wrap: pretty;
+}
+
+.tafsir-page .tafsir-translator {
+  margin-top: 16px;
+  color: var(--ink-rung-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 16px;
+  text-transform: uppercase;
+  font-feature-settings: var(--features-small-caps);
+}
+
+.root-opening .tafsir-translation {
+  margin-top: 4px;
+  color: var(--ink-rung-body);
+  /* The Arabic's equal: the reader's own proportion of English lyric to verse. */
+  font-size: calc(25px * 22 / 30 * var(--tafsir-scale));
+  line-height: calc(27px * var(--tafsir-scale));
+  text-wrap: pretty;
+}
+
+.root-section .tafsir-note {
+  margin-top: 4px;
+  color: var(--ink-rung-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: lining-nums;
+}
+
+/* The Reciters' ring (Android `keptRing`): faint all the way round, dark to the share that is here. */
+.tafsir-work {
+  display: flex;
+  align-items: center;
+}
+
+.tafsir-ring {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 8px 12px 6px 0;
+  transform: rotate(-90deg);
+}
+
+.tafsir-ring circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0.13;
+}
+
+.tafsir-ring circle + circle {
+  stroke-dasharray: 1;
+  opacity: 0.62;
+  transition: stroke-dashoffset 240ms ease;
+}
+
+.root-section .tafsir-progress {
+  color: var(--ink-rung-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: lining-nums;
+}
+
+/* The closed ring stands a moment, then lifts and the name goes back to the rule. */
+.tafsir-work[data-whole] {
+  animation: tafsir-whole 1750ms;
+}
+
+.tafsir-work[data-whole] .tafsir-ring {
+  animation: tafsir-ring-lift 350ms ease 1400ms forwards;
+}
+
+.tafsir-work[data-whole] .tafsir-progress {
+  animation: tafsir-progress-lift 350ms ease 1400ms forwards;
+}
+
+/* Only a clock: its end takes the ring out of the page. */
+@keyframes tafsir-whole {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes tafsir-ring-lift {
+  to {
+    width: 0;
+    height: 0;
+    margin: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes tafsir-progress-lift {
+  from {
+    height: 16px;
+  }
+
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+/* Things that belong together stand together: a heading with what it opens, a quotation with the
+   English of it. The air goes between those groups. Android: `airBefore`. */
+.tafsir-page h3 {
+  margin: 36px 0 0;
+  color: var(--ink-rung-strong);
+  font: 600 calc(20px * var(--tafsir-scale)) / calc(26px * var(--tafsir-scale)) var(--font-display);
+  font-feature-settings: var(--features-title);
+}
+
+.root-section .tafsir-prose {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  color: var(--ink-rung-body);
+  font-family: 'Tafsir Arabic', var(--font-body);
+  font-size: calc(17px * var(--tafsir-scale));
+  line-height: calc(27px * var(--tafsir-scale));
+  font-feature-settings: var(--features-prose);
+}
+
+.root-section .tafsir-arabic {
+  margin-top: 18px;
+  color: var(--ink-rung-strong);
+  font-family: 'Tafsir Arabic', var(--font-body);
+  font-size: calc(24px * var(--tafsir-scale));
+  line-height: calc(42px * var(--tafsir-scale));
+}
+
+.tafsir-page .tafsir-turn > h3:first-child {
+  margin-top: 20px;
+}
+
+.tafsir-page h3 + p {
+  margin-top: 8px;
+}
+
+.root-section .tafsir-arabic + .tafsir-prose {
+  margin-top: 2px;
+}
+
+.root-section .tafsir-arabic + .tafsir-arabic {
+  margin-top: 0;
+}
+
+.tafsir-collapsed,
+.tafsir-steps button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tafsir-collapsed {
+  max-width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tafsir-steps {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--paper);
+}
+
+.tafsir-section {
+  margin-top: 24px;
+  scroll-margin-top: 48px;
+}
+
+.tafsir-section:first-child {
+  margin-top: 32px;
+}
+
+/* On the rule its verse hangs from. */
+.tafsir-page .tafsir-translator--other {
+  margin: 20px 0 -8px;
+  text-align: start;
+}
+
+/* In reach however long the passage, so folding it is one tap. */
+.tafsir-head {
+  position: sticky;
+  /* Under the bar. */
+  top: 48px;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--paper);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* What passes beneath thins out before the edge. */
+.tafsir-head::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: linear-gradient(var(--paper), transparent);
+  pointer-events: none;
+}
+
+/* The rule runs up to the chevron, not past it. */
+.tafsir-head .root-section-title::after {
+  order: 1;
+}
+
+.tafsir-head [aria-expanded]:last-child {
+  order: 2;
+  display: flex;
+  margin: -10px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* The page's text fades into its foot. */
+.tafsir-steps::before {
+  position: absolute;
+  inset: -32px 0 100%;
+  background: linear-gradient(transparent, var(--paper));
+  pointer-events: none;
+  content: '';
+}
+
+.tafsir-steps button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.tafsir-back {
+  transform: scaleX(-1);
+}
+
+.tafsir-collapsed:focus-visible,
+.tafsir-head button:focus-visible,
+.tafsir-steps button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tafsir-turn,
+  .tafsir-work[data-whole] .tafsir-ring,
+  .tafsir-work[data-whole] .tafsir-progress {
+    animation: none;
+  }
+}

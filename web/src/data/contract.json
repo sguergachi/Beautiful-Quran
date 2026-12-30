@@ -11,6 +11,7 @@
       "englishLeafText",
       "favoriteReciterIds",
       "fontScale",
+      "keptTexts",
       "lastAyah",
       "lastSurah",
       "pageNumberScript",
@@ -23,7 +24,10 @@
       "showWordGloss",
       "skipRepeatedBasmalah",
       "soundEffectsEnabled",
+      "tafsirEdition",
+      "tafsirEnabled",
       "themeMode",
+      "translationEdition",
       "verseGapSeconds",
       "verseNumberScript"
     ],
@@ -91,6 +95,10 @@
         "type": "number",
         "default": 1
       },
+      "keptTexts": {
+        "type": "number[]",
+        "default": []
+      },
       "lastAyah": {
         "type": "number",
         "default": 1
@@ -139,9 +147,21 @@
         "type": "boolean",
         "default": true
       },
+      "tafsirEdition": {
+        "type": "TafsirEdition",
+        "default": "ibn_kathir"
+      },
+      "tafsirEnabled": {
+        "type": "boolean",
+        "default": false
+      },
       "themeMode": {
         "type": "ThemeMode",
         "default": "system"
+      },
+      "translationEdition": {
+        "type": "TranslationEdition",
+        "default": "saheeh"
       },
       "verseGapSeconds": {
         "type": "number",
@@ -188,11 +208,25 @@
         "english_only",
         "arabic_only"
       ],
+      "TafsirEdition": [
+        "ibn_kathir",
+        "mufti_shafi",
+        "wahiduddin_khan"
+      ],
       "ThemeMode": [
         "system",
         "light",
         "dark",
         "royal_green"
+      ],
+      "TranslationEdition": [
+        "saheeh",
+        "abdel_haleem",
+        "hilali_khan",
+        "maududi",
+        "pickthall",
+        "taqi_usmani",
+        "yusuf_ali"
       ],
       "VerseNumberScript": [
         "arabic",
@@ -242,6 +276,7 @@
       "Ayah": {
         "number": "number",
         "page": "number",
+        "rendering": "string",
         "surahId": "number",
         "text": "string",
         "translation": "string",
@@ -292,6 +327,7 @@
       },
       "SurahContent": {
         "ayahs": "Ayah[]",
+        "renderedBy": "TranslationEdition",
         "surah": "Surah"
       },
       "Word": {

@@ -1,5 +1,7 @@
 /** Shared data models — mirrors Android `data/model/Models.kt`. */
 
+import type { TranslationEdition } from './settings'
+
 export interface Surah {
   id: number
   nameArabic: string
@@ -33,7 +35,10 @@ export interface Ayah {
   surahId: number
   number: number
   text: string
+  /** Always Saheeh International, which the English Mushaf's pages and word alignment are bound to. */
   translation: string
+  /** The translation the reader chose, where that is another. */
+  rendering?: string
   /** Madinah Mushaf page where this ayah's first word appears (0 = unknown). */
   page: number
   words: Word[]
@@ -101,6 +106,8 @@ export interface Segment {
 export interface SurahContent {
   surah: Surah
   ayahs: Ayah[]
+  /** Whose [rendering] the verses carry: the chosen one once it is downloaded. */
+  renderedBy?: TranslationEdition
 }
 
 export interface WordMorphology {

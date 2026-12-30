@@ -3,6 +3,7 @@ package com.beautifulquran.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.beautifulquran.data.model.TranslationEdition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -71,6 +72,10 @@ class SettingsRepository(context: Context) {
         showTransliteration = prefs.getBoolean("showTransliteration", false),
         showTranslation = prefs.getBoolean("showTranslation", false),
         annotationsEnabled = prefs.getBoolean("annotationsEnabled", true),
+        tafsirEnabled = prefs.getBoolean("tafsirEnabled", false),
+        tafsirEdition = prefs.enum("tafsirEdition", TafsirEdition.IBN_KATHIR),
+        translationEdition = prefs.enum("translationEdition", TranslationEdition.SAHEEH),
+        keptTexts = prefs.getStringSet("keptTexts", null)?.mapNotNull(String::toIntOrNull)?.toSet().orEmpty(),
         soundEffectsEnabled = prefs.getBoolean("soundEffectsEnabled", true),
         highFrameRateInk = prefs.getBoolean("highFrameRateInk", true),
         smoothInkClock = prefs.getBoolean("smoothInkClock", true),
@@ -255,6 +260,10 @@ class SettingsRepository(context: Context) {
             putBoolean("showTransliteration", next.showTransliteration)
             putBoolean("showTranslation", next.showTranslation)
             putBoolean("annotationsEnabled", next.annotationsEnabled)
+            putBoolean("tafsirEnabled", next.tafsirEnabled)
+            putInt("tafsirEdition", next.tafsirEdition.ordinal)
+            putInt("translationEdition", next.translationEdition.ordinal)
+            putStringSet("keptTexts", next.keptTexts.map(Int::toString).toSet())
             putBoolean("soundEffectsEnabled", next.soundEffectsEnabled)
             putBoolean("highFrameRateInk", next.highFrameRateInk)
             putBoolean("smoothInkClock", next.smoothInkClock)

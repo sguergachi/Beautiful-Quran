@@ -19,6 +19,8 @@ tools/build_db.py  (offline generation; committed asset verified in CI)
 app (runtime)                                           ▼
    QuranDatabase ── copies asset once, opens read-only SQLite
    QfContentCacheDatabase ── atomic word/QCF rows and sync tokens
+   QfTextRepository ── one per tafsir or translation the reader asks for, each its own file,
+                       kept in parts named by their content (TextStore)
    QuranRepository ── joins authenticated cache fields with bundled reader rows
    SettingsRepository ── SharedPreferences behind a StateFlow
    PlayerController ─┬─ MediaController → PlaybackService (ExoPlayer + cache)

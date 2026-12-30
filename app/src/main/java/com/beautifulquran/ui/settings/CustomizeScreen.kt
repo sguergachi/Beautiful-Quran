@@ -85,7 +85,12 @@ import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.VerseNumberScript
+import com.beautifulquran.domain.source
+import com.beautifulquran.domain.translationsKept
+import com.beautifulquran.domain.withTafsir
+import com.beautifulquran.domain.withTranslation
 import com.beautifulquran.domain.ENGLISH_LEAF_TEXTS
 import com.beautifulquran.domain.MUSHAF_LINE_PITCH_EM
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
@@ -403,7 +408,6 @@ internal fun CustomizeDetails(
             CustomizeReveal(
                 settings.readingLayout == ReadingLayout.SCROLL &&
                     settings.readingMode == ReadingMode.ARABIC_ENGLISH,
-                verticalArrangement = Arrangement.spacedBy(toggleGap),
             ) {
                 ToggleRow(
                     label = "Transliteration",
@@ -412,12 +416,24 @@ internal fun CustomizeDetails(
                     checkParams = checkParams,
                     checkPaintToken = checkPaintToken,
                 )
-                ToggleRow(
-                    label = "Ayah translation",
-                    checked = settings.showTranslation,
-                    onChange = { value -> onUpdate { it.copy(showTranslation = value) } },
-                    checkParams = checkParams,
-                    checkPaintToken = checkPaintToken,
+            }
+            ToggleRow(
+                label = "Ayah translation",
+                checked = settings.showTranslation,
+                onChange = { value -> onUpdate { it.copy(showTranslation = value) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
+            // More are downloaded in Settings, under Translations & tafsir.
+            val translations = settings.translationsKept()
+            CustomizeReveal(settings.showTranslation && translations.size > 1) {
+                InkCircledChoiceRow(
+                    entries = translations,
+                    selected = settings.translationEdition,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { it.source.name },
+                    onSelect = { edition -> onUpdate { it.withTranslation(edition) } },
                 )
             }
             CustomizeReveal(
@@ -438,6 +454,23 @@ internal fun CustomizeDetails(
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
             )
+            ToggleRow(
+                label = "Tafsir",
+                checked = settings.tafsirEnabled,
+                onChange = { v -> onUpdate { it.copy(tafsirEnabled = v) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
+            CustomizeReveal(settings.tafsirEnabled) {
+                InkCircledChoiceRow(
+                    entries = TafsirEdition.entries,
+                    selected = settings.tafsirEdition,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { it.source.scholar },
+                    onSelect = { edition -> onUpdate { it.withTafsir(edition) } },
+                )
+            }
         }
     }
 
@@ -1147,7 +1180,7 @@ private fun PreviewLockedScrollBody(readingMode: ReadingMode) = PreviewScrollBod
     pageNumberScript = PageNumberScript.BOTH,
     showNote = true,
     showGloss = readingMode == ReadingMode.ARABIC_ENGLISH,
-    showTranslation = true,
+    showTranslation = readingMode == ReadingMode.ARABIC_ENGLISH,
     showTransliteration = false,
 )
 
@@ -1164,10 +1197,15 @@ private fun PreviewScrollBody(
 ) {
     if (readingMode == ReadingMode.ENGLISH_ONLY) {
         PreviewEnglishLyric(
-            SAMPLE_ENGLISH,
+            // The lyric is the words' own English, so the translation under it says something else.
+            if (showTranslation) SAMPLE_WORDS.joinToString(" ") { it.second } else SAMPLE_ENGLISH,
             number = SAMPLE_AYAH_1,
             arabicMarks = arabicMarks,
         )
+        if (showTranslation) {
+            Spacer(Modifier.height(12.dp))
+            PreviewTranslation()
+        }
         PageBreak(
             page = SAMPLE_PAGE,
             script = pageNumberScript,
@@ -1187,22 +1225,20 @@ private fun PreviewScrollBody(
         arabicMarks = arabicMarks,
         showGloss = showGloss,
     )
-    if (!arabicOnly) {
-        if (showTransliteration) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = SAMPLE_TRANSLIT,
-                fontFamily = TranslationFontFamily,
-                fontSize = PreviewLyricSize * 13f / 18f,
-                lineHeight = 1.4.em,
-                style = MaterialTheme.typography.bodyLarge,
-                color = QuranTheme.ink.tertiary,
-            )
-        }
-        if (showTranslation) {
-            Spacer(Modifier.height(12.dp))
-            PreviewTranslation()
-        }
+    if (showTransliteration && !arabicOnly) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = SAMPLE_TRANSLIT,
+            fontFamily = TranslationFontFamily,
+            fontSize = PreviewLyricSize * 13f / 18f,
+            lineHeight = 1.4.em,
+            style = MaterialTheme.typography.bodyLarge,
+            color = QuranTheme.ink.tertiary,
+        )
+    }
+    if (showTranslation) {
+        Spacer(Modifier.height(12.dp))
+        PreviewTranslation()
     }
     if (showNote) {
         Spacer(Modifier.height(12.dp))
@@ -1213,7 +1249,7 @@ private fun PreviewScrollBody(
         script = pageNumberScript,
         contentPadding = PreviewFolioPad,
     )
-    if (arabicOnly) {
+    if (arabicOnly && !showTranslation) {
         PreviewArabicLine(
             SAMPLE_ARABIC_2,
             number = SAMPLE_AYAH_2,

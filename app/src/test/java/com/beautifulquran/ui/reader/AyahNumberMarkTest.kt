@@ -43,6 +43,15 @@ class AyahNumberMarkTest {
     }
 
     @Test
+    fun `a chapter goes inside the cups, before the verse`() {
+        val w = wordJoiner
+        assertEquals(
+            "\u2066${w}﴾${w}2${w}:${w}9${w}2${w}﴿${w}\u2069",
+            formatAyahNumberMark(92, useArabicIndicDigits = false, ltr = true, chapter = 2),
+        )
+    }
+
+    @Test
     fun `mushaf mark is end-of-ayah plus Arabic-Indic digits`() {
         assertEquals(
             "\u06DD${wordJoiner}١${wordJoiner}٢",

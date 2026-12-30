@@ -16,6 +16,10 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
     body: 'Word-by-word translation, transliteration, and QCF layout from the Quran Foundation authenticated Content API, held in a seven-day local cache. Governed by the QF Developer Terms.',
   },
   {
+    title: 'Other translations and tafsir',
+    body: 'The translations of Abdel Haleem, Hilali & Khan, Maududi, Pickthall, Taqi Usmani and Yusuf Ali, Tafsir Ibn Kathir (Abridged), Ma’arif al-Quran by Mufti Muhammad Shafi and Tazkirul Quran by Maulana Wahiduddin Khan, in English, provided by Quran Foundation through its Content API and kept on your device. Governed by the QF Developer Terms.',
+  },
+  {
     title: 'Roots and morphology',
     body: 'Root, lemma, and morphological annotation from the Quranic Arabic Corpus (corpus.quran.com), © Kais Dukes, University of Leeds. Free with attribution and link.',
   },
@@ -33,7 +37,7 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
   },
   {
     title: 'English typeface',
-    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. Font licenses accompany the app.',
+    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. The tafsir’s Arabic is cut from Scheherazade New by SIL Global (SIL OFL 1.1). Font licenses accompany the app.',
   },
   {
     title: 'Arabic typefaces and ad-Duri text',

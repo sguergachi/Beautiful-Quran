@@ -252,3 +252,56 @@
 p.verse-annotation-text:focus-visible {
   text-decoration: underline dotted rgb(from var(--annotation) r g b / 0.4);
 }
+
+/* —— Tafsir (docs/ANNOTATIONS.md): upright book type, where the reader's note is italic —— */
+.verse-tafsir {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 400ms var(--recede-ease, ease),
+    opacity 400ms var(--recede-ease, ease);
+}
+.verse-tafsir[data-hidden] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.verse-tafsir-inner {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  font-family: 'Tafsir Arabic', var(--font-body);
+  font-size: calc(15px * (0.9 + 0.1 * var(--font-scale, 1)));
+  line-height: calc(22px * (0.9 + 0.1 * var(--font-scale, 1)));
+  font-feature-settings: var(--features-prose);
+  color: var(--ink-rung-secondary);
+}
+.verse-tafsir-inner:focus-visible {
+  outline: 1px dotted currentColor;
+}
+.verse-tafsir-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+  /* A tall U+FDFA on the line cut off reaches up into this one. */
+  clip-path: inset(0 0 2px);
+}
+.verse-tafsir-label {
+  display: block;
+  /* The commentary is a different voice: the translation's gap above it. */
+  padding: calc(var(--voice-gap, 12px) + 4px) 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-feature-settings: var(--features-small-caps);
+  color: var(--ink-rung-muted);
+}

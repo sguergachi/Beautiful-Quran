@@ -237,7 +237,9 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
 2. **The data pipeline is a build step, not app code.** All data messiness
    (source mismatches, basmalah offsets, truncated upstream files) is resolved
    in `tools/build_db.py` with validation. The app assumes a clean, consistent,
-   read-only database — never add data-repair logic to the app.
+   read-only database — never add data-repair logic to the app. The one exception is
+   text downloaded from Quran Foundation, which no build step sees: `translationText` and
+   `tafsirPassage` in `:shared` put right the lost spaces and stray codes of its source.
 3. **`HighlightEngine` stays pure.** It is a pure function over immutable data
    with no Android dependencies, and it is where sync correctness lives. Keep
    it that way, and keep its unit tests passing and extended.
@@ -467,7 +469,7 @@ this document combined: `ReaderComponents.kt` (~36k tokens),
 | `docs/GLIMMER.md` | Nightfall glimmer lifecycle, repeat retriggering, halo rendering, tuning, and visual checks |
 | `docs/PAPER_INK.md` | Paper theme's wet-ink pipeline: one generator + shader every reader surface draws through, its fallbacks and tuning |
 | `docs/LIGHT_INK.md` | Light ink, the glow themes' counterpart of paper ink (dispersion, corona, glass, film, the voice as light): Ink Lab → Light ink, on by default |
-| `docs/ANNOTATIONS.md` | Verse annotations (ḥawāshī) — reader's notes now, scholars' glosses later |
+| `docs/ANNOTATIONS.md` | Verse annotations (ḥawāshī) — reader's notes, and the tafsirs |
 | `docs/ROOT_VIEWER.md` | Hold-to-reveal root lexicon — concordance counts, ayah jumps, QAC data |
 | `docs/SEARCH.md` | Home search ranking, exact quotes, QAC roots, QSAC concepts, asset rebuild |
 | `docs/SHARE.md` | Gather mode and verse sharing — text + full-ink image shipped; video proposed |

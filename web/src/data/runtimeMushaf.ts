@@ -503,28 +503,7 @@ export class RuntimeMushafCache {
     this.apiCalls += 1
     this.requestsSettled = false
     this.notifyDiagnostics()
-    const response = await this.fetchImpl(this.requestUrl(path), {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(180_000),
-    })
-    const declared = Number(response.headers.get('content-length'))
-    if (Number.isFinite(declared) && declared > MAX_RESPONSE_CHARS) {
-      throw new Error('Content API response exceeded size limit')
-    }
-    const body = await response.text()
-    if (body.length > MAX_RESPONSE_CHARS) throw new Error('Content API response exceeded size limit')
-    // Only sync checkpoint failures trigger bootstrap; snapshot/supplement
-    // failures must retain the prior cache and use ordinary retry backoff.
-    const syncRequest = path.split('?')[0] === '/api/v4/resources/sync'
-    if (syncRequest && [400, 404, 410].includes(response.status)) {
-      throw new ResyncRequired()
-    }
-    const parsed = JSON.parse(body) as unknown
-    if (response.status === 403 && object(object(parsed).error).code === 'qf_access_revoked') {
-      throw new AccessRevoked('QF content access was revoked')
-    }
-    if (!response.ok) throw new ServerFailure(`Content API returned ${response.status}`)
-    return parsed
+    return fetchContent(this.baseUrl + relativePath(path), this.fetchImpl)
   }
 
   private markRequestsSettled() {
@@ -532,13 +511,35 @@ export class RuntimeMushafCache {
     this.notifyDiagnostics()
   }
 
-  private requestUrl(path: string): string {
-    return this.baseUrl + relativePath(path)
-  }
-
   private notifyDiagnostics() {
     for (const listener of this.diagnosticListeners) listener()
   }
+}
+
+/** One request through the Worker, its failures sorted into what the caches do about them. */
+export async function fetchContent(url: string, fetchImpl: typeof fetch, timeoutMs = 180_000): Promise<unknown> {
+  const response = await fetchImpl(url, {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_CHARS) {
+    throw new Error('Content API response exceeded size limit')
+  }
+  const body = await response.text()
+  if (body.length > MAX_RESPONSE_CHARS) throw new Error('Content API response exceeded size limit')
+  // Only sync checkpoint failures trigger bootstrap; snapshot/supplement
+  // failures must retain the prior cache and use ordinary retry backoff.
+  const syncRequest = url.split('?')[0].endsWith('/api/v4/resources/sync')
+  if (syncRequest && [400, 404, 410].includes(response.status)) {
+    throw new ResyncRequired()
+  }
+  const parsed = JSON.parse(body) as unknown
+  if (response.status === 403 && object(object(parsed).error).code === 'qf_access_revoked') {
+    throw new AccessRevoked('QF content access was revoked')
+  }
+  if (!response.ok) throw new ServerFailure(response.status)
+  return parsed
 }
 
 function loadCanonicalWords(): Map<string, string[]> {
@@ -654,8 +655,12 @@ function wordSupplements(verseKey: string, response: Record<string, unknown>) {
 export const MAX_CATCH_UP_PAGES = 10
 
 class ResyncRequired extends Error {}
-class AccessRevoked extends Error {}
-class ServerFailure extends Error {}
+export class AccessRevoked extends Error {}
+export class ServerFailure extends Error {
+  constructor(readonly status: number) {
+    super(`Content API returned ${status}`)
+  }
+}
 
 function mushafWord(value: unknown): RuntimeMushafWord {
   const row = object(value)
@@ -718,19 +723,19 @@ function withoutExpiringSupplements(value: StoredMushaf): StoredMushaf {
   }
 }
 
-function object(value: unknown): Record<string, unknown> {
+export function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected object')
   return value as Record<string, unknown>
 }
-function array(value: unknown): unknown[] {
+export function array(value: unknown): unknown[] {
   if (!Array.isArray(value)) throw new Error('Expected array')
   return value
 }
-function integer(value: unknown, name: string): number {
+export function integer(value: unknown, name: string): number {
   if (!Number.isInteger(value)) throw new Error(`QF field ${name} is missing`)
   return Number(value)
 }
-function string(value: unknown, name: string): string {
+export function string(value: unknown, name: string): string {
   if (typeof value !== 'string') throw new Error(`QF field ${name} is missing`)
   return value
 }
@@ -743,12 +748,12 @@ function relativePath(value: unknown): string {
 function fresh(updated: number, now: number) {
   return now - updated >= 0 && now - updated <= QF_MAX_CACHE_AGE_MS
 }
-function refreshDue(updated: number, now: number) {
+export function refreshDue(updated: number, now: number) {
   const age = now - updated
   return age < 0 || age > QF_REVALIDATE_AFTER_MS
 }
 
-const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 5 * 60_000] as const
+export const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 5 * 60_000] as const
 
 export const QF_CONTENT_BASE_URL = import.meta.env.VITE_QF_CONTENT_BASE_URL ||
   'https://beautiful-quran.sguergachi.workers.dev'

@@ -70,7 +70,7 @@ data class ScrollArabicType(val fontFamily: FontFamily, val sizeScale: Float) {
         if (fontFamily == QuranTextFontFamily) copy(fontFamily = quranTextFontFamily(riwaya)) else this
 }
 
-private val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_regular))
+internal val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_regular))
 
 /** Scheherazade New (SIL Global, SIL OFL 1.1); alef 0.700 em. */
 private val ScheherazadeScrollType = ScrollArabicType(ScheherazadeFontFamily, 0.633f / 0.700f)

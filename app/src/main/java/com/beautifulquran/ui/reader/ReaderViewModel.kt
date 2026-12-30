@@ -6,6 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.beautifulquran.data.BookmarkRepository
 import com.beautifulquran.data.AnnotationRepository
+import com.beautifulquran.data.ChapterTafsir
+import com.beautifulquran.data.TafsirEdition
+import com.beautifulquran.data.TafsirRepository
+import com.beautifulquran.data.TranslationRepository
+import com.beautifulquran.data.changes
 import com.beautifulquran.data.EducationMoment
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.DevProfiling
@@ -19,6 +24,8 @@ import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.data.model.TranslationEdition
+import com.beautifulquran.domain.source
 import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.FastForwardPolicy
@@ -56,6 +63,7 @@ import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.playback.verseGapFollows
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
@@ -68,8 +76,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -371,6 +383,8 @@ class ReaderViewModel(
     private val bookmarks: BookmarkRepository,
     val player: PlayerController,
     private val annotations: AnnotationRepository,
+    val tafsirs: Map<TafsirEdition, TafsirRepository>,
+    private val translations: Map<TranslationEdition, TranslationRepository>,
     private val englishBookCache: EnglishBookCache,
 ) : ViewModel() {
 
@@ -552,6 +566,56 @@ class ReaderViewModel(
         combine(annotations.annotations, loadedSurah) { all, surah ->
             all.filter { it.surahId == surah }.associate { it.ayah to it.text }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
+    /** The surah on screen's commentary; empty while switched off. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val tafsirForSurah: StateFlow<ChapterTafsir> =
+        combine(
+            loadedSurah,
+            settings.settings.map { it.tafsirEnabled to it.tafsirEdition }.distinctUntilChanged(),
+        ) { surah, (enabled, edition) -> surah.takeIf { enabled && it > 0 } to edition }
+            .flatMapLatest { (surah, edition) ->
+                val source = tafsirs.getValue(edition)
+                if (surah == null) flowOf(ChapterTafsir(edition))
+                else source.revision.mapLatest { ChapterTafsir(edition, surah, source.passages(surah), source.downloaded()) }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), ChapterTafsir())
+
+    /** Every scholar's on the surah on screen, for the tafsir page: read only while it is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allTafsirsForSurah: StateFlow<Map<TafsirEdition, ChapterTafsir>> =
+        combine(loadedSurah, combine(tafsirs.values.map { it.revision }) { it.sum() }) { surah, _ -> surah }
+            .mapLatest { surah ->
+                if (surah <= 0) emptyMap()
+                else tafsirs.mapValues { (edition, source) ->
+                    ChapterTafsir(edition, surah, source.passages(surah), source.downloaded())
+                }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
+    /** That surah's number, and its other downloaded translations by verse, for the tafsir page. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val translationsForSurah: StateFlow<Pair<Int, Map<TranslationEdition, Map<Int, String>>>> =
+        combine(loadedSurah, combine(translations.values.map { it.revision }) { it.sum() }) { surah, _ -> surah }
+            .mapLatest { surah ->
+                surah to if (surah <= 0) emptyMap()
+                else translations.mapValues { it.value.verses(surah) }.filterValues { it.isNotEmpty() }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0 to emptyMap())
+
+    /** The verse at the reading line: works still downloading start from there. */
+    fun readTextsNear(surahId: Int, ayah: Int) = (tafsirs.values + translations.values).forEach { it.near(surahId, ayah) }
+
+    /** Opened on the tafsir page, which asks for it as plainly as Settings does. */
+    fun openTafsir(edition: TafsirEdition) {
+        settings.update { it.copy(keptTexts = it.keptTexts + edition.source.resourceId) }
+        // Asked for before, the setting does not change, yet its download may have been held up.
+        tafsirs.getValue(edition).refreshIfNeeded()
+    }
+
     /** Raw segments for seek / Timings Lab; prepared tables power the poll. */
     private var timings: Map<Int, List<Segment>> = emptyMap()
     /** Per-ayah repeat/high-water tables built once at load — hot-path lookups
@@ -1019,6 +1083,10 @@ class ReaderViewModel(
         // The chosen reading's own English lands a moment after its chapter first opens.
         viewModelScope.launch {
             repository.readingEnglishChanged?.collect { if (it == selectedRiwaya()) rereadContent() }
+        }
+        // Another translation chosen, or the chosen one arriving or deleted.
+        viewModelScope.launch {
+            translations.changes(settings.settings.map { it.translationEdition }).drop(1).collect { rereadContent() }
         }
     }
 

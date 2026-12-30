@@ -56,7 +56,11 @@ fun settingsDefaults(): dynamic {
     o.showWordGloss = s.showWordGloss
     o.showTransliteration = s.showTransliteration
     o.showTranslation = s.showTranslation
+    o.translationEdition = name(s.translationEdition)
     o.annotationsEnabled = s.annotationsEnabled
+    o.tafsirEnabled = s.tafsirEnabled
+    o.tafsirEdition = name(s.tafsirEdition)
+    o.keptTexts = s.keptTexts.toTypedArray()
     o.soundEffectsEnabled = s.soundEffectsEnabled
     o.themeMode = name(s.themeMode)
     o.ayahSelectorSide = name(s.ayahSelectorSide)

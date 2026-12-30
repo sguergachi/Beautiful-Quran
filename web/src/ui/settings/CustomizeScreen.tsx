@@ -1,3 +1,6 @@
+import { TAFSIR_SOURCES, type TafsirEdition } from '../../shared/Tafsir'
+import type { TranslationEdition } from '../../shared/Translation'
+import { tafsirChoice, translationChoice, translationsKept } from '../../data/texts'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { appStore } from '../../store/appStore'
 import { FontSizeControl } from '../kit/FontSizeControl'
@@ -48,6 +51,8 @@ const ENGLISH_LEAF_OPTIONS: { value: EnglishLeafText; label: string }[] = [
   { value: 'translation', label: 'Translation' },
   { value: 'gloss', label: 'Word by word' },
 ]
+
+const TAFSIR_OPTIONS = TAFSIR_SOURCES.map(({ edition, scholar }) => ({ value: edition, label: scholar }))
 
 const VERSE_OPTIONS = [
   { value: 'arabic' as const, label: 'Arabic' },
@@ -125,6 +130,7 @@ export function CustomizeScreen({
   const bookSpreadScreen = useBookSpreadScreen()
   const layout = settings.readingLayout
   const scroll = showsScrollChrome(layout)
+  const translations = translationsKept(settings)
   const themeSection = (
     <section className="settings-section">
             <h2>Theme</h2>
@@ -253,55 +259,66 @@ export function CustomizeScreen({
           {/* The scroll layout's toggles: 20px stand-off, then even 12px rows. */}
           <CustomizeReveal visible={scroll}>
             <div className="customize-toggles">
+              <CustomizeReveal visible>
+                <PaperSwitch
+                  id="setting-translation"
+                  label="Ayah translation"
+                  checked={settings.showTranslation}
+                  checkParams={checkParams}
+                  paintToken={checkPaintToken}
+                  onChange={(checked) => {
+                    const patch = applyAyahTranslation(settings, checked)
+                    const movesToArabic =
+                      patch.readingMode === 'arabic_only' &&
+                      document.activeElement?.id === 'setting-translation'
+                    appStore.updateSettings(patch)
+                    if (movesToArabic) {
+                      requestAnimationFrame(() => {
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            '[aria-label="View"] button[aria-label="Arabic"]',
+                          )
+                          ?.focus()
+                      })
+                    }
+                  }}
+                />
+              </CustomizeReveal>
+              {/* More are downloaded in Settings, under Translations & tafsir. */}
+              <CustomizeReveal visible={settings.showTranslation && translations.length > 1}>
+                <PaperSegmented
+                  aria-label="Translation"
+                  value={settings.translationEdition}
+                  brushParams={brushParams}
+                  paintToken={paintToken}
+                  options={translations.map(({ edition, name }) => ({ value: edition, label: name }))}
+                  onChange={(v) => appStore.updateSettings(translationChoice(settings, v as TranslationEdition))}
+                />
+              </CustomizeReveal>
               <CustomizeReveal visible={scroll && showsWordGlossChrome(settings.readingMode)}>
-                <div className="customize-toggle-group">
-                  <PaperSwitch
-                    id="setting-translation"
-                    label="Ayah translation"
-                    checked={settings.showTranslation}
-                    checkParams={checkParams}
-                    paintToken={checkPaintToken}
-                    onChange={(checked) => {
-                      const patch = applyAyahTranslation(settings, checked)
-                      const movesToArabic =
-                        patch.readingMode === 'arabic_only' &&
-                        document.activeElement?.id === 'setting-translation'
-                      appStore.updateSettings(patch)
-                      if (movesToArabic) {
-                        requestAnimationFrame(() => {
-                          document
-                            .querySelector<HTMLButtonElement>(
-                              '[aria-label="View"] button[aria-label="Arabic"]',
-                            )
-                            ?.focus()
-                        })
-                      }
-                    }}
-                  />
-                  <PaperSwitch
-                    id="setting-gloss"
-                    label="Word-by-word translation"
-                    checked={settings.showWordGloss}
-                    checkParams={checkParams}
-                    paintToken={checkPaintToken}
-                    onChange={(checked) => {
-                      const patch = applyWordGloss(settings, checked)
-                      const movesToArabic =
-                        patch.readingMode === 'arabic_only' &&
-                        document.activeElement?.id === 'setting-gloss'
-                      appStore.updateSettings(patch)
-                      if (movesToArabic) {
-                        requestAnimationFrame(() => {
-                          document
-                            .querySelector<HTMLButtonElement>(
-                              '[aria-label="View"] button[aria-label="Arabic"]',
-                            )
-                            ?.focus()
-                        })
-                      }
-                    }}
-                  />
-                </div>
+                <PaperSwitch
+                  id="setting-gloss"
+                  label="Word-by-word translation"
+                  checked={settings.showWordGloss}
+                  checkParams={checkParams}
+                  paintToken={checkPaintToken}
+                  onChange={(checked) => {
+                    const patch = applyWordGloss(settings, checked)
+                    const movesToArabic =
+                      patch.readingMode === 'arabic_only' &&
+                      document.activeElement?.id === 'setting-gloss'
+                    appStore.updateSettings(patch)
+                    if (movesToArabic) {
+                      requestAnimationFrame(() => {
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            '[aria-label="View"] button[aria-label="Arabic"]',
+                          )
+                          ?.focus()
+                      })
+                    }
+                  }}
+                />
               </CustomizeReveal>
               {/* Written under each word, so it needs the word tiles. */}
               <CustomizeReveal visible={scroll && showsWordTiles(settings.readingMode, settings.showWordGloss)}>
@@ -322,6 +339,24 @@ export function CustomizeScreen({
                 paintToken={checkPaintToken}
                 onChange={(checked) => appStore.updateSettings({ annotationsEnabled: checked })}
               />
+              <PaperSwitch
+                id="setting-tafsir"
+                label="Tafsir"
+                checked={settings.tafsirEnabled}
+                checkParams={checkParams}
+                paintToken={checkPaintToken}
+                onChange={(checked) => appStore.updateSettings({ tafsirEnabled: checked })}
+              />
+              <CustomizeReveal visible={settings.tafsirEnabled}>
+                <PaperSegmented
+                  aria-label="Tafsir scholar"
+                  value={settings.tafsirEdition}
+                  brushParams={brushParams}
+                  paintToken={paintToken}
+                  options={TAFSIR_OPTIONS}
+                  onChange={(v) => appStore.updateSettings(tafsirChoice(settings, v as TafsirEdition))}
+                />
+              </CustomizeReveal>
             </div>
           </CustomizeReveal>
 

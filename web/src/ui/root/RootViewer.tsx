@@ -1,10 +1,7 @@
 import { concordanceReturnTarget } from './backToPlace'
 import { backToPlace } from './backToPlaceStore'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import './rootCollapsedTitle.css'
-import { useBookSpread, useLooseSheetSlot } from '../paper/bookSpread'
-import { SHEET_LAY_SCHEDULE, playFlip } from '../paper/pageTurnSounds'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ReferenceBleed, ReferenceSheet, useCollapsedTitle, type SheetPage } from './ReferenceSheet'
 import { appStore, useAppSelector, type RootViewerState } from '../../store/appStore'
 import { IconClose, IconVolumeUp } from '../icons/PlaybackIcons'
 import { useBackClose } from '../backStack'
@@ -34,11 +31,6 @@ import {
   ROOT_OCCURRENCE_PREVIEW_LIMIT,
   ROOT_RELATED_FORM_PREVIEW_LIMIT,
 } from './rootViewerSections'
-
-/** Exit hole duration — keep in sync with `.ink-bleed[data-closing]`. */
-const BLEED_OUT_MS = 420
-/** The loose sheet drawn back off the page — `root-sheet-out` in styles.css. */
-const SHEET_OUT_MS = 460
 
 /** Lane prose: Arabic mushaf face, quiet citations; glue "see" to its target. */
 function LexiconProse({ text }: { text: string }) {
@@ -94,19 +86,23 @@ function occurrences(count: number) {
   return `${count} ${count === 1 ? 'occurrence' : 'occurrences'}`
 }
 
-function ExplainedHeading({
+export function ExplainedHeading({
   label,
   explanation,
   kind = 'label',
   id,
   iconNudgePx = 0,
+  trailing,
 }: {
   label: string
-  explanation: string
+  /** Behind an ⓘ. */
+  explanation?: string
   kind?: 'label' | 'section'
   id?: string
   /** Optical lift for the ⓘ, in px (ROOT needs a hair more than LEMMA). */
   iconNudgePx?: number
+  /** Stands after the rule. */
+  trailing?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const helpId = useId()
@@ -114,17 +110,20 @@ function ExplainedHeading({
     <div className="root-explained">
       <h2 id={id} className={kind === 'section' ? 'root-section-title' : 'root-label'}>
         <span>{label}</span>
-        <button
-          type="button"
-          className="root-info-button"
-          style={iconNudgePx ? { top: `${-iconNudgePx}px` } : undefined}
-          aria-label={`Explain ${label.toLowerCase()}`}
-          aria-expanded={open}
-          aria-controls={helpId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          ⓘ
-        </button>
+        {explanation ? (
+          <button
+            type="button"
+            className="root-info-button"
+            style={iconNudgePx ? { top: `${-iconNudgePx}px` } : undefined}
+            aria-label={`Explain ${label.toLowerCase()}`}
+            aria-expanded={open}
+            aria-controls={helpId}
+            onClick={() => setOpen((value) => !value)}
+          >
+            ⓘ
+          </button>
+        ) : null}
+        {trailing}
       </h2>
       {open ? <p className="root-explanation" id={helpId}>{explanation}</p> : null}
     </div>
@@ -139,35 +138,16 @@ function ExplainedHeading({
 export function RootViewer() {
   const rv = useAppSelector((s) => s.rootViewer)
   const closing = useAppSelector((s) => s.rootViewerClosing)
-  const presentation = useAppSelector((s) => s.settings.pagePresentation)
-  const spread = useBookSpread(presentation)
-  const slot = useLooseSheetSlot()
-  const sheet = spread && slot != null
-  const open = rv != null
-  useBackClose(open && !closing, () => appStore.closeRootViewer())
-
-  useEffect(() => {
-    if (!closing) return
-    const timer = window.setTimeout(
-      () => appStore.finishCloseRootViewer(),
-      (sheet ? SHEET_OUT_MS : BLEED_OUT_MS) + 80,
-    )
-    return () => window.clearTimeout(timer)
-  }, [closing, sheet])
-
-  // Paper on paper, once as the sheet is laid; another word on a sheet
-  // already down changes its ink, not the sheet.
-  useEffect(() => {
-    if (!open || !sheet) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    playFlip(SHEET_LAY_SCHEDULE)
-  }, [open, sheet])
-
+  useBackClose(rv != null && !closing, () => appStore.closeRootViewer())
   if (!rv) return null
-  return sheet
-    ? createPortal(<RootViewerBleed closing={closing} rv={rv} page="verso" />, slot)
-    : <RootViewerBleed closing={closing} rv={rv} />
+  return (
+    <ReferenceSheet closing={closing} onClosed={closeRoot}>
+      {(page) => <RootViewerBleed closing={closing} rv={rv} page={page} />}
+    </ReferenceSheet>
+  )
 }
+
+const closeRoot = () => appStore.finishCloseRootViewer()
 
 function RootViewerBleed({
   closing,
@@ -176,54 +156,9 @@ function RootViewerBleed({
 }: {
   closing: boolean
   rv: RootViewerState
-  /** The page of the spread the loose sheet lies on; absent for the phone's bleed. */
-  page?: 'recto' | 'verso'
+  page?: SheetPage
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const ownsFocus = useRef(false)
-  const returnFocus = useRef<Element | null>(null)
-  useLayoutEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    // Strict Mode replays layout effects; preserve the first real origin.
-    returnFocus.current ??= document.activeElement
-    const previous = returnFocus.current
-    const { sheet: originSheet, readerOpenRevision: originRevision } =
-      appStore.getSnapshot()
-    // App owns desktop page/slot inertness across every stack transition.
-    // The phone bleed lives inside the reader, so only its siblings are covered.
-    const covered: (Element | null)[] = page
-      ? []
-      : Array.from(root.parentElement?.children ?? []).filter(
-          // The Repeat spread opens above the bleed.
-          (node) => node !== root && !(node instanceof HTMLDialogElement) && !node.classList.contains('repeat-spread'),
-        )
-    if (page !== 'verso')
-      covered.push(document.querySelector<HTMLElement>('#playback-pin'))
-    const saved = covered
-      .filter((node): node is HTMLElement => node instanceof HTMLElement)
-      .map((node) => [node, node.inert] as const)
-    for (const [node] of saved) node.inert = true
-    // A resize lays this sheet afresh under an open Repeat spread: that keeps the keyboard.
-    if (!document.activeElement?.closest('.repeat-spread')) root.focus({ preventScroll: true })
-    return () => {
-      const restore = ownsFocus.current
-      for (const [node, inert] of saved) node.inert = inert
-      // Wait for App to uncover the originating page in the same commit.
-      if (restore && previous instanceof HTMLElement) {
-        queueMicrotask(() => {
-          const current = appStore.getSnapshot()
-          if (
-            current.sheet === originSheet &&
-            current.readerOpenRevision === originRevision &&
-            document.activeElement === document.body &&
-            previous.isConnected &&
-            !previous.closest('[inert]')
-          ) previous.focus({ preventScroll: true })
-        })
-      }
-    }
-  }, [page])
   const sections = useMemo(() => rootOccurrenceSections(rv.occurrences), [rv.occurrences])
   const relatedForms = useMemo(
     () => relatedRootForms(rv.lemmas, rv.lemma, rv.pos),
@@ -248,29 +183,8 @@ function RootViewerBleed({
     setShowAllDictionarySenses(false)
   }, [rv.root, rv.surahId, rv.lemma])
 
-  // Android showTopTitle: once the opening word scrolls under the bar, the
-  // word collapses into the bar with its speaker and "Scroll to top".
   const openingRef = useRef<HTMLElement>(null)
-  const [showTopTitle, setShowTopTitle] = useState(false)
-  useEffect(() => {
-    const root = rootRef.current
-    const opening = openingRef.current
-    if (!root || !opening || typeof IntersectionObserver === 'undefined') return
-    const chrome = root.querySelector<HTMLElement>('.ink-bleed-chrome')
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        const above = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + 1
-        setShowTopTitle(!entry.isIntersecting && above)
-      },
-      { root, rootMargin: `-${chrome?.offsetHeight ?? 60}px 0px 0px 0px`, threshold: 0 },
-    )
-    io.observe(opening)
-    return () => io.disconnect()
-  }, [])
-  const scrollToTop = () => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    rootRef.current?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-  }
+  const { showTopTitle, scrollToTop } = useCollapsedTitle(rootRef, openingRef)
 
   const visibleSections = showAllChapters
     ? sections
@@ -307,31 +221,7 @@ function RootViewerBleed({
     : dictionaryRows.slice(0, DICTIONARY_PREVIEW_SENSES)
 
   return (
-    <div
-      ref={rootRef}
-      tabIndex={-1}
-      role="region"
-      aria-label="Word meanings"
-      onFocusCapture={() => { ownsFocus.current = true }}
-      onBlurCapture={event => {
-        // Removal/inertness can blur to no element before layout cleanup.
-        // A real move to another control relinquishes focus ownership.
-        if (
-          event.relatedTarget instanceof Node &&
-          !event.currentTarget.contains(event.relatedTarget)
-        ) ownsFocus.current = false
-      }}
-      className={page ? 'ink-bleed root-sheet' : 'ink-bleed'}
-      data-page={page}
-      data-closing={closing ? 'true' : undefined}
-      style={{ ['--ox' as string]: '50%', ['--oy' as string]: '35%' }}
-      onAnimationEnd={(event) => {
-        const out = page ? 'root-sheet-out' : 'bleed-out'
-        if (event.target === event.currentTarget && closing && event.animationName === out) {
-          appStore.finishCloseRootViewer()
-        }
-      }}
-    >
+    <ReferenceBleed label="Word meanings" bleedRef={rootRef} page={page} closing={closing} onClosed={closeRoot}>
       <div className="ink-bleed-inner">
         <div className="ink-bleed-chrome">
           <div className="root-collapsed-title" data-visible={showTopTitle && rv.arabic ? 'true' : undefined} inert={!showTopTitle}>
@@ -687,6 +577,6 @@ function RootViewerBleed({
           <a href="https://corpus.quran.com" target="_blank" rel="noreferrer">corpus.quran.com</a>
         </p>
       </div>
-    </div>
+    </ReferenceBleed>
   )
 }

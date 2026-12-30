@@ -1,14 +1,15 @@
 # Verse annotations (ḥawāshī)
 
-An **annotation** is a paragraph of commentary attached to one verse. Today the
-only source is the reader's own hand; the model is built so a scholar's voice —
-a tafsir, a lexical gloss — can join it later without reshaping storage or UI.
+An **annotation** is commentary attached to a verse. There are two voices: the
+reader's own hand, and the [tafsir of Ibn Kathir](#tafsir). They share the place
+under the verse but not storage or type. Everything before "Tafsir" is about the
+reader's own notes.
 
 A reader's own writing on the page: a short note attached to one verse, kept
 in the margin of the sheet it belongs to. This is the app's third piece of
 user data, after settings and bookmarks.
 
-**Status: built on Android and web (reader-written annotations only).** Sections marked *Not yet built*
+**Status: built on Android and web.** Sections marked *Not yet built*
 are spec, not description — everything else describes shipped behaviour.
 
 ## Why it exists, and what it is not
@@ -23,7 +24,7 @@ second document parallel to the Quran. There is no title, no tag, no folder,
 no rich text, no formatting bar. A note is a few sentences in the reader's
 own hand, and it lives beside the verse that provoked it.
 
-It is also not a translation or a tafsir. The app ships one voice for the
+A note is also not a translation or a tafsir. The app ships one voice for the
 scripture and its gloss; the note is visibly, typographically the *reader's*
 voice, and the two must never be confusable.
 
@@ -201,8 +202,8 @@ dependency (invariant #5).
 and `write(surahId, ayah, text)` where blank text removes the entry.
 
 Every annotation carries an [AnnotationSource]. Today only `READER` exists and
-it is the only writable one; a bundled tafsir would be read-only and belong in
-`quran.db`, with this store staying the writable half. The source travels in the
+it is the only writable one. Tafsir is not stored here: it is licensed content
+kept in its own device cache (see [Tafsir](#tafsir)). The source travels in the
 key as a **stable string** (`reader`), never an ordinal, so inserting or
 reordering enum entries can never silently reattribute a reader's own writing to
 a scholar. Unknown sources are dropped on read rather than guessed. Keys written
@@ -224,8 +225,79 @@ Settings → Customize → **Verse annotations** hides every annotation and disa
 gesture on saved ribbons. Stored writing is never deleted — switching it back
 on brings it back wherever its verse is still bookmarked. Mushaf layout hides
 the toggle — a printed page has no annotation margin. The toggle remains for
-scroll readers who want a clean leaf, and because a future scholar's gloss
-must be refusable too.
+scroll readers who want a clean leaf. Tafsir has its own switch.
+
+## Tafsir
+
+One scholar's commentary at a time, in English, under the verses, on Android and
+web: **Ibn Kathir** (abridged), **Mufti Shafi** (Ma'arif al-Quran) or **Wahiduddin
+Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers;
+`TafsirEdition` and its `source` in `:shared` list them. Off at first. Settings →
+**Translations & tafsir** lists them all, to read, download or delete; Customize → **Tafsir**
+switches it and changes scholar while reading. Choosing one downloads the whole work
+once (0.7 to 4 MB) and keeps it for offline reading. It comes in parts, the one with the verse
+on screen first, so the commentary there shows within a moment; one never chosen, downloaded there,
+nor opened on the tafsir page, is never fetched. Stopping one in Settings, or switching Tafsir off,
+leaves its parts where they are, and asking again goes on from there. One Quran Foundation has withdrawn
+is cleared and says so (`TEXT_WITHDRAWN`), with Download to try again. See
+[QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir-and-translations). It is never bundled.
+
+- **Placement.** One passage often explains several verses (Ibn Kathir has 1,895
+  for 6,236 verses). It is set once, under the **last** verse it explains, and its
+  label names the range: *Ibn Kathir · verses 1–11*.
+- **Under the verse** it is the label and three lines, never more. Nothing
+  unfolds on the reading page; a tap opens the tafsir's own page.
+- **The page** (`TafsirPage`, Android and web) is an ink bleed from the tapped
+  text, modelled on the [Root Word Viewer](ROOT_VIEWER.md): the same
+  contrasting sheet, bar, prose measure and section title. Where the held word
+  stands there, here is the chapter's name, ﴾2:92﴿ beneath it, the verse and its
+  translation under its translator's name, set to read as the Arabic's equal (18 to its
+  25, as the English lyric is 22 to 30). On web they share
+  `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
+  page, beside the verse. The whole passage is there, however long.
+- **A work still on its way** carries the Reciters' ring (`keptRing`, 28 dp) at the head of its
+  work line, with one `labelSmall` line under the name: `Verse 92 is coming first · 38%` until its
+  passage is here, then `38% downloaded`, or `Interrupted, trying again · 38%`. The ring keeps one
+  place, folded, waited for or being read, so nothing moves when the passage soaks in beneath
+  it. Whole, it closes over `Kept on this device`, stands 1.4 s and lifts, and the name goes back
+  to the rule. It is a gauge, so it holds no glyph and takes no press. Rejected: a sentence where
+  the passage will be, which said nothing of how long; a bar (see DESIGN.md, *Progress is a ring*);
+  and grey stand-in lines, which are marks on the paper that mean nothing.
+- **Other translations** stands folded above the scholars once more than one is on the
+  device: the verse in each of the others, under its translator's name.
+- **The scholars, one under another.** The one chosen in Customize is first and
+  open; the others wait folded, each a title and its work. A tap on a title opens
+  or folds it, several may be open at once, and they stay so from verse to verse.
+  The choice in Customize is left alone. A title holds at the top while its
+  passage is read, so folding it is always one tap. Opening one that is not on
+  the device downloads it.
+- **Headings.** Ma'arif al-Quran has some 3,400 headings and tags none, so in a
+  passage without heading tags a short line that opens with a capital and never
+  closes its sentence is set as one (`looksLikeHeading`).
+- **Air.** Things that belong together stand together: a heading with what it opens, quoted
+  Arabic with the English of it (2) and apart from what came before (18). Paragraphs are 14
+  apart, headings 36 (`airBefore`, `tafsirPage.css`). The bar is 48 deep, shallower than the
+  word viewer's, because a title holds beneath it; the title's own space above stays behind
+  in the page, so the two take under 100 together. The ✕ stands over the chevrons.
+- **Verse to verse.** *‹ Verse 11* and *Verse 13 ›* stand at the page's foot
+  (web: the arrow keys too) and go one verse at a time within the chapter. A
+  verse inside a longer passage shows that passage (`tafsirExplaining`) and
+  says *on verses 11–12*; a verse he does not cover says so. The reader
+  follows underneath, so closing uncovers the verse last read about.
+- **Type.** Upright book face in secondary ink, never the maroon italic: the
+  scholar's words and the reader's must not be confusable. Quoted Arabic is set
+  right to left in Scheherazade, which on web is a renamed cut of its Arabic
+  (`tafsir_arabic.woff2`). It also draws the ﷺ in the prose, which other fonts
+  set over the lines around it.
+- **Recitation** clears it from the page as it does notes. The verse being read
+  is held still when the commentary returns, arrives, or is switched off
+  (`ReaderFocusController.holdFocusedAyah`, web `HoldVerse`); otherwise Play starts from
+  whichever verse slid into its place.
+- Only the scrolling reader shows it. A Mushaf page has no room for it.
+
+`:shared` `domain/Tafsir.kt` turns the source's HTML into plain blocks for both
+apps, lazily and with a hand-written scanner: parsing a whole chapter up front
+took seconds on Android.
 
 ## Export *(not yet built)*
 

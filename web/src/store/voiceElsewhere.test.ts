@@ -11,7 +11,7 @@ const voice = { nowPlaying: { surahId: 2, ayah: 4, reciterId: 1 }, isPlaying: tr
 
 beforeAll(async () => {
   vi.stubGlobal('window', { addEventListener: vi.fn(), setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() })
-  vi.doMock('../data/runtimeMushaf', () => ({ runtimeMushafCache: { subscribe: vi.fn(), subscribeDiagnostics: vi.fn() } }))
+  vi.doMock('../data/runtimeMushaf', () => ({ QF_CONTENT_BASE_URL: 'https://content.example', runtimeMushafCache: { subscribe: vi.fn(), subscribeDiagnostics: vi.fn() } }))
   vi.doMock('../data/readingEnglish', () => ({ readingEnglish: { subscribe: vi.fn() } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     surahContent: content, timings: () => new Map(), verseJoin: () => null,

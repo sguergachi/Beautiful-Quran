@@ -60,6 +60,13 @@ internal val ACKNOWLEDGEMENTS = listOf(
             "Governed by the QF Developer Terms.",
     ),
     Acknowledgement(
+        title = "Other translations and tafsir",
+        body = "The translations of Abdel Haleem, Hilali & Khan, Maududi, Pickthall, Taqi Usmani " +
+            "and Yusuf Ali, Tafsir Ibn Kathir (Abridged), Ma'arif al-Quran by Mufti Muhammad Shafi and Tazkirul " +
+            "Quran by Maulana Wahiduddin Khan, in English, provided by Quran Foundation through " +
+            "its Content API and kept on your device. Governed by the QF Developer Terms.",
+    ),
+    Acknowledgement(
         title = "Roots and morphology",
         body = "Root, lemma, and morphological annotation from the Quranic Arabic Corpus " +
             "(corpus.quran.com), © Kais Dukes, University of Leeds. Free with attribution and link.",

@@ -157,6 +157,7 @@ import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.domain.EnglishTypography
+import com.beautifulquran.domain.TafsirPassage
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.RepeatRewind
 import com.beautifulquran.domain.englishRevealDurationMs
@@ -248,34 +249,33 @@ internal fun formatAyahNumberMark(
      * LTR-isolated form, or bidi mirroring turns its cups outward.
      */
     ltr: Boolean = !useArabicIndicDigits,
+    /** Given, the mark reads chapter:verse. */
+    chapter: Int? = null,
 ): String {
-    val digits = if (useArabicIndicDigits) number.toArabicIndic() else number.toString()
+    val digits = listOfNotNull(chapter, number)
+        .joinToString(":") { if (useArabicIndicDigits) it.toArabicIndic() else it.toString() }
     val raw = if (ltr) "\u2066﴾$digits﴿\u2069" else "﴿$digits﴾"
     return raw.toCharArray().joinToString("\u2060")
 }
 
-/** Appends a mark with Hafs cups and, for Western digits, explicitly book-face ones. */
+/** Appends a mark with Hafs cups and, for what that face lacks (Western digits, the colon), the book's. */
 internal fun AnnotatedString.Builder.appendAyahNumberMark(
     number: Int,
     useArabicIndicDigits: Boolean,
     style: SpanStyle,
     bookFontFamily: FontFamily,
     ltr: Boolean = !useArabicIndicDigits,
+    chapter: Int? = null,
 ) {
     val start = length
+    val mark = formatAyahNumberMark(number, useArabicIndicDigits, ltr, chapter)
     withStyle(style.copy(fontFamily = HafsFontFamily)) {
-        append(formatAyahNumberMark(number, useArabicIndicDigits, ltr = ltr))
+        append(mark)
     }
-    if (!useArabicIndicDigits) {
-        // Lining: old-style 3 4 5 7 9 hang below the cups' centre.
-        val digitStyle = style.copy(fontFamily = bookFontFamily, fontFeatureSettings = liningFigures(null))
-        // The isolate and the cup each take a character and a word joiner, so
-        // the LTR form opens its digits two units further in than the plain one.
-        val digitsAt = if (ltr) 4 else 2
-        number.toString().indices.forEach { index ->
-            val digitStart = start + digitsAt + index * 2
-            addStyle(digitStyle, digitStart, digitStart + 1)
-        }
+    // Lining: old-style 3 4 5 7 9 hang below the cups' centre.
+    val bookStyle = style.copy(fontFamily = bookFontFamily, fontFeatureSettings = liningFigures(null))
+    mark.forEachIndexed { index, char ->
+        if (char == ':' || char in '0'..'9') addStyle(bookStyle, start + index, start + index + 1)
     }
 }
 
@@ -3236,7 +3236,7 @@ private val ANNOTATION_DELETE_LANE = 20.dp
 
 /** Annotations leaving / returning to the page when recitation starts and stops.
  * Matches the verse ink recess so the whole sheet settles as one move. */
-private const val ANNOTATION_FADE_MS = 400
+internal const val ANNOTATION_FADE_MS = 400
 
 /** Rule ⇄ delete-mark crossfade when the editor opens and closes. */
 private const val ANNOTATION_EDIT_FADE_MS = 220
@@ -3546,6 +3546,10 @@ fun AyahBlock(
     onAnnotationEditDone: (() -> Unit)? = null,
     /** Opens the editor from a saved ribbon hold or a settled note tap. */
     onEditAnnotation: (() -> Unit)? = null,
+    /** The commentary set under this verse: it explains this one and any before it back to its start. */
+    tafsir: TafsirPassage? = null,
+    /** Opens its page, the ink spreading from this point of the window. */
+    onOpenTafsir: (from: Offset) -> Unit = {},
     /** True while recitation is running: annotations leave the page entirely, the
      * same rule the ribbon and rail marks follow. */
     annotationsHidden: Boolean = false,
@@ -3673,9 +3677,9 @@ fun AyahBlock(
     val searchHitWash = rememberSearchHitWash(
         searchTargets.hashCode().takeIf { searchTargets.isNotEmpty() } ?: flashWordPosition,
     )
-    val translationFlashRanges = remember(ayah.translation, searchFlashText, flashWordPosition) {
+    val translationFlashRanges = remember(ayah.rendering, searchFlashText, flashWordPosition) {
         if (flashWordPosition == 0) {
-            SearchHitFlash.textRanges(ayah.translation, searchFlashText)
+            SearchHitFlash.textRanges(ayah.rendering, searchFlashText)
         } else {
             emptyList()
         }
@@ -3899,13 +3903,13 @@ fun AyahBlock(
                     )
                 }
             }
-            if (showTranslation && readingMode == ReadingMode.ARABIC_ENGLISH) {
+            if (showTranslation) {
                 Spacer(Modifier.height(ScrollGrid.VOICE_GAP))
                 // Block alpha stays 1 while recessed (word-level dim); the
                 // translation still needs to recede with the verse.
                 Text(
                     text = highlightMatches(
-                        text = ayah.translation,
+                        text = ayah.rendering,
                         query = searchQuery,
                         mark = searchInk,
                         ink = QuranTheme.ink.secondary,
@@ -3982,6 +3986,27 @@ fun AyahBlock(
                         onDelete = onAnnotationDelete,
                         listCoordinates = listCoordinates,
                         onKeepInView = onKeepAnnotationInView,
+                    )
+                }
+            }
+            // Kept through the fold, so switching it off closes over text rather than a blank.
+            val lastTafsir = remember { mutableStateOf(tafsir) }
+            if (tafsir != null) lastTafsir.value = tafsir
+            AnimatedVisibility(
+                visible = tafsir != null && !annotationsHidden,
+                enter = fadeIn(tween(ANNOTATION_FADE_MS)) +
+                    expandVertically(tween(ANNOTATION_FADE_MS)),
+                exit = fadeOut(tween(ANNOTATION_FADE_MS)) +
+                    shrinkVertically(tween(ANNOTATION_FADE_MS)),
+            ) {
+                lastTafsir.value?.let { passage ->
+                    VerseTafsir(
+                        passage = passage,
+                        fontScale = fontScale,
+                        recess = { translationRecess.value },
+                        // Gathering, the commentary is part of the verse's tap target.
+                        onTap = if (gathering) { _ -> onAyahClick() } else onOpenTafsir,
+                        modifier = Modifier.padding(top = ScrollGrid.VOICE_GAP),
                     )
                 }
             }

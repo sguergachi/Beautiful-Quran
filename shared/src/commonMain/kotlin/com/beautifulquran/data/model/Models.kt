@@ -1,5 +1,8 @@
 package com.beautifulquran.data.model
 
+/** Whose English the verse translation is; `domain/Translation.kt` says what each is. [SAHEEH] is bundled. */
+enum class TranslationEdition { SAHEEH, ABDEL_HALEEM, HILALI_KHAN, MAUDUDI, PICKTHALL, TAQI_USMANI, YUSUF_ALI }
+
 data class Surah(
     val id: Int,
     val nameArabic: String,
@@ -52,6 +55,9 @@ data class Ayah(
     val translation: String,
     val page: Int = 0,
     val words: List<Word>,
+    /** The translation the reader chose. [translation] is always Saheeh International, which the
+     * English Mushaf's pages and word alignment are bound to. */
+    val rendering: String = translation,
 )
 
 /**
@@ -138,6 +144,8 @@ data class SurahContent(
     val aiEnglishAlignmentRecords: Map<Int, EnglishAlignmentRecord> = emptyMap(),
     /** The reading its words are written in, and so the face they are set in. */
     val riwaya: Riwaya = Riwaya.HAFS,
+    /** Whose [Ayah.rendering] the verses carry: the chosen one once it is on the device. */
+    val renderedBy: TranslationEdition = TranslationEdition.SAHEEH,
 )
 
 /** Compiled review decisions; exact text/surface binding is checked before use. */

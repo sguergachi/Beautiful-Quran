@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { appStore, shallowEqual, useAppSelector } from '../store/appStore'
+import { appStore, referencePageOpen, shallowEqual, useAppSelector } from '../store/appStore'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import { glintEnabled } from '../render/inkWash'
 import {
@@ -93,7 +93,7 @@ export function App() {
       readingPlace: s.readingPlace,
       bookmarks: s.bookmarks,
       settings: s.settings,
-      wordSheetOpen: s.rootViewer != null,
+      wordSheetOpen: referencePageOpen(s),
     }),
     shallowEqual,
   )

@@ -58,7 +58,7 @@ export function filterBookmarkSections(
         surah.nameTranslation.toLocaleLowerCase().includes(lowerNeedle) ||
         surah.nameArabic.includes(needle) ||
         String(surah.id) === needle ||
-        foldEnglish(ayah.translation).toLocaleLowerCase().includes(lowerNeedle) ||
+        foldEnglish(ayah.rendering ?? ayah.translation).toLocaleLowerCase().includes(lowerNeedle) ||
         (arabicNeedle.length > 0 &&
           normalizeArabicForSearch(ayah.text).includes(arabicNeedle)) ||
         `${surah.id}:${ayah.number}` === needle,

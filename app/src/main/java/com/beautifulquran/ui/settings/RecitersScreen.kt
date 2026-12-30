@@ -124,7 +124,7 @@ private fun Pending?.affectsChapter(reciterId: Int, surahId: Int): Boolean = whe
 }
 
 /** How long a red bin waits for the tap that deletes. */
-private const val ArmedMs = 4_000L
+internal const val ArmedMs = 4_000L
 private const val ClearPrompt = "Tap again to delete everything"
 
 /** Settings SelectRow rhythm — name + note, no forced cell height. */

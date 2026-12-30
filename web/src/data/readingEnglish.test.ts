@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./runtimeMushaf', () => ({
   QF_CONTENT_BASE_URL: 'https://worker.example',
@@ -26,6 +26,9 @@ function setup() {
   return { world, open }
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+// The worker's other files share its modules: leave none holding these mocks.
+afterAll(() => vi.resetModules())
 
 describe('ReadingEnglish', () => {
   it('asks nothing for Hafs, and once for a reading, then tells who is listening', async () => {
