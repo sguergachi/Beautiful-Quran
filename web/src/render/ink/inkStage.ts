@@ -207,14 +207,14 @@ class InkStage {
   }
 
   private pictureOf(word: InkWord, kind: InkKind, now: number): Inked | null {
-    const { glyph, rtl } = word.parts
+    const { glyph, shell, rtl } = word.parts
     const theme = document.documentElement.getAttribute('data-theme') ?? ''
     if (word.colors?.theme !== theme) word.colors = colorsOf(word.parts, theme)
     if (!glyph.isConnected) return null
     if (word.placed && (glyph.offsetWidth !== word.boxWidth || word.placed.dpr !== (window.devicePixelRatio || 1))) word.misplace()
     if (!word.placed) {
       word.origin ??= pageOrigin(glyph)
-      word.placed = place(glyph, word.origin, rtl)
+      word.placed = place(glyph, shell, word.origin, rtl)
       word.boxWidth = glyph.offsetWidth
       if (!word.placed) return null
     }
@@ -348,15 +348,14 @@ class InkStage {
       word.shown = []
     }
     if (word.shown.length === 0) {
-      const { left, top, dpr } = word.placed!
+      const { left, top, dpr, shellX, shellY } = word.placed!
       canvas.width = width
       canvas.height = height
-      const from = pageStart(word.origin!)
-      const host = canvas.parentElement!.getBoundingClientRect()
+      const corner = canvas.parentElement === shell ? { x: shellX, y: shellY } : cornerOf(canvas.parentElement!, word.origin!, dpr)
       canvas.style.width = `${width / dpr}px`
       canvas.style.height = `${height / dpr}px`
-      canvas.style.left = `${(left - padX) / dpr + from.x - host.left}px`
-      canvas.style.top = `${(top - padY) / dpr + from.y - host.top}px`
+      canvas.style.left = `${(left - padX - corner.x) / dpr}px`
+      canvas.style.top = `${(top - padY - corner.y) / dpr}px`
     }
     context.globalCompositeOperation = 'copy'
     context.drawImage(this.pictures.gl!.canvas, 0, 0, width, height, 0, 0, width, height)
@@ -365,6 +364,12 @@ class InkStage {
     word.clock.drawn = true
     shell.setAttribute('data-inked', '')
   }
+}
+
+function cornerOf(host: Element, origin: PageOrigin, dpr: number): { x: number; y: number } {
+  const from = pageStart(origin)
+  const { left, top } = host.getBoundingClientRect()
+  return { x: (left - from.x) * dpr, y: (top - from.y) * dpr }
 }
 
 /** The rewind's hold on the word (Android `InkMotion.rewindInk` and what goes with it). */

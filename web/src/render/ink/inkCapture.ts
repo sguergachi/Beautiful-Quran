@@ -24,6 +24,9 @@ export interface Placed {
   phase: number
   width: number
   height: number
+  /** The corner its shell is painted from. */
+  shellX: number
+  shellY: number
   /** From [top] to the baseline, on a whole pixel as the page's is. */
   baseline: number
   /** Where each letter's middle is, from the box's left. */
@@ -92,11 +95,12 @@ function baselineOf(glyph: HTMLElement, font: string, lineHeight: string): numbe
 }
 
 /**
- * Where [glyph], which holds one word and nothing else, stands on the page.
+ * Where [glyph], which holds one word and nothing else, stands on the page in
+ * its [shell].
  * Null where it cannot be drawn alike: its font still loading, or set over two
  * lines, or in letterforms a canvas has no way to ask for.
  */
-export function place(glyph: HTMLElement, origin: PageOrigin, rtl: boolean): Placed | null {
+export function place(glyph: HTMLElement, shell: HTMLElement, origin: PageOrigin, rtl: boolean): Placed | null {
   const node = glyph.firstChild
   const text = node?.nodeType === Node.TEXT_NODE ? node.nodeValue! : ''
   if (!text.trim()) return null
@@ -118,18 +122,21 @@ export function place(glyph: HTMLElement, origin: PageOrigin, rtl: boolean): Pla
 
   const dpr = window.devicePixelRatio || 1
   const from = pageStart(origin)
-  const x = (ink.left - from.x) * dpr
-  const top = Math.floor((ink.top - from.y) * dpr)
+  // The browser paints a contained box from the nearest whole pixel of the
+  // frame it is in, and the text in it on a whole pixel's baseline.
+  const outer = shell.getBoundingClientRect()
+  const frame = origin.moved?.getBoundingClientRect() ?? { left: from.x, top: from.y }
+  const shellX = Math.round(((outer.left - frame.left) * dpr) / stretch) * stretch + (frame.left - from.x) * dpr
+  const shellY = Math.round((outer.top - frame.top) * dpr) + (frame.top - from.y) * dpr
+  const x = shellX + (ink.left - outer.left) * dpr
   let left = Math.floor(x)
   let phase = Math.round((x - left) * PHASES) / PHASES
   if (phase === 1) {
     left += 1
     phase = 0
   }
-  // The page stands its baselines on whole CSS px of the box it paints in, then on the nearest device one.
-  const painted = origin.moved ? origin.moved.getBoundingClientRect().top - from.y : 0
-  const line = box.top - from.y + baselineOf(glyph, font, style.lineHeight)
-  const baseline = Math.round((painted + Math.round(line - painted)) * dpr) - top
+  const top = Math.floor((ink.top - from.y) * dpr)
+  const baseline = Math.round(shellY + (box.top - outer.top + baselineOf(glyph, font, style.lineHeight)) * dpr) - top
   const offsets = letterOffsets(text, rtl)
   const centers = Float32Array.from(offsets, (at, k) => {
     range.setStart(node!, at)
@@ -140,7 +147,7 @@ export function place(glyph: HTMLElement, origin: PageOrigin, rtl: boolean): Pla
   return {
     key: `${text}|${font}|${letterSpacing}|${dpr}|${stretch.toFixed(4)}|${phase}|${baseline}`,
     text, font, letterSpacing, rtl, dpr, fontPx: size * dpr, stretch,
-    left, top, phase, width: Math.ceil(ink.width * dpr + phase), height: Math.ceil(ink.height * dpr), baseline, centers,
+    left, top, phase, shellX, shellY, width: Math.ceil(ink.width * dpr + phase), height: Math.ceil(ink.height * dpr), baseline, centers,
   }
 }
 
