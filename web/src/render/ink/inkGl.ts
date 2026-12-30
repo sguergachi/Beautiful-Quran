@@ -223,7 +223,9 @@ export class InkGl {
     this.parallel = gl.getExtension('KHR_parallel_shader_compile')
     gl.disable(gl.BLEND)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-    canvas.addEventListener('webglcontextlost', () => {
+    canvas.addEventListener('webglcontextlost', (event) => {
+      // Without this the browser never gives it back.
+      event.preventDefault()
       this.lost = true
       onLost()
     }, { once: true })

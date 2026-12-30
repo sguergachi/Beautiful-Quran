@@ -24,6 +24,8 @@ const CACHE_BYTES = 48 * 1024 * 1024
 export class InkPictures {
   gl: InkGl | null = null
   private opened = false
+  /** Held while the browser may still say it has the GPU again. */
+  private lost: HTMLCanvasElement | null = null
   private worker: Worker | null = null
   private serial = 0
   private readonly jobs = new Map<number, (built: Built) => void>()
@@ -54,8 +56,10 @@ export class InkPictures {
 
   /** The browser took the GPU back. The words go on in plain ink until it gives it again. */
   private lose(): void {
-    this.gl?.canvas.addEventListener('webglcontextrestored', () => {
+    this.lost = this.gl?.canvas ?? null
+    this.lost?.addEventListener('webglcontextrestored', () => {
       this.opened = false
+      this.lost = null
     }, { once: true })
     this.gl = null
     this.made.clear()
