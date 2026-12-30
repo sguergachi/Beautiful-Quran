@@ -1,15 +1,30 @@
 /**
  * The reader's More mark and panel — Android `ReaderHeaderPanel` (#996):
- * Pin chapter, Share verses (Scroll only), hairline, Customize, Playback,
- * All settings. One line per row, an icon on every row. The Scroll header
- * drops it below; the Mushaf transport raises the same panel from itself.
- * It folds when the chrome is taken (search, gather, the voice), on an
- * outside tap, or on Escape.
+ * Pin chapter, Share verses (Scroll only), hairline, then Customize and
+ * Playback, which open in place, and All settings. Paper the width of the page
+ * that slides out from behind its bar; while it is up the dots are Close.
+ * It folds when the chrome is taken (search, gather, the voice), on a tap
+ * outside (which does nothing else), on Back, or on Escape.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { appStore, useAppSelector } from '../../store/appStore'
-import { IconMoreVert, IconPin, IconPlay, IconShare, IconTune } from '../icons/PlaybackIcons'
+import { brushCircleParams } from '../kit/brushMark'
+import { SHIPPED_CHECK_PARAMS } from '../kit/brushCheck'
+import { ForwardChevron } from '../kit/DisclosureChevron'
+import { BackChevron } from '../kit/BackChevron'
+import { useBackClose } from '../backStack'
+import { IconClose, IconMoreVert, IconPin, IconPlay, IconShare, IconTune } from '../icons/PlaybackIcons'
 import { openSettingsPage } from '../settings/openSettingsPage'
+import { CustomizeScreen } from '../settings/CustomizeScreen'
+import { PlaybackScreen } from '../settings/PlaybackScreen'
+import { useLinger } from '../motion/useLinger'
+import '../settings/settings.css'
+import { swallowTap } from './swallowTap'
+
+type Page = 'more' | 'customize' | 'playback'
+const TITLE: Record<Page, string> = { more: 'More', customize: 'Customize', playback: 'Playback' }
+/** The slide back behind the bar, as readerChrome.css draws it. */
+const FOLD_MS = 280
 
 export function ReaderMore({
   surahId,
@@ -34,9 +49,14 @@ export function ReaderMore({
   receded?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const [page, setPage] = useState<Page>('more')
   const ref = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const pinned = useAppSelector((s) => s.settings.pinnedSurahIds.includes(surahId))
+  const settings = useAppSelector((s) => s.settings)
+  const pinned = settings.pinnedSurahIds.includes(surahId)
+  const rendered = useLinger(open, FOLD_MS)
+  const close = useCallback(() => setOpen(false), [])
+  useBackClose(open, close)
 
   useEffect(() => {
     if (forceClosed) setOpen(false)
@@ -45,7 +65,11 @@ export function ReaderMore({
   useEffect(() => {
     if (!open) return
     const onDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Element
+      // A choice's own list may be drawn outside the panel.
+      if (ref.current?.contains(target)) return
+      setOpen(false)
+      swallowTap(event)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -82,85 +106,79 @@ export function ReaderMore({
     }
   }, [open])
 
+  const row = (label: string, icon: React.ReactNode, act: () => void, opens = false) => (
+    <button type="button" role="menuitem" className="reader-more-row" onClick={act}>
+      {icon}
+      <span>{label}</span>
+      {opens ? <ForwardChevron className="reader-more-opens" /> : null}
+    </button>
+  )
+  const leave = (act: () => void) => () => {
+    setOpen(false)
+    act()
+  }
+
   return (
     <div className={['reader-more', className].filter(Boolean).join(' ')} data-anchor={anchor} data-receded={receded || undefined} ref={ref}>
       <button
         ref={triggerRef}
         type="button"
         className={buttonClassName ?? 'settings-button icon-btn'}
-        aria-label="More"
+        aria-label={open ? 'Close' : 'More'}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || receded}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setPage('more')
+          setOpen((value) => !value)
+        }}
       >
-        <IconMoreVert />
+        {open ? <IconClose /> : <IconMoreVert />}
       </button>
-      {open ? (
-        <div className="reader-more-panel" role="menu" aria-label="More">
-          <button
-            type="button"
-            role="menuitem"
-            className="reader-more-row"
-            onClick={() => {
-              appStore.togglePinnedSurah(surahId)
-              setOpen(false)
-            }}
-          >
-            <IconPin />
-            <span>{pinned ? 'Unpin chapter' : 'Pin chapter'}</span>
-          </button>
-          {showShare ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="reader-more-row"
-              onClick={() => {
-                setOpen(false)
-                appStore.beginGather()
-              }}
-            >
-              <IconShare />
-              <span>Share verses</span>
-            </button>
-          ) : null}
-          <div className="reader-more-rule" aria-hidden="true" />
-          <button
-            type="button"
-            role="menuitem"
-            className="reader-more-row"
-            onClick={() => {
-              setOpen(false)
-              openSettingsPage('customize')
-            }}
-          >
-            <span className="reader-more-aa" aria-hidden="true">Aa</span>
-            <span>Customize</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="reader-more-row"
-            onClick={() => {
-              setOpen(false)
-              openSettingsPage('playback')
-            }}
-          >
-            <IconPlay />
-            <span>Playback</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="reader-more-row"
-            onClick={() => {
-              setOpen(false)
-              openSettingsPage('main')
-            }}
-          >
-            <IconTune />
-            <span>All settings</span>
-          </button>
+      {rendered ? (
+        <div className="reader-more-window">
+          <div className="reader-more-panel" data-open={open} data-page={page} inert={!open}>
+            {page === 'more' ? (
+              <p className="reader-more-title">{TITLE.more}</p>
+            ) : (
+              <button type="button" className="reader-more-title" aria-label={`Back from ${TITLE[page]}`} onClick={() => setPage('more')}>
+                <BackChevron />
+                {TITLE[page]}
+              </button>
+            )}
+            <div className="reader-more-page" key={page}>
+              {page === 'more' ? (
+                <div role="menu" aria-label="More">
+                  {row(pinned ? 'Unpin chapter' : 'Pin chapter', <IconPin />, leave(() => appStore.togglePinnedSurah(surahId)))}
+                  {showShare ? row('Share verses', <IconShare />, leave(() => appStore.beginGather())) : null}
+                  <div className="reader-more-rule" aria-hidden="true" />
+                  {row('Customize', <span className="reader-more-aa" aria-hidden="true">Aa</span>, () => setPage('customize'), true)}
+                  {row('Playback', <IconPlay />, () => setPage('playback'), true)}
+                  {row('All settings', <IconTune />, leave(() => openSettingsPage('main')), true)}
+                </div>
+              ) : page === 'customize' ? (
+                <CustomizeScreen
+                  compact
+                  settings={settings}
+                  brushParams={brushCircleParams(settings.brushCircleStyle)}
+                  paintToken={0}
+                  checkParams={SHIPPED_CHECK_PARAMS}
+                  checkPaintToken={0}
+                  onLayout={(change) => {
+                    setOpen(false)
+                    window.setTimeout(change, FOLD_MS)
+                  }}
+                />
+              ) : (
+                <PlaybackScreen
+                  compact
+                  settings={settings}
+                  brushParams={brushCircleParams(settings.brushCircleStyle)}
+                  paintToken={0}
+                />
+              )}
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

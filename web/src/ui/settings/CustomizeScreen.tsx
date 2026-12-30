@@ -41,7 +41,7 @@ const VIEW_OPTIONS = [
 
 const LAYOUT_OPTIONS = [
   { value: 'scroll' as const, label: 'Scroll' },
-  { value: 'mushaf' as const, label: 'Mushaf' },
+  { value: 'mushaf' as const, label: 'Mushaf (experimental)' },
 ]
 
 const ENGLISH_LEAF_OPTIONS: { value: EnglishLeafText; label: string }[] = [
@@ -107,34 +107,44 @@ export function CustomizeScreen({
   checkParams,
   checkPaintToken,
   onBack,
+  compact,
+  onLayout,
 }: {
   settings: Settings
   brushParams: BrushCircleParams
   paintToken: number
   checkParams?: BrushCheckParams
   checkPaintToken?: number
-  onBack: () => void
+  onBack?: () => void
+  /** Inside the reader's More panel (Android `CustomizeOptions`): no heading
+   * or preview (the page behind is the preview), and the themes in one row. */
+  compact?: boolean
+  /** The layouts keep the panel on different bars: fold it, then change. */
+  onLayout?: (change: () => void) => void
 }) {
   const bookSpreadScreen = useBookSpreadScreen()
   const layout = settings.readingLayout
   const scroll = showsScrollChrome(layout)
-  return (
-    <div className="customize">
-      <div className="customize-sticky">
-      <button type="button" className="back settings-back" aria-label="Back" onClick={onBack}>
-        <BackChevron />
-      </button>
-      <h1>Customize</h1>
-
-      <section className="settings-section">
-        <h2>Preview</h2>
-        <ReadingPreview settings={settings} />
-      </section>
-      </div>
-
-      <div className="customize-scroll">
-          <section className="settings-section">
+  const themeSection = (
+    <section className="settings-section">
             <h2>Theme</h2>
+            {compact ? (
+              <div className="theme-slips" role="radiogroup" aria-label="Theme">
+                {THEME_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={settings.themeMode === opt.value}
+                    className="theme-slip"
+                    onClick={() => dissolveToTheme(opt.value, () => appStore.updateSettings({ themeMode: opt.value }))}
+                  >
+                    <ThemeSwatches mode={opt.value} />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
             <PaperChoiceList
               aria-label="Theme"
               value={settings.themeMode}
@@ -146,9 +156,12 @@ export function CustomizeScreen({
                 dissolveToTheme(v, () => appStore.updateSettings({ themeMode: v as ThemeMode }))
               }
             />
+            )}
           </section>
-
-          <section className="settings-section">
+  )
+  // The mushaf is experimental and off: its layout choice is a developer's.
+  const layoutSection = settings.developerMode && (
+    <section className="settings-section">
             <h2>Layout</h2>
             <PaperSegmented
               aria-label="Layout"
@@ -156,17 +169,18 @@ export function CustomizeScreen({
               brushParams={brushParams}
               paintToken={paintToken}
               options={LAYOUT_OPTIONS}
-              onChange={(v) =>
-                appStore.updateSettings(
+              onChange={(v) => {
+                const change = () => appStore.updateSettings(
                   applyReadingLayout(settings, v === 'mushaf' ? 'mushaf' : 'scroll'),
                 )
-              }
+                if (onLayout && v !== layout) onLayout(change)
+                else change()
+              }}
             />
           </section>
-
-          {/* Android Customize: text size sits between Layout and View,
-              and only where the reader sets its own size (Scroll). */}
-          <CustomizeReveal visible={scroll}>
+  )
+  const sizeSection = (
+    <CustomizeReveal visible={scroll}>
             <section className="settings-section">
               <h2>Text size</h2>
               <FontSizeControl
@@ -175,8 +189,9 @@ export function CustomizeScreen({
               />
             </section>
           </CustomizeReveal>
-
-          <section className="settings-section">
+  )
+  const viewSection = (
+    <section className="settings-section">
             <h2>View</h2>
             <PaperSegmented
               aria-label="View"
@@ -196,6 +211,29 @@ export function CustomizeScreen({
               }}
             />
           </section>
+  )
+  return (
+    <div className="customize">
+      {compact ? null : (
+      <div className="customize-sticky">
+      <button type="button" className="back settings-back" aria-label="Back" onClick={onBack}>
+        <BackChevron />
+      </button>
+      <h1>Customize</h1>
+
+      <section className="settings-section">
+        <h2>Preview</h2>
+        <ReadingPreview settings={settings} />
+      </section>
+      </div>
+      )}
+
+      <div className="customize-scroll">
+          {/* Android Customize: text size sits between Layout and View, and
+              only where the reader sets its own size (Scroll). The More panel
+              leads with it instead (`CustomizeOptions`). */}
+          {compact ? <>{sizeSection}{themeSection}{viewSection}{layoutSection}</>
+            : <>{themeSection}{layoutSection}{sizeSection}{viewSection}</>}
 
           {/* Which English the leaf is set from: only the English leaf asks. */}
           <CustomizeReveal visible={showsEnglishLeafChrome(layout, settings.readingMode)}>

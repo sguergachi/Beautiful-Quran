@@ -5,7 +5,7 @@ import { normalizeSettings, type Settings } from '../../data/settings'
 import { ReadingPreview } from './ReadingPreview'
 
 const render = (patch: Partial<Settings>) =>
-  renderToStaticMarkup(createElement(ReadingPreview, { settings: normalizeSettings(patch) }))
+  renderToStaticMarkup(createElement(ReadingPreview, { settings: normalizeSettings({ developerMode: true, ...patch }) }))
 
 /** What the reader sees: the unseen height-lock copies sit before the body. */
 const body = (patch: Partial<Settings>) => {

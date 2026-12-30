@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { appStore } from '../store/appStore'
-import { player } from '../playback/player'
 import type { AyahRef } from '../share/gather'
 import { parseVerseHash, verseHash } from './verseRoute'
 import { COVER_LAYER, READER_LAYER } from './paper/stack'
+import { takeOverlayPop } from './backStack'
 
 /**
  * Marks the entries this app has visited. Browsers send popstate for a newly
@@ -34,7 +34,7 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
         linkedOpen.current()
         return
       }
-      player.pause()
+      // As on Android, going to another page never stops the recitation.
       if (target) {
         appStore.openReading(target.surahId, target.ayah)
         lastRevision.current = appStore.getSnapshot().readerOpenRevision
@@ -45,6 +45,11 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
     read()
     // Back/Forward emits popstate; a hand-edited hash emits hashchange too.
     const changed = (event: Event) => {
+      if (event instanceof PopStateEvent && takeOverlayPop()) {
+        // The page stays; an entry from before it moved takes its address.
+        if (location.hash !== lastHash.current) history.replaceState(history.state ?? VISITED, '', lastHash.current || location.pathname)
+        return
+      }
       if (location.hash === lastHash.current) return
       lastHash.current = location.hash
       // Back from a sheet over Chapters peels that sheet (Android Back),
@@ -52,7 +57,7 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
       const state = appStore.getSnapshot()
       const returning = event instanceof PopStateEvent && event.state != null
       if (!returning) history.replaceState(VISITED, '')
-      if (returning && (state.stackLayer > COVER_LAYER || state.rootViewer)) {
+      if (returning && state.stackLayer > COVER_LAYER) {
         appStore.goBack()
         return
       }
@@ -71,7 +76,7 @@ export function useVerseRoute(ready: boolean, place: AyahRef | null, revision: n
     const hash = verseHash(place)
     if (location.hash !== hash) {
       if (revision !== lastRevision.current) history.pushState(VISITED, '', hash)
-      else history.replaceState(VISITED, '', hash)
+      else history.replaceState(history.state?.overlay ? history.state : VISITED, '', hash)
     }
     lastRevision.current = revision
     lastHash.current = location.hash

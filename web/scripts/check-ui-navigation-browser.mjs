@@ -204,7 +204,7 @@ try {
     ),
   )
   // The portalled Mushaf leaf also stays covered when Settings is peeled back.
-  await update({ readingLayout: 'mushaf' })
+  await update({ developerMode: true, readingLayout: 'mushaf' })
   await page.waitForTimeout(500)
   const verso = page.locator('.book-verso-leaf')
   assert.equal(await verso.evaluate((e) => e.inert), false)

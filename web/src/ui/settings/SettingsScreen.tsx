@@ -1,3 +1,4 @@
+import { useBackClose } from '../backStack'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { assetUrl } from '../../assetUrl'
 import { appStore, useAppSelector } from '../../store/appStore'
@@ -78,6 +79,8 @@ export function SettingsScreen({
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
   }, [page])
+
+  useBackClose(isTop && page !== 'main', () => setPage('main'))
 
   useEffect(() => {
     if (!isTop || page === 'main') return
