@@ -14,6 +14,16 @@
   opacity: 0;
 }
 
+/* Shallower than the word viewer's: a title holds beneath it. */
+.tafsir-page > .ink-bleed-chrome {
+  min-height: 48px;
+}
+
+/* Over the chevrons beneath it. */
+.tafsir-page > .ink-bleed-chrome .close {
+  margin-inline-end: -12px;
+}
+
 .tafsir-page {
   display: flex;
   flex-direction: column;
@@ -61,7 +71,7 @@
 }
 
 .tafsir-page .tafsir-translator {
-  margin-top: 12px;
+  margin-top: 16px;
   color: var(--ink-rung-muted);
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -80,36 +90,54 @@
 }
 
 .root-section .tafsir-note {
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--ink-rung-secondary);
   font-size: 14px;
   line-height: 20px;
   font-variant-numeric: lining-nums;
 }
 
+/* Things that belong together stand together: a heading with what it opens, a quotation with the
+   English of it. The air goes between those groups. Android: `airBefore`. */
 .tafsir-page h3 {
-  margin: 28px 0 0;
+  margin: 36px 0 0;
   color: var(--ink-rung-strong);
   font: 600 calc(20px * var(--tafsir-scale)) / calc(26px * var(--tafsir-scale)) var(--font-display);
   font-feature-settings: var(--features-title);
 }
 
 .root-section .tafsir-prose {
-  margin-top: 10px;
+  margin-top: 14px;
   overflow-wrap: anywhere;
   color: var(--ink-rung-body);
   font-family: 'Tafsir Arabic', var(--font-body);
   font-size: calc(17px * var(--tafsir-scale));
-  line-height: calc(28px * var(--tafsir-scale));
+  line-height: calc(27px * var(--tafsir-scale));
   font-feature-settings: var(--features-prose);
 }
 
 .root-section .tafsir-arabic {
-  margin-top: 14px;
+  margin-top: 18px;
   color: var(--ink-rung-strong);
   font-family: 'Tafsir Arabic', var(--font-body);
   font-size: calc(24px * var(--tafsir-scale));
-  line-height: calc(44px * var(--tafsir-scale));
+  line-height: calc(42px * var(--tafsir-scale));
+}
+
+.tafsir-page .tafsir-note + h3 {
+  margin-top: 20px;
+}
+
+.tafsir-page h3 + p {
+  margin-top: 8px;
+}
+
+.root-section .tafsir-arabic + .tafsir-prose {
+  margin-top: 2px;
+}
+
+.root-section .tafsir-arabic + .tafsir-arabic {
+  margin-top: 0;
 }
 
 .tafsir-collapsed,
@@ -145,12 +173,12 @@
 }
 
 .tafsir-section {
-  margin-top: 20px;
-  scroll-margin-top: 60px;
+  margin-top: 24px;
+  scroll-margin-top: 48px;
 }
 
 .tafsir-section:first-child {
-  margin-top: 40px;
+  margin-top: 32px;
 }
 
 /* On the rule its verse hangs from. */
@@ -163,7 +191,7 @@
 .tafsir-head {
   position: sticky;
   /* Under the bar. */
-  top: 60px;
+  top: 48px;
   z-index: 1;
   padding: 8px 0;
   background: var(--paper);

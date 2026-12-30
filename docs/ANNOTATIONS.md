@@ -264,6 +264,11 @@ nor opened on the tafsir page, is never fetched. See
 - **Headings.** Ma'arif al-Quran has some 3,400 headings and tags none, so in a
   passage without heading tags a short line that opens with a capital and never
   closes its sentence is set as one (`looksLikeHeading`).
+- **Air.** Things that belong together stand together: a heading with what it opens, quoted
+  Arabic with the English of it (2) and apart from what came before (18). Paragraphs are 14
+  apart, headings 36 (`airBefore`, `tafsirPage.css`). The bar is 48 deep, shallower than the
+  word viewer's, because a title holds beneath it; the title's own space above stays behind
+  in the page, so the two take under 100 together. The ✕ stands over the chevrons.
 - **Verse to verse.** *‹ Verse 11* and *Verse 13 ›* stand at the page's foot
   (web: the arrow keys too) and go one verse at a time within the chapter. A
   verse inside a longer passage shows that passage (`tafsirExplaining`) and

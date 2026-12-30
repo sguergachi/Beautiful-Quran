@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -45,6 +44,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.data.ChapterTafsir
@@ -85,6 +88,7 @@ import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
 import com.beautifulquran.ui.theme.contrastingOverlayInk
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.lining
+import com.beautifulquran.ui.theme.oneSpace
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.quranTextFontFamily
 import com.beautifulquran.ui.theme.typeScale
@@ -124,6 +128,7 @@ internal fun TafsirPage(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 CenterAlignedTopAppBar(
+                    expandedHeight = BarHeight,
                     title = {
                         AnimatedVisibility(pastOpening, enter = fadeIn(tween(350)), exit = fadeOut(tween(350))) {
                             Text(
@@ -137,7 +142,8 @@ internal fun TafsirPage(
                         }
                     },
                     actions = {
-                        QuietButton(onClick = onClose) {
+                        // Over the chevrons beneath it.
+                        QuietButton(onClick = onClose, modifier = Modifier.padding(end = 8.dp)) {
                             Icon(Icons.Rounded.Close, contentDescription = "Close", tint = QuranTheme.ink.secondary)
                         }
                     },
@@ -165,11 +171,11 @@ internal fun TafsirPage(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         state = shownList,
-                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 48.dp),
+                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 48.dp),
                         modifier = Modifier
                             .widthIn(max = 592.dp)
                             .fillMaxSize()
-                            .verticalFadingEdges(MaterialTheme.colorScheme.background, top = 16.dp, bottom = 32.dp),
+                            .verticalFadingEdges(MaterialTheme.colorScheme.background, top = HeadAir, bottom = 32.dp),
                     ) {
                         item(key = "verse") {
                             chapter.ayahs.getOrNull(shown - 1)?.let { verse ->
@@ -181,7 +187,7 @@ internal fun TafsirPage(
                         }
                         if (others.isNotEmpty()) item(key = "translations") {
                             ProseMeasure {
-                                FoldHead("Other translations", null, comparing, Modifier.padding(top = 24.dp), onToggle = { comparing = !comparing })
+                                FoldHead("Other translations", null, comparing, Modifier.padding(top = 40.dp, bottom = if (comparing) 0.dp else HeadFade), onToggle = { comparing = !comparing })
                                 if (comparing) others.forEach { edition ->
                                     val text = if (edition == TranslationEdition.SAHEEH) chapter.ayahs.getOrNull(shown - 1)?.translation
                                         else translations[edition]?.get(shown)
@@ -192,14 +198,16 @@ internal fun TafsirPage(
                         val before = if (others.isEmpty()) 1 else 2
                         sections.forEachIndexed { at, section ->
                             val edition = section.edition
+                            // Apart from the title, which holds under the bar without it.
+                            item(key = "before $edition") { Spacer(Modifier.height(if (at == 0 && others.isEmpty()) 32.dp else 20.dp)) }
                             // Stays in reach however long the passage, so folding it is one tap.
                             stickyHeader(key = edition) {
-                                ProseMeasure(Modifier.background(MaterialTheme.colorScheme.background)) {
-                                    SectionHead(section, first = at == 0) {
+                                ProseMeasure(Modifier.thinningBelow(MaterialTheme.colorScheme.background, HeadFade)) {
+                                    SectionHead(section) {
                                         if (section.open) {
                                             open = open - edition
                                             // From deep inside, the page would land in whatever comes after.
-                                            val head = before + sections.take(at).sumOf { it.items }
+                                            val head = before + sections.take(at).sumOf { it.items } + 1
                                             if (shownList.firstVisibleItemIndex >= head) {
                                                 scope.launch { shownList.scrollToItem(head) }
                                             }
@@ -212,7 +220,9 @@ internal fun TafsirPage(
                             }
                             if (section.open) {
                                 item(key = "about $edition") { ProseMeasure { SectionNote(section) } }
-                                items(section.blocks) { block -> ProseMeasure { CommentaryBlock(block, fontScale) } }
+                                itemsIndexed(section.blocks) { index, block ->
+                                    ProseMeasure { CommentaryBlock(block, after = section.blocks.getOrNull(index - 1)?.kind, fontScale) }
+                                }
                             }
                         }
                     }
@@ -231,7 +241,19 @@ private class Section(
     val open: Boolean,
 ) {
     val blocks: List<TafsirBlock> = if (open) passage?.blocks.orEmpty() else emptyList()
-    val items: Int get() = if (open) 2 + blocks.size else 1
+    val items: Int get() = if (open) 3 + blocks.size else 2
+}
+
+private val BarHeight = 48.dp
+/** Above a title held under the bar. */
+private val HeadAir = 8.dp
+/** What passes beneath a held title thins out over this much, before the title's edge. */
+private val HeadFade = 12.dp
+
+private fun Modifier.thinningBelow(color: Color, fade: Dp) = drawWithCache {
+    val edge = size.height - fade.toPx()
+    val brush = Brush.verticalGradient(oneSpace(listOf(color, color.copy(alpha = 0f))), startY = edge, endY = size.height)
+    onDrawBehind { drawRect(brush) }
 }
 
 /** The overlay swaps the sheet out from under its content, so it swaps the ink ladder and accents too. */
@@ -263,7 +285,7 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         style = MaterialTheme.typography.bodyMedium.lining(),
         color = gold,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
     Text(
         text = remember(verse, useArabicIndicDigits, markStyle) {
@@ -295,7 +317,7 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
             fontFamily = TranslationFontFamily, letterSpacing = 1.2.sp, textAlign = TextAlign.Center,
         ).forCaps(),
         color = QuranTheme.ink.muted,
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )
     Text(
         text = verse.rendering,
@@ -312,9 +334,9 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
 }
 
 @Composable
-private fun SectionHead(section: Section, first: Boolean, onToggle: () -> Unit) {
+private fun SectionHead(section: Section, onToggle: () -> Unit) {
     val source = section.edition.source
-    FoldHead(source.scholar, source.about, section.open, Modifier.padding(top = if (first) 24.dp else 20.dp, bottom = 6.dp), onToggle) {
+    FoldHead(source.scholar, source.about, section.open, Modifier.padding(top = HeadAir, bottom = HeadFade), onToggle) {
         if (!section.open) WorkLine(section)
     }
 }
@@ -395,7 +417,8 @@ private fun SectionNote(section: Section) {
 
 /** Each run of the commentary; what it quotes in Arabic hangs on the right rule, its English close beneath. */
 @Composable
-private fun CommentaryBlock(block: TafsirBlock, fontScale: Float) {
+private fun CommentaryBlock(block: TafsirBlock, after: TafsirKind?, fontScale: Float) {
+    val before = Modifier.fillMaxWidth().padding(top = airBefore(block.kind, after))
     val damped = 0.9f + 0.1f * fontScale
     val ink = QuranTheme.ink
     val prose = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
@@ -410,29 +433,47 @@ private fun CommentaryBlock(block: TafsirBlock, fontScale: Float) {
                 fontFeatureSettings = TitleFeatures,
             ),
             color = ink.strong,
-            modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
+            modifier = before,
         )
         TafsirKind.PARAGRAPH -> Text(
             text = block.text,
             style = prose.copy(
                 fontFamily = TranslationFontFamily,
                 fontSize = typeScale(17.sp) * damped,
-                lineHeight = 28.sp * damped,
+                lineHeight = 27.sp * damped,
             ),
             color = ink.body,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = before,
         )
         TafsirKind.ARABIC -> Text(
             text = block.text,
             style = prose.copy(
                 fontFamily = ScheherazadeFontFamily,
                 fontSize = 24.sp * damped,
-                lineHeight = 44.sp * damped,
+                lineHeight = 42.sp * damped,
                 textDirection = TextDirection.Rtl,
             ),
             color = ink.strong,
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            modifier = before,
         )
+    }
+}
+
+/**
+ * Things that belong together stand together: a heading with what it opens, a quotation with the
+ * English of it. The air goes between those groups. Web: `tafsirPage.css`.
+ */
+private fun airBefore(kind: TafsirKind, after: TafsirKind?): Dp = when (kind) {
+    TafsirKind.HEADING -> if (after == null) 20.dp else 36.dp
+    TafsirKind.ARABIC -> when (after) {
+        TafsirKind.HEADING -> 8.dp
+        TafsirKind.ARABIC -> 0.dp
+        else -> 18.dp
+    }
+    TafsirKind.PARAGRAPH -> when (after) {
+        TafsirKind.HEADING -> 12.dp
+        TafsirKind.ARABIC -> 2.dp
+        else -> 14.dp
     }
 }
 
