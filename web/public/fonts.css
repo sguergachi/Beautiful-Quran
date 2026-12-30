@@ -23,6 +23,17 @@
   font-display: swap;
 }
 /*
+ * The one glyph of Ibn Kathir's prose the English face lacks, U+FDFA: other fonts draw it
+ * over the lines around it. Cut from Scheherazade New (SIL OFL 1.1), which sets it on Android,
+ * and renamed as its licence asks.
+ */
+@font-face {
+  font-family: 'Salawat';
+  src: url('./fonts/salawat.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+FDFA;
+}
+/*
  * Junicode 2 (Peter S. Baker, SIL OFL 1.1), set as Garamond — the English
  * face, the same cut Android ships (tools/build_junicode_fonts.py). Its
  * x-height is 0.418 em to EB Garamond's 0.405, so size-adjust sets it at

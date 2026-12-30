@@ -268,7 +268,7 @@ p.verse-annotation-text:focus-visible {
 .verse-tafsir-inner {
   min-height: 0;
   overflow: hidden;
-  font-family: var(--font-body);
+  font-family: 'Salawat', var(--font-body);
   font-size: calc(15px * (0.9 + 0.1 * var(--font-scale, 1)));
   line-height: calc(22px * (0.9 + 0.1 * var(--font-scale, 1)));
   font-feature-settings: var(--features-prose);
@@ -283,6 +283,8 @@ p.verse-annotation-text:focus-visible {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+  /* A tall U+FDFA on the line cut off reaches up into this one. */
+  clip-path: inset(0 0 2px);
   cursor: pointer;
 }
 .verse-tafsir p[data-kind='heading'] {

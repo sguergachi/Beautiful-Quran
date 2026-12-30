@@ -245,7 +245,8 @@ whole work once (about 3.6 MB) and keeps it for offline reading; see
   wherever the shorter page would have landed.
 - **Type.** Upright book face in secondary ink, never the maroon italic: the
   scholar's words and the reader's must not be confusable. Quoted Arabic is set
-  in Scheherazade, right to left.
+  right to left, in Scheherazade on Android and Noto Naskh on web, where a
+  one-glyph font (`salawat.woff2`) draws the ﷺ that would otherwise overlap lines.
 - **Recitation** clears it from the page as it does notes. The verse being read
   is held still while the commentary above it closes or returns
   (`ReaderFocusController.holdFocusedAyah`); otherwise Play starts from
