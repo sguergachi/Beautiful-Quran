@@ -146,9 +146,6 @@ keeps up to date after that, switched on or off.
 - Rows name a verse range (`start_verse_id`..`end_verse_id`); rows with no text
   belong to a passage held by another verse and are skipped.
 
-The live bootstrap can only be exercised once the Worker that allows
-`tafsirs:169` is deployed.
-
 ## English of another reading
 
 A reciter who does not recite Hafs says some words that mean something else. For

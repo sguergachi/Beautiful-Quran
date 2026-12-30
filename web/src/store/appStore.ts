@@ -178,6 +178,7 @@ export interface AppState {
   /** Playback generation, available even before the first word of a restart. */
   inkActivation: number
   activeAyah: number | null
+  scrollAyah: number | null
   /** The next verse, uncovering near the end of a pause between verses. */
   openingAyah: number | null
   activeBasmalah: boolean
@@ -307,6 +308,7 @@ class AppStore {
     wordTapAwaitingVoice: false,
     inkActivation: 0,
     activeAyah: null,
+    scrollAyah: null,
     openingAyah: null,
     activeBasmalah: false,
     hasTimings: false,
@@ -921,6 +923,7 @@ class AppStore {
       hasTimings: false,
       activeWord: null,
       activeAyah: null,
+      scrollAyah: null,
       openingAyah: null,
       activeBasmalah: false,
       followEnabled: true,
@@ -1662,11 +1665,12 @@ class AppStore {
       highlightTimeline.setRewind(null, null)
       if (this.highlightSync && !this.highlightSync.suspended)
         this.highlightSync = suspendHighlight(this.highlightSync, performance.now() * 1e6)
-      if (this.state.activeWord || this.state.activeAyah || this.state.activeBasmalah) {
+      if (this.state.activeWord || this.state.activeAyah || this.state.scrollAyah || this.state.activeBasmalah) {
         this.state = {
           ...this.state,
           activeWord: null,
           activeAyah: null,
+          scrollAyah: null,
           openingAyah: null,
           activeBasmalah: false,
         }

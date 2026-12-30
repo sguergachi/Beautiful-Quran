@@ -12,12 +12,6 @@ const METADATA_KEYS = ['schemaVersion', 'reciterId', 'qfReciterId', 'audioSlug',
   'sourceSha256', 'sourceSyncSequence', 'sourceSyncedAtMs', 'normalizerSha256', 'revision']
 
 /**
- * Revocation is durable and destructive (every view and cache is purged until
- * an operator regrants), so only a definite credential rejection may trigger
- * it: a 401 after the token retry, or QF's documented authorization-error 403.
- * Edge blocks and throttling are outages that recover on the next request.
- */
-/**
  * Tafsir is an extra. Refused, it is refused to the client, which drops its copy, but it must
  * never reach the revocation latch and empty every reader's Mushaf.
  */
@@ -25,6 +19,12 @@ export function isTafsirPath(path) {
   return /tafsirs(\/|:|%3A)/i.test(path)
 }
 
+/**
+ * Revocation is durable and destructive (every view and cache is purged until
+ * an operator regrants), so only a definite credential rejection may trigger
+ * it: a 401 after the token retry, or QF's documented authorization-error 403.
+ * Edge blocks and throttling are outages that recover on the next request.
+ */
 export async function qfRejectedAccess(response) {
   if (response.status === 401) return true
   if (response.status !== 403) return false

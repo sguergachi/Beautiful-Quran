@@ -12,8 +12,8 @@
  * Progress timelines run through Motion with Material FastOutSlowIn — the same
  * curve Android uses via `FastOutSlowInEasing`.
  *
- * Layout: ayah geometry is cached as content-space tops/heights so glide frames
- * only read `scrollTop` (no per-frame `getBoundingClientRect` thrash).
+ * Layout: the glide target is measured live each frame (one rect). Only the
+ * rail readout, which reads every verse, works from cached tops.
  */
 import { animate, type AnimationPlaybackControls } from 'motion'
 import {
@@ -30,7 +30,7 @@ import { wordBandDeltaPx } from './DomFocusMath'
 const GLIDE_MS = 700
 /** Tall-verse word-band follow — snappier than a full verse glide. */
 const WORD_GLIDE_MS = 300
-const ACTIVE_WORD_TOP_MARGIN_PX = 144
+/** Android `ActiveWordBottomMargin`: the reading band above the player bar. */
 const ACTIVE_WORD_BOTTOM_MARGIN_PX = 132
 
 interface BlockGeom {
@@ -53,6 +53,10 @@ export const PAGE_TOP: PagePlace = { ayah: 0, offset: 0 }
 export class ReaderFocusController {
   private scrollEl: HTMLElement | null = null
   private topGuardPx = 0
+  /** Height of the page the player bar lies over; the web's bar floats on the scroller. */
+  private coveredPx = 0
+  /** The latest word asked to be kept in view; an older one is dropped. */
+  private wantedWord: HTMLElement | null = null
   private lastAyahNumber = 1
   private focusChain: Promise<void> = Promise.resolve()
   private focusEpoch = 0
@@ -61,8 +65,6 @@ export class ReaderFocusController {
   /** True while [glide] is the one moving the page. */
   private gliding = false
   private activeControls: AnimationPlaybackControls | null = null
-  /** Current target forced out of content-visibility estimation for real layout. */
-  private measuredTarget: HTMLElement | null = null
 
   /** Cached ayah/basmalah geometry in content space — invalidated on resize. */
   private blockGeom = new Map<number, BlockGeom>()
@@ -74,8 +76,6 @@ export class ReaderFocusController {
 
   bind(scrollEl: HTMLElement | null, lastAyahNumber: number, topGuardPx = 0) {
     if (this.scrollEl !== scrollEl) {
-      this.measuredTarget?.removeAttribute('data-focus-target')
-      this.measuredTarget = null
       this.resizeObserver?.disconnect()
       this.resizeObserver = null
       this.scrollEl = scrollEl
@@ -179,42 +179,32 @@ export class ReaderFocusController {
   }
 
   placementOf(ayahNumber: number | null | undefined): FocusPlacement {
-    if (ayahNumber == null) {
-      return { zone: FocusZone.IN_FOCUS, distancePx: 0 }
-    }
-    const el = this.scrollEl
-    if (!el) return { zone: FocusZone.IN_FOCUS, distancePx: 0 }
-    const geom = this.geometryOf(ayahNumber)
-    if (!geom) {
-      return { zone: FocusZone.IN_FOCUS, distancePx: 0 }
-    }
-    return FocusEngine.placement(geom, el.clientHeight, this.topGuardPx)
+    this.measureCover()
+    const geom = ayahNumber == null ? null : this.geometryOf(ayahNumber)
+    if (!geom) return { zone: FocusZone.IN_FOCUS, distancePx: 0 }
+    return FocusEngine.placement(geom, this.viewportHeight(), this.topGuardPx, ACTIVE_WORD_BOTTOM_MARGIN_PX)
   }
 
+  /** True when the verse is on screen and taller than the usable page. */
   exceedsViewport(ayahNumber: number | null | undefined): boolean {
-    if (ayahNumber == null || !this.scrollEl) return false
-    this.ensureCache()
-    const cached = this.blockGeom.get(ayahNumber)
-    if (cached) {
-      const usable = Math.max(1, this.scrollEl.clientHeight - this.topGuardPx)
-      return cached.height > usable
-    }
-    const target = this.ayahEl(ayahNumber)
-    if (!target) return false
-    const usable = Math.max(1, this.scrollEl.clientHeight - this.topGuardPx)
-    return target.offsetHeight > usable
+    if (ayahNumber == null) return false
+    this.measureCover()
+    const geom = this.geometryOf(ayahNumber)
+    const viewport = this.viewportHeight()
+    if (!geom || geom.topPx + geom.heightPx <= 0 || geom.topPx >= viewport) return false
+    return geom.heightPx > viewport - this.topGuardPx - ACTIVE_WORD_BOTTOM_MARGIN_PX
   }
 
   /** Continuous readout for the rail marker (ayah + fraction through it). */
   readoutPosition(): number {
     const el = this.scrollEl
     if (!el) return 1
-    const viewport = el.clientHeight
+    const viewport = this.viewportHeight()
     if (viewport <= 0) return 1
     this.ensureCache()
     if (this.blockOrder.length === 0) return 1
 
-    const line = FocusEngine.readingLinePx(viewport, this.topGuardPx)
+    const line = FocusEngine.readingLinePx(viewport, this.topGuardPx, ACTIVE_WORD_BOTTOM_MARGIN_PX)
     const scrollTop = el.scrollTop
     // 1px slack: after home-scroll, the target can sit a subpixel below the
     // reading line; without slack, readout would stick on the previous ayah.
@@ -272,21 +262,36 @@ export class ReaderFocusController {
   }
 
   /**
-   * Secondary constraint: keep the active word inside the comfortable reading
-   * band when the verse is taller than the viewport. Smooth continuous glide
-   * (same `homeScrollStep` path as verse focus) — never an instant snap.
-   * Serialized with [focus] so line follow and verse advances do not fight.
+   * Secondary constraint: lift the active word clear of the fold, as Android's
+   * bottom-only band does. Queued behind any verse glide without cancelling it,
+   * so it measures the page where that glide leaves it.
    */
   keepWordInView(wordEl: HTMLElement | null | undefined): void {
     if (!this.scrollEl || !wordEl) return
-    // Don't fight an in-flight verse glide; the next word tick will retry.
-    if (this.animating) return
-    const delta = this.wordBandDelta(wordEl)
-    if (Math.abs(delta) < 0.5) return
-    const epoch = ++this.focusEpoch
+    this.wantedWord = wordEl
+    const epoch = this.focusEpoch
     this.focusChain = this.focusChain
       .catch(() => undefined)
-      .then(() => this.animateWordIntoBand(wordEl, WORD_GLIDE_MS, epoch))
+      .then(() => {
+        if (epoch !== this.focusEpoch || this.wantedWord !== wordEl || !wordEl.isConnected) return
+        this.measureCover()
+        return this.animateRemaining(() => this.wordBandDelta(wordEl), WORD_GLIDE_MS, epoch)
+      })
+  }
+
+  /** How far the player bar reaches up over the page. */
+  private measureCover() {
+    const el = this.scrollEl
+    if (!el) return
+    const bar = document.querySelector<HTMLElement>('#playback-pin .player-bar') ??
+      el.closest('.sheet')?.querySelector<HTMLElement>('.player-bar')
+    this.coveredPx = bar ? Math.max(0, el.getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0
+  }
+
+  /** The height that can be read: Android's list ends where its player bar begins. */
+  private viewportHeight(): number {
+    const el = this.scrollEl
+    return el ? el.clientHeight - this.coveredPx : 0
   }
 
   private ayahEl(ayahNumber: number): HTMLElement | null {
@@ -345,25 +350,15 @@ export class ReaderFocusController {
     this.cacheValid = true
   }
 
+  /**
+   * Read live, every time: verses mounting, fonts arriving and the word gloss
+   * all move a verse mid-glide, and a cached top lands the page beside it.
+   */
   private geometryOf(ayahNumber: number): TargetGeometry | null {
-    const el = this.scrollEl
-    if (!el) return null
-    this.ensureCache()
-    const cached = this.blockGeom.get(ayahNumber)
-    if (cached) {
-      return {
-        topPx: cached.contentTop - el.scrollTop,
-        heightPx: cached.height,
-        isLaidOut: true,
-        isAboveWhenOffscreen: false,
-      }
-    }
     const target = this.ayahEl(ayahNumber)
-    if (!target) return null
-    return this.geometryOfBlockLive(target)
+    return target ? this.geometryOfBlockLive(target) : null
   }
 
-  /** Live measure — used for snaps and cache seeding only. */
   private geometryOfBlockLive(target: HTMLElement): TargetGeometry | null {
     const el = this.scrollEl
     if (!el) return null
@@ -383,9 +378,10 @@ export class ReaderFocusController {
     const geom = this.geometryOf(ayahNumber)
     if (!geom) return 0
     const anchor = FocusEngine.anchorOffsetPx(
-      el.clientHeight,
+      this.viewportHeight(),
       this.topGuardPx,
       geom.heightPx,
+      ACTIVE_WORD_BOTTOM_MARGIN_PX,
     )
     return FocusEngine.glideDeltaPx(geom, anchor)
   }
@@ -398,9 +394,10 @@ export class ReaderFocusController {
     const geom = this.geometryOfBlockLive(block)
     if (!geom) return
     const anchor = FocusEngine.anchorOffsetPx(
-      el.clientHeight,
+      this.viewportHeight(),
       this.topGuardPx,
       geom.heightPx,
+      ACTIVE_WORD_BOTTOM_MARGIN_PX,
     )
     const delta = FocusEngine.glideDeltaPx(geom, anchor)
     if (Math.abs(delta) >= 0.5) {
@@ -412,37 +409,15 @@ export class ReaderFocusController {
 
   private wordBandDelta(wordEl: HTMLElement): number {
     const el = this.scrollEl
-    if (!el) return 0
+    if (!el || !wordEl.isConnected) return 0
     const parentRect = el.getBoundingClientRect()
     const rect = wordEl.getBoundingClientRect()
     return wordBandDeltaPx(
       rect.top - parentRect.top,
       rect.bottom - parentRect.top,
-      el.clientHeight,
+      this.viewportHeight(),
       this.topGuardPx,
-      ACTIVE_WORD_TOP_MARGIN_PX,
-      ACTIVE_WORD_BOTTOM_MARGIN_PX,
-    )
-  }
-
-  /**
-   * Seed word content-space edges once, then derive band delta from scrollTop
-   * only — avoids dual getBoundingClientRect every Motion frame.
-   */
-  private wordBandDeltaFromCache(
-    contentTop: number,
-    contentBottom: number,
-  ): number {
-    const el = this.scrollEl
-    if (!el) return 0
-    const topPx = contentTop - el.scrollTop
-    const bottomPx = contentBottom - el.scrollTop
-    return wordBandDeltaPx(
-      topPx,
-      bottomPx,
-      el.clientHeight,
-      this.topGuardPx,
-      ACTIVE_WORD_TOP_MARGIN_PX,
+      0,
       ACTIVE_WORD_BOTTOM_MARGIN_PX,
     )
   }
@@ -458,21 +433,20 @@ export class ReaderFocusController {
     // Progressive rendering may not have mounted a selector/search target yet.
     // Give React a few paints to materialize it, then measure the real block;
     // silently treating a missing node as a completed focus loses the jump.
-    const target = await this.waitForAyahEl(ayahNumber, epoch)
-    if (!target) return
-    this.materializeTargetLayout(target)
+    if (!(await this.waitForAyahEl(ayahNumber, epoch))) return
     await this.nextPaint()
     if (epoch !== this.focusEpoch || !this.scrollEl) return
     this.invalidateLayout()
     this.ensureCache()
 
-    const viewport = el.clientHeight
+    this.measureCover()
+    const viewport = this.viewportHeight()
     if (viewport <= 0) return
 
     const toIndex = this.blockOrder.indexOf(ayahNumber)
     if (toIndex < 0) return
 
-    const line = FocusEngine.readingLinePx(viewport, this.topGuardPx)
+    const line = FocusEngine.readingLinePx(viewport, this.topGuardPx, ACTIVE_WORD_BOTTOM_MARGIN_PX)
     const scrollTop = el.scrollTop
     let fromIndex = 0
     let best = Infinity
@@ -558,19 +532,6 @@ export class ReaderFocusController {
     return this.ayahEl(ayahNumber)
   }
 
-  /**
-   * `content-visibility: auto` reports an intrinsic placeholder height for a
-   * far-offscreen ayah. Force only the requested target through real text
-   * layout so its adaptive anchor is based on its actual rendered height.
-   */
-  private materializeTargetLayout(target: HTMLElement) {
-    if (this.measuredTarget !== target) {
-      this.measuredTarget?.removeAttribute('data-focus-target')
-      this.measuredTarget = target
-      target.setAttribute('data-focus-target', 'true')
-    }
-  }
-
   private nextPaint(): Promise<void> {
     return new Promise((resolve) => requestAnimationFrame(() => resolve()))
   }
@@ -584,33 +545,8 @@ export class ReaderFocusController {
     durationMs: number,
     epoch: number,
   ): Promise<void> {
-    // Warm cache once before the Motion loop so each frame is scrollTop-only.
-    this.ensureCache()
     return this.animateRemaining(
       () => this.remainingPxToAnchor(ayahNumber),
-      durationMs,
-      epoch,
-    )
-  }
-
-  /**
-   * Continuously ease the active word into the reading band over [durationMs].
-   */
-  private animateWordIntoBand(
-    wordEl: HTMLElement,
-    durationMs: number,
-    epoch: number,
-  ): Promise<void> {
-    if (!wordEl.isConnected) return Promise.resolve()
-    const el = this.scrollEl
-    if (!el) return Promise.resolve()
-    // Seed content-space edges once; glide frames avoid layout reads.
-    const parentRect = el.getBoundingClientRect()
-    const rect = wordEl.getBoundingClientRect()
-    const contentTop = el.scrollTop + (rect.top - parentRect.top)
-    const contentBottom = el.scrollTop + (rect.bottom - parentRect.top)
-    return this.animateRemaining(
-      () => this.wordBandDeltaFromCache(contentTop, contentBottom),
       durationMs,
       epoch,
     )
@@ -675,4 +611,4 @@ export class ReaderFocusController {
   }
 }
 
-export { ACTIVE_WORD_TOP_MARGIN_PX, ACTIVE_WORD_BOTTOM_MARGIN_PX, GLIDE_MS, WORD_GLIDE_MS }
+export { ACTIVE_WORD_BOTTOM_MARGIN_PX, GLIDE_MS, WORD_GLIDE_MS }

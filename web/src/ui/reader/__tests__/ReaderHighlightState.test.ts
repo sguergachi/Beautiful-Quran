@@ -52,6 +52,18 @@ describe('ReaderHighlightState', () => {
     expect(readerInkAyah(state.activeWord, 1)).toBe(1)
   })
 
+  it('turns the page on its own lead, later than the ink focus', () => {
+    const at = (positionMs: number, pausesAtVerseEnd = false) => readerHighlightState(
+      { ayah: 1, positionMs, durationMs: 1_500, isPlaying: true, ayahCount: 7, repeatRange: null, pausesAtVerseEnd },
+      prepared([{ position: 1, startMs: 0, endMs: 1_000 }]),
+    )
+    expect([at(700).activeAyah, at(700).scrollAyah]).toEqual([1, 1])
+    // Counted from the last word's end, not from the file's.
+    expect(at(900).scrollAyah).toBe(2)
+    expect(at(1_200).scrollAyah).toBe(2)
+    expect(at(900, true).scrollAyah).toBe(1)
+  })
+
   it('stays on the recited verse through a pause between verses', () => {
     const state = readerHighlightState(
       {
@@ -182,6 +194,7 @@ describe('ReaderHighlightState', () => {
   it('distinguishes repeat-chain and duration changes', () => {
     const base = {
       activeAyah: 1,
+      scrollAyah: 1,
       openingAyah: null,
       activeBasmalah: false,
       activeWord: { ayah: 1, wordPosition: 2, durationMs: 100, isRepeat: true, highWater: 4, repeatStart: 2 },
