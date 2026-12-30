@@ -253,6 +253,14 @@ nor opened on the tafsir page, is never fetched. See
   25, as the English lyric is 22 to 30). On web they share
   `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
   page, beside the verse. The whole passage is there, however long.
+- **A work still on its way** carries the Reciters' ring (`keptRing`, 28 dp) at the head of its
+  work line, with one `labelSmall` line under the name: `Verse 92 is coming first · 38%` until its
+  passage is here, then `38% downloaded`, or `Waiting for a connection · 38%`. The ring keeps one
+  place, folded, waited for or being read, so nothing moves when the passage soaks in beneath
+  it. Whole, it closes over `Kept on this device`, stands 1.4 s and lifts, and the name goes back
+  to the rule. It is a gauge, so it holds no glyph and takes no press. Rejected: a sentence where
+  the passage will be, which said nothing of how long; a bar (see DESIGN.md, *Progress is a ring*);
+  and grey stand-in lines, which are marks on the paper that mean nothing.
 - **Other translations** stands folded above the scholars once more than one is on the
   device: the verse in each of the others, under its translator's name.
 - **The scholars, one under another.** The one chosen in Customize is first and

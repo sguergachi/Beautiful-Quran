@@ -382,7 +382,7 @@ class ReaderViewModel(
     private val bookmarks: BookmarkRepository,
     val player: PlayerController,
     private val annotations: AnnotationRepository,
-    private val tafsirs: Map<TafsirEdition, TafsirRepository>,
+    val tafsirs: Map<TafsirEdition, TafsirRepository>,
     private val translations: Map<TranslationEdition, TranslationRepository>,
     private val englishBookCache: EnglishBookCache,
 ) : ViewModel() {

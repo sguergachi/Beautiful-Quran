@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -58,10 +61,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.data.ChapterTafsir
+import com.beautifulquran.data.QfTextRepository
 import com.beautifulquran.data.TafsirEdition
+import com.beautifulquran.data.TextStatus
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.data.model.TranslationEdition
@@ -70,8 +76,12 @@ import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.TafsirPassage
 import com.beautifulquran.domain.source
 import com.beautifulquran.domain.tafsirExplaining
+import com.beautifulquran.domain.textProgress
 import com.beautifulquran.ui.rootviewer.ProseMeasure
 import com.beautifulquran.ui.rootviewer.RootSectionTitle
+import com.beautifulquran.ui.settings.KeptRingStrokeDp
+import com.beautifulquran.ui.settings.WheelDp
+import com.beautifulquran.ui.settings.keptRing
 import com.beautifulquran.ui.theme.DisplayFontFamily
 import com.beautifulquran.ui.theme.LightStatusBarIconsWhileShown
 import com.beautifulquran.ui.theme.LocalQuranAccents
@@ -93,6 +103,7 @@ import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.quranTextFontFamily
 import com.beautifulquran.ui.theme.typeScale
 import com.beautifulquran.ui.theme.verticalFadingEdges
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 /**
@@ -107,6 +118,8 @@ internal fun TafsirPage(
     /** The scholar read under the verses: first, and open. The others wait folded beneath. */
     main: TafsirEdition,
     tafsirs: Map<TafsirEdition, ChapterTafsir>,
+    /** Where each one's download stands. */
+    downloads: Map<TafsirEdition, QfTextRepository>,
     /** The downloaded ones, by verse: they fold out under the one being read. */
     translations: Map<TranslationEdition, Map<Int, String>>,
     fontScale: Float,
@@ -159,13 +172,13 @@ internal fun TafsirPage(
                 label = "tafsir verse",
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) { (shown, shownList) ->
-                val sections = remember(shown, chapter, order, tafsirs, open) {
+                val sections = remember(shown, chapter, order, tafsirs, downloads, open) {
                     order.map { edition ->
                         val tafsir = tafsirs[edition]
                         // A chapter change lands a moment before its own commentary.
                         val passage = tafsir?.let { tafsirExplaining(it.passages, shown) }
                             ?.takeIf { it.surahId == chapter.surah.id }
-                        Section(edition, passage, downloaded = tafsir?.downloaded, open = edition in open)
+                        Section(edition, shown, passage, tafsir?.downloaded, downloads.getValue(edition), open = edition in open)
                     }
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -220,8 +233,9 @@ internal fun TafsirPage(
                             }
                             if (section.open) {
                                 item(key = "about $edition") { ProseMeasure { SectionNote(section) } }
-                                itemsIndexed(section.blocks) { index, block ->
-                                    ProseMeasure { CommentaryBlock(block, after = section.blocks.getOrNull(index - 1)?.kind, fontScale) }
+                                itemsIndexed(section.blocks, key = { index, _ -> "$edition $index" }) { index, block ->
+                                    // Soaks in when it arrives under a page already open.
+                                    ProseMeasure(Modifier.animateItem(fadeInSpec = tween(520), placementSpec = null, fadeOutSpec = null)) { CommentaryBlock(block, after = section.blocks.getOrNull(index - 1)?.kind, fontScale) }
                                 }
                             }
                         }
@@ -235,9 +249,11 @@ internal fun TafsirPage(
 /** One scholar on the verse: a title, and when [open] a line about the work and then his [blocks]. */
 private class Section(
     val edition: TafsirEdition,
+    val ayah: Int,
     val passage: TafsirPassage?,
     /** Null for the moment before the device has been asked. */
     val downloaded: Boolean?,
+    val download: QfTextRepository,
     val open: Boolean,
 ) {
     val blocks: List<TafsirBlock> = if (open) passage?.blocks.orEmpty() else emptyList()
@@ -388,9 +404,43 @@ private fun OtherTranslation(name: String, text: String, fontScale: Float) {
     )
 }
 
-/** Which book this is, and which verses this part of it explains when that is more than one. */
+/**
+ * Which book this is, and which verses this part of it explains when that is more than one. While
+ * it is on its way its ring stands beside it, in one place whether folded, waited for or already
+ * being read, so nothing moves when the passage arrives. Once whole, the ring closes and lifts.
+ */
 @Composable
 private fun WorkLine(section: Section) {
+    val status by section.download.status.collectAsStateWithLifecycle()
+    val share by section.download.share.collectAsStateWithLifecycle()
+    val waiting = status == TextStatus.WAITING
+    // An open one has been asked for, even while the reader's own words download ahead of it.
+    val coming = waiting || status == TextStatus.DOWNLOADING || (section.open && section.downloaded == false && share < 1f)
+    val lift = tween<Float>(LiftMs, delayMillis = ClosedMs)
+    val close = tween<IntSize>(LiftMs, delayMillis = ClosedMs)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+        AnimatedVisibility(coming, exit = fadeOut(lift) + shrinkHorizontally(close)) {
+            Box(Modifier.padding(top = 6.dp, end = 12.dp, bottom = 6.dp).size(WheelDp.dp).keptRing(share, WheelDp.dp, KeptRingStrokeDp.dp))
+        }
+        Column {
+            WorkName(section)
+            AnimatedVisibility(coming, exit = fadeOut(lift) + shrinkVertically(close)) {
+                Text(
+                    text = textProgress(share, waiting, section.ayah.takeIf { section.open && section.passage == null }),
+                    style = MaterialTheme.typography.labelSmall.lining(),
+                    color = QuranTheme.ink.muted,
+                )
+            }
+        }
+    }
+}
+
+/** How long the closed ring stands before it lifts. */
+private const val ClosedMs = 1_400
+private const val LiftMs = 350
+
+@Composable
+private fun WorkName(section: Section) {
     val work = section.edition.source.work
     val passage = section.passage
     Text(
@@ -398,17 +448,15 @@ private fun WorkLine(section: Section) {
             else "$work · on verses ${passage.fromAyah}–${passage.toAyah}",
         style = MaterialTheme.typography.bodyMedium.lining(),
         color = QuranTheme.ink.secondary,
-        modifier = Modifier.padding(top = 2.dp),
     )
 }
 
 @Composable
 private fun SectionNote(section: Section) {
     WorkLine(section)
-    if (section.passage != null || section.downloaded == null) return
+    if (section.passage != null || section.downloaded != true) return
     Text(
-        text = if (section.downloaded) "He has no separate comment on this verse."
-            else "Downloading for the first time. This needs a connection.",
+        text = "He has no separate comment on this verse.",
         style = MaterialTheme.typography.bodyLarge,
         color = QuranTheme.ink.secondary,
         modifier = Modifier.padding(top = 10.dp),

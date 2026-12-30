@@ -98,6 +98,8 @@ export class QfTextCache {
   /** Moves when the copy is purged, so a download already running cannot bring it back. */
   private generation = 0
   private readonly listeners = new Set<() => void>()
+  private readonly watchers = new Set<() => void>()
+  private here = 0
 
   constructor(
     /** Its group, and Quran Foundation's number for it: `tafsirs/169`. */
@@ -123,6 +125,15 @@ export class QfTextCache {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** How much of a first download is here, 0 to 1. A whole copy stays 1 while it is brought up to date. */
+  readonly share = (): number => this.copy ? 1 : this.here
+
+  /** Called as each part lands, too: for what draws the [share], not the text. */
+  readonly watch = (listener: () => void): () => void => {
+    this.watchers.add(listener)
+    return () => this.watchers.delete(listener)
   }
 
   /** The reader has come to [place]: what is still to come starts from there. */
@@ -169,6 +180,7 @@ export class QfTextCache {
     this.copy = null
     this.wanted = false
     this.parts.clear()
+    this.here = 0
     if (this.retry.timer != null) window.clearTimeout(this.retry.timer)
     this.retry.timer = null
     this.notify()
@@ -223,6 +235,11 @@ export class QfTextCache {
   /** Saves each part not yet here, always those nearest the reader, who may move meanwhile. */
   private async fetchParts(list: { hash: string; first: number }[], generation: number): Promise<void> {
     const firsts = list.map(({ first }) => first)
+    const count = () => {
+      this.here = list.filter(({ hash }) => this.parts.has(hash)).length / list.length
+      for (const watcher of this.watchers) watcher()
+    }
+    count()
     // The first alone, so nothing slows what is being waited for.
     for (let together = 1; ; together = 3) {
       const next = textPartsNearest(firsts, this.place?.verseId ?? 1).map((index) => list[index].hash)
@@ -233,6 +250,7 @@ export class QfTextCache {
         const rows = array(object(await this.get(`/${hash}`)).records).map((record) => textRow(object(record)))
         await this.write(generation, { id: hash, rows })
         this.parts.set(hash, rows)
+        count()
         if (!this.copy && rows.some((row) => row.verseKey.startsWith(`${this.place?.surahId}:`))) this.notify()
       }))
       const failed = results.find((result) => result.status === 'rejected')
@@ -261,7 +279,7 @@ export class QfTextCache {
   }
 
   private notify() {
-    for (const listener of this.listeners) listener()
+    for (const listener of [...this.watchers, ...this.listeners]) listener()
   }
 }
 

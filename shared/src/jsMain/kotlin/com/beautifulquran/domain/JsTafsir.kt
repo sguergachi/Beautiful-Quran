@@ -23,6 +23,9 @@ fun tafsirPassageOf(edition: String, verseKey: String, verseId: Int, startVerseI
 @JsExport
 fun textPartsNearest(firsts: Array<Int>, verse: Int): Array<Int> = partsNearest(firsts.toList(), verse).toTypedArray()
 
+@JsExport
+fun textProgressLine(share: Float, waiting: Boolean, verse: Int?): String = textProgress(share, waiting, verse)
+
 private fun blockObject(block: TafsirBlock): dynamic {
     val o = newObject()
     o.kind = block.kind.name.lowercase()

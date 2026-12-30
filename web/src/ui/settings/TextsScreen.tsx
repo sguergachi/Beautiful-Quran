@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { appStore, useAppSelector } from '../../store/appStore'
 import type { Settings } from '../../data/settings'
 import type { QfTextCache } from '../../data/qfText'
@@ -6,9 +6,16 @@ import { tafsirOf } from '../../data/tafsir'
 import { keepText, tafsirChoice, translationChoice, wantsText, withoutText } from '../../data/texts'
 import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES } from '../../shared/Tafsir'
+import { textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES } from '../../shared/Translation'
 import { BackChevron } from '../kit/BackChevron'
 import { PaperChoiceList, type PaperChoiceOption } from '../kit/PaperChoiceList'
+
+/** Redrawn with each part that lands, without the page around it. */
+function Progress({ cache }: { cache: QfTextCache }) {
+  const share = useSyncExternalStore(cache.watch, cache.share)
+  return textProgress(share, cache.status === 'waiting', null)
+}
 
 /** Android `TextsPage`: every English translation and tafsir, to read, download or delete. */
 export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: () => void }) {
@@ -37,7 +44,7 @@ export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: 
       value,
       label,
       description: asking === id ? 'Delete it from this device?'
-        : coming ? (cache.status === 'downloading' ? 'Downloading…' : 'Waiting for a connection') : about,
+        : coming ? <Progress cache={cache} /> : about,
       trailing: (
         <span className="texts-actions">
           {asking === id ? (

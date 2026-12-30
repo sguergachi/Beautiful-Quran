@@ -3,11 +3,12 @@
  * in its layout: the verse stands where the held word does (docs/ANNOTATIONS.md).
  */
 import './tafsirPage.css'
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { tafsirOf } from '../../data/tafsir'
 import { keepText } from '../../data/texts'
 import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource, type TafsirEdition } from '../../shared/Tafsir'
+import { textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES, translationSource } from '../../shared/Translation'
 import { appStore, useAppSelector, type TafsirPageState } from '../../store/appStore'
 import { formatAyahNumberMark } from '../../util/digits'
@@ -32,6 +33,45 @@ export function TafsirPage(reading: Reading) {
     <ReferenceSheet closing={closing} onClosed={finishClose}>
       {(leaf) => <TafsirBleed {...reading} {...page} closing={closing} leaf={leaf} />}
     </ReferenceSheet>
+  )
+}
+
+/**
+ * Which book this is. While it is on its way its ring stands beside it, in one place whether folded,
+ * waited for or already being read, so nothing moves when the passage arrives. Once whole, the ring
+ * closes and lifts.
+ */
+function WorkLine({ edition, open, verse, children }: {
+  edition: TafsirEdition
+  open: boolean
+  /** The one being read about, while the passage on it is still to come. */
+  verse: number | null
+  children: ReactNode
+}) {
+  const cache = tafsirOf(edition)
+  const share = useSyncExternalStore(cache.watch, cache.share)
+  const { status } = cache
+  // An open one has been asked for, even in the moment before it is.
+  const coming = status === 'downloading' || status === 'waiting' || (open && status === 'absent')
+  const [shown, setShown] = useState(coming)
+  if (coming && !shown) setShown(true)
+  return (
+    <div
+      className="tafsir-work"
+      data-whole={(shown && !coming) || undefined}
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) setShown(false) }}
+    >
+      {shown ? (
+        <svg className="tafsir-ring" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="13" />
+          <circle cx="14" cy="14" r="13" pathLength="1" style={{ strokeDashoffset: 1 - share }} />
+        </svg>
+      ) : null}
+      <div>
+        <p className="tafsir-note">{children}</p>
+        {shown ? <p className="tafsir-progress">{textProgress(share, status === 'waiting', verse)}</p> : null}
+      </div>
+    </div>
   )
 }
 
@@ -161,11 +201,11 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
             const isOpen = open.has(edition)
             const passage = passages.get(edition) ?? null
             const work = (
-              <p className="tafsir-note">
+              <WorkLine edition={edition} open={isOpen} verse={isOpen && !passage ? ayah : null}>
                 {source.work}
                 {passage && passage.fromAyah !== passage.toAyah
                   ? ` · on verses ${passage.fromAyah}–${passage.toAyah}` : null}
-              </p>
+              </WorkLine>
             )
             return (
               <section key={edition} className="root-section tafsir-section">
@@ -189,14 +229,12 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
                   {isOpen ? null : work}
                 </div>
                 {isOpen ? (
-                  <div key={ayah} className="tafsir-turn">
-                    {work}
-                    {passage ? null : (
-                      <p className="tafsir-prose">
-                        {tafsirOf(edition).downloaded
-                          ? 'He has no separate comment on this verse.'
-                          : 'Downloading for the first time. This needs a connection.'}
-                      </p>
+                  <>
+                  {work}
+                  {/* The passage soaks in under a page already open. */}
+                  <div key={`${ayah} ${passage != null}`} className="tafsir-turn">
+                    {passage || !tafsirOf(edition).downloaded ? null : (
+                      <p className="tafsir-prose">He has no separate comment on this verse.</p>
                     )}
                     {passage?.blocks().map(({ kind, text }, index) => kind === 'heading' ? <h3 key={index} dir="auto">{text}</h3> : (
                       <p
@@ -209,6 +247,7 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
                       </p>
                     ))}
                   </div>
+                  </>
                 ) : null}
               </section>
             )

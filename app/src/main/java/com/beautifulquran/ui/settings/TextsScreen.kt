@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beautifulquran.data.QfTextRepository
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TextStatus
+import com.beautifulquran.domain.textProgress
 import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.source
 import com.beautifulquran.domain.wantsText
@@ -147,6 +148,7 @@ private fun TextRow(
 ) {
     val view = LocalView.current
     val status = text?.status?.collectAsStateWithLifecycle()?.value
+    val share = text?.share?.collectAsStateWithLifecycle()?.value ?: 0f
     val kept = status == TextStatus.KEPT
     // Asked for, but the reader's own words are still downloading ahead of it.
     val coming = text != null && wanted && !kept
@@ -175,8 +177,7 @@ private fun TextRow(
                 Text(
                     text = when {
                         asking -> "Tap again to delete"
-                        status == TextStatus.WAITING -> "Waiting for a connection"
-                        coming -> "Downloading…"
+                        coming -> textProgress(share, waiting = status == TextStatus.WAITING, verse = null)
                         else -> about
                     },
                     style = MaterialTheme.typography.labelSmall,
@@ -188,7 +189,7 @@ private fun TextRow(
         }
         if (text != null) {
             KeptWheel(
-                share = if (kept) 1f else 0f,
+                share = share,
                 action = if (kept) "Delete" else "Download",
                 description = when {
                     asking -> "Tap again to delete $name"

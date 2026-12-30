@@ -54,12 +54,16 @@ open class QfTextRepository(
 ) {
     private val _revision = MutableStateFlow(0)
     private val _status = MutableStateFlow<TextStatus?>(null)
+    private val _share = MutableStateFlow(0f)
 
     /** Moves whenever the stored text changes where the reader is. */
     val revision: StateFlow<Int> = _revision
 
     /** Null until the device has been asked. */
     val status: StateFlow<TextStatus?> = _status
+
+    /** How much of a first download is here, 0 to 1. A whole copy stays 1 while it is brought up to date. */
+    val share: StateFlow<Float> = _share
 
     private var job: Job? = null
     @Volatile private var syncing = false
@@ -84,8 +88,10 @@ open class QfTextRepository(
         job = scope.launch {
             for (retryDelay in RETRY_DELAYS_MS) {
                 val age = store.updatedAtMs()?.let { System.currentTimeMillis() - it }
-                if (age != null) _status.value = TextStatus.KEPT
-                else if (!wanted()) {
+                if (age != null) {
+                    _share.value = 1f
+                    _status.value = TextStatus.KEPT
+                } else if (!wanted()) {
                     _status.value = TextStatus.ABSENT
                     return@launch
                 }
@@ -150,6 +156,7 @@ open class QfTextRepository(
             val (surahId, ayah) = place
             val before = ayahCounts().take(surahId - 1).sum()
             val here = store.parts()
+            if (!downloaded()) _share.value = parts.count { it.hash in here } / parts.size.toFloat()
             val next = partsNearest(parts.map { it.first }, before + ayah).filter { parts[it].hash !in here }.take(together)
             if (next.isEmpty()) return
             val failures = coroutineScope {
@@ -159,6 +166,7 @@ open class QfTextRepository(
                         runCatching {
                             val rows = api.part(resource, parts[index].hash)
                             whileCurrent { store.save(parts[index].hash, rows) }
+                            if (!downloaded()) _share.update { minOf(1f, it + 1f / parts.size) }
                             val chapter = before + 1..before + ayahCounts()[surahId - 1]
                             val last = parts.getOrNull(index + 1)?.first ?: Int.MAX_VALUE
                             val inChapter = parts[index].first <= chapter.last && last > chapter.first
@@ -178,6 +186,7 @@ open class QfTextRepository(
             generation++
             store.clear()
         }
+        _share.value = 0f
         _status.value = TextStatus.ABSENT
         _revision.update { it + 1 }
     }

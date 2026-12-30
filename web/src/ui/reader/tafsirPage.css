@@ -97,6 +97,80 @@
   font-variant-numeric: lining-nums;
 }
 
+/* The Reciters' ring (Android `keptRing`): faint all the way round, dark to the share that is here. */
+.tafsir-work {
+  display: flex;
+  align-items: center;
+}
+
+.tafsir-ring {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 8px 12px 6px 0;
+  transform: rotate(-90deg);
+}
+
+.tafsir-ring circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0.13;
+}
+
+.tafsir-ring circle + circle {
+  stroke-dasharray: 1;
+  opacity: 0.62;
+  transition: stroke-dashoffset 240ms ease;
+}
+
+.root-section .tafsir-progress {
+  color: var(--ink-rung-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: lining-nums;
+}
+
+/* The closed ring stands a moment, then lifts and the name goes back to the rule. */
+.tafsir-work[data-whole] {
+  animation: tafsir-whole 1750ms;
+}
+
+.tafsir-work[data-whole] .tafsir-ring {
+  animation: tafsir-ring-lift 350ms ease 1400ms forwards;
+}
+
+.tafsir-work[data-whole] .tafsir-progress {
+  animation: tafsir-progress-lift 350ms ease 1400ms forwards;
+}
+
+/* Only a clock: its end takes the ring out of the page. */
+@keyframes tafsir-whole {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes tafsir-ring-lift {
+  to {
+    width: 0;
+    height: 0;
+    margin: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes tafsir-progress-lift {
+  from {
+    height: 16px;
+  }
+
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
 /* Things that belong together stand together: a heading with what it opens, a quotation with the
    English of it. The air goes between those groups. Android: `airBefore`. */
 .tafsir-page h3 {
@@ -124,7 +198,7 @@
   line-height: calc(42px * var(--tafsir-scale));
 }
 
-.tafsir-page .tafsir-note + h3 {
+.tafsir-page .tafsir-turn > h3:first-child {
   margin-top: 20px;
 }
 
@@ -255,7 +329,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tafsir-turn {
+  .tafsir-turn,
+  .tafsir-work[data-whole] .tafsir-ring,
+  .tafsir-work[data-whole] .tafsir-progress {
     animation: none;
   }
 }

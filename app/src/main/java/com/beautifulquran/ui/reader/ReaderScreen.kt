@@ -4340,6 +4340,7 @@ fun ReaderScreen(
                     // The reader's own is already here; the others follow in a moment.
                     tafsirs = mapOf(tafsirForSurah.value.edition to tafsirForSurah.value) +
                         viewModel.allTafsirsForSurah.collectAsStateWithLifecycle().value,
+                    downloads = viewModel.tafsirs,
                     translations = viewModel.translationsForSurah.collectAsStateWithLifecycle().value,
                     fontScale = settings.fontScale,
                     useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
