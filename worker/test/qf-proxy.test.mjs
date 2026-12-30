@@ -128,6 +128,25 @@ test('syncs each English tafsir and translation on its own checkpoint', async ()
   assert.equal(await status('/sync?bootstrap=true&resources=mushafs%3A1%3Btafsirs%3A169'), 404)
 })
 
+test('reads a tafsir ten verses at a time, and nothing wider', async () => {
+  const asked = []
+  const proxy = createQfProxy(async (url) => {
+    if (url.includes('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 3_600 })
+    asked.push(url)
+    return Response.json({ tafsirs: [] })
+  })
+  const status = async (path) => (await proxy.fetch(new Request(`https://worker.example/api/v4/tafsirs/${path}`), env)).status
+  assert.equal(await status('169/by_chapter/2?page=29&per_page=10'), 200)
+  assert.equal(await status('168/by_chapter/114?page=1&per_page=10'), 200)
+  assert.ok(asked[0].endsWith('/api/v4/tafsirs/169/by_chapter/2?page=29&per_page=10'))
+  for (const path of ['169/by_chapter/2', '169/by_chapter/2?page=1&per_page=50', '169/by_chapter/2?page=0&per_page=10',
+    '169/by_chapter/115?page=1&per_page=10', '169/by_chapter/0?page=1&per_page=10', '14/by_chapter/2?page=1&per_page=10',
+    '169/by_chapter/2?page=1&page=2&per_page=10', '169/by_chapter/2?page=1&per_page=10&fields=x', '169/by_ayah/2:1']) {
+    assert.equal(await status(path), 404, path)
+  }
+  assert.equal(asked.length, 2)
+})
+
 test('allows only the fixed word supplements', async () => {
   const proxy = createQfProxy(async (url) => {
     if (url.includes('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 3_600 })
