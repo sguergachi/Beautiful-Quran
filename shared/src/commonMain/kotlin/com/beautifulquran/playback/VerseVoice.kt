@@ -54,9 +54,18 @@ class VerseVoice(track: VoiceTrack) {
             val start = eventStart[hop]
             if (start < 0 || gain[hop] <= MIN_GAIN) { hop++; continue }
             val first = hop
-            // Through its dying away, unless another begins.
-            while (hop < size && gain[hop] > MIN_GAIN && (eventStart[hop] < 0 || eventStart[hop] == start)) hop++
-            found += VoiceEvent(first, hop - 1, (originMs + start * hopMs).toFloat(), msAt(hop - 1))
+            var last = hop
+            // One start is one tremble, whatever goes dark inside it; then
+            // through its dying away, unless another begins.
+            while (++hop < size) {
+                val here = eventStart[hop]
+                if (here >= 0 && here != start) break
+                if (gain[hop] <= MIN_GAIN) { if (here < 0) break }
+                else if (here == start || last == hop - 1) last = hop
+                else break
+            }
+            found += VoiceEvent(first, last, (originMs + start * hopMs).toFloat(), msAt(last))
+            hop = last + 1
         }
     }
 

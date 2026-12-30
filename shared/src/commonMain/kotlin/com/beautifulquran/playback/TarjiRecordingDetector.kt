@@ -68,26 +68,20 @@ object TarjiRecordingDetector {
         val starts = IntArray(n) { -1 }
         val held = heldFor(frames, knobs.holdMinMs)
         val vowel = oneVowel(frames)
+        val returns = BooleanArray(n)
         var from = 0
         while (from < n) {
             val onset = trembling.onset[from]
             var to = from + 1
             while (to < n && trembling.onset[to] == onset) to++
-            // Loudness and pitch alone take one syllable after another for a
-            // tremble. Only what returns on one vowel is.
-            var a = if (onset >= 0) from else to
-            while (a < to) {
-                var b = a
-                while (b < to && vowel[b]) b++
-                if ((b - a) * hopMs * trembling.rateHz[a] >= VOWEL_TURNS * 1000) {
-                    admit(frames, a, b, held, floor, gain, starts)
-                }
-                a = b + 1
+            if (onset >= 0) {
+                onOneVowel(vowel, trembling.rateHz, hopMs, from, to, returns)
+                admit(frames, from, to, held, returns, floor, gain, starts)
             }
             from = to
         }
-        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, hopMs, verse)
-        ease(gain, vowel, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
+        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, returns, hopMs, verse)
+        ease(frames, gain, vowel, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
         return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated, made)
     }
 
@@ -107,6 +101,23 @@ object TarjiRecordingDetector {
         return vowel
     }
 
+    /**
+     * Marks in [returns] what of the stretch from hop [from] to [to] returns
+     * on one vowel. Loudness and pitch alone take one syllable after another
+     * for a tremble; a tremble comes round [VOWEL_TURNS] times, at whatever
+     * rate it has by then, before its [vowel] ends.
+     */
+    fun onOneVowel(vowel: BooleanArray, rateHz: FloatArray, hopMs: Double, from: Int, to: Int, returns: BooleanArray) {
+        var a = from
+        while (a < to) {
+            var b = a
+            var turns = 0.0
+            while (b < to && vowel[b]) turns += rateHz[b++] * hopMs
+            if (turns >= VOWEL_TURNS * 1000) returns.fill(true, a, b)
+            a = b + 1
+        }
+    }
+
     /** Where the note being sung is one held for [leastMs] or more, from its first hop to its last. */
     private fun heldFor(frames: List<TarjiFrame>, leastMs: Float): BooleanArray {
         val held = BooleanArray(frames.size)
@@ -122,29 +133,42 @@ object TarjiRecordingDetector {
 
     /**
      * What of the tremble from hop [from] to [to] may light: only on a note
-     * that is [held], and only while the voice stands: it dims as the voice
-     * falls to half its height, and what comes after is the room.
+     * that is [held], where it [returns] on one vowel, and only while the voice
+     * stands: it dims as the voice falls to half its height, and what comes
+     * after is the room. A catch in the voice is dark but does not make it two
+     * trembles.
      */
-    private fun admit(frames: List<TarjiFrame>, from: Int, to: Int, held: BooleanArray, floor: Float,
-                      gain: FloatArray, starts: IntArray) {
-        var first = from
-        while (first < to && !(held[first] && frames[first].level >= floor)) first++
+    private fun admit(frames: List<TarjiFrame>, from: Int, to: Int, held: BooleanArray, returns: BooleanArray,
+                      floor: Float, gain: FloatArray, starts: IntArray) {
         var peak = 0f
-        var last = -1
-        for (i in first until to) {
-            if (!held[i] || frames[i].level < 0.7f * floor) continue
-            peak = max(peak, frames[i].level)
-            gain[i] = ((frames[i].level / peak - 0.52f) / 0.23f).coerceIn(0f, 1f)
-            if (gain[i] > 0f) last = i
+        var heard = false
+        var start = -1
+        var off = 0
+        for (i in from until to) {
+            if (!returns[i]) off++
+            val level = frames[i].level
+            if (!held[i] || level < (if (heard) 0.7f * floor else floor)) continue
+            heard = true
+            peak = max(peak, level)
+            if (!returns[i]) continue
+            if (start < 0 || off > CATCH_HOPS) start = i
+            off = 0
+            gain[i] = ((level / peak - 0.52f) / 0.23f).coerceIn(0f, 1f)
+            var hop = i
+            if (gain[i] > 0f) while (hop >= start && starts[hop] < 0) starts[hop--] = start + 1
         }
-        for (i in first..last) starts[i] = first + 1
     }
 
-    /** Lets [gain] come and go no faster than the knobs say, but never die away into another [vowel]. */
-    private fun ease(gain: FloatArray, vowel: BooleanArray, attack: Float, release: Float) {
+    /**
+     * Lets [gain] come and go no faster than the knobs say, but never die away
+     * into another sound: where the [vowel] ends and the voice goes on, the
+     * light is out at once. Where only silence follows, it fades.
+     */
+    private fun ease(frames: List<TarjiFrame>, gain: FloatArray, vowel: BooleanArray, attack: Float, release: Float) {
         var now = 0f
         for (i in gain.indices) {
-            if (!vowel[i]) now = 0f
+            val another = !vowel[i] && (i + SOUND_FROM_HOPS..i + SOUND_TO_HOPS).any { it < frames.size && frames[it].voiced }
+            if (another) now = 0f
             else now += (if (gain[i] > now) attack else release).coerceAtMost(1f) * (gain[i] - now)
             gain[i] = now
         }
@@ -156,7 +180,7 @@ object TarjiRecordingDetector {
      * "lifted" means above how this reciter sounds in this verse.
      */
     private fun keepDramatic(frames: List<TarjiFrame>, minDrama: Float, weights: TarjiDramaWeights, gain: FloatArray,
-                             starts: IntArray, hopMs: Double,
+                             starts: IntArray, returns: BooleanArray, hopMs: Double,
                              reference: TarjiVoiceReference?): TarjiVoiceReference {
         val voicedRms = frames.sorted({ it.voiced }) { it.hopRms }
         val f0 = frames.sorted({ it.f0Valid }) { it.f0Hz }
@@ -164,7 +188,8 @@ object TarjiRecordingDetector {
         val typicalF0 = reference?.typicalF0 ?: f0.getOrElse(f0.size / 2) { 0f }
         if (minDrama <= 0f) return TarjiVoiceReference(typicalRms, typicalF0, Float.NEGATIVE_INFINITY)
         val events = LinkedHashMap<Int, MutableList<Int>>()
-        for (i in starts.indices) if (starts[i] >= 0) events.getOrPut(starts[i]) { ArrayList() } += i
+        // A catch in the voice is no part of what is scored.
+        for (i in starts.indices) if (starts[i] >= 0 && returns[i]) events.getOrPut(starts[i]) { ArrayList() } += i
         val scored = ArrayList<Pair<List<Int>, Float>>(events.size)
         for ((_, hops) in events) {
             var rmsSum = 0.0
@@ -191,11 +216,8 @@ object TarjiRecordingDetector {
         val ranked = scored.filter { it.second >= minDrama }.sortedByDescending { it.second }
         val bar = reference?.allowanceScore
             ?: ranked.getOrNull(weights.maxPerVerse - 1)?.second ?: Float.NEGATIVE_INFINITY
-        val kept = ranked.filter { it.second >= bar }.take(weights.maxPerVerse).map { it.first }.toSet()
-        for ((hops, _) in scored) {
-            if (hops in kept) continue
-            for (i in hops) { gain[i] = 0f; starts[i] = -1 }
-        }
+        val kept = ranked.filter { it.second >= bar }.take(weights.maxPerVerse).map { starts[it.first[0]] }.toSet()
+        for (i in starts.indices) if (starts[i] >= 0 && starts[i] !in kept) { gain[i] = 0f; starts[i] = -1 }
         return TarjiVoiceReference(typicalRms, typicalF0, bar)
     }
 
@@ -213,8 +235,13 @@ object TarjiRecordingDetector {
     private const val COLOUR_CHANGE_DB = 4f
     /** A change this brief (hops: 40 ms) is a catch in the voice, not another sound. */
     private const val GLITCH_HOPS = 2
+    /** A break off the vowel this short (hops: 200 ms) does not make one tremble two. */
+    private const val CATCH_HOPS = 10
     /** The returns a tremble has to make on one vowel. */
     private const val VOWEL_TURNS = 2.5
+    /** A sound this long after a change (hops: 100 to 300 ms) means the voice went on. */
+    private const val SOUND_FROM_HOPS = 5
+    private const val SOUND_TO_HOPS = 15
     /** The swing of pitch that counts for half. */
     private const val CENTS = 9f
 }

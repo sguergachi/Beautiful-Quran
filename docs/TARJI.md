@@ -141,7 +141,10 @@ asks whether what trembles is one sound.
    Each hop carries how far the shape of the spectrum, apart from its loudness,
    differs 60 ms either side (`QS_CHANGE`, in dB). Under 4 dB it is the same
    sound. A tremble lights only where it returns two and a half times on one
-   vowel, and never dies away into the next.
+   vowel, counted at the rate it has at each hop. A break of up to 200 ms is a
+   catch in the voice: dark, but one tremble still, scored as one and measured
+   against one height. The light is out at once where another sound follows,
+   and fades as ever where only silence does.
 
 What is not a tremble, though it moves as fast:
 
@@ -178,7 +181,7 @@ The table was measured before the vowel rule. That was chosen on 100 random
 verses from each of eight reciters, with each tremble sorted by a measure the
 detector does not use (how much a mel cepstrum moves across it) and spectrograms
 read by eye: shimmer over one held vowel kept 93 % of its time, shimmer over
-runs of syllables 19 %, and all shimmer fell from 1071 s to 637 s. 4 dB, not the
+runs of syllables 21 %, and all shimmer fell from 1071 s to 647 s. 4 dB, not the
 3.5 the measure preferred, because Al-Dosari's own sample (37:8 جَانِبٖ) pulses
 through a catch that reaches 4.6.
 

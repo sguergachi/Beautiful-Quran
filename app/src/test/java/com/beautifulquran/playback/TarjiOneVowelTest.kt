@@ -28,9 +28,17 @@ class TarjiOneVowelTest {
         return VoiceHops(rows, 20.0, 0.0)
     }
 
+    private fun judged(voice: VoiceHops) =
+        VoiceJudge.judge(VoiceJudge.Measured(voice), TarjiLabKnobs(minDrama = 0f), TarjiDetectorMode.Recording).track
+
     private fun lit(voice: VoiceHops): List<Int> {
-        val track = VoiceJudge.judge(VoiceJudge.Measured(voice), TarjiLabKnobs(minDrama = 0f), TarjiDetectorMode.Recording).track
+        val track = judged(voice)
         return track.gain.indices.filter { track.gain[it] > 0.2f && track.rateHz[it] > 0f }
+    }
+
+    private fun VoiceHops.strength(hop: Int, rms: Double) {
+        rows[hop * VoiceHops.FIELDS + VoiceHops.RMS] = rms.toFloat()
+        rows[hop * VoiceHops.FIELDS + VoiceHops.RMS_FRAME] = rms.toFloat()
     }
 
     @Test
@@ -53,6 +61,46 @@ class TarjiOneVowelTest {
             for (hop in 84 until 125) voice.rows[hop * VoiceHops.FIELDS + VoiceHops.RMS] = 0.2f
         })
         assertTrue("$after", after.isNotEmpty() && after.max() < 80)
+    }
+
+    @Test
+    fun `a longer catch is dark but does not make one tremble two`() {
+        val voice = note { if (it in 70 until 76) 8f else 1f }
+        val shown = lit(voice)
+        assertTrue("$shown", shown.none { it in 70 until 76 } && shown.any { it < 70 } && shown.any { it > 80 })
+        assertEquals(1, VerseVoice(judged(voice)).events.size)
+    }
+
+    @Test
+    fun `a long break off the vowel does`() {
+        assertEquals(2, VerseVoice(judged(note { if (it in 65 until 85) 8f else 1f })).events.size)
+    }
+
+    @Test
+    fun `what comes after a catch is measured against the voice before it`() {
+        val voice = note { if (it in 92 until 97) 8f else 1f }
+        // The note sinks to under half its height, then the voice catches.
+        for (hop in 55 until 125) {
+            val height = 0.2 - 0.12 * ((hop - 55) / 30.0).coerceAtMost(1.0)
+            voice.strength(hop, height * (1 + 0.2 * sin(2 * PI * 5 * hop * 0.02)))
+        }
+        assertTrue("${lit(voice)}", lit(voice).none { it >= 97 })
+    }
+
+    @Test
+    fun `it fades into silence`() {
+        // The sound changes as the voice stops, and nothing follows.
+        val gain = judged(note { if (it in 122 until 128) 8f else 1f }).gain
+        assertTrue("${gain.slice(120..135)}", gain[132] > 0.5f)
+    }
+
+    @Test
+    fun `the returns are counted at the rate of each hop`() {
+        // 40 hops, 0.8 s: under two returns at the first hop's rate, nearly four in all.
+        val rate = FloatArray(40) { if (it < 5) 2f else 5f }
+        val returns = BooleanArray(40)
+        TarjiRecordingDetector.onOneVowel(BooleanArray(40) { true }, rate, 20.0, 0, 40, returns)
+        assertTrue(returns.all { it })
     }
 
     @Test
