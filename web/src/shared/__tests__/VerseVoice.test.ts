@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { washClock } from '../HighlightWash'
 import { heldFromMs, judgeVoice, spokenLight, verseLight, type VoiceHops, type VoiceTrack } from '../VerseVoice'
 
-const FIELDS = 5
+const FIELDS = 6
 /** A word its reciter was recorded saying, as the engine heard it (Android's own fixtures). */
 function capture(name: string): { hops: VoiceHops; ms: number } {
   const at = (file: string) => readFileSync(new URL(`../../../../app/src/test/resources/tarji/${file}`, import.meta.url))
@@ -29,7 +29,7 @@ function levels(track: VoiceTrack, reciterId: number, ms: number, lightInk: bool
 const swing = (said: { level: number }[]) => Math.max(...said.map((s) => s.level)) - Math.min(...said.map((s) => s.level))
 
 describe("the voice as a word's light", () => {
-  it.each([['alafasy_2_51_w8', 1], ['abbad_3_7_w36', 24], ['tawfeek_114_2_w2', 20]] as const)(
+  it.each([['abbad_3_7_w36', 24], ['tawfeek_114_2_w2', 20]] as const)(
     '%s trembles, by its own reciter', (name, reciter) => {
       const { hops, ms } = capture(name)
       const track = judgeVoice(hops, reciter)
@@ -39,15 +39,16 @@ describe("the voice as a word's light", () => {
       expect(swing(levels(track, reciter, ms, false))).toBeGreaterThan(0.1)
     })
 
-  it('keeps still what the reciter means still', () => {
-    const { hops, ms } = capture('minshawi_5_2_w14')
-    expect(swing(levels(judgeVoice(hops, 4), 4, ms, true))).toBe(0)
-  })
+  it.each([['minshawi_5_2_w14', 4], ['alafasy_2_51_w8', 1]] as const)(
+    '%s keeps still, as its reciter means it to', (name, reciter) => {
+      const { hops, ms } = capture(name)
+      expect(swing(levels(judgeVoice(hops, reciter), reciter, ms, true))).toBe(0)
+    })
 
   it('survives being handed over by a worker', () => {
-    const { hops, ms } = capture('alafasy_2_51_w8')
-    const track = judgeVoice(hops, 1)
-    expect(levels(structuredClone(track), 1, ms, true)).toEqual(levels(track, 1, ms, true))
+    const { hops, ms } = capture('abbad_3_7_w36')
+    const track = judgeVoice(hops, 24)
+    expect(levels(structuredClone(track), 24, ms, true)).toEqual(levels(track, 24, ms, true))
   })
 
   it('climbs, and grows hot, as a held letter rises; only in Light Ink', () => {
@@ -66,8 +67,8 @@ describe("the voice as a word's light", () => {
   })
 
   it('is at rest until the verse has been heard, then comes in softly', () => {
-    const { hops, ms } = capture('alafasy_2_51_w8')
-    const light = verseLight(judgeVoice(hops, 1), [word(1, 0, ms)], 1)
+    const { hops, ms } = capture('abbad_3_7_w36')
+    const light = verseLight(judgeVoice(hops, 24), [word(1, 0, ms)], 24)
     const spoken = spokenLight(1, washClock({ startMs: 0, durationMs: ms }), 1, null)
     spoken.hear(null, 500, true, true)
     expect(spoken.level).toBe(1)

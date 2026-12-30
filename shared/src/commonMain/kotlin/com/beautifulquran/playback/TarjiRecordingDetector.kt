@@ -67,17 +67,44 @@ object TarjiRecordingDetector {
         val gain = FloatArray(n)
         val starts = IntArray(n) { -1 }
         val held = heldFor(frames, knobs.holdMinMs)
+        val vowel = oneVowel(frames)
         var from = 0
         while (from < n) {
             val onset = trembling.onset[from]
             var to = from + 1
             while (to < n && trembling.onset[to] == onset) to++
-            if (onset >= 0) admit(frames, from, to, held, floor, gain, starts)
+            // Loudness and pitch alone take one syllable after another for a
+            // tremble. Only what returns on one vowel is.
+            var a = if (onset >= 0) from else to
+            while (a < to) {
+                var b = a
+                while (b < to && vowel[b]) b++
+                if ((b - a) * hopMs * trembling.rateHz[a] >= VOWEL_TURNS * 1000) {
+                    admit(frames, a, b, held, floor, gain, starts)
+                }
+                a = b + 1
+            }
             from = to
         }
         val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, hopMs, verse)
-        ease(gain, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
+        ease(gain, vowel, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
         return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated, made)
+    }
+
+    /**
+     * Where the sound keeps its colour ([VoiceHops.CHANGE]): one vowel,
+     * however its pitch or strength move. A glitch does not end it.
+     */
+    private fun oneVowel(frames: List<TarjiFrame>): BooleanArray {
+        val vowel = BooleanArray(frames.size)
+        var last = -1
+        for (i in frames.indices) {
+            if (frames[i].change >= COLOUR_CHANGE_DB) continue
+            vowel[i] = true
+            if (last >= 0 && i - last - 1 <= GLITCH_HOPS) vowel.fill(true, last + 1, i)
+            last = i
+        }
+        return vowel
     }
 
     /** Where the note being sung is one held for [leastMs] or more, from its first hop to its last. */
@@ -113,11 +140,12 @@ object TarjiRecordingDetector {
         for (i in first..last) starts[i] = first + 1
     }
 
-    /** Lets [gain] come and go no faster than the knobs say. */
-    private fun ease(gain: FloatArray, attack: Float, release: Float) {
+    /** Lets [gain] come and go no faster than the knobs say, but never die away into another [vowel]. */
+    private fun ease(gain: FloatArray, vowel: BooleanArray, attack: Float, release: Float) {
         var now = 0f
         for (i in gain.indices) {
-            now += (if (gain[i] > now) attack else release).coerceAtMost(1f) * (gain[i] - now)
+            if (!vowel[i]) now = 0f
+            else now += (if (gain[i] > now) attack else release).coerceAtMost(1f) * (gain[i] - now)
             gain[i] = now
         }
     }
@@ -181,6 +209,12 @@ object TarjiRecordingDetector {
 
     /** This far under the loudest (nepers: 32 dB) there is only the room. */
     private const val HUSH = 3.7f
+    /** A change of colour (dB) past which it is another sound: nearly every hop of a held vowel is under it. */
+    private const val COLOUR_CHANGE_DB = 4f
+    /** A change this brief (hops: 40 ms) is a catch in the voice, not another sound. */
+    private const val GLITCH_HOPS = 2
+    /** The returns a tremble has to make on one vowel. */
+    private const val VOWEL_TURNS = 2.5
     /** The swing of pitch that counts for half. */
     private const val CENTS = 9f
 }

@@ -59,8 +59,10 @@ int memcmp(const void *a, const void *b, size_t n) {
     return 0;
 }
 
-/* The page's own Math; the engine keeps only a float of either. */
+/* The page's own Math; the engine keeps only a float of each. */
 __attribute__((import_module("math"), import_name("log2"))) double page_log2(double);
 __attribute__((import_module("math"), import_name("log10"))) double page_log10(double);
+__attribute__((import_module("math"), import_name("cos"))) double page_cos(double);
 float log2f(float x) { return (float)page_log2(x); }
 double log10(double x) { return page_log10(x); }
+double cos(double x) { return page_cos(x); }

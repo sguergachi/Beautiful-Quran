@@ -255,6 +255,7 @@ class Tarji {
 
     fun reset() {
         measurements.hop = -1
+        measurements.change = 0f
         measurements.f0Valid = false
         holdStartHop = -1
         modulationThresholdHit = false
@@ -327,6 +328,7 @@ class Tarji {
         modulationPitchLeadHops = rows[at + VoiceHops.PITCH_LEAD]
         onMeasured(rows[at + VoiceHops.RMS_FRAME], rows[at + VoiceHops.RMS],
             rows[at + VoiceHops.PITCH_HZ], rows[at + VoiceHops.CLARITY])
+        measurements.change = rows[at + VoiceHops.CHANGE]
     }
 
     /**

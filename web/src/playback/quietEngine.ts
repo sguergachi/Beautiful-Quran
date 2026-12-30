@@ -14,7 +14,7 @@ const GRANULE = 576
 /** Where in its granule a level is heard (`QS_CENTRE` in quiet.h). */
 const CENTRE = 0.8
 /** `QS_HOP_FIELDS` in quiet.h. */
-const FIELDS = 5
+const FIELDS = 6
 
 interface Engine {
   memory: WebAssembly.Memory
@@ -30,7 +30,7 @@ interface Engine {
  */
 export function readVerse(engine: WebAssembly.Module, mp3: Uint8Array, voice: boolean): { levels: VerseLevels; voice: VoiceHops | null } | null {
   // An instance to each verse: it is made in no time, and a long verse's memory goes with it.
-  const c = new WebAssembly.Instance(engine, { math: { log2: Math.log2, log10: Math.log10 } }).exports as unknown as Engine
+  const c = new WebAssembly.Instance(engine, { math: { log2: Math.log2, log10: Math.log10, cos: Math.cos } }).exports as unknown as Engine
   const room = (bytes: number): number => {
     const at = c.alloc(bytes)
     if (!at) throw new RangeError('the voice engine is out of memory')

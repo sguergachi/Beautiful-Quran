@@ -122,7 +122,8 @@ classification or established all-reciter accuracy. See the
 Judging hop by hop asks each 20 ms to decide alone, so where the hops happened
 to fall decided what trembled: moved by 5 ms, the detector this replaced kept
 barely half of its own findings. With the recording in hand two questions are
-asked of all of it, and each is answered by one path (Viterbi):
+asked of all of it, and each is answered by one path (Viterbi). A third then
+asks whether what trembles is one sound.
 
 1. **Which pitch?** (`qs_hops`, `native/quiet`, after Boersma 1993.) Every hop
    offers the lags its sound repeats at, 60 to 600 Hz, or none; leaping between
@@ -133,6 +134,14 @@ asked of all of it, and each is answered by one path (Viterbi):
    every rate allowed, a slow curve (flat, slope, bend) and one sinusoid are
    fitted to loudness and to pitch. The evidence is how much of what the curve
    leaves the sinusoid explains, for a swing of a size worth seeing.
+3. **Is it one vowel?** (`qs_hops` and `TarjiRecordingDetector`.) Loudness and
+   pitch cannot tell a tarjīʿ from one syllable after another: through *nūn*,
+   *ʿayn*, *lām* and *hāʾ* the voice never stops, and their beat is 2 to 4 a
+   second (AbdulBaset, 2:88 لَّعَنَهُمُ, which flickered). The sound's colour can.
+   Each hop carries how far the shape of the spectrum, apart from its loudness,
+   differs 60 ms either side (`QS_CHANGE`, in dB). Under 4 dB it is the same
+   sound. A tremble lights only where it returns two and a half times on one
+   vowel, and never dies away into the next.
 
 What is not a tremble, though it moves as fast:
 
@@ -140,6 +149,7 @@ What is not a tremble, though it moves as fast:
   (`MOST_LEVEL`, `MOST_CENTS`), and have consonants between them: a dip of
   `DIP` under the voice around it is not the note, and a window missing a
   quarter of its note says nothing. This was most of what glinted wrongly.
+  Soft consonants do not dip, and are caught by their colour (3, above).
 - **A turn of the melody.** Fewer than two returns are not a tarjīʿ.
 - **Slower or faster movement.** Rates just past both ends of the band are
   weighed too, and what only spills in from them is taken away.
@@ -163,6 +173,14 @@ and against Praat and SwiftF0 where those two agree:
 
 The drama weights are as they were fitted: Hani lights 19 of 60 verses taken at
 random, 22 before.
+
+The table was measured before the vowel rule. That was chosen on 100 random
+verses from each of eight reciters, with each tremble sorted by a measure the
+detector does not use (how much a mel cepstrum moves across it) and spectrograms
+read by eye: shimmer over one held vowel kept 93 % of its time, shimmer over
+runs of syllables 19 %, and all shimmer fell from 1071 s to 637 s. 4 dB, not the
+3.5 the measure preferred, because Al-Dosari's own sample (37:8 جَانِبٖ) pulses
+through a catch that reaches 4.6.
 
 ### Current signal chain
 
