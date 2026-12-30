@@ -194,6 +194,17 @@ select {
   pointer-events: auto;
 }
 
+/* The word viewer takes the whole screen. It is soaked into the reader's paper,
+   so on a phone that paper rises over the pinned bar while it is open, wearing
+   its own copy of the bar for the ink to spread across. */
+.app-shell:not([data-spread='true']) .sheet[data-name='reader'][data-active='true']:has(> .ink-bleed) {
+  z-index: 9;
+}
+
+.app-shell[data-playback-pinned='true'] .sheet[data-active='true']:has(> .ink-bleed) :is(.player-bar, .floating-play) {
+  visibility: visible;
+}
+
 .app-shell[data-playback-pinned='true'] .sheet :is(.player-bar, .floating-play) {
   visibility: hidden;
   pointer-events: none;
