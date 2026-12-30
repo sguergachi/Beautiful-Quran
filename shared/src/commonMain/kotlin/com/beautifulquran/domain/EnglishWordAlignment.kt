@@ -57,7 +57,7 @@ fun continuousEnglishWash(spans: List<EnglishWordSpan>): List<EnglishWordSpan> =
  * the ink is somewhere in the middle of "about which".
  *
  * There *is* enough in the data to do better. Every Arabic word carries its own
- * gloss (`Word.translation`, the interlinear crib the scrolling reader
+ * gloss (`Word.hafsTranslation`, the interlinear crib the scrolling reader
  * lyricizes), and the translation is a translation of the same sentence — so
  * the two share most of their content words. A weighted lexical alignment
  * anchors their common words; unmatched runs interpolate between neighbours.
@@ -1015,18 +1015,18 @@ class EnglishVerseAlignments(
             .firstOrNull { it.number == number }
             ?.let { verse ->
                 val approved = if (wordByWord) null else content.englishAlignmentRecords[number]?.let { record ->
-                    ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.translation })
+                    ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.hafsTranslation })
                 }
                 val aiReviewed = if (wordByWord || !useAiReviewed || approved != null) null else
                     content.aiEnglishAlignmentRecords[number]?.let { record ->
-                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.translation })
+                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.hafsTranslation })
                             ?.copy(usesApprovedRecord = false, usesAiReviewedRecord = true)
                     }
                 approved ?: aiReviewed ?: EnglishWordAlignment.align(
                     if (wordByWord) EnglishTypography.lyricize(
-                        verse.words.map { it.translation }, verse.words.map { it.hafs },
+                        verse.words.map { it.hafsTranslation }, verse.words.map { it.hafs },
                     ).filter { it.isNotBlank() }.joinToString(" ") else verse.translation,
-                    verse.words.map { it.translation },
+                    verse.words.map { it.hafsTranslation },
                     verse.words.map { it.lemma },
                     verse.words.map { it.hafs },
                 )?.let { if (wordByWord) it.copy(phrases = null) else it }

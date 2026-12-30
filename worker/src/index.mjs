@@ -1,4 +1,5 @@
 import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus } from './timings.mjs'
+import { createReadings, readingPart } from './readings.mjs'
 
 const RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
 const SNAPSHOTS = new Set([
@@ -15,66 +16,25 @@ const ALLOWED_SYNC_KEYS = new Set(['bootstrap', 'resources', 'sync_token', 'curs
  * separate private source checkpoint and canonical view maintained by Python.
  */
 export function createQfProxy(fetchImpl = fetch) {
-  let cachedToken = null
-  let tokenRequest = null
+  const contentToken = tokenSource(fetchImpl, 'content')
+  const readingToken = tokenSource(fetchImpl, 'qiraat.read')
 
-  const clearToken = () => { cachedToken = null }
-
-  async function accessToken(env) {
-    if (cachedToken && cachedToken.expiresAtMs > Date.now()) return cachedToken.value
-    if (tokenRequest) return tokenRequest
-    tokenRequest = (async () => {
-      const clientId = requiredSecret(env, 'QF_CLIENT_ID')
-      const clientSecret = requiredSecret(env, 'QF_CLIENT_SECRET')
-      const response = await fetchImpl(`${oauthBase(env)}/oauth2/token`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-        },
-        body: 'grant_type=client_credentials&scope=content',
-      })
-      if (!response.ok) {
-        // Throttling (429), timeouts and malformed requests are outages, not
-        // revocation: only a definite client rejection may purge every cache.
-        if (await qfRejectedClient(response)) throw new ProxyFailure(403, 'qf_access_revoked')
-        throw new ProxyFailure(503, 'qf_auth_unavailable')
-      }
-      const body = await response.json()
-      if (typeof body.access_token !== 'string' || !body.access_token) {
-        throw new ProxyFailure(503, 'qf_auth_unavailable')
-      }
-      const expiresInSeconds = Number(body.expires_in)
-      const lifetimeMs = Number.isFinite(expiresInSeconds)
-        ? Math.max(0, expiresInSeconds * 1_000 - 30_000)
-        : 0
-      cachedToken = { value: body.access_token, expiresAtMs: Date.now() + lifetimeMs }
-      return cachedToken.value
-    })()
-    try {
-      return await tokenRequest
-    } finally {
-      tokenRequest = null
-    }
-  }
-
-  async function qfResponse(env, path) {
+  async function qfResponse(env, path, token = contentToken) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const token = await accessToken(env)
       const response = await fetchImpl(`${contentBase(env)}${path}`, {
         headers: {
           Accept: 'application/json',
-          'x-auth-token': token,
+          'x-auth-token': await token.get(env),
           'x-client-id': requiredSecret(env, 'QF_CLIENT_ID'),
         },
       })
       if (response.status !== 401 || attempt === 1) return response
-      clearToken()
+      token.clear()
     }
     throw new ProxyFailure(503, 'qf_content_unavailable')
   }
 
+  const readings = createReadings((env, path) => qfResponse(env, path, readingToken))
   const timings = createTimingService()
   return {
     // The Durable Object reuses this OAuth implementation for timing sources
@@ -96,6 +56,9 @@ export function createQfProxy(fetchImpl = fetch) {
       if (url.pathname === '/healthz') {
         return json({ ok: true, environment: qfEnvironment(env) }, 200, cors)
       }
+
+      const part = readingPart(url)
+      if (part) return readings(env, part, cors)
 
       const path = allowedContentPath(url)
       if (!path) return failure(404, 'not_found', cors)
@@ -130,6 +93,53 @@ export function createQfProxy(fetchImpl = fetch) {
       }
     },
   }
+}
+
+/** One short-lived token per scope: a refused scope must never take another's content down. */
+function tokenSource(fetchImpl, scope) {
+  let cachedToken = null
+  let tokenRequest = null
+
+  async function get(env) {
+    if (cachedToken && cachedToken.expiresAtMs > Date.now()) return cachedToken.value
+    if (tokenRequest) return tokenRequest
+    tokenRequest = (async () => {
+      const clientId = requiredSecret(env, 'QF_CLIENT_ID')
+      const clientSecret = requiredSecret(env, 'QF_CLIENT_SECRET')
+      const response = await fetchImpl(`${oauthBase(env)}/oauth2/token`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: `grant_type=client_credentials&scope=${scope}`,
+      })
+      if (!response.ok) {
+        // Throttling (429), timeouts and malformed requests are outages, not
+        // revocation: only a definite client rejection may purge every cache.
+        if (await qfRejectedClient(response)) throw new ProxyFailure(403, 'qf_access_revoked')
+        throw new ProxyFailure(503, 'qf_auth_unavailable')
+      }
+      const body = await response.json()
+      if (typeof body.access_token !== 'string' || !body.access_token) {
+        throw new ProxyFailure(503, 'qf_auth_unavailable')
+      }
+      const expiresInSeconds = Number(body.expires_in)
+      const lifetimeMs = Number.isFinite(expiresInSeconds)
+        ? Math.max(0, expiresInSeconds * 1_000 - 30_000)
+        : 0
+      cachedToken = { value: body.access_token, expiresAtMs: Date.now() + lifetimeMs }
+      return cachedToken.value
+    })()
+    try {
+      return await tokenRequest
+    } finally {
+      tokenRequest = null
+    }
+  }
+
+  return { get, clear: () => { cachedToken = null } }
 }
 
 function allowedContentPath(url) {

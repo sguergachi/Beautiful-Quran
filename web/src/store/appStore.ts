@@ -19,6 +19,7 @@ import {
   withAnnotation,
   type AnnotationMap,
 } from '../data/annotations'
+import { readingEnglish } from '../data/readingEnglish'
 import { runtimeMushafCache } from '../data/runtimeMushaf'
 import {
   loadBookmarks,
@@ -327,6 +328,11 @@ class AppStore {
       const current = this.state.content
       if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
     })
+    readingEnglish.subscribe((riwaya) => {
+      QuranRepository.invalidateReading(riwaya)
+      const current = this.state.content
+      if (current && riwaya === QuranRepository.riwaya()) this.set({ content: QuranRepository.surahContent(current.surah.id) })
+    })
     runtimeMushafCache?.subscribeDiagnostics(() => {
       if (this.state.ready) return
       const status = runtimeMushafCache.status()
@@ -349,6 +355,7 @@ class AppStore {
     })
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
+      readingEnglish.retry()
       this.retryTimings()
     })
     player.subscribe((ps) => {

@@ -1,5 +1,6 @@
 package com.beautifulquran.data
 
+import com.beautifulquran.data.model.Riwaya
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -79,6 +80,11 @@ class QfContentSyncHttpApi internal constructor(
             "Duplicate QF word supplement"
         }
         page.copy(changes = page.changes + supplements.map(QfContentChange::Upsert))
+    }
+
+    /** One part of [riwaya]'s own English (worker/src/readings.mjs). Not part of the Mushaf sync or its count. */
+    suspend fun readingEnglish(riwaya: Riwaya, part: Int): JsonElement = withContext(Dispatchers.IO) {
+        transport("/api/readings/${riwaya.key}/$part")
     }
 
     override suspend fun snapshot(relativePath: String): QfSnapshot = withContext(Dispatchers.IO) {
