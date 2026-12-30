@@ -3,6 +3,8 @@ import type { PreparedTimings } from '../../shared/HighlightEngine'
 import { BASMALAH_PLAYLIST_AYAH } from '../../shared/Basmalah'
 
 export const FADE_LEAD_MS = 500
+/** The camera's own, shorter lead (Android `InkEngine.DEFAULT_SCROLL_LEAD_MS`). */
+export const SCROLL_LEAD_MS = 100
 
 export interface ReaderHighlightInput {
   ayah: number
@@ -37,6 +39,11 @@ export interface ReaderHighlightInput {
 export interface ReaderHighlightState {
   activeWord: ActiveWord | null
   activeAyah: number | null
+  /**
+   * The verse the page should be on (Android `scrollFocusAyah`): the playing
+   * one, advanced [SCROLL_LEAD_MS] before its last word ends.
+   */
+  scrollAyah: number | null
   /**
    * The next verse, near the end of a pause between verses: its cover lifts
    * ahead of its first word while [activeAyah], and with it the page, stays on
@@ -152,6 +159,20 @@ export function readerHighlightState(
     }
   }
 
+  let scrollAyah: number | null = activeBasmalah ? null : input.ayah
+  const endMs = prepared?.segments[prepared.segments.length - 1]?.endMs || input.durationMs
+  if (
+    scrollAyah != null &&
+    input.isPlaying &&
+    !input.pausesAtVerseEnd &&
+    endMs > 0 &&
+    scrollAyah < input.ayahCount &&
+    !(input.repeatRange != null && scrollAyah >= input.repeatRange.last) &&
+    endMs - input.positionMs <= SCROLL_LEAD_MS
+  ) {
+    scrollAyah += 1
+  }
+
   let activeWord: ActiveWord | null = null
   if (!activeBasmalah && input.ayah > 0) {
     const queryMs = input.highlightPositionMs ?? input.positionMs
@@ -185,7 +206,7 @@ export function readerHighlightState(
   const openingAyah = input.isPlaying && !activeBasmalah && input.openingAyah === input.ayah + 1
     ? input.openingAyah
     : null
-  return { activeWord, activeAyah, openingAyah, activeBasmalah }
+  return { activeWord, activeAyah, scrollAyah, openingAyah, activeBasmalah }
 }
 
 /** Full visible identity; unlike the old abbreviated key, no metadata is lost. */
@@ -193,6 +214,7 @@ export function readerHighlightKey(state: ReaderHighlightState): string {
   const word = state.activeWord
   return [
     state.activeAyah ?? '-',
+    state.scrollAyah ?? '-',
     state.openingAyah ?? '-',
     state.activeBasmalah,
     word?.ayah ?? '-',

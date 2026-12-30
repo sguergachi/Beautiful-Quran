@@ -162,16 +162,24 @@ smootherstep directional mask wash (soft faded edge — product fidelity).
 
 Progressive reader mounting must materialize a selector/search target before
 the DOM controller measures it. Far jumps re-window tightly around the target;
-the controller then anchors from the live scrollport height and the rendered
-ayah's actual text height. The focused block is forced out of
-`content-visibility: auto` while measured so the browser cannot substitute its
-intrinsic placeholder height. A missing target must never be treated as a
-successful focus.
+the controller then anchors on the page above the player bar (the web's bar
+lies over the scroller; Android's list ends where its bar begins) and reads the
+target verse live on every glide frame. A missing target must never be treated
+as a successful focus.
+
+**Camera (Android parity):** the page follows `scrollAyah`, the playing verse
+advanced `SCROLL_LEAD_MS` (100 ms) before its last word ends, not the ink's
+500 ms `activeAyah`. A verse is homed once: pause, play and seeks within it do
+not re-home. While the voice plays, every word is kept `132px` clear of the
+player bar (bottom only), and Play or Return inside a long verse goes straight
+to its word.
 
 **Follow pause (Android parity):** lyric follow is paused only by a vertical
 hand drag past touch-slop or a wheel gesture (`followGesture.ts`) — never by
-`scroll` events from FocusEngine or `keepWordInView`. Programmatic verse
-advances (including the fade-lead bump and the real media-item join) must
+`scroll` events from FocusEngine or `keepWordInView`. A finger is watched
+through touch events: the browser cancels its pointer as soon as it pans.
+Programmatic verse advances (including the scroll-lead bump and the real
+media-item join) must
 keep the active target anchored without clearing `followEnabled`.
 
 **Word tap → start there:** tapping a word calls `playFromWord` /
