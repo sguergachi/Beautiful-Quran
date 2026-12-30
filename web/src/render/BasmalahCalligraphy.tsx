@@ -15,6 +15,8 @@ import {
 } from '../ui/reader/InkEngine'
 import { BASMALAH_UTHMANI } from '../shared/Basmalah'
 import { player } from '../playback/player'
+import { InkArt } from './ink/inkArt'
+import { inkStage } from './ink/inkStage'
 import { applyMask, cachedPaperCoverMask, clearPaperCover } from './inkWash'
 
 /**
@@ -56,6 +58,21 @@ export function BasmalahCalligraphy({
   const resolvedState = dataState ?? inkState
   const upcomingCover = 1 - getTuning().upcomingAlpha
 
+  const artRef = useRef<InkArt | null>(null)
+  useLayoutEffect(() => {
+    const shell = btnRef.current?.querySelector<HTMLElement>('.basmalah-shell')
+    const svg = shell?.querySelector('svg')
+    // The book's leaves are printed by the page.
+    if (!shell || !svg || shell.closest('.mushaf') || !shell.closest('.scroll')) return
+    const art = artRef.current = new InkArt(shell, svg)
+    inkStage.arts.add(art)
+    return () => {
+      inkStage.arts.delete(art)
+      art.dispose()
+      artRef.current = null
+    }
+  }, [])
+
   useLayoutEffect(() => {
     const cover = coverRef.current
     if (!cover) return
@@ -66,12 +83,14 @@ export function BasmalahCalligraphy({
       clearPaperCover(cover)
       cover.style.transition = `opacity ${t.recessMs}ms cubic-bezier(0.4, 0, 0.2, 1)`
       cover.style.opacity = String(1 - resting)
+      artRef.current?.paint({ progress: 0, rest: resting, feather: 1, ease: true })
       return
     }
 
     if (!active) {
       // Plain: clear so the ayah-level recess veil can paint when needed.
       clearPaperCover(cover)
+      artRef.current?.paint({ progress: 1, rest: 1, feather: 1, ease: false })
       return
     }
 
@@ -91,6 +110,7 @@ export function BasmalahCalligraphy({
     let progress = prefaceWashProgress(ps.positionMs, ps.durationMs, segments?.())
 
     const paint = (p: number) => {
+      artRef.current?.paint({ progress: p, rest: resting, feather: prefaceFeather(), ease: false })
       if (p >= 1) {
         clearPaperCover(cover)
         return

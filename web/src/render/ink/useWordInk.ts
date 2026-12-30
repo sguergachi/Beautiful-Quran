@@ -49,6 +49,7 @@ export function useWordInk({ word, text, ink, activation, motion, english, shell
     drawn.current = made
     registry.inks.set(key, made)
     inkStage.prepare()
+    inkStage.hold(made)
     return () => {
       inkStage.drop(made)
       drawn.current = null

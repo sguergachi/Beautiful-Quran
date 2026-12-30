@@ -80,7 +80,50 @@ void main() {
 }
 `
 
+/** A word at rest, or waiting for its ink: its letters, washed and coloured as the page would. */
+const PLAIN = `${HEAD}uniform sampler2D mask;
+uniform vec4 read;
+uniform vec4 coat;
+uniform float rest;
+uniform float orange;
+uniform float flash;
+uniform float stroke;
+uniform vec3 ink;
+uniform vec3 repeat;
+${PLACE}
+float washed(vec4 wash, float x) {
+  if (wash.y <= 0.0) return 1.0;
+  float t = clamp((wash.x - wash.w * (x - wash.z)) / wash.y, 0.0, 1.0);
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+float cover(vec2 p) { return texelFetch(mask, ivec2(p), 0).a; }
+void main() {
+  vec2 p = here();
+  float a = cover(p);
+  if (flash > 0.0) {
+    float bold = a;
+    for (int i = 0; i < 8; i++) {
+      vec2 at = p + stroke * vec2(cos(0.7853982 * float(i)), sin(0.7853982 * float(i)));
+      bold = max(bold, texture(mask, at / vec2(textureSize(mask, 0))).a);
+    }
+    a = mix(a, bold, flash);
+  }
+  float alpha = mix(rest, 1.0, washed(read, p.x));
+  float share = max(orange * washed(coat, p.x), flash);
+  alpha = mix(alpha, 1.0, share) * a;
+  shown = vec4(mix(ink, repeat, share) * alpha, alpha);
+}
+`
+
 export type Rgb = readonly [number, number, number]
+
+/** A word's letters alone, on the GPU. Sizes and pads are device px. */
+export interface PlainPicture {
+  kind: 'plain'
+  mask: WebGLTexture
+  width: number
+  height: number
+}
 
 /** A word's paper ink, on the GPU. Sizes and pads are device px. */
 export interface PaperPicture {
@@ -103,7 +146,22 @@ export interface LightPicture {
   inset: number
   shape: LightInkShape
 }
-export type WordPicture = PaperPicture | LightPicture
+export type WordPicture = PlainPicture | PaperPicture | LightPicture
+
+export interface PlainFrame {
+  /** Unread letters' alpha. */
+  rest: number
+  read: Wash | null
+  rtl: boolean
+  ink: Rgb
+  /** The repeat's colour, how much of it lies on the word, and how far it has washed. */
+  repeat: Rgb
+  orange: number
+  coat: Wash | null
+  flash: number
+  /** Device px the search hit's stroke stands out from the letter. */
+  stroke: number
+}
 
 /** One frame of paper ink: the shader's own uniforms, by name. */
 export interface PaperFrame {
@@ -201,7 +259,7 @@ export class InkGl {
   readonly canvas: HTMLCanvasElement
   private readonly gl: WebGL2RenderingContext
   private readonly parallel: { COMPLETION_STATUS_KHR: number } | null
-  private readonly programs: { paper?: Program; light?: Program } = {}
+  private readonly programs: { plain?: Program; paper?: Program; light?: Program } = {}
   private readonly linked = new Set<string>()
   private readonly lights = new Float32Array(MAX_LIGHTS * LIGHT_VECS * 4)
   private substrate: WebGLTexture | null = null
@@ -232,10 +290,10 @@ export class InkGl {
   }
 
   /** Whether [kind] can be drawn now: null while its shader compiles, false if it never will. */
-  ready(kind: 'paper' | 'light'): boolean | null {
+  ready(kind: WordPicture['kind']): boolean | null {
     if (this.lost) return false
     if (this.linked.has(kind)) return true
-    const program = this.programs[kind] ??= new Program(this.gl, kind === 'paper' ? PAPER : LIGHT)
+    const program = this.programs[kind] ??= new Program(this.gl, kind === 'plain' ? PLAIN : kind === 'paper' ? PAPER : LIGHT)
     const linked = program.linked(this.parallel)
     if (linked) this.linked.add(kind)
     return linked
@@ -269,7 +327,9 @@ export class InkGl {
 
   free(picture: WordPicture): void {
     if (this.lost) return
-    if (picture.kind === 'paper') {
+    if (picture.kind === 'plain') {
+      this.gl.deleteTexture(picture.mask)
+    } else if (picture.kind === 'paper') {
       this.gl.deleteTexture(picture.field)
       this.gl.deleteTexture(picture.normals)
     } else {
@@ -290,6 +350,22 @@ export class InkGl {
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.uniform1i(program.uniform(name), unit)
     })
+  }
+
+  /** Draws [word]'s letters in the top left corner of [canvas]. */
+  drawPlain(word: PlainPicture, frame: PlainFrame): void {
+    const { gl } = this
+    const program = this.programs.plain!
+    this.begin(program, word.width, word.height, [['mask', word.mask]])
+    program.floats({ rest: frame.rest, orange: frame.orange, flash: frame.flash, stroke: frame.stroke })
+    const direction = frame.rtl ? -1 : 1
+    const wash = (name: string, at: Wash | null) =>
+      gl.uniform4f(program.uniform(name), at?.head ?? 0, at?.edge ?? 0, at?.start ?? 0, direction)
+    wash('read', frame.read)
+    wash('coat', frame.coat)
+    gl.uniform3f(program.uniform('ink'), ...frame.ink)
+    gl.uniform3f(program.uniform('repeat'), ...frame.repeat)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
   /** Draws [word] in the top left corner of [canvas]. */

@@ -2502,6 +2502,11 @@ button.ayah-mark {
   opacity: 0;
 }
 
+/* The basmalah's artwork holds its place; its picture stands over it. */
+.basmalah-shell[data-inked] > svg {
+  opacity: 0;
+}
+
 /* A word of the English leaf is its own letters: nothing holds them that could be hidden. */
 .mushaf-english-word[data-inked] {
   background-image: none !important;
@@ -2510,6 +2515,17 @@ button.ayah-mark {
 
 [data-inked] > .ink-paper-cover {
   visibility: hidden;
+}
+
+/* A verse word outside the search stands back, as its paper cover had it (an
+   English one by its own box). */
+.scroll[data-search-flash='true'] .word-ink-canvas {
+  transition: opacity var(--search-focus-fade-ms, 280ms) var(--recede-ease);
+}
+
+.scroll[data-search-focus-active='true']
+  :is(.word-arabic-ink, .hafs-word)[data-search-recessed='true'] .word-ink-canvas {
+  opacity: var(--search-background-alpha, 0.4);
 }
 
 .ayah-translation {
