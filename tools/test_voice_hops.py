@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """The C engine's reading of a voice (native/quiet qs_hops): checked on voices
-made to order, and held to the fixtures the app's tests judge.
+made to order, and held to the fixtures the app's tests judge. And what it reads
+in an MP3 (qs_read), held to the answer the web's build of it must also give.
 
 Unit tests cannot load the engine, so the clips they judge come with what it
 says of them (`.hops`). Needs the desktop engine:
 
     cmake -S native/quiet -B build/quiet -DCMAKE_BUILD_TYPE=Release && cmake --build build/quiet
 
-After a deliberate change to hops.c, `tools/test_voice_hops.py --write`.
+After a deliberate change to the engine, `tools/test_voice_hops.py --write`.
 """
 import array
 import base64
@@ -23,6 +24,7 @@ import wave
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIB = ROOT / "build" / "quiet" / "libquiet.so"
 CLIPS = ROOT / "app" / "src" / "test" / "resources" / "tarji"
+MP3 = ROOT / "web" / "src" / "playback" / "__tests__" / "quiet"  # voice.mp3, and what is in it
 FIELDS = 5  # QS_HOP_FIELDS
 PITCH_HZ, CLARITY = 2, 3
 WAVS = ("dosari_37_8_8k", "minshawi_1_7_w9_from_6240_8820", "hani_2_14_from_12270_8820")
@@ -53,6 +55,38 @@ def read(name):
     return [v / 32768 for v in pcm], rate, hop
 
 
+def read_mp3(name):
+    """[rate, trim], the levels and the hops of an MP3, as quiet_jni.c and quietEngine.ts read them."""
+    lib = ctypes.CDLL(str(LIB))
+    data = (MP3 / name).read_bytes()
+    most = len(data) // 24 + 64
+    db, rate, trim = (ctypes.c_float * most)(), ctypes.c_int(), ctypes.c_int()
+    slow = ctypes.POINTER(ctypes.c_float)()
+    n = lib.qs_read(data, len(data), db, most, ctypes.byref(rate), 4000, ctypes.byref(trim), ctypes.byref(slow))
+    step = lib.qs_step(rate.value)
+    kept, low = n * (576 // step), rate.value // step
+    hop = (low + 25) // 50
+    out = (ctypes.c_float * ((kept // hop + 1) * FIELDS))()
+    rows = lib.qs_hops(slow, kept, low, hop, out)
+    return array.array("i", [rate.value, trim.value]), array.array("f", db[:n]), array.array("f", out[:rows * FIELDS])
+
+
+def write_mp3():
+    """A made-up voice in stereo: a note that swells and trembles, a breath, and a falling one."""
+    import subprocess
+
+    rate = 44100
+    first = voice(rate, 1.6, lambda t: 150 * 2 ** (0.3 * math.sin(2 * math.pi * 5.5 * t) / 12 if t > 0.5 else 0))
+    first = [v * (1 + 0.3 * math.sin(2 * math.pi * 5.5 * i / rate)) for i, v in enumerate(first)]
+    left = first + [0.0] * (rate // 2) + voice(rate, 0.9, lambda t: 220 * 2 ** (-2 * t / 12), seed=2)
+    pcm = array.array("h")
+    for i, v in enumerate(left):
+        for side in (v, 0.8 * v + 0.1 * left[max(0, i - 40)]):
+            pcm.append(max(-32768, min(32767, round(side * 20000))))
+    subprocess.run(["lame", "--quiet", "-r", "-s", "44.1", "-m", "j", "-b", "64", "-", str(MP3 / "voice.mp3")],
+                   input=pcm.tobytes(), check=True)
+
+
 def voice(rate, seconds, note, seed=1):
     """A sung vowel whose pitch at t is note(t): harmonics under two formants, a breath of noise."""
     noise, phase, out = random.Random(seed), 0.0, []
@@ -78,6 +112,13 @@ class VoiceHops(unittest.TestCase):
             for i, (a, b) in enumerate(zip(kept, got)):
                 self.assertAlmostEqual(a, b, delta=1e-3 * max(1.0, abs(a)), msg="%s row %d field %d" % (name, i // FIELDS, i % FIELDS))
 
+    def test_the_engine_still_reads_the_mp3_the_web_is_held_to(self):
+        for part, got in zip(("tag", "levels", "hops"), read_mp3("voice.mp3")):
+            kept = array.array(got.typecode, (MP3 / ("voice." + part)).read_bytes())
+            self.assertEqual(len(kept), len(got), part)
+            for i, (a, b) in enumerate(zip(kept, got)):
+                self.assertAlmostEqual(a, b, delta=1e-3 * max(1.0, abs(a)), msg="%s %d" % (part, i))
+
     def test_the_pitch_is_followed_through_a_glide_and_a_tremble_in_its_own_octave(self):
         for base in (90, 160, 420):
             def note(t):
@@ -102,5 +143,10 @@ if __name__ == "__main__":
     if "--write" in sys.argv:
         for clip in WAVS + CAPTURES:
             (CLIPS / (clip + ".hops")).write_bytes(hops_of(*read(clip)).tobytes())
+        MP3.mkdir(exist_ok=True)
+        if not (MP3 / "voice.mp3").exists():
+            write_mp3()
+        for suffix, found in zip(("tag", "levels", "hops"), read_mp3("voice.mp3")):
+            (MP3 / ("voice." + suffix)).write_bytes(found.tobytes())
     else:
         unittest.main()

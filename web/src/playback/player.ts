@@ -743,11 +743,7 @@ export class PlayerController {
     const next = this.peekNextIndex({ forStandby: true })
     this.prefetcher.readAhead(urls, this.index, next)
     const reciterId = this.reciter?.id ?? 0
-    const analysisUrls = urls.slice(this.index, this.index + 2)
-    tarjiSignal.retain(analysisUrls, reciterId)
-    for (const url of analysisUrls) {
-      void tarjiSignal.prepare(url, reciterId, this.prefetcher)
-    }
+    tarjiSignal.prepare(urls.slice(this.index, this.index + 2), reciterId, this.prefetcher)
     if (this.gapless5Enabled) return
     void this.prepareAudioBounds(this.index)
     if (next != null) void this.prepareAudioBounds(next)

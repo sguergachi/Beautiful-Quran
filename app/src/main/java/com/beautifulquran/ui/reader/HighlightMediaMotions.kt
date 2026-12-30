@@ -117,15 +117,6 @@ internal fun closingVoice(
     return TajweedPacing.Voice(window.voicedMs.toFloat(), segments?.let { verseBeatMs(verse.words, it) })
 }
 
-/** The reciter's beat over the words before the verse's last ([TajweedPacing.beatMs]). */
-internal fun verseBeatMs(words: List<Word>, segments: List<Segment>): Float? {
-    val closing = words.lastOrNull()?.position ?: return null
-    val arabic = words.associate { it.position to it.arabic }
-    return TajweedPacing.beatMs(segments.mapNotNull { s ->
-        if (s.position == closing) null else arabic[s.position]?.let { it to s.endMs - s.startMs }
-    })
-}
-
 /**
  * The playing verse's audible pauses ([EnglishPauses], pinned for this
  * performance) when the silence gate is on. A verse not yet analysed keeps

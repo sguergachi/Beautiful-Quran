@@ -2,7 +2,10 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.playback.TarjiDetectorMode
 import com.beautifulquran.playback.VerseVoice
+import com.beautifulquran.playback.VoiceJudge
+import com.beautifulquran.playback.VoiceTrack
 import com.beautifulquran.tarjilab.TarjiLabKnobs
+import com.beautifulquran.tarjilab.fromTuning
 import com.beautifulquran.ui.theme.glintLightLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,13 +28,13 @@ class LightGraphTest {
         val n = 200
         fun ms(hop: Int) = (hop + .5f) * 20f
         fun trembles(hop: Int) = depth > 0f && ms(hop) >= from && ms(hop) < to
-        return VerseVoice(hopMs, 0.0,
+        return VerseVoice(VoiceTrack(hopMs, 0.0,
             rms = FloatArray(n) { if (trembles(it)) .1f * (1f + depth * ripple(ms(it))) else .1f },
             pitchHz = FloatArray(n) { 200f * 2f.pow(semitones(ms(it)) / 12f) },
             pitchLeadHops = FloatArray(n), voiced = BooleanArray(n) { true },
             rateHz = FloatArray(n) { 5f }, usesAmplitude = BooleanArray(n) { true },
             gain = FloatArray(n) { if (trembles(it)) 1f else 0f },
-            eventStart = IntArray(n) { if (trembles(it)) from / 20 else -1 })
+            eventStart = IntArray(n) { if (trembles(it)) from / 20 else -1 }))
     }
 
     private fun ripple(ms: Float) = sin(2f * PI.toFloat() * 5f * ms / 1000f)
@@ -116,8 +119,8 @@ class LightGraphTest {
             val gain = FloatArray(220)
             val start = IntArray(220) { -1 }
             for ((from, to, strong) in events) for (hop in from / 20 until to / 20) { gain[hop] = strong; start[hop] = from / 20 }
-            val voice = VerseVoice(hopMs, 0.0, FloatArray(220) { .1f }, FloatArray(220) { 200f }, FloatArray(220),
-                BooleanArray(220) { true }, FloatArray(220) { 5f }, BooleanArray(220) { true }, gain, start)
+            val voice = VerseVoice(VoiceTrack(hopMs, 0.0, FloatArray(220) { .1f }, FloatArray(220) { 200f }, FloatArray(220),
+                BooleanArray(220) { true }, FloatArray(220) { 5f }, BooleanArray(220) { true }, gain, start))
             assertEquals(events.size, voice.events.size)
             return eventsOf(voice, words).map { it.size }
         }
@@ -151,7 +154,7 @@ class LightGraphTest {
         val peaks = (0 until 20).map { phase ->
             val dropped = phase * 9
             val audio = Decoded(minshawi.copyOfRange(dropped, minshawi.size), 176, 176 * 1000.0 / 8820)
-            val voice = TarjiVersePulse.judge(audio, knobs, TarjiDetectorMode.Current).voice
+            val voice = VoiceJudge.judge(audio, knobs, TarjiDetectorMode.Current).voice
             val start = 2000f - dropped / 8.82f
             eventsOf(voice, listOf(start..voice.msAt(voice.size - 1))).single()
                 .flatMap { it.first..it.last }.filter { voice.msAt(it) >= start }.maxOfOrNull { voice.gain[it] } ?: 0f

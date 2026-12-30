@@ -12,7 +12,7 @@ enum class TarjiDetectorMode(val label: String) {
 }
 
 /** One reusable measurement from the existing PCM extractor; invalid F0 is never carried. */
-internal data class TarjiFrame(
+data class TarjiFrame(
     var hop: Int = -1,
     var hopMs: Double = 20.0,
     var hopRms: Float = 0f,

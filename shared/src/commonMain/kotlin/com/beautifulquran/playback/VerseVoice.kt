@@ -4,7 +4,23 @@ package com.beautifulquran.playback
  * One reverberation the detector heard: from [startMs], where it was sure of
  * it, through the hops [first]..[last] that still show some of it.
  */
-internal class VoiceEvent(val first: Int, val last: Int, val startMs: Float, val endMs: Float)
+class VoiceEvent(val first: Int, val last: Int, val startMs: Float, val endMs: Float)
+
+/** A verse's voice by the hop, as judged ([VoiceJudge]): all that [VerseVoice] is made of. */
+class VoiceTrack(
+    val hopMs: Double,
+    val originMs: Double,
+    val rms: FloatArray,
+    val pitchHz: FloatArray,
+    val pitchLeadHops: FloatArray,
+    val voiced: BooleanArray,
+    /** How fast each tremble is, whether it is one of strength or of pitch, and how strongly it shows. */
+    val rateHz: FloatArray,
+    val usesAmplitude: BooleanArray,
+    val gain: FloatArray,
+    /** The hop each tremble was first sure at, or -1 where there is none. */
+    val eventStart: IntArray,
+)
 
 /**
  * What a reciter's voice does through one verse, hop by hop on the player's own
@@ -12,20 +28,11 @@ internal class VoiceEvent(val first: Int, val last: Int, val startMs: Float, val
  * gathered into [events]) and how it climbs and falls ([contour]). Nothing
  * here is measured while it plays.
  */
-internal class VerseVoice(
-    val hopMs: Double,
-    private val originMs: Double,
-    rms: FloatArray,
-    pitchHz: FloatArray,
-    pitchLeadHops: FloatArray,
-    voiced: BooleanArray,
-    /** How fast each tremble is, whether it is one of strength or of pitch, and how strongly it shows. */
-    val rateHz: FloatArray,
-    usesAmplitude: BooleanArray,
-    val gain: FloatArray,
-    /** The hop each tremble was first sure at, or -1 where there is none. */
-    eventStart: IntArray,
-) {
+class VerseVoice(track: VoiceTrack) {
+    val hopMs: Double = track.hopMs
+    private val originMs = track.originMs
+    val gain: FloatArray = track.gain
+    val rateHz: FloatArray = track.rateHz
     val size: Int get() = gain.size
 
     /** What is known of [hop] is known as it ends. */
@@ -37,10 +44,11 @@ internal class VerseVoice(
     /** The voice's own flutter as each hop ends, −1..1 ([TarjiEarPulse]); 0 where no tremble is shown. */
     val pulse = FloatArray(size) { hop ->
         if (gain[hop] <= 0f) 0f
-        else TarjiEarPulse.pulse(rms, pitchHz, pitchLeadHops, rateHz, usesAmplitude, hopMs, hop, into = 0.5f)
+        else TarjiEarPulse.pulse(track.rms, track.pitchHz, track.pitchLeadHops, rateHz, track.usesAmplitude, hopMs, hop, into = 0.5f)
     }
 
     val events: List<VoiceEvent> = ArrayList<VoiceEvent>().also { found ->
+        val eventStart = track.eventStart
         var hop = 0
         while (hop < size) {
             val start = eventStart[hop]
@@ -52,9 +60,10 @@ internal class VerseVoice(
         }
     }
 
-    val contour: VoiceContour? = VoiceContour.of(pitchHz, rms, hopMs, originMs, voiced)
+    val contour: VoiceContour? = VoiceContour.of(track.pitchHz, track.rms, hopMs, originMs, track.voiced)
 
     private companion object {
         const val MIN_GAIN = 0.01f
     }
+
 }

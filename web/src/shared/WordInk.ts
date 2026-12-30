@@ -88,3 +88,8 @@ export const inkLetterLight = (level: number, rest: number): number => shared.in
 /** Strength of one glow layer at [level]; [most] caps it. */
 export const inkGlowAlpha = (resting: number, level: number, rest: number, most = 1): number =>
   shared.inkGlowAlpha(resting, level, rest, most)
+
+/** How far the voice's [climb] takes a light toward white, or a repeat's toward [inkHotOrange]. */
+export const inkHeat = (climb: number, repeat: boolean): number => shared.inkHeat(climb, repeat)
+/** `0xRRGGBB` */
+export const inkHotOrange: number = shared.inkHotOrange.get()

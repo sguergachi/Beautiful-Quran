@@ -114,7 +114,7 @@ fun highlightFrame(state: JsHighlightState, atNanos: Double): dynamic {
 
 /** One word's [HighlightWashWindow], as the two clocks the web's masks read. */
 @JsExport
-class JsWashClock internal constructor(private val window: HighlightWashWindow) {
+class JsWashClock internal constructor(internal val window: HighlightWashWindow) {
     fun progressAt(inkMs: Double): Double = window.progressAt(inkMs.toLong()).toDouble()
     fun glossProgressAt(inkMs: Double): Double = window.glossProgressAt(inkMs.toLong()).toDouble()
 }

@@ -192,6 +192,11 @@ class InkStage {
     })
   }
 
+  /** Whether the lit words are the GPU's to draw, and so in Light Ink rather than the page's plain glimmer. */
+  get glows(): boolean {
+    return this.kind() === 'light' && this.pictures.ready('light')
+  }
+
   private kind(): InkKind {
     return glintEnabled() ? 'light' : 'paper'
   }
@@ -310,13 +315,13 @@ class InkStage {
     const [coat, coatFeather] = over && shade < beneath ? [shade, rewindFeather] : [beneath, clock.coatFeather]
     const wash = shade < clock.wash ? [shade, rewindFeather] : [clock.wash, clock.feather]
 
-    const lights: [flame: boolean, progress: number, feather: number, layer: number, level: number, glow: number][] = []
-    if (upcoming) lights.push([false, clock.joined, clock.joinedFeather, 1, 1, 1])
+    const lights: [flame: boolean, progress: number, feather: number, layer: number, level: number, heat: number, glow: number][] = []
+    if (upcoming) lights.push([false, clock.joined, clock.joinedFeather, 1, 1, 0, 1])
     else {
-      if (clock.orange > 0) lights.push([true, coat, coatFeather, clock.orange, 1, INK_LOOK.ember])
+      if (clock.orange > 0) lights.push([true, coat, coatFeather, clock.orange, 1, 0, INK_LOOK.ember])
       if (clock.glint > 0) {
         const [at, edge] = clock.glintRepeat ? [coat, coatFeather] : wash
-        lights.push([clock.glintRepeat, at!, edge!, clock.glint, clock.level, 1])
+        lights.push([clock.glintRepeat, at!, edge!, clock.glint, clock.level, clock.heat, 1])
       }
     }
     const key = [read, readFeather, clock.held, under, colors!.theme, ...lights.flat().map(Number)]
@@ -324,9 +329,9 @@ class InkStage {
 
     const box = washBox(word, taken)
     const lit: Light[] = []
-    lights.forEach(([flame, at, feather, layer, level, glow], i) => {
+    lights.forEach(([flame, at, feather, layer, level, heat, glow], i) => {
       const pass = word.passes[i] ??= new LightInkPass(picture.shape)
-      const color = flame && level === 1 ? REPEAT_LIGHT : litColor(colors!.glint, flame, level)
+      const color = flame && level === 1 && heat === 0 ? REPEAT_LIGHT : litColor(colors!.glint, flame, level, heat)
       const strength = (resting: number) => glow * inkGlowAlpha(resting, level, restLight(flame), Number.MAX_VALUE)
       const edge = box.wash(at, feather)
       if (!pass.lay(

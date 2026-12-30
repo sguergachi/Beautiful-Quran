@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { appStore, shallowEqual, useAppSelector } from '../store/appStore'
+import { tarjiSignal } from '../playback/tarjiSignal'
+import { glintEnabled } from '../render/inkWash'
 import {
   BOOKMARKS_LAYER,
   COVER_LAYER,
@@ -152,6 +154,7 @@ export function App() {
       const resolved = resolveTheme(state.settings.themeMode)
       if (resolved === 'light') document.documentElement.removeAttribute('data-theme')
       else document.documentElement.setAttribute('data-theme', resolved)
+      tarjiSignal.setLit(glintEnabled())
 
       // Cover owns theme-color while the leather is up.
       if (!entranceDone) return

@@ -5,7 +5,6 @@ import {
   connectionProgress,
   waslPrefixCompletion,
   waslPrefixStart,
-  tajweedCurve,
 } from '../shared/tajweedPacing'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import {
@@ -37,6 +36,7 @@ import { INK_RELEASE } from '../ui/motion/easing'
 import { rewindTiming, verseOf } from './rewindWash'
 import { useWordMotionRegistry } from './WordMotionContext'
 import { forgetLead, type WordClock } from './ink/wordClock'
+import { SpokenWord } from './spokenWord'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
 export interface WordMotion {
@@ -91,8 +91,8 @@ export function useWordWash({
   const nextKey = runsOn ? `${group.split(':', 1)[0]}:${runsOn.ayah}:1` : `${group}${word.position + 1}`,
     priorKey = `${group}${word.position - 1}`
   const latched = useRef({
-    eligible: false,
-    wordStartMs: -1,
+    /** The saying of the word whose light is on it, kept while it dries. */
+    spoken: null as SpokenWord | null,
     washProgress: (): number => 0,
   })
 
@@ -161,12 +161,16 @@ export function useWordWash({
       }, washFeather)
     }
     if (ink.repeat && ink.state === InkState.Active) {
+      const timing = motion?.timing
+      const { startMs } = timing ?? {}
+      const stops = startMs != null && highlightTimeline.stopped(word.arabic, startMs + timing!.durationMs)
+      const parted = startMs != null && motion?.previousArabic != null && highlightTimeline.stopped(motion.previousArabic, startMs)
       latched.current = {
-        eligible:
-          tajweedCurve(word.arabic, 1, {
-            isAyahFinal: motion?.isAyahFinal ?? false,
-          })?.hasStrongHold ?? false,
-        wordStartMs: motion?.timing?.startMs ?? tarjiSignal.positionMs,
+        spoken: new SpokenWord(word.position, timing, english ? undefined : {
+          arabic: word.arabic,
+          stops: stops || ((motion?.isAyahFinal ?? false) && !runsOn),
+          previousArabic: parted ? undefined : motion?.previousArabic,
+        }),
         washProgress: () => 1,
       }
     }
@@ -250,13 +254,10 @@ export function useWordWash({
         : null
     // Its letters keep their time: only the rest after them goes.
     const curve = paced && duration < whole ? paced.cutTo(duration / whole) : paced
-    const eligible =
-      tajweedCurve(word.arabic, 1, {
-        isAyahFinal: motion?.isAyahFinal ?? false,
-      })?.hasStrongHold ?? false
     latched.current = {
-      eligible,
-      wordStartMs: motion?.timing?.startMs ?? tarjiSignal.positionMs,
+      spoken: new SpokenWord(word.position, timing, english ? undefined : {
+        arabic: word.arabic, stops: stoppedAfter || isAyahFinal, previousArabic: stoppedBefore ? undefined : motion?.previousArabic,
+      }),
       washProgress: () => registry.progress.get(key) ?? 1,
     }
     // A wasl entry retains the donor's feather; changing it at handoff shifts

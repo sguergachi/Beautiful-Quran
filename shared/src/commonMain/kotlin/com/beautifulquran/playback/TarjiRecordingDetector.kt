@@ -1,5 +1,6 @@
 package com.beautifulquran.playback
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.atanh
 import kotlin.math.ln
@@ -12,14 +13,14 @@ import kotlin.math.max
  * "lifted" is measured against, and the score of the last moment its
  * allowance keeps ([TarjiDramaWeights.maxPerVerse]).
  */
-class TarjiVoiceReference internal constructor(
-    internal val typicalRms: Float,
-    internal val typicalF0: Float,
-    internal val allowanceScore: Float,
+class TarjiVoiceReference(
+    val typicalRms: Float,
+    val typicalF0: Float,
+    val allowanceScore: Float,
 )
 
 /** The decisions made over a whole recording, hop by hop: where a tarjīʿ is, and how strong. */
-internal class TarjiRecordingResult(
+class TarjiRecordingResult(
     val gain: FloatArray,
     val rate: FloatArray,
     val amplitude: BooleanArray,
@@ -31,7 +32,7 @@ internal class TarjiRecordingResult(
 )
 
 /** Where a whole recording trembles ([VoiceTremble]), and which of it may light: held, heard over the room, and dramatic. */
-internal object TarjiRecordingDetector {
+object TarjiRecordingDetector {
     /**
      * [verse] judges drama against a whole verse when [frames] are only
      * part of one (the Tarjīʿ Lab's capture). Without it, [frames] are the
@@ -49,7 +50,7 @@ internal object TarjiRecordingDetector {
         val level = FloatArray(n) { ln(max(1e-5f, rms[it])) }
         val cents = FloatArray(n) { if (frames[it].f0Valid) 1200f * log2(frames[it].f0Hz / 100f) else 0f }
         val loudest = level.maxOrNull() ?: 0f
-        fun checkWanted() { if (!wanted()) throw java.util.concurrent.CancellationException("retuned") }
+        fun checkWanted() { if (!wanted()) throw CancellationException("retuned") }
         val quiet = rms.sortedArray()
         val p20 = quiet.getOrElse(n / 5) { 0f }
         val noise = frames.sorted({ it.hopRms < p20 && it.holdClarity < 0.5f }) { it.hopRms }
@@ -197,7 +198,7 @@ internal object TarjiRecordingDetector {
  *    semitones off is an octave error of the tracker, not a lift, and is
  *    ignored.
  */
-internal object TarjiDrama {
+object TarjiDrama {
     fun score(
         eventMs: Double,
         holdMs: Double,
@@ -231,7 +232,7 @@ internal object TarjiDrama {
  * set from 26 recordings by 13 reciters; a reciter with his own was fitted to
  * his whole recitation (docs/tarji-detection/hani-drama.md).
  */
-internal data class TarjiDramaWeights(
+data class TarjiDramaWeights(
     val sustainFromMs: Float, val sustainToMs: Float,
     val holdFromMs: Float, val holdToMs: Float,
     val loudFromDb: Float, val loudToDb: Float,

@@ -46,9 +46,6 @@ internal fun glintVeilColor(base: Color, warmth: Float): Color =
 
 private val GlintVeilWarm = Color(0xFFFFC98A)
 
-/** A tarjīʿ's usual rate. */
-internal const val GLINT_NOMINAL_PULSE_HZ = 6f
-
 /**
  * The light's response to the voice: a plain low-pass, the same up as down, so
  * the brightness moves as a smooth swell and never snaps. For the Tarjīʿ Lab's

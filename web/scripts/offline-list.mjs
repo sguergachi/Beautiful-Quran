@@ -39,7 +39,7 @@ export function offlineList() {
     generateBundle(_options, bundle) {
       const top = new Set(readdirSync(publicDir))
       const files = [
-        ...Object.keys(bundle).filter((name) => /\.(js|css)$/.test(name) && !/\/sql-asm-/.test(name)),
+        ...Object.keys(bundle).filter((name) => /\.(js|css|wasm)$/.test(name) && !/\/sql-asm-/.test(name)),
         ...PUBLIC_FOLDERS.flatMap((folder) => readdirSync(join(publicDir, folder)).map((name) => `${folder}/${name}`)),
         // dictionary.db is optional in a checkout; the rest always exist.
         ...PUBLIC_FILES.filter((name) => top.has(name)),

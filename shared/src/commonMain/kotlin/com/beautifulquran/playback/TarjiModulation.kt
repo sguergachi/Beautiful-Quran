@@ -15,7 +15,7 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /** Evidence only: visual phase always comes from the PCM ear track. */
-internal class TarjiEvidence {
+class TarjiEvidence {
     var open = false
     var keep = false
     var rateHz = 0f
@@ -34,7 +34,7 @@ internal class TarjiEvidence {
 }
 
 /** Common log-amplitude/cents features. One-hop AM look-ahead is paid at the tap. */
-internal class TarjiFeatureWindow {
+class TarjiFeatureWindow {
     val amplitude = FloatArray(SIZE)
     val pitch = FloatArray(SIZE)
     val amplitudeWeight = FloatArray(SIZE)
@@ -98,7 +98,7 @@ internal class TarjiFeatureWindow {
 }
 
 /** Shared bounded workspace for the two causal experimental evidence methods. */
-internal class TarjiModulation {
+class TarjiModulation {
     val features = TarjiFeatureWindow()
     val am = TarjiEvidence()
     val fm = TarjiEvidence()
@@ -210,7 +210,7 @@ internal class TarjiModulation {
 }
 
 /** Schmitt turning points: missing observations never form or extend a cycle. */
-internal class TarjiExtrema(size: Int) {
+class TarjiExtrema(size: Int) {
     val time = FloatArray(size)
     val value = FloatArray(size)
     val segment = IntArray(size)
@@ -311,7 +311,7 @@ internal class TarjiExtrema(size: Int) {
 }
 
 /** Linear residual with one robust reweight; buffers belong to the caller. */
-internal fun tarjiDetrend(values: FloatArray, weights: FloatArray, n: Int, out: FloatArray,
+fun tarjiDetrend(values: FloatArray, weights: FloatArray, n: Int, out: FloatArray,
                           workWeights: FloatArray, sorted: FloatArray): Boolean {
     var usable = 0
     for (i in 0 until n) { workWeights[i] = weights[i]; if (weights[i] > 0f) usable++ }
@@ -416,7 +416,7 @@ private class TarjiSpectralPersistence {
     }
 }
 
-internal fun tarjiLevelBalance(logAmplitude: FloatArray, n: Int): Float {
+fun tarjiLevelBalance(logAmplitude: FloatArray, n: Int): Float {
     if (n < 2) return 0f
     var first = 0.0; var last = 0.0
     val half = n / 2
@@ -426,7 +426,7 @@ internal fun tarjiLevelBalance(logAmplitude: FloatArray, n: Int): Float {
 }
 
 /** Quadratic turning-point interpolation has small bias at five samples per cycle. */
-internal fun tarjiCycleRate(period: Float, hopMs: Double, low: Float, high: Float): Float? {
+fun tarjiCycleRate(period: Float, hopMs: Double, low: Float, high: Float): Float? {
     val rate = (1000.0 / (period * hopMs)).toFloat()
     return if (rate in low * 0.99f..high * 1.01f) rate.coerceIn(low, high) else null
 }

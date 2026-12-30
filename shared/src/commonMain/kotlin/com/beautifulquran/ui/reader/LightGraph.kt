@@ -1,5 +1,8 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.InkKnobs
+import com.beautifulquran.domain.InkPolicy
 import com.beautifulquran.playback.VerseVoice
 import com.beautifulquran.playback.VoiceEvent
 import com.beautifulquran.ui.theme.GLINT_NOMINAL_PULSE_HZ
@@ -10,7 +13,7 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 /** One word's brightness from beginning to end, on the player's clock ([lightGraph]). */
-internal class LightGraph(val startMs: Float, val stepMs: Float, val level: FloatArray, val heat: FloatArray) {
+class LightGraph(val startMs: Float, val stepMs: Float, val level: FloatArray, val heat: FloatArray) {
     val endMs: Float get() = startMs + level.lastIndex * stepMs
 
     fun levelAt(ms: Float): Float = read(level, ms)
@@ -41,7 +44,7 @@ internal class LightGraph(val startMs: Float, val stepMs: Float, val level: Floa
  * here is late, and a crest of light is a crest of sound. Null when the voice
  * does neither.
  */
-internal fun lightGraph(
+fun lightGraph(
     voice: VerseVoice,
     startMs: Float,
     endMs: Float,
@@ -49,7 +52,7 @@ internal fun lightGraph(
     heldFromMs: Float?,
     /** How much of a climb shows; 0 leaves only the tremble. */
     held: Float,
-    t: InkEngine.Tuning,
+    t: InkKnobs,
     speed: Float = 1f,
 ): LightGraph? {
     val contour = voice.contour?.takeIf { heldFromMs != null && held > 0f }
@@ -62,7 +65,7 @@ internal fun lightGraph(
     val tremble = FloatArray(last - first + 1)
     val until = voice.hopAt(endMs)
     for (event in events) for (hop in maxOf(event.first, first)..minOf(event.last, until)) {
-        tremble[hop - first] = InkEngine.glintResonance(
+        tremble[hop - first] = InkPolicy.resonance(
             voice.pulse[hop], voice.gain[hop], t.glintResonanceDepth, t.glintResonance)
     }
     smooth(tremble, bothWays(t.tarjiLightSmoothMs * speed) / step)
@@ -106,7 +109,7 @@ internal fun lightGraph(
  * again, though a slight one before it (often the syllable's own attack) does
  * not use it up.
  */
-internal fun eventsOf(voice: VerseVoice, sayings: List<ClosedFloatingPointRange<Float>>): List<List<VoiceEvent>> {
+fun eventsOf(voice: VerseVoice, sayings: List<ClosedFloatingPointRange<Float>>): List<List<VoiceEvent>> {
     val given = List(sayings.size) { ArrayList<VoiceEvent>() }
     val shares = ArrayList<Pair<Int, VoiceEvent>>()
     // Trembles that follow on without the voice settling between them are one to the eye.
@@ -128,6 +131,17 @@ internal fun eventsOf(voice: VerseVoice, sayings: List<ClosedFloatingPointRange<
     // Only now: a share does not use up the word's own.
     for ((word, share) in shares) given[word] += share
     return given
+}
+
+/** A verse's voice shared out among the words it is said in. */
+class VerseLight(val voice: VerseVoice, sayings: List<Segment>) {
+    private val sayings = sayings.sortedBy { it.startMs }
+    private val given = eventsOf(voice, this.sayings.map { it.startMs.toFloat()..it.endMs.toFloat() })
+
+    /** The trembles that are word [position]'s, in the saying of it nearest [startMs]. */
+    fun eventsOf(position: Int, startMs: Float): List<VoiceEvent> =
+        sayings.indices.filter { sayings[it].position == position }
+            .minByOrNull { abs(sayings[it].startMs - startMs) }?.let(given::get).orEmpty()
 }
 
 private fun shared(event: VoiceEvent, said: ClosedFloatingPointRange<Float>): Float =

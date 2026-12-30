@@ -299,7 +299,7 @@ object InkEngine : InkPolicy() {
         /** Release of the detection gain ramp (ms). */
         val tarjiReleaseMs: Float = com.beautifulquran.playback.Tarji.RELEASE_MS,
         /** Additional wall-time trim on the pulse and its graph (ms); shipped 0. */
-        val tarjiEarDelayMs: Float = 0f,
+        override val tarjiEarDelayMs: Float = InkKnobs.tarjiEarDelayMs,
         /**
          * Paper ink (docs/PAPER_INK.md): on Paper, Android 13+, every reader
          * surface draws words through the swelling-channel ink shader. Off
@@ -319,7 +319,7 @@ object InkEngine : InkPolicy() {
         override val lightInk: LightInkTuning = InkKnobs.lightInk,
     ) : InkKnobs {
         /** [lightInk] where it applies: switched on, on a device that can draw it. */
-        val activeLightInk: LightInkTuning? get() = lightInk.takeIf { it.enabled && lightInkSupported }
+        override val activeLightInk: LightInkTuning? get() = lightInk.takeIf { it.enabled && lightInkSupported }
     }
 
     /**

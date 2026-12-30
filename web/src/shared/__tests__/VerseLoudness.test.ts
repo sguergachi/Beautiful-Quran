@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { pcmLevels } from '../../playback/verseLevels'
 import { VerseLoudness } from '../VerseLoudness'
 
 const voicePauses = (levels: { hopMs: number; originMs: number; db: Float32Array }, stops?: number[]) =>
@@ -9,16 +8,17 @@ const loudness = (levels: ArrayLike<number>, hopMs: number, originMs = 0) => ({ 
 
 /** Android EnglishPausesTest: the rules, without its English clocks. */
 describe('voice pauses', () => {
-  const pcm = (quietFrom: number, quietTo: number) => Float32Array.from({ length: 24_000 }, (_, i) =>
-    (i / 8 >= quietFrom && i / 8 < quietTo ? 0.01 : 0.5) * Math.sin(i * 0.3))
+  /** 3 s of a voice at -9 dB, down to -43 dB for a while. */
+  const dip = (quietFrom: number, quietTo: number, hopMs: number) =>
+    raw(Array.from({ length: Math.floor(3000 / hopMs) }, (_, h) => (h * hopMs >= quietFrom && h * hopMs < quietTo ? -43 : -9)), hopMs)
   const raw = (levels: number[], hopMs = 20) => ({ hopMs, originMs: 0, db: Float32Array.from(levels) })
 
-  it.each([160, undefined])('finds a breath inside a word, not a short dip (hop %s)', (hop) => {
-    const found = voicePauses(pcmLevels(pcm(1200, 1600), hop))
+  it.each([20, 13])('finds a breath inside a word, not a short dip (hop %s ms)', (hop) => {
+    const found = voicePauses(dip(1200, 1600, hop))
     expect(found).toHaveLength(1)
     expect(Math.abs(found[0]!.startMs - 1200)).toBeLessThanOrEqual(40)
     expect(Math.abs(found[0]!.endMs - 1600)).toBeLessThanOrEqual(40)
-    expect(voicePauses(pcmLevels(pcm(1200, 1300), hop))).toEqual([])
+    expect(voicePauses(dip(1200, 1300, hop))).toEqual([])
   })
   it('counts a shallow quiet only next to a marked stop', () => {
     const verse = raw(Array.from({ length: 3000 }, (_, h) => {
@@ -41,7 +41,7 @@ describe('voice pauses', () => {
     expect(Math.abs(marked!.startMs - 3000)).toBeLessThanOrEqual(hop)
   })
   it('hears nothing in audio too short to judge', () => {
-    expect(voicePauses(pcmLevels(new Float32Array(300)))).toEqual([])
+    expect(voicePauses(raw([-9, -9]))).toEqual([])
   })
   it("finds Android's pauses in Android's levels", () => {
     const lines = readFileSync(new URL('../../../../app/src/test/resources/silence-parity.txt', import.meta.url), 'utf8')

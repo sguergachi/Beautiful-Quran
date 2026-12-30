@@ -366,6 +366,9 @@ The words the voice is at are drawn by WebGL2 from Android's `ink.agsl` files
 and the shared field, tuning and deposit code; the masks stay as the fallback
 and the real text stays in the page. How the risks above were met is in
 [WEB.md, GPU word ink](WEB.md#gpu-word-ink).
+**And the voice.** The rules that turn a reciter's voice into light moved to
+`:shared` too, and `native/quiet` runs on the web as WebAssembly; the hand-ported
+detector is gone ([WEB.md, The voice](WEB.md#the-voice)).
 
 ## 7. Risks and how the plan contains them
 

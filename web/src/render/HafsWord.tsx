@@ -138,7 +138,8 @@ export function HafsWord({
   // Chromium can rasterize its overhanging terminal differently from the base.
   useLayoutEffect(() => {
     if (!glintMounted) {
-      clock.glint = 0
+      clock.glint = clock.heat = 0
+      clock.level = 1
       prevGlint.current = false
       return
     }
@@ -166,7 +167,8 @@ export function HafsWord({
     if (glinting && was && ink.repeat && !wasRepeat) {
       glintReplacedByRepeat.current = true
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
-      return runGlintFadeOut(null, halo, undefined, duration, clock)
+      return runGlintFadeOut(null, halo, undefined, duration, clock,
+        { spoken: motionRef.current.spoken, saying: true })
     }
     // Seek-reactivation while still glinting: re-run the wash-in.
     if (glinting && was && ink.state === InkState.Active) {
@@ -184,7 +186,8 @@ export function HafsWord({
         setGlintMounted(false)
         return
       }
-      return runGlintFadeOut(null, halo, () => setGlintMounted(false), undefined, clock)
+      return runGlintFadeOut(null, halo, () => setGlintMounted(false), undefined, clock,
+        { spoken: motionRef.current.spoken, saying: false })
     }
     if (!glinting) {
       halo.style.opacity = '0'
