@@ -3,12 +3,12 @@ import react from '@vitejs/plugin-react'
 import { agsl } from './scripts/agsl.mjs'
 import { offlineList } from './scripts/offline-list.mjs'
 
-/** GitHub Pages serves this repo from /Beautiful-Quran/ (docs/). The app lives at /app/. */
-const pagesBase = process.env.VITE_BASE ?? '/'
+/** The site serves the reader from /app/ (`npm run build:site`). */
+const base = process.env.VITE_BASE ?? '/'
 
 export default defineConfig({
   plugins: [agsl(), react(), offlineList()],
-  base: pagesBase,
+  base,
   resolve: {
     alias: {
       // Built by `./gradlew :shared:jsBrowserProductionLibraryDistribution`.

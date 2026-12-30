@@ -23,6 +23,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BeautifulQuran"
-include(":app")
-include(":baselineprofile")
+// The web reader's build needs only :shared, and has no Android SDK (scripts/build_reader.mjs).
+if (!providers.environmentVariable("BQ_SHARED_ONLY").isPresent) {
+    include(":app")
+    include(":baselineprofile")
+}
 include(":shared")

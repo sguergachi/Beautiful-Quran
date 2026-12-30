@@ -1,10 +1,10 @@
 /**
- * Offline shell for the GitHub Pages reader.
+ * Offline shell for the published reader.
  *
  * Strategy:
  *   - Navigations / HTML → network-first. HTML is never served from cache
  *     while online (avoids a poisoned shell pointing at deleted hashed assets
- *     after a Pages deploy).
+ *     after a deploy).
  *   - The offline page is kept by KEEP_OFFLINE, which the page posts after
  *     every good boot. It is stored last, once every file it needs is stored
  *     (`offline.json`, written by the build), so what opens offline is whole.

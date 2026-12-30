@@ -1,8 +1,8 @@
 {
   "name": "beautiful-quran",
   "main": "worker/src/entry.mjs",
-  // The product page: scripts/stage_site.mjs whitelists it into _site/ at deploy time.
-  "build": { "command": "node scripts/stage_site.mjs" },
+  // At deploy time: the product page, whitelisted into _site/, then the web reader into _site/app/.
+  "build": { "command": "node scripts/stage_site.mjs && node scripts/build_reader.mjs" },
   "assets": { "directory": "./_site" },
   "compatibility_date": "2026-09-05",
   "workers_dev": true,
