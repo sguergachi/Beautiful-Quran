@@ -6,7 +6,9 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'royal_green'
 export type ReadingMode = 'arabic_english' | 'english_only' | 'arabic_only'
 /** Android `ReadingLayout`. A printed leaf, or the scrolling chapter. */
 export type ReadingLayout = 'scroll' | 'mushaf'
-export type PagePresentation = 'facing' | 'single'
+/** 'spread' is the experimental two-page book. It was 'facing' while it was the default, which every
+ * reader has saved, so only the new value counts as having chosen it. */
+export type PagePresentation = 'single' | 'spread'
 export type VerseNumberScript = 'arabic' | 'english'
 export type PageNumberScript = 'both' | 'arabic' | 'english'
 export type AyahSelectorSide = 'left' | 'right'
@@ -108,7 +110,7 @@ export interface Settings {
 
 /** Settings only the web has, and what a new reader gets for them. */
 const WEB_DEFAULTS = {
-  pagePresentation: 'facing',
+  pagePresentation: 'single',
   playbackSpeed: 1,
   gapless5Playback: true,
   mushafGlyphWiden: 6,
@@ -194,7 +196,7 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     verseGapSeconds: clampVerseGap(partial.verseGapSeconds),
     autoplayNextChapter: partial.autoplayNextChapter === true,
     skipRepeatedBasmalah: partial.skipRepeatedBasmalah !== false,
-    pagePresentation: partial.pagePresentation === 'single' ? 'single' : 'facing',
+    pagePresentation: partial.pagePresentation === 'spread' ? 'spread' : 'single',
     developerMode,
     englishLeafText: partial.englishLeafText === 'gloss' ? 'gloss' : 'translation',
     annotationsEnabled: Boolean(partial.annotationsEnabled ?? DEFAULTS.annotationsEnabled),

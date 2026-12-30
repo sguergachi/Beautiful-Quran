@@ -1,8 +1,10 @@
 /**
- * Draws the words the voice is at in Android's own inks: wet paper ink on
- * Paper, light on the themes that glow. A word is drawn here from the moment
- * the voice nears it until its ink has dried; before and after, and wherever
- * the GPU cannot, the page's own glyph and its wash stand (docs/WEB.md).
+ * Draws words on the GPU, in Android's own inks while the voice is at them: wet
+ * paper ink on Paper, light on the themes that glow. A scrolling chapter's
+ * Arabic is drawn here all the time, read, unread or being said, so it is never
+ * handed from one painter to another. Elsewhere a word is drawn from the moment
+ * the voice nears it until its ink has dried. Where the GPU cannot, the page's
+ * own glyph and its wash stand (docs/WEB.md).
  */
 import { tarjiSignal } from '../../playback/tarjiSignal'
 import {
@@ -15,7 +17,7 @@ import { glintEnabled } from '../inkWash'
 import { rewindCoversOn } from '../rewindWash'
 import { cornerOf, pageOrigin, place, type PageOrigin, type Placed } from './inkCapture'
 import { cssColor, litColor, REPEAT_LIGHT, restLight, veilTint } from './inkColor'
-import type { Light, LightPicture, PaperPicture, Rgb, Wash } from './inkGl'
+import type { Light, LightPicture, PaperPicture, PlainPicture, Rgb, Wash } from './inkGl'
 import { InkPictures, type Inked, type InkKind } from './inkPictures'
 import { forgetLead, type WordClock } from './wordClock'
 
@@ -26,6 +28,12 @@ const DEPARTURE_MS = 850
 /** Reach of the word's wash past its box, in ems: `.ink-paper-cover`, and an English word's own padding. */
 const BLEED_RTL = 0.28
 const BLEED_LTR = 0.2
+/** A held word is drawn this far past the reader's own edges. */
+const HOLD_MARGIN = '50% 0px'
+/** The most of a frame spent placing words new to the screen. */
+const PLACE_BUDGET_MS = 5
+/** The search hit's stroke past the letter, in ems (`.search-hit-breath`). */
+const FLASH_STROKE = 0.0125
 
 export interface InkWordParts {
   /** Holds the word's glyph and its cover, and nothing else; the glyph itself in a leaf's prose. */
@@ -84,12 +92,21 @@ export class InkWord {
   picture: Inked | null = null
   passes: LightInkPass[] = []
   colors: Colors | null = null
+  /** Drawn for as long as it is near the screen, not only while the voice is at it. */
+  held = false
+  near = false
+  /** What is on it is wet or lit ink, which can go back into the paper. */
+  liquid = false
+  /** Unread alpha as last drawn at rest, and when it began to recede. */
+  dim = 1
+  recededAt: number | null = null
   readonly wet = new Drying()
   readonly underWet = new Drying()
   private readonly deposits: PaperInkDeposits
   private departedAt = -Infinity
 
   constructor(readonly parts: InkWordParts, readonly clock: WordClock) {
+    clock.wake = () => inkStage.wake(this)
     this.deposits = new PaperInkDeposits(clock.state === InkState.Upcoming, isRead(clock.state))
   }
 
@@ -104,7 +121,7 @@ export class InkWord {
       // The page may have been set again since the word was made ready.
       if (!this.clock.drawn) this.misplace()
     } else forgetLead(this.clock)
-    if (state === InkState.Active || repeat) inkStage.wake(this)
+    if (this.near || state === InkState.Active || repeat) inkStage.wake(this)
   }
 
   /** Forgets where the word is: its text, its size or the screen has changed. */
@@ -143,9 +160,18 @@ const isRead = (state: InkState) => state === InkState.Active || state === InkSt
 class InkStage {
   private readonly live = new Set<InkWord>()
   private readonly ahead: InkWord[] = []
-  private readonly pictures = new InkPictures(() => {
-    for (const word of this.live) this.release(word)
-  })
+  private readonly pictures = new InkPictures(
+    () => {
+      for (const word of [...this.live, ...this.held]) this.release(word)
+      for (const art of this.arts) art.release()
+    },
+    () => this.redraw(),
+  )
+  private readonly held = new Set<InkWord>()
+  private readonly origins = new WeakMap<Element, PageOrigin>()
+  private readonly byShell = new Map<Element, InkWord>()
+  private readonly watchers = new Map<Element, { sight: IntersectionObserver; size: ResizeObserver }>()
+  private readonly watched = new Map<InkWord, { root: Element; unit: Element; hover: () => void }>()
   private raf = 0
   private warming = false
   private listening = false
@@ -154,11 +180,89 @@ class InkStage {
   /** Draws [word] from the next frame, for as long as it has ink to show. */
   wake(word: InkWord): void {
     this.live.add(word)
-    if (!this.listening) {
-      this.listening = true
-      window.addEventListener('resize', () => this.live.forEach((live) => live.misplace()))
-    }
+    this.listen()
     if (!this.raf) this.raf = requestAnimationFrame(this.tick)
+  }
+
+  private listen(): void {
+    if (this.listening) return
+    this.listening = true
+    window.addEventListener('resize', () => this.redraw())
+    document.fonts.addEventListener('loadingdone', () => this.redraw())
+    new MutationObserver(() => this.redraw()).observe(document.documentElement, { attributeFilter: ['data-theme'] })
+  }
+
+  /** The GPU's context, for what is drawn besides words. */
+  get gl() {
+    return this.pictures.gl
+  }
+
+  /** Whether letters can be drawn plain: false while the shader compiles, null if they never will be. */
+  plainReady(): boolean | null {
+    this.listen()
+    return this.pictures.ready('plain') ? true : this.pictures.gl ? false : null
+  }
+
+  /** Artwork drawn alongside the words, to be drawn again when they are. */
+  readonly arts = new Set<{ redraw: () => void; release: () => void }>()
+
+  /** Takes [word] for the GPU's for good, if it is a scrolling chapter's. */
+  hold(word: InkWord): void {
+    const { shell } = word.parts
+    const root = shell.closest('.scroll')
+    if (!root || shell.closest('.mushaf') || typeof IntersectionObserver === 'undefined') return
+    word.held = true
+    this.held.add(word)
+    this.byShell.set(shell, word)
+    const unit = shell.closest('.word-unit, .hafs-word') ?? shell
+    // The word under the pointer is tinted.
+    const hover = () => this.wake(word)
+    unit.addEventListener('pointerenter', hover)
+    unit.addEventListener('pointerleave', hover)
+    this.watched.set(word, { root, unit, hover })
+    const watcher = this.watcherOf(root)
+    watcher.sight.observe(shell)
+    watcher.size.observe(shell.closest('.ayah-block') ?? root)
+  }
+
+  private watcherOf(root: Element) {
+    let watcher = this.watchers.get(root)
+    if (watcher) return watcher
+    const sight = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        const word = this.byShell.get(target)
+        if (!word) continue
+        word.near = isIntersecting
+        if (isIntersecting) this.wake(word)
+        else if (!this.live.has(word)) this.release(word)
+      }
+    }, { root, rootMargin: HOLD_MARGIN })
+    // A verse set again moves its words by parts of a pixel.
+    const sizes = new WeakMap<Element, string>()
+    const size = new ResizeObserver((entries) => {
+      let changed = false
+      for (const { target, contentRect } of entries) {
+        const now = `${contentRect.width}x${contentRect.height}`
+        const was = sizes.get(target)
+        sizes.set(target, now)
+        // An observer also reports what it has only just begun to watch.
+        if (was !== undefined && was !== now) changed = true
+      }
+      if (changed) this.redraw()
+    })
+    size.observe(root)
+    this.watchers.set(root, watcher = { sight, size })
+    return watcher
+  }
+
+  /** Places every word again and draws it. */
+  private redraw(): void {
+    for (const art of this.arts) art.redraw()
+    for (const word of [...this.live, ...this.held]) {
+      word.misplace()
+      word.colors = null
+      if (word.near) this.wake(word)
+    }
   }
 
   /** Builds [words]' ink before the voice gets to them. */
@@ -172,12 +276,28 @@ class InkStage {
     const kind = this.kind()
     if (this.prepared === kind) return
     this.prepared = kind
-    whenIdle(() => this.pictures.prepare(kind))
+    whenIdle(() => {
+      this.pictures.prepare(kind)
+      this.pictures.ready('plain')
+    })
   }
 
   drop(word: InkWord): void {
     this.live.delete(word)
     this.release(word)
+    const watched = this.watched.get(word)
+    if (!watched) return
+    const { root, unit, hover } = watched
+    unit.removeEventListener('pointerenter', hover)
+    unit.removeEventListener('pointerleave', hover)
+    this.watched.delete(word)
+    this.held.delete(word)
+    this.byShell.delete(word.parts.shell)
+    this.watchers.get(root)?.sight.unobserve(word.parts.shell)
+    if ([...this.watched.values()].some((it) => it.root === root)) return
+    this.watchers.get(root)?.sight.disconnect()
+    this.watchers.get(root)?.size.disconnect()
+    this.watchers.delete(root)
   }
 
   private warmNext(): void {
@@ -205,13 +325,63 @@ class InkStage {
     this.raf = 0
     const kind = this.kind()
     const ready = this.pictures.ready(kind)
+    const started = performance.now()
     for (const word of this.live) {
-      if (kind === 'paper' ? this.paper(word, now, ready) : this.light(word, now, ready)) continue
+      // A screenful comes a few frames at a time; a word keeps the page's glyph until its turn.
+      // Until then it keeps what is on it: the page's glyph, or the picture it had.
+      if (word.held && !word.placed && word.clock.state !== InkState.Active && performance.now() - started > PLACE_BUDGET_MS) continue
+      const inked = kind === 'paper' ? this.paper(word, now, ready) : this.light(word, now, ready)
+      if (inked === true) continue
+      // What the ink leaves to the page, the GPU still draws of a held word.
+      const again = word.held && this.plain(word, now)
+      if (inked === 'plain' || again) continue
       this.live.delete(word)
       word.latched = false
-      this.release(word)
+      if (!word.held || !word.near) this.release(word)
     }
     if (this.live.size > 0) this.raf ||= requestAnimationFrame(this.tick)
+  }
+
+  /** Draws a held word's letters as the page would have them. True while it wants another frame. */
+  private plain(word: InkWord, now: number): boolean {
+    if (!this.pictures.ready('plain')) return this.pictures.gl != null
+    const placed = this.placeOf(word)
+    if (!placed) return false
+    const { clock, parts } = word
+    const colors = word.colors!
+    const { upcomingAlpha, recessMs, rewindFeather } = getTuning()
+    const { inked } = rewindOf(word)
+    const unread = clock.state === InkState.Upcoming
+    // Only the recess is eased, as the page's cover was: ink comes back at once.
+    // An unread English word is dimmed by its own box, and fades with it.
+    let dim = parts.rtl ? upcomingAlpha : 1
+    if (parts.rtl && unread && word.clock.drawn && (word.dim === 1 || word.recededAt != null)) {
+      word.recededAt ??= now
+      const t = Math.min(1, (now - word.recededAt) / Math.max(1, recessMs))
+      dim = 1 + (upcomingAlpha - 1) * cubicBezierEase(t, 0.4, 0, 0.2, 1)
+      if (t >= 1) word.recededAt = null
+    } else word.recededAt = null
+    word.dim = unread ? dim : 1
+    if (!parts.rtl && !unread) dim = upcomingAlpha
+    let read = unread ? clock.joined : clock.state === InkState.Active && !clock.repeat ? clock.wash : 1
+    let feather = unread ? clock.joinedFeather : clock.feather
+    if (inked < read) [read, feather] = [inked, rewindFeather]
+    const orange = unread ? 0 : clock.orange
+    const color = getComputedStyle(parts.glyph).color
+    const taken = this.pictures.plain(placed, color, now)!
+    this.lay(word, taken)
+    const key = [color, read, feather, dim, orange, clock.coat, clock.flash, colors.theme]
+    if (same(word.shown, key)) return word.recededAt != null
+    const box = washBox(word, taken)
+    this.pictures.gl!.drawPlain(taken.picture as PlainPicture, {
+      rest: dim, rtl: parts.rtl, ink: cssColor(color, getComputedStyle(parts.shell).getPropertyValue('--paper').trim()),
+      read: read < 1 ? box.wash(read, feather) : null,
+      repeat: colors.repeat, orange, coat: clock.coat < 1 ? box.wash(clock.coat, clock.coatFeather) : null,
+      flash: clock.flash, stroke: FLASH_STROKE * placed.fontPx,
+    })
+    word.liquid = false
+    this.show(word, taken, key)
+    return word.recededAt != null
   }
 
   /** Gives the word back to the page. */
@@ -219,30 +389,46 @@ class InkStage {
     word.canvas?.remove()
     word.canvas = word.context = null
     word.shown = []
+    word.liquid = false
+    word.dim = 1
+    word.recededAt = null
     if (!word.clock.drawn) return
     word.clock.drawn = false
     word.parts.shell.removeAttribute('data-inked')
   }
 
-  private pictureOf(word: InkWord, kind: InkKind, now: number): Inked | null {
+  /** Where [word] stands, and in what colours, as of now. */
+  private placeOf(word: InkWord): Placed | null {
     const { glyph, shell, rtl } = word.parts
     const theme = document.documentElement.getAttribute('data-theme') ?? ''
     if (word.colors?.theme !== theme) word.colors = colorsOf(word.parts, theme)
     if (!glyph.isConnected) return null
     if (word.placed && (glyph.offsetWidth !== word.boxWidth || word.placed.dpr !== (window.devicePixelRatio || 1))) word.misplace()
     if (!word.placed) {
-      word.origin ??= pageOrigin(shell)
+      // A verse's words are all counted from the same box.
+      const line = shell.parentElement!
+      word.origin ??= this.origins.get(line) ?? pageOrigin(shell)
+      this.origins.set(line, word.origin)
       word.placed = place(glyph, shell, word.origin, rtl)
       word.boxWidth = glyph.offsetWidth
-      if (!word.placed) return null
     }
-    const picture = this.pictures.of(kind, word.placed, word.colors.inkCss, now)
-    if (picture && picture !== word.picture) {
-      word.picture = picture
-      word.passes = []
-      word.shown = []
-    }
+    return word.placed
+  }
+
+  private pictureOf(word: InkWord, kind: InkKind, now: number): Inked | null {
+    const placed = this.placeOf(word)
+    if (!placed) return null
+    const picture = this.pictures.of(kind, placed, word.colors!.inkCss, now)
+    if (picture) this.lay(word, picture)
     return picture
+  }
+
+  /** A new picture may lie elsewhere in its canvas: the canvas is placed and drawn again. */
+  private lay(word: InkWord, picture: Inked): void {
+    if (picture === word.picture) return
+    word.picture = picture
+    word.passes = []
+    word.shown = []
   }
 
   /** The word's picture if it is to be drawn; null leaves it to the page. */
@@ -250,11 +436,11 @@ class InkStage {
     const picture = ready && !word.latched ? this.pictureOf(word, kind, now) : null
     if (picture) return picture
     if (progress > LATCH) word.latched = true
-    this.release(word)
+    if (!word.held) this.release(word)
     return null
   }
 
-  private paper(word: InkWord, now: number, ready: boolean): boolean {
+  private paper(word: InkWord, now: number, ready: boolean): boolean | 'plain' {
     const { clock, parts } = word
     const { shade, over, inked, feather, orangeHeld } = rewindOf(word)
     const paused = tarjiSignal.sourceKey !== '' && !tarjiSignal.isPlaying
@@ -265,9 +451,9 @@ class InkStage {
     // Washed back whole, it is the page's own unread word.
     if (!live || (over && inked <= 0)) return false
     // A word goes back into the paper only from ink that was drawn: a seek can send a whole verse.
-    if (leaving && !clock.drawn) return false
+    if (leaving && !word.liquid) return false
     const taken = this.take(word, 'paper', ready, deposit.progress, now)
-    if (!taken) return true
+    if (!taken) return 'plain'
     const { padX, padY } = taken
     const picture = taken.picture as PaperPicture
     const { placed, colors } = word
@@ -287,12 +473,14 @@ class InkStage {
       origin: [(placed!.left - padX) / picture.unit, (placed!.top - padY) / picture.unit],
       fibreOffset: paperFibreOffset(parts.placement),
     })
+    word.liquid = true
+    word.dim = 1
     this.show(word, taken, key)
     if (washed < 1) washBack(word, taken, washed, upcomingAlpha, feather)
     return true
   }
 
-  private light(word: InkWord, now: number, ready: boolean): boolean {
+  private light(word: InkWord, now: number, ready: boolean): boolean | 'plain' {
     const { clock, parts } = word
     const { shade, over, inked, feather: rewindFeather, orangeHeld } = rewindOf(word)
     const upcoming = clock.state === InkState.Upcoming
@@ -302,7 +490,7 @@ class InkStage {
     if (!live || (over && inked <= 0 && clock.glint <= 0)) return false
     const progress = upcoming ? clock.joined : clock.repeat ? clock.coat : clock.wash
     const taken = this.take(word, 'light', ready, progress, now)
-    if (!taken) return true
+    if (!taken) return 'plain'
     const picture = taken.picture as LightPicture
     const { placed, colors } = word
 
@@ -349,6 +537,8 @@ class InkStage {
       opened: clock.held > 0 && read < 1 ? box.wash(clock.held, HELD_LETTER_FEATHER) : null,
       lights: lit, density: placed!.dpr,
     })
+    word.liquid = true
+    word.dim = 1
     this.show(word, taken, key)
     return true
   }

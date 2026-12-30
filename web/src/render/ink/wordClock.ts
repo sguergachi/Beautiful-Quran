@@ -32,6 +32,10 @@ export interface WordClock {
   heat: number
   /** The GPU draws the word: what the page would paint of it is hidden. */
   drawn: boolean
+  /** The search hit's breath over the word, 0..1. */
+  flash: number
+  /** Asks the GPU to draw the word again. */
+  wake: () => void
 }
 
 export const newWordClock = (): WordClock => ({
@@ -40,7 +44,7 @@ export const newWordClock = (): WordClock => ({
   joined: 0, joinedLetters: 0, joinedFeather: 1, held: 0, ahead: -1,
   coat: 0, coatLetters: 0, coatFeather: 1, orange: 0,
   glint: 0, glintRepeat: false, level: 1, heat: 0,
-  drawn: false,
+  drawn: false, flash: 0, wake: () => {},
 })
 
 /** The word the voice was coming to is waiting again. */

@@ -204,9 +204,18 @@ export function HafsWord({
       return
     }
     if (!flashRef.current) return
-    return runSearchHitWash(flashRef.current, SearchHitFlash, () =>
+    const cancel = runSearchHitWash(flashRef.current, SearchHitFlash, () =>
       setFlashMounted(false),
+      (alpha) => {
+        clock.flash = alpha
+        clock.wake()
+      },
     )
+    return () => {
+      cancel()
+      clock.flash = 0
+      clock.wake()
+    }
   }, [searchFlash, flashMounted])
 
   return (

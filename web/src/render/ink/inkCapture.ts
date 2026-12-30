@@ -213,19 +213,33 @@ export function capturePaper(word: Placed, color: string): Captured<PaperJob> {
   }
 }
 
-export function captureLight(word: Placed, color: string): Captured<LightJob> {
+/** How far [word] inks past its box, on whichever side is worst. */
+function overhang(word: Placed): number {
   const context = drawing(1, 1)
   write(context, word)
   const reach = context.measureText(word.text)
-  const { dpr, stretch } = word
-  // How far marks and tails ink past the box, on whichever side is worst.
-  const over = Math.max(
+  const { stretch } = word
+  return Math.max(
     0,
     reach.actualBoundingBoxLeft * stretch,
     reach.actualBoundingBoxRight * stretch - word.width,
     reach.actualBoundingBoxAscent - word.baseline,
     reach.actualBoundingBoxDescent + word.baseline - word.height,
   )
+}
+
+/** The word's plain coverage, for ink that neither wicks nor glows: the same pixels the others are built on. */
+export function capturePlain(word: Placed, color: string) {
+  // Room past the glyphs for the search hit's stroke, and whole pixels for the edge.
+  const pad = Math.ceil(overhang(word) + word.fontPx * 0.03 + 2)
+  const width = word.width + pad * 2 + 1
+  const height = word.height + pad * 2 + 1
+  return { padX: pad, padY: pad, width, height, mask: draw(word, color, 1, pad, pad, width, height) }
+}
+
+export function captureLight(word: Placed, color: string): Captured<LightJob> {
+  const { dpr } = word
+  const over = overhang(word)
   const pad = Math.ceil(Math.min(over + LIGHT_INK_ROOM.blurRoomDp * dpr, LIGHT_INK_ROOM.coarsePadDp * dpr))
   const width = word.width + pad * 2 + 1
   const height = word.height + pad * 2 + 1
