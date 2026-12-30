@@ -77,10 +77,9 @@ function ApkCard() {
   const failed = !build && latest?.state === "error" ? latest : null;
   const tone = build ? "orange" : !info.exists ? "gold" : info.up_to_date ? "green" : "gold";
   const status = build ? build.msg
-    : !info.exists ? "No release APK yet — build one before preparing an emulator."
-    : info.up_to_date ? "Up to date with HEAD."
-    : info.head_dirty ? "The app has uncommitted changes this build does not include."
-    : `Behind HEAD (${info.head_commit}).`;
+    : !info.exists ? "Not built yet. Recording builds the latest master first."
+    : info.up_to_date ? "Up to date with master."
+    : `Behind master (${info.head_commit}). Recording rebuilds it first.`;
   const bits = [
     info.version && `v${info.version}`,
     info.commit,
@@ -93,7 +92,7 @@ function ApkCard() {
         <Dot tone={tone} />
         <span className="font-semibold">Release APK</span>
         <div className="flex-1" />
-        {!build && <Button size="sm" variant={info.up_to_date ? "subtle" : "primary"} onClick={buildApk} title="Run ./gradlew assembleRelease on this machine">Build latest</Button>}
+        {!build && <Button size="sm" variant={info.up_to_date ? "subtle" : "primary"} onClick={buildApk} title="Fetch master and run ./gradlew assembleRelease on this machine">Build latest</Button>}
         {build && <Button size="sm" variant="ghost" onClick={() => cancelJob(build.id)}>Cancel</Button>}
       </div>
       {info.exists && <p className="num mt-1.5 text-[12px] text-mute">{bits}{!info.exact && <span className="text-faint" title="No studio build record; the commit is the newest one older than the file."> · estimated</span>}</p>}
@@ -149,7 +148,7 @@ export function EmulatorsPanel() {
                 {e.kind === "capture" && e.app && <BuildLine emu={e} />}
                 {e.job && <div className="mt-2"><Progress value={e.job.progress} indeterminate={e.job.state === "queued"} /></div>}
                 {e.kind === "capture" && <div className="mt-3 flex flex-wrap gap-1.5">
-                  {e.booted && !e.app && !e.job && <Button size="sm" variant="primary" disabled={!meta?.apk_exists} onClick={() => prepareEmulator(e.serial)}>Prepare app</Button>}
+                  {e.booted && !e.app && !e.job && <Button size="sm" variant="primary" onClick={() => prepareEmulator(e.serial)}>Prepare app</Button>}
                   {e.booted && e.app && !e.job && <Button size="sm" variant={current ? "ghost" : "primary"} onClick={() => prepareEmulator(e.serial)}
                     title={apk?.exists && apk.version ? `Install v${apk.version}${apk.commit ? ` @${apk.commit}` : ""}` : "Reinstall the current APK"}>Update app</Button>}
                   {e.job && <Button size="sm" variant="ghost" onClick={() => cancelJob(e.job!.id)}>Cancel {e.job.title.toLowerCase()}</Button>}

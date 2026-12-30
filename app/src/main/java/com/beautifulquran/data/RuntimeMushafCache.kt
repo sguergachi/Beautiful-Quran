@@ -70,7 +70,7 @@ class RuntimeMushafCache(
     private val expectedQcfPages: IntRange = 1..604,
     private val canonicalWords: () -> Map<Int, Map<Int, List<String>>> = { emptyMap() },
     /** QF withdrew access: everything else it supplied goes too. */
-    private val onAccessRevoked: () -> Unit = {},
+    private val onRevoked: () -> Unit = {},
 ) {
     private val _diagnostics = MutableStateFlow(RuntimeCacheDiagnostics())
     val diagnostics: StateFlow<RuntimeCacheDiagnostics> = _diagnostics
@@ -214,7 +214,6 @@ class RuntimeMushafCache(
                 blockReadRefresh = true
                 if (error is QfAccessRevokedException) {
                     clearRevokedContent()
-                    onAccessRevoked()
                 } else {
                     cachedState = store.state(FILTER)
                     updateResource { it.copy(lastError = error.message ?: error::class.simpleName) }
@@ -237,6 +236,7 @@ class RuntimeMushafCache(
         refreshJob?.cancel()
         expiryJob?.cancel()
         store.clear()
+        onRevoked()
         cachedState = null
         parsedToken = null
         unreadableToken = null

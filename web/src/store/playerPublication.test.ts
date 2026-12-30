@@ -32,6 +32,7 @@ beforeAll(async () => {
     subscribe: vi.fn(), subscribeDiagnostics: vi.fn(),
   } }))
   vi.doMock('../data/tafsir', () => ({ tafsirCache: { subscribe: vi.fn() } }))
+  vi.doMock('../data/readingEnglish', () => ({ readingEnglish: { subscribe: vi.fn() } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),
     verseJoin: (id: number, surah: number, ayah: number) => joined.get(`${id}:${surah}:${ayah}`) ?? null,
@@ -51,7 +52,7 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
-  for (const name of ['../data/runtimeMushaf', '../data/tafsir', '../data/repository', '../playback/player']) {
+  for (const name of ['../data/runtimeMushaf', '../data/tafsir', '../data/readingEnglish', '../data/repository', '../playback/player']) {
     vi.doUnmock(name)
   }
   vi.unstubAllGlobals()

@@ -24,6 +24,8 @@ export interface Word {
   /** The slot's Hafs word, where the reading writes it otherwise. */
   hafs?: string
   translation: string
+  /** The slot's English as Hafs says it, where [translation] is the reading's own. */
+  hafsTranslation?: string
   transliteration: string
 }
 

@@ -1,6 +1,8 @@
 import { lyricizeEnglishGlosses, quoteContinuesInto, typesetEnglish, typesetEnglishName } from '../shared/EnglishTypography'
+import { riwayaLatin } from '../shared/RiwayaLatin'
 import { openDatabase, queryAll, queryOne, type LoadProgress } from './database'
 import { pickLemmaGloss, type GlossVote } from './lemmaGloss'
+import { readingEnglish } from './readingEnglish'
 import { runtimeMushafCache } from './runtimeMushaf'
 import type {
   Ayah,
@@ -175,6 +177,7 @@ export function surahContent(surahId: number): SurahContent {
   if (!surah) throw new Error(`Unknown surah ${surahId}`)
 
   const wordsByAyah = new Map<number, Word[]>()
+  const ownEnglish = readingEnglish.words(writtenRiwaya)
   queryAll(
     `SELECT w.ayah_number, w.position, w.arabic AS hafs, COALESCE(r.arabic, w.arabic) AS arabic
      FROM words w
@@ -187,12 +190,14 @@ export function surahContent(surahId: number): SurahContent {
       const position = Number(r.position)
       const runtime = runtimeMushafCache?.word(surahId, ayah, position)
       const list = wordsByAyah.get(ayah) ?? []
+      const hafsTranslation = typesetEnglishName(runtime?.translation_en ?? '')
+      const own = runtime && ownEnglish.get(`${surahId}:${ayah}:${position}`)
       list.push({
         position,
         arabic: String(r.arabic),
         ...(r.arabic === r.hafs ? null : { hafs: String(r.hafs) }),
-        translation: typesetEnglishName(runtime?.translation_en ?? ''),
-        transliteration: runtime?.transliteration ?? '',
+        ...(own ? { translation: typesetEnglishName(own), hafsTranslation } : { translation: hafsTranslation }),
+        transliteration: riwayaLatin(String(r.hafs), String(r.arabic), runtime?.transliteration ?? '', position === 1),
       })
       wordsByAyah.set(ayah, list)
       return null
@@ -225,9 +230,9 @@ export function surahContent(surahId: number): SurahContent {
   return content
 }
 
-/** The words' own English as one line, as the scrolling reader strings it (Android `forEachGlossVerse`). */
+/** The words' own English as one line, for the English Mushaf: Hafs's for every voice (Android `forEachGlossVerse`). */
 export function glossLine(words: readonly Word[]): string {
-  return lyricizeEnglishGlosses(words.map((word) => word.translation), words.map((word) => word.hafs ?? word.arabic))
+  return lyricizeEnglishGlosses(words.map((word) => word.hafsTranslation ?? word.translation), words.map((word) => word.hafs ?? word.arabic))
     .filter((word) => word.trim() !== '').join(' ')
 }
 
@@ -578,6 +583,11 @@ function wordSearchIndexRows(): WordSearchIndex {
   return wordSearchIndex
 }
 
+/** [changed]'s own English arrived or was withdrawn; the search index and the English Mushaf do not use it. */
+export function invalidateReading(changed: Riwaya): void {
+  surahContentCaches[changed].clear()
+}
+
 /** Drop views that embed runtime word content after an atomic cache update. */
 export function invalidateRuntimeMushafViews(): void {
   Object.values(surahContentCaches).forEach((cache) => cache.clear())
@@ -667,6 +677,7 @@ export const QuranRepository = {
   rootSummary,
   searchWords,
   searchWordsAsync,
+  invalidateReading,
   invalidateRuntimeMushafViews,
   warmWordSearchIndex,
   warmSearchConcepts,

@@ -15,6 +15,7 @@ import com.beautifulquran.data.LexiconDatabase
 import com.beautifulquran.data.LexiconRepository
 import com.beautifulquran.data.QfContentCacheDatabase
 import com.beautifulquran.data.QfContentSyncHttpApi
+import com.beautifulquran.data.ReadingEnglishCache
 import com.beautifulquran.data.QuranDatabase
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.RuntimeMushafCache
@@ -91,12 +92,17 @@ class QuranApp : Application() {
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val database = QuranDatabase(this)
         val store = QfContentCacheDatabase(this)
+        val contentApi = QfContentSyncHttpApi(BuildConfig.QF_CONTENT_BASE_URL, cacheDir)
+        val readingEnglish = ReadingEnglishCache(File(noBackupFilesDir, "qf-readings"), appScope, contentApi::readingEnglish)
         runtimeMushaf = RuntimeMushafCache(
-            QfContentSyncHttpApi(BuildConfig.QF_CONTENT_BASE_URL, cacheDir),
+            contentApi,
             store,
             appScope,
             canonicalWords = { readCanonicalWords(database) },
-            onAccessRevoked = { tafsir.clear() },
+            onRevoked = {
+                readingEnglish.clear()
+                tafsir.clear()
+            },
         )
         tafsir = TafsirRepository(
             QfContentSyncHttpApi(
@@ -113,6 +119,7 @@ class QuranApp : Application() {
             overrides,
             SearchConceptRepository(this),
             runtimeMushaf,
+            readingEnglish,
         )
         appScope.launch {
             runtimeMushaf?.refreshIfNeeded()
@@ -128,6 +135,7 @@ class QuranApp : Application() {
                     override fun onAvailable(network: Network) {
                         appScope.launch {
                             runtimeMushaf?.refreshIfNeeded()
+                            readingEnglish.retry()
                             runtimeMushaf?.awaitSettled()
                             tafsir.refreshIfNeeded()
                         }

@@ -146,13 +146,35 @@ only while the reader's Tafsir switch is on.
 The live bootstrap can only be exercised once the Worker that allows
 `tafsirs:169` is deployed.
 
+## English of another reading
+
+A reciter who does not recite Hafs says some words that mean something else. For
+those the Worker serves `GET /api/readings/duri/1`..`4`:
+
+- `worker/src/duriEnglish.mjs` is the list, placed by hand: which words of which
+  Qira'at API phrase belong to which of our word slots. It holds places and a hash
+  of each phrase, none of QF's words. An edited phrase no longer matches its hash
+  and its slots go back to the usual English until someone looks again.
+- `worker/src/readings.mjs` asks QF for the chapters of one part
+  (`qiraat/matrix/by_chapter`) and returns `[surah, ayah, position, english]` rows.
+  Each Worker instance remembers an answer for an hour.
+- It uses its own token, with the scope `qiraat.read`. A refusal there never
+  reaches the revocation latch below, so it cannot empty anyone's Mushaf.
+- The apps ask only when such a reciter is chosen, and keep the answer apart from
+  the Mushaf (`noBackupFilesDir/qf-readings`, `localStorage`). It is renewed from
+  day six, deleted after day seven, and deleted at once on a refusal or a revocation.
+  Without it the reader shows the usual English.
+
+To add a word, find the phrase and its reading id in the API, count its words from
+0, and take `phraseHash` of the whole phrase.
+
 ## Implemented compliance controls
 
 - [x] Production QF client credentials are stored only as Cloudflare secrets.
 - [x] Clients contain only the public Worker URL and never receive an OAuth
   access token, client ID, or client secret.
-- [x] Only the minimum `content` scope and a fixed read-only endpoint allowlist
-  are used; there is no QF user login or user-data scope.
+- [x] Only the read-only `content` and `qiraat.read` scopes and a fixed endpoint
+  allowlist are used; there is no QF user login or user-data scope.
 - [x] QF content is displayed only in the reader and is not sold, sublicensed,
   exposed as raw data, indexed, used for advertising, or used to train models.
 - [x] `quran.db`, the APK, Git source, and the Pages artifact contain no QF word

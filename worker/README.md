@@ -48,7 +48,11 @@ transliteration snapshot. Tafsir (`tafsirs:169`) is a second, separate exact
 sync filter with its own snapshot route. The clients validate all 77,428 canonical words and
 every QCF page-font run before advancing the opaque sync checkpoint.
 
-The Worker stores no Quran content or client cache. It caches only the
-short-lived OAuth access token in memory, retries one `401`, returns `no-store`,
+`GET /api/readings/duri/1`..`4` returns the English of the words ad-Duri recites
+otherwise than Hafs, from QF's Qira'at API and with its own `qiraat.read` token
+(docs/QF_CONTENT_SYNC.md, "English of another reading").
+
+The Worker stores no Quran content or client cache beyond those readings, held in
+memory for an hour. It also keeps the short-lived OAuth access tokens in memory, retries one `401`, returns `no-store`,
 and never returns an upstream error body. Rotate the Cloudflare secret whenever
 the QF secret is rotated; do not commit either value.

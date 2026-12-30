@@ -302,6 +302,7 @@
       "Word": {
         "arabic": "string",
         "hafs": "string",
+        "hafsTranslation": "string",
         "position": "number",
         "translation": "string",
         "transliteration": "string"

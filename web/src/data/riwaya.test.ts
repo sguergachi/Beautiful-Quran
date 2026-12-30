@@ -17,7 +17,17 @@ vi.mock('./database', () => ({
   },
   queryOne: vi.fn(),
 }))
-const { reciters, riwaya, surahContent, writeForReciter } = await import('./repository')
+/** Quran Foundation's fields, invented: theirs never enter Git. */
+const runtime = new Map([
+  ['1:4:1', { translation_en: 'Owner', transliteration: 'māliki', ayah_page: 1 }],
+  ['1:4:2', { translation_en: 'of the Day', transliteration: 'yawmi', ayah_page: 1 }],
+])
+vi.mock('./runtimeMushaf', () => ({
+  runtimeMushafCache: { word: (surah: number, ayah: number, position: number) => runtime.get(`${surah}:${ayah}:${position}`) ?? null },
+}))
+const own = new Map<string, string>()
+vi.mock('./readingEnglish', () => ({ readingEnglish: { words: (asked: string) => asked === 'duri' ? own : new Map() } }))
+const { glossLine, invalidateReading, reciters, riwaya, surahContent, writeForReciter } = await import('./repository')
 
 const root = { dataset: {} as Record<string, string> }
 vi.stubGlobal('document', { documentElement: root })
@@ -68,5 +78,23 @@ describe("the reciter's own words", () => {
       expect(tiles[slot + 1]!.word).toBe(words[slot + 1])
       expect(tiles.filter(Boolean)).toHaveLength(words.length - 1)
     }
+  })
+
+  it("shows the reading's own English and Latin, and leaves the English Mushaf Hafs's", () => {
+    writeForReciter(26)
+    invalidateReading('duri')
+    expect(word(1, 4, 1)).toMatchObject({ translation: 'Owner', transliteration: 'maliki' })
+
+    own.set('1:4:1', 'Sovereign').set('1:5:1', 'no such word yet')
+    invalidateReading('duri')
+    expect(word(1, 4, 1)).toMatchObject({ translation: 'Sovereign', hafsTranslation: 'Owner', transliteration: 'maliki' })
+    expect(word(1, 4, 2)).toMatchObject({ translation: 'of the Day', transliteration: 'yawmi' })
+    // The Mushaf's words are withheld here, so its English is too.
+    expect(word(1, 5, 1).translation).toBe('')
+    expect(glossLine(surahContent(1).ayahs[3]!.words)).toMatch(/^Owner/)
+
+    writeForReciter(7)
+    expect(word(1, 4, 1)).toMatchObject({ translation: 'Owner', transliteration: 'māliki' })
+    expect(word(1, 4, 1).hafsTranslation).toBeUndefined()
   })
 })

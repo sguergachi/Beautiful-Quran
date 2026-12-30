@@ -9,7 +9,7 @@ spec in `specs/`.
 ```bash
 cd tools/promo_studio
 python3 studio.py emu boot            # the capture emulator (6 cores, see below)
-python3 studio.py emu install         # app-release.apk; first launch downloads the Quran pages
+python3 studio.py emu install         # builds the latest master if needed, then installs it
 python3 studio.py serve               # editor at http://127.0.0.1:8765/
 ```
 
@@ -35,6 +35,22 @@ python3 studio.py render SPEC --format hevc --quality balanced --scale 0.667 --f
 python3 studio.py still SPEC 12.5 f.png    # one exact frame
 python3 timeline.py SPEC                   # when each verse and repeat happens in the video
 ```
+
+## The app is always the latest master
+
+Whatever branch the studio itself runs from, the app is built from
+`origin/master` in its own checkout (`~/.cache/bq-promo/app-master`). Before a
+recording, and on **Prepare app**, the studio fetches, rebuilds if an app
+commit has landed since, and reinstalls. So a take can start with a few
+minutes of building, and a redesigned app screen can stop the recorder until
+`capture.py` learns it.
+
+## Idle emulators
+
+A capture emulator holds 3-4 GB, so the studio stops any that has had no job
+for 15 minutes (`BQ_PROMO_EMU_IDLE_MIN`, 0 to keep them). Recording without one
+starts it and installs the app first. The test pool's emulators are never
+touched.
 
 ## Agents (MCP)
 
@@ -273,8 +289,8 @@ commits never count) have landed since, `current`, `unknown` (a hand-installed
 app with the same version, or a commit this checkout lacks) or `untracked` (a
 take from before this was recorded). An `older` take is flagged on the preview,
 in the Recording tab (with what changed), in the Export panel and in the video
-list; `Record again` retakes it with the installed app. Build the APK and
-prepare the emulator first, or the retake records the same old app.
+list; `Record again` retakes it with the latest master, rebuilding and
+reinstalling the app first when needed.
 
 A take is the Android app playing, recorded at 1× through the SDK's
 authenticated, loopback-only EmulatorController frame and PCM streams.

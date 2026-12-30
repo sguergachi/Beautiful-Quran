@@ -122,12 +122,20 @@ def scroll_top(anchor, max_swipes=6, exact=True):
 def set_reciter(key, log=print):
     name = RECITERS[key]["name"]
     open_settings()
-    scroll_top("RECITER")
-    xy = scroll_to(name)
+    # Settings has one "Reciters" row, naming the chosen voice; the list is its own page.
+    if not scroll_top("Reciters") and not scroll_to("Reciters"):
+        raise SystemExit("Settings: Reciters row not found")
+    at.tap_label("Reciters")
+    time.sleep(2.0)
+    scroll_top("Starred reciters show in the player.", max_swipes=10)
+    xy = scroll_to(name, max_swipes=10)
     if not xy:
         raise SystemExit(f"reciter row not found: {name}")
     at.tap(xy)
-    time.sleep(1.2)
+    time.sleep(1.5)
+    back(1)
+    if not wait_for(name, tries=4):              # a take must never carry the previous voice
+        raise SystemExit(f"the app did not choose {name}")
     back(1)
     log(f"reciter: {name}")
 
@@ -141,8 +149,15 @@ def customize(theme, layout, view, text_size, log=print):
     at.tap_label(layout)
     # "Arabic"/"English" also label the VERSE NUMBERS and PAGE NUMBERS rows
     # further down: take the option nearest below the VIEW header
-    ns = at.nodes()
-    head = next((b for t, d, b in ns if t == "VIEW"), None)
+    # The preview fills the top of the sheet, so VIEW can start below the screen.
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    for _ in range(6):
+        ns = at.nodes()
+        head = next((b for t, d, b in ns if t == "VIEW"), None)
+        if head and head[3] < h * 0.75:
+            break
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.75)), str(w // 2), str(int(h * 0.62)), "500")
+        time.sleep(0.8)
     if head is None:
         raise SystemExit("Customize: VIEW row not on screen")
     opts = sorted((b for t, d, b in ns if t == view and b[1] > head[1]), key=lambda b: b[1])
@@ -520,11 +535,10 @@ def _record_once(s, log=print, force=False):
     stage("check", f"Checking {serial()}", 0.0)
     if not is_up():
         raise SystemExit(f"no emulator at {serial()}: boot one from the Emulators panel (or `studio.py emu boot`)")
-    if "package:" not in adb("shell", "pm", "path", "com.beautifulquran", check=False):
-        raise SystemExit(f"the app is not installed on {serial()}: prepare it from the Emulators panel")
+    import emus
+    emus.ensure_latest(serial(), rep)          # installs the latest master if it is not there
     os.makedirs(d, exist_ok=True)
     try:                  # which app build this take shows, so the editor can warn once the app has moved on
-        import emus
         build = emus.installed_app(serial())
     except Exception as e:
         build = None

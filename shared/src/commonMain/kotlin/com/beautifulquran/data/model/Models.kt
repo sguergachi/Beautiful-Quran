@@ -40,6 +40,9 @@ data class Word(
     val lemma: String = "",
     /** The slot's Hafs word, which the reviewed English is bound to. */
     val hafs: String = arabic,
+    /** The slot's English as Hafs says it, where [translation] is the reading's
+     * own. The verse's published English and the English Mushaf follow this one. */
+    val hafsTranslation: String = translation,
 )
 
 data class Ayah(
