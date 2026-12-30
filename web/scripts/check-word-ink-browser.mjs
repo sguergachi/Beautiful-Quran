@@ -4,6 +4,7 @@
  * PLAYWRIGHT_MODULE and CHROMIUM_EXECUTABLE select existing tools.
  */
 import assert from 'node:assert/strict'
+import { openSynced } from './synced-content.mjs'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const base = process.env.READER_URL ?? 'http://localhost:5173/'
 const gpu = process.env.INK_GPU_ARGS?.split(' ') ?? ['--use-angle=vulkan', '--enable-features=Vulkan']
@@ -36,10 +37,8 @@ async function compare(page, name, layout, theme, dpr) {
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => message.text().startsWith('Ink shader') && errors.push(message.text()))
   await page.addInitScript((settings) => localStorage.setItem('beautiful-quran-settings', JSON.stringify(settings)),
-    { hasSeenBookCover: true, themeMode: theme, educationGuidesEnabled: false, gapless5Playback: false, ...layouts[layout] })
-  await page.goto(`${base}#2:3`)
-  await page.locator('.app-shell:not([data-booting])').waitFor()
-  await page.waitForTimeout(1800)
+    { themeMode: theme, educationGuidesEnabled: false, gapless5Playback: false, ...layouts[layout] })
+  await openSynced(page, base, layout === 'english' ? 3 : 2, 3)
   // Its own copy of the engine draws every word on the screen, all at once.
   const words = await page.evaluate(async ({ english }) => {
     await document.fonts.ready
@@ -123,7 +122,10 @@ async function compare(page, name, layout, theme, dpr) {
       await writeFile(`${process.env.INK_SHOTS}/${layout}-${theme}-${dpr}-${state}-${part}.png`, Buffer.from(data, 'base64'))
     }
     assert.equal(drawn, words.length, `${name}: words the GPU never drew`)
-    if (!process.env.INK_REPORT) assert(mean < 0.06 && worst.share < 0.2, `${name}: the GPU's words are not the page's`)
+    // A leaf's widened lines are matched to half a pixel. Where an unread word's marks reach over
+    // a neighbour, the page dims them twice, once under each word's cover; the GPU does not.
+    const [meanLimit, worstLimit] = layout === 'mushaf' ? [0.18, 0.45] : state === 'Upcoming' ? [0.1, 0.25] : [0.01, 0.05]
+    if (!process.env.INK_REPORT) assert(mean < meanLimit && worst.share < worstLimit, `${name}: the GPU's words are not the page's`)
   }
   assert.deepEqual(errors, [])
 }

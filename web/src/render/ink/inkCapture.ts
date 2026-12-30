@@ -11,6 +11,7 @@ export interface Placed {
   /** The word drawn: the same key is the same picture. */
   key: string
   text: string
+  /** As a canvas asks for it, at the size it is painted. */
   font: string
   letterSpacing: string
   rtl: boolean
@@ -56,25 +57,41 @@ function write(context: CanvasRenderingContext2D, word: Pick<Placed, 'font' | 'l
   context.textBaseline = 'alphabetic'
 }
 
-/** What a word's place is counted from: the frame it scrolls in, and any moved box within that. */
+/**
+ * What a word's place is counted from. The browser paints a contained, moved
+ * or scrolled box from a whole pixel, and what is in it from there.
+ */
 export interface PageOrigin {
-  /** Null for the document itself. */
-  scroller: Element | null
-  moved: Element | null
+  frame: Element
+  scrolls: boolean
+  /** A leaf's loose line, which is set a little wide: another such box within [frame]. */
+  widened: Element | null
+  stretch: number
 }
-export function pageOrigin(from: Element): PageOrigin {
-  let moved: Element | null = null
-  for (let el = from.parentElement; el; el = el.parentElement) {
-    const { transform, overflowY } = getComputedStyle(el)
-    if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight) return { scroller: el, moved }
-    if (transform !== 'none') moved ??= el
+export function pageOrigin(shell: Element): PageOrigin {
+  let widened: Element | null = null
+  let stretch = 1
+  for (let el = shell.parentElement; el; el = el.parentElement) {
+    const { transform, contain, willChange, overflowY } = getComputedStyle(el)
+    const scrolls = overflowY === 'auto' || overflowY === 'scroll'
+    if (!scrolls && transform === 'none' && willChange !== 'transform' && !/layout|paint|strict|content/.test(contain)) continue
+    const scale = transform === 'none' ? 1 : new DOMMatrix(transform).a
+    if (widened || Math.abs(scale - 1) < 1e-4) return { frame: el, scrolls, widened, stretch }
+    widened = el
+    stretch = scale
   }
-  return { scroller: null, moved }
+  return { frame: document.documentElement, scrolls: false, widened, stretch }
 }
-/** Where on the screen the page of [origin] starts, scrolled as it is: CSS px. */
-export function pageStart({ scroller }: PageOrigin): { x: number; y: number } {
-  const { left, top } = (scroller ?? document.documentElement).getBoundingClientRect()
-  return { x: left - (scroller?.scrollLeft ?? 0), y: top - (scroller?.scrollTop ?? 0) }
+/** Where on the screen what is in [origin] is counted from, scrolled as it is: CSS px. */
+function startOf({ frame, scrolls }: PageOrigin): { x: number; y: number } {
+  const { left, top } = frame.getBoundingClientRect()
+  return scrolls ? { x: left - frame.scrollLeft, y: top - frame.scrollTop } : { x: left, y: top }
+}
+/** The corner of [host] from there, in device px. */
+export function cornerOf(host: Element, origin: PageOrigin, dpr: number): { x: number; y: number } {
+  const from = startOf(origin)
+  const { left, top } = host.getBoundingClientRect()
+  return { x: (left - from.x) * dpr, y: (top - from.y) * dpr }
 }
 
 const baselines = new Map<string, number>()
@@ -106,28 +123,39 @@ export function place(glyph: HTMLElement, shell: HTMLElement, origin: PageOrigin
   if (!text.trim()) return null
   const style = getComputedStyle(glyph)
   const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  if (!document.fonts.check(font, text)) return null
+  // The face the word is set in; those after it stand in for it and may never load.
+  if (!document.fonts.check(font.split(',')[0]!, text)) return null
+  // Junicode's flagged 1 is asked for in CSS (--features-prose), which a canvas has no part in.
+  if (!rtl && text.includes('1')) return null
   const range = document.createRange()
   range.selectNodeContents(glyph)
   const lines = range.getClientRects()
   const ink = range.getBoundingClientRect()
   const size = parseFloat(style.fontSize)
   if (ink.width <= 0 || lines[lines.length - 1]!.top - lines[0]!.top > size / 2) return null
-  const context = drawing(1, 1)
-  const letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
-  write(context, { font, letterSpacing, rtl })
-  const box = glyph.getBoundingClientRect()
-  const stretch = glyph.offsetWidth > 0 && Math.abs(box.width - glyph.offsetWidth) > 1 ? box.width / glyph.offsetWidth : 1
-  if (Math.abs(context.measureText(text).width * stretch - ink.width) > 0.75) return null
-
   const dpr = window.devicePixelRatio || 1
-  const from = pageStart(origin)
-  // The browser paints a contained box from the nearest whole pixel of the
-  // frame it is in, and the text in it on a whole pixel's baseline.
+  // At the size it is painted: a face enlarged from the CSS size spaces its letters otherwise.
+  const painted = {
+    font: `${style.fontStyle} ${style.fontWeight} ${size * dpr}px ${style.fontFamily}`,
+    letterSpacing: `${(parseFloat(style.letterSpacing) || 0) * dpr}px`,
+    rtl,
+  }
+  const context = drawing(1, 1)
+  write(context, painted)
+  const box = glyph.getBoundingClientRect()
+  const { stretch } = origin
+  if (Math.abs((context.measureText(text).width / dpr) * stretch - ink.width) > 0.75) return null
+
+  const from = startOf(origin)
   const outer = shell.getBoundingClientRect()
-  const frame = origin.moved?.getBoundingClientRect() ?? { left: from.x, top: from.y }
-  const shellX = Math.round(((outer.left - frame.left) * dpr) / stretch) * stretch + (frame.left - from.x) * dpr
-  const shellY = Math.round((outer.top - frame.top) * dpr) + (frame.top - from.y) * dpr
+  let shellX = Math.round((outer.left - from.x) * dpr)
+  let shellY = Math.round((outer.top - from.y) * dpr)
+  if (origin.widened) {
+    const line = origin.widened.getBoundingClientRect()
+    // The words stand whole pixels along the line as it was laid out, which is
+    // then stretched where it stands. Within half a pixel of the page's own.
+    shellX = (line.left - from.x) * dpr + Math.round(((outer.left - line.left) * dpr) / stretch) * stretch
+  }
   const x = shellX + (ink.left - outer.left) * dpr
   let left = Math.floor(x)
   let phase = Math.round((x - left) * PHASES) / PHASES
@@ -145,8 +173,8 @@ export function place(glyph: HTMLElement, shell: HTMLElement, origin: PageOrigin
     return ((letter.left + letter.right) / 2 - ink.left) * dpr + phase
   })
   return {
-    key: `${text}|${font}|${letterSpacing}|${dpr}|${stretch.toFixed(4)}|${phase}|${baseline}`,
-    text, font, letterSpacing, rtl, dpr, fontPx: size * dpr, stretch,
+    key: `${text}|${painted.font}|${painted.letterSpacing}|${dpr}|${stretch.toFixed(4)}|${phase}|${baseline}`,
+    text, ...painted, dpr, fontPx: size * dpr, stretch,
     left, top, phase, shellX, shellY, width: Math.ceil(ink.width * dpr + phase), height: Math.ceil(ink.height * dpr), baseline, centers,
   }
 }
@@ -156,8 +184,7 @@ function draw(word: Placed, color: string, scale: number, padX: number, padY: nu
   const context = drawing(width * scale, height * scale)
   write(context, word)
   context.fillStyle = color
-  const zoom = word.dpr * scale
-  context.setTransform(zoom * word.stretch, 0, 0, zoom, (padX + word.phase) * scale, (padY + word.baseline) * scale)
+  context.setTransform(scale * word.stretch, 0, 0, scale, (padX + word.phase) * scale, (padY + word.baseline) * scale)
   context.fillText(word.text, 0, 0)
   context.setTransform(1, 0, 0, 1, 0, 0)
   return context.getImageData(0, 0, width * scale, height * scale).data.buffer as ArrayBuffer
@@ -193,10 +220,10 @@ export function captureLight(word: Placed, color: string): Captured<LightJob> {
   // How far marks and tails ink past the box, on whichever side is worst.
   const over = Math.max(
     0,
-    reach.actualBoundingBoxLeft * dpr * stretch,
-    reach.actualBoundingBoxRight * dpr * stretch - word.width,
-    reach.actualBoundingBoxAscent * dpr - word.baseline,
-    reach.actualBoundingBoxDescent * dpr + word.baseline - word.height,
+    reach.actualBoundingBoxLeft * stretch,
+    reach.actualBoundingBoxRight * stretch - word.width,
+    reach.actualBoundingBoxAscent - word.baseline,
+    reach.actualBoundingBoxDescent + word.baseline - word.height,
   )
   const pad = Math.ceil(Math.min(over + LIGHT_INK_ROOM.blurRoomDp * dpr, LIGHT_INK_ROOM.coarsePadDp * dpr))
   const width = word.width + pad * 2 + 1

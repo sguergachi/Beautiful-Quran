@@ -13,7 +13,7 @@ import { getTuning, HELD_LETTER_FEATHER, InkState } from '../../ui/reader/InkEng
 import { cubicBezierEase, INK_PROFILE_STOPS, inkWashAlpha } from '../../ui/theme/Fade'
 import { glintEnabled } from '../inkWash'
 import { rewindCoversOn } from '../rewindWash'
-import { pageOrigin, pageStart, place, type PageOrigin, type Placed } from './inkCapture'
+import { cornerOf, pageOrigin, place, type PageOrigin, type Placed } from './inkCapture'
 import { cssColor, litColor, REPEAT_LIGHT, restLight, veilTint } from './inkColor'
 import type { Light, LightPicture, PaperPicture, Rgb, Wash } from './inkGl'
 import { InkPictures, type Inked, type InkKind } from './inkPictures'
@@ -213,7 +213,7 @@ class InkStage {
     if (!glyph.isConnected) return null
     if (word.placed && (glyph.offsetWidth !== word.boxWidth || word.placed.dpr !== (window.devicePixelRatio || 1))) word.misplace()
     if (!word.placed) {
-      word.origin ??= pageOrigin(glyph)
+      word.origin ??= pageOrigin(shell)
       word.placed = place(glyph, shell, word.origin, rtl)
       word.boxWidth = glyph.offsetWidth
       if (!word.placed) return null
@@ -364,12 +364,6 @@ class InkStage {
     word.clock.drawn = true
     shell.setAttribute('data-inked', '')
   }
-}
-
-function cornerOf(host: Element, origin: PageOrigin, dpr: number): { x: number; y: number } {
-  const from = pageStart(origin)
-  const { left, top } = host.getBoundingClientRect()
-  return { x: (left - from.x) * dpr, y: (top - from.y) * dpr }
 }
 
 /** The rewind's hold on the word (Android `InkMotion.rewindInk` and what goes with it). */
