@@ -169,6 +169,12 @@ function allowedContentPath(url) {
     return url.pathname + url.search
   }
   if (SNAPSHOTS.has(url.pathname) && url.searchParams.size === 0) return url.pathname
+  // A few verses of a tafsir to read at once, while its whole snapshot is on its way.
+  const [, tafsir, chapter] = url.pathname.match(/^\/api\/v4\/tafsirs\/(\d{1,3})\/by_chapter\/([1-9]\d{0,2})$/) ?? []
+  if (TAFSIRS.includes(Number(tafsir)) && Number(chapter) <= 114 && url.searchParams.size === 2 &&
+      /^[1-9]\d?$/.test(url.searchParams.get('page') ?? '') && url.searchParams.get('per_page') === '10') {
+    return url.pathname + url.search
+  }
   const verse = url.pathname.match(/^\/api\/v4\/verses\/by_key\/(\d{1,3}:\d{1,3})$/)?.[1]
   if (verse && WORD_SUPPLEMENT_VERSES.has(verse) &&
       url.searchParams.size === 2 && url.searchParams.get('words') === 'true' &&

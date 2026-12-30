@@ -48,7 +48,9 @@ routes; and five fixed verse lookups used to repair known ambiguities in the
 transliteration snapshot. Each English tafsir (`tafsirs:168`, `169`, `817`) and
 translation (`translations:19`, `22`, `84`, `85`, `95`, `203`) is a separate
 exact sync filter with its own snapshot route; a refusal of one never revokes
-the words. The clients validate all 77,428 canonical words and every QCF
+the words. Ten verses of a tafsir can also be read at once
+(`/api/v4/tafsirs/169/by_chapter/2?page=3&per_page=10`), for the verse on screen
+while the snapshot is on its way. The clients validate all 77,428 canonical words and every QCF
 page-font run before advancing the opaque sync checkpoint.
 
 `GET /api/readings/duri/1`..`4` returns the English of the words ad-Duri recites
