@@ -541,6 +541,7 @@ private val PreviewLeaf = RoundedCornerShape(3.dp)
 private val PreviewArabicSize = 24.sp
 private val PreviewLyricSize: TextUnit
     @Composable get() = typeScale(18.sp)
+/** Under the English lyric; under the Arabic it is the lyric's own size. */
 private val PreviewTranslationSize: TextUnit
     @Composable get() = typeScale(13.sp)
 private val PreviewGlossSize: TextUnit
@@ -1204,7 +1205,7 @@ private fun PreviewScrollBody(
         )
         if (showTranslation) {
             Spacer(Modifier.height(12.dp))
-            PreviewTranslation()
+            PreviewTranslation(PreviewTranslationSize)
         }
         PageBreak(
             page = SAMPLE_PAGE,
@@ -1259,12 +1260,12 @@ private fun PreviewScrollBody(
 }
 
 @Composable
-private fun PreviewTranslation() {
+private fun PreviewTranslation(size: TextUnit = PreviewLyricSize) {
     Text(
         text = SAMPLE_ENGLISH,
         fontFamily = TranslationFontFamily,
-        fontSize = PreviewTranslationSize,
-        lineHeight = 21.sp,
+        fontSize = size,
+        lineHeight = 1.5.em,
         color = QuranTheme.ink.secondary,
     )
 }

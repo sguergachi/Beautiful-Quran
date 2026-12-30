@@ -597,9 +597,13 @@
 .sheet[data-name='settings'] .reading-preview__english {
   margin: 12px 0 0;
   font-family: var(--font-body);
-  font-size: calc(13px * var(--preview-scale, 1));
-  line-height: calc(21px * var(--preview-scale, 1));
+  font-size: calc(18px * var(--preview-scale, 1));
+  line-height: 1.5;
   color: var(--ink-rung-secondary);
+}
+
+.sheet[data-name='settings'] .reading-preview__lyric + .reading-preview__english {
+  font-size: calc(13px * var(--preview-scale, 1));
 }
 
 .reading-preview__lyric {

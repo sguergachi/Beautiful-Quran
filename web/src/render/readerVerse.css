@@ -54,12 +54,6 @@
   padding: 0;
 }
 
-/* —— Translation size damped like Android: × (0.9 + 0.1 × fontScale) —— */
-.scroll .ayah-translation {
-  font-size: calc(1.0625rem * (0.9 + 0.1 * var(--font-scale, 1)));
-  line-height: calc(26px * (0.9 + 0.1 * var(--font-scale, 1)));
-}
-
 /* —— Gather soak: seeded gold ink spreading from the touch (250 ms) —— */
 @property --spot-p {
   syntax: '<number>';
