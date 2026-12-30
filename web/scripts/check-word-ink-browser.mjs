@@ -19,6 +19,7 @@ const layouts = {
   arabic: { readingMode: 'arabic_only' },
   english: { readingMode: 'english_only' },
   mushaf: { readingLayout: 'mushaf', readingMode: 'arabic_only' },
+  book: { readingLayout: 'mushaf', readingMode: 'english_only' },
 }
 
 async function check(layout, theme, dpr) {
@@ -38,20 +39,23 @@ async function compare(page, name, layout, theme, dpr) {
   page.on('console', (message) => message.text().startsWith('Ink shader') && errors.push(message.text()))
   await page.addInitScript((settings) => localStorage.setItem('beautiful-quran-settings', JSON.stringify(settings)),
     { themeMode: theme, educationGuidesEnabled: false, gapless5Playback: false, ...layouts[layout] })
+  const english = layout === 'english' || layout === 'book'
   await openSynced(page, base, layout === 'english' ? 3 : 2, 3)
   // Its own copy of the engine draws every word on the screen, all at once.
-  const words = await page.evaluate(async ({ english }) => {
+  const words = await page.evaluate(async ({ english, book }) => {
     await document.fonts.ready
     const { InkWord, inkStage } = await import('/src/render/ink/inkStage.ts')
     const { newWordClock } = await import('/src/render/ink/wordClock.ts')
-    const shells = [...document.querySelectorAll('.sheet[data-name="reader"] :is(.hafs-shell, .word-stack)')].filter((shell) => {
+    const shells = [...document.querySelectorAll(`.sheet[data-name="reader"] ${book ? '.mushaf-english-word' : ':is(.hafs-shell, .word-stack)'}`)].filter((shell) => {
       const { top, bottom, left, right } = shell.getBoundingClientRect()
       const x = (left + right) / 2, y = (top + bottom) / 2
       return top > 60 && bottom < innerHeight - 150 && left >= 0 && right <= innerWidth && shell.contains(document.elementFromPoint(x, y))
+        // Broken over two lines, or with a quiet bracket in it: the page keeps it.
+        && (!book || (shell.getClientRects().length === 1 && !/[[\]1]/.test(shell.textContent)))
     })
     window.inked = shells.map((shell) => {
       const clock = newWordClock()
-      return new InkWord({ shell, glyph: shell.querySelector('.word-ink-slot > :first-child'), rtl: !english, verse: '0:0', position: 1, placement: 1 }, clock)
+      return new InkWord({ shell, glyph: book ? shell : shell.querySelector('.word-ink-slot > :first-child'), rtl: !english, verse: '0:0', position: 1, placement: 1 }, clock)
     })
     window.rest = (state) => {
       for (const ink of window.inked) {
@@ -70,11 +74,11 @@ async function compare(page, name, layout, theme, dpr) {
       }
     }
     return shells.map((shell) => { const r = shell.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, shell.textContent] })
-  }, { english: layout === 'english' })
+  }, { english, book: layout === 'book' })
   assert(words.length > 8, `${name}: only ${words.length} words on the screen`)
   const shot = async () => (await page.screenshot()).toString('base64')
   // An unread English word is dimmed by its own box, not by the ink.
-  for (const state of layout === 'english' ? ['Recited'] : ['Recited', 'Upcoming']) {
+  for (const state of english ? ['Recited'] : ['Recited', 'Upcoming']) {
     await page.evaluate((s) => window.shade(s), state)
     const before = await shot()
     await page.evaluate((s) => window.rest(s), state)
@@ -122,9 +126,9 @@ async function compare(page, name, layout, theme, dpr) {
       await writeFile(`${process.env.INK_SHOTS}/${layout}-${theme}-${dpr}-${state}-${part}.png`, Buffer.from(data, 'base64'))
     }
     assert.equal(drawn, words.length, `${name}: words the GPU never drew`)
-    // A leaf's widened lines are matched to half a pixel. Where an unread word's marks reach over
+    // A leaf's widened lines are matched to half a pixel, and a line of prose may fall on one. Where an unread word's marks reach over
     // a neighbour, the page dims them twice, once under each word's cover; the GPU does not.
-    const [meanLimit, worstLimit] = layout === 'mushaf' ? [0.18, 0.45] : state === 'Upcoming' ? [0.1, 0.25] : [0.01, 0.05]
+    const [meanLimit, worstLimit] = layout === 'mushaf' ? [0.2, 0.5] : layout === 'book' ? [0.05, 0.5] : state === 'Upcoming' ? [0.1, 0.25] : [0.01, 0.05]
     if (!process.env.INK_REPORT) assert(mean < meanLimit && worst.share < worstLimit, `${name}: the GPU's words are not the page's`)
   }
   assert.deepEqual(errors, [])

@@ -67,21 +67,24 @@ export function veilTint(lit: Rgb, repeat: boolean): Float32Array {
 const parsed = new Map<string, Rgb>()
 let pixel: CanvasRenderingContext2D | null = null
 
-/** Any CSS colour as the bytes the screen would show. */
-export function cssColor(value: string): Rgb {
-  const known = parsed.get(value)
+/** Any CSS colour as the bytes the screen would show, laid [on] another where it is not solid. */
+export function cssColor(value: string, on = '#000'): Rgb {
+  const key = `${value}|${on}`
+  const known = parsed.get(key)
   if (known) return known
   if (!pixel) {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     pixel = canvas.getContext('2d', { willReadFrequently: true })!
   }
-  pixel.fillStyle = '#000'
-  pixel.fillStyle = value
-  pixel.fillRect(0, 0, 1, 1)
+  for (const layer of [on, value]) {
+    pixel.fillStyle = '#000'
+    pixel.fillStyle = layer
+    pixel.fillRect(0, 0, 1, 1)
+  }
   const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data
   const rgb: Rgb = [r! / 255, g! / 255, b! / 255]
   if (parsed.size > 64) parsed.clear()
-  parsed.set(value, rgb)
+  parsed.set(key, rgb)
   return rgb
 }

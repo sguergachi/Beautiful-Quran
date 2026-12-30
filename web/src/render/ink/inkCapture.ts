@@ -35,7 +35,7 @@ export interface Placed {
 }
 
 /** Phases closer than this share a picture. */
-const PHASES = 8
+const PHASES = 64
 
 let scratch: CanvasRenderingContext2D | null = null
 function drawing(width: number, height: number): CanvasRenderingContext2D {
@@ -113,12 +113,12 @@ function baselineOf(glyph: HTMLElement, font: string, lineHeight: string): numbe
 
 /**
  * Where [glyph], which holds one word and nothing else, stands on the page in
- * its [shell].
+ * its [shell]; or, as its own shell, in a line of prose.
  * Null where it cannot be drawn alike: its font still loading, or set over two
  * lines, or in letterforms a canvas has no way to ask for.
  */
 export function place(glyph: HTMLElement, shell: HTMLElement, origin: PageOrigin, rtl: boolean): Placed | null {
-  const node = glyph.firstChild
+  const node = glyph.childNodes.length === 1 ? glyph.firstChild : null
   const text = node?.nodeType === Node.TEXT_NODE ? node.nodeValue! : ''
   if (!text.trim()) return null
   const style = getComputedStyle(glyph)
@@ -147,7 +147,8 @@ export function place(glyph: HTMLElement, shell: HTMLElement, origin: PageOrigin
   if (Math.abs((context.measureText(text).width / dpr) * stretch - ink.width) > 0.75) return null
 
   const from = startOf(origin)
-  const outer = shell.getBoundingClientRect()
+  // Words of prose have no box to be painted from but the page's.
+  const outer = shell === glyph ? new DOMRect(from.x, from.y) : shell.getBoundingClientRect()
   let shellX = Math.round((outer.left - from.x) * dpr)
   let shellY = Math.round((outer.top - from.y) * dpr)
   if (origin.widened) {

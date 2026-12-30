@@ -2,6 +2,8 @@
  * Requires Playwright (PLAYWRIGHT_MODULE may point to an installed index.mjs).
  * CHROMIUM_EXECUTABLE selects a system browser instead of Playwright's bundle.
  * Audio is deterministic local PCM: this does not certify external reciters.
+ * The wash checked is the page's own, which a reader without WebGL2 has;
+ * check-word-ink-browser.mjs checks the GPU's.
  */
 import assert from 'node:assert/strict'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
@@ -37,6 +39,14 @@ async function main() {
   try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
+    })
+    await page.addInitScript(() => {
+      for (const Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
+        const { getContext } = Canvas.prototype
+        Canvas.prototype.getContext = function (kind, ...rest) {
+          return kind === 'webgl2' ? null : getContext.call(this, kind, ...rest)
+        }
+      }
     })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))

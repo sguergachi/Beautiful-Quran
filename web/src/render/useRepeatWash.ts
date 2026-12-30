@@ -127,7 +127,8 @@ export function useRepeatWash(
     const lay = (p: number, letters: number) => {
       clock.coat = p
       clock.coatLetters = letters
-      if (clock.drawn) return
+      // The page keeps still under the GPU's word, but is left as it is to be found.
+      if (clock.drawn && p < 1) return
       // The voice is back but the edge is not: the last repeat's orange stays until the edge takes it.
       const kept = rewindCoversOn(verse)?.orangeTarget === word.position
       applyMask(el, kept ? 'none' : cachedWashMask(p, 0, !english, feather))

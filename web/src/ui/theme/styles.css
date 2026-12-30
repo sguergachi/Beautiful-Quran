@@ -2497,6 +2497,12 @@ button.ayah-mark {
   opacity: 0;
 }
 
+/* A word of the English leaf is its own letters: nothing holds them that could be hidden. */
+.mushaf-english-word[data-inked] {
+  background-image: none !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
 [data-inked] > .ink-paper-cover {
   visibility: hidden;
 }

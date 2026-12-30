@@ -28,7 +28,7 @@ const BLEED_RTL = 0.28
 const BLEED_LTR = 0.2
 
 export interface InkWordParts {
-  /** Holds the word's glyph and its cover, and nothing else. */
+  /** Holds the word's glyph and its cover, and nothing else; the glyph itself in a leaf's prose. */
   shell: HTMLElement
   glyph: HTMLElement
   rtl: boolean
@@ -99,8 +99,11 @@ export class InkWord {
     const upcoming = state === InkState.Upcoming
     this.deposits.transition(upcoming, isRead(state))
     if (upcoming) this.departedAt = performance.now()
-    if (state === InkState.Active) this.latched = false
-    else forgetLead(this.clock)
+    if (state === InkState.Active) {
+      this.latched = false
+      // The page may have been set again since the word was made ready.
+      if (!this.clock.drawn) this.misplace()
+    } else forgetLead(this.clock)
     if (state === InkState.Active || repeat) inkStage.wake(this)
   }
 
@@ -423,8 +426,10 @@ function washBack(word: InkWord, taken: Inked, progress: number, rest: number, f
 function colorsOf({ shell, rtl }: InkWordParts, theme: string): Colors {
   const style = getComputedStyle(shell)
   const color = (name: string) => cssColor(style.getPropertyValue(name).trim() || '#000')
-  const inkCss = rtl ? style.getPropertyValue('--ink').trim() : style.color
-  return { theme, inkCss, ink: cssColor(inkCss), paper: color('--paper'), repeat: color('--repeat'), glint: color('--glint') }
+  // A leaf of prose is printed in a lighter ink, which the shaders are to have as it looks.
+  const ink = cssColor(rtl ? style.getPropertyValue('--ink').trim() : style.color, style.getPropertyValue('--paper').trim() || '#000')
+  const inkCss = `rgb(${ink.map((v) => Math.round(v * 255)).join(' ')})`
+  return { theme, inkCss, ink, paper: color('--paper'), repeat: color('--repeat'), glint: color('--glint') }
 }
 
 const same = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((v, i) => v === b[i])
