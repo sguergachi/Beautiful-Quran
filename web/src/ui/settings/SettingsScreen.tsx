@@ -36,6 +36,7 @@ import { ForwardChevron } from '../kit/DisclosureChevron'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
 import { NuqtaParamsContext, SHIPPED_NUQTA, type NuqtaParams } from '../kit/nuqta'
 import { PaperSwitch } from '../kit/PaperSwitch'
+import { InstallRow } from './InstallRow'
 import { rearmEducation } from '../../data/education'
 import { version as APP_VERSION } from '../../../package.json'
 import './settings.css'
@@ -252,6 +253,7 @@ export function SettingsScreen({
             note="Word meanings, bookmarks, sharing and keyboard shortcuts"
             onClick={() => setPage('help')}
           />
+          <InstallRow />
         </section>
 
         {s.developerMode ? (

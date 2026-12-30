@@ -1022,10 +1022,12 @@ Two themes, both "paper":
   soft green `#8CC6B1`, warmer gold `#D0AA4D`, the same deep repeat orange
   `#FF8948`.
 
-Every value lives in `ui/theme/Theme.kt`; the web mirrors them in
-`web/src/ui/theme/styles.css`, overlays included (the ink bleed is Royal Green,
-or Nightfall under Royal Green, with Royal Green's accents either way, as
-`contrastingOverlayColorScheme` / `contrastingOverlayAccents`).
+Every value lives in `ui/theme/Theme.kt`; the web's copy,
+`web/src/ui/theme/tokens.css`, is written from it by
+`python3 tools/generate_web_tokens.py` (CI checks it), overlays included (the
+ink bleed is Royal Green, or Nightfall under Royal Green, with Royal Green's
+accents either way, as `contrastingOverlayColorScheme` /
+`contrastingOverlayAccents`).
 
 **Wide colour.** On a panel that composes Display P3 at 8 bits — where wide
 colour costs no memory or bandwidth (`ui/theme/WideGamut.kt`) — the window

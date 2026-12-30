@@ -1,6 +1,7 @@
 import type { ActiveWord } from '../../data/models'
 import type { MushafToken } from '../../domain/mushafPage'
-import { InkEngine, InkState, type InkWord } from './InkEngine'
+import * as InkEngine from './InkEngine'
+import { InkState, type InkWord } from './InkEngine'
 
 /**
  * What the voice is doing, for the leaf's ink. The same projection the

@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.ENGLISH_LEAF_CAPACITY_CHARS
 import com.beautifulquran.domain.MushafSourceWord
 import com.beautifulquran.domain.buildEnglishBook

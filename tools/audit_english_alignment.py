@@ -16,6 +16,8 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+import shared_kotlin
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("corpus", type=Path)
 parser.add_argument("--output-dir", type=Path, required=True)
@@ -34,7 +36,7 @@ args = parser.parse_args()
 args.all_printed_words |= args.require_semantic_accuracy is not None or args.semantic_reference is not None
 root = args.output_dir
 root.mkdir(parents=True, exist_ok=True)
-source = Path(__file__).resolve().parents[1] / "app/src/main/java/com/beautifulquran"
+repo = shared_kotlin.ROOT
 probe = r'''
 import com.beautifulquran.domain.EnglishWordAlignment
 import java.io.File
@@ -57,7 +59,7 @@ fun main(args: Array<String>) {
 '''
 with tempfile.TemporaryDirectory(prefix="english-alignment-audit-") as temporary:
     directory = Path(temporary)
-    with sqlite3.connect(f'file:{source.parents[5]/"data/quran.db"}?mode=ro', uri=True) as db:
+    with sqlite3.connect(f'file:{repo/"data/quran.db"}?mode=ro', uri=True) as db:
         arabic = collections.defaultdict(list)
         lemmas = collections.defaultdict(list)
         for surah, ayah, text, lemma in db.execute('''
@@ -72,10 +74,9 @@ with tempfile.TemporaryDirectory(prefix="english-alignment-audit-") as temporary
                                      '\t' + '|'.join(arabic[line.split('\t')[0]])
                                      for line in args.corpus.read_text().splitlines()) + '\n')
     (directory / "Probe.kt").write_text(probe)
-    sources = [source / f for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
+    sources = [shared_kotlin.source(f) for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
                                    "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "data/model/Models.kt")]
-    subprocess.run(["kotlinc", *map(str, sources), str(directory / "Probe.kt"),
-                    "-include-runtime", "-d", str(directory / "probe.jar")], check=True)
+    shared_kotlin.compile_jar([*sources, directory / "Probe.kt"], directory / "probe.jar")
     result = subprocess.run(["java", "-jar", str(directory / "probe.jar"), str(input_corpus), *(["lyricize"] if args.word_by_word else [])],
                             capture_output=True, text=True, check=True)
     if args.word_by_word:
@@ -187,7 +188,7 @@ if args.meaning_cases or args.arabic_cases:
     counts['meaning_wash_delays']=0
     def bare_arabic(text):
         return ''.join(c for c in text if unicodedata.category(c)!='Mn' and c!='ـ')
-    database=sqlite3.connect(f'file:{source.parents[5]/"data/quran.db"}?mode=ro',uri=True)
+    database=sqlite3.connect(f'file:{repo/"data/quran.db"}?mode=ro',uri=True)
     morphology={(f'{s}:{a}',p):(root,lemma,pos) for s,a,p,root,lemma,pos in
                 database.execute('select surah_id,ayah_number,position,root,lemma,pos from word_morphology')}
     database.close()
@@ -267,9 +268,9 @@ if args.semantic_reference:
     pinned=re.search(r'^# Frozen app corpus SHA256: ([0-9a-f]{64})$', args.semantic_reference.read_text(), re.M)
     if pinned and pinned[1] != corpus_hash: raise SystemExit('Reviewed reference belongs to another frozen corpus')
 certificate={'corpus_sha256':corpus_hash,
-             'mapper_sha256':hashlib.sha256((source/'domain/EnglishWordAlignment.kt').read_bytes()).hexdigest(),
-             'component_sha256':{str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
-             'database_sha256':hashlib.sha256((source.parents[5]/'data/quran.db').read_bytes()).hexdigest(),
+             'mapper_sha256':hashlib.sha256(shared_kotlin.source('domain/EnglishWordAlignment.kt').read_bytes()).hexdigest(),
+             'component_sha256':{str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
+             'database_sha256':hashlib.sha256((repo/'data/quran.db').read_bytes()).hexdigest(),
              'reference_sha256':hashlib.sha256(args.semantic_reference.read_bytes()).hexdigest() if args.semantic_reference else None,
              'text_source':'word-cards' if args.word_by_word else 'published',
              ('population_printed_tokens' if args.all_printed_words else 'population_content_tokens'):denominator,

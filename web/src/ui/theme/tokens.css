@@ -1,0 +1,222 @@
+/* Generated from Android's Theme.kt and Type.kt by tools/generate_web_tokens.py. Do not edit. */
+
+/* Paper. Also what no theme changes: the cover, the teaching guides, type and ink. */
+:root {
+  --paper: #faf3e8;
+  --paper-surface: #fffbf2;
+  --paper-high: #f2e7d5;
+  --ink: #1c1b18;
+  --ink-muted: #6e6858;
+  --accent: #0e5c4a;
+  --on-accent: #ffffff;
+  --accent-container: #d7e8e1;
+  --ink-rung-strong: rgb(28 27 24 / 0.863);
+  --ink-rung-body: rgb(28 27 24 / 0.741);
+  --ink-rung-secondary: rgb(28 27 24 / 0.655);
+  --ink-rung-tertiary: rgb(110 104 88 / 0.86);
+  --ink-rung-muted: rgb(110 104 88 / 0.709);
+  --ink-rung-quiet: rgb(110 104 88 / 0.608);
+  --ink-rung-furniture: rgb(110 104 88 / 0.446);
+  --ink-rung-hairline: rgb(110 104 88 / 0.277);
+  --ink-rung-wash: rgb(110 104 88 / 0.126);
+  --gold: #a8831d;
+  --gold-ink: #9f7b0b;
+  --gold-bright: #c9ae67;
+  --gold-deep: #7a5b05;
+  --green-ink: #2b725f;
+  --green-quiet: #5f9c8a;
+  --green-wash: #e2e4d8;
+  --emboss-dark: rgba(0, 0, 0, 0.141);
+  --emboss-light: rgba(255, 255, 255, 0.349);
+  --repeat: #c25f3b;
+  --bookmark: #b3122f;
+  --annotation: #6b2838;
+  --cover-leather: #0a382e;
+  --cover-leather-edge: #031c15;
+  --cover-parchment: #e8e2d5;
+  --guide-paper: #062c24;
+  --guide-ink: #f8f2e4;
+  --guide-ink-body: rgb(248 242 228 / 0.876);
+  --type-headline-medium-size: 28px;
+  --type-headline-medium-line: 34px;
+  --type-title-large-size: 22px;
+  --type-title-large-line: 28px;
+  --type-title-medium-size: 17px;
+  --type-title-medium-line: 23px;
+  --type-body-large-size: 17px;
+  --type-body-large-line: 26px;
+  --type-body-medium-size: 15px;
+  --type-body-medium-line: 22px;
+  --type-label-medium-size: 13px;
+  --type-label-medium-line: 17px;
+  --type-label-small-size: 12px;
+  --type-label-small-line: 16px;
+  --features-prose: 'kern' 1, 'liga' 1, 'onum' 1, 'ss09' 1;
+  --features-title: 'kern' 1, 'liga' 1, 'lnum' 1, 'ss09' 1, 'cv33' 3;
+  --features-small-caps: 'kern' 1, 'c2sc' 1, 'onum' 1, 'ss09' 1;
+  --upcoming-alpha: 0.2661;
+  --upcoming-cover: 0.7339;
+  --chrome-recede-ms: 520ms;
+}
+
+/* Nightfall */
+[data-theme='dark'] {
+  --paper: #0c0b09;
+  --paper-surface: #141310;
+  --paper-high: #1e1c18;
+  --ink: #f3ecdf;
+  --ink-muted: #cbc4b3;
+  --accent: #88c0ac;
+  --on-accent: #06382d;
+  --accent-container: #2b2822;
+  --ink-rung-strong: rgb(243 236 223 / 0.96);
+  --ink-rung-body: rgb(243 236 223 / 0.89);
+  --ink-rung-secondary: rgb(243 236 223 / 0.829);
+  --ink-rung-tertiary: rgb(203 196 179 / 0.916);
+  --ink-rung-muted: rgb(203 196 179 / 0.819);
+  --ink-rung-quiet: rgb(203 196 179 / 0.743);
+  --ink-rung-furniture: rgb(203 196 179 / 0.614);
+  --ink-rung-hairline: rgb(203 196 179 / 0.453);
+  --ink-rung-wash: rgb(203 196 179 / 0.28);
+  --gold: #caa547;
+  --gold-ink: #d2ad4f;
+  --gold-bright: #ecd189;
+  --gold-deep: #9a7b32;
+  --green-ink: #8fd3bc;
+  --green-quiet: #72af9a;
+  --green-wash: #181d19;
+  --emboss-dark: rgba(0, 0, 0, 0.4);
+  --emboss-light: rgba(255, 255, 255, 0.122);
+  --repeat: #ff8948;
+  --bookmark: #ff6672;
+  --annotation: #f0a5b1;
+  --glint: #fff0c7;
+}
+
+/* Royal Green */
+[data-theme='royal_green'] {
+  --paper: #062c24;
+  --paper-surface: #0a382e;
+  --paper-high: #10483b;
+  --ink: #f8f2e4;
+  --ink-muted: #d0cab8;
+  --accent: #8cc6b1;
+  --on-accent: #06382d;
+  --accent-container: #0e5c4a;
+  --ink-rung-strong: rgb(248 242 228 / 0.952);
+  --ink-rung-body: rgb(248 242 228 / 0.876);
+  --ink-rung-secondary: rgb(248 242 228 / 0.811);
+  --ink-rung-tertiary: rgb(208 202 184 / 0.903);
+  --ink-rung-muted: rgb(208 202 184 / 0.8);
+  --ink-rung-quiet: rgb(208 202 184 / 0.718);
+  --ink-rung-furniture: rgb(208 202 184 / 0.573);
+  --ink-rung-hairline: rgb(208 202 184 / 0.402);
+  --ink-rung-wash: rgb(208 202 184 / 0.212);
+  --gold: #d0aa4d;
+  --gold-ink: #d7b255;
+  --gold-bright: #f2d68f;
+  --gold-deep: #a07f38;
+  --green-ink: #95d9c1;
+  --green-quiet: #78b49f;
+  --green-wash: #133b32;
+  --emboss-dark: rgba(0, 0, 0, 0.4);
+  --emboss-light: rgba(255, 255, 255, 0.122);
+  --repeat: #ff8948;
+  --bookmark: #ff727b;
+  --annotation: #f4a4b2;
+  --glint: #fff4d5;
+}
+
+/* Settings is its own stock of paper, with the ink ladder solved again for it (`SettingsPaper`). */
+.sheet[data-name='settings'] {
+  --paper: #f2e7d5;
+  --ink-rung-strong: rgb(28 27 24 / 0.979);
+  --ink-rung-body: rgb(28 27 24 / 0.81);
+  --ink-rung-secondary: rgb(28 27 24 / 0.708);
+  --ink-rung-tertiary: rgb(110 104 88 / 0.959);
+  --ink-rung-muted: rgb(110 104 88 / 0.791);
+  --ink-rung-quiet: rgb(110 104 88 / 0.677);
+  --ink-rung-furniture: rgb(110 104 88 / 0.493);
+  --ink-rung-hairline: rgb(110 104 88 / 0.308);
+  --ink-rung-wash: rgb(110 104 88 / 0.14);
+}
+
+[data-theme='dark'] .sheet[data-name='settings'] {
+  --paper: #1e1c18;
+  --ink-rung-strong: rgb(243 236 223 / 0.967);
+  --ink-rung-body: rgb(243 236 223 / 0.889);
+  --ink-rung-secondary: rgb(243 236 223 / 0.826);
+  --ink-rung-tertiary: rgb(203 196 179 / 0.92);
+  --ink-rung-muted: rgb(203 196 179 / 0.814);
+  --ink-rung-quiet: rgb(203 196 179 / 0.732);
+  --ink-rung-furniture: rgb(203 196 179 / 0.591);
+  --ink-rung-hairline: rgb(203 196 179 / 0.418);
+  --ink-rung-wash: rgb(203 196 179 / 0.23);
+}
+
+[data-theme='royal_green'] .sheet[data-name='settings'] {
+  --paper: #0a382e;
+  --ink-rung-strong: rgb(248 242 228 / 0.967);
+  --ink-rung-body: rgb(248 242 228 / 0.885);
+  --ink-rung-secondary: rgb(248 242 228 / 0.822);
+  --ink-rung-tertiary: rgb(208 202 184 / 0.924);
+  --ink-rung-muted: rgb(208 202 184 / 0.81);
+  --ink-rung-quiet: rgb(208 202 184 / 0.728);
+  --ink-rung-furniture: rgb(208 202 184 / 0.575);
+  --ink-rung-hairline: rgb(208 202 184 / 0.395);
+  --ink-rung-wash: rgb(208 202 184 / 0.199);
+}
+
+/* Overlays on the reader contrast with it: Royal Green, or Nightfall over Royal Green itself
+ * (`contrastingOverlayColorScheme`). Their accents are Royal Green's either way. */
+.ink-bleed {
+  --paper: #062c24;
+  --paper-surface: #0a382e;
+  --paper-high: #10483b;
+  --ink: #f8f2e4;
+  --ink-muted: #d0cab8;
+  --accent: #8cc6b1;
+  --on-accent: #06382d;
+  --accent-container: #0e5c4a;
+  --ink-rung-strong: rgb(248 242 228 / 0.952);
+  --ink-rung-body: rgb(248 242 228 / 0.876);
+  --ink-rung-secondary: rgb(248 242 228 / 0.811);
+  --ink-rung-tertiary: rgb(208 202 184 / 0.903);
+  --ink-rung-muted: rgb(208 202 184 / 0.8);
+  --ink-rung-quiet: rgb(208 202 184 / 0.718);
+  --ink-rung-furniture: rgb(208 202 184 / 0.573);
+  --ink-rung-hairline: rgb(208 202 184 / 0.402);
+  --ink-rung-wash: rgb(208 202 184 / 0.212);
+  --gold: #d0aa4d;
+  --gold-ink: #d7b255;
+  --gold-bright: #f2d68f;
+  --gold-deep: #a07f38;
+  --green-ink: #95d9c1;
+  --green-quiet: #78b49f;
+  --green-wash: #133b32;
+  --emboss-dark: rgba(0, 0, 0, 0.4);
+  --emboss-light: rgba(255, 255, 255, 0.122);
+  --repeat: #ff8948;
+  --bookmark: #ff727b;
+  --annotation: #f4a4b2;
+}
+
+[data-theme='royal_green'] .ink-bleed {
+  --paper: #0c0b09;
+  --paper-surface: #141310;
+  --paper-high: #1e1c18;
+  --ink: #f3ecdf;
+  --ink-muted: #cbc4b3;
+  --accent: #88c0ac;
+  --on-accent: #06382d;
+  --accent-container: #2b2822;
+  --ink-rung-strong: rgb(243 236 223 / 0.96);
+  --ink-rung-body: rgb(243 236 223 / 0.89);
+  --ink-rung-secondary: rgb(243 236 223 / 0.829);
+  --ink-rung-tertiary: rgb(203 196 179 / 0.916);
+  --ink-rung-muted: rgb(203 196 179 / 0.819);
+  --ink-rung-quiet: rgb(203 196 179 / 0.743);
+  --ink-rung-furniture: rgb(203 196 179 / 0.614);
+  --ink-rung-hairline: rgb(203 196 179 / 0.453);
+  --ink-rung-wash: rgb(203 196 179 / 0.28);
+}

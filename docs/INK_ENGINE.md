@@ -3,8 +3,13 @@
 The design (and now implementation) that unifies the reader's word-by-word
 visual effect without turning it into a custom text renderer.
 
-**Status: implemented.** The policy layer lives in
-`app/src/main/java/com/beautifulquran/ui/reader/InkEngine.kt`; see
+**Status: implemented.** The decisions live in `InkPolicy.kt` and the shipped
+numbers both apps use in `InkKnobs.kt`, both in
+`shared/src/commonMain/kotlin/com/beautifulquran/domain/`. Android's
+`app/src/main/java/com/beautifulquran/ui/reader/InkEngine.kt` extends that policy
+with its live tuning; the web's `web/src/ui/reader/InkEngine.ts` calls the same
+code through Kotlin/JS (`JsInk.kt`). A rule changed in `InkPolicy.kt` changes on
+both; each app keeps its own renderers, easing and word lead. See
 "As implemented" at the end of this document for what shipped and how the
 developer-mode Ink Lab exposes the tuning live. The sections between here and
 there are the original proposal, kept as the design record.
@@ -356,7 +361,7 @@ If the answer to any of these is no, reduce the scope.
 
 ## As implemented
 
-`ui/reader/InkEngine.kt` is a single object, per Option 2, with one amendment
+`ui/reader/InkEngine.kt` is a single object over the shared `InkPolicy`, per Option 2, with one amendment
 to the proposed shape: the review found that the four-state derivation is the
 easy part — the highlight's *feel* lives in the motion policy (520 ms
 tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
@@ -478,15 +483,14 @@ tween-vs-snap rules, sweep entry and residual rules, repeat wash timing, the
   an RTL `letterFadeIn` wash; Upcoming while recessed; Plain at rest; `dimmed`
   beats `isActive` so the stream wait covers the preface too). With the
   clip's word `segments` the wash is locked to the voice by
-  [`BasmalahWash`](../app/src/main/java/com/beautifulquran/domain/BasmalahWash.kt):
+  [`BasmalahWash`](../shared/src/commonMain/kotlin/com/beautifulquran/domain/BasmalahWash.kt):
   each of the four words owns the **band of artwork its glyphs cover** (the
   composition is not proportional to time — the elongated sīn gives بِسۡمِ over
   half the width for a ~0.5 s syllable) and is paced inside that band by
   tajweed, including the madd ʿāriḍ of the closing ٱلرَّحِيمِ, which is over
   half the clip. `prefaceRampProgress` is the fallback when those timings are
   missing or are not the plain four words: the old clip-clock ramp settling at
-  `PREFACE_WASH_SETTLE_FRACTION`. The web port has the bands but not yet the
-  letter pacing (no `TajweedPacing` on web).
+  `PREFACE_WASH_SETTLE_FRACTION`. The web runs the same code.
 - **Preface feather** (`prefaceFeather()` / `BasmalahWash.MAX_FEATHER`): the
   wash gradient runs one feather *ahead* of its solid front, so with the
   verse-word feather (1.6× the **word**) a four-word-wide artwork was faintly
@@ -1006,7 +1010,7 @@ restores shipped defaults (so future default changes apply cleanly). Focus
 is never persisted. **Copy values** still puts a paste-ready
 `InkEngine.Tuning(…)` constructor plus the contextual guide profile on the
 clipboard (and Logcat tag `InkLab`) so tuned values can be promoted into their
-shipped defaults. Every
+shipped defaults (`InkKnobs.kt` for the ones the web shares). Every
 slider uses a **log track** (equal thumb travel ≈ equal ratios when the range
 starts above zero; more precision near the floor when it includes zero) so
 small values stay fine-grained while large ends stay reachable. Slider

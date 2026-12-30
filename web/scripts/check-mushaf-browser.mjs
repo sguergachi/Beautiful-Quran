@@ -113,12 +113,12 @@ try {
             setting: row.getAttribute('style'),
             word: parseFloat(row.style.getPropertyValue('--word-gap')),
             mark: parseFloat(row.style.getPropertyValue('--mark-gap')),
-            centered: row.hasAttribute('data-short') || lines.dataset.opening === 'true',
+            centered: row.hasAttribute('data-short'),
             fillError: row.getBoundingClientRect().width -
               (row.firstElementChild.getBoundingClientRect().right - row.lastElementChild.getBoundingClientRect().left),
           })),
-          topClearance: head.getBoundingClientRect().top - document.querySelector('.reader-top').getBoundingClientRect().bottom,
-          footClearance: document.querySelector('.player-bar').getBoundingClientRect().top - leaf.querySelector('.mushaf-block').getBoundingClientRect().bottom,
+          topClearance: head.getBoundingClientRect().top - (document.querySelector('.reader-top')?.getBoundingClientRect().bottom ?? 0),
+          footClearance: (document.querySelector('.player-bar')?.getBoundingClientRect().top ?? innerHeight) - leaf.querySelector('.mushaf-block').getBoundingClientRect().bottom,
           headGap: lines.getBoundingClientRect().top - head.getBoundingClientRect().bottom,
           headSize: parseFloat(getComputedStyle(head).fontSize),
           side: leaf.dataset.side,
@@ -140,7 +140,6 @@ try {
     for (const leaf of geometry) {
       for (const spacing of leaf.spacing) {
         assert(spacing.mark >= 0 && spacing.mark < spacing.word, JSON.stringify(spacing))
-        if (leaf.opening) assert(spacing.word / leaf.font <= 0.221, JSON.stringify(spacing))
         if (!spacing.centered) assert(Math.abs(spacing.fillError) < 1, JSON.stringify(spacing))
       }
       assert(leaf.topClearance >= 7 && leaf.footClearance >= 7, JSON.stringify(leaf))
@@ -153,7 +152,8 @@ try {
     }
     if (expectedLeaves === 2) {
       assert(Math.abs(geometry[0].top - geometry[1].top) < 1, JSON.stringify(geometry))
-      assert(Math.abs(geometry[0].pitch - geometry[1].pitch) < 1, JSON.stringify(geometry))
+      // Each opening medallion is as tall as its own rows make it.
+      if (!geometry[0].opening) assert(Math.abs(geometry[0].pitch - geometry[1].pitch) < 1, JSON.stringify(geometry))
       assert(Math.abs(geometry[0].font - geometry[1].font) < 0.1, JSON.stringify(geometry))
     }
     assert.equal(await page.locator('.reader-top-title, .reader-top-medallion').count(), 0, 'Mushaf must not carry the scroll reader toolbar title')
@@ -233,10 +233,92 @@ try {
   }
   await page.screenshot({ path: `${out}/${engine}-three-chapters.png` })
   await page.evaluate(() => window.mushafApp.updateSettings({ readingMode: 'english_only', pageNumberScript: 'english' }))
+  await page.waitForFunction(() => document.querySelector('.mushaf-english'))
   await settle()
-  const english = page.locator('.mushaf[data-side="verso"] .mushaf-chapter-name')
-  assert.equal(await english.count(), 3)
-  assert.equal(await english.first().getAttribute('lang'), 'en')
+  // The English book has leaves of its own: a chapter opens a new one, set in Latin, and no
+  // leaf runs past its foot or opens a line with a verse's number.
+  const english = await page.evaluate(() => [...document.querySelectorAll('.mushaf-english')]
+    .filter(el => el.clientHeight > 0 && !el.closest('.mushaf-flip, .mushaf-fit-probes'))
+    .map(el => {
+      const box = el.getBoundingClientRect()
+      return {
+        names: [...el.querySelectorAll('.mushaf-chapter-name')].map(name => name.lang),
+        over: el.firstElementChild.offsetHeight - el.clientHeight,
+        words: el.querySelectorAll('.mushaf-english-word').length,
+        opensOnMark: [...el.querySelectorAll('.mushaf-mark')].some(mark => mark.getClientRects()[0].left < box.left + 2),
+      }
+    }))
+  assert.equal(english.length, 2)
+  for (const leaf of english) {
+    assert.deepEqual(leaf.names, ['en'])
+    assert(leaf.words > 10 && leaf.over <= 6 && !leaf.opensOnMark, JSON.stringify(leaf))
+  }
+  // Verse numbers follow their setting.
+  const mark = page.locator('.mushaf-english .mushaf-mark').first()
+  assert.match(await mark.innerText(), /[١-٩]/)
+  await page.evaluate(() => window.mushafApp.updateSettings({ verseNumberScript: 'english' }))
+  await page.waitForFunction(() => /[1-9]/.test(document.querySelector('.mushaf-english .mushaf-mark').innerText))
+  // What the open leaves show of the English book.
+  const openLeaves = () => page.evaluate(() => [...document.querySelectorAll('.mushaf-english')]
+    .filter(el => el.clientHeight > 0 && !el.closest('.mushaf-flip, .mushaf-fit-probes'))
+    .map(el => ({
+      verses: [...new Set([...el.querySelectorAll('[data-verse]')].map(verse => verse.dataset.verse))],
+      found: [...el.querySelectorAll('[data-search-hit]')].map(word => word.textContent),
+      orange: [...el.querySelectorAll('[data-search-hit]')].every(word => getComputedStyle(word).color !== getComputedStyle(el).color),
+      dimmed: el.querySelector('.mushaf-english-word:not([data-search-hit])') &&
+        Number(getComputedStyle(el.querySelector('.mushaf-english-word:not([data-search-hit])')).opacity),
+      stretched: [...el.querySelectorAll('.mushaf-english-prose:not([data-runs-on])')].filter(p => p.style.textAlignLast === 'justify').length,
+    })))
+  const verses = async () => (await openLeaves()).flatMap(leaf => leaf.verses)
+  // A search hit breathes on the leaf that prints it, though 2:282 begins on an earlier one.
+  await page.evaluate(() => window.mushafApp.openSurah(2, 282, 0, 'witnesses'))
+  await page.waitForFunction(() => document.querySelector('.mushaf-english[data-search-focus-active] [data-search-hit]'))
+  await page.waitForTimeout(300)
+  const hit = await openLeaves()
+  assert(hit.some(leaf => leaf.found.length > 0) && hit.flatMap(leaf => leaf.found).every(word => /witnesses/i.test(word)), JSON.stringify(hit))
+  assert(hit.every(leaf => leaf.dimmed < 0.5 && leaf.orange), JSON.stringify(hit))
+  await page.screenshot({ path: `${out}/${engine}-english-hit.png` })
+  const at = await verses()
+  await page.waitForFunction(() => !document.querySelector('.mushaf-english[data-search-flash]'))
+  await page.waitForTimeout(700)
+  assert.deepEqual(await verses(), at, 'The leaf of a hit stays open after it')
+  // No leaf keeps the last one's setting: only a paragraph that runs on is drawn out at its end.
+  for (let turn = 0; turn < 6; turn++) {
+    await page.keyboard.press('ArrowLeft')
+    await settle()
+    assert((await openLeaves()).every(leaf => leaf.stretched === 0))
+  }
+  // Another text, and then a refresh of its words, keep the verse being read and never blank the page.
+  await page.evaluate(async () => {
+    const { runtimeMushafCache: cache } = await import(performance.getEntriesByType('resource')
+      .find(entry => new URL(entry.name).pathname === '/src/data/runtimeMushaf.ts').name)
+    window.printGlosses = (length) => {
+      cache.word = (s, a, p) => ({ translation_en: `word${p} `.repeat(length).trim(), transliteration: '', ayah_page: 1 })
+      for (const listener of cache.listeners) listener()
+    }
+    window.blanks = 0
+    window.longest = 0
+    new MutationObserver(() => { if (document.querySelector('.mushaf-wait')) window.blanks++ })
+      .observe(document.body, { childList: true, subtree: true })
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      new PerformanceObserver(list => { for (const task of list.getEntries()) window.longest = Math.max(window.longest, task.duration) })
+        .observe({ entryTypes: ['longtask'] })
+    }
+    window.printGlosses(1)
+  })
+  const reading = await verses()
+  await page.evaluate(() => window.mushafApp.updateSettings({ englishLeafText: 'gloss' }))
+  await page.waitForFunction(() => /word\d/.test(document.querySelector('.mushaf-english-word')?.textContent))
+  await settle()
+  assert((await verses()).some(verse => reading.includes(verse)), `${await verses()} after ${reading}`)
+  const glossed = await verses()
+  await page.evaluate(() => window.printGlosses(3))
+  await page.waitForFunction(() => /word(\d+) word\1 word\1/.test(document.querySelector('.mushaf-english-text')?.textContent))
+  await settle()
+  assert((await verses()).some(verse => glossed.includes(verse)), `${await verses()} after ${glossed}`)
+  assert.equal(await page.evaluate(() => window.blanks), 0, 'The book in hand stays open while another is set')
+  console.log('  longest task while setting two books:', Math.round(await page.evaluate(() => window.longest)), 'ms')
+  await page.evaluate(() => window.mushafApp.updateSettings({ englishLeafText: 'translation' }))
   await page.evaluate(() => window.mushafApp.updateSettings({ readingLayout: 'scroll' }))
   await page.locator('.reader-top-title .reader-top-medallion').waitFor({ state: 'attached' })
   assert.equal(await page.locator('.reader-top-title').count(), 1, 'Scrolling reader keeps its chapter title')

@@ -1,6 +1,6 @@
 import type { ActiveWord, RunsOnInto } from '../../data/models'
-import type { PreparedTimings } from '../../domain/HighlightEngine'
-import { BASMALAH_PLAYLIST_AYAH } from '../../domain/Basmalah'
+import type { PreparedTimings } from '../../shared/HighlightEngine'
+import { BASMALAH_PLAYLIST_AYAH } from '../../shared/Basmalah'
 
 export const FADE_LEAD_MS = 500
 

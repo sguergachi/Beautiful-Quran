@@ -8,6 +8,7 @@ import com.beautifulquran.playback.Hani214
 import com.beautifulquran.playback.Tarji
 import com.beautifulquran.playback.TarjiDetectorMode
 import com.beautifulquran.playback.TarjiLabTrim
+import com.beautifulquran.playback.VoiceJudge
 import com.beautifulquran.tarjilab.HANI_TUNING
 import com.beautifulquran.tarjilab.TarjiLabCodec
 import com.beautifulquran.tarjilab.TarjiLabKnobs
@@ -159,9 +160,9 @@ class TarjiVersePulseTest {
         // 2:45, Alafasy: he stops on وَٱلصَّلَوٰةِۚ and trembles there. Nothing long is
         // written on it and no verse ends, so the reader left it dark while the
         // Lab drew the pulse. The sound here is Hani's closing hold, in the middle of a verse.
-        val measured = TarjiVersePulse.Measured(EngineVoice.of("hani_2_14_from_12270_8820", Hani214.HOP_MS))
-        val voice = TarjiVersePulse.judge(measured, HANI_TUNING.copy(minDrama = 0f), TarjiDetectorMode.Recording).voice
-        val light = TarjiVersePulse.VerseLight(voice, listOf(
+        val measured = VoiceJudge.Measured(EngineVoice.of("hani_2_14_from_12270_8820", Hani214.HOP_MS))
+        val voice = VoiceJudge.judge(measured, HANI_TUNING.copy(minDrama = 0f), TarjiDetectorMode.Recording).voice
+        val light = VerseLight(voice, listOf(
             Segment(2, 0, finalStart.toLong()), Segment(3, finalStart.toLong(), audioMs.toLong()),
             Segment(4, audioMs.toLong(), audioMs.toLong() + 900)))
         assertTrue(light.eventsOf(3, finalStart.toFloat()).isNotEmpty())

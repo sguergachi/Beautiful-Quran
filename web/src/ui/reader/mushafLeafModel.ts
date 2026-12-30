@@ -1,6 +1,6 @@
 import type { Riwaya, SurahContent } from '../../data/models'
 import type { RuntimeMushafWord } from '../../data/runtimeMushaf'
-import { buildMushafPage, pageAyahs } from '../../domain/mushafPage'
+import { buildMushafPage } from '../../domain/mushafPage'
 
 function buildLeafModel(page: number, rows: readonly RuntimeMushafWord[], contentOf: (id: number) => SurahContent) {
   const verses = new Map<string, SurahContent['ayahs'][number]>()
@@ -27,10 +27,6 @@ function buildLeafModel(page: number, rows: readonly RuntimeMushafWord[], conten
     // A slot this reading leaves empty is said by the word before it: no word, no gap.
     leaf: buildMushafPage(page, placements.filter((word) => word.arabic !== '')),
     headSurah: rows[0] ? contentOf(rows[0].surah_id).surah : null,
-    englishAyahs: pageAyahs(placements).map((item) => ({
-      ...item,
-      translation: verses.get(`${item.surahId}:${item.ayah}`)?.translation,
-    })),
     lastPositions,
     verseWords: new Map([...verses].map(([key, ayah]) => [key, ayah.words])),
   }

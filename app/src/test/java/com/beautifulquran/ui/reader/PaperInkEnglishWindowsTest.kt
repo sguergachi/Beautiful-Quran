@@ -1,8 +1,12 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ENGLISH_WORD_OVERLAP_CHARS
 import com.beautifulquran.domain.EnglishAlignment
+import com.beautifulquran.domain.EnglishWordLead
 import com.beautifulquran.domain.EnglishWordSpan
+import com.beautifulquran.domain.englishPaperInkWordProgress
+import com.beautifulquran.domain.paperInkEnglishWindows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

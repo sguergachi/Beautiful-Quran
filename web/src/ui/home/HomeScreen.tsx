@@ -37,7 +37,7 @@ import {
   WORD_SEARCH_PREVIEW_LIMIT,
   type SurahWordSearchSection,
   type WordSearchHit,
-} from '../../domain/WordSearch'
+} from '../../shared/WordSearch'
 import { wordSearchSources } from '../../data/customizePolicy'
 import { BOOKMARKS_LAYER, type StackLayer } from '../paper/stack'
 import { createWheelTurn, isSidewaysWheel } from '../reader/wheelTurn'

@@ -8,18 +8,12 @@ import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.playback.NowPlaying
-import com.beautifulquran.playback.Tarji
 import com.beautifulquran.playback.TarjiDetectorMode
-import com.beautifulquran.playback.TarjiDramaWeights
-import com.beautifulquran.playback.TarjiExperimentalDetector
-import com.beautifulquran.playback.TarjiFrame
 import com.beautifulquran.playback.TarjiLabTrim
-import com.beautifulquran.playback.TarjiRecordingDetector
-import com.beautifulquran.playback.TarjiVoiceReference
 import com.beautifulquran.playback.VerseVoice
-import com.beautifulquran.playback.VoiceEvent
-import com.beautifulquran.playback.VoiceHops
+import com.beautifulquran.playback.VoiceJudge
 import com.beautifulquran.tarjilab.TarjiLabKnobs
+import com.beautifulquran.tarjilab.fromTuning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -34,75 +28,6 @@ internal object TarjiVersePulse {
 
     /** One word's share of the verse on the media-item clock. */
     class Window(val startMs: Double, val endMs: Double)
-
-    /** A verse's recording, hop by hop, for a detector to take in. */
-    interface Heard {
-        val hops: Int
-        val hopMs: Double
-        /** Where the first hop begins on the player's clock. */
-        val originMs: Double
-        val audioMs: Double get() = originMs + hops * hopMs
-        fun feed(detector: Tarji, hop: Int)
-    }
-
-    class Measured(private val voice: VoiceHops) : Heard {
-        override val hops get() = voice.size
-        override val hopMs get() = voice.hopMs
-        override val originMs get() = voice.originMs
-        override fun feed(detector: Tarji, hop: Int) = detector.onHop(voice, hop)
-    }
-
-    /** A verse's voice, and for a whole verse the bar it sets for drama. */
-    class Judged(val voice: VerseVoice, val reference: TarjiVoiceReference?)
-
-    /** [heard] by the detector's rules. Pure. */
-    fun judge(
-        heard: Heard,
-        knobs: TarjiLabKnobs,
-        mode: TarjiDetectorMode = TarjiDetectorMode.Current,
-        reciterId: Int = 0,
-        /** Asked every few hops; false abandons the work (the answer is no longer wanted). */
-        wanted: () -> Boolean = { true },
-    ): Judged {
-        val detector = Tarji()
-        detector.hopContentDurationMs = heard.hopMs
-        knobs.applyTo(detector)
-        detector.dramaWeights = TarjiDramaWeights.forReciter(reciterId)
-        val whole = mode == TarjiDetectorMode.Recording
-        detector.seeksPulse = !whole
-        val experiment = if (whole || mode == TarjiDetectorMode.Current) null else TarjiExperimentalDetector()
-        val n = heard.hops
-        val rms = FloatArray(n)
-        val pitch = FloatArray(n)
-        val lead = FloatArray(n)
-        val voiced = BooleanArray(n)
-        val rate = FloatArray(n)
-        val amplitude = BooleanArray(n)
-        val gain = FloatArray(n)
-        val start = IntArray(n) { -1 }
-        val frames = ArrayList<TarjiFrame>(if (whole) n else 0)
-        for (hop in 0 until n) {
-            if (hop and 63 == 0 && !wanted()) throw kotlinx.coroutines.CancellationException("retuned")
-            heard.feed(detector, hop)
-            rms[hop] = detector.lastHopRms
-            pitch[hop] = detector.lastFoldedPitchHz
-            lead[hop] = detector.lastPitchLeadHops
-            voiced[hop] = detector.measurements.voiced
-            if (whole) {
-                frames += detector.measurements.copy()
-                continue
-            }
-            experiment?.next(detector.measurements, mode, detector)
-            val decision = experiment?.decision
-            rate[hop] = decision?.rateHz ?: detector.lastRateHz
-            amplitude[hop] = decision?.usesAmplitude ?: detector.lastVisualUsesAmplitude
-            gain[hop] = decision?.gain ?: detector.tremoloGain
-            start[hop] = decision?.eventStartHop ?: if (detector.reverberating) detector.eventStartHop else -1
-        }
-        val r = if (whole) TarjiRecordingDetector.analyze(frames, detector, wanted = wanted) else null
-        return Judged(VerseVoice(heard.hopMs, heard.originMs, rms, pitch, lead, voiced, r?.rate ?: rate,
-            r?.amplitude ?: amplitude, r?.gain ?: gain, r?.eventStart ?: start), r?.reference)
-    }
 
     /**
      * The pulse across each of [windows], one value per analysis hop (−1..1):
@@ -120,17 +45,6 @@ internal object TarjiVersePulse {
                     (voice.pulse[hop] * voice.gain[hop]).coerceIn(-1f, 1f)
             }
         }
-    }
-
-    /** A verse's voice shared out among the words it is said in. */
-    class VerseLight(val voice: VerseVoice, sayings: List<Segment>) {
-        private val sayings = sayings.sortedBy { it.startMs }
-        private val given = eventsOf(voice, this.sayings.map { it.startMs.toFloat()..it.endMs.toFloat() })
-
-        /** The trembles that are word [position]'s, in the saying of it nearest [startMs]. */
-        fun eventsOf(position: Int, startMs: Float): List<VoiceEvent> =
-            sayings.indices.filter { sayings[it].position == position }
-                .minByOrNull { kotlin.math.abs(sayings[it].startMs - startMs) }?.let(given::get).orEmpty()
     }
 
     /**
@@ -216,7 +130,7 @@ internal object TarjiVersePulse {
         } ?: return null
         val reference = withContext(Dispatchers.Default) {
             val job = coroutineContext[Job]
-            judge(Measured(voice), knobs.copy(glintBrightness = 1f), TarjiDetectorMode.Recording, reciter.id) {
+            VoiceJudge.judge(VoiceJudge.Measured(voice), knobs.copy(glintBrightness = 1f), TarjiDetectorMode.Recording, reciter.id) {
                 job?.isActive != false
             }.reference
         } ?: return null
@@ -243,7 +157,7 @@ internal object TarjiVersePulse {
             ?: return failed("$name no reciter")
         return compute(ayah, reciter, { quran.repository.timings(reciter.id, ayah.surahId) }, {
                 VerseReading.of(quran, reciter.audioUrl(ayah.surahId, ayah.number), voice = true)?.voice
-                    ?.let(::Measured) ?: error("no MP3 audio the engine can read")
+                    ?.let(VoiceJudge::Measured) ?: error("no MP3 audio the engine can read")
             }, { reciter.id == quran.settings.settings.value.reciterId })
     }
 
@@ -252,7 +166,7 @@ internal object TarjiVersePulse {
         ayah: Ayah,
         reciter: Reciter,
         readTimings: suspend () -> Map<Int, List<Segment>>,
-        readAudio: suspend () -> Heard,
+        readAudio: suspend () -> VoiceJudge.Heard,
         wanted: () -> Boolean = { true },
     ): Outcome {
         if (!wanted()) throw kotlinx.coroutines.CancellationException("retuned")
@@ -284,7 +198,7 @@ internal object TarjiVersePulse {
             // On the engine's own efficiency core: a verse is a few milliseconds, and never waited for.
             val result = withContext(com.beautifulquran.playback.QuietLevels.dispatcher) {
                 val job = coroutineContext[Job]
-                val result = known ?: Result(key, VerseLight(judge(heard!!, knobs, mode, reciter.id) {
+                val result = known ?: Result(key, VerseLight(VoiceJudge.judge(heard!!, knobs, mode, reciter.id) {
                     job?.isActive != false && wanted()
                 }.voice, segments), heard.audioMs, segments)
                 if (InkEngine.tarjiMarkCandidates) {

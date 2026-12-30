@@ -1,5 +1,5 @@
 import { suppliedWords } from './suppliedWords'
-import { foldEnglish } from '../domain/EnglishTypography'
+import { foldEnglish } from '../shared/EnglishTypography'
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { markHold, MARK_HOLD_SLOP } from './markHold'
 import { VerseAnnotation } from './VerseAnnotation'
@@ -12,8 +12,9 @@ import type { ReadingMode, VerseNumberScript } from '../data/settings'
 import {
   coalescedGlossOwnerIndex,
   lyricizeEnglishGlosses,
-} from '../domain/EnglishTypography'
-import { InkEngine, InkState } from '../ui/reader/InkEngine'
+} from '../shared/EnglishTypography'
+import * as InkEngine from '../ui/reader/InkEngine'
+import { InkState } from '../ui/reader/InkEngine'
 import { ayahTranslationAlpha } from '../ui/reader/WordHighlight'
 import { formatAyahNumberMark } from '../util/digits'
 import { WordUnit } from './WordUnit'

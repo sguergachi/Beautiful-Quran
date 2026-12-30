@@ -221,7 +221,7 @@ class LightInkTest {
         val cream = Color(0xFFF8F2E4)
         val orange = lightInkRepeat(Color.Red, LightInkTuning())
         for (layer in listOf(.3f, .5f, .7f)) {
-            val left = lightInkCooling(LightInk.FLAME_COOLING, layer, air = false)
+            val left = lightInkCooling(LightInkPass.FLAME_COOLING, layer, air = false)
             val even = lightInkCooling(0f, layer, air = false)
             fun mix(from: Float, to: Float, k: Float) = from * (1f - k) + to * k
             // More green and less blue than an even fade: yellower and never pinker.

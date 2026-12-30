@@ -30,11 +30,13 @@ import com.beautifulquran.QuranApp
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.VerseNumberScript
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.AudibleSilence
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.domain.EnglishVerseAlignments
 import com.beautifulquran.domain.EnglishVerseRun
+import com.beautifulquran.domain.EnglishWashClock
 import com.beautifulquran.domain.HighlightCalibration
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.HighlightItem

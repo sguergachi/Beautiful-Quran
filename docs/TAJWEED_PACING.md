@@ -52,12 +52,12 @@ correct each other: measured total, rule-based shape.
 
 ## Architecture
 
-One new **pure** module, mirrored on both platforms like the other engines
-(implemented on both platforms):
+One **pure** module in `:shared`, compiled once for both platforms like the
+other engines:
 
 ```
-app/src/main/java/com/beautifulquran/domain/TajweedPacing.kt   (implemented)
-web/src/domain/tajweedPacing.ts                                (implemented)
+shared/src/commonMain/kotlin/com/beautifulquran/domain/TajweedPacing.kt
+web/src/shared/tajweedPacing.ts      (thin wrapper over the Kotlin/JS build)
 ```
 
 It sits beside `HighlightEngine` (which word, for how long) and feeds
@@ -160,7 +160,7 @@ the curve by 30 % of the word). After it rejoins, holds, cruise and the waqf
 park are untouched; a curve that already opens gently (word-initial madd
 crawl) is unchanged. The ramp is in word-time fractions, so longer words get
 a longer opening fade. Paper's liquid ink reads `atLetters` (no half-feather
-lead-in) and is unaffected. Mirrored in `web/src/domain/tajweedPacing.ts`.
+lead-in) and is unaffected. The web runs the same code.
 
 If the Ink Lab audition shows the edge visibly missing letters on long words,
 the measured upgrade is:

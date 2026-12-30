@@ -10,8 +10,9 @@ engines with Vitest parity, WASM SQLite over a web core derived from the
 committed `quran.db`, lazy per-reciter timing corpora,
 paper-stack UI (Bookmarks / Home / Reader / Settings), cold-start entrance cover (closed
 mushaf + isti'adha text fade-in), directional ink wash, focus follow, bookmarks, root
-viewer, and a PWA shell. The web reader is not deployed while the app is in closed beta on Google Play
-(the product page is a coming-soon page served by Cloudflare). See
+viewer, and a PWA shell. It is public at
+[`/app/`](https://beautiful-quran.sguergachi.workers.dev/app/), served by
+Cloudflare beside the product page, which does not link to it. See
 `web/README.md` for run instructions. The sections
 below remain the design record and quality bar.
 
@@ -50,9 +51,9 @@ optional timing-content backend.
 
 | Layer | Android source of truth | Web starting point |
 |---|---|---|
-| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | `web/src/domain/HighlightEngine.ts` + shared cases |
+| Highlight timing | `domain/HighlightEngine.kt` + `HighlightEngineTest` | Same Kotlin via `@bq/shared`; thin wrapper in `web/src/shared/` |
 | Focus / scroll | `ui/reader/focus/FocusEngine.kt` + `ReaderFocusController` | Mirrored under `web/src/ui/reader/focus/`; DOM controller stays platform-specific |
-| Ink policy | `ui/reader/InkEngine.kt` + `InkEngineTest` | `web/src/ui/reader/InkEngine.ts`; render policy stays outside the engine |
+| Ink policy | `shared/…/domain/InkPolicy.kt` + `InkEngineTest` | Same Kotlin; `web/src/ui/reader/InkEngine.ts` adds the web's tuning and easing. Render policy stays outside the engine |
 | Draw primitives | `ui/theme/Fade.kt` (`letterFadeIn`, `shapedWordBloom`, `inkSmootherstep`) | Port math; web uses the same smootherstep mask wash (soft faded edge — never hard peels) |
 | Marketing ink demo | `docs/ink-fade.js`, `docs/reveal.js` | **Prototype only** — whole-word opacity, not product-grade directional wash |
 | Data | `data/quran.db` (committed) | Timing-free derived core via WASM SQLite + lazy reciter corpora |
@@ -104,7 +105,7 @@ a browser. Controllers and renderers are the only DOM-touching layers.
 | Virtualization | Custom or `@tanstack/react-virtual` | Surah lists + ayah lists must virtualize |
 | Fonts | Bundle Hafs + EB Garamond + Cormorant from `app/src/main/res/font/` | No Google Fonts dependency for scripture |
 | Tests | Vitest for engines; Playwright smoke for reader | Engines = JVM parity; UI = few critical paths |
-| Hosting | Not deployed (closed beta); previously static GitHub Pages + narrow timing facade | PWA shell/DB/audio remain offline; facade URL is a build-time public variable |
+| Hosting | Static assets on the Cloudflare Worker that serves the content facade | One origin; PWA shell/DB/audio remain offline; facade URL is a build-time public variable |
 
 **Rejected for v1:** Next.js/SSR (no SEO need for a reader PWA), Room-like
 ORMs, a custom glyph text engine, QCF V2 page fonts (103 MB split archives —
@@ -121,8 +122,8 @@ Port exactly:
 - `PreparedTimings` with precomputed `maxBefore` / `repeatStart`
 - `ActiveInfo` fields: `position`, `startMs`, `endMs`, `isRepeat`, `highWater`, `repeatStart`
 
-Acceptance: every case in `HighlightEngineTest` has a Vitest twin; same
-inputs → same outputs.
+Both apps run the same Kotlin; Vitest replays JVM-generated fixtures through the
+web build (`web/src/shared/__fixtures__/parity.json`).
 
 ### 5.2 `FocusEngine` (pure)
 
@@ -471,6 +472,71 @@ position-queued orange wash. JVM-generated numeric fixtures and the optional
 repeat queue and its unused context were removed in the
 [legacy/test audit](quality-reviews/LEGACY_TEST_AUDIT_2026-10-17.md).
 
+#### GPU word ink
+
+Where the browser has WebGL2, the words the voice is at are drawn in Android's
+own inks: wet [Paper ink](PAPER_INK.md) on Paper, [Light ink](LIGHT_INK.md) on
+Nightfall and Royal Green. Everything above is the fallback, and what the word
+returns to once its ink is dry. All of it lives in `web/src/render/ink/`.
+
+- **One source.** `scripts/agsl.mjs` turns Android's two `ink.agsl` files into
+  GLSL ES 3.00 at build time and stops the build at anything it cannot
+  translate. The ink fields, the tuning, the deposits and the light's pass are
+  `:shared` Kotlin (`ui/theme/paperink`, `ui/theme/lightink`). Change the look
+  there, never here.
+- **The hooks keep the time.** `useWordWash`, `useRepeatWash` and the glint
+  write where the ink stands into the word's `WordClock`; `inkStage` reads it
+  once a frame. There is no second clock. The English book has one painter for
+  a verse (`englishLeafInk`), which feeds the same clocks.
+- **One WebGL canvas for the page**, off screen: browsers allow few contexts.
+  Each live word copies its picture into its own small 2D canvas, which scrolls
+  with the word. Fields are built in a worker, four words ahead of the voice.
+- **No word waits for the GPU.** Until its picture is ready a word is washed by
+  CSS, and one more than 12% washed by then finishes there. The same goes for a
+  lost context, a font still loading, a word broken over two lines, a leaf's
+  word with a quiet bracket, or an English word with a 1 in it (its figure
+  comes from a font feature a canvas cannot ask for).
+- **The same pixels.** A word is taken over and handed back unseen only if the
+  canvas has it exactly where the page does. The browser paints a contained box
+  from the nearest whole *device* pixel and sets baselines on one; `inkCapture`
+  does the same. On a leaf's widened lines the match is to half a device pixel
+  sideways, no better.
+- **Not yet:** the basmalah.
+
+#### The voice
+
+What the reciter's voice does to the ink comes from Android's own engine, run
+in a worker. A verse's MP3 goes in; its pauses and its light come out.
+
+1. `playback/tarjiSignal.ts` hands the bytes of the playing verse and the next
+   to `playback/voiceWorker.ts` before they are said.
+2. `native/quiet` (C, built to `playback/quiet.wasm`) reads the loudness, and on
+   Nightfall and Royal Green the pitch too. Nothing is decoded to sound: about
+   2–5 ms a verse for the pauses, 15–35 ms with the voice. Paper asks for the
+   pauses only.
+3. `:shared` Kotlin does the rest: `VerseLoudness` finds the pauses, `VoiceJudge`
+   the tarjīʿ with the reciter's own tuning, and `lightGraph` a word's light.
+4. `render/spokenWord.ts` looks that light up on the clock the ink runs on, once
+   a frame. Light Ink gets the voice's climb and its heat, and follows him while
+   it dries; the plain glimmer gets the tremble alone. The English views tremble
+   and never climb.
+
+- **Same clock.** The engine trims the encoder delay the browser trims: on 21
+  verses by 7 reciters Chromium's own decode was 0 ms away from it.
+- **A verse that cannot be read** (no WebAssembly, a damaged file, offline with
+  its audio not kept) plays with a still light and the plain clock.
+- **Changing the C** means `node native/quiet/wasm/build.mjs` (clang and
+  wasm-ld) and committing the new `quiet.wasm`. It carries a digest of its
+  sources, and `quietEngine.test.ts` fails if they differ. The same test holds
+  it to what the desktop build says of a made-up MP3, bit for bit;
+  `tools/test_voice_hops.py` holds the desktop build to it too.
+
+`web/scripts/check-word-ink-browser.mjs` compares every word on the screen with
+the page's own, in five layouts and four pixel densities. It needs a true
+`--force-device-scale-factor`: Playwright's emulated one rounds to CSS pixels,
+which no device does. `check-ink-browser.mjs` runs without WebGL2, and so
+checks the fallback.
+
 ## 9. UI surface (paper metaphor)
 
 Three sheets, hand-rolled paper stack (no router chrome):
@@ -562,12 +628,12 @@ margins hold scaled furniture on a desk-sized page); inner and fore are not.
 The scrolling reader's column is the same block (`--reader-max`, and the
 sheet's `padding-right` of fore − inner). The block's two piles: `App` sets `--book-right` (a registered `<number>`,
 eased over 900 ms) from `bookRightShare`, the share of the 302 leaves on the
-right, taken from the page the leaves are open at (`setBookPlace` from
+right, taken from the page the leaves are open at (`setBookShare` from
 `MushafReader`) or where a scrolling chapter begins. `--edge-l` / `--edge-r`
 size the two fanned edges inside the fixed band; the rest of the band shows
 `--book-pastedown`. With facing leaves the piles are
 not eased: `bookPiles` gives each pile only the leaves that lie on it, the
-reader reports the place the book last *settled* on (`setBookPlace`) and the
+reader reports the share at the place the book last *settled* on (`setBookShare`) and the
 leaves of a turn while they are in the air (`setBookAir`), so a pile shrinks
 as its leaves lift and the other grows as they land. A turn carries a pile: `TurningLeaf` takes `wad` (share
 of the block; the thickness is share × `--book-block`) and `ms` (`turnMs`),
@@ -633,7 +699,31 @@ their few lines in the well.
 Chapter openings carry the Android cartouche's doubled wings, pointed paper
 window, chapter-specific weave and two shamsas (`MushafChapterBand`). The name
 hangs from a shared writing baseline, with long names fitted inside the open
-window. English leaves use the same band with a Latin name. Arabic places
+window. English leaves use the same band with a Latin name.
+
+**The English book has its own leaves** (`ui/reader/leafBook.ts`,
+`EnglishLeaf.tsx`, `englishLeafInk.ts`). The pages, the word alignment and the
+plan of the ink are Android's Kotlin (`shared/EnglishBook.ts`); the web sets the
+text and paints it. The book is cut by character count (`buildEnglishBook`), not
+by measured lines as on Android, so a leaf that runs on can end on a short line;
+such a line is drawn out only when it is nearly full. One hand serves every leaf
+of a size, and the leading brings each flush to its foot. The reader moves by
+*place*, not page: a book of English is bound on the left, so on a spread leaf
+1 stands on the right with a blank before it, and going on goes down through the
+places (`LeafBook.step`). Chapters lies still while the English book opens and
+closes over it (`BookAir.overChapters`). Every printed word is a span;
+`EnglishLeafPainter` masks only the words the edge is in, and paints a repeat's
+orange and the glimmer through the letters. A verse's number is a span, never a
+button: a line may break beside a button, and a number must not open a line.
+
+Setting the book is up to a second and a half of work, so `prepareEnglishBook` does it a
+chapter at a time between frames; the book in hand stays open until the new one is ready.
+When the word cache refreshes, the same text gives the same book and nothing moves; a text
+that changed gives a new setting, and the reader is kept at the words they were on.
+A search hit breathes in the letters of the printed words that answer it, on the leaf that
+prints them. Verse numbers follow `verseNumberScript`, as on Android.
+
+Arabic places
 the band and preface in the source's spare slots; where a chapter heading is
 counted outside the source grid, it adds the missing furniture and fits both
 facing leaves to the taller slot count (up to seventeen), retaining every word
@@ -676,7 +766,7 @@ two-faced leaf (`TurningLeaf`) into `BookSpread`'s turn slot (`.mushaf-flip`,
   DOM: every word set by the canvas's own text shaping, in the element's
   font and colour, at the box layout measured for it, plus flat backgrounds
   (the paper cover of a waiting word), opacity, clipping, 2D transforms, the
-  English leaf's foot fade, an inline SVG's line work (paths and basic
+  an inline SVG's line work (paths and basic
   shapes, flat or linear-gradient paint), rounded and linear-gradient
   backgrounds, placed `::before` / `::after` boxes, a text field's value or
   prompt, and children raised by `z-index` after their siblings. Boxes off
@@ -978,6 +1068,16 @@ sans.
   analyses, and per-chapter concordance lists truncated to five references
   until expanded.
 - PWA installability; offline shell + DB + audio + word/QCF cache.
+  - One visit is enough to open offline. After a good boot the page posts
+    `KEEP_OFFLINE`; `sw.js` stores every file in `offline.json` (written by the
+    build, `web/scripts/offline-list.mjs`) and the HTML last, so the kept page
+    is always whole. The chosen reciter's timings come with it; `lexicon.db`
+    and other reciters' timings are kept once used.
+  - The blank-page repair (`index.html`) and Retry wipe the kept copy only while
+    the server answers, and never the downloaded recitations.
+  - Settings' **Install app** row (`web/src/install.ts`) shows the browser's
+    own offer, or the Share steps on iOS; nothing where neither exists.
+  - Check with `npm run build`, then `node scripts/check-offline-browser.mjs`.
 - Optional Ink Lab (developer unlock).
 
 ### Phase 5 — Parity polish / cut line
@@ -1016,12 +1116,8 @@ web/
     timings/          # generated lazy corpora keyed by reciter id
     fonts/            # hafs, eb-garamond, cormorant
   src/
-    domain/
-      HighlightEngine.ts
-      HighlightSync.ts
-      HighlightClock.ts  # V1 comparison fixtures only
-      Basmalah.ts
-      WordSearch.ts
+    shared/              # thin wrappers over ../shared's Kotlin/JS build (@bq/shared)
+    domain/              # web-only Mushaf page helpers
     data/
       database.ts
       repository.ts
@@ -1058,9 +1154,12 @@ the design docs — not shared UI code.
 
 - `.github/workflows/web.yml`: `npm ci` + Vitest + `npm run build` on every
   push/PR that touches `web/`.
-- No deploy: the reader is withheld until it is ready. The `site` job stages the
-  product page with `scripts/stage_site.mjs` and fails if it links to `app/`.
-  Cloudflare's Git integration (not Actions) deploys it with the Worker.
+- Cloudflare's Git integration (not Actions) deploys. A push to `master` that
+  touches the reader, `:shared`, the data or the Worker runs `wrangler deploy`,
+  whose build stages the product page (`scripts/stage_site.mjs`) and builds the
+  reader into `/app/` (`scripts/build_reader.mjs`). Its machine has no Java or
+  Android SDK, so the script fetches a pinned JDK and `BQ_SHARED_ONLY` keeps
+  `:app` out of Gradle. The web tests must pass there too.
 - Android `assembleRelease` stays in `build.yml` — web failures do not block it.
 
 ## 13. Quality gates (definition of done)
@@ -1072,7 +1171,7 @@ A phase is done only when:
 3. Highlight is timed, animated, word-by-word (no static fallback shipped).
 4. Scroll + ink stay smooth on a mid-tier phone browser (manual or
    Playwright trace).
-5. Offline: after first load, text works without network; each reciter's
+5. Offline: after first load, the app opens and text works without network; each reciter's
    timings work offline after that corpus has been opened once, and audio
    works from cache when previously heard.
 6. Relevant docs updated (`docs/WEB.md` status, `AGENTS.md` repo map).
@@ -1086,7 +1185,7 @@ A phase is done only when:
 | React per-frame jank | Boundary-only store updates; rAF/CSS for wash progress |
 | Safari audio / autoplay | User gesture to start; Media Session; clear play affordance |
 | Font licensing / size | Bundle existing app fonts; subset Latin if needed; Hafs full |
-| Drift from Android engines | Shared test vectors; when Android engine changes, update web twin in same PR when possible |
+| Drift from Android engines | The web runs the Android engines themselves (`:shared` → Kotlin/JS); parity fixtures check the build |
 | Marketing opacity wash confusion | Product code lives under `web/src/render`; leave `docs/ink-fade.js` as site-only |
 
 ## 15. Decision checklist (approve before coding)

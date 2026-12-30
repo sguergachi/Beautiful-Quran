@@ -2,6 +2,7 @@ package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.AudibleSilence
 import org.junit.After
 import org.junit.Assert.assertEquals

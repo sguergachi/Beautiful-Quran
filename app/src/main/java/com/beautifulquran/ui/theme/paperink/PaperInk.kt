@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
  */
 object PaperInk {
     /** Mask samples per device pixel. */
-    const val SCALE = 2
+    const val SCALE = PaperInkTextures.SCALE
 
     /** RuntimeShader is Android 13+. Older devices keep the paper-cover wash. */
     val supported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -315,13 +315,12 @@ object PaperInk {
     }
 
     private class Capture(
-        /** The raw raster at [SCALE]; normalized into alpha on the worker. */
+        /** The raw raster at [SCALE]; normalized on the worker. */
         val mask: ByteArray,
+        /** The same at the screen's own pixels, [width] by [height]. */
+        val coverage: ByteArray,
         val width: Int,
         val height: Int,
-        val coverage: ByteArray,
-        val coverageWidth: Int,
-        val coverageHeight: Int,
         val centers: FloatArray,
         val baseline: Float,
         val rtl: Boolean,
@@ -340,8 +339,8 @@ object PaperInk {
         val phaseX = phase(source.originX)
         val phaseY = phase(source.originY)
         // Room for Hafs marks and tails, and Latin serifs, that ink past the box.
-        val padX = ceil(fontPx * 0.45f).toInt()
-        val padY = ceil(fontPx * 0.35f).toInt()
+        val padX = ceil(fontPx * PaperInkTextures.PAD_X).toInt()
+        val padY = ceil(fontPx * PaperInkTextures.PAD_Y).toInt()
         val width = layout.size.width + padX * 2 + 1
         val height = layout.size.height + padY * 2 + 1
         fun raster(scale: Int): Bitmap {
@@ -372,11 +371,9 @@ object PaperInk {
         }
         return Capture(
             mask = maskBytes,
-            width = width * SCALE,
-            height = height * SCALE,
             coverage = coverage,
-            coverageWidth = width,
-            coverageHeight = height,
+            width = width,
+            height = height,
             centers = centers,
             baseline = (layout.firstBaseline + padY + phaseY) * SCALE,
             rtl = source.rtl,
@@ -393,54 +390,16 @@ object PaperInk {
         else text.indices.filter { text[it].isLetterOrDigit() }.toIntArray()
 
     private fun generate(c: Capture): Word? {
-        // A span may carry a translucent colour; the word's own ink is the mask.
-        var peak = 0
-        for (b in c.mask) peak = maxOf(peak, b.toInt() and 0xFF)
-        if (peak == 0) return null
-        val alpha = FloatArray(c.mask.size) { (c.mask[it].toInt() and 0xFF) / peak.toFloat() }
-        val coverage = c.coverage
-        var coveragePeak = 0
-        for (b in coverage) coveragePeak = maxOf(coveragePeak, b.toInt() and 0xFF)
-        if (coveragePeak in 1..254) {
-            for (i in coverage.indices) {
-                coverage[i] = ((coverage[i].toInt() and 0xFF) * 255 / coveragePeak).coerceAtMost(255).toByte()
-            }
-        }
-        val result = PaperInkField.generate(
-            alpha, c.width, c.height, SCALE, c.centers, c.baseline, c.rtl, c.fontPx, c.letterCount,
+        val textures = PaperInkTextures.build(
+            c.mask, c.coverage, c.width, c.height, c.centers, c.baseline, c.rtl, c.fontPx, c.letterCount,
         ) ?: return null
-        val n = c.width * c.height
-        val fieldPixels = IntArray(n) { i ->
-            val r = (result.insideOut[i] * 255f).roundToInt().coerceIn(0, 255)
-            val g = (result.flowing[i] * 255f).roundToInt().coerceIn(0, 255)
-            val b = (128f + result.distance[i] * 16f).roundToInt().coerceIn(0, 255)
-            // Opaque data: premultiplication would corrupt the channels.
-            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        }
-        val field = Bitmap.createBitmap(fieldPixels, c.width, c.height, Bitmap.Config.ARGB_8888)
-        val w = c.coverageWidth
-        val h = c.coverageHeight
-        val normalPixels = IntArray(w * h) { i ->
-            val x = i % w
-            val y = i / w
-            var nx = 0f
-            var ny = 0f
-            for (dy in 0 until SCALE) for (dx in 0 until SCALE) {
-                val j = (y * SCALE + dy) * c.width + x * SCALE + dx
-                nx += result.normalX[j]
-                ny += result.normalY[j]
-            }
-            nx /= SCALE * SCALE
-            ny /= SCALE * SCALE
-            val r = (128f + nx * 127f).roundToInt().coerceIn(0, 255)
-            val g = (128f + ny * 127f).roundToInt().coerceIn(0, 255)
-            val b = c.coverage[i].toInt() and 0xFF
-            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        }
-        val normals = Bitmap.createBitmap(normalPixels, w, h, Bitmap.Config.ARGB_8888)
+        val w = c.width
+        val h = c.height
+        val field = Bitmap.createBitmap(textures.field, w * SCALE, h * SCALE, Bitmap.Config.ARGB_8888)
+        val normals = Bitmap.createBitmap(textures.normals, w, h, Bitmap.Config.ARGB_8888)
         val erase = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
         erase.copyPixelsFromBuffer(ByteBuffer.wrap(paperInkEraseMask(c.coverage)))
-        return Word(field, normals, erase, c.padX, c.padY, result.letterDuration, c.fontPx / 160f)
+        return Word(field, normals, erase, c.padX, c.padY, textures.letterDuration, textures.unit)
     }
 
     private val erasePaint = android.graphics.Paint().apply {
@@ -527,7 +486,7 @@ object PaperInk {
         shader.setFloatUniform("fieldScale", SCALE.toFloat())
         shader.setFloatUniform("unit", word.unit)
         shader.setFloatUniform("letterDuration", word.letterDuration)
-        shader.setFloatUniform("aa", 0.9f)
+        shader.setFloatUniform("aa", PaperInkTextures.AA)
         word.shader = shader
         return shader
     }
@@ -541,21 +500,6 @@ object PaperInk {
     private const val INKLESS_RETRY_MS = 2_000L
     private const val CACHE_BYTES = 32 * 1024 * 1024
 }
-
-/**
- * Where in the shared paper tile the occurrence [placement] starts, as a
- * hash; [paperInkFibreOffsetX]/[paperInkFibreOffsetY] read it in reference
- * px. Well spread, so neighbouring placements land on unrelated fibres.
- * Plain ints and floats: it runs for every wet word on every frame.
- */
-internal fun paperInkFibreSpot(placement: Int): Int {
-    val h = paperInkMix(placement * -0x61c88647)
-    return h xor (h ushr 16)
-}
-
-internal fun paperInkFibreOffsetX(spot: Int): Float = (spot and 0xFFFF) / 65536f * PaperInkSubstrate.TILE
-
-internal fun paperInkFibreOffsetY(spot: Int): Float = (spot ushr 16) / 65536f * PaperInkSubstrate.TILE
 
 /**
  * Which exact placements of each layout were drawn on the previous frame. A

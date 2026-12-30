@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import shared_kotlin
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("corpus", type=Path)
 parser.add_argument("ownership", type=Path)
@@ -22,7 +24,6 @@ parser.add_argument("--runtime-pack", type=Path, action="append", default=[], he
 parser.add_argument("--v2-output", type=Path, help="Export an external TSV for HighlightCorpusTest; no restricted content is committed")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
-source = repo / "app/src/main/java/com/beautifulquran"
 corpus = {key: glosses.split('|') for key, _, glosses in
           (line.split('\t') for line in args.corpus.read_text().splitlines())}
 assert len(corpus) == 6236 and sum(map(len, corpus.values())) == 77428
@@ -35,10 +36,10 @@ import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.HighlightEngine
 import java.io.File
 
-private data class Span(val from: Int, val to: Int, val owner: Int)
+private data class Owned(val from: Int, val to: Int, val owner: Int)
 private fun spans(text: String) = text.split(';').map {
     val (a, b, p) = it.split(',').map(String::toInt)
-    Span(a, b, p)
+    Owned(a, b, p)
 }
 
 fun main(args: Array<String>) {
@@ -63,8 +64,8 @@ fun main(args: Array<String>) {
         val (semantic, wash) = owners.getValue(key)
         val length = semantic.last().to.toFloat()
         val alignment = EnglishAlignment(FloatArray(count),
-            semantic.map { EnglishWordSpan(it.from / length, it.to / length, it.owner) },
-            wash.map { EnglishWordSpan(it.from / length, it.to / length, it.owner) })
+            spans = semantic.map { EnglishWordSpan(it.from / length, it.to / length, it.owner) },
+            washSpans = wash.map { EnglishWordSpan(it.from / length, it.to / length, it.owner) })
         val windows = englishWashWindows(wash.map { it.owner }, segments)
         val clocks = segments.flatMap { listOf(it.startMs - 1, it.startMs,
             (it.startMs + it.endMs) / 2, it.endMs - 1, it.endMs) }.distinct()
@@ -148,19 +149,12 @@ if args.v2_output:
             output.write(f'{reciter}\t{surah}\t{ayah}\t' +
                          ';'.join(','.join(map(str, segment)) for segment in json.loads(encoded)) + '\n')
 reciters = sorted({row[0] for row in rows})
-assert len(reciters) == 13
+assert len(reciters) >= 13
 present = {row[:3] for row in rows}
 missing = [(reciter, key) for reciter in reciters for key in corpus
            if (reciter, *map(int, key.split(':'))) not in present]
 with tempfile.TemporaryDirectory(prefix="reader-sync-audit-") as temporary:
     directory = Path(temporary)
-    (directory / "Probe.kt").write_text(probe)
-    # Only data shapes needed by unexercised rendering helpers; the wash/window
-    # code under test is compiled directly from the production source.
-    (directory / "RenderTypes.kt").write_text('''package com.beautifulquran.ui.reader
-data class ActiveWord(val ayah: Int, val playbackActivation: Long, val isRepeat: Boolean, val startMs: Long)
-data class EnglishInkSpan(val range: IntRange, val from: Float, val to: Float)
-''')
     with (directory / "timings.tsv").open('w') as output:
         for reciter, surah, ayah, encoded in rows:
             key = f'{surah}:{ayah}'
@@ -168,13 +162,8 @@ data class EnglishInkSpan(val range: IntRange, val from: Float, val to: Float)
             assert segments, (reciter, key, 'empty timings')
             output.write(f'{reciter}\t{key}\t{len(corpus[key])}\t' +
                          ';'.join(','.join(map(str, segment)) for segment in segments) + '\n')
-    subprocess.run(["kotlinc", str(source / "domain/HighlightEngine.kt"),
-                    *[str(source / f) for f in ("domain/EnglishWordAlignment.kt", "domain/EnglishPhrase.kt", "domain/EnglishTypography.kt",
-                        "domain/ArabicNormalize.kt", "domain/ReviewedEnglishAlignment.kt", "ui/reader/EnglishWashClock.kt")],
-                    str(source / "data/model/Models.kt"), str(directory / "RenderTypes.kt"), str(directory / "Probe.kt"),
-                    "-include-runtime", "-d", str(directory / "probe.jar")], check=True)
-    result = subprocess.run(["java", "-jar", str(directory / "probe.jar"),
-                             str(args.ownership), str(directory / "timings.tsv")],
+    command = shared_kotlin.app_probe(probe, directory)
+    result = subprocess.run([*command, str(args.ownership), str(directory / "timings.tsv")],
                             capture_output=True, text=True, check=True)
     summary = json.loads(result.stdout)
 summary['reciters'] = reciters

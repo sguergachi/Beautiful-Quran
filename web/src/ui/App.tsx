@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { appStore, shallowEqual, useAppSelector } from '../store/appStore'
+import { tarjiSignal } from '../playback/tarjiSignal'
+import { glintEnabled } from '../render/inkWash'
 import {
   BOOKMARKS_LAYER,
   COVER_LAYER,
@@ -17,6 +19,7 @@ import { BookmarksScreen } from './bookmarks/BookmarksScreen'
 import { ReaderChapterHost } from './reader/ReaderChapterHost'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { EntranceCover } from './entrance/EntranceCover'
+import { THEME_TOKENS } from './theme/tokens'
 import { OrnamentsLab } from './lab/OrnamentsLab'
 import { bookmarkSwipeDestination, closesBook, spreadLayers, useBookSpread } from './paper/bookSpread'
 import { BookSpread } from './paper/BookSpread'
@@ -26,6 +29,7 @@ import {
   setSoundEffectsEnabled,
   unlockPageTurnSounds,
 } from './paper/pageTurnSounds'
+import { assetUrl } from '../assetUrl'
 import { useSheetFocus } from './paper/sheetFocus'
 import { useVerseRoute } from './useVerseRoute'
 import { STACK_SWIPE_AXIS_BIAS, stackDragPosition, stackDragRange, stackSwipeDestination } from './paper/stackSwipe'
@@ -41,7 +45,7 @@ function useLabRoute(): boolean {
   return isLab
 }
 
-export function resolveTheme(mode: string): string {
+export function resolveTheme(mode: string): keyof typeof THEME_TOKENS {
   if (mode === 'light') return 'light'
   if (mode === 'dark') return 'dark'
   if (mode === 'royal_green') return 'royal_green'
@@ -52,11 +56,13 @@ export function resolveTheme(mode: string): string {
 function retryBoot() {
   void (async () => {
     try {
-      if ('serviceWorker' in navigator) {
+      // Offline, the kept copy is all there is: only try it again.
+      const online = await fetch(assetUrl('sw.js'), { cache: 'no-store' }).then((res) => res.ok, () => false)
+      if (online && 'serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations()
         await Promise.all(regs.map((r) => r.unregister()))
       }
-      if (window.caches) {
+      if (online && window.caches) {
         // Recitation audio (incl. downloads) cannot break boot; keep it.
         const keys = (await caches.keys()).filter((k) => !k.startsWith('beautiful-quran-audio-'))
         await Promise.all(keys.map((k) => caches.delete(k)))
@@ -148,6 +154,7 @@ export function App() {
       const resolved = resolveTheme(state.settings.themeMode)
       if (resolved === 'light') document.documentElement.removeAttribute('data-theme')
       else document.documentElement.setAttribute('data-theme', resolved)
+      tarjiSignal.setLit(glintEnabled())
 
       // Cover owns theme-color while the leather is up.
       if (!entranceDone) return
@@ -155,7 +162,7 @@ export function App() {
       if (meta) {
         meta.setAttribute(
           'content',
-          resolved === 'light' ? '#FAF3E8' : resolved === 'royal_green' ? '#062C24' : '#0C0B09',
+          THEME_TOKENS[resolved].paper,
         )
       }
     }
@@ -329,6 +336,7 @@ export function App() {
               titlePage={state.content == null}
               versoCovered={!leaves || stack !== READER_LAYER || state.wordSheetOpen}
               mushaf={state.settings.readingLayout === 'mushaf'}
+              boundLeft={state.settings.readingMode === 'english_only'}
               leaves={leaves}
               stack={stack}
               chapterPage={state.content?.ayahs[0]?.page ?? null}

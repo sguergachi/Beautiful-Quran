@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextLayoutInput
 import androidx.compose.ui.text.TextLayoutResult
-import com.beautifulquran.ui.theme.GLOW_BLOOM_RADIUS
-import com.beautifulquran.ui.theme.GLOW_VEIL_RADIUS
 import com.beautifulquran.ui.theme.setManagedColorUniform
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
@@ -103,44 +101,16 @@ object LightInk {
     class Word internal constructor(
         internal val fine: Bitmap,
         internal val coarse: Bitmap,
-        /** What each level's 255 stands for. */
-        internal val peaks: FloatArray,
-        internal val finePad: Int,
+        internal val shape: LightInkShape,
         /** How far past a whole pixel the word stood when it was drawn. */
         internal val phaseX: Float,
         internal val phaseY: Float,
-        internal val coarsePad: Float,
-        internal val cell: Float,
-        /** How bright each coarse level still is so many cells in from the edge ([LightInkField.rims]). */
-        private val rims: Array<FloatArray>,
     ) {
         internal val bytes: Int get() = fine.byteCount + coarse.byteCount
         internal val fineShader = texture(fine)
         internal val coarseShader = texture(coarse)
 
-        /**
-         * Cells of dark margin on every side when its levels are drawn at
-         * [weights] (18, as [lightInkWeights] gives them): all of them together
-         * come to too little there to move the page by one step of 255.
-         */
-        internal fun margin(weights: FloatArray): Int {
-            val most = ((coarsePad - finePad) / cell).toInt()
-            var k = 0
-            while (k < most) {
-                var light = 0f
-                for (level in rims.indices) {
-                    val at = (level + 3) * 3
-                    light += rims[level].let { it[minOf(k, it.lastIndex)] } * maxOf(weights[at], weights[at + 1], weights[at + 2], 0f)
-                }
-                if (light > UNSEEN) break
-                k++
-            }
-            return k
-        }
-
         private companion object {
-            const val UNSEEN = 0.25f / 255f
-
             // Nothing past the edge: clamped, a mark touching it would be drawn on as a bar.
             fun texture(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) filterMode = BitmapShader.FILTER_MODE_LINEAR
@@ -252,7 +222,7 @@ object LightInk {
      * drawing of the word.
      */
     private fun padOf(layout: TextLayoutResult, density: Float): Int {
-        val most = COARSE_PAD_DP * density
+        val most = LightInkTextures.COARSE_PAD_DP * density
         val width = ceil((layout.size.width + most * 2) / PROBE).toInt()
         val height = ceil((layout.size.height + most * 2) / PROBE).toInt()
         val mask = draw(layout, width, height) {
@@ -261,132 +231,85 @@ object LightInk {
         }
         val over = LightInkField.overhang(mask, width, height, most / PROBE,
             layout.size.width / PROBE, layout.size.height / PROBE) * PROBE
-        return ceil((over + BLUR_ROOM_DP * density).coerceAtMost(most)).toInt()
+        return ceil((over + LightInkTextures.BLUR_ROOM_DP * density).coerceAtMost(most)).toInt()
     }
 
-    /** The worker's own arrays, kept between words: a word's worth is some 1 MB of garbage otherwise. */
-    private class Scratch(val size: Int) {
-        val glyph = FloatArray(size)
-        val near = FloatArray(size)
-        val body = FloatArray(size)
-        val temp = FloatArray(size)
-        val pixels = IntArray(size)
-    }
-
-    private var scratch: Scratch? = null
+    private var scratch: LightInkTextures.Scratch? = null
 
     private fun build(c: Capture): Word? {
-        var peak = 0
-        for (b in c.mask) peak = maxOf(peak, b.toInt() and 0xFF)
-        if (peak == 0) return null
-        // A span may carry a translucent colour; the light wants the shape.
         val size = c.mask.size
-        val s = scratch?.takeIf { it.size >= size } ?: Scratch(size).also { scratch = it }
-        val glyph = s.glyph
-        for (i in 0 until size) glyph[i] = (c.mask[i].toInt() and 0xFF) / peak.toFloat()
-        val near = LightInkField.blur(glyph, c.width, c.height, LightInkLevels[1] * c.density, s.near, s.temp)
-        val body = LightInkField.blur(glyph, c.width, c.height, LightInkLevels[2] * c.density, s.body, s.temp)
-        // One cell a dp: ample for a blur of 2.6 dp and wider.
-        val cell = c.density
-        val pad = ceil(COARSE_PAD_DP * c.density)
-        val w = ceil((c.width + (pad - c.finePad) * 2) / cell).toInt()
-        val h = ceil((c.height + (pad - c.finePad) * 2) / cell).toInt()
-        val offset = pad - c.finePad
-        val small = LightInkField.shrink(glyph, c.width, c.height, cell, offset, offset, w, h)
-        val far = Array(3) { LightInkField.blur(small, w, h, LightInkLevels[it + 3]) }
-        val peaks = floatArrayOf(
-            1f, LightInkField.peak(near, size), LightInkField.peak(body, size),
-            LightInkField.peak(far[0]), LightInkField.peak(far[1]), LightInkField.peak(far[2]),
-        )
+        val room = scratch?.takeIf { it.size >= size } ?: LightInkTextures.Scratch(size).also { scratch = it }
+        val built = LightInkTextures.build(c.mask, c.width, c.height, c.finePad, c.density, room) ?: return null
         fun image(pixels: IntArray, width: Int, height: Int) =
             Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         return Word(
-            fine = image(LightInkField.pack(LightInkField.outline(glyph, c.width, c.height), near, body, 1f, peaks[1], peaks[2], size, s.pixels), c.width, c.height),
-            coarse = image(LightInkField.pack(far[0], far[1], far[2], peaks[3], peaks[4], peaks[5]), w, h),
-            peaks = peaks,
-            finePad = c.finePad,
+            fine = image(built.fine, c.width, c.height),
+            coarse = image(built.coarse, built.shape.coarseWidth, built.shape.coarseHeight),
+            shape = built.shape,
             phaseX = c.phaseX,
             phaseY = c.phaseY,
-            coarsePad = pad,
-            cell = cell,
-            rims = Array(3) { LightInkField.rims(far[it], w, h) },
         )
     }
 
     private val paint = android.graphics.Paint()
-    private val weights = FloatArray(18)
+    private val pass = LightInkPass()
     private val veilTint = FloatArray(3)
-    private val left3 = FloatArray(3)
 
     /** Draw [word], whose layout's origin sits at [originX], [originY], lit as [frame] says. */
     fun DrawScope.drawLightInk(word: Word, originX: Float, originY: Float, frame: Frame) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || frame.layer <= 0f) return
         val shader = Program.shader
         // Its pixels on the page's: what is left of the origin is a whole number.
-        val left = (originX - word.phaseX).roundToInt() - word.coarsePad
-        val top = (originY - word.phaseY).roundToInt() - word.coarsePad
+        val left = (originX - word.phaseX).roundToInt() - word.shape.coarsePad
+        val top = (originY - word.phaseY).roundToInt() - word.shape.coarsePad
         val veil = if (frame.veilColor == Color.Unspecified) frame.color else frame.veilColor
         veilTint[0] = ratio(veil.red, frame.color.red)
         veilTint[1] = ratio(veil.green, frame.color.green)
         veilTint[2] = ratio(veil.blue, frame.color.blue)
         val t = frame.tuning
         val flame = frame.flame
-        lightInkWeights(
-            t, frame.glowRadiusDp, frame.bloomAlpha, frame.haloAlpha, if (flame) 0f else frame.veilAlpha,
-            GLOW_BLOOM_RADIUS, GLOW_VEIL_RADIUS, veilTint, weights,
-            corona = if (flame) 0f else t.corona,
-        )
-        // Only as much of the word as is lit: up to where the wash has come, and
-        // no further out than its light can be seen.
-        val margin = word.margin(weights) * word.cell
-        val shift = lightInkFrontShift(t.front, frame.edge, frame.progress)
-        val lit = frame.head + shift
+        val shape = word.shape
         val start = frame.leading - left
-        val x0 = floor(if (frame.rtl) maxOf(margin, start - lit) else margin)
-        val x1 = ceil((word.coarse.width * word.cell - margin).let { if (frame.rtl) it else minOf(it, start + lit) })
-        val y1 = ceil(word.coarse.height * word.cell - margin)
-        val y0 = floor(margin)
-        if (x1 <= x0 || y1 <= y0) return
-        val cooling = if (flame) FLAME_COOLING else t.cooling
+        val shown = pass.lay(
+            shape, t, flame, frame.layer, frame.glowRadiusDp, frame.bloomAlpha, frame.haloAlpha, frame.veilAlpha, veilTint,
+            frame.rtl, start, frame.edge, frame.head, frame.progress,
+        )
+        if (!shown) return
         shader.setInputBuffer("fine", word.fineShader)
         shader.setInputBuffer("coarse", word.coarseShader)
-        val inset = word.coarsePad - word.finePad
+        val inset = shape.coarsePad - shape.finePad
         shader.setFloatUniform("fineOrigin", inset, inset)
-        shader.setFloatUniform("coarseScale", 1f / word.cell)
-        for (i in 0 until 6) {
-            val peak = word.peaks[i]
-            shader.setFloatUniform(GLOW[i], weights[i * 3] * peak, weights[i * 3 + 1] * peak, weights[i * 3 + 2] * peak)
-        }
+        shader.setFloatUniform("coarseScale", 1f / shape.cell)
+        val glow = pass.glow
+        for (i in 0 until 6) shader.setFloatUniform(GLOW[i], glow[i * 3], glow[i * 3 + 1], glow[i * 3 + 2])
         shader.setManagedColorUniform("lightInk", frame.color, alpha = 1f)
         shader.setFloatUniform("dp", density)
         shader.setFloatUniform("tint", if (flame) 1f else frame.tint.coerceIn(0f, 1f))
         shader.setFloatUniform("definition", t.definition.coerceIn(0f, 1f))
         shader.setFloatUniform("flame", if (flame) 1f else 0f)
-        lightInkCooling(cooling, frame.layer, air = false, left3)
-        shader.setFloatUniform("inkLayer", left3[0], left3[1], left3[2])
-        lightInkCooling(cooling, frame.layer, air = true, left3)
-        shader.setFloatUniform("airLayer", left3[0], left3[1], left3[2])
+        pass.inkLayer.let { shader.setFloatUniform("inkLayer", it[0], it[1], it[2]) }
+        pass.airLayer.let { shader.setFloatUniform("airLayer", it[0], it[1], it[2]) }
         shader.setFloatUniform("under", frame.under.coerceIn(0f, 1f))
         shader.setFloatUniform("leading", start)
         shader.setFloatUniform("direction", if (frame.rtl) -1f else 1f)
         shader.setFloatUniform("head", frame.head)
         shader.setFloatUniform("edge", frame.edge.coerceAtLeast(1f))
-        shader.setFloatUniform("frontShift", shift)
+        shader.setFloatUniform("frontShift", pass.frontShift)
         // Not a repeat's: orange has no blue to throw, only one red rim.
         shader.setFloatUniform("fringe", if (flame) 0f else t.fringe)
         shader.setFloatUniform("glass", t.glass)
         shader.setFloatUniform("film", t.film)
-        shader.setFloatUniform("filmPhase", (1f - frame.layer) * FILM_DRY)
+        shader.setFloatUniform("filmPhase", (1f - frame.layer) * LightInkPass.FILM_DRY)
         paint.shader = shader
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             native.save()
             native.translate(left, top)
-            for (pass in 0..1) {
+            for (bring in 0..1) {
                 // A recorded draw keeps the uniforms it was given, so one shader serves both.
-                shader.setFloatUniform("bring", pass.toFloat())
-                paint.blendMode = if (pass == 0) BlendMode.MODULATE else BlendMode.PLUS
-                native.drawRect(x0, y0, x1, y1, paint)
+                shader.setFloatUniform("bring", bring.toFloat())
+                paint.blendMode = if (bring == 0) BlendMode.MODULATE else BlendMode.PLUS
+                native.drawRect(pass.left, pass.top, pass.right, pass.bottom, paint)
             }
             native.restore()
         }
@@ -401,16 +324,8 @@ object LightInk {
     }
 
     private val GLOW = Array(6) { "glow$it" }
-    /** What the fine blurs need past the ink (three σ of 1.1 dp). */
-    private const val BLUR_ROOM_DP = 4f
     /** Device pixels to one of the drawing a word's reach is found on. */
     private const val PROBE = 4f
-    /** Three σ of the widest level, and the room the glimmer's own layers keep (glowLayerBleed). */
-    internal const val COARSE_PAD_DP = 45f
-    /** Wavelengths of film a word loses as it dries: its colours drift by about half a turn. */
-    private const val FILM_DRY = 0.5f
-    /** A repeat goes back to white through bright gold; cooled any less it passes through peach. */
-    internal const val FLAME_COOLING = 1f
     private const val EMPTY_LIMIT = 256
     private const val CACHE_BYTES = 16 * 1024 * 1024
 }

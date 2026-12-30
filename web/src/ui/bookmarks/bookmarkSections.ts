@@ -1,6 +1,6 @@
-import { foldEnglish } from '../../domain/EnglishTypography'
+import { foldEnglish } from '../../shared/EnglishTypography'
 import type { Ayah, Surah } from '../../data/models'
-import { normalizeArabicForSearch } from '../../domain/WordSearch'
+import { normalizeArabicForSearch } from '../../shared/WordSearch'
 
 export type BookmarkedVerse = { surah: Surah; ayah: Ayah }
 export type BookmarkSection = { surah: Surah; verses: BookmarkedVerse[] }

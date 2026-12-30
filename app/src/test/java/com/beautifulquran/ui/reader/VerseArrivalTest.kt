@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightEngine
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.VerseJoins

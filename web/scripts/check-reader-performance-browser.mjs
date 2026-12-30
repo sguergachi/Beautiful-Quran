@@ -59,7 +59,7 @@ try {
     await page.evaluate(([chapter, verse]) => window.reviewApp.openSurah(chapter, verse), [id, ayah])
     await page.waitForTimeout(700)
   }
-  const footer = page.locator('.next-chapter-pill')
+  const footer = page.locator('.next-chapter-pill:not(.chapter-pull-pill)')
   const end = async () => {
     await page.evaluate(() => { document.querySelector('.sheet[data-name="reader"] .scroll').scrollTop = 1e8 })
     await page.waitForTimeout(500)
@@ -158,10 +158,13 @@ try {
   // Editing a range while its mode stays 'range' must still refresh the icon.
   await page.evaluate(() => window.reviewApp.setRepeat('range', { first: 1, last: 3 }))
   await page.waitForTimeout(100)
-  const previous = await page.locator('.repeat-control').innerHTML()
+  // The mark is drawn on a canvas: compare what it paints, once its turn is done.
+  const mark = () => page.locator('.repeat-control canvas').evaluate((canvas) => canvas.toDataURL())
+  await page.waitForTimeout(600)
+  const previous = await mark()
   await page.evaluate(() => window.reviewApp.setRepeat('range', { first: 2, last: 2 }))
-  await page.waitForTimeout(100)
-  assert.notEqual(await page.locator('.repeat-control').innerHTML(), previous)
+  await page.waitForTimeout(700)
+  assert.notEqual(await mark(), previous)
   assert.deepEqual(errors, [])
   console.log(JSON.stringify({
     staticOrnamentRendersFor8ReaderUpdates: ornaments,

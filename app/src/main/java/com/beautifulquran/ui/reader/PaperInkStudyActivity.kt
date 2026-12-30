@@ -61,6 +61,7 @@ import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.HighlightClock
 import com.beautifulquran.domain.EnglishWordAlignment
+import com.beautifulquran.domain.paperInkEnglishWindows
 import com.beautifulquran.ui.theme.BeautifulQuranTheme
 import com.beautifulquran.ui.theme.paperink.paperInkPoolingWeight
 import com.beautifulquran.ui.theme.quietClickable

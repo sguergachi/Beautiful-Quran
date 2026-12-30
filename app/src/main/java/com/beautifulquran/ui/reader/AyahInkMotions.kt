@@ -12,8 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import com.beautifulquran.domain.RewindCovers
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightPlaybackSample
 import com.beautifulquran.domain.TajweedPacing
 

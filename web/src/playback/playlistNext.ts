@@ -1,4 +1,4 @@
-import { BASMALAH_PLAYLIST_AYAH } from '../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH } from '../shared/Basmalah'
 
 /**
  * Pure playlist advance — shared by PlayerController and unit tests.

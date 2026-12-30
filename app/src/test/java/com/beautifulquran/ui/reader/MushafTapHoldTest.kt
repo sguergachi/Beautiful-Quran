@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.EnglishVerseRun
 import com.beautifulquran.domain.englishBookOf
 import org.junit.Assert.assertEquals

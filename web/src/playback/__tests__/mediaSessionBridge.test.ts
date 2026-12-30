@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  LOCK_SCREEN_ARTWORK,
   MediaSessionBridge,
   type MediaSessionActions,
   type MediaSessionTrack,
@@ -66,6 +67,7 @@ describe('MediaSessionBridge', () => {
       title: 'Al-Baqarah — Basmalah',
       artist: 'Al-Husary',
       album: 'Beautiful Quran',
+      artwork: LOCK_SCREEN_ARTWORK,
     }
 
     bridge.update(track)

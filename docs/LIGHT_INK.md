@@ -5,7 +5,9 @@ themes' counterpart of [Paper ink](PAPER_INK.md). It ships **on**
 (`InkEngine.Tuning.lightInk`); with it off the themes draw the plain glimmer
 described in [GLIMMER.md](GLIMMER.md).
 
-Android 13+ only (AGSL); older phones draw the plain glimmer. The web has no counterpart yet.
+Android 13+ only (AGSL); older phones draw the plain glimmer. The web draws it from this shader too
+([WEB.md, GPU word ink](WEB.md#gpu-word-ink)), its words following the voice by the same engine and the
+same graph ([WEB.md, The voice](WEB.md#the-voice)).
 
 It changes how the light *looks*, never when it shines. The wash, its clock, the
 light's colour, the dry-down, the tarjīʿ pulse and the repeat hue all still

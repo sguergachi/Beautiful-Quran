@@ -17,12 +17,13 @@ import skia
 import uharfbuzz as hb
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
+import shared_kotlin
 from paper_ink_outline import outline_distance
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / 'app/src/main'
 SHADER = (MAIN / 'assets/light-ink/ink.agsl').read_text().replace('layout(color) ', '')
-KOTLIN = (MAIN / 'java/com/beautifulquran/ui/theme/lightink/LightInkTuning.kt').read_text()
+KOTLIN = shared_kotlin.source('ui/theme/lightink/LightInkTuning.kt').read_text()
 ARABIC = MAIN / 'res/font/uthmanic_hafs_v22.ttf'
 LEVELS = [.2, .45, 1.1, 2.6, 6.2, 15.]
 WAVES = [1.113, 1., .845]

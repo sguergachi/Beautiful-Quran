@@ -1,7 +1,7 @@
 import type { ChapterTransition } from './ReaderChapterHost'
 import { RepeatSheet } from './RepeatSheet'
 import type { RepeatChoice } from './repeatPolicy'
-import { foldEnglish } from '../../domain/EnglishTypography'
+import { foldEnglish } from '../../shared/EnglishTypography'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AyahBlock } from '../../render/AyahBlock'
 import { BasmalahCalligraphy } from '../../render/BasmalahCalligraphy'
@@ -14,7 +14,7 @@ import {
   startsFullAyahRepeat,
 } from './focus/FocusEngine'
 import { ReturnToAyahButton } from './ReturnToAyahButton'
-import { surahOpensWithBasmalahPreface } from '../../domain/Basmalah'
+import { surahOpensWithBasmalahPreface } from '../../shared/Basmalah'
 import {
   appStore,
   useAppState,

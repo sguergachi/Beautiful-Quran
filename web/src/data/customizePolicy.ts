@@ -1,13 +1,10 @@
-import type {
-  EnglishLeafText,
-  ReadingLayout,
-  ReadingMode,
-  Settings,
-  VerseNumberScript,
-} from './settings'
-import type { WordSearchSources } from '../domain/WordSearch'
+/** What Customize offers and what follows from it. The rules both apps share are `CustomizePolicy.kt`, from Kotlin/JS. */
+import * as shared from '@bq/shared'
+import type { ReadingLayout, ReadingMode, Settings } from './settings'
+import type { WordSearchSources } from '../shared/WordSearch'
 
-export const MUSHAF_VIEW_MODES: ReadingMode[] = ['arabic_only', 'english_only']
+/** A printed leaf is one book in one language, never bilingual. */
+export const MUSHAF_VIEW_MODES = shared.SETTINGS_MUSHAF_VIEW_MODES.get() as ReadingMode[]
 
 /** Navigation preferences cannot change a kept leaf's ink or paper. */
 export function readingAppearanceKey(settings: Settings): string {
@@ -19,10 +16,8 @@ export function applyReadingLayout(
   settings: Settings,
   layout: ReadingLayout,
 ): Partial<Settings> {
-  if (layout === 'mushaf' && !MUSHAF_VIEW_MODES.includes(settings.readingMode)) {
-    return { readingLayout: layout, readingMode: 'arabic_only' }
-  }
-  return { readingLayout: layout }
+  const readingMode = shared.customizeModeForLayout(settings.readingMode, layout) as ReadingMode
+  return readingMode === settings.readingMode ? { readingLayout: layout } : { readingLayout: layout, readingMode }
 }
 
 export function applyReadingMode(
@@ -62,17 +57,14 @@ export function applyAyahTranslation(
   return { showTranslation }
 }
 
-/** Which English the English Mushaf leaf may be set from (Android ENGLISH_LEAF_TEXTS). */
-export const ENGLISH_LEAF_TEXTS: EnglishLeafText[] = ['translation', 'gloss']
-
 /** Printed mushaf has no annotation margin, no ayah rail and no size dial. */
 export function showsScrollChrome(layout: ReadingLayout): boolean {
-  return layout === 'scroll'
+  return shared.customizeShowsScrollChrome(layout)
 }
 
 /** The faded leaf only shows a sample ḥāshiya on a scroll page with notes on. */
 export function showsPreviewAnnotation(layout: ReadingLayout, annotationsEnabled: boolean): boolean {
-  return showsScrollChrome(layout) && annotationsEnabled
+  return shared.customizeShowsPreviewAnnotation(layout, annotationsEnabled)
 }
 
 /**
@@ -81,7 +73,7 @@ export function showsPreviewAnnotation(layout: ReadingLayout, annotationsEnabled
  * by the page face and cannot be restyled.
  */
 export function showsVerseNumberChrome(layout: ReadingLayout, mode: ReadingMode): boolean {
-  return showsScrollChrome(layout) || mode === 'english_only'
+  return shared.customizeShowsVerseNumberChrome(layout, mode)
 }
 
 /** Only the English leaf asks which English to set (Android CustomizeScreen). */
@@ -91,7 +83,7 @@ export function showsEnglishLeafChrome(layout: ReadingLayout, mode: ReadingMode)
 
 /** Word gloss lives under Arabic tiles — only the bilingual scroll view. */
 export function showsWordGlossChrome(mode: ReadingMode): boolean {
-  return mode === 'arabic_english'
+  return shared.customizeShowsWordGlossChrome('scroll', mode)
 }
 
 /**
@@ -103,47 +95,15 @@ export function showsWordTiles(mode: ReadingMode, showWordGloss: boolean): boole
   return showsWordGlossChrome(mode) && showWordGloss
 }
 
-/** Search uses the selected layout's English (Android `wordSearchSources`):
- * the timed word gloss on the Scroll, the flowing verse translation on the
- * Mushaf leaf. */
+/** Search uses the selected layout's English: the timed word gloss on the
+ * Scroll, the flowing verse translation on the Mushaf leaf. */
 export function wordSearchSources(layout: ReadingLayout = 'scroll'): WordSearchSources {
-  return layout === 'mushaf'
-    ? { arabic: false, wordGloss: false, transliteration: false, verseTranslation: true }
-    : { arabic: false, wordGloss: true, transliteration: false, verseTranslation: false }
+  return shared.customizeSearchSources(layout)
 }
 
-export function themeLabel(mode: Settings['themeMode']): string {
-  switch (mode) {
-    case 'system':
-      return 'System'
-    case 'light':
-      return 'Paper'
-    case 'dark':
-      return 'Nightfall'
-    case 'royal_green':
-      return 'Royal green'
-  }
-}
-
+/** The choices in one line, for the row that leads to them. */
 export function customizeSummary(settings: Settings): string {
-  const theme = themeLabel(settings.themeMode)
-  if (settings.readingLayout === 'mushaf') {
-    const hand = settings.readingMode === 'english_only' ? 'English' : 'Arabic'
-    return `Mushaf · ${hand} · ${theme}`
-  }
-  const view =
-    settings.readingMode === 'english_only'
-      ? 'English'
-      : settings.readingMode === 'arabic_only'
-        ? 'Arabic'
-        : 'Arabic & English'
-  const verse =
-    settings.verseNumberScript === 'arabic'
-      ? 'Arabic verse marks'
-      : 'English verse marks'
-  return `${view} · ${verse} · ${theme}`
-}
-
-export function usesArabicIndicVerseMarks(script: VerseNumberScript): boolean {
-  return script === 'arabic'
+  return shared.customizeSummaryLine(
+    settings.readingLayout, settings.readingMode, settings.verseNumberScript, settings.themeMode,
+  )
 }

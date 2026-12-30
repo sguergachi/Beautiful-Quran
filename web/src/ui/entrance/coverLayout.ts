@@ -108,7 +108,8 @@ export function coverLayout(width: number, height: number): CoverLayout {
   // Type scale from board width, meeting Android's 40sp title on a phone
   // board and capped there so the sheet-column board does not shout.
   // English / dua track the Arabic size (Android: 22sp / 24sp / 14sp).
-  const titleAr = clamp(w * 0.095, unit * 2.6, 40)
+  // A phone on its side is held by its height, or the last line meets the frame.
+  const titleAr = clamp(Math.min(w * 0.095, h * 0.075), unit * 2.6, 40)
   const titleEn = clamp(titleAr * 0.55, 12, 22)
   const duaAr = clamp(titleAr * 0.6, 14, 24)
   const duaEn = clamp(titleAr * 0.35, 11, 14)

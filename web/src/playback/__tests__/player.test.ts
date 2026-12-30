@@ -13,8 +13,8 @@ import type { AudioPrefetcher } from '../audioPrefetch'
 import { wantsGapless5Transport } from '../gaplessPolicy'
 import { FakeAudio } from './fakeAudio'
 import { PLAYBACK_MESSAGES } from '../playbackErrors'
-import { PreparedTimings } from '../../domain/HighlightEngine'
-import { highlightFrame, sampleHighlight, suspendHighlight, type HighlightSyncState } from '../../domain/HighlightSync'
+import { PreparedTimings } from '../../shared/HighlightEngine'
+import { highlightFrame, sampleHighlight, suspendHighlight, type HighlightSyncState } from '../../shared/HighlightSync'
 
 let PlayerController: typeof import('../player').PlayerController
 
@@ -59,10 +59,19 @@ function instantPrefetcher(): AudioPrefetcher {
 }
 
 describe('PlayerController event sequences', () => {
+  // A player left reciting would run its timers into the next test.
+  const live: { stop(): void }[] = []
+
   beforeAll(async () => {
     vi.stubGlobal('Audio', FakeAudio)
     vi.stubGlobal('navigator', {})
-    PlayerController = (await import('../player')).PlayerController
+    const { PlayerController: Real } = await import('../player')
+    PlayerController = class extends Real {
+      constructor(...args: ConstructorParameters<typeof Real>) {
+        super(...args)
+        live.push(this)
+      }
+    }
   })
 
   beforeEach(() => {
@@ -79,6 +88,7 @@ describe('PlayerController event sequences', () => {
   })
 
   afterEach(() => {
+    live.splice(0).forEach((player) => player.stop())
     vi.unstubAllGlobals()
     vi.stubGlobal('Audio', FakeAudio)
     vi.stubGlobal('navigator', {})

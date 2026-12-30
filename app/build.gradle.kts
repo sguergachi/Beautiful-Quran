@@ -153,6 +153,10 @@ android {
         noCompress += "ttf"
         noCompress += "xz"
     }
+    sourceSets.named("androidTest") {
+        // The MP3 every build of native/quiet is held to: desktop, web and this one.
+        assets.directories.add(rootProject.file("web/src/playback/__tests__/quiet").absolutePath)
+    }
     sourceSets.named("main") {
         // Font licenses ship with the app (Settings → Acknowledgements).
         assets.directories.add(rootProject.file("licenses").absolutePath)
@@ -352,6 +356,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.compose)

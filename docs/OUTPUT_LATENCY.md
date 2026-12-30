@@ -208,7 +208,7 @@ compensation is separate — see [TIMINGS_LAB.md](TIMINGS_LAB.md)).
 | `playback/AudioRouteRefresh.kt` | Service-lifetime route changes → fresh output clock at the same place |
 | `playback/AudioRouteRefreshTest.kt` | Disconnect/reconnect commands, idle protection, collector lifetime |
 | `ui/reader/ReaderViewModel.kt` | Applies heard clock on the poll path |
-| `web/src/domain/OutputLatency.ts` | Same pure presets + `highlightMs` (Vitest twin) |
+| `web/src/shared/OutputLatency.ts` | Thin wrapper over the same Kotlin (`@bq/shared`) |
 | `web/src/store/appStore.ts` | Applies lead (+ LOCAL lag) on the poll path |
 
 ## Tuning

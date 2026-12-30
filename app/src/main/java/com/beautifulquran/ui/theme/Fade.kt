@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.beautifulquran.domain.INK_WASH_FEATHER
 import com.beautifulquran.ui.theme.lightink.LightInk
 import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import kotlin.math.ceil
@@ -1642,10 +1643,6 @@ private class WashBrushCache(private val rtl: Boolean, private val stops: FloatA
  * once per word/radius instead; every animation frame then draws one tiny
  * cached bitmap with only its colour and lifecycle alpha changing.
  */
-/** Bloom and veil blur, as multiples of the halo's. */
-internal const val GLOW_BLOOM_RADIUS = 0.28f
-internal const val GLOW_VEIL_RADIUS = 4.5f
-
 /**
  * Noise baked into the veil's mask, in mask levels. The veil lifts the page by
  * only a handful of 8-bit steps across forty dp, and on a dark OLED each step
@@ -2129,7 +2126,7 @@ internal fun List<ShapedWordBloom>.glowReach(): Dp {
     for (bloom in this) {
         if (bloom !is ShapedWordBloom.ColorReveal || bloom.layerAlpha <= 0f || bloom.glowRadius <= 0f) continue
         reach = maxOf(reach, glowLayerBleed(bloom.glowRadius),
-            if (bloom.light != null) LightInk.COARSE_PAD_DP.dp else 0.dp)
+            if (bloom.light != null) com.beautifulquran.ui.theme.lightink.LightInkTextures.COARSE_PAD_DP.dp else 0.dp)
     }
     return reach
 }
@@ -2182,7 +2179,7 @@ internal fun linePaperCoverBounds(lineBounds: Rect, horizontalPad: Float): Rect 
 // The ink wash feathers over 1.6× the word's own width, so the reveal reads as a
 // whole-word breath with a gentle directional lead rather than a hard moving
 // edge. The wash head therefore travels the word plus that feather (see below).
-internal const val InkWashFeather = 1.6f
+internal const val InkWashFeather = INK_WASH_FEATHER
 
 /**
  * smootherstep (6t⁵−15t⁴+10t³): zero first *and* second derivative at both ends,

@@ -13,7 +13,9 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // Kotlin/JS adds the nodejs.org / yarnpkg Ivy distribution repos during task
+    // resolution; FAIL_ON_PROJECT_REPOS rejects them (KT-51379).
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
         mavenCentral()
@@ -21,5 +23,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BeautifulQuran"
-include(":app")
-include(":baselineprofile")
+// The web reader's build needs only :shared, and has no Android SDK (scripts/build_reader.mjs).
+if (!providers.environmentVariable("BQ_SHARED_ONLY").isPresent) {
+    include(":app")
+    include(":baselineprofile")
+}
+include(":shared")

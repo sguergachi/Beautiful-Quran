@@ -2,6 +2,8 @@
  * Requires Playwright (PLAYWRIGHT_MODULE may point to an installed index.mjs).
  * CHROMIUM_EXECUTABLE selects a system browser instead of Playwright's bundle.
  * Audio is deterministic local PCM: this does not certify external reciters.
+ * The wash checked is the page's own, which a reader without WebGL2 has;
+ * check-word-ink-browser.mjs checks the GPU's.
  */
 import assert from 'node:assert/strict'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
@@ -38,6 +40,14 @@ async function main() {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
     })
+    await page.addInitScript(() => {
+      for (const Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
+        const { getContext } = Canvas.prototype
+        Canvas.prototype.getContext = function (kind, ...rest) {
+          return kind === 'webgl2' ? null : getContext.call(this, kind, ...rest)
+        }
+      }
+    })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     const joined = Buffer.from(pcm.subarray(0, 44 + 16000))
@@ -46,8 +56,12 @@ async function main() {
     await page.route('**/join-*.wav', (r) =>
       r.fulfill({ body: joined, contentType: 'audio/wav' }),
     )
-    await page.route('**/fixture.wav', (r) =>
-      r.fulfill({ body: pcm, contentType: 'audio/wav' }),
+    // A made-up voice with a tremble, which the engine is tested on.
+    await page.route('**/fixture.mp3', (r) =>
+      r.fulfill({
+        path: new URL('../src/playback/__tests__/quiet/voice.mp3', import.meta.url).pathname,
+        contentType: 'audio/mpeg',
+      }),
     )
     await page.goto(process.env.READER_URL ?? 'http://127.0.0.1:5173/', {
       waitUntil: 'networkidle',
@@ -110,12 +124,13 @@ async function main() {
       )[1]
       const { tarjiSignal } = await import(signalPath)
       const { normalizeSettings } = await import('/src/data/settings.ts')
-      await tarjiSignal.prepare('/fixture.wav', 1, {
-        ensure: async () => '/fixture.wav',
-      })
-      tarjiSignal.setClock('/fixture.wav', 2400, true, 1)
-      if (tarjiSignal.sample().gain < 0.3)
-        throw Error('Native decode / worker did not prepare a pulse')
+      tarjiSignal.setLit(true)
+      tarjiSignal.setClock('/fixture.mp3', 0, true, 1)
+      tarjiSignal.prepare(['/fixture.mp3'], 1, { ensure: async (url) => url })
+      for (let waited = 0; !tarjiSignal.track && waited < 10_000; waited += 50)
+        await new Promise((done) => setTimeout(done, 50))
+      if (!tarjiSignal.loudness || !tarjiSignal.track?.gain.some((g) => g > 0.3))
+        throw Error('The WebAssembly engine / worker did not find the voice')
       document.documentElement.dataset.theme = 'dark'
       const host = document.createElement('div')
       host.id = 'ink-harness'
@@ -124,6 +139,11 @@ async function main() {
       document.body.append(host)
       const root = createRoot(host)
       let now = 0
+      // A whole ActiveWord: the Kotlin engines read every field.
+      const said = (ayah, wordPosition, startMs, durationMs, more) => ({
+        ayah, wordPosition, startMs, durationMs, spokenMs: durationMs,
+        isRepeat: false, highWater: wordPosition, repeatStart: 0, ...more,
+      })
       window.inkRender = (
         state = 'Active',
         activation = 0,
@@ -146,7 +166,7 @@ async function main() {
                 activation,
                 motion: {
                   key: '1:7:1',
-                  timing: { startMs: 0, spokenMs: 1400, durationMs: 1400 },
+                  timing: said(7, 1, 0, 1400),
                   isAyahFinal: true,
                 },
                 englishMode: english,
@@ -181,11 +201,7 @@ async function main() {
                     key: `1:2:${i + 1}`,
                     timing:
                       state === 'Active'
-                        ? {
-                            startMs: i ? 100 : 0,
-                            spokenMs: i ? 100 : 400,
-                            durationMs: i ? 100 : 400,
-                          }
+                        ? said(2, i + 1, i ? 100 : 0, i ? 100 : 400, { isRepeat: true, highWater: 2, repeatStart: 1 })
                         : null,
                     isAyahFinal: false,
                   },
@@ -199,14 +215,14 @@ async function main() {
       }
       window.clock = (ms, playing = true) => {
         now = ms
-        tarjiSignal.setClock('/fixture.wav', now, playing, 1, 1)
+        tarjiSignal.setClock('/fixture.mp3', now, playing, 1, 1)
       }
       // Shuraym 2:255 نَوۡمٞۚ لَّهُۥ: a written join, and the silence he leaves there.
       const { highlightTimeline } = await import(
         '/src/playback/highlightTimeline.ts'
       )
-      const { sampleHighlight } = await import('/src/domain/HighlightSync.ts')
-      const { PreparedTimings } = await import('/src/domain/HighlightEngine.ts')
+      const { sampleHighlight } = await import('/src/shared/HighlightSync.ts')
+      const { PreparedTimings } = await import('/src/shared/HighlightEngine.ts')
       window.stopAt = (positionMs, pauses) => {
         highlightTimeline.pauses = pauses
         highlightTimeline.state = sampleHighlight(
@@ -241,7 +257,7 @@ async function main() {
                     key: `2:255:${i + 1}`,
                     timing: i
                       ? null
-                      : { startMs: 0, spokenMs: 1360, durationMs: 1360, nextWordPosition: 2 },
+                      : said(255, 1, 0, 1360, { nextWordPosition: 2 }),
                     isAyahFinal: false,
                     previousArabic: all[i - 1],
                     nextArabic: all[i + 1],

@@ -68,22 +68,20 @@ internal val InkMotion.paperInkLive: Boolean
             deposit.wet > 0f || deposit.repeatTint > 0f || paperAhead > -1f
     }
 
-/** Upcoming words cannot retain an old wet or repeat clock after a seek. */
 private fun InkMotion.paperInkDeposit(): PaperInkDeposit {
     val upcoming = ink.state == InkEngine.State.Upcoming
-    val repeating = !upcoming && (repeat || repeatAlpha > 0f)
-    val current = PaperInkDeposit(
-        progress = when {
-            repeating -> if (rewindHoldsOrange) 1f else paperRepeatProgress
-            upcoming -> waslPrefix?.let { maxOf(paperAhead, it.letterProgress()) } ?: paperAhead
-            else -> paperSweepProgress
-        },
-        wet = if (upcoming) paperPrefixWetness else if (rewindHoldsOrange) 0f else paperWetness,
-        repeatPass = if (repeating) 1f else 0f,
-        repeatTint = if (repeating) repeatAlpha else 0f,
-        retained = if (repeating) 1f else 0f,
-        underProgress = paperSweepProgress,
-        underWet = if (repeating) paperUnderWetness else 0f,
+    val current = paperInkDeposit(
+        upcoming = upcoming,
+        repeating = !upcoming && (repeat || repeatAlpha > 0f),
+        rewindHoldsOrange = rewindHoldsOrange,
+        sweep = paperSweepProgress,
+        wet = paperWetness,
+        repeatSweep = paperRepeatProgress,
+        repeatAlpha = repeatAlpha,
+        underWet = paperUnderWetness,
+        ahead = paperAhead,
+        joined = waslPrefix?.letterProgress(),
+        joinedWet = paperPrefixWetness,
     )
     return paperDeparture?.let { it.history.sample(current, it.remaining.value) } ?: current
 }

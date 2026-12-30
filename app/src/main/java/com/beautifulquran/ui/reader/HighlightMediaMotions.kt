@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
@@ -114,15 +115,6 @@ internal fun closingVoice(
 ): TajweedPacing.Voice? {
     val window = mediaWashWindow(verse, word, sweepMs, speed, paced = true) ?: return null
     return TajweedPacing.Voice(window.voicedMs.toFloat(), segments?.let { verseBeatMs(verse.words, it) })
-}
-
-/** The reciter's beat over the words before the verse's last ([TajweedPacing.beatMs]). */
-internal fun verseBeatMs(words: List<Word>, segments: List<Segment>): Float? {
-    val closing = words.lastOrNull()?.position ?: return null
-    val arabic = words.associate { it.position to it.arabic }
-    return TajweedPacing.beatMs(segments.mapNotNull { s ->
-        if (s.position == closing) null else arabic[s.position]?.let { it to s.endMs - s.startMs }
-    })
 }
 
 /**

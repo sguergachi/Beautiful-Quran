@@ -6,6 +6,12 @@ import com.beautifulquran.domain.EnglishAlignment
 import com.beautifulquran.domain.EnglishPhrase
 import com.beautifulquran.domain.EnglishWordSpan
 import com.beautifulquran.domain.EnglishLeafVerse
+import com.beautifulquran.domain.EnglishReadingExtent
+import com.beautifulquran.domain.englishPaperInkWordProgress
+import com.beautifulquran.domain.englishPresentationPlan
+import com.beautifulquran.domain.englishWashThrough
+import com.beautifulquran.domain.englishWashWindows
+import com.beautifulquran.domain.englishWordExposure
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -55,7 +61,7 @@ class EnglishReadingExtentTest {
         val held = englishWashThrough(plan, 50)!!
         for (at in 50L..150L) assertEquals(held, englishWashThrough(plan, at)!!, 0f)
         assertEquals(50L, plan.readingFlow!!.mediaAt(held))
-        assertEquals(150L, plan.readingFlow.mediaAt(held, afterGap = true))
+        assertEquals(150L, plan.readingFlow!!.mediaAt(held, afterGap = true))
         assertEquals(1f, englishWashThrough(plan, 600)!!, 0f)
     }
 
@@ -89,7 +95,7 @@ class EnglishReadingExtentTest {
         val alignment = aligned(source)
         val plan = englishPresentationPlan(alignment, timings)
         assertNull(plan.readingFlow!!.extent)
-        assertEquals("normalized_spacing", plan.readingFlow.extentFallback)
+        assertEquals("normalized_spacing", plan.readingFlow!!.extentFallback)
         val verse = EnglishLeafVerse(24, 1, "clear evidence", to = source.length,
             verseLength = source.length, source = source)
         for (at in 0L..600L) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.beautifulquran.domain.ActiveWord
 
 private data class EnglishInkPerformance(val ayah: Int, val generation: Long, val reciter: Int?)
 private class EnglishInkPrevious(

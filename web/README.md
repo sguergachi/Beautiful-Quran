@@ -6,12 +6,17 @@ recitation audio.
 
 ## Hosting
 
-**The web reader is not deployed.** The repository is private and the product
-page is a mobile-app coming-soon page served by Cloudflare (`wrangler.jsonc`
-`assets`, staged by `scripts/stage_site.mjs`). CI still runs the web tests and
-build; nothing publishes `web/` output. Bringing it back means adding its build
-to the staging script and re-pointing `build:pages` (its base is still the old
-`/Beautiful-Quran/app/` Pages path).
+https://beautiful-quran.sguergachi.workers.dev/app/
+
+Public, but not linked from the product page. Cloudflare serves both from one
+Worker and deploys them from `master` by itself: `wrangler.jsonc` runs
+`scripts/stage_site.mjs` (the product page) and then `scripts/build_reader.mjs`,
+which builds `:shared` and the reader, runs the web tests and refuses to go on if
+they fail. Which paths set off a deploy is the build trigger's own setting, in
+the Cloudflare dashboard. The page and the content Worker share an address, so
+the reader's requests are same-origin.
+
+The copy on GitHub Pages is from October 2026 and is no longer updated.
 
 ## Repeat in the book
 
@@ -40,7 +45,7 @@ npm run dev      # http://localhost:5173
 npm test         # engine unit tests (Vitest)
 npm run typecheck    # tsc alone
 npm run build    # static site → dist/
-npm run build:pages  # → ../_site/app (CI does this on master)
+npm run build:site   # → ../_site/app, for /app/ (Cloudflare does this on master)
 ```
 
 With Playwright installed, `node scripts/check-book-browser.mjs` checks the
@@ -87,7 +92,8 @@ web bundle.
 ## Architecture
 
 ```
-src/domain/     HighlightEngine, HighlightClock, basmalah and search policy
+src/shared/     Thin wrappers over the Kotlin engines in ../shared (@bq/shared)
+src/domain/     Web-only Mushaf page helpers
 src/data/       WASM SQLite + separate IndexedDB word/QCF cache
 src/playback/   Dual HTMLAudioElement + Cache API prefetch + Media Session + rAF clock
 src/render/     WordUnit / HafsWord / AyahBlock (directional ink + paper-cover bloom)
@@ -106,7 +112,7 @@ Analysis prepares the current and next clip without delaying playback and
 retains at most twelve feature tracks. Letter widths use Android's uniform
 v1 approximation; exact shaped-letter measurement remains future work.
 
-Pure engines are tested with Android JVM numeric fixtures. An optional native
+The engines are Android's own Kotlin; tests replay JVM numeric fixtures through them. An optional native
 browser regression check covers viewport occupancy, pause/seek/residual ink,
 concurrent repeats, audio decoding/worker analysis and a two-clip handoff:
 

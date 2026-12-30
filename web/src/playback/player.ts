@@ -26,7 +26,7 @@ import {
   type Reciter,
   type SurahContent,
 } from '../data/models'
-import { BASMALAH_PLAYLIST_AYAH, surahOpensWithBasmalahPreface } from '../domain/Basmalah'
+import { BASMALAH_PLAYLIST_AYAH, surahOpensWithBasmalahPreface } from '../shared/Basmalah'
 import { AudioPrefetcher } from './audioPrefetch'
 import { MIN_END_TRIM_S } from './audioBounds'
 import { VERSE_FADE_IN_MS } from './audioFade'
@@ -40,7 +40,7 @@ import {
 } from './mediaElementTransport'
 import { PlaybackStallWatchdog } from './playbackStallWatchdog'
 import { peekPlaylistNextIndex } from './playlistNext'
-import { MediaSessionBridge, browserMediaSession } from './mediaSessionBridge'
+import { LOCK_SCREEN_ARTWORK, MediaSessionBridge, browserMediaSession } from './mediaSessionBridge'
 import { wantsGapless5Transport } from './gaplessPolicy'
 import { isVerseClipUrl } from './verseClips'
 import { buildPlaylist, type PlaylistItem } from './playlistPlan'
@@ -743,11 +743,7 @@ export class PlayerController {
     const next = this.peekNextIndex({ forStandby: true })
     this.prefetcher.readAhead(urls, this.index, next)
     const reciterId = this.reciter?.id ?? 0
-    const analysisUrls = urls.slice(this.index, this.index + 2)
-    tarjiSignal.retain(analysisUrls, reciterId)
-    for (const url of analysisUrls) {
-      void tarjiSignal.prepare(url, reciterId, this.prefetcher)
-    }
+    tarjiSignal.prepare(urls.slice(this.index, this.index + 2), reciterId, this.prefetcher)
     if (this.gapless5Enabled) return
     void this.prepareAudioBounds(this.index)
     if (next != null) void this.prepareAudioBounds(next)
@@ -1898,6 +1894,7 @@ export class PlayerController {
       title,
       artist: this.reciter.name,
       album: 'Beautiful Quran',
+      artwork: LOCK_SCREEN_ARTWORK,
     })
   }
 }

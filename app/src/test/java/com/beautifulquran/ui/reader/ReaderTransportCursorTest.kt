@@ -1,6 +1,7 @@
 package com.beautifulquran.ui.reader
 
 import androidx.media3.common.Player
+import com.beautifulquran.domain.FastForwardPolicy
 import com.beautifulquran.playback.PlaybackPositionEvents
 import com.beautifulquran.playback.RepeatBackGrace
 import org.junit.Assert.assertEquals

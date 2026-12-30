@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Segment } from '../../../data/models'
-import { PreparedTimings } from '../../../domain/HighlightEngine'
+import { PreparedTimings } from '../../../shared/HighlightEngine'
 import * as InkEngine from '../InkEngine'
 import {
   readerAyahInkPolicyActive,

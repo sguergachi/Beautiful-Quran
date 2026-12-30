@@ -21,7 +21,7 @@ and the shimmer rides.
 **The reader does not listen while it plays.** A verse's own MP3 is read once,
 before its words are said, by the C engine in `native/quiet`: pitch, loudness
 and pauses in one pass, about 30 ms of one little core a minute
-(`VerseReading` → `QuietLevels.read`, `qs_hops`). `TarjiVersePulse.judge` runs
+(`VerseReading` → `QuietLevels.read`, `qs_hops`). `VoiceJudge.judge` runs
 the detector's rules over that and keeps a `VerseVoice`; `lightGraph` turns it
 into each word's light ([LIGHT_INK.md](LIGHT_INK.md)). What the Tarjīʿ Lab
 captures is measured by `Tarji` itself, and `VoiceHopsParityTest` with
@@ -35,6 +35,9 @@ engine reads the player's own bytes and the encoder delay the player trims, so
 its hops are on that clock already. The match, the live detector, its history
 and the per-frame sampler are gone. Before that change the light waited on the
 match for more than half of a verse; now it is ready when the verse is.
+
+The web reads the same bytes with the same C, built to WebAssembly, and judges
+them with the same Kotlin ([WEB.md, The voice](WEB.md#the-voice)).
 
 The tap below is still there for the Tarjīʿ Lab's recorder, and only counts
 samples unless a capture is armed.

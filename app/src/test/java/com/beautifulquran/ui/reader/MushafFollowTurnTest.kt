@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.ui.theme.ReturnArrowHeading
 import com.beautifulquran.ui.theme.rotationDeg
 import org.junit.Assert.assertEquals

@@ -1,6 +1,8 @@
 # Web code sharing — using Android code instead of duplicating it
 
 Review date: 2026-12-28 · Branch: `feat/port-android-settings-web`
+Status: **acted on** — see [KOTLIN_MULTIPLATFORM_PLAN.md](KOTLIN_MULTIPLATFORM_PLAN.md).
+The tables below describe the repo before that work.
 Question: how can the web version use more of the existing Android code
 instead of duplicated work?
 

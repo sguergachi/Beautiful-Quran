@@ -1,5 +1,6 @@
 package com.beautifulquran.ui.reader
 
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
 import com.beautifulquran.domain.HighlightWashWindow

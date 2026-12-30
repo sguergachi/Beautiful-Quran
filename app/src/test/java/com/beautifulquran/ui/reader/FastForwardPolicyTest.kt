@@ -1,10 +1,13 @@
 package com.beautifulquran.ui.reader
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.EnglishWordAlignment
+import com.beautifulquran.domain.FastForwardPolicy
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
 import com.beautifulquran.domain.HighlightWashWindow
+import com.beautifulquran.domain.englishOwnedSpans
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
