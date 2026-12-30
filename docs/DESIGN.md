@@ -1218,8 +1218,8 @@ not the app's.
   On the Reciters leaf the favourite star is a mark set 6 dp after the name
   (18 dp gold glyph), never at the right edge: the edge is the voice's
   disclosure chevron. While open, the voice's All chapters row
-  stands over its chapters (see below). The player's picker shows no facts and stays one
-  line (42 dp).
+  stands over its chapters (see below). The player's picker sets the same style and
+  riwāya under each name, beside a 16 dp nuqta.
   Acknowledgements: titles are row names (17 / 26 Medium), bodies are read
   citations (`bodyMedium` 15 / 22 `muted`). Reciters downloads (the leaf was
   the separate Download manager until #952) are **one ring** (`KeptWheel`), on
