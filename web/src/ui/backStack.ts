@@ -30,18 +30,19 @@ function onPop(event: PopStateEvent) {
   if (unwinding > 0) {
     unwinding--
     consumed = true
-    return
+  } else {
+    const above = open.filter((entry) => entry.id > at)
+    if (above.length > 0) {
+      consumed = true
+      open = open.filter((entry) => entry.id <= at)
+      for (const entry of above.reverse()) entry.close()
+    }
   }
-  const above = open.filter((entry) => entry.id > at)
-  if (above.length > 0) {
-    consumed = true
-    open = open.filter((entry) => entry.id <= at)
-    for (const entry of above.reverse()) entry.close()
-    return
-  }
-  // An entry left behind by something closed while another stood over it.
+  // An entry left behind by something closed while another stood over it
+  // would take the next Back for nothing: step over it now.
   if (at > 0 && !open.some((entry) => entry.id === at)) {
     consumed = true
+    unwinding++
     history.back()
   }
 }

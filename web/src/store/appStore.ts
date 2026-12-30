@@ -746,19 +746,27 @@ class AppStore {
     if (np != null && !loaded && this.state.player.isPlaying) {
       // The voice is in another chapter: it goes on there in the new reciter,
       // and this page's queue waits for a Play here.
-      player.loadSurah(QuranRepository.surahContent(np.surahId), reciter, 1, { warm: true, quiet: true })
-      void player.playLoadedFromAyah(Math.max(1, np.ayah))
-      this.loadOpenAudio = () => {
-        this.loadOpenAudio = null
-        player.loadSurah(content, reciter, this.state.openAyah, { warm: false, quiet: true })
-      }
+      this.reciteElsewhere(np.surahId, Math.max(1, np.ayah), reciter)
     } else {
+      // The page's queue is loaded now; one still waiting holds the old voice.
+      this.loadOpenAudio = null
       player.loadSurah(content, reciter, 1, { warm: playing, quiet: true })
       if (playing) void player.playLoadedFromAyah(Math.max(1, ayah))
       else if (ayah > 1) void player.seekToAyah(ayah)
     }
     this.set({ hasTimings: false })
     await this.loadTimings(reciter, surahId, Math.max(1, ayah), token)
+  }
+
+  /** Recite a chapter the page is not on; the page's own waits for a Play here. */
+  private reciteElsewhere(surahId: number, ayah: number, reciter: Reciter) {
+    player.loadSurah(QuranRepository.surahContent(surahId), reciter, 1, { warm: true, quiet: true })
+    void player.playLoadedFromAyah(ayah)
+    const content = this.state.content
+    this.loadOpenAudio = content == null || content.surah.id === surahId ? null : () => {
+      this.loadOpenAudio = null
+      player.loadSurah(content, reciter, this.state.openAyah, { warm: false, quiet: true })
+    }
   }
 
   /** Word timings for the open chapter; [token] drops an answer nobody waits for. */
@@ -929,7 +937,10 @@ class AppStore {
       scrollAyah: null,
       openingAyah: null,
       activeBasmalah: false,
-      followEnabled: true,
+      // A verse asked for in the chapter being recited is shown, not chased.
+      followEnabled: opensWithVoice({
+        player: this.state.player, surahId, ayah: openAyah, intent: readerOpenIntent, followsVoice,
+      }),
       rootViewer: this.state.rootViewer,
       rootViewerClosing,
       pendingSearchFlash: flash,
@@ -1147,7 +1158,12 @@ class AppStore {
   private playOn(finished: number) {
     const next = finished + 1
     if (!this.state.settings.autoplayNextChapter || next > this.state.surahs.length) return
-    if (this.state.content?.surah.id !== finished) return
+    if (this.state.content?.surah.id !== finished) {
+      // Reading elsewhere (Android `playOnElsewhere`): the voice goes on, the page stays.
+      const reciter = this.state.reciters.find((r) => r.id === this.state.settings.reciterId)
+      if (reciter) this.reciteElsewhere(next, 1, reciter)
+      return
+    }
     const readerWatching = this.state.stackLayer === READER_LAYER && !document.hidden &&
       this.state.rootViewer == null && this.state.settings.readingLayout === 'scroll'
     if (!readerWatching) {
@@ -1523,6 +1539,8 @@ class AppStore {
     this.stopWordAudition(true)
     this.set({ rootViewer: { ...rv, isPlayingWord: true } })
     const token = ++this.wordClipToken
+    // With the voice on another chapter, this word's has yet to be queued.
+    if (this.state.player.nowPlaying?.surahId !== rv.surahId) this.loadOpenAudio?.()
     // Word audition is not chapter listening — no basmalah, no follow toggle.
     await player.seekToWordAndPlay(rv.ayah, clip.startMs)
     if (token !== this.wordClipToken) return
