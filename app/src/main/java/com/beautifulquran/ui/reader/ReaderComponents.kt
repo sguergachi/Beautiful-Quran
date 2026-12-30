@@ -3899,7 +3899,7 @@ fun AyahBlock(
                     )
                 }
             }
-            if (showTranslation && readingMode == ReadingMode.ARABIC_ENGLISH) {
+            if (showTranslation) {
                 Spacer(Modifier.height(ScrollGrid.VOICE_GAP))
                 // Block alpha stays 1 while recessed (word-level dim); the
                 // translation still needs to recede with the verse.

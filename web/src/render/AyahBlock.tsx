@@ -504,7 +504,7 @@ function AyahBlockInner({
         </div>
       )}
 
-      {showTranslation && readingMode === 'arabic_english' && ayah.translation ? (
+      {showTranslation && ayah.translation ? (
         <p
           ref={translationRef}
           className="ayah-translation"

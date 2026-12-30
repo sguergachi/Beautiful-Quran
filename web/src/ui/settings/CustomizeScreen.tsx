@@ -215,55 +215,55 @@ export function CustomizeScreen({
           {/* The scroll layout's toggles: 20px stand-off, then even 12px rows. */}
           <CustomizeReveal visible={scroll}>
             <div className="customize-toggles">
+              <CustomizeReveal visible>
+                <PaperSwitch
+                  id="setting-translation"
+                  label="Ayah translation"
+                  checked={settings.showTranslation}
+                  checkParams={checkParams}
+                  paintToken={checkPaintToken}
+                  onChange={(checked) => {
+                    const patch = applyAyahTranslation(settings, checked)
+                    const movesToArabic =
+                      patch.readingMode === 'arabic_only' &&
+                      document.activeElement?.id === 'setting-translation'
+                    appStore.updateSettings(patch)
+                    if (movesToArabic) {
+                      requestAnimationFrame(() => {
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            '[aria-label="View"] button[aria-label="Arabic"]',
+                          )
+                          ?.focus()
+                      })
+                    }
+                  }}
+                />
+              </CustomizeReveal>
               <CustomizeReveal visible={scroll && showsWordGlossChrome(settings.readingMode)}>
-                <div className="customize-toggle-group">
-                  <PaperSwitch
-                    id="setting-translation"
-                    label="Ayah translation"
-                    checked={settings.showTranslation}
-                    checkParams={checkParams}
-                    paintToken={checkPaintToken}
-                    onChange={(checked) => {
-                      const patch = applyAyahTranslation(settings, checked)
-                      const movesToArabic =
-                        patch.readingMode === 'arabic_only' &&
-                        document.activeElement?.id === 'setting-translation'
-                      appStore.updateSettings(patch)
-                      if (movesToArabic) {
-                        requestAnimationFrame(() => {
-                          document
-                            .querySelector<HTMLButtonElement>(
-                              '[aria-label="View"] button[aria-label="Arabic"]',
-                            )
-                            ?.focus()
-                        })
-                      }
-                    }}
-                  />
-                  <PaperSwitch
-                    id="setting-gloss"
-                    label="Word-by-word translation"
-                    checked={settings.showWordGloss}
-                    checkParams={checkParams}
-                    paintToken={checkPaintToken}
-                    onChange={(checked) => {
-                      const patch = applyWordGloss(settings, checked)
-                      const movesToArabic =
-                        patch.readingMode === 'arabic_only' &&
-                        document.activeElement?.id === 'setting-gloss'
-                      appStore.updateSettings(patch)
-                      if (movesToArabic) {
-                        requestAnimationFrame(() => {
-                          document
-                            .querySelector<HTMLButtonElement>(
-                              '[aria-label="View"] button[aria-label="Arabic"]',
-                            )
-                            ?.focus()
-                        })
-                      }
-                    }}
-                  />
-                </div>
+                <PaperSwitch
+                  id="setting-gloss"
+                  label="Word-by-word translation"
+                  checked={settings.showWordGloss}
+                  checkParams={checkParams}
+                  paintToken={checkPaintToken}
+                  onChange={(checked) => {
+                    const patch = applyWordGloss(settings, checked)
+                    const movesToArabic =
+                      patch.readingMode === 'arabic_only' &&
+                      document.activeElement?.id === 'setting-gloss'
+                    appStore.updateSettings(patch)
+                    if (movesToArabic) {
+                      requestAnimationFrame(() => {
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            '[aria-label="View"] button[aria-label="Arabic"]',
+                          )
+                          ?.focus()
+                      })
+                    }
+                  }}
+                />
               </CustomizeReveal>
               {/* Written under each word, so it needs the word tiles. */}
               <CustomizeReveal visible={scroll && showsWordTiles(settings.readingMode, settings.showWordGloss)}>
