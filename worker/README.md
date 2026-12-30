@@ -3,8 +3,9 @@
 This is a small Cloudflare Worker, deployed from this repository by Cloudflare's
 Git integration with `npx wrangler deploy`. It is not a content host or a
 general-purpose proxy: it accepts only the three Content Sync resources the
-reader requires and three English tafsirs, holds a short-lived OAuth token in Worker memory, and streams
-the response directly to the device's local cache.
+reader requires, three English tafsirs and six English translations, holds a
+short-lived OAuth token in Worker memory, and streams the response directly to
+the device's local cache.
 
 ## One-time Cloudflare setup
 
@@ -44,9 +45,11 @@ The follow-up Android and web clients will use only authenticated Production
 endpoints exposed by this allowlist: Content Sync for `mushafs:1`, English word
 translations `59`, and word transliterations `60`; those three snapshot
 routes; and five fixed verse lookups used to repair known ambiguities in the
-transliteration snapshot. Each English tafsir (`tafsirs:168`, `169`, `817`) is a separate exact
-sync filter with its own snapshot route. The clients validate all 77,428 canonical words and
-every QCF page-font run before advancing the opaque sync checkpoint.
+transliteration snapshot. Each English tafsir (`tafsirs:168`, `169`, `817`) and
+translation (`translations:19`, `22`, `84`, `85`, `95`, `203`) is a separate
+exact sync filter with its own snapshot route; a refusal of one never revokes
+the words. The clients validate all 77,428 canonical words and every QCF
+page-font run before advancing the opaque sync checkpoint.
 
 `GET /api/readings/duri/1`..`4` returns the English of the words ad-Duri recites
 otherwise than Hafs, from QF's Qira'at API and with its own `qiraat.read` token

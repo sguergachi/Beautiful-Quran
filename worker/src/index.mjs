@@ -1,15 +1,20 @@
-import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isTafsirPath } from './timings.mjs'
+import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isExtraTextPath } from './timings.mjs'
 import { createReadings, readingPart } from './readings.mjs'
 
 const RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
 /** Ma'arif al-Qur'an, Ibn Kathir (Abridged) and Tazkirul Quran, in English. Each syncs alone, so none holds up the words. */
 const TAFSIRS = [168, 169, 817]
-const SYNC_FILTERS = new Set([RESOURCES, ...TAFSIRS.map((id) => `tafsirs:${id}`)])
+/** Every English translation our access offers besides Saheeh International, which the apps bundle. */
+const TRANSLATIONS = [19, 22, 84, 85, 95, 203]
+const SYNC_FILTERS = new Set([
+  RESOURCES, ...TAFSIRS.map((id) => `tafsirs:${id}`), ...TRANSLATIONS.map((id) => `translations:${id}`),
+])
 const SNAPSHOTS = new Set([
   '/api/v4/resources/snapshots/mushafs/1',
   '/api/v4/resources/snapshots/word_by_word_translations/59',
   '/api/v4/resources/snapshots/word_by_word_transliterations/60',
   ...TAFSIRS.map((id) => `/api/v4/resources/snapshots/tafsirs/${id}`),
+  ...TRANSLATIONS.map((id) => `/api/v4/resources/snapshots/translations/${id}`),
 ])
 const WORD_SUPPLEMENT_VERSES = new Set(['1:1', '2:181', '8:6', '9:1', '36:52'])
 const ALLOWED_SYNC_KEYS = new Set(['bootstrap', 'resources', 'sync_token', 'cursor', 'per_page'])
@@ -71,7 +76,7 @@ export function createQfProxy(fetchImpl = fetch) {
         const upstream = await qfResponse(env, path)
         if (!upstream.ok) {
           if (await qfRejectedAccess(upstream)) {
-            if (!isTafsirPath(path)) await timings.revoke(env)
+            if (!isExtraTextPath(path)) await timings.revoke(env)
             return failure(403, 'qf_access_revoked', cors)
           }
           if (upstream.status === 410) {
