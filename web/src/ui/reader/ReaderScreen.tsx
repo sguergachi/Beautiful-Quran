@@ -1590,7 +1590,7 @@ export function ReaderScreen({
   const holdingInk = recessingAyahs || heardHere
   const heldAyah = holdingInk ? readerInkAyah(state.activeWord, state.player.nowPlaying?.ayah) : null
   const heldLead = holdingInk && !state.wordTapAwaitingVoice ? state.activeAyah : null
-  // The Mushaf's leaf still releases its ink with the voice.
+  // Known gap: the experimental Mushaf releases its ink on pause; Android's keeps it.
   const inkAyah = recessingAyahs ? heldAyah : null
   const leadAyah = recessingAyahs ? heldLead : null
   const mushafInkActiveWord =

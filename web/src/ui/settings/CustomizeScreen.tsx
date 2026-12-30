@@ -41,7 +41,7 @@ const VIEW_OPTIONS = [
 
 const LAYOUT_OPTIONS = [
   { value: 'scroll' as const, label: 'Scroll' },
-  { value: 'mushaf' as const, label: 'Mushaf' },
+  { value: 'mushaf' as const, label: 'Mushaf (experimental)' },
 ]
 
 const ENGLISH_LEAF_OPTIONS: { value: EnglishLeafText; label: string }[] = [
@@ -159,7 +159,8 @@ export function CustomizeScreen({
             )}
           </section>
   )
-  const layoutSection = (
+  // The mushaf is experimental and off: its layout choice is a developer's.
+  const layoutSection = settings.developerMode && (
     <section className="settings-section">
             <h2>Layout</h2>
             <PaperSegmented

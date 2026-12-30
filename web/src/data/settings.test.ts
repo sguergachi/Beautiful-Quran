@@ -258,3 +258,10 @@ describe('customize reading settings', () => {
     ).toBe('Arabic · English verse marks · Nightfall')
   })
 })
+
+describe('mushaf layout', () => {
+  it('stays on the scroll unless developer mode is on', () => {
+    expect(normalizeSettings({ readingLayout: 'mushaf' }).readingLayout).toBe('scroll')
+    expect(normalizeSettings({ readingLayout: 'mushaf', developerMode: true }).readingLayout).toBe('mushaf')
+  })
+})

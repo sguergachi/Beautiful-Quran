@@ -687,8 +687,9 @@ class AppStore {
   }
 
   updateSettings(patch: Partial<Settings>) {
-    const layoutChanged = patch.readingLayout != null && patch.readingLayout !== this.state.settings.readingLayout
     const settings = normalizeSettings({ ...this.state.settings, ...patch })
+    // Leaving developer mode changes the layout without naming it.
+    const layoutChanged = settings.readingLayout !== this.state.settings.readingLayout
     saveSettings(settings)
     // The words change with the voice, in one commit.
     const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content

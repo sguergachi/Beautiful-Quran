@@ -24,7 +24,7 @@ try {
   await page.addInitScript(() => {
     localStorage.setItem('beautiful-quran-settings', JSON.stringify({
     pagePresentation: 'spread',
-    readingLayout: 'mushaf', readingMode: 'arabic_only', themeMode: 'dark',
+    developerMode: true, readingLayout: 'mushaf', readingMode: 'arabic_only', themeMode: 'dark',
     educationGuidesEnabled: true, gapless5Playback: false,
     }))
     localStorage.setItem('beautiful-quran-education-ayah-rail-v1', '1')
