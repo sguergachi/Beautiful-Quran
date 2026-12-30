@@ -65,3 +65,78 @@ describe('gapless-5 clock', () => {
     expect(player.isAdvancing()).toBe(false)
   })
 })
+
+describe('gapless-5 looping one verse through Web Audio', () => {
+  /** The context's clock, moved by hand so it can lag the library's timers. */
+  let audioSeconds = 0
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    audioSeconds = 0
+    const node = () => ({ connect() {}, disconnect() {} })
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('document', { addEventListener() {}, getElementById: () => null })
+    vi.stubGlobal('gapless5AudioContext', undefined)
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.stubGlobal('AudioContext', class {
+      state = 'running'
+      destination = {}
+      get currentTime() { return audioSeconds }
+      resume() { return Promise.resolve() }
+      createGain() { return { ...node(), gain: { value: 1, linearRampToValueAtTime() {} } } }
+      createBufferSource() {
+        return { ...node(), playbackRate: { value: 1 }, loop: false, start() {}, stop() {} }
+      }
+      decodeAudioData() { return Promise.resolve({ duration: 2 }) }
+    })
+    vi.stubGlobal('XMLHttpRequest', class {
+      status = 200
+      response = {}
+      onload = () => {}
+      open() {}
+      send() { setTimeout(() => this.onload(), 1) }
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  async function looping() {
+    const module = await import('@regosen/gapless-5') as any
+    const Gapless5 = module.Gapless5 ?? module.default.Gapless5 ?? module.default
+    const player = new Gapless5({ useWebAudio: true, useHTML5Audio: false, tracks: ['a.mp3', 'b.mp3'],
+      singleMode: true, loop: true })
+    await vi.advanceTimersByTimeAsync(50)
+    player.play()
+    await vi.advanceTimersByTimeAsync(20)
+    return player
+  }
+  /** Both clocks together, in small steps. */
+  async function run(ms: number, audioRate = 1) {
+    for (let at = 0; at < ms; at += 5) {
+      audioSeconds += 0.005 * audioRate
+      await vi.advanceTimersByTimeAsync(5)
+    }
+  }
+
+  it('announces each repetition only once the audio has wrapped', async () => {
+    const player = await looping()
+    const heard: number[] = []
+    player.onfinishedtrack = () => heard.push(player.getPosition())
+    // The audio's clock a little slow, so the library's timer fires first.
+    await run(9000, 0.99)
+    expect(heard.length).toBeGreaterThanOrEqual(3)
+    for (const position of heard) expect(position).toBeLessThan(200)
+  })
+
+  it('carries on from the same place when repeat is turned off after a loop', async () => {
+    const player = await looping()
+    await run(2500)
+    const before = player.getPosition()
+    player.loop = false
+    player.singleMode = false
+    await run(200)
+    expect(player.getPosition() - before).toBeCloseTo(200, -1)
+  })
+})
