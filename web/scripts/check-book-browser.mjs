@@ -31,6 +31,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
       localStorage.setItem(
         'beautiful-quran-settings',
         JSON.stringify({
+          pagePresentation: 'spread',
           readingLayout: 'mushaf',
           readingMode: 'english_only',
           educationGuidesEnabled: false,

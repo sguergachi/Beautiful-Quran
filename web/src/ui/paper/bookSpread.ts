@@ -3,8 +3,8 @@ import type { PagePresentation } from '../../data/settings'
 import { BOOKMARKS_LAYER, COVER_LAYER, READER_LAYER, SETTINGS_LAYER, type StackLayer } from './stack'
 
 /**
- * Tablets and desktop lay the paper stack open as a book, and every sheet has one
- * place in it: Chapters is the left page (Bookmarks is laid over it), and
+ * Experimental: tablets and desktop can lay the paper stack open as a book, where
+ * every sheet has one place: Chapters is the left page (Bookmarks is laid over it), and
  * the right page is whatever was opened from it — the title page, the
  * chapter being read. Loose sheets always lie over the left page.
  * Phones and narrow windows keep the one-sheet-at-a-time deck.
@@ -19,10 +19,10 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function bookSpreadEnabled(wide: boolean, presentation: PagePresentation): boolean {
-  return wide && presentation === 'facing'
+  return wide && presentation === 'spread'
 }
 
-export function useBookSpread(presentation: PagePresentation = 'facing'): boolean {
+export function useBookSpread(presentation: PagePresentation = 'single'): boolean {
   return useSyncExternalStore(
     subscribe,
     () => bookSpreadEnabled(window.matchMedia(BOOK_SPREAD_QUERY).matches, presentation),

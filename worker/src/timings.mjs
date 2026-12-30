@@ -12,11 +12,12 @@ const METADATA_KEYS = ['schemaVersion', 'reciterId', 'qfReciterId', 'audioSlug',
   'sourceSha256', 'sourceSyncSequence', 'sourceSyncedAtMs', 'normalizerSha256', 'revision']
 
 /**
- * Tafsir is an extra. Refused, it is refused to the client, which drops its copy, but it must
- * never reach the revocation latch and empty every reader's Mushaf.
+ * A tafsir or a further translation is an extra. Refused, it is refused to the client, which drops
+ * its copy, but it must never reach the revocation latch and empty every reader's Mushaf.
  */
-export function isTafsirPath(path) {
-  return /tafsirs(\/|:|%3A)/i.test(path)
+export function isExtraTextPath(path) {
+  // Not `word_by_word_translations`, which the reader cannot do without.
+  return /(^|[/=]|%3B)(tafsirs|translations)(\/|:|%3A)/i.test(path)
 }
 
 /**
@@ -102,7 +103,7 @@ export class TimingController {
       throw error
     }
     if (await qfRejectedAccess(response)) {
-      if (!isTafsirPath(path) && this.global().generation === generation) await this.revoke()
+      if (!isExtraTextPath(path) && this.global().generation === generation) await this.revoke()
       throw new TimingFailure(403, 'qf_access_revoked')
     }
     // An old response cannot revoke a later explicit operator regrant.

@@ -623,12 +623,18 @@ export function runSearchHitWash(
     EASING: CubicBezierEase
   },
   onDone?: () => void,
+  /** The breath's strength each time it changes, for a word the GPU draws. */
+  heard?: (alpha: number) => void,
 ): () => void {
   let cancelled = false
   let cancelCurrent: (() => void) | null = null
 
+  const put = (alpha: number) => {
+    el.style.opacity = String(alpha)
+    heard?.(alpha)
+  }
   const finish = () => {
-    el.style.opacity = '0'
+    put(0)
     el.style.removeProperty('transform')
     el.style.removeProperty('transform-origin')
     el.style.removeProperty('will-change')
@@ -651,16 +657,16 @@ export function runSearchHitWash(
     durationMs: number,
     next: () => void,
   ) => {
-    el.style.opacity = String(from)
+    put(from)
     cancelCurrent = runWash(
       durationMs,
       timing.EASING,
       cubicBezierEase,
       (_p, eased) => {
-        el.style.opacity = String(from + (to - from) * eased)
+        put(from + (to - from) * eased)
       },
       () => {
-        el.style.opacity = String(to)
+        put(to)
         if (!cancelled) next()
       },
     )

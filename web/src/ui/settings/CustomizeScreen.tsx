@@ -370,7 +370,7 @@ export function CustomizeScreen({
             </section>
           </CustomizeReveal>
 
-          {/* Web-only: facing pages exist only where the book spread can open,
+          {/* Web-only: two pages exist only where the book spread can open,
               so the choice is offered there alone, after the reading controls. */}
           {bookSpreadScreen ? (
             <section className="settings-section">
@@ -380,10 +380,10 @@ export function CustomizeScreen({
                 value={settings.pagePresentation}
                 brushParams={brushParams}
                 paintToken={paintToken}
-                options={[{ value: 'facing', label: 'Facing pages' }, { value: 'single', label: 'Single page' }]}
-                onChange={(v) => appStore.updateSettings({ pagePresentation: v === 'single' ? 'single' : 'facing' })}
+                options={[{ value: 'single', label: 'Single page' }, { value: 'spread', label: 'Two pages' }]}
+                onChange={(v) => appStore.updateSettings({ pagePresentation: v === 'spread' ? 'spread' : 'single' })}
               />
-              <p className="settings-caption">A single page gives the text more room on a portrait tablet.</p>
+              <p className="settings-caption">Two pages opens the screen as a book. It is experimental.</p>
             </section>
           ) : null}
 

@@ -317,7 +317,10 @@ export function WordUnit({
     }
     if (flashRef.current) {
       pending++
-      cancels.push(runSearchHitWash(flashRef.current, SearchHitFlash, doneOne))
+      cancels.push(runSearchHitWash(flashRef.current, SearchHitFlash, doneOne, (alpha) => {
+        clock.flash = alpha
+        clock.wake()
+      }))
     }
     if (glossFlashRef.current) {
       pending++
@@ -326,7 +329,11 @@ export function WordUnit({
       )
     }
     if (pending === 0) setFlashMounted(false)
-    return () => cancels.forEach((c) => c())
+    return () => {
+      cancels.forEach((c) => c())
+      clock.flash = 0
+      clock.wake()
+    }
   }, [searchFlash, englishMode, flashMounted])
 
   const rtl = !englishMode
