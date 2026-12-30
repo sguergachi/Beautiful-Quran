@@ -1,14 +1,20 @@
-import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isTafsirPath } from './timings.mjs'
+import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isExtraTextPath } from './timings.mjs'
 import { createReadings, readingPart } from './readings.mjs'
 
 const RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
-/** Ibn Kathir (Abridged), synced on its own checkpoint so it never holds up the words. */
-const TAFSIR_RESOURCES = 'tafsirs:169'
+/** Ma'arif al-Qur'an, Ibn Kathir (Abridged) and Tazkirul Quran, in English. Each syncs alone, so none holds up the words. */
+const TAFSIRS = [168, 169, 817]
+/** Every English translation our access offers besides Saheeh International, which the apps bundle. */
+const TRANSLATIONS = [19, 22, 84, 85, 95, 203]
+const SYNC_FILTERS = new Set([
+  RESOURCES, ...TAFSIRS.map((id) => `tafsirs:${id}`), ...TRANSLATIONS.map((id) => `translations:${id}`),
+])
 const SNAPSHOTS = new Set([
   '/api/v4/resources/snapshots/mushafs/1',
   '/api/v4/resources/snapshots/word_by_word_translations/59',
   '/api/v4/resources/snapshots/word_by_word_transliterations/60',
-  '/api/v4/resources/snapshots/tafsirs/169',
+  ...TAFSIRS.map((id) => `/api/v4/resources/snapshots/tafsirs/${id}`),
+  ...TRANSLATIONS.map((id) => `/api/v4/resources/snapshots/translations/${id}`),
 ])
 const WORD_SUPPLEMENT_VERSES = new Set(['1:1', '2:181', '8:6', '9:1', '36:52'])
 const ALLOWED_SYNC_KEYS = new Set(['bootstrap', 'resources', 'sync_token', 'cursor', 'per_page'])
@@ -70,7 +76,7 @@ export function createQfProxy(fetchImpl = fetch) {
         const upstream = await qfResponse(env, path)
         if (!upstream.ok) {
           if (await qfRejectedAccess(upstream)) {
-            if (!isTafsirPath(path)) await timings.revoke(env)
+            if (!isExtraTextPath(path)) await timings.revoke(env)
             return failure(403, 'qf_access_revoked', cors)
           }
           if (upstream.status === 410) {
@@ -159,7 +165,7 @@ function allowedContentPath(url) {
     const bootstrap = url.searchParams.get('bootstrap')
     const token = url.searchParams.get('sync_token')
     if (bootstrap !== null && bootstrap !== 'true') return null
-    if ((resources !== RESOURCES && resources !== TAFSIR_RESOURCES) || (bootstrap === 'true') === Boolean(token)) return null
+    if (!SYNC_FILTERS.has(resources) || (bootstrap === 'true') === Boolean(token)) return null
     return url.pathname + url.search
   }
   if (SNAPSHOTS.has(url.pathname) && url.searchParams.size === 0) return url.pathname

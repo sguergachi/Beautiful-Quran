@@ -167,10 +167,11 @@ test('temporary OAuth/content errors recover through the real proxy and SQLite w
   }
 })
 
-test('a refusal of tafsir alone leaves every reader their Mushaf', async (t) => {
-  const f = integratedFixture(t, async (url) => /tafsirs/.test(decodeURIComponent(url))
+test('a refusal of a tafsir or translation alone leaves every reader their Mushaf', async (t) => {
+  const f = integratedFixture(t, async (url) => /tafsirs|[/=]translations[/:]/.test(decodeURIComponent(url))
     ? Response.json({ success: false, type: 'insufficient_scope' }, { status: 403 }) : healthyQf(url))
-  for (const path of ['/api/v4/resources/sync?bootstrap=true&resources=tafsirs%3A169', '/api/v4/resources/snapshots/tafsirs/169']) {
+  for (const path of ['/api/v4/resources/sync?bootstrap=true&resources=tafsirs%3A169', '/api/v4/resources/snapshots/tafsirs/169',
+    '/api/v4/resources/sync?bootstrap=true&resources=translations%3A19', '/api/v4/resources/snapshots/translations/19']) {
     const refused = await f.proxy.fetch(request(path), f.env)
     assert.equal(refused.status, 403)
     assert.deepEqual(await refused.json(), { error: { code: 'qf_access_revoked' } })

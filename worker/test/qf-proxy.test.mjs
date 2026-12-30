@@ -106,16 +106,25 @@ test('allows only declared resource snapshots', async () => {
   assert.equal(denied.status, 404)
 })
 
-test('syncs the one tafsir on its own checkpoint', async () => {
+test('syncs each English tafsir and translation on its own checkpoint', async () => {
   const proxy = createQfProxy(async (url) => {
     if (url.includes('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 3_600 })
     return Response.json({ ok: true })
   })
   const status = async (path) => (await proxy.fetch(new Request(`https://worker.example/api/v4/resources${path}`), env)).status
-  assert.equal(await status('/sync?bootstrap=true&resources=tafsirs%3A169'), 200)
-  assert.equal(await status('/sync?sync_token=t&resources=tafsirs%3A169'), 200)
-  assert.equal(await status('/snapshots/tafsirs/169'), 200)
-  assert.equal(await status('/sync?bootstrap=true&resources=tafsirs%3A168'), 404)
+  for (const id of [168, 169, 817]) {
+    assert.equal(await status(`/sync?bootstrap=true&resources=tafsirs%3A${id}`), 200)
+    assert.equal(await status(`/sync?sync_token=t&resources=tafsirs%3A${id}`), 200)
+    assert.equal(await status(`/snapshots/tafsirs/${id}`), 200)
+  }
+  for (const id of [19, 22, 84, 85, 95, 203]) {
+    assert.equal(await status(`/sync?bootstrap=true&resources=translations%3A${id}`), 200)
+    assert.equal(await status(`/snapshots/translations/${id}`), 200)
+  }
+  assert.equal(await status('/sync?bootstrap=true&resources=translations%3A57'), 404)
+  assert.equal(await status('/snapshots/translations/20'), 404)
+  assert.equal(await status('/sync?bootstrap=true&resources=tafsirs%3A14'), 404)
+  assert.equal(await status('/sync?bootstrap=true&resources=tafsirs%3A168%3Btafsirs%3A169'), 404)
   assert.equal(await status('/sync?bootstrap=true&resources=mushafs%3A1%3Btafsirs%3A169'), 404)
 })
 
