@@ -268,7 +268,7 @@ p.verse-annotation-text:focus-visible {
 .verse-tafsir-inner {
   min-height: 0;
   overflow: hidden;
-  font-family: 'Salawat', var(--font-body);
+  font-family: 'Tafsir Arabic', var(--font-body);
   font-size: calc(15px * (0.9 + 0.1 * var(--font-scale, 1)));
   line-height: calc(22px * (0.9 + 0.1 * var(--font-scale, 1)));
   font-feature-settings: var(--features-prose);
@@ -292,7 +292,6 @@ p.verse-annotation-text:focus-visible {
   color: var(--ink-rung-body);
 }
 .verse-tafsir p[data-kind='arabic'] {
-  font-family: 'Noto Naskh Arabic', serif;
   font-size: 1.25em;
   line-height: 1.8;
 }

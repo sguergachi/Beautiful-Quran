@@ -69,6 +69,7 @@ export class ReaderFocusController {
   /** Ordered focus keys matching document order (basmalah 0, then ayahs). */
   private blockOrder: number[] = []
   private cacheValid = false
+  private cachedHeight = 0
   private resizeObserver: ResizeObserver | null = null
 
   bind(scrollEl: HTMLElement | null, lastAyahNumber: number, topGuardPx = 0) {
@@ -314,7 +315,8 @@ export class ReaderFocusController {
   private ensureCache() {
     const el = this.scrollEl
     if (!el) return
-    if (this.cacheValid && this.blockOrder.length > 0) {
+    // The height tells of a verse that grew or shrank in place, as a passage of tafsir unfolds.
+    if (this.cacheValid && this.blockOrder.length > 0 && el.scrollHeight === this.cachedHeight) {
       // Cheap staleness check: first cached node still connected.
       const first = this.blockGeom.get(this.blockOrder[0]!)
       if (first?.el.isConnected) return
@@ -339,6 +341,7 @@ export class ReaderFocusController {
       })
       this.blockOrder.push(key)
     }
+    this.cachedHeight = el.scrollHeight
     this.cacheValid = true
   }
 

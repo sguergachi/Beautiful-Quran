@@ -86,6 +86,7 @@ import { annotationFor } from '../../data/annotations'
 import { tafsirCache } from '../../data/tafsir'
 import type { TafsirPassage } from '../../shared/Tafsir'
 import { FoldTafsirPill } from './FoldTafsirPill'
+import { HoldVerse } from './HoldVerse'
 import { BackToPlacePill, ReturnPill } from './ReturnPill'
 import { ReciterButton, ReciterPanel } from './ReciterPicker'
 import { WAY_BACK_MS } from './chapterPlace'
@@ -2009,6 +2010,13 @@ export function ReaderScreen({
             />
           )}
 
+          <HoldVerse
+            verse={() => document.getElementById(`ayah-${readingAyah}`)}
+            page={content?.surah.id}
+            commentary={tafsir}
+            reciting={recitingActive}
+            enabled={isTop && !mushaf && initialFocusSettled}
+          />
           {/* The last to ask for the foot: the others are passing offers. */}
           {mushaf || wayBack != null || footTaken || recitingActive ? null : <FoldTafsirPill />}
 

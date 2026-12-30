@@ -17,6 +17,14 @@ const METADATA_KEYS = ['schemaVersion', 'reciterId', 'qfReciterId', 'audioSlug',
  * it: a 401 after the token retry, or QF's documented authorization-error 403.
  * Edge blocks and throttling are outages that recover on the next request.
  */
+/**
+ * Tafsir is an extra. Refused, it is refused to the client, which drops its copy, but it must
+ * never reach the revocation latch and empty every reader's Mushaf.
+ */
+export function isTafsirPath(path) {
+  return /tafsirs(\/|:|%3A)/i.test(path)
+}
+
 export async function qfRejectedAccess(response) {
   if (response.status === 401) return true
   if (response.status !== 403) return false
@@ -94,7 +102,7 @@ export class TimingController {
       throw error
     }
     if (await qfRejectedAccess(response)) {
-      if (this.global().generation === generation) await this.revoke()
+      if (!isTafsirPath(path) && this.global().generation === generation) await this.revoke()
       throw new TimingFailure(403, 'qf_access_revoked')
     }
     // An old response cannot revoke a later explicit operator regrant.

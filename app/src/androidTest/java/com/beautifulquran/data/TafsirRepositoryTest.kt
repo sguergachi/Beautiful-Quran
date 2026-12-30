@@ -25,14 +25,20 @@ class TafsirRepositoryTest {
     private val dir = File(target.cacheDir, "tafsir-test")
     private val scope = CoroutineScope(Dispatchers.IO)
     private var failure: Exception? = null
-    private var revoked = 0
+    private var wanted = true
+    private var downloads = 0
+    private var duringDownload: () -> Unit = {}
     private var next: () -> QfSyncPage = { page(QfContentChange.Snapshot(TAFSIR_RESOURCE, SNAPSHOT)) }
 
     private val repository by lazy {
         TafsirRepository(
             object : QfContentSyncApi {
                 override suspend fun sync(request: QfSyncRequest) = failure?.let { throw it } ?: next()
-                override suspend fun snapshot(relativePath: String) = QfSnapshot(TAFSIR_RESOURCE, file = snapshotFile())
+                override suspend fun snapshot(relativePath: String): QfSnapshot {
+                    downloads++
+                    duringDownload()
+                    return QfSnapshot(TAFSIR_RESOURCE, file = snapshotFile())
+                }
             },
             QfContentCacheDatabase(object : ContextWrapper(target) {
                 override fun getNoBackupFilesDir(): File = dir
@@ -40,7 +46,7 @@ class TafsirRepositoryTest {
             scope,
             // One long chapter, then a short one numbered on from it.
             ayahCounts = { listOf(1_997, 3) },
-            onAccessRevoked = { revoked++ },
+            wanted = { wanted },
         )
     }
 
@@ -99,8 +105,29 @@ class TafsirRepositoryTest {
         failure = QfAccessRevokedException()
         syncTo(1)
         assertTrue(repository.passages(1).isEmpty())
-        Thread.sleep(200)
-        assertEquals(1, revoked)
+    }
+
+    @Test
+    fun nothingIsDownloadedUntilItIsSwitchedOn() = runBlocking {
+        wanted = false
+        repository.refreshIfNeeded()
+        Thread.sleep(500)
+        assertEquals(0, downloads)
+        wanted = true
+        syncTo(1)
+        assertEquals(1, downloads)
+    }
+
+    @Test
+    fun aPurgeDuringTheDownloadIsNotUndoneByIt() = runBlocking {
+        duringDownload = { repository.clear() }
+        repository.refreshIfNeeded()
+        Thread.sleep(3_000)
+        assertEquals(1, downloads)
+        assertTrue(repository.passages(1).isEmpty())
+        duringDownload = {}
+        syncTo(2)
+        assertEquals(1_997, repository.passages(1).size)
     }
 
     private companion object {

@@ -15,7 +15,6 @@ import {
   object,
   refreshDue,
   relativePath,
-  runtimeMushafCache,
   string,
 } from './runtimeMushaf'
 import { tafsirPassage, type TafsirPassage } from '../shared/Tafsir'
@@ -92,7 +91,6 @@ export class TafsirCache {
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
     private readonly now: () => number = Date.now,
     private readonly minimumPassages = MIN_PASSAGES,
-    private readonly onRevoked: () => void = () => undefined,
   ) {}
 
   /** Called when the stored commentary changes. */
@@ -101,14 +99,19 @@ export class TafsirCache {
     return () => this.listeners.delete(listener)
   }
 
-  async restore(): Promise<void> {
+  /** [wanted]: switched on. Nothing is downloaded before that. */
+  async restore(wanted: boolean): Promise<void> {
     this.state = await this.store.get().catch(() => null)
     if (this.state) this.notify()
-    await this.refreshIfNeeded()
+    await this.refreshIfNeeded(wanted)
   }
 
-  /** Launch and connectivity hook: syncs when the copy is missing or six days old. */
-  refreshIfNeeded(): Promise<void> {
+  /**
+   * Launch, connectivity and switch hook: syncs a copy that is missing or six days old.
+   * One already here keeps up to date while switched off, as its licence asks.
+   */
+  refreshIfNeeded(wanted: boolean): Promise<void> {
+    if (!this.state && !wanted) return Promise.resolve()
     this.retry.attempt = 0
     return this.refresh()
   }
@@ -140,7 +143,6 @@ export class TafsirCache {
       console.warn('[tafsir] refresh failed', error)
       if (error instanceof AccessRevoked) {
         await this.clear()
-        this.onRevoked()
       } else if (typeof window !== 'undefined' && this.retry.attempt < RETRY_DELAYS_MS.length) {
         this.retry.timer = window.setTimeout(() => void this.refresh(), RETRY_DELAYS_MS[this.retry.attempt++])
       }
@@ -227,5 +229,4 @@ function put(rows: Map<number, TafsirRow>, record: Record<string, unknown>) {
   })
 }
 
-export const tafsirCache = new TafsirCache(QF_CONTENT_BASE_URL, undefined, undefined, undefined, undefined,
-  () => void runtimeMushafCache.revoke())
+export const tafsirCache = new TafsirCache(QF_CONTENT_BASE_URL)

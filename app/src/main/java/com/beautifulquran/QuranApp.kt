@@ -37,6 +37,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class QuranApp : Application() {
@@ -112,7 +114,8 @@ class QuranApp : Application() {
             QfContentCacheDatabase(this, "qf-tafsir-cache.db"),
             appScope,
             ayahCounts = { repository.surahs().map { it.ayahCount } },
-            onAccessRevoked = { runtimeMushaf?.clearRevokedContent() },
+            // A network callback can come before the settings are read; their own hook follows.
+            wanted = { ::settings.isInitialized && settings.settings.value.tafsirEnabled },
         )
         repository = QuranRepository(
             database,
@@ -125,9 +128,6 @@ class QuranApp : Application() {
             runtimeMushaf?.refreshIfNeeded()
             // Word times are bundled for every voice; earlier versions kept six of them here.
             SQLiteDatabase.deleteDatabase(File(noBackupFilesDir, "qf-timing-cache.db"))
-            // The words hold the entrance on a new install, so they download first.
-            runtimeMushaf?.awaitSettled()
-            tafsir.refreshIfNeeded()
         }
         if (runtimeMushaf != null) {
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
@@ -146,6 +146,11 @@ class QuranApp : Application() {
         lexicon = LexiconRepository(LexiconDatabase(this))
         dictionary = DictionaryRepository(DictionaryDatabase(this))
         settings = DevProfiling.trace("settingsInit") { SettingsRepository(this) }
+        appScope.launch {
+            // The words hold the entrance on a new install, so they download first.
+            runtimeMushaf?.awaitSettled()
+            settings.settings.map { it.tafsirEnabled }.distinctUntilChanged().collect { tafsir.refreshIfNeeded() }
+        }
         englishBookCache = EnglishBookCache(this)
         bookmarks = DevProfiling.trace("bookmarksInit") { BookmarkRepository(this) }
         annotations = AnnotationRepository(this)

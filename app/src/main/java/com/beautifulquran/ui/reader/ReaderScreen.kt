@@ -1023,9 +1023,14 @@ fun ReaderScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    // Commentary opens under several verses at once: when it arrives, and when the voice stops.
+    // Commentary opens under several verses at once, when it arrives and when the voice stops,
+    // and closes under them when switched off.
+    val hadTafsir = remember { booleanArrayOf(false) }
     LaunchedEffect(tafsirForSurah.value, recitingActive, initialFocusSettled) {
-        if (tafsirForSurah.value.isEmpty() || recitingActive || !initialFocusSettled) return@LaunchedEffect
+        val has = tafsirForSurah.value.isNotEmpty()
+        if (!has && !hadTafsir[0]) return@LaunchedEffect
+        hadTafsir[0] = has
+        if (recitingActive || !initialFocusSettled) return@LaunchedEffect
         focusController.holdFocusedAyah(ANNOTATION_FADE_MS + 100)
     }
     // How far each verse's commentary is unfolded, by verse; folded ones are absent.

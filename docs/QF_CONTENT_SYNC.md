@@ -129,7 +129,8 @@ succeeds.
 ## Tafsir
 
 Ibn Kathir (abridged, English) is Content Sync resource `tafsirs:169`, fetched
-only while the reader's Tafsir switch is on.
+once the reader's Tafsir switch is first turned on. A copy already on the device
+keeps up to date after that, switched on or off.
 
 - **Its own sync and its own file.** A bootstrap empties the file it fills, so
   tafsir has a separate checkpoint and cache: `noBackupFilesDir/qf-tafsir-cache.db`
@@ -138,7 +139,9 @@ only while the reader's Tafsir switch is on.
 - **Size.** About 3.6 MB compressed, 12.6 MB of text.
 - **Age.** It refreshes at day six like the words. It has no non-Content-Sync
   rows, so an overdue copy stays readable offline until the next sync.
-- **Purge.** Confirmed QF access rejection, from either sync, removes it.
+- **Purge.** Confirmed QF access rejection, from either sync, removes it. A
+  refusal of tafsir alone removes only tafsir: the Worker never lets it reach the
+  revocation latch that empties every reader's Mushaf.
 - **Credit.** The source is named on every passage and in Acknowledgements.
 - Rows name a verse range (`start_verse_id`..`end_verse_id`); rows with no text
   belong to a passage held by another verse and are skipped.

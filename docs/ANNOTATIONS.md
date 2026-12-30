@@ -248,11 +248,12 @@ whole work once (about 3.6 MB) and keeps it for offline reading; see
   wherever the shorter page would have landed.
 - **Type.** Upright book face in secondary ink, never the maroon italic: the
   scholar's words and the reader's must not be confusable. Quoted Arabic is set
-  right to left, in Scheherazade on Android and Noto Naskh on web, where a
-  one-glyph font (`salawat.woff2`) draws the ﷺ that would otherwise overlap lines.
+  right to left in Scheherazade, which on web is a renamed cut of its Arabic
+  (`tafsir_arabic.woff2`). It also draws the ﷺ in the prose, which other fonts
+  set over the lines around it.
 - **Recitation** clears it from the page as it does notes. The verse being read
-  is held still while the commentary above it closes or returns
-  (`ReaderFocusController.holdFocusedAyah`); otherwise Play starts from
+  is held still when the commentary returns, arrives, or is switched off
+  (`ReaderFocusController.holdFocusedAyah`, web `HoldVerse`); otherwise Play starts from
   whichever verse slid into its place.
 - Only the scrolling reader shows it. A Mushaf page has no room for it.
 

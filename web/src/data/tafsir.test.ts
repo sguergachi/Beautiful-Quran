@@ -25,18 +25,17 @@ function setup(saved: StoredTafsir | null = null) {
       row(1, '1:1', 1, '<p>Opening</p>'),
     ] }),
   }
-  const onRevoked = vi.fn()
   const cache = new TafsirCache('https://content.example', store, (async (url: string) => {
     paths.push(url)
     return answers[url.includes('/snapshots/') ? 'snapshot' : 'sync']!()
-  }) as unknown as typeof fetch, () => now, 1, onRevoked)
-  return { cache, paths, answers, onRevoked, stored: () => stored, later: (ms: number) => { now += ms } }
+  }) as unknown as typeof fetch, () => now, 1)
+  return { cache, paths, answers, stored: () => stored, later: (ms: number) => { now += ms } }
 }
 
 describe('TafsirCache', () => {
   it('sets a group\'s passage under its last verse', async () => {
     const { cache } = setup()
-    await cache.restore()
+    await cache.restore(true)
     const passages = cache.passages(108)
     expect([...passages.keys()]).toEqual([3])
     expect(passages.get(3)).toMatchObject({ fromAyah: 1, toAyah: 3 })
@@ -47,9 +46,9 @@ describe('TafsirCache', () => {
 
   it('opens from the saved copy without a request, then syncs from its checkpoint', async () => {
     const first = setup()
-    await first.cache.restore()
+    await first.cache.restore(true)
     const { cache, paths, answers, later } = setup(first.stored())
-    await cache.restore()
+    await cache.restore(true)
     expect(paths).toEqual([])
     expect(cache.passages(108).size).toBe(1)
 
@@ -58,46 +57,58 @@ describe('TafsirCache', () => {
       { type: 'ROW_UPDATE', ...resource, record_type: 'tafsir', record_key: '1', data: row(1, '1:1', 1, '<p>Changed</p>') },
       { type: 'ROW_DELETE', ...resource, record_type: 'tafsir', record_key: '6205' },
     ], 'second'))
-    await cache.refreshIfNeeded()
+    await cache.refreshIfNeeded(true)
     expect(paths).toHaveLength(1)
     expect(paths[0]).toContain('sync_token=token')
     expect(cache.passages(1).get(1)?.excerpt()).toBe('Changed')
     expect(cache.passages(108).size).toBe(0)
   })
 
+  it('downloads nothing until it is switched on, then keeps its copy current', async () => {
+    const { cache, paths, later } = setup()
+    await cache.restore(false)
+    await cache.refreshIfNeeded(false)
+    expect(paths).toEqual([])
+    await cache.refreshIfNeeded(true)
+    expect(cache.passages(108).size).toBe(1)
+    const calls = paths.length
+    later(6 * DAY + 1)
+    await cache.refreshIfNeeded(false)
+    expect(paths.length).toBeGreaterThan(calls)
+  })
+
   it('keeps an old copy readable while offline', async () => {
     const { cache, answers, later } = setup()
-    await cache.restore()
+    await cache.restore(true)
     later(30 * DAY)
     answers.sync = () => new Response('{}', { status: 503 })
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    await cache.refreshIfNeeded()
+    await cache.refreshIfNeeded(true)
     expect(cache.passages(108).size).toBe(1)
   })
 
   it('starts over when its checkpoint is refused', async () => {
     const { cache, paths, answers, later } = setup()
-    await cache.restore()
+    await cache.restore(true)
     later(7 * DAY)
     const fresh = answers.sync!
     answers.sync = () => {
       answers.sync = fresh
       return new Response('{}', { status: 410 })
     }
-    await cache.refreshIfNeeded()
+    await cache.refreshIfNeeded(true)
     expect(paths.at(-2)).toContain('bootstrap=true')
     expect(cache.passages(108).size).toBe(1)
   })
 
   it('clears everything when access is withdrawn', async () => {
-    const { cache, answers, later, onRevoked, stored } = setup()
-    await cache.restore()
+    const { cache, answers, later, stored } = setup()
+    await cache.restore(true)
     later(7 * DAY)
     answers.sync = () => Response.json({ error: { code: 'qf_access_revoked' } }, { status: 403 })
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    await cache.refreshIfNeeded()
+    await cache.refreshIfNeeded(true)
     expect(cache.passages(108).size).toBe(0)
     expect(stored()).toBeNull()
-    expect(onRevoked).toHaveBeenCalledOnce()
   })
 })

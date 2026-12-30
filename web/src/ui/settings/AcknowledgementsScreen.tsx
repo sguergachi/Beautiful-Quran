@@ -37,7 +37,7 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
   },
   {
     title: 'English typeface',
-    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. The ﷺ in the tafsir is cut from Scheherazade New by SIL Global (SIL OFL 1.1). Font licenses accompany the app.',
+    body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. The tafsir’s Arabic is cut from Scheherazade New by SIL Global (SIL OFL 1.1). Font licenses accompany the app.',
   },
   {
     title: 'Arabic typefaces and ad-Duri text',

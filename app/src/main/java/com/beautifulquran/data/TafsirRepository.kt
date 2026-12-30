@@ -28,7 +28,8 @@ class TafsirRepository(
     private val scope: CoroutineScope,
     /** Verses in each chapter, in order: the rows are numbered through the whole book. */
     private val ayahCounts: suspend () -> List<Int>,
-    private val onAccessRevoked: () -> Unit,
+    /** Whether the reader has switched it on: nothing is downloaded before that. */
+    private val wanted: () -> Boolean,
 ) {
     private val _revision = MutableStateFlow(0)
 
@@ -36,18 +37,27 @@ class TafsirRepository(
     val revision: StateFlow<Int> = _revision
 
     private val syncer = QfContentSyncer(api, store, validate = {
+        // Inside the store's transaction, so a purge during the download undoes the save.
+        if (syncGeneration != generation) throw CancellationException("QF tafsir was purged during its sync")
         check(store.count(TAFSIR_RESOURCE) >= MIN_ROWS) { "QF tafsir is incomplete" }
     })
     private var job: Job? = null
     @Volatile private var syncing = false
+    /** Moves when the copy is purged. */
+    @Volatile private var generation = 0
+    @Volatile private var syncGeneration = 0
 
-    /** Launch and connectivity hook: syncs when the copy is missing or six days old. */
+    /**
+     * Launch, connectivity and switch hook: syncs a copy that is missing or six days old.
+     * One already here keeps up to date while switched off, as its licence asks.
+     */
     @Synchronized
     fun refreshIfNeeded() {
         if (syncing) return
         job?.cancel()
         job = scope.launch {
             val age = store.state(FILTER)?.let { System.currentTimeMillis() - it.updatedAtMs }
+            if (age == null && !wanted()) return@launch
             if (age != null && age in 0..QF_REVALIDATE_AFTER_MS) return@launch
             for (retryDelay in RETRY_DELAYS_MS) {
                 if (sync()) return@launch
@@ -59,13 +69,14 @@ class TafsirRepository(
     /** False when it is worth trying again. */
     private suspend fun sync(): Boolean {
         syncing = true
+        syncGeneration = generation
         try {
             if (syncer.sync(FILTER)) _revision.update { it + 1 }
         } catch (error: CancellationException) {
             throw error
         } catch (error: QfAccessRevokedException) {
+            // Only this: the words' own sync finds out for itself if everything was withdrawn.
             clear()
-            onAccessRevoked()
         } catch (error: Exception) {
             android.util.Log.w("Tafsir", "sync failed", error)
             return false
@@ -76,6 +87,7 @@ class TafsirRepository(
     }
 
     fun clear() {
+        generation++
         store.clear()
         _revision.update { it + 1 }
     }

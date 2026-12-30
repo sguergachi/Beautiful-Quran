@@ -23,15 +23,15 @@
   font-display: swap;
 }
 /*
- * The one glyph of Ibn Kathir's prose the English face lacks, U+FDFA: other fonts draw it
- * over the lines around it. Cut from Scheherazade New (SIL OFL 1.1), which sets it on Android,
- * and renamed as its licence asks.
+ * Ibn Kathir's quoted Arabic and the U+FDFA in his prose, which other fonts draw over the
+ * lines around it. Cut from Scheherazade New (SIL OFL 1.1), which sets both on Android, and
+ * renamed as its licence asks.
  */
 @font-face {
-  font-family: 'Salawat';
-  src: url('./fonts/salawat.woff2') format('woff2');
+  font-family: 'Tafsir Arabic';
+  src: url('./fonts/tafsir_arabic.woff2') format('woff2');
   font-display: swap;
-  unicode-range: U+FDFA;
+  unicode-range: U+0600-06FF, U+FDFA;
 }
 /*
  * Junicode 2 (Peter S. Baker, SIL OFL 1.1), set as Garamond — the English

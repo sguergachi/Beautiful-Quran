@@ -1,4 +1,4 @@
-import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus } from './timings.mjs'
+import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isTafsirPath } from './timings.mjs'
 import { createReadings, readingPart } from './readings.mjs'
 
 const RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
@@ -70,7 +70,7 @@ export function createQfProxy(fetchImpl = fetch) {
         const upstream = await qfResponse(env, path)
         if (!upstream.ok) {
           if (await qfRejectedAccess(upstream)) {
-            await timings.revoke(env)
+            if (!isTafsirPath(path)) await timings.revoke(env)
             return failure(403, 'qf_access_revoked', cors)
           }
           if (upstream.status === 410) {

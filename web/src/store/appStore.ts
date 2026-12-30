@@ -361,7 +361,7 @@ class AppStore {
     tafsirCache.subscribe(() => this.set({ tafsirRevision: this.state.tafsirRevision + 1 }))
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
-      void tafsirCache.refreshIfNeeded()
+      void tafsirCache.refreshIfNeeded(this.state.settings.tafsirEnabled)
       readingEnglish.retry()
       this.retryTimings()
     })
@@ -543,7 +543,7 @@ class AppStore {
         loadLabel: '',
         loadProgress: 1,
       })
-      void tafsirCache.restore()
+      void tafsirCache.restore(this.state.settings.tafsirEnabled)
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
       void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
@@ -700,6 +700,7 @@ class AppStore {
     // The words change with the voice, in one commit.
     const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content
     this.set({ settings, ...(content ? { content: QuranRepository.surahContent(content.surah.id) } : null) })
+    if (patch.tafsirEnabled) void tafsirCache.refreshIfNeeded(true)
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)

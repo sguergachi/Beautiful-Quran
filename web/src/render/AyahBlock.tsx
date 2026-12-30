@@ -366,7 +366,7 @@ function AyahBlockInner({
         const target = event.target as HTMLElement
         if (gathering) {
           // Words toggle through their own handler; never toggle twice.
-          if (target.closest('button, [data-reader-word]')) return
+          if (target.closest('button, [data-reader-word], .verse-tafsir')) return
           paperToggleHaptic(gatherOrdinal == null)
           onVerseBodyTap?.()
           return
