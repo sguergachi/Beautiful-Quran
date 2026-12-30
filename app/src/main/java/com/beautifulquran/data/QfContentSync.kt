@@ -173,7 +173,11 @@ class QfContentSyncer(
 
         try {
             while (true) {
-                check(++pageCount <= MAX_SYNC_PAGES) { "Content Sync exceeded page limit" }
+                pageCount++
+                if (firstRequest is QfSyncRequest.Incremental && pageCount > MAX_CATCH_UP_PAGES) {
+                    throw QfResyncRequiredException()
+                }
+                check(pageCount <= MAX_SYNC_PAGES) { "Content Sync exceeded page limit" }
                 val page = api.sync(request)
                 changes += page.changes
                 page.changes.filterIsInstance<QfContentChange.Snapshot>().forEach { change ->
@@ -207,6 +211,13 @@ class QfContentSyncer(
 }
 
 private const val MAX_SYNC_PAGES = 100
+
+/**
+ * A page holds 50 edits, so past this a fresh copy is the cheaper way to catch up, and the
+ * only one that always ends: on 2026-12-27 QF edited 5,500 glosses at once (111 pages), and
+ * every older checkpoint failed at [MAX_SYNC_PAGES] on each try until its words expired.
+ */
+private const val MAX_CATCH_UP_PAGES = 10
 
 /** QF returns relative API paths; accepting absolute URLs would enable host injection. */
 internal fun requireRelativeApiPath(path: String) {

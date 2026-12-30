@@ -337,6 +337,8 @@ export class RuntimeMushafCache {
     let path = firstPath
     let token: string | null = null
     for (let page = 0; page < 100; page += 1) {
+      // Past this a fresh copy is the cheaper catch-up, and the one that always ends.
+      if (page >= MAX_CATCH_UP_PAGES && !firstPath.includes('bootstrap=true')) throw new ResyncRequired()
       const sync = object(object(await this.get(path)).sync)
       const mutations = array(sync.mutations).map(object)
       const snapshotCount = mutations.filter((mutation) =>
@@ -648,6 +650,9 @@ function wordSupplements(verseKey: string, response: Record<string, unknown>) {
   if (!rows.length) throw new Error(`QF verse supplement ${verseKey} has no words`)
   return rows
 }
+
+/** Android `MAX_CATCH_UP_PAGES`: 50 edits a page, and QF once made 5,500 at a time. */
+export const MAX_CATCH_UP_PAGES = 10
 
 export class ResyncRequired extends Error {}
 export class AccessRevoked extends Error {}

@@ -40,6 +40,33 @@ class QfContentSyncTest {
     }
 
     @Test
+    fun `a catch-up of too many pages starts over with a fresh copy`() = runBlocking {
+        val store = FakeStore(QfSyncState(filter, "old-token", 1L))
+        val requests = mutableListOf<QfSyncRequest>()
+        val api = object : QfContentSyncApi {
+            override suspend fun sync(request: QfSyncRequest): QfSyncPage {
+                requests += request
+                return if (request is QfSyncRequest.Bootstrap) {
+                    QfSyncPage(
+                        listOf(QfContentChange.Snapshot(resource, "/api/v4/resources/snapshots/recitations/7")),
+                        null, "new-token",
+                    )
+                } else {
+                    QfSyncPage(listOf(QfContentChange.Upsert(row)), "/api/v4/resources/sync?cursor=more", null)
+                }
+            }
+
+            override suspend fun snapshot(relativePath: String) = QfSnapshot(resource, listOf(row))
+        }
+
+        QfContentSyncer(api, store).sync(filter)
+
+        assertEquals("new-token", store.savedState?.token)
+        assertEquals(11, requests.size)
+        assertEquals(QfSyncRequest.Bootstrap(filter), requests.last())
+    }
+
+    @Test
     fun `failed snapshot never advances checkpoint`() = runBlocking {
         val store = FakeStore(QfSyncState(filter, "old-token", 1L))
         val api = object : QfContentSyncApi {

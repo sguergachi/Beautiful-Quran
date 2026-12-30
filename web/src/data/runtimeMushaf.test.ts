@@ -235,6 +235,30 @@ describe('RuntimeMushafCache', () => {
     expect(cache.word(5, 1, 1)?.translation_en).toBe('O')
   })
 
+  it('starts over with a fresh copy when a catch-up runs to too many pages', async () => {
+    const first = await seeded()
+    const calls: string[] = []
+    const answer = fetcher(calls)
+    const cache = new RuntimeMushafCache(
+      'https://content.example', first.store, (async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (!url.includes('sync_token=') && !url.includes('cursor=')) return answer(input)
+        calls.push(url)
+        return response({ sync: {
+          has_more: true, next_page_url: '/api/v4/resources/sync?cursor=more', next_sync_token: null, mutations: [],
+        } })
+      }) as typeof fetch,
+      () => QF_REVALIDATE_AFTER_MS + 101, 2, () => canonical, [106],
+    )
+
+    await cache.restore()
+    await cache.refresh()
+
+    expect(calls.filter((url) => url.includes('sync_token=') || url.includes('cursor='))).toHaveLength(10)
+    expect(calls[10]).toContain('bootstrap=true')
+    expect(cache.status().phase).toBe('fresh')
+  })
+
   it('keeps the prior cache when replacement data fails validation', async () => {
     const first = await seeded()
     const calls: string[] = []

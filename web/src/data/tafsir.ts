@@ -5,6 +5,7 @@
  */
 import {
   AccessRevoked,
+  MAX_CATCH_UP_PAGES,
   QF_CONTENT_BASE_URL,
   RETRY_DELAYS_MS,
   ResyncRequired,
@@ -171,6 +172,7 @@ export class TafsirCache {
     const checkpoint = previous ? `sync_token=${encodeURIComponent(previous.token)}` : 'bootstrap=true'
     let path = `/api/v4/resources/sync?${checkpoint}&resources=${encodeURIComponent(RESOURCE)}`
     for (let page = 0; page < 100; page += 1) {
+      if (page >= MAX_CATCH_UP_PAGES && previous) throw new ResyncRequired()
       const sync = object(object(await this.get(path)).sync)
       for (const mutation of array(sync.mutations).map(object)) {
         requireTafsir(mutation)
