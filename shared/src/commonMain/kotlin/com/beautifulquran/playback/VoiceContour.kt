@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * the contour never trails the voice. Heights only mean something against each
  * other: 1 is a climb of [SEMITONES] or a swell of [DECIBELS].
  */
-internal class VoiceContour private constructor(
+class VoiceContour private constructor(
     private val height: FloatArray,
     private val hopMs: Double,
     private val originMs: Double,

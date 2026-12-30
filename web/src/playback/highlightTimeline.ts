@@ -3,6 +3,7 @@ import type { PreparedTimings } from '../shared/HighlightEngine'
 import { washClock, type WashClock, type WashSpan } from '../shared/HighlightWash'
 import { stoppedBefore, type AudibleSilence } from '../shared/WaslByVoice'
 import type { Rewind, RewindCovers } from '../shared/RepeatRewind'
+import type { VerseLight } from '../shared/VerseVoice'
 import { getTuning } from '../ui/reader/InkEngine'
 
 /** Shared frame authority. DOM masks read it without publishing React frame state. */
@@ -12,6 +13,10 @@ class HighlightTimeline {
   pauses: readonly AudibleSilence[] = []
   /** The playing verse's word times, for ink that is planned over the whole verse. */
   timings: PreparedTimings | null = null
+  /** What the playing verse's voice does to its words' light; null until it has been heard. */
+  light: VerseLight | null = null
+  /** The reciter's beat through the playing verse, worked out when first asked for. */
+  beatMs: () => number | null = () => null
   /** The playing verse's rewinds, and the one holding words at the last sampled frame. */
   rewind: Rewind | null = null
   rewindVerse = ''
@@ -46,7 +51,8 @@ class HighlightTimeline {
 }
 export interface MediaWashWindow { item: HighlightFrame['item']; inkGeneration: number; clock: WashClock }
 
-const matches = (window: MediaWashWindow, frame: HighlightFrame) => window.inkGeneration === frame.inkGeneration &&
+/** Whether [frame] is of the performance [window] was captured in. */
+export const matches = (window: MediaWashWindow, frame: HighlightFrame) => window.inkGeneration === frame.inkGeneration &&
   window.item.surah === frame.item.surah && window.item.ayah === frame.item.ayah && window.item.reciter === frame.item.reciter
 
 export function mediaWashProgress(window: MediaWashWindow, frame: HighlightFrame | null): number {

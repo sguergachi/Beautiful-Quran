@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** A detector changes admission and gain; it never supplies visual phase. */
-internal class TarjiDecision {
+class TarjiDecision {
     var gain = 0f
     var reverberating = false
     var eventStartHop = -1
@@ -24,7 +24,7 @@ internal class TarjiDecision {
  * climax and dry-down rules without changing the shipped detector's lifecycle.
  * Every experimental open already requires confirmed repeated modulation.
  */
-internal class TarjiEventStage {
+class TarjiEventStage {
     val decision = TarjiDecision()
     private var hold = -1
     private var peak = 0f
@@ -115,7 +115,7 @@ internal class TarjiEventStage {
 }
 
 /** Selected causal experiment, sharing feature extraction and lifecycle. No PCM clock ownership. */
-internal class TarjiExperimentalDetector {
+class TarjiExperimentalDetector {
     val modulation = TarjiModulation()
     val stage = TarjiEventStage()
     val decision get() = stage.decision

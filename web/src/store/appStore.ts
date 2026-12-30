@@ -43,6 +43,7 @@ import { sampleHighlight, highlightFrame, suspendHighlight, type HighlightFrame,
 import { highlightTimeline } from '../playback/highlightTimeline'
 import { tarjiSignal } from '../playback/tarjiSignal'
 import type { VerseLoudness } from '../shared/VerseLoudness'
+import { verseBeatMs, verseLight, type VoiceTrack } from '../shared/VerseVoice'
 import { rewindPlan, type Rewind } from '../shared/RepeatRewind'
 import { runsOn } from '../shared/VerseJoins'
 import { stopBoundaries, type AudibleSilence } from '../shared/WaslByVoice'
@@ -1563,6 +1564,19 @@ class AppStore {
     return this.pausesFor.pauses
   }
 
+  private lightFor: { track: VoiceTrack | undefined; prepared: PreparedTimings | null } | null = null
+
+  /** Gives the words their light ([highlightTimeline]), once per analysed verse and timing table. */
+  private hearVoice(ayah: number, reciterId: number, prepared: PreparedTimings | null) {
+    const { track } = tarjiSignal
+    if (this.lightFor && this.lightFor.track === track && this.lightFor.prepared === prepared) return
+    this.lightFor = { track, prepared }
+    highlightTimeline.light = track && prepared ? verseLight(track, prepared.segments, reciterId) : null
+    const words = this.state.content?.ayahs.find((a) => a.number === ayah)?.words ?? []
+    let beat: number | null | undefined
+    highlightTimeline.beatMs = () => beat === undefined ? beat = prepared && verseBeatMs(words, prepared.segments) : beat
+  }
+
   private rewindFor: { key: readonly unknown[]; rewind: Rewind } | null = null
   /** When the playing verse's audio was still being read: a rewind found late never lands under a word being said. */
   private unheard: { generation: number; ayah: number; fromMs: number } | null = null
@@ -1625,6 +1639,8 @@ class AppStore {
     const np = ps.nowPlaying
     if (!np || np.surahId !== this.state.content?.surah.id) {
       highlightTimeline.state = null
+      highlightTimeline.light = null
+      this.lightFor = null
       highlightTimeline.setRewind(null, null)
       if (this.highlightSync && !this.highlightSync.suspended)
         this.highlightSync = suspendHighlight(this.highlightSync, performance.now() * 1e6)
@@ -1667,6 +1683,7 @@ class AppStore {
     highlightTimeline.state = this.highlightSync
     highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
     highlightTimeline.timings = prepared
+    this.hearVoice(np.ayah, np.reciterId, prepared)
     const frame = highlightFrame(this.highlightSync, atNanos)
     const highlightPositionMs = frame.inkMs
     highlightTimeline.setRewind(this.verseRewind(np.ayah, prepared, frame, leadMs), frame)

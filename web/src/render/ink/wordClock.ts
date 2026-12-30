@@ -24,10 +24,12 @@ export interface WordClock {
   coatLetters: number
   coatFeather: number
   orange: number
-  /** The glimmer's strength, whether it is a repeat's, and the voice's light in it (1 at rest). */
+  /** The glimmer's strength, whether it is a repeat's, the voice's light in it (1 at rest),
+   * and how hot his climb has made it (0 at rest). */
   glint: number
   glintRepeat: boolean
   level: number
+  heat: number
   /** The GPU draws the word: what the page would paint of it is hidden. */
   drawn: boolean
 }
@@ -37,7 +39,7 @@ export const newWordClock = (): WordClock => ({
   wash: 1, letters: 1, feather: 1,
   joined: 0, joinedLetters: 0, joinedFeather: 1, held: 0, ahead: -1,
   coat: 0, coatLetters: 0, coatFeather: 1, orange: 0,
-  glint: 0, glintRepeat: false, level: 1,
+  glint: 0, glintRepeat: false, level: 1, heat: 0,
   drawn: false,
 })
 

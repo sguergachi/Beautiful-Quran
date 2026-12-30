@@ -18,6 +18,7 @@ import { tarjiSignal } from '../../playback/tarjiSignal'
 import { applyMask, glintEnabled } from '../../render/inkWash'
 import { InkWord, inkStage } from '../../render/ink/inkStage'
 import { newWordClock } from '../../render/ink/wordClock'
+import { SpokenWord } from '../../render/spokenWord'
 import { EnglishInk, englishPlan, type EnglishFragment, type EnglishPlan, type EnglishWordInk } from '../../shared/EnglishBook'
 import type { HighlightFrame } from '../../shared/HighlightSync'
 import type { RewindCovers } from '../../shared/RepeatRewind'
@@ -121,6 +122,9 @@ export class EnglishLeafPainter {
   /** The words the GPU has drawn or been readied for. */
   private readonly inks: (InkWord | undefined)[] = []
   private warmed = -1
+  /** The Arabic word being said, whose voice moves the light of the words of its meaning. */
+  private saying: { key: string; word: SpokenWord } | null = null
+  private readonly said: (SpokenWord | undefined)[] = []
 
   constructor(
     private readonly spans: readonly HTMLElement[],
@@ -188,8 +192,17 @@ export class EnglishLeafPainter {
     if (this.ink?.of !== plan) this.ink = { of: plan, ink: new EnglishInk(this.fragment, plan.plan) }
     const covers = highlightTimeline.rewindVerse === `${surahId}:${ayah}` ? highlightTimeline.rewindCovers : null
     const alpha = this.coat(frame, covers, now)
+    this.listen()
     const { rewindFeather, glintFadeMs } = getTuning()
     this.lay(this.ink.ink.frame(frame.inkMs, covers, this.coats, rewindFeather, glintFadeMs), alpha)
+  }
+
+  /** Takes up the word the voice has come to. */
+  private listen() {
+    const active = appStore.getSnapshot().activeWord
+    if (!glintEnabled() || !active || active.ayah !== this.fragment.ayah || active.finished) return
+    const key = `${active.wordPosition}:${active.startMs}:${active.activation}`
+    if (this.saying?.key !== key) this.saying = { key, word: new SpokenWord(active.wordPosition, active) }
   }
 
   /** Brings [coats] to this frame; returns how strong their orange is. */
@@ -290,6 +303,11 @@ export class EnglishLeafPainter {
     clock.coatFeather = word.tintFeather
     clock.orange = orange ? tintAlpha : 0
     clock.glint = this.glimmers ? word.fresh : 0
+    if (washing && !back) this.said[i] = this.saying?.word
+    const said = this.said[i]
+    said?.hear(said === this.saying?.word)
+    clock.level = said?.level ?? 1
+    clock.heat = said?.heat ?? 0
     this.settle(ink, word.ink <= 0 ? InkState.Upcoming : back ? clock.state : washing ? InkState.Active : InkState.Recited)
   }
 

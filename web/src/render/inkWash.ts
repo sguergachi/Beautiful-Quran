@@ -19,14 +19,8 @@ import {
 } from '../ui/theme/Fade'
 import { getTuning, HELD_LETTER_FEATHER } from '../ui/reader/InkEngine'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { TarjiWordGate } from '../playback/tarji'
-import {
-  glintGlowAlpha,
-  glintLetterLight,
-  glintLightLagMs,
-  glintLightLevel,
-  glintResonance,
-} from './glintLight'
+import { glintGlowAlpha, glintLetterLight } from './glintLight'
+import type { SpokenWord } from './spokenWord'
 import type { WordClock } from './ink/wordClock'
 import { cubicBezierTuple, INK_RELEASE, type CubicBezierEase } from '../ui/motion/easing'
 
@@ -456,9 +450,9 @@ export function runGlintWashIn(
   rtl: boolean,
   durationMs: number,
   motion?: {
-    eligible: boolean
-    wordStartMs: number
     washProgress?: () => number
+    /** The voice in the word: its light. */
+    spoken?: SpokenWord | null
     repeat?: boolean
   },
   /** What the GPU's ink reads of this light; while it draws the word, the page's own is left dark. */
@@ -486,9 +480,7 @@ export function runGlintWashIn(
   }
   const cancelInk =
     ink && !motion?.washProgress ? runRepeatWashIn(ink, rtl, durationMs) : null
-  const gate = new TarjiWordGate(tarjiSignal.eventLedger)
   let formation = 0,
-    glow = 0,
     wet = 1,
     frame = 0,
     last = performance.now()
@@ -514,29 +506,14 @@ export function runGlintWashIn(
         )
       }
     }
-    const live = tarjiSignal.sample()
     const paused = source !== '' && !tarjiSignal.isPlaying
     wet += (1 - Math.exp(-delta / 250)) * ((paused ? 0 : 1) - wet)
-    const allowed =
-      !paused &&
-      motion?.eligible &&
-      source === tarjiSignal.sourceKey &&
-      gate.allows(
-        live.gain,
-        live.eventMs >= 0,
-        live.eventMs,
-        motion.wordStartMs,
-      )
-    // Read ahead by the light filter's phase lag, on the same source clock.
-    const ahead = allowed
-      ? tarjiSignal.sample(glintLightLagMs(139, live.rate, tarjiSignal.speed))
-      : live
-    const target = allowed ? glintResonance(ahead.pulse, ahead.gain) : 0
-    glow += (1 - Math.exp(-delta / 139)) * (target - glow)
-    const level = glintLightLevel(glow, tarjiSignal.lightBrightness)
+    motion?.spoken?.hear(true, now)
+    const level = motion?.spoken?.level ?? 1
     if (clock) {
       clock.glint = wet
       clock.level = level
+      clock.heat = motion?.spoken?.heat ?? 0
     }
     frame = requestAnimationFrame(tick)
     if (clock?.drawn) return
@@ -580,8 +557,10 @@ export function runGlintFadeOut(
   onDone?: () => void,
   durationMs = getTuning().glintFadeMs,
   clock?: WordClock,
+  /** The voice in it: still heard while the light dries, for the ink runs ahead of the voice. */
+  voice?: { spoken: SpokenWord | null; saying: boolean },
 ): () => void {
-  const lit = clock ? { glint: clock.glint, level: clock.level } : null
+  const wet = clock?.glint ?? 0
   if (ink) applyMask(ink, 'none')
   const glyph = !ink
     ? halo.parentElement?.querySelector<HTMLElement>(
@@ -601,9 +580,11 @@ export function runGlintFadeOut(
         el.style.opacity = String(from * (1 - eased))
         if (glyph && el === halo)
           glyph.style.setProperty('--glint-tint', `${fromTint * (1 - eased)}%`)
-        if (clock && lit && el === halo) {
-          clock.glint = lit.glint * (1 - eased)
-          clock.level = 1 + (lit.level - 1) * (1 - eased)
+        if (clock && el === halo) {
+          clock.glint = wet * (1 - eased)
+          voice?.spoken?.hear(voice.saying)
+          clock.level = voice?.spoken?.level ?? 1
+          clock.heat = voice?.spoken?.heat ?? 0
         }
       },
       () => {

@@ -51,3 +51,6 @@ fun glintGlowAlpha(resting: Float, level: Float, gain: Float, rest: Float = GLIN
 /** Bloom and veil blur, as multiples of the halo's. */
 const val GLOW_BLOOM_RADIUS = 0.28f
 const val GLOW_VEIL_RADIUS = 4.5f
+
+/** A tarjīʿ's usual rate. */
+const val GLINT_NOMINAL_PULSE_HZ = 6f

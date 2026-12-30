@@ -56,8 +56,12 @@ async function main() {
     await page.route('**/join-*.wav', (r) =>
       r.fulfill({ body: joined, contentType: 'audio/wav' }),
     )
-    await page.route('**/fixture.wav', (r) =>
-      r.fulfill({ body: pcm, contentType: 'audio/wav' }),
+    // A made-up voice with a tremble, which the engine is tested on.
+    await page.route('**/fixture.mp3', (r) =>
+      r.fulfill({
+        path: new URL('../src/playback/__tests__/quiet/voice.mp3', import.meta.url).pathname,
+        contentType: 'audio/mpeg',
+      }),
     )
     await page.goto(process.env.READER_URL ?? 'http://127.0.0.1:5173/', {
       waitUntil: 'networkidle',
@@ -120,12 +124,13 @@ async function main() {
       )[1]
       const { tarjiSignal } = await import(signalPath)
       const { normalizeSettings } = await import('/src/data/settings.ts')
-      await tarjiSignal.prepare('/fixture.wav', 1, {
-        ensure: async () => '/fixture.wav',
-      })
-      tarjiSignal.setClock('/fixture.wav', 2400, true, 1)
-      if (tarjiSignal.sample().gain < 0.3)
-        throw Error('Native decode / worker did not prepare a pulse')
+      tarjiSignal.setLit(true)
+      tarjiSignal.setClock('/fixture.mp3', 0, true, 1)
+      tarjiSignal.prepare(['/fixture.mp3'], 1, { ensure: async (url) => url })
+      for (let waited = 0; !tarjiSignal.track && waited < 10_000; waited += 50)
+        await new Promise((done) => setTimeout(done, 50))
+      if (!tarjiSignal.loudness || !tarjiSignal.track?.gain.some((g) => g > 0.3))
+        throw Error('The WebAssembly engine / worker did not find the voice')
       document.documentElement.dataset.theme = 'dark'
       const host = document.createElement('div')
       host.id = 'ink-harness'
@@ -210,7 +215,7 @@ async function main() {
       }
       window.clock = (ms, playing = true) => {
         now = ms
-        tarjiSignal.setClock('/fixture.wav', now, playing, 1, 1)
+        tarjiSignal.setClock('/fixture.mp3', now, playing, 1, 1)
       }
       // Shuraym 2:255 نَوۡمٞۚ لَّهُۥ: a written join, and the silence he leaves there.
       const { highlightTimeline } = await import(

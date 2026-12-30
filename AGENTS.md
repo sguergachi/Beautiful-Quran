@@ -61,6 +61,7 @@ shared/                 Pure Kotlin both apps run: the JVM build for Android, a
   src/commonMain/…/domain/       HighlightEngine — the pure word-sync engine —
                         tajweed pacing, search, typography, mushaf geometry
   src/commonMain/…/data/model/   Models
+  src/commonMain/…/playback/     What a reciter's voice does: tremble, contour
   src/jsMain/           `@JsExport` facades `web/src/shared/*.ts` wraps
 app/                    The Android app
   src/main/java/com/beautifulquran/
@@ -99,6 +100,9 @@ docs/QURAN_TYPOGRAPHY.md  What a mushaf page is: the rules a line is set by
 tools/measure_english_leaves.py  Where the English leaf's fit constants come from
                         …and the product page (index.html + styles.css), served by Cloudflare
 docs/ornaments.css      Generated: the product page's ornaments (see below); do not hand-edit
+native/quiet/           C: a verse's loudness and voice, read from its MP3. Android
+                        and the tools build it; the web runs the committed
+                        `quiet.wasm` (rebuild: native/quiet/wasm/build.mjs)
 web/                    Browser port (Vite + React): Focus / Highlight / Ink + paper reader
 .github/workflows/build.yml   CI: release update only (master): DB check + unit tests + assembleRelease + publish APK. PR branches run nothing.
 .github/workflows/web.yml     CI: release update only (master): Vitest + web build + product-page staging check (no web deploy). PR branches run nothing.

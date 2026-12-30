@@ -4,12 +4,13 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Where a voice trembles, hop by hop: how fast ([rateHz], 0 where it does not), and in what. */
-internal class Trembling(n: Int) {
+class Trembling(n: Int) {
     val rateHz = FloatArray(n)
     /** One of strength; otherwise one of pitch. One answer for each tremble. */
     val amplitude = BooleanArray(n)
@@ -31,7 +32,7 @@ internal class Trembling(n: Int) {
  * window with that much of its note missing is evidence. Rates just outside the band are weighed too, so that a
  * voice moving slower or faster than a tremble is not taken for one ([spill]).
  */
-internal object VoiceTremble {
+object VoiceTremble {
     /**
      * [level] in nepers and pitch in [cents], where [known]; [depth] and
      * [centsDepth] are the swings that count for half.
@@ -50,7 +51,7 @@ internal object VoiceTremble {
                 k > GUARDS + steps -> log2(maxHz / minHz) + (k - GUARDS - steps) * GUARD_STEP
                 else -> log2(maxHz / minHz) * (k - GUARDS) / steps
             }
-            Wave(minHz * Math.pow(2.0, octaves.toDouble()), hopMs)
+            Wave(minHz * 2.0.pow(octaves.toDouble()), hopMs)
         }
         val m = waves.size
         val strong = FloatArray(n * m)

@@ -500,8 +500,35 @@ returns to once its ink is dry. All of it lives in `web/src/render/ink/`.
   from the nearest whole *device* pixel and sets baselines on one; `inkCapture`
   does the same. On a leaf's widened lines the match is to half a device pixel
   sideways, no better.
-- **Not yet:** the voice's climb in the light, which needs the native voice
-  engine; the basmalah.
+- **Not yet:** the basmalah.
+
+#### The voice
+
+What the reciter's voice does to the ink comes from Android's own engine, run
+in a worker. A verse's MP3 goes in; its pauses and its light come out.
+
+1. `playback/tarjiSignal.ts` hands the bytes of the playing verse and the next
+   to `playback/voiceWorker.ts` before they are said.
+2. `native/quiet` (C, built to `playback/quiet.wasm`) reads the loudness, and on
+   Nightfall and Royal Green the pitch too. Nothing is decoded to sound: about
+   2–5 ms a verse for the pauses, 15–35 ms with the voice. Paper asks for the
+   pauses only.
+3. `:shared` Kotlin does the rest: `VerseLoudness` finds the pauses, `VoiceJudge`
+   the tarjīʿ with the reciter's own tuning, and `lightGraph` a word's light.
+4. `render/spokenWord.ts` looks that light up on the clock the ink runs on, once
+   a frame. Light Ink gets the voice's climb and its heat, and follows him while
+   it dries; the plain glimmer gets the tremble alone. The English views tremble
+   and never climb.
+
+- **Same clock.** The engine trims the encoder delay the browser trims: on 21
+  verses by 7 reciters Chromium's own decode was 0 ms away from it.
+- **A verse that cannot be read** (no WebAssembly, a damaged file, offline with
+  its audio not kept) plays with a still light and the plain clock.
+- **Changing the C** means `node native/quiet/wasm/build.mjs` (clang and
+  wasm-ld) and committing the new `quiet.wasm`. It carries a digest of its
+  sources, and `quietEngine.test.ts` fails if they differ. The same test holds
+  it to what the desktop build says of a made-up MP3, bit for bit;
+  `tools/test_voice_hops.py` holds the desktop build to it too.
 
 `web/scripts/check-word-ink-browser.mjs` compares every word on the screen with
 the page's own, in five layouts and four pixel densities. It needs a true

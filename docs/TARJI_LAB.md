@@ -111,7 +111,7 @@ Applying a profile enables the same full-depth pulse shown in the lab, while
 preserving the wash settings. Live acoustic eligibility remains independent
 of the visual tajweed-pacing toggle, including in English reading modes.
 
-Shipped tunings (`SHIPPED_TARJI_TUNINGS` in `ReciterTarjiProfiles.kt`) are
+Shipped tunings (`SHIPPED_TARJI_TUNINGS` in `ReciterTarjiProfiles.kt`, their dials in `SHIPPED_TARJI_KNOBS`) are
 the exact knobs of a sample the user shared from the lab. Each is installed
 once per device, under its own flag, over any older profile for that reciter;
 later lab edits persist normally and other reciters' profiles are untouched.
@@ -150,11 +150,10 @@ never written into the Ink Lab snapshot by choosing him.
   a piece of the hold to pass the drama bar.
 
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
-the shipped knobs equal to it (but for that bar) and checks that its capture still pulses. Web
-carries the same tunings (`reciterTarjiKnobs` in `tarji.ts`), held to the same
-samples by `tarji.test.ts`.
+the shipped knobs equal to it (but for that bar) and checks that its capture still pulses. The
+tunings live in `:shared` (`TarjiLabKnobs.kt`), so the web runs the same ones.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
-fixtures, and its knobs join `SHIPPED_TARJI_TUNINGS` with a new flag.
+fixtures, its knobs join `SHIPPED_TARJI_KNOBS`, and `SHIPPED_TARJI_TUNINGS` with a new flag.
 
 - **Glint brightness** scales the tint and halo together from 0–200%.
   0% removes the sheen, 100% preserves the shipped look, and 200% brightens it

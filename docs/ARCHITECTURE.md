@@ -34,7 +34,8 @@ app (runtime)                                           ▼
 
 Everything pure lives in the `:shared` Kotlin Multiplatform module. Android
 depends on its JVM build; the web imports the same code compiled to
-JavaScript ([KOTLIN_MULTIPLATFORM_PLAN.md](KOTLIN_MULTIPLATFORM_PLAN.md)).
+JavaScript ([KOTLIN_MULTIPLATFORM_PLAN.md](KOTLIN_MULTIPLATFORM_PLAN.md)),
+and runs `native/quiet` as WebAssembly ([WEB.md, The voice](WEB.md#the-voice)).
 
 ## Principles
 

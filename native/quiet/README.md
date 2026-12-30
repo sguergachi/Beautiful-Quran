@@ -16,7 +16,7 @@ loudness and pitch are measured, the pitch as the likeliest path through the who
 recording (docs/TARJI.md, "Recording"), which no hop-by-hop reading can do. That is
 what the words' light is made from (`docs/LIGHT_INK.md`).
 
-One engine for the app and the offline timing tools:
+One engine for the app, the web and the offline timing tools:
 
 - `include/quiet.h` — the API: `qs_levels()`, `qs_read()`, `qs_hops()`. Portable C11,
   thread-safe.
@@ -30,6 +30,9 @@ One engine for the app and the offline timing tools:
 - `src/quiet_cli.c` — desktop: `quiet FILE.mp3 [BAND_HZ]` prints
   `seconds<TAB>dB` per granule. The desktop build also makes `libquiet.so`
   for Python ctypes.
+- `wasm/` — the web's build: `node native/quiet/wasm/build.mjs` (clang, wasm-ld)
+  writes `web/src/playback/quiet.wasm`, which is committed. `libc.c` is all the C
+  library it needs. Run it after any change here; the web's tests check that you did.
 - `prototype/` — the evaluation against ffmpeg-decoded PCM with the app's
   `EnglishPauses` rules (`evalq.py`, needs ffmpeg, numpy and the desktop
   build; `QUIET_LIB` overrides where it looks), and a CPU benchmark
@@ -82,7 +85,7 @@ verse with MediaCodec and measuring it in Kotlin took over a second. The samples
 match ffmpeg's mono mix with no offset (correlation .98–1.0, 10 recordings), and
 the levels are unchanged by asking for them. `tools/test_voice_hops.py` checks
 `qs_hops` on voices of known pitch, and holds it to the fixtures the app's unit
-tests judge (they cannot load the engine).
+tests judge (they cannot load the engine), and to the MP3 the web's build is held to.
 
 To regenerate the patched header after updating minimp3:
 

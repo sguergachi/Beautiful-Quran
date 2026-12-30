@@ -448,18 +448,7 @@ abstract class InkPolicy {
         tremoloGain: Float,
         depth: Float = knobs.glintResonanceDepth,
         enabled: Boolean = knobs.glintResonance,
-    ): Float {
-        val g = tremoloGain.coerceIn(0f, 1f)
-        if (!enabled || depth <= 0f || g <= 0f) return 0f
-        // The light follows the voice's own curve. No sharpening into beats:
-        // that is what made the pulse a flicker instead of a swell. A soft
-        // knee, not a clamp, keeps an over-range crest from flattening.
-        val raw = tremolo.coerceIn(-1.5f, 1.5f)
-        val swing = (1.4142f * raw / sqrt(1f + raw * raw)).coerceIn(-1f, 1f)
-        // The detector's gain is a one-second swell; the light is fully the
-        // voice's a quarter of the way into it and leaves the same way.
-        return (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * depth.coerceIn(0f, 1f) * swing
-    }
+    ): Float = resonance(tremolo, tremoloGain, depth, enabled)
 
     /** Resting strength of a glint layer: brightness can turn it off, never up. */
     fun glintRestAlpha(base: Float, brightness: Float = knobs.glintBrightness): Float =
@@ -610,6 +599,20 @@ abstract class InkPolicy {
          * detector never pops; the light must not take that long to be seen.
          */
         const val GLINT_RESONANCE_PRESENCE = 4f
+
+        /** [InkPolicy.glintResonance] at a [depth] given. */
+        fun resonance(tremolo: Float, tremoloGain: Float, depth: Float, enabled: Boolean): Float {
+            val g = tremoloGain.coerceIn(0f, 1f)
+            if (!enabled || depth <= 0f || g <= 0f) return 0f
+            // The light follows the voice's own curve. No sharpening into beats:
+            // that is what made the pulse a flicker instead of a swell. A soft
+            // knee, not a clamp, keeps an over-range crest from flattening.
+            val raw = tremolo.coerceIn(-1.5f, 1.5f)
+            val swing = (1.4142f * raw / sqrt(1f + raw * raw)).coerceIn(-1f, 1f)
+            // The detector's gain is a one-second swell; the light is fully the
+            // voice's a quarter of the way into it and leaves the same way.
+            return (g * GLINT_RESONANCE_PRESENCE).coerceAtMost(1f) * depth.coerceIn(0f, 1f) * swing
+        }
 
         /** Fraction of the lead-in clip at which the SVG wash must be fully settled. */
         const val PREFACE_WASH_SETTLE_FRACTION = 0.88f

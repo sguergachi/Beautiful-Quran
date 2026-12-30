@@ -422,7 +422,7 @@ a paint one.
   not sharpened into beats. The verse is read before it is said, so the
   smoothing runs forward and back and no crest is late (`lightGraph`,
   [LIGHT_INK.md](LIGHT_INK.md)). The Tarjīʿ Lab's preview smooths as it plays
-  (`GlintLight`), and the web reads ahead by that filter's delay.
+  (`GlintLight`).
 
 **It is meant to be barely there.** The eye is most sensitive to flicker at
 exactly the rates tarjīʿ lives at — under 1 % of modulation is visible around
@@ -638,7 +638,7 @@ layout advance. It remains beneath the existing paper cover and fades up as
 that proven ink wash reveals it. English keeps the glimmer mask because its ink
 reveal masks the glyph directly rather than using an Arabic paper cover. The
 halo is three `text-shadow` blurs (bloom 1.4 px, halo 5 px, veil 22.5 px) with
-the shipped alphas, lit by the measured tarjīʿ. No ancestor clips or masks an
+the shipped alphas, lit by the same graph as Android's plain glimmer. No ancestor clips or masks an
 Arabic halo, so its light fades out under the neighbouring words by itself. The
 live controls below tune the Android renderer only.
 

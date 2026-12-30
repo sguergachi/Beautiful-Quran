@@ -217,7 +217,8 @@ export function WordUnit({
   // authoritative filled glyph so Hafs overhang cannot rasterize differently.
   useLayoutEffect(() => {
     if (!glintMounted) {
-      clock.glint = 0
+      clock.glint = clock.heat = 0
+      clock.level = 1
       prevGlint.current = false
       return
     }
@@ -246,7 +247,8 @@ export function WordUnit({
     if (glinting && was && ink.repeat && !wasRepeat) {
       glintReplacedByRepeat.current = true
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
-      return runGlintFadeOut(overlay, halo, undefined, duration, clock)
+      return runGlintFadeOut(overlay, halo, undefined, duration, clock,
+        { spoken: motionRef.current.spoken, saying: true })
     }
     if (glinting && was && ink.state === InkState.Active) {
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
@@ -263,7 +265,8 @@ export function WordUnit({
         setGlintMounted(false)
         return
       }
-      return runGlintFadeOut(overlay, halo, () => setGlintMounted(false), undefined, clock)
+      return runGlintFadeOut(overlay, halo, () => setGlintMounted(false), undefined, clock,
+        { spoken: motionRef.current.spoken, saying: false })
     }
     if (!glinting) {
       if (overlay) overlay.style.opacity = '0'

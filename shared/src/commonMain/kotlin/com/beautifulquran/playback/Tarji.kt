@@ -31,8 +31,8 @@ import kotlin.math.sqrt
  */
 class Tarji {
     /** Additional read-only measurements for developer detectors; baseline DSP is unchanged. */
-    internal val measurements = TarjiFrame()
-    internal var hopContentDurationMs = HOP_MS.toDouble()
+    val measurements = TarjiFrame()
+    var hopContentDurationMs = HOP_MS.toDouble()
     private var holdStartHop = -1
     private var modulationThresholdHit = false
 
@@ -150,7 +150,7 @@ class Tarji {
     var minDrama = MIN_DRAMA
 
     /** What "dramatic" means for this reciter ([TarjiDramaWeights.forReciter]). */
-    internal var dramaWeights = TarjiDramaWeights.GENERIC
+    var dramaWeights = TarjiDramaWeights.GENERIC
 
     /** Pitch glide tolerance (fraction) while holding one note. Ink Lab. */
     var maxPitchDrift = MAX_PITCH_DRIFT

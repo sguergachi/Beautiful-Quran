@@ -13,7 +13,6 @@ import com.beautifulquran.data.model.Segment
 import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.HighlightFrame
 import com.beautifulquran.domain.HighlightWashWindow
-import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.playback.NowPlaying
 import kotlin.math.roundToInt
 
@@ -43,67 +42,35 @@ internal class VoiceLight(private val now: State<Long>) {
     }
 }
 
-/** One saying of a word: when it is said, and from when the reciter holds a letter of it. */
+/** One saying of a word ([SpokenLight]), in the verse and performance it is said in. */
 internal class SaidWord(
     val position: Int,
     private val verse: NowPlaying,
     private val window: HighlightWashWindow,
-    private val speed: Float,
-    /** Null where tajweed holds nothing, or the view has no letters to hold. */
-    private val heldFromMs: Float?,
+    speed: Float,
+    heldFromMs: Float?,
 ) {
-    private var over = false
+    private val spoken = SpokenLight(position, window, speed, heldFromMs)
     /** The light it was last given. */
-    var last = VoiceLight.REST
-        private set
-    /** Read before its voice was known: its light then comes in from rest, not mid-way. */
-    private var waited = false
-    private var fromMs = Float.NEGATIVE_INFINITY
+    val last: Long get() = VoiceLight.pack(spoken.level, spoken.heat)
 
     /** Whether the verse's voice is known yet. */
     val heard: Boolean get() = TarjiVersePulse.light(verse) != null
 
-    private var made: Triple<TarjiVersePulse.VerseLight, InkEngine.Tuning, LightGraph?>? = null
-
-    /** Its light, once the verse's recording has been read. Kept until that or a dial changes. */
-    fun graph(): LightGraph? {
-        val t = InkEngine.tuning
-        val light = TarjiVersePulse.light(verse) ?: return null.also { waited = true }
-        made?.let { if (it.first === light && it.second === t) return it.third }
-        val start = window.startMs.toFloat()
-        return lightGraph(
-            light.voice, start, start + window.durationMs, light.eventsOf(position, start),
-            heldFromMs, t.activeLightInk?.held ?: 0f, t, speed,
-        ).also { made = Triple(light, t, it) }
-    }
+    /** Its light, once the verse's recording has been read. */
+    fun graph(): LightGraph? = spoken.graph(TarjiVersePulse.light(verse), InkEngine.tuning)
 
     /** The light at [frame]'s moment; where it last stood when [frame] is another performance's. */
     fun at(graph: LightGraph, frame: HighlightFrame): Long {
-        if (!window.matches(frame)) return last
-        // What is drawn now is seen a frame later.
-        val ms = frame.heardMs + (DISPLAY_LEAD_MS - InkEngine.tuning.tarjiEarDelayMs) * speed
-        if (waited) {
-            waited = false
-            fromMs = ms
-        }
-        over = ms > graph.endMs
-        val here = ((ms - fromMs) / LATE_FADE_MS).coerceIn(0f, 1f)
-        val heat = if (InkEngine.tuning.activeLightInk != null) graph.heatAt(ms) else 0f
-        last = if (over) VoiceLight.REST else VoiceLight.pack(1f + (graph.levelAt(ms) - 1f) * here, heat * here)
+        if (window.matches(frame)) spoken.hear(graph, frame.heardMs.toFloat(), InkEngine.tuning)
         return last
     }
 
     /** [active] or drying, the light now; reads the frame only while there is light to move. */
     fun now(active: Boolean, timeline: HighlightTimeline): Long {
-        // The shipped glimmer dries still; light ink stays with the voice, which the ink runs ahead of.
-        if (over || !active && InkEngine.tuning.activeLightInk == null) return VoiceLight.REST
+        if (!spoken.moves(active, InkEngine.tuning)) return VoiceLight.REST
         val graph = graph() ?: return VoiceLight.REST
         return at(graph, timeline.frame() ?: return last)
-    }
-
-    private companion object {
-        const val DISPLAY_LEAD_MS = 12f
-        const val LATE_FADE_MS = 200f
     }
 }
 
@@ -121,14 +88,9 @@ internal fun saidWord(
 ): SaidWord? {
     val reciter = word.reciterId ?: return null
     val window = mediaWashWindow(verse, word, voicedMs, speed) ?: return null
-    val hold = if (!holdsLetters) null else TajweedPacing.holds(arabic, window.voicedMs.toFloat(),
-        segments?.let { verseBeatMs(verse.words, it) }, stops, prevArabic).firstOrNull()
-    val end = window.startMs + window.durationMs
-    val heldFrom = hold?.let {
-        // Voiced time into the word, as a moment of the recording: a pause before the letter is not part of it.
-        (window.startMs..end step 10L).firstOrNull { ms -> window.progressAt(ms) * window.voicedMs >= it.startMs }
-    }
-    return SaidWord(word.wordPosition, NowPlaying(verse.surahId, verse.number, reciter), window, speed, heldFrom?.toFloat())
+    val heldFrom = if (!holdsLetters) null else heldFromMs(
+        arabic, window, segments?.let { verseBeatMs(verse.words, it) }, stops, prevArabic)
+    return SaidWord(word.wordPosition, NowPlaying(verse.surahId, verse.number, reciter), window, speed, heldFrom)
 }
 
 /**

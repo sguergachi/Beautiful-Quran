@@ -1,4 +1,4 @@
-import { INK_LOOK, inkLetterLight } from '../../shared/WordInk'
+import { INK_LOOK, inkHeat, inkHotOrange, inkLetterLight } from '../../shared/WordInk'
 import type { Rgb } from './inkGl'
 
 /** Colour arithmetic as Android's Compose does it: mixing in Oklab, dimming in linear light. */
@@ -49,13 +49,17 @@ export const REPEAT_LIGHT = oklabToSrgb(INK_LOOK.repeatOklab)
 /** The letters' light at rest: white keeps headroom for the voice, a repeat burns full. */
 export const restLight = (repeat: boolean): number => (repeat ? 1 : INK_LOOK.glintRestLight)
 
-/** The theme's [gold], or a repeat's orange, as lit letters at the voice's [level] (Android `litColor`). */
-export function litColor(gold: Rgb, repeat: boolean, level: number): Rgb {
+/** Past full a lamp only burns whiter; a repeat turns to its own flame's gold (Android `lightInkHotter`). */
+const HOT_ORANGE: Rgb = [((inkHotOrange >> 16) & 255) / 255, ((inkHotOrange >> 8) & 255) / 255, (inkHotOrange & 255) / 255]
+
+/** The theme's [gold], or a repeat's orange, as lit letters at the voice's [level] and [heat] (Android `litColor`). */
+export function litColor(gold: Rgb, repeat: boolean, level: number, heat = 0): Rgb {
   const base = repeat ? REPEAT_LIGHT : mixOklab(WHITE, gold, INK_LOOK.warmth)
   const scale = inkLetterLight(level, restLight(repeat))
-  return scale === 1 ? base : [
+  const lit: Rgb = scale === 1 ? base : [
     toSrgb(toLinear(base[0]) * scale), toSrgb(toLinear(base[1]) * scale), toSrgb(toLinear(base[2]) * scale),
   ]
+  return heat <= 0 ? lit : mixOklab(lit, repeat ? HOT_ORANGE : WHITE, inkHeat(heat, repeat))
 }
 
 /** The veil's colour over [lit]'s, channel by channel: terracotta warms no further. */

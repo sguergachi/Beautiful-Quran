@@ -93,125 +93,17 @@ class ReciterTarjiProfiles(private val prefs: SharedPreferences) {
     }
 }
 
-/**
- * Exact settings exported in tarji_7_2_14_w16.json (Hani Ar-Rifai). They
- * replace the ones tuned on 1:7 w9 alone, and pulse harder on both captures.
- */
-internal val HANI_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.3f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 1200f,
-    minTremoloDepth = 0.12308814f,
-    minPeriodicity = 0.15000004f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
-/**
- * Exact settings exported in tarji_20_114_2_w2.json (Tawfeek As-Sawaigh,
- * ٱلنَّاسِ in 114:2), tuned under the Recording detector.
- */
-internal val TAWFEEK_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.2f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 1154.7185f,
-    minTremoloDepth = 0.045600593f,
-    minPeriodicity = 0.15000004f,
-    minVolume = 0.01f,
-    minDrama = 0.36118606f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
-/**
- * Exact settings exported in tarji_24_3_7_w36.json (Fares Abbad, ءَامَنَّا in
- * 3:7).
- */
-internal val FARES_ABBAD_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.2f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 643.6617f,
-    minTremoloDepth = 0.010000005f,
-    minPeriodicity = 0.15000004f,
-    minVolume = 0.094565704f,
-    minDrama = 0.42149037f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
-/**
- * Exact settings exported in tarji_4_5_2_w14.json (Mohamed Siddiq
- * El-Minshawi, ٱلۡقَلَـٰٓئِدَ in 5:2).
- */
-internal val MINSHAWI_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.3f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 1200f,
-    minTremoloDepth = 0.17320012f,
-    minPeriodicity = 0.15000004f,
-    minVolume = 0.13432698f,
-    minDrama = 0.6526212f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
-/**
- * Settings exported in tarji_9_37_8_w9.json (Yasser Al-Dosari, جَانِبٖ in
- * 37:8), but for the drama bar: his three quick turns there measure half a
- * second now that a tremble is found from where it begins to where it ends,
- * not the second around it, and score .49 where they scored .57.
- */
-internal val DOSARI_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.2f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 1041.0731f,
-    minTremoloDepth = 0.045600593f,
-    minPeriodicity = 0.15000004f,
-    minVolume = 0.01f,
-    minDrama = 0.47f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
-/**
- * Exact settings exported in tarji_1_2_51_w8.json (Mishary Rashid Alafasy,
- * ٱلۡعِجۡلَ in 2:51, which they keep plain).
- */
-internal val ALAFASY_TUNING = TarjiLabKnobs(
-    maxTremoloHz = 8.2f,
-    minTremoloHz = 2.6999998f,
-    holdMinMs = 1200f,
-    minTremoloDepth = 0.12308814f,
-    minPeriodicity = 0.15000004f,
-    minVolume = 0.08432699f,
-    minDrama = 0.60122895f,
-    maxPitchDrift = 0.3f,
-    attackMs = 50f,
-    releaseMs = 100f,
-    glintBrightness = 2f,
-)
-
 /** A tuning a reciter ships with, installed once under [appliedKey]. A new
  * key re-installs it over that reciter's saved profile, once. */
 internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, val appliedKey: String)
 
 internal val SHIPPED_TARJI_TUNINGS = listOf(
-    ShippedTarjiTuning(1, ALAFASY_TUNING, "alafasy_2_51_w8_tuning_applied"),
-    ShippedTarjiTuning(7, HANI_TUNING, "hani_2_14_w16_tuning_applied"),
-    ShippedTarjiTuning(20, TAWFEEK_TUNING, "tawfeek_114_2_w2_tuning_applied"),
-    ShippedTarjiTuning(24, FARES_ABBAD_TUNING, "abbad_3_7_w36_tuning_applied"),
-    ShippedTarjiTuning(4, MINSHAWI_TUNING, "minshawi_5_2_w14_tuning_applied"),
-    ShippedTarjiTuning(9, DOSARI_TUNING, "dosari_37_8_w9_tuning_applied_2"),
+    ShippedTarjiTuning(1, SHIPPED_TARJI_KNOBS.getValue(1), "alafasy_2_51_w8_tuning_applied"),
+    ShippedTarjiTuning(7, SHIPPED_TARJI_KNOBS.getValue(7), "hani_2_14_w16_tuning_applied"),
+    ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_114_2_w2_tuning_applied"),
+    ShippedTarjiTuning(24, SHIPPED_TARJI_KNOBS.getValue(24), "abbad_3_7_w36_tuning_applied"),
+    ShippedTarjiTuning(4, SHIPPED_TARJI_KNOBS.getValue(4), "minshawi_5_2_w14_tuning_applied"),
+    ShippedTarjiTuning(9, SHIPPED_TARJI_KNOBS.getValue(9), "dosari_37_8_w9_tuning_applied_2"),
 )
 
 @Serializable

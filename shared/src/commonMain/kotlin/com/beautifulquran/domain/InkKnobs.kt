@@ -68,12 +68,17 @@ interface InkKnobs {
     val tarjiLightFall: Float get() = 0.1101f
     val tarjiLightSmoothMs: Float get() = 139f
     val tarjiGlowGain: Float get() = 8.6696f
+    /** Additional wall-time trim on the voice's light (ms). */
+    val tarjiEarDelayMs: Float get() = 0f
     val paperInkPooling: Float get() = 0.28f
     val paperInkReflection: Float get() = 0.5f
     val paperInkLeadFade: Float get() = 0.5f
     val paperInkFlowing: Boolean get() = false
     val paperInkFibreFringe: Boolean get() = true
     val lightInk: LightInkTuning get() = LightInkTuning()
+
+    /** [lightInk] where it is drawn; null leaves the plain glimmer. */
+    val activeLightInk: LightInkTuning? get() = lightInk
 
     /** The shipped values themselves. */
     companion object : InkKnobs
