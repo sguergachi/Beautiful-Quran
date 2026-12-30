@@ -4,6 +4,7 @@
  */
 import * as shared from '@bq/shared'
 import { cubicBezierEase } from '../theme/Fade'
+import { highlightAdvanceMs } from '../../shared/ReciterSync'
 import type { PacingCurve } from '../../shared/tajweedPacing'
 import type { ActiveWord, Segment } from '../../data/models'
 
@@ -20,6 +21,10 @@ export interface InkWord {
 }
 
 export interface InkTuning {
+  /** English reading's extra word lead. */
+  englishLeadMs: number
+  /** Wall time a verse's first word is given to ink before the lead builds up. */
+  openingFadeMs: number
   tajweedPacing: boolean
   pacedFeather: number
   holdMadd: boolean
@@ -88,14 +93,31 @@ export function resetTuning(): void {
   highlightLeadMs = DEFAULT_HIGHLIGHT_LEAD_MS
 }
 
-/** Android ships 240 (`InkEngine.DEFAULT_HIGHLIGHT_LEAD_MS`), tuned on the phone's clock; the web clock is its own. */
-export const DEFAULT_HIGHLIGHT_LEAD_MS = 0
+/** Android's lead (`OutputLatency.WORD_LEAD_MS`). */
+export const DEFAULT_HIGHLIGHT_LEAD_MS = shared.outputWordLeadMs()
 
 let highlightLeadMs = DEFAULT_HIGHLIGHT_LEAD_MS
 
 /** How far word ink runs ahead of the voice, in ms. */
 export function getHighlightLeadMs(): number {
   return highlightLeadMs
+}
+
+/**
+ * Android `readerHighlightCalibration` and `closingInkLeadMs`. The ink runs
+ * [wordLeadMs] ahead of the voice. A verse's last word is held [closingLeadMs]
+ * longer, never more than [reachedMs] (what the clock has built up), so it ends
+ * with the voice; the reciter's advance is a correction and not a lead, and
+ * English keeps its own verse clock. The browser does not say where the sound
+ * goes, so every output gets the non-Bluetooth lead.
+ */
+export function readerLead(reciterId: number, english: boolean, reachedMs = Infinity) {
+  const ahead = getHighlightLeadMs() + shared.outputNonBluetoothLeadMs() +
+    (english ? Math.trunc(getTuning().englishLeadMs) : 0)
+  return {
+    wordLeadMs: ahead + highlightAdvanceMs(reciterId),
+    closingLeadMs: english ? 0 : Math.max(0, Math.min(ahead, reachedMs)),
+  }
 }
 
 export function setHighlightLeadMs(ms: number): void {

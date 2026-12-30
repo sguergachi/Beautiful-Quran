@@ -90,6 +90,12 @@ fun waslStopBoundaries(words: Array<dynamic>, segments: Array<dynamic>): DoubleA
 // ---- OutputLatency ----
 
 @JsExport
+fun outputWordLeadMs(): Double = OutputLatency.WORD_LEAD_MS.toDouble()
+
+@JsExport
+fun outputNonBluetoothLeadMs(): Double = OutputLatency.NON_BLUETOOTH_LEAD_MS.toDouble()
+
+@JsExport
 fun outputHeardMs(mediaPositionMs: Double, latencyMs: Double): Double =
     OutputLatency.heardMs(mediaPositionMs.toLong(), latencyMs.toLong()).toDouble()
 

@@ -49,13 +49,12 @@ import { rewindPlan, type Rewind } from '../shared/RepeatRewind'
 import { runsOn } from '../shared/VerseJoins'
 import { stopBoundaries, type AudibleSilence } from '../shared/WaslByVoice'
 import { heardMs as heardAt } from '../shared/OutputLatency'
-import { ReciterSync } from '../shared/ReciterSync'
 import {
   fastForwardAction,
   midpointMs,
   nextConsumedAyah,
 } from '../shared/FastForwardPolicy'
-import { getHighlightLeadMs, getTuning, MIN_MEETING_MS } from '../ui/reader/InkEngine'
+import { getTuning, MIN_MEETING_MS, readerLead } from '../ui/reader/InkEngine'
 import { connection } from '../shared/tajweedPacing'
 import { player, type PlayerState } from '../playback/player'
 import { backRestartsVerse } from '../playback/backSeek'
@@ -1626,7 +1625,7 @@ class AppStore {
 
   /** The next verse's first word, if the reciter joins this verse to it and nothing breaks the join
    * (Android `VerseJoins.runsOn`): a pause between verses, a repeat turning back here, the chapter's end. */
-  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState): RunsOnInto | null {
+  private runsOnInto(reciterId: number, ayah: number, ps: PlayerState, closingLeadMs: number): RunsOnInto | null {
     const content = this.state.content
     const join = content && QuranRepository.verseJoin(reciterId, content.surah.id, ayah)
     if (!content || !join || !getTuning().waslByVoice || !runsOn({
@@ -1639,7 +1638,7 @@ class AppStore {
     if (!arabic) return null
     // Only a sound tajweed holds between the two is the next word's letter. Ink leads the voice to the file's end.
     const from = content.ayahs.find((a) => a.number === ayah)?.words.at(-1)?.arabic
-    const end = (join.metMs?.[1] ?? 0) + getHighlightLeadMs()
+    const end = (join.metMs?.[1] ?? 0) + closingLeadMs
     const held = join.metMs && from && end - join.metMs[0] >= MIN_MEETING_MS &&
       getTuning().tajweedPacing && getTuning().holdConnect && connection(from, arabic)
     return { ayah: ayah + 1, arabic, ...(held ? { meetingMs: [join.metMs![0], end] as [number, number] } : null) }
@@ -1682,14 +1681,17 @@ class AppStore {
       if (forcedMs == null) this.inkActivation++
     }
     const atNanos = performance.now() * 1e6
-    const leadMs = getHighlightLeadMs() + ReciterSync.highlightAdvanceMs(np.reciterId)
+    const { settings } = this.state
+    const english = settings.readingMode === 'english_only'
+    const leadMs = readerLead(np.reciterId, english).wordLeadMs
     this.highlightSync = sampleHighlight(this.highlightSync, {
       item: { surah: np.surahId, ayah: np.ayah, reciter: np.reciterId },
       positionMs: Math.max(0, ps.positionMs), sampledAtNanos: atNanos,
       isPlaying: ps.isPlaying, isBuffering: ps.isBuffering || ps.isPlaying && ps.advances === false, speed: ps.speed,
       clockRevision: ps.clockRevision ?? 0, inkGeneration: playerInk,
     }, { revision: this.timingRevision, timings: prepared ?? this.emptyTimings, voiceStartMs: firstWordStartMs },
-    { outputLagWallMs: 0, wordLeadMs: leadMs })
+    { outputLagWallMs: 0, wordLeadMs: leadMs, openingFadeMs: getTuning().openingFadeMs })
+    const { closingLeadMs } = readerLead(np.reciterId, english, this.highlightSync.closingLeadMs)
     highlightTimeline.state = this.highlightSync
     highlightTimeline.pauses = this.versePauses(np.ayah, prepared)
     highlightTimeline.timings = prepared
@@ -1711,7 +1713,8 @@ class AppStore {
         repeatRange: ps.repeatRange,
         pausesAtVerseEnd: pausesBetweenVerses(this.state.settings),
         pauseFollows: pausesBetweenVerses(this.state.settings) && player.verseGapApplies(),
-        runsOnInto: this.runsOnInto(np.reciterId, np.ayah, ps),
+        runsOnInto: this.runsOnInto(np.reciterId, np.ayah, ps, closingLeadMs),
+        closingLeadMs,
         openingAyah: ps.openingAyah,
         activation: this.inkActivation,
       },
