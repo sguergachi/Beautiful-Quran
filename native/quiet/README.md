@@ -85,7 +85,8 @@ verse with MediaCodec and measuring it in Kotlin took over a second. The samples
 match ffmpeg's mono mix with no offset (correlation .98–1.0, 10 recordings), and
 the levels are unchanged by asking for them. `tools/test_voice_hops.py` checks
 `qs_hops` on voices of known pitch, and holds it to the fixtures the app's unit
-tests judge (they cannot load the engine), and to the MP3 the web's build is held to.
+tests judge (they cannot load the engine), and to the MP3 the web's build and the phone's
+(`VoiceEngineTest`, on a device) are held to.
 
 To regenerate the patched header after updating minimp3:
 
