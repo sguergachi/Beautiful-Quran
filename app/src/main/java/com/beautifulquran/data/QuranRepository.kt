@@ -25,6 +25,7 @@ import com.beautifulquran.domain.WORD_SEARCH_MAX_HITS
 import com.beautifulquran.domain.WordSearchAyahContext
 import com.beautifulquran.domain.WordSearchIndexEntry
 import com.beautifulquran.domain.WordSearchSources
+import com.beautifulquran.domain.RiwayaLatin
 import com.beautifulquran.domain.buildMushafCatalog
 import com.beautifulquran.domain.conceptRelevance
 import com.beautifulquran.domain.isWordSearchQuery
@@ -123,6 +124,7 @@ class QuranRepository(
      * carries none of them. Null keeps this class usable from JVM unit tests
      * that don't ship a cache. */
     private val runtimeMushaf: RuntimeMushafCache? = null,
+    private val readingEnglish: ReadingEnglishCache? = null,
 ) {
 
     /** Change signal for the Lab's on-device corrections: emits whenever the
@@ -133,6 +135,9 @@ class QuranRepository(
 
     /** Emits whenever the runtime word/QCF snapshot is replaced. */
     val runtimeMushafChanged get() = runtimeMushaf?.changes
+
+    /** Emits a reading when its own English arrives, or is withdrawn. */
+    val readingEnglishChanged get() = readingEnglish?.changes
 
     private val runtimeViews = CacheGeneration()
 
@@ -253,6 +258,7 @@ class QuranRepository(
     ): SurahContent = withContext(Dispatchers.IO) {
         val surah = surahs().first { it.id == surahId }
         val runtime = runtimeMushaf?.words(surahId).orEmpty()
+        val ownEnglish = readingEnglish?.words(riwaya).orEmpty()
         val words = database.db.rawQuery(
             """
             SELECT w.ayah_number, w.position, w.arabic, m.lemma, COALESCE(r.arabic, w.arabic)
@@ -270,14 +276,20 @@ class QuranRepository(
                 val ayah = c.getInt(0)
                 val position = c.getInt(1)
                 val cached = runtime[ayah to position]
+                val gloss = EnglishTypography.typesetName(cached?.translation.orEmpty())
                 map.getOrPut(ayah) { mutableListOf() }
                     .add(
                         Word(
                             position = position,
                             arabic = c.getString(4),
                             hafs = c.getString(2),
-                            translation = EnglishTypography.typesetName(cached?.translation.orEmpty()),
-                            transliteration = cached?.transliteration.orEmpty(),
+                            translation = ownEnglish[quranWordKey(surahId, ayah, position)]
+                                ?.takeIf { cached != null }?.let(EnglishTypography::typesetName) ?: gloss,
+                            hafsTranslation = gloss,
+                            transliteration = RiwayaLatin.of(
+                                hafs = c.getString(2), reading = c.getString(4),
+                                latin = cached?.transliteration.orEmpty(), opensVerse = position == 1,
+                            ),
                             qcfV2 = cached?.qcfV2.orEmpty(),
                             qcfPage = cached?.qcfPage ?: 0,
                             qcfLine = cached?.qcfLine ?: 0,
@@ -580,7 +592,7 @@ class QuranRepository(
         withContext(Dispatchers.IO) {
             database.db.rawQuery(
                 """
-                SELECT w.position, COALESCE(NULLIF(r.arabic, ''), w.arabic)
+                SELECT w.position, COALESCE(NULLIF(r.arabic, ''), w.arabic), w.arabic
                 FROM words w
                 LEFT JOIN riwaya_words r ON r.riwaya = ? AND r.surah_id = w.surah_id
                     AND r.ayah_number = w.ayah_number AND r.position = w.position
@@ -593,8 +605,12 @@ class QuranRepository(
                 Word(
                     position = c.getInt(0),
                     arabic = c.getString(1),
-                    translation = cached?.translation.orEmpty(),
-                    transliteration = cached?.transliteration.orEmpty(),
+                    translation = readingEnglish?.words(riwaya)?.get(quranWordKey(surahId, ayah, position))
+                        ?.takeIf { cached != null } ?: cached?.translation.orEmpty(),
+                    transliteration = RiwayaLatin.of(
+                        hafs = c.getString(2), reading = c.getString(1),
+                        latin = cached?.transliteration.orEmpty(), opensVerse = position == 1,
+                    ),
                 )
             }
         }

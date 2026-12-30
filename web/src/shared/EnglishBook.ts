@@ -47,7 +47,7 @@ export type EnglishAlignment = shared.JsEnglishAlignment
 export function englishAlignment(
   text: string, words: readonly Word[], lemmas: readonly string[], wordByWord: boolean,
 ): EnglishAlignment {
-  return shared.englishAlignment(text, words.map((word) => word.translation), lemmas.slice(),
+  return shared.englishAlignment(text, words.map((word) => word.hafsTranslation ?? word.translation), lemmas.slice(),
     words.map((word) => word.hafs ?? word.arabic), wordByWord)
 }
 

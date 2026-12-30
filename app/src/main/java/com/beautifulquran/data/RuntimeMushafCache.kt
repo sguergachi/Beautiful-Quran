@@ -68,6 +68,7 @@ class RuntimeMushafCache(
     private val minimumWords: Int = 77_428,
     private val expectedQcfPages: IntRange = 1..604,
     private val canonicalWords: () -> Map<Int, Map<Int, List<String>>> = { emptyMap() },
+    private val onRevoked: () -> Unit = {},
 ) {
     private val _diagnostics = MutableStateFlow(RuntimeCacheDiagnostics())
     val diagnostics: StateFlow<RuntimeCacheDiagnostics> = _diagnostics
@@ -228,6 +229,7 @@ class RuntimeMushafCache(
         refreshJob?.cancel()
         expiryJob?.cancel()
         store.clear()
+        onRevoked()
         cachedState = null
         parsedToken = null
         unreadableToken = null

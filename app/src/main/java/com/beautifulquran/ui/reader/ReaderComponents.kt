@@ -3807,8 +3807,8 @@ fun AyahBlock(
                 WarmPaperInkAhead(motions, paperNodes)
                 WarmLightInkAhead(motions, paperNodes)
                 val tiles = remember(ayah.words) { wordTiles(ayah.words) }
-                val glossesPending = LocalContentSyncing.current.value && ayah.words.any {
-                    it.translation.isBlank() || (showTransliteration && it.transliteration.isBlank())
+                val glossesPending = LocalContentSyncing.current.value && tiles.any {
+                    it.word.translation.isBlank() || (showTransliteration && it.word.transliteration.isBlank())
                 }
                 val glossGhostPhase = if (glossesPending) rememberGlossGhostPhase() else null
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

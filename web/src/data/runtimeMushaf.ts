@@ -745,7 +745,7 @@ function refreshDue(updated: number, now: number) {
 
 const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 5 * 60_000] as const
 
-const QF_CONTENT_BASE_URL = import.meta.env.VITE_QF_CONTENT_BASE_URL ||
+export const QF_CONTENT_BASE_URL = import.meta.env.VITE_QF_CONTENT_BASE_URL ||
   'https://beautiful-quran.sguergachi.workers.dev'
 
 export const runtimeMushafCache = new RuntimeMushafCache(QF_CONTENT_BASE_URL)

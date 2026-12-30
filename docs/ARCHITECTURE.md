@@ -318,8 +318,17 @@ changes the words and their timings together.
   (40:26, 73:20): the second slot is then an empty string and draws nothing;
   in the word-by-word row the first carries the English of both (`wordTiles`).
 - What stays the app's own: verse numbers and divisions, the 604 pages and their lines, the
-  ۞ marks, search, the root viewer's occurrence lists, and the English.
-- `Word.hafs` keeps the Hafs spelling, which the reviewed English alignment is bound to.
+  ۞ marks, search, the root viewer's occurrence lists, the verse translation and the English
+  Mushaf.
+- Where the reading means something else, the word's English is the reading's own (1:4 "King",
+  not "Master"). It comes from Quran Foundation's Qira'at API through the Worker, never in the
+  APK (QF_CONTENT_SYNC "English of another reading"). 210 slots have it. The other changed words
+  mean the same, or the API has no English for them, and keep the usual gloss.
+- The Latin is ours: `RiwayaLatin` spells the reading's word by the rule the downloaded Latin
+  follows, and is used only where that rule gives the downloaded spelling for the Hafs word (all
+  but about 500 of 77,428). It changes about 1,300 slots. Imālah and eased hamzas have no Latin sign.
+- `Word.hafs` and `Word.hafsTranslation` keep what Hafs says, which the reviewed English
+  alignment is bound to.
 - On a Mushaf leaf the ad-Duri words are Unicode text where the print's page glyphs were
   (`MushafCatalog.writtenIn`). Web keeps one reading for the whole book
   (`repository.writeForReciter`, `:root[data-riwaya]`).

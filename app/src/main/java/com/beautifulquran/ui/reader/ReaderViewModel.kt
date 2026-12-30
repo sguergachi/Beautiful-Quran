@@ -1013,13 +1013,20 @@ class ReaderViewModel(
                 mushafLeafText?.let { text ->
                     ensureMushaf(text, mushafRulerFor, null, mushafCacheKey)
                 }
-                val gen = sessions.generation
-                val id = sessions.surahId.takeIf { it != 0 } ?: return@collect
-                val refreshed = repository.surahContent(id, riwaya = selectedRiwaya())
-                if (!sessions.isCurrent(gen, id)) return@collect
-                _uiState.value = _uiState.value.copy(content = refreshed)
+                rereadContent()
             }
         }
+        // The chosen reading's own English lands a moment after its chapter first opens.
+        viewModelScope.launch {
+            repository.readingEnglishChanged?.collect { if (it == selectedRiwaya()) rereadContent() }
+        }
+    }
+
+    private suspend fun rereadContent() {
+        val gen = sessions.generation
+        val id = sessions.surahId.takeIf { it != 0 } ?: return
+        val refreshed = repository.surahContent(id, riwaya = selectedRiwaya())
+        if (sessions.isCurrent(gen, id)) _uiState.value = _uiState.value.copy(content = refreshed)
     }
 
     /**

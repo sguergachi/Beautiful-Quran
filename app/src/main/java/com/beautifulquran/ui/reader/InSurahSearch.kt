@@ -68,7 +68,7 @@ internal object InSurahSearch {
         val text = EnglishTypography.fold(ayah.translation)
         var at = text.indexOf(query, 0, ignoreCase = true)
         if (at < 0) return emptySet()
-        val glosses = ayah.words.map { it.translation }
+        val glosses = ayah.words.map { it.hafsTranslation }
         val lemmas = ayah.words.map { it.lemma }
         val arabic = ayah.words.map { it.arabic }
         val owners = linkedSetOf<Int>()

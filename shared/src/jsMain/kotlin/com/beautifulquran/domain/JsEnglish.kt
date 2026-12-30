@@ -30,3 +30,7 @@ fun englishQuoteContinuesInto(next: String?): Boolean = EnglishTypography.quoteC
 @JsExport
 fun englishContractionRanges(text: String, query: String): IntArray =
     EnglishContractions.ranges(text, query).flatMap { listOf(it.first, it.last + 1) }.toIntArray()
+
+@JsExport
+fun riwayaLatin(hafs: String, reading: String, latin: String, opensVerse: Boolean): String =
+    RiwayaLatin.of(hafs, reading, latin, opensVerse)
