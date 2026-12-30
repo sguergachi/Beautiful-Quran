@@ -1075,10 +1075,11 @@ fun ReaderScreen(
         val ayah = scrolledAyah.value
         if (ayah >= 1) viewModel.onAyahBecameActive(ayah)
     }
-    // Only once the page rests at its verse: before that the first one is under the line in passing.
-    LaunchedEffect(scrolledAyah.value, renderedSurahId, initialFocusSettled) {
-        val ayah = scrolledAyah.value
-        if (initialFocusSettled && ayah >= 1 && renderedSurahId > 0) viewModel.readTextsNear(renderedSurahId, ayah)
+    // Until the page rests at its verse, the one it is opening at: the first is under the line in passing.
+    LaunchedEffect(scrolledAyah.value, surahId, renderedSurahId, initialFocusSettled) {
+        val settled = initialFocusSettled && renderedSurahId > 0
+        val ayah = if (settled) scrolledAyah.value else startAyah ?: 1
+        viewModel.readTextsNear(if (settled) renderedSurahId else surahId, ayah.coerceAtLeast(1))
     }
 
     // While reciting, chrome recedes into the paper — the words and core

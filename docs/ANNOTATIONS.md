@@ -235,8 +235,8 @@ Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers
 `TafsirEdition` and its `source` in `:shared` list them. Off at first. Settings →
 **Translations & tafsir** lists them all, to read, download or delete; Customize → **Tafsir**
 switches it and changes scholar while reading. Choosing one downloads the whole work
-once (0.7 to 4 MB) and keeps it for offline reading, and meanwhile the commentary around the
-verse on screen is read at once, so it shows within a moment; one never chosen, downloaded there,
+once (0.7 to 4 MB) and keeps it for offline reading. It comes in parts, the one with the verse
+on screen first, so the commentary there shows within a moment; one never chosen, downloaded there,
 nor opened on the tafsir page, is never fetched. See
 [QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir-and-translations). It is never bundled.
 

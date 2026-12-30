@@ -35,10 +35,15 @@ Android / web
                          word_by_word_translations:59
                          word_by_word_transliterations:60
         -> five fixed by-verse transliteration supplements
-        -> once the reader asks for one, a separate Content Sync each:
+  -> atomic device cache + opaque sync checkpoint
+
+tafsirs and translations, once the reader asks for one
+  -> Worker Durable Object: its own Content Sync copy of each, refreshed daily
                          tafsirs:169, 168, 817
                          translations:19, 22, 84, 85, 95, 203
-  -> atomic device cache + opaque sync checkpoint
+  -> cut into parts named by their content
+  -> GET /api/texts/<group>/<id> (the list), then each part the device does not have
+  -> a device file per work, saved part by part
 
 private timing backend (for app versions before quran-v81.db; the current app bundles its own timings)
   -> authenticated Content Sync: chapter_recitations:2,3,5,6,7,9
@@ -141,24 +146,27 @@ offers, beside Saheeh International, which is bundled.
   Translations & tafsir, the choosers and the tafsir page add to. Both are saved, so a
   download cut short goes on at the next launch or connection. A copy already on the
   device keeps up to date, in use or not. Deleting one empties its file.
-- **The verses in hand first.** While the whole of a tafsir is on its way, the app reads the
-  ten-verse page holding the verse on screen, then the one after and the one before
-  (`TafsirStream` in `:shared`; `near` on both platforms; Worker route
-  `/api/v4/tafsirs/{id}/by_chapter/{surah}?page=N&per_page=10`), and follows the reader as they
-  move. These pages live in memory only: QF allows an offline copy through Content Sync
-  alone, so the whole download behind them is the one kept, and takes over when it lands.
-  Such a page gives no verse range. A passage runs from its verse to the verse before the next
-  one with text; this matched every passage of both full copies. Tazkirul Quran is small and is
-  not paged by verse, so it arrives whole, as translations do. A page that fails is simply
-  left to the whole download, and its refusal never revokes anything.
-- **One repository for all.** `QfTextRepository` (web `QfTextCache`) syncs, retries and
+- **Downloaded once, in parts.** The Worker keeps the Content Sync copy of each work and cuts
+  it into parts of about 50 KB compressed (`worker/src/texts.mjs`; Ibn Kathir is 62). A device
+  reads the list and fetches the parts it does not have, starting with the one holding the
+  verse on screen and going outward as the reader moves (`partsNearest` in `:shared`; `near`
+  on both platforms). Every part is saved as it lands, so what was fetched to read now is the
+  offline copy, and a download cut short goes on with what is missing.
+- **A part is named by its content**, so it is never fetched twice: a later copy brings only
+  the parts whose name is new. If the work changes during a download the Worker answers `404`
+  for a part it no longer has, and the device reads the list again and keeps what still counts.
+- **What shows meanwhile.** A first tafsir is read as it arrives. A translation shows only
+  when all of it is here, so two translators are never mixed on a page, and a newer copy
+  replaces the old one in one step.
+- **Why through our Worker.** QF allows an offline copy through Content Sync alone, not from its
+  regular API, and allows an app's own backend to hold that copy and serve its devices as long as they
+  refresh from it at least every seven days when connected.
+- **One repository for all.** `QfTextRepository` (web `QfTextCache`) downloads, retries and
   reports `TextStatus`; `TafsirRepository` and `TranslationRepository` read their rows.
-
-- **Its own sync and its own file.** A bootstrap empties the file it fills, so
-  each work has a separate checkpoint and cache: `noBackupFilesDir/qf-tafsir-cache.db` and
-  `qf-translation-<id>-cache.db` on Android, IndexedDB `beautiful-quran-qf-tafsir-v1` and
-  `beautiful-quran-qf-translation-<id>-v1` on web (tafsirs after the first add their id). It waits for the
-  reader's words to settle first, so it never holds the entrance.
+- **Its own file.** `noBackupFilesDir/qf-tafsir-cache.db` and `qf-translation-<id>-cache.db` on
+  Android (`TextStore`), IndexedDB `beautiful-quran-qf-tafsir-v1` and
+  `beautiful-quran-qf-translation-<id>-v1` on web (tafsirs after the first add their id). It waits
+  for the reader's words to settle first, so it never holds the entrance.
 - **Size.** Ibn Kathir is about 3.6 MB compressed and 12.6 MB of text, Ma'arif
   al-Quran 4 and 11.6, Tazkirul Quran 0.7 and 2.1. A translation is under 1 MB of text.
 - **Age.** It refreshes at day six like the words. It has no non-Content-Sync

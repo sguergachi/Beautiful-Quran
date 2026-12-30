@@ -133,7 +133,7 @@ export class QfTextCache {
   /** [wanted]: the reader has asked for it. Nothing is downloaded before that. */
   async restore(wanted: boolean): Promise<void> {
     const generation = this.generation
-    const saved = await this.store.all().catch(() => [])
+    const saved: (TextCopy | TextPart)[] = await this.store.all().catch(() => [])
     if (generation === this.generation) {
       const parts = saved.filter((record): record is TextPart => 'rows' in record && typeof record.id === 'string')
       for (const part of parts) this.parts.set(part.id, part.rows)

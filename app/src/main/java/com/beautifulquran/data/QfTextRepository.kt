@@ -161,7 +161,8 @@ open class QfTextRepository(
                             whileCurrent { store.save(parts[index].hash, rows) }
                             val chapter = before + 1..before + ayahCounts()[surahId - 1]
                             val last = parts.getOrNull(index + 1)?.first ?: Int.MAX_VALUE
-                            if (readsPartly && parts[index].first <= chapter.last && last > chapter.first) _revision.update { it + 1 }
+                            val inChapter = parts[index].first <= chapter.last && last > chapter.first
+                            if (readsPartly && inChapter && !downloaded()) _revision.update { it + 1 }
                         }.exceptionOrNull()
                     }
                 }.awaitAll()
