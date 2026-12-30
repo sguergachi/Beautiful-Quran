@@ -520,10 +520,8 @@ def _record_once(s, log=print, force=False):
     stage("check", f"Checking {serial()}", 0.0)
     if not is_up():
         raise SystemExit(f"no emulator at {serial()}: boot one from the Emulators panel (or `studio.py emu boot`)")
-    if "package:" not in adb("shell", "pm", "path", "com.beautifulquran", check=False):
-        raise SystemExit(f"the app is not installed on {serial()}: prepare it from the Emulators panel")
     import emus
-    emus.ensure_latest(serial(), rep)          # a take always shows the latest master
+    emus.ensure_latest(serial(), rep)          # installs the latest master if it is not there
     os.makedirs(d, exist_ok=True)
     try:                  # which app build this take shows, so the editor can warn once the app has moved on
         build = emus.installed_app(serial())

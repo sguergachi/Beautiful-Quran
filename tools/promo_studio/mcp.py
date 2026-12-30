@@ -171,8 +171,8 @@ TOOLS = [
      _obj({**NAME_ARG, "t": {"type": "number", "description": "video seconds"}}, ["name", "t"])),
     ("new_video", "Create a video, optionally as a copy of another.",
      _obj({**NAME_ARG, "title": {"type": "string"}, "copy_of": {"type": "string"}}, ["name", "title"])),
-    ("record_take", "Record the app on a prepared capture emulator (takes minutes). Only when the "
-     "video has no take or the user asked.", _obj(NAME_ARG, ["name"])),
+    ("record_take", "Record the app (takes minutes; starts an emulator and installs the app if needed). "
+     "Only when the video has no take or the user asked.", _obj(NAME_ARG, ["name"])),
     ("export_video", "Render the video file (takes minutes). Only when the user asked.", _obj(NAME_ARG, ["name"])),
     ("job_status", "A recording or export's progress.", _obj({"id": {"type": "string"}}, ["id"])),
 ]
