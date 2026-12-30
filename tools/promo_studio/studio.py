@@ -45,7 +45,7 @@ def main():
     sub.add_parser("list")
     p = sub.add_parser("emu"); p.add_argument("what", choices=["list", "boot", "prepare", "install", "stop", "status"])
     p.add_argument("serial", nargs="?")
-    p.add_argument("--apk", default=os.path.join(S.REPO, "app/build/outputs/apk/release/app-release.apk"))
+    p.add_argument("--apk", help="default: the latest master, built if needed")
     p.add_argument("--cores", type=int, default=6); p.add_argument("--port", type=int)
     # the editor runs long work as `studio.py job ...`: JSON progress lines on stdout
     p = sub.add_parser("job"); p.add_argument("kind", choices=["capture", "render", "emu-boot", "emu-prepare", "apk-build"])
@@ -91,7 +91,7 @@ def main():
         elif a.what == "boot":
             print(emus.boot(a.port, a.cores, rep))
         elif a.what in ("prepare", "install"):
-            emus.prepare(a.serial or os.environ.get("ANDROID_SERIAL") or "emulator-5650", a.apk, rep)
+            emus.prepare(a.serial or os.environ.get("ANDROID_SERIAL") or "emulator-5650", a.apk or emus.DEFAULT_APK, rep)
         elif a.what == "stop":
             emus.stop(a.serial)
     elif a.cmd == "job":
