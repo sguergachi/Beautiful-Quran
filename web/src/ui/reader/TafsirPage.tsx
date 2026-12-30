@@ -1,15 +1,15 @@
 /**
- * One verse and all that one scholar says of it — Android `TafsirPage`, on the word viewer's sheet and
+ * One verse and what each scholar says of it — Android `TafsirPage`, on the word viewer's sheet and
  * in its layout: the verse stands where the held word does (docs/ANNOTATIONS.md).
  */
 import './tafsirPage.css'
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { tafsirs } from '../../data/tafsir'
-import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource } from '../../shared/Tafsir'
+import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource, type TafsirEdition } from '../../shared/Tafsir'
 import { appStore, useAppSelector, type TafsirPageState } from '../../store/appStore'
 import { formatAyahNumberMark } from '../../util/digits'
 import { IconClose } from '../icons/PlaybackIcons'
-import { ForwardChevron } from '../kit/DisclosureChevron'
+import { DisclosureChevron, ForwardChevron } from '../kit/DisclosureChevron'
 import { ReferenceBleed, ReferenceSheet, useCollapsedTitle, type SheetPage } from '../root/ReferenceSheet'
 import { ExplainedHeading } from '../root/RootViewer'
 
@@ -40,13 +40,29 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
   const openingRef = useRef<HTMLElement>(null)
   const { showTopTitle, scrollToTop } = useCollapsedTitle(rootRef, openingRef)
   const revision = useAppSelector((s) => s.tafsirRevision)
-  const edition = useAppSelector((s) => s.settings.tafsirEdition)
-  const passage = useMemo(
-    () => tafsirExplaining(tafsirs.of(edition).passages(chapter.surah.id), ayah),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the cache's contents
-    [chapter, ayah, edition, revision],
+  // The scholar read under the verses is first, and open. The others wait folded beneath.
+  const main = useAppSelector((s) => s.settings.tafsirEdition)
+  const order = [tafsirSource(main), ...TAFSIR_SOURCES.filter((source) => source.edition !== main)]
+  // Kept from verse to verse, so the scholars being compared stay open.
+  const [open, setOpen] = useState<ReadonlySet<TafsirEdition>>(() => new Set([main]))
+  const chapterPassages = useMemo(
+    () => TAFSIR_SOURCES.map(({ edition }) => [edition, tafsirs.of(edition).passages(chapter.surah.id)] as const),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the caches' contents
+    [chapter, revision],
   )
-  const source = tafsirSource(edition)
+  const passages = new Map(chapterPassages.map(([edition, all]) => [edition, tafsirExplaining(all, ayah)]))
+  const toggle = (edition: TafsirEdition, head: HTMLElement) => {
+    const next = new Set(open)
+    if (next.delete(edition)) {
+      // Folded from deep inside, the page would land in whatever comes after.
+      const section = head.parentElement
+      if (section && section.getBoundingClientRect().top < head.getBoundingClientRect().top) section.scrollIntoView({ block: 'start' })
+    } else {
+      next.add(edition)
+      void tafsirs.of(edition).open()
+    }
+    setOpen(next)
+  }
   useLayoutEffect(() => {
     const root = rootRef.current
     root?.scrollTo({ top: 0, behavior: 'instant' })
@@ -92,55 +108,72 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
 
         <header ref={openingRef} className="root-opening root-prose-measure">
           <div key={ayah} className="tafsir-turn">
-            <p className="tafsir-reference">{reference}</p>
-            <p className="tafsir-verse" lang="ar" dir="rtl">
-              {verse?.text}{'\u00a0'}
-              <span className="ayah-mark">{formatAyahNumberMark(ayah, arabicDigits, false)}</span>
-            </p>
+            <p className="tafsir-chapter">{surah.nameTransliteration}</p>
+            <p className="tafsir-number ayah-mark">{formatAyahNumberMark(ayah, arabicDigits, true, surah.id)}</p>
+            <p className="tafsir-verse" lang="ar" dir="rtl">{verse?.text}</p>
             <p className="tafsir-translator">Saheeh International</p>
             <p className="tafsir-translation">{verse?.translation}</p>
           </div>
         </header>
 
-        <main key={`${ayah}-${edition}`} className="root-section root-prose-measure tafsir-turn">
-          <ExplainedHeading kind="section" label={source.scholar} explanation={source.about} />
-          <p className="tafsir-note">
-            {source.work}
-            {passage && passage.fromAyah !== passage.toAyah ? ` · on verses ${passage.fromAyah}–${passage.toAyah}` : null}
-          </p>
-          <div className="tafsir-others">
-            {TAFSIR_SOURCES.filter((other) => other !== source).map((other) => (
-              <button
-                key={other.edition}
-                type="button"
-                aria-label={`Read ${other.scholar}`}
-                onClick={() => {
-                  // The pressed name leaves with its row; the keyboard stays on the page.
-                  rootRef.current?.focus({ preventScroll: true })
-                  appStore.updateSettings({ tafsirEdition: other.edition })
-                }}
-              >
-                {other.scholar}
-              </button>
-            ))}
-          </div>
-          {passage ? null : (
-            <p className="tafsir-prose">
-              {tafsirs.of(edition).downloaded
-                ? 'He has no separate comment on this verse.'
-                : 'Downloading for the first time. This needs a connection.'}
-            </p>
-          )}
-          {passage?.blocks().map(({ kind, text }, index) => kind === 'heading' ? <h3 key={index} dir="auto">{text}</h3> : (
-            <p
-              key={index}
-              className={kind === 'arabic' ? 'tafsir-arabic' : 'tafsir-prose'}
-              lang={kind === 'arabic' ? 'ar' : undefined}
-              dir={kind === 'arabic' ? 'rtl' : 'auto'}
-            >
-              {text}
-            </p>
-          ))}
+        <main className="root-prose-measure">
+          {order.map((source) => {
+            const { edition } = source
+            const isOpen = open.has(edition)
+            const passage = passages.get(edition) ?? null
+            const work = (
+              <p className="tafsir-note">
+                {source.work}
+                {passage && passage.fromAyah !== passage.toAyah
+                  ? ` · on verses ${passage.fromAyah}–${passage.toAyah}` : null}
+              </p>
+            )
+            return (
+              <section key={edition} className="root-section tafsir-section">
+                <div
+                  className="tafsir-head"
+                  onClick={(event) => {
+                    // The ⓘ has its own business.
+                    if (!(event.target as Element).closest('.root-info-button, .root-explanation')) toggle(edition, event.currentTarget)
+                  }}
+                >
+                  <ExplainedHeading
+                    kind="section"
+                    label={source.scholar}
+                    explanation={source.about}
+                    trailing={(
+                      <button type="button" aria-expanded={isOpen} aria-label={source.scholar}>
+                        <DisclosureChevron expanded={isOpen} />
+                      </button>
+                    )}
+                  />
+                  {isOpen ? null : work}
+                </div>
+                {isOpen ? (
+                  <div key={ayah} className="tafsir-turn">
+                    {work}
+                    {passage ? null : (
+                      <p className="tafsir-prose">
+                        {tafsirs.of(edition).downloaded
+                          ? 'He has no separate comment on this verse.'
+                          : 'Downloading for the first time. This needs a connection.'}
+                      </p>
+                    )}
+                    {passage?.blocks().map(({ kind, text }, index) => kind === 'heading' ? <h3 key={index} dir="auto">{text}</h3> : (
+                      <p
+                        key={index}
+                        className={kind === 'arabic' ? 'tafsir-arabic' : 'tafsir-prose'}
+                        lang={kind === 'arabic' ? 'ar' : undefined}
+                        dir={kind === 'arabic' ? 'rtl' : 'auto'}
+                      >
+                        {text}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            )
+          })}
         </main>
 
         <nav className="tafsir-steps root-prose-measure" aria-label="Verses">

@@ -18,9 +18,11 @@ export function formatReaderDigits(n: number, useArabicIndicDigits: boolean): st
  * Characters are glued with WORD JOINER so the mark never wraps mid-unit
  * (mirrors Android `formatAyahNumberMark`). [ltr] follows the line the mark
  * stands in: an English leaf sets Arabic-Indic digits in the LTR pair too.
+ * With a [chapter] the mark reads chapter:verse.
  */
-export function formatAyahNumberMark(n: number, useArabicIndicDigits: boolean, ltr = !useArabicIndicDigits): string {
-  const digits = formatReaderDigits(n, useArabicIndicDigits)
+export function formatAyahNumberMark(n: number, useArabicIndicDigits: boolean, ltr = !useArabicIndicDigits, chapter?: number): string {
+  const verse = formatReaderDigits(n, useArabicIndicDigits)
+  const digits = chapter == null ? verse : `${formatReaderDigits(chapter, useArabicIndicDigits)}:${verse}`
   const raw = !ltr ? `﴿${digits}﴾` : `\u2066﴾${digits}﴿\u2069`
   return [...raw].join('\u2060')
 }

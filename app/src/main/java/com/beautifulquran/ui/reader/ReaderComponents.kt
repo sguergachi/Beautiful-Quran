@@ -249,34 +249,33 @@ internal fun formatAyahNumberMark(
      * LTR-isolated form, or bidi mirroring turns its cups outward.
      */
     ltr: Boolean = !useArabicIndicDigits,
+    /** Given, the mark reads chapter:verse. */
+    chapter: Int? = null,
 ): String {
-    val digits = if (useArabicIndicDigits) number.toArabicIndic() else number.toString()
+    val digits = listOfNotNull(chapter, number)
+        .joinToString(":") { if (useArabicIndicDigits) it.toArabicIndic() else it.toString() }
     val raw = if (ltr) "\u2066﴾$digits﴿\u2069" else "﴿$digits﴾"
     return raw.toCharArray().joinToString("\u2060")
 }
 
-/** Appends a mark with Hafs cups and, for Western digits, explicitly book-face ones. */
+/** Appends a mark with Hafs cups and, for what that face lacks (Western digits, the colon), the book's. */
 internal fun AnnotatedString.Builder.appendAyahNumberMark(
     number: Int,
     useArabicIndicDigits: Boolean,
     style: SpanStyle,
     bookFontFamily: FontFamily,
     ltr: Boolean = !useArabicIndicDigits,
+    chapter: Int? = null,
 ) {
     val start = length
+    val mark = formatAyahNumberMark(number, useArabicIndicDigits, ltr, chapter)
     withStyle(style.copy(fontFamily = HafsFontFamily)) {
-        append(formatAyahNumberMark(number, useArabicIndicDigits, ltr = ltr))
+        append(mark)
     }
-    if (!useArabicIndicDigits) {
-        // Lining: old-style 3 4 5 7 9 hang below the cups' centre.
-        val digitStyle = style.copy(fontFamily = bookFontFamily, fontFeatureSettings = liningFigures(null))
-        // The isolate and the cup each take a character and a word joiner, so
-        // the LTR form opens its digits two units further in than the plain one.
-        val digitsAt = if (ltr) 4 else 2
-        number.toString().indices.forEach { index ->
-            val digitStart = start + digitsAt + index * 2
-            addStyle(digitStyle, digitStart, digitStart + 1)
-        }
+    // Lining: old-style 3 4 5 7 9 hang below the cups' centre.
+    val bookStyle = style.copy(fontFamily = bookFontFamily, fontFeatureSettings = liningFigures(null))
+    mark.forEachIndexed { index, char ->
+        if (char == ':' || char in '0'..'9') addStyle(bookStyle, start + index, start + index + 1)
     }
 }
 

@@ -577,7 +577,20 @@ class ReaderViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), ChapterTafsir())
 
-    fun setTafsirEdition(edition: TafsirEdition) = settings.update { it.copy(tafsirEdition = edition) }
+    /** Every scholar's on the surah on screen, for the tafsir page: read only while it is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allTafsirsForSurah: StateFlow<Map<TafsirEdition, ChapterTafsir>> =
+        combine(loadedSurah, combine(tafsirs.values.map { it.revision }) { it.sum() }) { surah, _ -> surah }
+            .mapLatest { surah ->
+                if (surah <= 0) emptyMap()
+                else tafsirs.mapValues { (edition, source) ->
+                    ChapterTafsir(edition, source.passages(surah), source.downloaded())
+                }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
+    fun openTafsir(edition: TafsirEdition) = tafsirs.getValue(edition).open()
 
     /** Raw segments for seek / Timings Lab; prepared tables power the poll. */
     private var timings: Map<Int, List<Segment>> = emptyMap()

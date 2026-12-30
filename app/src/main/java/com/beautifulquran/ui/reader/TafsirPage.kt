@@ -6,8 +6,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,14 +39,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -85,7 +91,7 @@ import com.beautifulquran.ui.theme.verticalFadingEdges
 import kotlinx.coroutines.launch
 
 /**
- * One verse and all that one scholar says of it, revealed by the reader's ink bleed and laid out as
+ * One verse and what each scholar says of it, revealed by the reader's ink bleed and laid out as
  * the Root Word Viewer is: the verse stands where the held word does. See docs/ANNOTATIONS.md.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,21 +99,19 @@ import kotlinx.coroutines.launch
 internal fun TafsirPage(
     chapter: SurahContent,
     ayah: Int,
-    tafsir: ChapterTafsir,
+    /** The scholar read under the verses: first, and open. The others wait folded beneath. */
+    main: TafsirEdition,
+    tafsirs: Map<TafsirEdition, ChapterTafsir>,
     fontScale: Float,
     useArabicIndicDigits: Boolean,
     onAyahChange: (Int) -> Unit,
-    onEditionChange: (TafsirEdition) -> Unit,
+    onOpenEdition: (TafsirEdition) -> Unit,
     onClose: () -> Unit,
 ) {
-    // Changing the scholar leaves the page where it stands.
-    val lists = remember(ayah) { mutableMapOf<TafsirEdition, LazyListState>() }
-    val list = lists.getOrPut(tafsir.edition) {
-        Snapshot.withoutReadObservation {
-            lists.values.lastOrNull()
-                ?.let { LazyListState(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) } ?: LazyListState()
-        }
-    }
+    val list = remember(ayah) { LazyListState() }
+    // Kept from verse to verse, so the scholars being compared stay open.
+    var open by remember { mutableStateOf(setOf(main)) }
+    val order = remember(main) { listOf(main) + (TafsirEdition.entries - main) }
     val pastOpening by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val scope = rememberCoroutineScope()
     LightStatusBarIconsWhileShown()
@@ -139,14 +143,21 @@ internal fun TafsirPage(
             bottomBar = { VerseSteps(ayah, chapter.ayahs.size, onAyahChange) },
         ) { padding ->
             AnimatedContent(
-                targetState = Reading(ayah, tafsir, list),
-                contentKey = { it.list },
+                targetState = ayah to list,
                 transitionSpec = { fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(110)) },
                 contentAlignment = Alignment.TopCenter,
                 label = "tafsir verse",
                 modifier = Modifier.fillMaxSize().padding(padding),
-            ) { (shown, shownTafsir, shownList) ->
-                val passage = remember(shown, shownTafsir) { tafsirExplaining(shownTafsir.passages, shown) }
+            ) { (shown, shownList) ->
+                val sections = remember(shown, chapter, order, tafsirs, open) {
+                    order.map { edition ->
+                        val tafsir = tafsirs[edition]
+                        // A chapter change lands a moment before its own commentary.
+                        val passage = tafsir?.let { tafsirExplaining(it.passages, shown) }
+                            ?.takeIf { it.surahId == chapter.surah.id }
+                        Section(edition, passage, downloaded = tafsir?.downloaded, open = edition in open)
+                    }
+                }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         state = shownList,
@@ -161,12 +172,31 @@ internal fun TafsirPage(
                                 ProseMeasure { VerseOpening(verse, chapter, fontScale, useArabicIndicDigits) }
                             }
                         }
-                        item(key = "title") {
-                            ProseMeasure(Modifier.padding(top = 40.dp, bottom = 6.dp)) {
-                                CommentaryTitle(shownTafsir, passage, onEditionChange)
+                        sections.forEachIndexed { at, section ->
+                            val edition = section.edition
+                            // Stays in reach however long the passage, so folding it is one tap.
+                            stickyHeader(key = edition) {
+                                ProseMeasure(Modifier.background(MaterialTheme.colorScheme.background)) {
+                                    SectionHead(section, first = at == 0) {
+                                        if (section.open) {
+                                            open = open - edition
+                                            // From deep inside, the page would land in whatever comes after.
+                                            val head = 1 + sections.take(at).sumOf { it.items }
+                                            if (shownList.firstVisibleItemIndex >= head) {
+                                                scope.launch { shownList.scrollToItem(head) }
+                                            }
+                                        } else {
+                                            open = open + edition
+                                            onOpenEdition(edition)
+                                        }
+                                    }
+                                }
+                            }
+                            if (section.open) {
+                                item(key = "about $edition") { ProseMeasure { SectionNote(section) } }
+                                items(section.blocks) { block -> ProseMeasure { CommentaryBlock(block, fontScale) } }
                             }
                         }
-                        items(passage?.blocks.orEmpty()) { block -> ProseMeasure { CommentaryBlock(block, fontScale) } }
                     }
                 }
             }
@@ -174,7 +204,17 @@ internal fun TafsirPage(
     }
 }
 
-private data class Reading(val ayah: Int, val tafsir: ChapterTafsir, val list: LazyListState)
+/** One scholar on the verse: a title, and when [open] a line about the work and then his [blocks]. */
+private class Section(
+    val edition: TafsirEdition,
+    val passage: TafsirPassage?,
+    /** Null for the moment before the device has been asked. */
+    val downloaded: Boolean?,
+    val open: Boolean,
+) {
+    val blocks: List<TafsirBlock> = if (open) passage?.blocks.orEmpty() else emptyList()
+    val items: Int get() = if (open) 2 + blocks.size else 1
+}
 
 /** The overlay swaps the sheet out from under its content, so it swaps the ink ladder and accents too. */
 @Composable
@@ -201,20 +241,26 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
     // The reader's own proportion of mark to verse.
     val markStyle = SpanStyle(color = gold, fontSize = 25.sp * damped * 20f / 30f)
     Text(
-        text = "${chapter.surah.nameTransliteration} ${chapter.surah.id}:${verse.number}",
+        text = chapter.surah.nameTransliteration,
         style = MaterialTheme.typography.bodyMedium.lining(),
         color = gold,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
     )
     Text(
         text = remember(verse, useArabicIndicDigits, markStyle) {
             buildAnnotatedString {
-                append(verse.text)
-                append("\u00A0")
-                appendAyahNumberMark(verse.number, useArabicIndicDigits, markStyle, bookFace, ltr = false)
+                appendAyahNumberMark(
+                    verse.number, useArabicIndicDigits, markStyle, bookFace,
+                    ltr = true, chapter = chapter.surah.id,
+                )
             }
         },
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+    )
+    Text(
+        text = verse.text,
         style = TextStyle(
             fontFamily = quranTextFontFamily(chapter.riwaya),
             fontSize = 25.sp * damped,
@@ -247,40 +293,52 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
 }
 
 @Composable
-private fun CommentaryTitle(tafsir: ChapterTafsir, passage: TafsirPassage?, onEditionChange: (TafsirEdition) -> Unit) {
-    val source = tafsir.edition.source
-    RootSectionTitle(source.scholar, source.about)
+private fun SectionHead(section: Section, first: Boolean, onToggle: () -> Unit) {
+    val source = section.edition.source
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .quietClickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = if (section.open) "Expanded" else "Collapsed" }
+            .padding(top = if (first) 24.dp else 20.dp, bottom = 6.dp),
+    ) {
+        RootSectionTitle(source.scholar, source.about) {
+            Icon(
+                if (section.open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        if (!section.open) WorkLine(section)
+    }
+}
+
+/** Which book this is, and which verses this part of it explains when that is more than one. */
+@Composable
+private fun WorkLine(section: Section) {
+    val work = section.edition.source.work
+    val passage = section.passage
     Text(
-        text = when {
-            passage == null || passage.fromAyah == passage.toAyah -> source.work
-            else -> "${source.work} · on verses ${passage.fromAyah}–${passage.toAyah}"
-        },
+        text = if (passage == null || passage.fromAyah == passage.toAyah) work
+            else "$work · on verses ${passage.fromAyah}–${passage.toAyah}",
         style = MaterialTheme.typography.bodyMedium.lining(),
         color = QuranTheme.ink.secondary,
         modifier = Modifier.padding(top = 2.dp),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        for (other in TafsirEdition.entries) if (other != tafsir.edition) {
-            Text(
-                text = other.source.scholar,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .quietClickable(role = Role.Button) { onEditionChange(other) }
-                    .semantics { contentDescription = "Read ${other.source.scholar}" }
-                    .padding(vertical = 12.dp),
-            )
-        }
-    }
-    if (passage == null) {
-        Text(
-            text = if (tafsir.downloaded) "He has no separate comment on this verse."
-                else "Downloading for the first time. This needs a connection.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = QuranTheme.ink.secondary,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-    }
+}
+
+@Composable
+private fun SectionNote(section: Section) {
+    WorkLine(section)
+    if (section.passage != null || section.downloaded == null) return
+    Text(
+        text = if (section.downloaded) "He has no separate comment on this verse."
+            else "Downloading for the first time. This needs a connection.",
+        style = MaterialTheme.typography.bodyLarge,
+        color = QuranTheme.ink.secondary,
+        modifier = Modifier.padding(top = 10.dp),
+    )
 }
 
 /** Each run of the commentary; what it quotes in Arabic hangs on the right rule, its English close beneath. */

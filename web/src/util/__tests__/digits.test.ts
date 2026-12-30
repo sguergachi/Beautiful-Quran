@@ -27,6 +27,12 @@ describe('formatReaderDigits', () => {
 })
 
 describe('formatAyahNumberMark', () => {
+  it('names the chapter when asked', () => {
+    const read = (mark: string) => mark.replace(/[\u2060\u2066\u2069]/g, '')
+    expect(read(formatAyahNumberMark(92, false, true, 2))).toBe('﴾2:92﴿')
+    expect(read(formatAyahNumberMark(92, true, true, 2))).toBe('﴾٢:٩٢﴿')
+  })
+
   const wj = '\u2060'
 
   it('uses RTL bracket order with Arabic-Indic digits', () => {

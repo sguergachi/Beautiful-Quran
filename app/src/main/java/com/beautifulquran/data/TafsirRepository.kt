@@ -46,6 +46,7 @@ class TafsirRepository(
     })
     private var job: Job? = null
     @Volatile private var syncing = false
+    @Volatile private var opened = false
     /** Moves when the copy is purged. */
     @Volatile private var generation = 0
     @Volatile private var syncGeneration = 0
@@ -60,13 +61,19 @@ class TafsirRepository(
         job?.cancel()
         job = scope.launch {
             val age = store.state(filter)?.let { System.currentTimeMillis() - it.updatedAtMs }
-            if (age == null && !wanted()) return@launch
+            if (age == null && !wanted() && !opened) return@launch
             if (age != null && age in 0..QF_REVALIDATE_AFTER_MS) return@launch
             for (retryDelay in RETRY_DELAYS_MS) {
                 if (sync()) return@launch
                 delay(retryDelay)
             }
         }
+    }
+
+    /** Opened on the tafsir page, which asks for it as plainly as choosing it does. */
+    fun open() {
+        opened = true
+        refreshIfNeeded()
     }
 
     /** False when it is worth trying again. */

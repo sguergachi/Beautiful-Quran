@@ -746,7 +746,11 @@ private fun RootLabel(
 }
 
 @Composable
-internal fun RootSectionTitle(text: String, explanation: String? = null) {
+internal fun RootSectionTitle(
+    text: String,
+    explanation: String? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
     ExplainedHeading(
         text = text,
         explanation = explanation,
@@ -771,6 +775,7 @@ internal fun RootSectionTitle(text: String, explanation: String? = null) {
                     .height(1.dp)
                     .background(QuranTheme.ink.wash),
             )
+            trailing()
         },
     )
 }

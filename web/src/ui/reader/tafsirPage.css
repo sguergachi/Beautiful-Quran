@@ -26,7 +26,6 @@
 
 .tafsir-page > main {
   flex: 1;
-  margin-top: 40px;
   padding-bottom: 48px;
 }
 
@@ -40,19 +39,23 @@
   }
 }
 
-.tafsir-reference {
+.tafsir-chapter {
   color: var(--gold);
   font-size: 14px;
   line-height: 20px;
+}
+
+.root-opening .tafsir-number {
+  --word-arabic-size: calc(25px * var(--tafsir-scale));
+  margin-top: 4px;
   font-variant-numeric: lining-nums;
 }
 
 .root-opening .tafsir-verse {
-  --word-arabic-size: calc(25px * var(--tafsir-scale));
   margin-top: 12px;
   color: var(--ink);
   font-family: var(--font-quran);
-  font-size: var(--word-arabic-size);
+  font-size: calc(25px * var(--tafsir-scale));
   line-height: calc(48px * var(--tafsir-scale));
   text-wrap: pretty;
 }
@@ -109,7 +112,6 @@
 }
 
 .tafsir-collapsed,
-.tafsir-others button,
 .tafsir-steps button {
   margin: 0;
   padding: 0;
@@ -141,16 +143,51 @@
   background: var(--paper);
 }
 
-.tafsir-others {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 24px;
+.tafsir-section {
+  margin-top: 20px;
+  scroll-margin-top: 60px;
 }
 
-.tafsir-others button {
-  min-height: 44px;
+.tafsir-section:first-child {
+  margin-top: 40px;
+}
+
+/* In reach however long the passage, so folding it is one tap. */
+.tafsir-head {
+  position: sticky;
+  /* Under the bar. */
+  top: 60px;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--paper);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* What passes beneath thins out before the edge. */
+.tafsir-head::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: linear-gradient(var(--paper), transparent);
+  pointer-events: none;
+}
+
+/* The rule runs up to the chevron, not past it. */
+.tafsir-head .root-section-title::after {
+  order: 1;
+}
+
+.tafsir-head [aria-expanded]:last-child {
+  order: 2;
+  display: flex;
+  margin: -10px;
+  padding: 10px;
+  border: 0;
+  background: none;
   color: var(--accent);
-  font-size: 16px;
+  cursor: pointer;
 }
 
 /* The page's text fades into its foot. */
@@ -176,7 +213,7 @@
 }
 
 .tafsir-collapsed:focus-visible,
-.tafsir-others button:focus-visible,
+.tafsir-head button:focus-visible,
 .tafsir-steps button:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;

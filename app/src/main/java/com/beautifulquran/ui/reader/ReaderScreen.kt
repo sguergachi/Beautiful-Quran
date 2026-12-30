@@ -4330,7 +4330,10 @@ fun ReaderScreen(
                 TafsirPage(
                     chapter = tafsirChapter,
                     ayah = tafsirAyah,
-                    tafsir = tafsirForSurah.value,
+                    main = settings.tafsirEdition,
+                    // The reader's own is already here; the others follow in a moment.
+                    tafsirs = mapOf(tafsirForSurah.value.edition to tafsirForSurah.value) +
+                        viewModel.allTafsirsForSurah.collectAsStateWithLifecycle().value,
                     fontScale = settings.fontScale,
                     useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
                     onAyahChange = { ayah ->
@@ -4338,7 +4341,7 @@ fun ReaderScreen(
                         // The reader keeps up beneath, so closing uncovers the verse just read about.
                         scope.launch { focusController.focus(ayah, animate = false) }
                     },
-                    onEditionChange = { viewModel.setTafsirEdition(it) },
+                    onOpenEdition = viewModel::openTafsir,
                     onClose = { showTafsir = false },
                 )
             }

@@ -234,8 +234,8 @@ web: **Ibn Kathir** (abridged), **Mufti Shafi** (Ma'arif al-Quran) or **Wahidudd
 Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers;
 `TafsirEdition` and its `source` in `:shared` list them. Settings → Customize →
 **Tafsir**, off at first, then the scholar. Choosing one downloads the whole work
-once (0.7 to 4 MB) and keeps it for offline reading; one never chosen is never
-fetched. See
+once (0.7 to 4 MB) and keeps it for offline reading; one never chosen, nor opened
+on the tafsir page, is never fetched. See
 [QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir). It is never bundled.
 
 - **Placement.** One passage often explains several verses (Ibn Kathir has 1,895
@@ -245,21 +245,24 @@ fetched. See
   unfolds on the reading page; a tap opens the tafsir's own page.
 - **The page** (`TafsirPage`, Android and web) is an ink bleed from the tapped
   text, modelled on the [Root Word Viewer](ROOT_VIEWER.md): the same
-  contrasting sheet, bar, prose measure and section title, with the verse and
-  its translation, named as Saheeh International, standing where the held word
-  does. On web they share
+  contrasting sheet, bar, prose measure and section title. Where the held word
+  stands there, here is the chapter's name, ﴾2:92﴿ beneath it, the verse and its
+  translation, named as Saheeh International. On web they share
   `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
   page, beside the verse. The whole passage is there, however long.
-- **Another scholar.** The other two names stand in green under the title. A tap
-  puts them on the same verse without moving the page, and is the same choice as
-  the one in Customize.
+- **The scholars, one under another.** The one chosen in Customize is first and
+  open; the others wait folded, each a title and its work. A tap on a title opens
+  or folds it, several may be open at once, and they stay so from verse to verse.
+  The choice in Customize is left alone. A title holds at the top while its
+  passage is read, so folding it is always one tap. Opening one that is not on
+  the device downloads it.
 - **Headings.** Ma'arif al-Quran has some 3,400 headings and tags none, so in a
   passage without heading tags a short line that opens with a capital and never
   closes its sentence is set as one (`looksLikeHeading`).
 - **Verse to verse.** *‹ Verse 11* and *Verse 13 ›* stand at the page's foot
   (web: the arrow keys too) and go one verse at a time within the chapter. A
   verse inside a longer passage shows that passage (`tafsirExplaining`) and
-  says *On verses 11–12*; a verse he does not cover says so. The reader
+  says *on verses 11–12*; a verse he does not cover says so. The reader
   follows underneath, so closing uncovers the verse last read about.
 - **Type.** Upright book face in secondary ink, never the maroon italic: the
   scholar's words and the reader's must not be confusable. Quoted Arabic is set

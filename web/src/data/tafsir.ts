@@ -80,6 +80,7 @@ class IndexedTafsirStore implements TafsirStore {
 export class TafsirCache {
   private state: StoredTafsir | null = null
   private inFlight: Promise<void> | null = null
+  private opened = false
   private retry: { timer: number | null; attempt: number } = { timer: null, attempt: 0 }
   /** Moves when access is withdrawn, so a sync already running cannot save what was cleared. */
   private generation = 0
@@ -120,9 +121,15 @@ export class TafsirCache {
    * One already here keeps up to date while switched off, as its licence asks.
    */
   refreshIfNeeded(wanted: boolean): Promise<void> {
-    if (!this.state && !wanted) return Promise.resolve()
+    if (!this.state && !wanted && !this.opened) return Promise.resolve()
     this.retry.attempt = 0
     return this.refresh()
+  }
+
+  /** Opened on the tafsir page, which asks for it as plainly as choosing it does. */
+  open(): Promise<void> {
+    this.opened = true
+    return this.refreshIfNeeded(true)
   }
 
   /** The chapter's passages by the last verse each explains, the one it is set under. */

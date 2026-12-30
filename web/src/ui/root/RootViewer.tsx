@@ -1,6 +1,6 @@
 import { concordanceReturnTarget } from './backToPlace'
 import { backToPlace } from './backToPlaceStore'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ReferenceBleed, ReferenceSheet, useCollapsedTitle, type SheetPage } from './ReferenceSheet'
 import { appStore, useAppSelector, type RootViewerState } from '../../store/appStore'
 import { IconClose, IconVolumeUp } from '../icons/PlaybackIcons'
@@ -91,6 +91,7 @@ export function ExplainedHeading({
   kind = 'label',
   id,
   iconNudgePx = 0,
+  trailing,
 }: {
   label: string
   explanation: string
@@ -98,6 +99,8 @@ export function ExplainedHeading({
   id?: string
   /** Optical lift for the ⓘ, in px (ROOT needs a hair more than LEMMA). */
   iconNudgePx?: number
+  /** Stands after the rule. */
+  trailing?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const helpId = useId()
@@ -116,6 +119,7 @@ export function ExplainedHeading({
         >
           ⓘ
         </button>
+        {trailing}
       </h2>
       {open ? <p className="root-explanation" id={helpId}>{explanation}</p> : null}
     </div>
