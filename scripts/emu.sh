@@ -55,6 +55,10 @@ STATE="${XDG_RUNTIME_DIR:-/tmp}/bq-emu"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
 mkdir -p "$STATE"
+# Start the adb daemon before any lock is taken: one spawned under a flock
+# inherits its fd and holds the lock for as long as it lives, hanging every
+# later lease and `down`.
+"$ADB" start-server >/dev/null 2>&1 || true
 
 log() { printf '==> %s\n' "$*" >&2; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
