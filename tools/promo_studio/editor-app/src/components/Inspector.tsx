@@ -241,16 +241,16 @@ function Recording({ contentsOnly = false }: { contentsOnly?: boolean }) {
             {take && <Button size="sm" className="mb-2.5" onClick={wholeTake}>Use whole take · {take.length.toFixed(1)} s</Button>}
             {job?.state === "error" && <p className="mb-2.5 rounded border border-danger/40 bg-danger/10 p-2 text-[12px] text-danger">Last attempt failed: {job.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant={take ? "default" : "primary"} disabled={!usable.length} onClick={() => record(serial === "auto" ? null : serial, !!take)}>
+              <Button variant={take ? "default" : "primary"} onClick={() => record(serial === "auto" ? null : serial, !!take)}>
                 {Icon.rec} {takeShort ? "Record full range" : take ? "Record again" : "Record take"}
               </Button>
               <div className="min-w-[130px] flex-1">
                 <Select value={serial} onChange={setSerial}
-                  options={[["auto", usable.length ? "Any free emulator" : "No emulator ready"], ...usable.map((e): [string, string] => [e.serial, `${e.serial}${e.job ? " (busy)" : ""}`])]} />
+                  options={[["auto", usable.length ? "Any free emulator" : "Starts an emulator"], ...usable.map((e): [string, string] => [e.serial, `${e.serial}${e.job ? " (busy)" : ""}`])]} />
               </div>
             </div>
             {!usable.length && (
-              <p className="mt-2.5 text-[12px] text-faint">Takes are recorded on an emulator with the app installed. <button className="text-gold underline" onClick={() => openPanel("emulators")}>Open Emulators</button></p>
+              <p className="mt-2.5 text-[12px] text-faint">Recording starts an emulator and installs the app first, which takes a few extra minutes. <button className="text-gold underline" onClick={() => openPanel("emulators")}>Open Emulators</button></p>
             )}
           </div>
         )}

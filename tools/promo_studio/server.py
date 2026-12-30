@@ -484,28 +484,75 @@ def emulator_list(fresh=False):
 
 
 def pick_emulator(requested=None):
-    """The emulator a capture records on: the one asked for, else a ready idle one."""
+    """The emulator a capture records on: the one asked for, else an idle one
+    (the recording installs the app if it has to), else one that is booting.
+    None when there is no capture emulator at all."""
     lst = [d for d in emulator_list(fresh=True)["emulators"] if d["kind"] == "capture"]
     if requested:
-        d = next((d for d in lst if d["serial"] == requested), None)
-        if not d:
+        if not any(d["serial"] == requested for d in lst):
             raise ValueError(f"{requested} is not running")
-        if not d["app"]:
-            raise ValueError(f"the app is not installed on {requested}: prepare it first")
         return requested                         # busy: the job queues behind its current one
-    ready = [d for d in lst if d["ready"]]
-    ready.sort(key=lambda d: (d["kind"] != "capture", -(d["cores"] or 0)))
-    if ready:
-        return ready[0]["serial"]
-    if any(d["booted"] and d["app"] for d in lst):
-        busy = [d for d in lst if d["booted"] and d["app"]]
-        return min(busy, key=lambda d: d["port"])["serial"]     # queue behind the first busy one
-    raise ValueError("no emulator with the app installed: start one and prepare it in the Emulators panel")
+    booted = [d for d in lst if d["booted"]]
+    if booted:                                   # ready first, then the best; else queue behind the first
+        return min(booted, key=lambda d: (bool(d["job"]), not d["app"], -(d["cores"] or 0), d["port"]))["serial"]
+    with JOBS.lock:
+        return next((j["serial"] for j in JOBS.jobs.values()
+                     if j["kind"] == "emu-boot" and j["state"] in ("queued", "running")), None)
+
+
+def boot_emulator(cores=6):
+    """Submit a capture emulator boot on the next free port; returns the job."""
+    with JOBS.lock:
+        port = emus.next_port()
+        taken = {j["name"] for j in JOBS.jobs.values() if j["kind"] == "emu-boot" and j["state"] in ("queued", "running")}
+        while f"emulator-{port}" in taken or not emus._port_free(port) or not emus._port_free(port + 1):
+            port += 2
+        if port > 5688:
+            raise ValueError("no free capture emulator port")
+        name = f"emulator-{port}"
+        job = JOBS.submit("emu-boot", name, ["emu-boot", "--cores", str(cores), "--port", str(port)], serial=name, title="Start emulator")
+    _EMU_CACHE["at"] = 0
+    return job
+
+
+# Idle emulators hold 3-4 GB each, so the studio shuts its own down. The next
+# recording starts one again. 0 keeps them running.
+IDLE_MIN = float(os.environ.get("BQ_PROMO_EMU_IDLE_MIN", "15"))
+
+
+def stop_idle_emulators(seen, now):
+    """Stop capture emulators with no job for IDLE_MIN minutes. `seen` keeps,
+    per serial, when it was last known busy (or first noticed) between calls."""
+    lst = [d for d in emus.list_all() if d["kind"] == "capture" and d["booted"]]
+    for serial in set(seen) - {d["serial"] for d in lst}:
+        del seen[serial]
+    with JOBS.lock:                              # no job can be submitted between the check and the stop
+        busy = JOBS.busy_serials()
+        for d in lst:
+            serial = d["serial"]
+            ended = max((j["ended"] or 0 for j in JOBS.jobs.values() if j.get("serial") == serial), default=0)
+            last = now if serial in busy else max(seen.setdefault(serial, now), ended)
+            seen[serial] = last
+            if now - last >= IDLE_MIN * 60:
+                emus.stop(serial)
+                del seen[serial]
+                _EMU_CACHE["at"] = 0
+                print(f"stopped {serial}: idle for {IDLE_MIN:g} minutes", flush=True)
+
+
+def watch_idle_emulators():
+    seen = {}
+    while True:
+        time.sleep(30)
+        try:
+            stop_idle_emulators(seen, time.time())
+        except Exception as e:                   # adb restarting, a wedged emulator: try again later
+            print(f"idle emulators: {e}", file=sys.stderr, flush=True)
 
 
 def start_capture(name, opts):
     snapshot = S.load(name)                       # freeze the submitted edit
-    serial = pick_emulator(opts.get("serial"))
+    serial = pick_emulator(opts.get("serial")) or boot_emulator()["serial"]
     args = ["capture", name] + (["--force"] if opts.get("force") else [])
     return JOBS.submit("capture", name, args, serial=serial, title="Record take", snapshot=snapshot)
 
@@ -879,21 +926,10 @@ class Handler(BaseHTTPRequestHandler):
             JOBS.clear_finished()
             return self.send_json({"ok": True})
         if p == "/api/emus/boot":
-            opts = self.body()
-            cores = int(opts.get("cores", 6))
+            cores = int(self.body().get("cores", 6))
             if not 1 <= cores <= 8:
                 raise ValueError("cores must be 1-8")
-            with JOBS.lock:
-                port = emus.next_port()
-                taken = {j["name"] for j in JOBS.jobs.values() if j["kind"] == "emu-boot" and j["state"] in ("queued", "running")}
-                while f"emulator-{port}" in taken or not emus._port_free(port) or not emus._port_free(port + 1):
-                    port += 2
-                if port > 5688:
-                    raise ValueError("no free capture emulator port")
-                name = f"emulator-{port}"
-                j = JOBS.submit("emu-boot", name, ["emu-boot", "--cores", str(cores), "--port", str(port)], serial=name, title="Start emulator")
-            _EMU_CACHE["at"] = 0
-            return self.send_json(j)
+            return self.send_json(boot_emulator(cores))
         m = re.fullmatch(r"/api/emus/(emulator-\d+)/prepare", p)
         if m:
             apk = self.body().get("apk") or emus.DEFAULT_APK
@@ -998,6 +1034,8 @@ def serve(port=8765, build=True, host="127.0.0.1"):
         pass
     JOBS = Jobs()
     httpd = bind(host, port)
+    if IDLE_MIN > 0:
+        threading.Thread(target=watch_idle_emulators, daemon=True).start()
     httpd.daemon_threads = True
     print(f"promo studio: http://{host}:{port}/  (specs in {S.SPECS}, videos to {S.OUT})", flush=True)
     service.notify("READY=1")

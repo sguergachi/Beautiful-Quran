@@ -1356,6 +1356,26 @@ class LatestAppTests(unittest.TestCase):
                 server.emus.checkout_master()
 
 
+class IdleEmulatorTests(unittest.TestCase):
+    """An idle capture emulator is stopped; the test pool and busy ones are not."""
+
+    def test_only_a_long_idle_capture_emulator_is_stopped(self):
+        lst = [{"serial": f"emulator-{p}", "kind": k, "booted": True} for p, k in
+               ((5600, "pool"), (5650, "capture"), (5652, "capture"))]
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as d, patch.object(server, "JOB_DIR", d), \
+                patch.object(server.Jobs, "_loop", lambda self: None), patch.object(server, "IDLE_MIN", 15.0):
+            jobs = server.Jobs()
+            stopped, seen = [], {}
+            with patch.object(server, "JOBS", jobs), patch.object(server.emus, "list_all", lambda: lst), \
+                    patch.object(server.emus, "stop", stopped.append), \
+                    patch.object(jobs, "busy_serials", lambda: {"emulator-5652": {}}):
+                server.stop_idle_emulators(seen, 1000.0)
+                server.stop_idle_emulators(seen, 1000.0 + 14 * 60)
+                self.assertEqual(stopped, [])
+                server.stop_idle_emulators(seen, 1000.0 + 15 * 60)
+        self.assertEqual(stopped, ["emulator-5650"])
+
+
 class InstallTests(unittest.TestCase):
     """Each emulator row names its installed build."""
 

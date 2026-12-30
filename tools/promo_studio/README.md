@@ -45,6 +45,13 @@ commit has landed since, and reinstalls. So a take can start with a few
 minutes of building, and a redesigned app screen can stop the recorder until
 `capture.py` learns it.
 
+## Idle emulators
+
+A capture emulator holds 3-4 GB, so the studio stops any that has had no job
+for 15 minutes (`BQ_PROMO_EMU_IDLE_MIN`, 0 to keep them). Recording without one
+starts it and installs the app first. The test pool's emulators are never
+touched.
+
 ## Agents (MCP)
 
 The studio server answers MCP at `http://127.0.0.1:8765/mcp` (streamable HTTP),
