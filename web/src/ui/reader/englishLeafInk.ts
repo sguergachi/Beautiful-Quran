@@ -7,12 +7,17 @@
  * words the edge is in carry the soft directional wash; the rest have no style
  * at all. A repeat's orange and the glimmer of fresh ink are painted through
  * the letters of the same span, so nothing is laid over the line.
+ *
+ * Where the GPU can, it draws the words the edge is in, and those still drying,
+ * from the same numbers; the spans go on beneath it, unseen.
  */
 import type { Word } from '../../data/models'
 import type { EnglishLeafText } from '../../data/settings'
 import { highlightTimeline, mediaWashProgress, type MediaWashWindow } from '../../playback/highlightTimeline'
 import { tarjiSignal } from '../../playback/tarjiSignal'
 import { applyMask, glintEnabled } from '../../render/inkWash'
+import { InkWord, inkStage } from '../../render/ink/inkStage'
+import { newWordClock } from '../../render/ink/wordClock'
 import { EnglishInk, englishPlan, type EnglishFragment, type EnglishPlan, type EnglishWordInk } from '../../shared/EnglishBook'
 import type { HighlightFrame } from '../../shared/HighlightSync'
 import type { RewindCovers } from '../../shared/RepeatRewind'
@@ -25,6 +30,8 @@ import { leafAlignment } from './leafBook'
 /** A word's canvas reaches past its letters by this much, for the arm of an "f" (mushaf.css). */
 const REACH = '0.2em'
 const STEPS = 256
+/** Words past the edge whose ink is built before it gets there. */
+const WARM_AHEAD = 4
 const GRADIENT_CACHE_LIMIT = 4096
 const gradients = new Map<string, string>()
 
@@ -111,6 +118,9 @@ export class EnglishLeafPainter {
   /** When the last repeat was over: its orange dries from there. */
   private driedFrom: number | null = null
   private glimmers = false
+  /** The words the GPU has drawn or been readied for. */
+  private readonly inks: (InkWord | undefined)[] = []
+  private warmed = -1
 
   constructor(
     private readonly spans: readonly HTMLElement[],
@@ -152,6 +162,7 @@ export class EnglishLeafPainter {
   /** Hands the words back as they were found: another leaf of the verse may be printed in the same spans. */
   dispose() {
     this.stop()
+    for (const ink of this.inks) if (ink) inkStage.drop(ink)
     for (const el of this.spans) {
       applyMask(el, 'none')
       for (const property of ['opacity', 'transition', 'color', 'background-image']) el.style.removeProperty(property)
@@ -221,7 +232,9 @@ export class EnglishLeafPainter {
     const last = this.last
     // The theme can change while the verse is being read.
     this.glimmers = glintEnabled()
+    let edge = -1
     for (let i = 0; i < this.spans.length; i++) {
+      const was = last[i]
       let word: EnglishWordInk
       if (frame) word = EnglishInk.word(frame, i)
       else word = { ...last[i]!, ink: 1, fresh: 0 }
@@ -230,7 +243,60 @@ export class EnglishLeafPainter {
       else if (word.ink >= 1) this.show(i, 'read')
       else this.show(i, 'washing', edgeGradient(word.ink, word.feather, getTuning().upcomingAlpha))
       this.tint(i, word, tintAlpha)
+      if (this.still) continue
+      if (word.ink > 0 && word.ink < 1) edge = i
+      this.press(i, word, was, tintAlpha)
     }
+    if (edge < 0 || edge === this.warmed) return
+    this.warmed = edge
+    inkStage.warm(this.spans.slice(edge + 1, edge + 1 + WARM_AHEAD).map((_, k) => this.inkAt(edge + 1 + k)))
+  }
+
+  private inkAt(i: number): InkWord {
+    const known = this.inks[i]
+    if (known) return known
+    const glyph = this.spans[i]!
+    const { surahId, ayah } = this.fragment
+    inkStage.prepare()
+    // No verse to look a rewind up by: the plan has already washed its words back.
+    return this.inks[i] = new InkWord({
+      shell: glyph, glyph, rtl: false, verse: '', position: 0, placement: (surahId * 1000 + ayah) * 1000 + i,
+    }, newWordClock())
+  }
+
+  /** Gives the GPU a word the edge has entered, for as long as its ink is wet. */
+  private press(i: number, word: EnglishWordInk, was: EnglishWordInk | undefined, tintAlpha: number) {
+    const washing = word.ink > 0 && word.ink < 1
+    const back = was != null && word.ink < was.ink
+    let ink = this.inks[i]
+    if (!ink?.clock.drawn && (!washing || back)) {
+      // Not taken up in time: read to its end on the page.
+      if (ink && ink.clock.state === InkState.Active && !washing) this.settle(ink, word.ink > 0 ? InkState.Recited : InkState.Upcoming)
+      return
+    }
+    ink ??= this.inkAt(i)
+    const { clock } = ink
+    const orange = word.tint > 0 && tintAlpha > 0
+    // The leaf's paper keeps its own orange (Android `addEnglishPaperInk`), and so does part of a word.
+    if (orange && (!this.glimmers || word.tintFrom > 0 || word.tintTo < 1)) {
+      inkStage.drop(ink)
+      this.settle(ink, InkState.Plain)
+      return
+    }
+    clock.wash = clock.letters = word.ink
+    clock.feather = word.feather
+    clock.repeat = clock.glintRepeat = orange
+    clock.coat = clock.coatLetters = word.tint
+    clock.coatFeather = word.tintFeather
+    clock.orange = orange ? tintAlpha : 0
+    clock.glint = this.glimmers ? word.fresh : 0
+    this.settle(ink, word.ink <= 0 ? InkState.Upcoming : back ? clock.state : washing ? InkState.Active : InkState.Recited)
+  }
+
+  private settle(ink: InkWord, state: InkState) {
+    if (ink.clock.state === state) return
+    ink.clock.state = state
+    ink.turn()
   }
 
   private show(i: number, laid: Laid, mask = 'none') {

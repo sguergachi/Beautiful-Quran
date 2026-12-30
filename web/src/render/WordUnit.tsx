@@ -1,4 +1,5 @@
 import { useRepeatWash } from './useRepeatWash'
+import { useWordClock, useWordInk } from './ink/useWordInk'
 import { useRewindWash } from './useRewindWash'
 import { useWordWash, type WordMotion } from './useWordWash'
 import {
@@ -157,6 +158,11 @@ export function WordUnit({
     setGlintMounted(true)
   if (searchFlash && !flashMounted) setFlashMounted(true)
 
+  const label = englishMode
+    ? englishText || word.translation || word.arabic
+    : word.arabic
+  const inkRef = useRef<HTMLSpanElement>(null)
+  const clock = useWordClock()
   const rewound = useRef(() => {})
   const coat = useRepeatWash(
     word,
@@ -168,6 +174,7 @@ export function WordUnit({
     overlayRef,
     () => setRepeatMounted(false),
     rewound,
+    clock,
   )
   const repeatProgress = coat.progress
 
@@ -190,6 +197,7 @@ export function WordUnit({
     onActive: () => {
       if (glintEnabled()) setGlintMounted(true)
     },
+    clock,
   })
   useRewindWash({
     position: word.position,
@@ -202,12 +210,14 @@ export function WordUnit({
     coat,
     repaint: rewound,
   })
+  useWordInk({ word, text: label, ink, activation, motion, english: englishMode, shell: inkRef, clock })
 
   // Fresh-ink glint (Nightfall/Royal Green, InkEngine.glinting): halo rises with
   // the base wash; English also gets a masked tint twin. Arabic keeps one
   // authoritative filled glyph so Hafs overhang cannot rasterize differently.
   useLayoutEffect(() => {
     if (!glintMounted) {
+      clock.glint = 0
       prevGlint.current = false
       return
     }
@@ -229,14 +239,14 @@ export function WordUnit({
         washProgress: ink.repeat
           ? () => repeatProgress.current
           : motionRef.current.washProgress,
-      })
+      }, clock)
     }
     // A same-word repeat replaces the already-formed gold glint with orange;
     // fade it on the repeat wash clock instead of resetting it to zero.
     if (glinting && was && ink.repeat && !wasRepeat) {
       glintReplacedByRepeat.current = true
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
-      return runGlintFadeOut(overlay, halo, undefined, duration)
+      return runGlintFadeOut(overlay, halo, undefined, duration, clock)
     }
     if (glinting && was && ink.state === InkState.Active) {
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
@@ -246,14 +256,14 @@ export function WordUnit({
         washProgress: ink.repeat
           ? () => repeatProgress.current
           : motionRef.current.washProgress,
-      })
+      }, clock)
     }
     if (!glinting && was) {
       if (glintReplacedByRepeat.current) {
         setGlintMounted(false)
         return
       }
-      return runGlintFadeOut(overlay, halo, () => setGlintMounted(false))
+      return runGlintFadeOut(overlay, halo, () => setGlintMounted(false), undefined, clock)
     }
     if (!glinting) {
       if (overlay) overlay.style.opacity = '0'
@@ -321,10 +331,6 @@ export function WordUnit({
     ? { ['--upcoming-alpha' as string]: String(tuning.upcomingAlpha) }
     : { ['--upcoming-cover' as string]: String(upcomingCover) }
 
-  const label = englishMode
-    ? englishText || word.translation || word.arabic
-    : word.arabic
-
   return (
     <span
       ref={(node) => {
@@ -344,6 +350,7 @@ export function WordUnit({
       data-reader-word={rtl ? 'rtl' : 'ltr'}
     >
       <span
+        ref={inkRef}
         className="word-stack"
         dir={rtl ? 'rtl' : 'ltr'}
         lang={rtl ? 'ar' : undefined}

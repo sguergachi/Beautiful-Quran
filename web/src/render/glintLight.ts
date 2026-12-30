@@ -1,37 +1,11 @@
+import { inkGlowAlpha, inkLetterLight, inkLightLevel } from '../shared/WordInk'
+
 /** Android ui/theme/GlintColor.kt: pulse in linear light, never opacity strobing. */
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 export const GLINT_REST_LIGHT = 0.8858
-export function glintLightLevel(
-  glow: number,
-  brightness = 1,
-  rise = 0.3,
-  fall = 0.1101,
-): number {
-  const b = clamp(brightness, 0, 2),
-    scale = b <= 1 ? b : 1 + (b - 1) * 0.5
-  return 1 + scale * (glow >= 0 ? rise : fall) * glow
-}
-export function glintLetterLight(
-  level: number,
-  rest = GLINT_REST_LIGHT,
-): number {
-  return clamp(clamp(rest) * level)
-}
-export function glintGlowAlpha(
-  resting: number,
-  level: number,
-  gain = 8.6696,
-  rest = GLINT_REST_LIGHT,
-): number {
-  if (rest <= 0) return 0
-  const letters = glintLetterLight(level, rest) / Math.min(1, rest)
-  return letters <= 0
-    ? 0
-    : clamp(
-        resting *
-          Math.pow(Math.max(0, 1 + gain * (level - 1)) / letters, 1 / 2.2),
-      )
-}
+export const glintLightLevel = (glow: number, brightness = 1): number => inkLightLevel(glow, brightness)
+export const glintLetterLight = (level: number): number => inkLetterLight(level, GLINT_REST_LIGHT)
+export const glintGlowAlpha = (resting: number, level: number): number => inkGlowAlpha(resting, level, GLINT_REST_LIGHT)
 export function glintLightLagMs(
   smoothMs: number,
   rateHz: number,

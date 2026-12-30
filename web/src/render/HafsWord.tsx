@@ -1,4 +1,5 @@
 import { useRepeatWash } from './useRepeatWash'
+import { useWordClock, useWordInk } from './ink/useWordInk'
 import { useRewindWash } from './useRewindWash'
 import { useWordWash, type WordMotion } from './useWordWash'
 /**
@@ -89,6 +90,8 @@ export function HafsWord({
     setGlintMounted(true)
   if (searchFlash && !flashMounted) setFlashMounted(true)
 
+  const inkRef = useRef<HTMLSpanElement>(null)
+  const clock = useWordClock()
   const rewound = useRef(() => {})
   const coat = useRepeatWash(
     word,
@@ -100,6 +103,7 @@ export function HafsWord({
     overlayRef,
     () => setRepeatMounted(false),
     rewound,
+    clock,
   )
   const repeatProgress = coat.progress
 
@@ -114,6 +118,7 @@ export function HafsWord({
     onActive: () => {
       if (glintEnabled()) setGlintMounted(true)
     },
+    clock,
   })
   useRewindWash({
     position: word.position,
@@ -126,12 +131,14 @@ export function HafsWord({
     coat,
     repaint: rewound,
   })
+  useWordInk({ word, text: word.arabic, ink, activation, motion, english: false, shell: inkRef, clock })
 
   // Fresh-ink glint (Nightfall/Royal Green, InkEngine.glinting): transparent-fill
   // halo rises with the paper-cover wash. Never add a second filled Hafs glyph:
   // Chromium can rasterize its overhanging terminal differently from the base.
   useLayoutEffect(() => {
     if (!glintMounted) {
+      clock.glint = 0
       prevGlint.current = false
       return
     }
@@ -152,14 +159,14 @@ export function HafsWord({
         washProgress: ink.repeat
           ? () => repeatProgress.current
           : motionRef.current.washProgress,
-      })
+      }, clock)
     }
     // Preserve the formed halo at a same-word repeat boundary, then let the
     // incoming orange wash replace it on the same clock.
     if (glinting && was && ink.repeat && !wasRepeat) {
       glintReplacedByRepeat.current = true
       const duration = activeSweepMs ?? getTuning().repeatSweepMs
-      return runGlintFadeOut(null, halo, undefined, duration)
+      return runGlintFadeOut(null, halo, undefined, duration, clock)
     }
     // Seek-reactivation while still glinting: re-run the wash-in.
     if (glinting && was && ink.state === InkState.Active) {
@@ -170,14 +177,14 @@ export function HafsWord({
         washProgress: ink.repeat
           ? () => repeatProgress.current
           : motionRef.current.washProgress,
-      })
+      }, clock)
     }
     if (!glinting && was) {
       if (glintReplacedByRepeat.current) {
         setGlintMounted(false)
         return
       }
-      return runGlintFadeOut(null, halo, () => setGlintMounted(false))
+      return runGlintFadeOut(null, halo, () => setGlintMounted(false), undefined, clock)
     }
     if (!glinting) {
       halo.style.opacity = '0'
@@ -217,7 +224,7 @@ export function HafsWord({
       lang="ar"
       translate="no"
     >
-      <span className="hafs-shell">
+      <span ref={inkRef} className="hafs-shell">
         <span className="word-ink-slot">
           <span className="hafs-glyph">{word.arabic}</span>
           {glintMounted ? (

@@ -471,6 +471,44 @@ position-queued orange wash. JVM-generated numeric fixtures and the optional
 repeat queue and its unused context were removed in the
 [legacy/test audit](quality-reviews/LEGACY_TEST_AUDIT_2026-10-17.md).
 
+#### GPU word ink
+
+Where the browser has WebGL2, the words the voice is at are drawn in Android's
+own inks: wet [Paper ink](PAPER_INK.md) on Paper, [Light ink](LIGHT_INK.md) on
+Nightfall and Royal Green. Everything above is the fallback, and what the word
+returns to once its ink is dry. All of it lives in `web/src/render/ink/`.
+
+- **One source.** `scripts/agsl.mjs` turns Android's two `ink.agsl` files into
+  GLSL ES 3.00 at build time and stops the build at anything it cannot
+  translate. The ink fields, the tuning, the deposits and the light's pass are
+  `:shared` Kotlin (`ui/theme/paperink`, `ui/theme/lightink`). Change the look
+  there, never here.
+- **The hooks keep the time.** `useWordWash`, `useRepeatWash` and the glint
+  write where the ink stands into the word's `WordClock`; `inkStage` reads it
+  once a frame. There is no second clock. The English book has one painter for
+  a verse (`englishLeafInk`), which feeds the same clocks.
+- **One WebGL canvas for the page**, off screen: browsers allow few contexts.
+  Each live word copies its picture into its own small 2D canvas, which scrolls
+  with the word. Fields are built in a worker, four words ahead of the voice.
+- **No word waits for the GPU.** Until its picture is ready a word is washed by
+  CSS, and one more than 12% washed by then finishes there. The same goes for a
+  lost context, a font still loading, a word broken over two lines, a leaf's
+  word with a quiet bracket, or an English word with a 1 in it (its figure
+  comes from a font feature a canvas cannot ask for).
+- **The same pixels.** A word is taken over and handed back unseen only if the
+  canvas has it exactly where the page does. The browser paints a contained box
+  from the nearest whole *device* pixel and sets baselines on one; `inkCapture`
+  does the same. On a leaf's widened lines the match is to half a device pixel
+  sideways, no better.
+- **Not yet:** the voice's climb in the light, which needs the native voice
+  engine; the basmalah.
+
+`web/scripts/check-word-ink-browser.mjs` compares every word on the screen with
+the page's own, in five layouts and four pixel densities. It needs a true
+`--force-device-scale-factor`: Playwright's emulated one rounds to CSS pixels,
+which no device does. `check-ink-browser.mjs` runs without WebGL2, and so
+checks the fallback.
+
 ## 9. UI surface (paper metaphor)
 
 Three sheets, hand-rolled paper stack (no router chrome):

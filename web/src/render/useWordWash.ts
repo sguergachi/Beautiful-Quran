@@ -36,6 +36,7 @@ import {
 import { INK_RELEASE } from '../ui/motion/easing'
 import { rewindTiming, verseOf } from './rewindWash'
 import { useWordMotionRegistry } from './WordMotionContext'
+import { forgetLead, type WordClock } from './ink/wordClock'
 import { englishRevealDurationMs } from '../ui/reader/EnglishRevealTiming'
 
 export interface WordMotion {
@@ -60,6 +61,7 @@ export function useWordWash({
   motion,
   secondary: paintGloss,
   onActive,
+  clock: live,
 }: {
   word: Word
   ink: InkWord
@@ -71,6 +73,8 @@ export function useWordWash({
   /** Paints the gloss at a fade progress; null rests it at the word's state. */
   secondary?: (progress: number | null) => void
   onActive: () => void
+  /** What the GPU's ink reads of this wash; while it draws the word, the page's own is left as it is. */
+  clock: WordClock
 }) {
   const registry = useWordMotionRegistry()
   const washing = useRef(false)
@@ -99,6 +103,8 @@ export function useWordWash({
       if (state.current.state !== InkState.Upcoming || state.current.repeat)
         return
       if (english) return // Meaning text follows its own strictly ordered wash.
+      secondary.current?.(gloss)
+      if (live.drawn) return
       el.style.transition = 'none'
       el.style.opacity = '1'
       applyPaperCover(
@@ -111,15 +117,15 @@ export function useWordWash({
         ),
         held,
       )
-      secondary.current?.(gloss)
     }
     registry.targets.set(key, { paint })
     return () => {
       registry.targets.delete(key)
       registry.prefixes.delete(key)
+      registry.letterPrefixes.delete(key)
       registry.progress.delete(key)
     }
-  }, [registry, key, target, english])
+  }, [registry, key, target, english, live])
 
   useLayoutEffect(() => {
     const el = target.current
@@ -151,6 +157,7 @@ export function useWordWash({
       }, {
         wash: (met.prefixFraction + Math.min(met.prefixFraction + 0.25, 0.55)) / (1 + washFeather),
         letter: heldLetterProgress(met.prefixFraction),
+        opening: met.prefixFraction,
       }, washFeather)
     }
     if (ink.repeat && ink.state === InkState.Active) {
@@ -170,6 +177,7 @@ export function useWordWash({
     ) {
       cancel()
       clear()
+      live.wash = live.letters = 1
       registry.progress.delete(key)
       if (ink.state === InkState.Upcoming && !english) {
         const t = getTuning()
@@ -182,6 +190,7 @@ export function useWordWash({
     if (ink.state === InkState.Recited) {
       if (!washing.current) {
         clear()
+        live.wash = live.letters = 1
         secondary.current?.(null)
       }
       return
@@ -205,6 +214,7 @@ export function useWordWash({
       : rewindTiming(verseOf(key), word.position, motion.timing.startMs).heldMs
     const duration = Math.max(1, Math.min(whole, (heldMs ?? Infinity) / tarjiSignal.speed))
     const from = !english ? (registry.prefixes.get(key) ?? 0) : 0
+    const lettersFrom = !english ? (registry.letterPrefixes.get(key) ?? 0) : 0
     // A join the text writes is drawn only if the reciter made it. Settled once
     // per word, and inherited from the word before, so a pause detected late
     // never tears a bloom half drawn.
@@ -255,6 +265,7 @@ export function useWordWash({
     const held = registry.held.get(key) ?? 0
     registry.held.delete(key)
     registry.prefixes.delete(key)
+    registry.letterPrefixes.delete(key)
     const feather =
       from > 0
         ? tuning.washFeather
@@ -322,7 +333,12 @@ export function useWordWash({
     let lastMedia = tarjiSignal.positionMs
     washing.current = true
     registry.progress.set(key, 0)
+    forgetLead(live)
+    live.held = held
+    live.feather = feather
     const paint = (progress: number) => {
+      live.wash = progress
+      if (live.drawn) return
       if (english) {
         el.style.removeProperty('opacity')
         applyMask(
@@ -339,6 +355,7 @@ export function useWordWash({
         )
       }
     }
+    live.letters = lettersFrom
     paint(from)
     secondary.current?.(english ? from : glossFade(glossFrom))
     const tick = (now: number) => {
@@ -373,28 +390,34 @@ export function useWordWash({
       const glossClock = english || !secondary.current ? clock
         : mediaWindow ? mediaGlossProgress(mediaWindow, sample)
         : Math.min(1, elapsed / Math.max(visual, glossMinWallMs))
+      const lettered = clock >= 1 ? 1 : curve ? curve.atLetters(clock) : shaped
+      live.letters = lettersFrom + (1 - lettersFrom) * lettered
       // Finished ink has no mask, and a cover without one hides the word.
       if (clock < 1) paint(progress)
       else if (!inked) {
         inked = true
+        live.wash = 1
         clear()
       }
       secondary.current?.(english ? progress : glossFade(glossFrom + (1 - glossFrom) * glossClock))
       registry.progress.set(key, progress)
-      if (connected && state.current.state === InkState.Active) {
-        registry.prefix(
-          nextKey,
-          prefixEnd * connectionProgress(voicedClock, start, completion),
-          tuning.washFeather,
-        )
+      const current = state.current.state === InkState.Active
+      // The next word's first letter fades in until something inks it: the voice, a join, or a lead.
+      if (current && !english && !stoppedAfter) {
+        const inksAt = connected ? start : lead ? 1 - lead.borrowMs / duration : 1
+        registry.approach(nextKey, voicedClock / Math.max(0.01, inksAt) - 1)
       }
-      const leading = lead != null && state.current.state === InkState.Active
+      if (connected && current) {
+        const joined = connectionProgress(voicedClock, start, completion)
+        registry.prefix(nextKey, prefixEnd * joined, tuning.washFeather, connected.prefixFraction * joined)
+      }
+      const leading = lead != null && current
       if (leading) {
         const tail = lead.borrowMs / duration
         const u = (voicedClock - (1 - tail)) / tail
         if (u > 0) {
           const led = leadAt(lead, u)
-          registry.prefix(nextKey, led, tuning.washFeather, glossFade((led / lead.reach) * lead.share))
+          registry.prefix(nextKey, led, tuning.washFeather, led, glossFade((led / lead.reach) * lead.share))
           registry.led.set(nextKey, lead.share)
         }
       }

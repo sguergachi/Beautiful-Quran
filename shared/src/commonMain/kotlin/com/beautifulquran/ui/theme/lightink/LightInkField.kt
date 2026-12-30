@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * The pure arithmetic behind [LightInk]'s textures: Gaussian blurs of a glyph
  * mask, by four box passes each, so a level costs the same at any width.
  */
-internal object LightInkField {
+object LightInkField {
 
     /**
      * [src] blurred into [out] by a Gaussian of σ [sigma] px, working in

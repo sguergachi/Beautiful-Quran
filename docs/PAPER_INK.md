@@ -371,7 +371,6 @@ which read too pale for a held repeat.
 
 ## Not yet
 
-- Web: follows in its own PR (WebGL per word), as AGENTS.md #7 requires.
 - Basmalah sites.
 - The Paper ink study still renders its baked maps rather than this pipeline.
 

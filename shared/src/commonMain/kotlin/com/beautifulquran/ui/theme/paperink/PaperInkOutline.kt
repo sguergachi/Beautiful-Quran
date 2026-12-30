@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * and the separate arrival/depth fields remain authoritative for dry ink and
  * pacing. All work happens once, on the field generator's background thread.
  */
-internal object PaperInkOutline {
+object PaperInkOutline {
     /** Further than [within] mask pixels from the outline only its side is told, as ±[within]. */
     fun distance(
         alpha: FloatArray, width: Int, height: Int, scale: Int, fallback: FloatArray, within: Float = Float.POSITIVE_INFINITY,

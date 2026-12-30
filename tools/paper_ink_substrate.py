@@ -14,6 +14,8 @@ import tempfile
 
 import numpy as np
 
+import shared_kotlin
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSET = ROOT / 'app/src/main/assets/paper-ink/paper.a8'
 TILE = 720
@@ -37,7 +39,7 @@ fun main() {
 }
 ''')
         jar = folder / 'substrate.jar'
-        subprocess.run(['kotlinc', str(ROOT / 'app/src/main/java/com/beautifulquran/ui/theme/paperink/PaperInkSubstrate.kt'),
+        subprocess.run(['kotlinc', str(shared_kotlin.source('ui/theme/paperink/PaperInkSubstrate.kt')),
                         str(runner), '-include-runtime', '-d', str(jar)], check=True, capture_output=True)
         return subprocess.run(['java', '-jar', str(jar)], check=True, capture_output=True).stdout
 

@@ -27,6 +27,7 @@ import {
   glintLightLevel,
   glintResonance,
 } from './glintLight'
+import type { WordClock } from './ink/wordClock'
 import { cubicBezierTuple, INK_RELEASE, type CubicBezierEase } from '../ui/motion/easing'
 
 /** Subpixel steps even on long words; keep the cache bounded across tuning changes. */
@@ -426,6 +427,8 @@ export function runRepeatFadeOut(
   el: HTMLElement,
   onDone?: () => void,
   durationMs = getTuning().repeatFadeOutMs,
+  /** What is left of the orange, 1..0. */
+  onLeft?: (left: number) => void,
 ): () => void {
   applyMask(el, 'none')
   setRepeatWashProgress(el, 1)
@@ -435,9 +438,11 @@ export function runRepeatFadeOut(
     cubicBezierEase,
     (_p, eased) => {
       el.style.opacity = String(1 - eased)
+      onLeft?.(1 - eased)
     },
     () => {
       el.style.opacity = '0'
+      onLeft?.(0)
       clearRepeatWashProgress(el)
       onDone?.()
     },
@@ -456,8 +461,11 @@ export function runGlintWashIn(
     washProgress?: () => number
     repeat?: boolean
   },
+  /** What the GPU's ink reads of this light; while it draws the word, the page's own is left dark. */
+  clock?: WordClock,
 ): () => void {
   halo.style.opacity = '0'
+  if (clock) clock.glintRepeat = motion?.repeat ?? false
   if (motion?.repeat) {
     halo.style.setProperty('--glint', 'var(--repeat)')
     ink?.style.setProperty('--glint', 'var(--repeat)')
@@ -498,7 +506,7 @@ export function runGlintWashIn(
     last = now
     if (motion?.washProgress) {
       formation = motion.washProgress()
-      if (ink) {
+      if (ink && !clock?.drawn) {
         ink.style.opacity = String(wet)
         applyMask(
           ink,
@@ -526,6 +534,12 @@ export function runGlintWashIn(
     const target = allowed ? glintResonance(ahead.pulse, ahead.gain) : 0
     glow += (1 - Math.exp(-delta / 139)) * (target - glow)
     const level = glintLightLevel(glow, tarjiSignal.lightBrightness)
+    if (clock) {
+      clock.glint = wet
+      clock.level = level
+    }
+    frame = requestAnimationFrame(tick)
+    if (clock?.drawn) return
     const letters = glintLetterLight(level)
     halo.style.opacity = String(formation * wet)
     halo.style.setProperty(
@@ -550,7 +564,6 @@ export function runGlintWashIn(
     }
     if (ink)
       ink.style.setProperty('--glint-light', String(Math.pow(letters, 1 / 2.2)))
-    frame = requestAnimationFrame(tick)
   }
   frame = requestAnimationFrame(tick)
   return () => {
@@ -566,7 +579,9 @@ export function runGlintFadeOut(
   halo: HTMLElement,
   onDone?: () => void,
   durationMs = getTuning().glintFadeMs,
+  clock?: WordClock,
 ): () => void {
+  const lit = clock ? { glint: clock.glint, level: clock.level } : null
   if (ink) applyMask(ink, 'none')
   const glyph = !ink
     ? halo.parentElement?.querySelector<HTMLElement>(
@@ -586,9 +601,14 @@ export function runGlintFadeOut(
         el.style.opacity = String(from * (1 - eased))
         if (glyph && el === halo)
           glyph.style.setProperty('--glint-tint', `${fromTint * (1 - eased)}%`)
+        if (clock && lit && el === halo) {
+          clock.glint = lit.glint * (1 - eased)
+          clock.level = 1 + (lit.level - 1) * (1 - eased)
+        }
       },
       () => {
         el.style.opacity = '0'
+        if (clock && el === halo) clock.glint = 0
         if (glyph && el === halo) {
           glyph.style.removeProperty('color')
           glyph.style.removeProperty('--glint-tint')

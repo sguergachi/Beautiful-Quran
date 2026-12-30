@@ -1,7 +1,7 @@
 # Kotlin Multiplatform plan — one logic core for Android + web
 
-Status: **Phases 0–5 built** (2026-12-29); only the optional §6.3 spike is
-undone · Date: 2026-12-28 · Builds on
+Status: **Phases 0–5 built** (2026-12-29), and §6 option E with them: the web
+draws word ink from Android's shaders · Date: 2026-12-28 · Builds on
 [WEB_CODE_SHARING.md](/docs/WEB_CODE_SHARING.md) (the duplication review).
 Owner decisions needed are marked **DECIDE**; everything else is sequenced so
 each step can stop without stranding the next.
@@ -361,6 +361,11 @@ and edge from the same Kotlin as Android and paints them with masks on the real
 text, so selection, find-in-page and screen readers keep working. A canvas over
 the page could only change the texture of the ink, and would risk its place on
 the words. Reopen it if the paper-ink texture itself is wanted on the web.
+**Reopened and built: option E.** The owner wants Android's own ink on the web.
+The words the voice is at are drawn by WebGL2 from Android's `ink.agsl` files
+and the shared field, tuning and deposit code; the masks stay as the fallback
+and the real text stays in the page. How the risks above were met is in
+[WEB.md, GPU word ink](WEB.md#gpu-word-ink).
 
 ## 7. Risks and how the plan contains them
 
