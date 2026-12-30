@@ -3199,7 +3199,7 @@ private fun ArabicAyahNumberUnit(
  * Junicode's real italic, with Cormorant restored by the classic profile.
  * Shared by the reader, Customize and the Bookmarks index.
  *
- * [fontScale] counts a tenth, so the note grows a little with
+ * [fontScale] mirrors the translation's damped scaling so the note grows with
  * the page instead of staying pinned at one size when the reader sizes type up.
  */
 @Composable
@@ -3907,10 +3907,6 @@ fun AyahBlock(
                 Spacer(Modifier.height(ScrollGrid.VOICE_GAP))
                 // Block alpha stays 1 while recessed (word-level dim); the
                 // translation still needs to recede with the verse.
-                // Under the Arabic it is the Arabic's equal, set as the English lyric is; under that
-                // lyric it is the second voice. Either way it grows with the text size as they do.
-                val translationSize =
-                    if (readingMode == ReadingMode.ENGLISH_ONLY) MaterialTheme.typography.bodyLarge.fontSize else typeScale(22.sp)
                 Text(
                     text = highlightMatches(
                         text = ayah.rendering,
@@ -3920,8 +3916,9 @@ fun AyahBlock(
                     ),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = TranslationFontFamily,
-                        fontSize = translationSize * fontScale,
-                        lineHeight = 1.5.em,
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize * (0.9f + 0.1f * fontScale),
+                        // 17/26 at every size: leading follows the type.
+                        lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * (0.9f + 0.1f * fontScale),
                     ),
                     color = QuranTheme.ink.secondary,
                     modifier = Modifier

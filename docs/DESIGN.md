@@ -1164,9 +1164,7 @@ not the app's.
   Existing source punctuation is preserved, but capitalization never creates
   an inferred sentence boundary. This policy never mutates the database text
   or the timing/search identity of a word.
-- **Translations**: under the Arabic, the English lyric's 22 sp, 1.5 leading: the size that reads
-  as the equal of Arabic 30. Under the lyric itself, 17 sp. Both at 66 % ink, and both
-  follow the reader's text size in full, as the Arabic does.
+- **Translations**: Junicode, Garamond's 17 sp at 0.969, 26 sp leading, at 66 % ink.
 - **Typographer's punctuation** (`EnglishTypography.typeset`, web
   `typesetEnglish`): straight quotes and apostrophes are curled, a spaced
   hyphen becomes a spaced en dash, and a quotation the source left open at a
@@ -2425,7 +2423,7 @@ in English-only — same as the reader. Arabic-only and English-only carry
 the next verse after the folio, using a real page turn (56:76 ends 536,
 56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of that Both page (with gloss
 and a note) and the mushaf miniature, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
-translation 18, or 13 under the lyric) so the leaf does not wear full-page sizes. The
+translation 13) so the leaf does not wear full-page sizes. The
 hairline is the leaf's edge, not a card.
 Mushaf hides view, verse annotations, the ayah-selector side, word-by-word,
 and the verse-number script — a printed page has no annotation margin, no

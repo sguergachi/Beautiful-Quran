@@ -2517,15 +2517,9 @@ button.ayah-mark {
   /* No one-word last line under a verse. */
   text-wrap: pretty;
   color: var(--ink-rung-body);
-  /* The Arabic's equal: the size of the English lyric. */
-  font-size: calc(1.375rem * var(--font-scale, 1));
-  line-height: 1.5;
+  font-size: calc(1.02rem * var(--font-scale, 1));
+  line-height: 1.55;
   transition: opacity var(--ink-fade-ms) var(--recede-ease);
-}
-
-/* Under that lyric it is the second voice. */
-[data-lyric='english'] ~ .ayah-translation {
-  font-size: calc(1.0625rem * var(--font-scale, 1));
 }
 
 .ayah-block[data-dimmed='true'] .ayah-translation {
