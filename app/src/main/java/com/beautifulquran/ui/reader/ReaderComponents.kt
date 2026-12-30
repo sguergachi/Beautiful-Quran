@@ -3677,9 +3677,9 @@ fun AyahBlock(
     val searchHitWash = rememberSearchHitWash(
         searchTargets.hashCode().takeIf { searchTargets.isNotEmpty() } ?: flashWordPosition,
     )
-    val translationFlashRanges = remember(ayah.translation, searchFlashText, flashWordPosition) {
+    val translationFlashRanges = remember(ayah.rendering, searchFlashText, flashWordPosition) {
         if (flashWordPosition == 0) {
-            SearchHitFlash.textRanges(ayah.translation, searchFlashText)
+            SearchHitFlash.textRanges(ayah.rendering, searchFlashText)
         } else {
             emptyList()
         }
@@ -3909,7 +3909,7 @@ fun AyahBlock(
                 // translation still needs to recede with the verse.
                 Text(
                     text = highlightMatches(
-                        text = ayah.translation,
+                        text = ayah.rendering,
                         query = searchQuery,
                         mark = searchInk,
                         ink = QuranTheme.ink.secondary,

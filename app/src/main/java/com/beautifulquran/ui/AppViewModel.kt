@@ -33,10 +33,11 @@ object AppViewModelFactory : ViewModelProvider.Factory {
                     app.player,
                     app.annotations,
                     app.tafsirs,
+                    app.translations,
                     app.englishBookCache,
                 ) as T
             modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
-                SettingsViewModel(app.repository, app.settings, app.tarjiProfiles) as T
+                SettingsViewModel(app.repository, app.settings, app.tarjiProfiles, app.tafsirs, app.translations) as T
             modelClass.isAssignableFrom(TimingsLabViewModel::class.java) ->
                 TimingsLabViewModel(app.repository, app.settings, app.player, app.timingOverrides) as T
             modelClass.isAssignableFrom(TarjiLabViewModel::class.java) ->

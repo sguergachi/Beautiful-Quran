@@ -1,4 +1,6 @@
 import { TAFSIR_SOURCES, type TafsirEdition } from '../../shared/Tafsir'
+import type { TranslationEdition } from '../../shared/Translation'
+import { tafsirChoice, translationChoice, translationsKept } from '../../data/texts'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { appStore } from '../../store/appStore'
 import { FontSizeControl } from '../kit/FontSizeControl'
@@ -121,6 +123,7 @@ export function CustomizeScreen({
   const bookSpreadScreen = useBookSpreadScreen()
   const layout = settings.readingLayout
   const scroll = showsScrollChrome(layout)
+  const translations = translationsKept(settings)
   return (
     <div className="customize">
       <div className="customize-sticky">
@@ -243,6 +246,17 @@ export function CustomizeScreen({
                   }}
                 />
               </CustomizeReveal>
+              {/* More are downloaded in Settings, under Translations & tafsir. */}
+              <CustomizeReveal visible={settings.showTranslation && translations.length > 1}>
+                <PaperSegmented
+                  aria-label="Translation"
+                  value={settings.translationEdition}
+                  brushParams={brushParams}
+                  paintToken={paintToken}
+                  options={translations.map(({ edition, name }) => ({ value: edition, label: name }))}
+                  onChange={(v) => appStore.updateSettings(translationChoice(settings, v as TranslationEdition))}
+                />
+              </CustomizeReveal>
               <CustomizeReveal visible={scroll && showsWordGlossChrome(settings.readingMode)}>
                 <PaperSwitch
                   id="setting-gloss"
@@ -302,7 +316,7 @@ export function CustomizeScreen({
                   brushParams={brushParams}
                   paintToken={paintToken}
                   options={TAFSIR_OPTIONS}
-                  onChange={(v) => appStore.updateSettings({ tafsirEdition: v as TafsirEdition })}
+                  onChange={(v) => appStore.updateSettings(tafsirChoice(settings, v as TafsirEdition))}
                 />
               </CustomizeReveal>
             </div>

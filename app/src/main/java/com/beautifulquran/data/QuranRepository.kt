@@ -6,6 +6,7 @@ import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.BookmarkedAyah
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.Riwaya
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.data.model.audioSourceHost
 import com.beautifulquran.data.model.RootOccurrence
 import com.beautifulquran.data.model.RootLemmaSummary
@@ -125,6 +126,8 @@ class QuranRepository(
      * that don't ship a cache. */
     private val runtimeMushaf: RuntimeMushafCache? = null,
     private val readingEnglish: ReadingEnglishCache? = null,
+    /** A chapter in the reader's chosen translation; null while that is the bundled one, or not here yet. */
+    private val rendering: suspend (surahId: Int) -> ChapterRendering? = { null },
 ) {
 
     /** Change signal for the Lab's on-device corrections: emits whenever the
@@ -259,6 +262,7 @@ class QuranRepository(
         val surah = surahs().first { it.id == surahId }
         val runtime = runtimeMushaf?.words(surahId).orEmpty()
         val ownEnglish = readingEnglish?.words(riwaya).orEmpty()
+        val rendering = rendering(surahId)
         val words = database.db.rawQuery(
             """
             SELECT w.ayah_number, w.position, w.arabic, m.lemma, COALESCE(r.arabic, w.arabic)
@@ -306,17 +310,19 @@ class QuranRepository(
             arrayOf(surahId.toString(), throughAyah.toString()),
         ) { c ->
             val n = c.getInt(0)
+            val translation = translation(surahId, n, c.getString(2))
             Ayah(
-                surahId, n, verseText(riwaya, c.getString(1), words[n].orEmpty()), translation(surahId, n, c.getString(2)),
+                surahId, n, verseText(riwaya, c.getString(1), words[n].orEmpty()), translation,
                 runtime[n to 1]?.ayahPage ?: 0,
                 words[n].orEmpty(),
+                rendering?.verses?.get(n) ?: translation,
             )
         }
         SurahContent(surah, ayahs, ayahs.mapNotNull { verse ->
             database.englishAlignmentRecords["$surahId:${verse.number}"]?.let { verse.number to it }
         }.toMap(), ayahs.mapNotNull { verse ->
             database.aiEnglishAlignmentRecords["$surahId:${verse.number}"]?.let { verse.number to it }
-        }.toMap(), riwaya)
+        }.toMap(), riwaya, rendering?.edition ?: TranslationEdition.SAHEEH)
     }
 
     /** A verse in [riwaya]: the stored Hafs text, or that reading's [words] in line. */
@@ -558,7 +564,10 @@ class QuranRepository(
                         createdAt = createdAtByKey[surah.id to ayah] ?: 0L,
                     )
                 }
-            }.sortedWith(compareBy({ it.surah.id }, { it.ayahNumber }))
+            }.sortedWith(compareBy({ it.surah.id }, { it.ayahNumber })).let { saved ->
+                val renderings = saved.map { it.surah.id }.distinct().associateWith { rendering(it) }
+                saved.map { it.copy(translation = renderings[it.surah.id]?.verses?.get(it.ayahNumber) ?: it.translation) }
+            }
         }
 
     /** Morphology for one reader word, or null when QAC had no row for that

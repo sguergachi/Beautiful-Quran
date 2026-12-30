@@ -88,6 +88,9 @@ import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.domain.source
+import com.beautifulquran.domain.translationsKept
+import com.beautifulquran.domain.withTafsir
+import com.beautifulquran.domain.withTranslation
 import com.beautifulquran.domain.ENGLISH_LEAF_TEXTS
 import com.beautifulquran.domain.MUSHAF_LINE_PITCH_EM
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
@@ -421,6 +424,18 @@ internal fun CustomizeDetails(
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
             )
+            // More are downloaded in Settings, under Translations & tafsir.
+            val translations = settings.translationsKept()
+            CustomizeReveal(settings.showTranslation && translations.size > 1) {
+                InkCircledChoiceRow(
+                    entries = translations,
+                    selected = settings.translationEdition,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { it.source.name },
+                    onSelect = { edition -> onUpdate { it.withTranslation(edition) } },
+                )
+            }
             CustomizeReveal(
                 showsWordGlossChrome(settings.readingLayout, settings.readingMode),
             ) {
@@ -453,7 +468,7 @@ internal fun CustomizeDetails(
                     params = brushParams,
                     paintToken = paintToken,
                     label = { it.source.scholar },
-                    onSelect = { edition -> onUpdate { it.copy(tafsirEdition = edition) } },
+                    onSelect = { edition -> onUpdate { it.withTafsir(edition) } },
                 )
             }
         }

@@ -89,7 +89,8 @@ internal object InSurahSearch {
     /** True when [ayah] is a match: a marked word, or its translation. */
     fun matches(ayah: Ayah, query: String, marked: Set<Int>): Boolean =
         marked.isNotEmpty() ||
-            EnglishTypography.fold(ayah.translation).contains(query, ignoreCase = true)
+            EnglishTypography.fold(ayah.translation).contains(query, ignoreCase = true) ||
+            ayah.rendering !== ayah.translation && EnglishTypography.fold(ayah.rendering).contains(query, ignoreCase = true)
 
     private inline fun marked(
         ayah: Ayah,

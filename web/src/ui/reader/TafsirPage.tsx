@@ -4,8 +4,11 @@
  */
 import './tafsirPage.css'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { tafsirs } from '../../data/tafsir'
+import { tafsirOf } from '../../data/tafsir'
+import { keepText } from '../../data/texts'
+import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource, type TafsirEdition } from '../../shared/Tafsir'
+import { TRANSLATION_SOURCES, translationSource } from '../../shared/Translation'
 import { appStore, useAppSelector, type TafsirPageState } from '../../store/appStore'
 import { formatAyahNumberMark } from '../../util/digits'
 import { IconClose } from '../icons/PlaybackIcons'
@@ -39,16 +42,29 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
   const rootRef = useRef<HTMLDivElement>(null)
   const openingRef = useRef<HTMLElement>(null)
   const { showTopTitle, scrollToTop } = useCollapsedTitle(rootRef, openingRef)
-  const revision = useAppSelector((s) => s.tafsirRevision)
+  const revision = useAppSelector((s) => s.textsRevision)
   // The scholar read under the verses is first, and open. The others wait folded beneath.
   const main = useAppSelector((s) => s.settings.tafsirEdition)
   const order = [tafsirSource(main), ...TAFSIR_SOURCES.filter((source) => source.edition !== main)]
   // Kept from verse to verse, so the scholars being compared stay open.
   const [open, setOpen] = useState<ReadonlySet<TafsirEdition>>(() => new Set([main]))
   const chapterPassages = useMemo(
-    () => TAFSIR_SOURCES.map(({ edition }) => [edition, tafsirs.of(edition).passages(chapter.surah.id)] as const),
+    () => TAFSIR_SOURCES.map(({ edition }) => [edition, tafsirOf(edition).passages(chapter.surah.id)] as const),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the caches' contents
     [chapter, revision],
+  )
+  // The other downloaded translations fold out under the one being read.
+  const shownIn = chapter.renderedBy ?? 'saheeh'
+  const [comparing, setComparing] = useState(false)
+  const others = useMemo(
+    () => TRANSLATION_SOURCES.filter(({ edition }) => edition !== shownIn).flatMap(({ edition, name }) => {
+      const verses = edition === 'saheeh'
+        ? new Map(chapter.ayahs.map((verse) => [verse.number, verse.translation]))
+        : translationOf(edition)?.verses(chapter.surah.id)
+      return verses?.size ? [{ name, verses }] : []
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the caches' contents
+    [chapter, shownIn, revision],
   )
   const passages = new Map(chapterPassages.map(([edition, all]) => [edition, tafsirExplaining(all, ayah)]))
   const toggle = (edition: TafsirEdition, head: HTMLElement) => {
@@ -59,7 +75,9 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
       if (section && section.getBoundingClientRect().top < head.getBoundingClientRect().top) section.scrollIntoView({ block: 'start' })
     } else {
       next.add(edition)
-      void tafsirs.of(edition).open()
+      // Asks for it as plainly as Settings does.
+      const { settings } = appStore.getSnapshot()
+      appStore.updateSettings(keepText(settings, tafsirSource(edition).resourceId))
     }
     setOpen(next)
   }
@@ -111,12 +129,33 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
             <p className="tafsir-chapter">{surah.nameTransliteration}</p>
             <p className="tafsir-number ayah-mark">{formatAyahNumberMark(ayah, arabicDigits, true, surah.id)}</p>
             <p className="tafsir-verse" lang="ar" dir="rtl">{verse?.text}</p>
-            <p className="tafsir-translator">Saheeh International</p>
-            <p className="tafsir-translation">{verse?.translation}</p>
+            <p className="tafsir-translator">{translationSource(shownIn).name}</p>
+            <p className="tafsir-translation">{verse?.rendering ?? verse?.translation}</p>
           </div>
         </header>
 
         <main className="root-prose-measure">
+          {others.length ? (
+            <section className="root-section tafsir-section">
+              <div className="tafsir-head" onClick={() => setComparing(!comparing)}>
+                <ExplainedHeading
+                  kind="section"
+                  label="Other translations"
+                  trailing={(
+                    <button type="button" aria-expanded={comparing} aria-label="Other translations">
+                      <DisclosureChevron expanded={comparing} />
+                    </button>
+                  )}
+                />
+              </div>
+              {comparing ? others.map(({ name, verses }) => (
+                <div key={name}>
+                  <p className="tafsir-translator tafsir-translator--other">{name}</p>
+                  <p className="tafsir-prose">{verses.get(ayah)}</p>
+                </div>
+              )) : null}
+            </section>
+          ) : null}
           {order.map((source) => {
             const { edition } = source
             const isOpen = open.has(edition)
@@ -154,7 +193,7 @@ function TafsirBleed({ chapter, ayah, origin, closing, leaf, fontScale, arabicDi
                     {work}
                     {passage ? null : (
                       <p className="tafsir-prose">
-                        {tafsirs.of(edition).downloaded
+                        {tafsirOf(edition).downloaded
                           ? 'He has no separate comment on this verse.'
                           : 'Downloading for the first time. This needs a connection.'}
                       </p>

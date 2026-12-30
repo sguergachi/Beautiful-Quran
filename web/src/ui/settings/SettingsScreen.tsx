@@ -18,6 +18,8 @@ import { ReadingHelp } from './ReadingHelp'
 import { takeSettingsPageRequest } from './openSettingsPage'
 import { RecitersScreen } from './RecitersScreen'
 import { PlaybackScreen } from './PlaybackScreen'
+import { TextsScreen } from './TextsScreen'
+import { textsSummary } from '../../data/texts'
 import { playbackSummary } from '../../data/playbackPolicy'
 import { settingsLayerFor, type StackLayer } from '../paper/stack'
 import {
@@ -44,7 +46,7 @@ import './settings.css'
 /** Triple-tap window for developer unlock — matches Android SettingsScreen. */
 const DEVELOPER_TAP_RESET_MS = 1500
 
-type SettingsPage = 'main' | 'reciters' | 'playback' | 'customize' | 'acknowledgements' | 'help' | 'kit'
+type SettingsPage = 'main' | 'reciters' | 'texts' | 'playback' | 'customize' | 'acknowledgements' | 'help' | 'kit'
 
 export function SettingsScreen({
   stackLayer,
@@ -199,6 +201,8 @@ export function SettingsScreen({
             onSelect={(reciterId) => appStore.selectReciter(reciterId)}
             onBack={back}
           />
+        ) : page === 'texts' ? (
+          <TextsScreen settings={s} onBack={back} />
         ) : page === 'playback' ? (
           <PlaybackScreen
             settings={s}
@@ -241,6 +245,7 @@ export function SettingsScreen({
             note={reciters.find((reciter) => reciter.id === s.reciterId)?.name ?? '…'}
             onClick={() => setPage('reciters')}
           />
+          <NavRow label="Translations & tafsir" note={textsSummary(s)} onClick={() => setPage('texts')} />
           <NavRow label="Playback" note={playbackSummary(s.autoplayNextChapter, s.verseGapSeconds)} onClick={() => setPage('playback')} />
           <NavRow label="Customize" note={customizeSummary(s)} onClick={() => setPage('customize')} />
           <NavRow

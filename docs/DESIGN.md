@@ -2436,6 +2436,11 @@ rail, no English under the type, and its own circled QCF marks.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
+- **Translations & tafsir** is a Settings page of its own, after Reciters: two lists of
+  nuqta rows. The row chooses what is read under the verses and downloads it; the mark at its
+  end (Android the Reciters wheel, web the word Download or Delete) downloads without
+  choosing, or deletes after asking. Its second line says *Downloading…* or *Waiting for a
+  connection*. Customize offers the downloaded translations under Ayah translation.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it

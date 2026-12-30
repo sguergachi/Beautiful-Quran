@@ -61,6 +61,7 @@ import com.beautifulquran.data.ChapterTafsir
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.TafsirBlock
 import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.TafsirPassage
@@ -102,6 +103,8 @@ internal fun TafsirPage(
     /** The scholar read under the verses: first, and open. The others wait folded beneath. */
     main: TafsirEdition,
     tafsirs: Map<TafsirEdition, ChapterTafsir>,
+    /** The downloaded ones, by verse: they fold out under the one being read. */
+    translations: Map<TranslationEdition, Map<Int, String>>,
     fontScale: Float,
     useArabicIndicDigits: Boolean,
     onAyahChange: (Int) -> Unit,
@@ -111,6 +114,7 @@ internal fun TafsirPage(
     val list = remember(ayah) { LazyListState() }
     // Kept from verse to verse, so the scholars being compared stay open.
     var open by remember { mutableStateOf(setOf(main)) }
+    var comparing by remember { mutableStateOf(false) }
     val order = remember(main) { listOf(main) + (TafsirEdition.entries - main) }
     val pastOpening by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val scope = rememberCoroutineScope()
@@ -172,6 +176,20 @@ internal fun TafsirPage(
                                 ProseMeasure { VerseOpening(verse, chapter, fontScale, useArabicIndicDigits) }
                             }
                         }
+                        val others = TranslationEdition.entries.filter {
+                            it != chapter.renderedBy && (it == TranslationEdition.SAHEEH || it in translations)
+                        }
+                        if (others.isNotEmpty()) item(key = "translations") {
+                            ProseMeasure {
+                                FoldHead("Other translations", null, comparing, Modifier.padding(top = 24.dp), onToggle = { comparing = !comparing })
+                                if (comparing) others.forEach { edition ->
+                                    val text = if (edition == TranslationEdition.SAHEEH) chapter.ayahs.getOrNull(shown - 1)?.translation
+                                        else translations[edition]?.get(shown)
+                                    if (text != null) OtherTranslation(edition.source.name, text, fontScale)
+                                }
+                            }
+                        }
+                        val before = if (others.isEmpty()) 1 else 2
                         sections.forEachIndexed { at, section ->
                             val edition = section.edition
                             // Stays in reach however long the passage, so folding it is one tap.
@@ -181,7 +199,7 @@ internal fun TafsirPage(
                                         if (section.open) {
                                             open = open - edition
                                             // From deep inside, the page would land in whatever comes after.
-                                            val head = 1 + sections.take(at).sumOf { it.items }
+                                            val head = before + sections.take(at).sumOf { it.items }
                                             if (shownList.firstVisibleItemIndex >= head) {
                                                 scope.launch { shownList.scrollToItem(head) }
                                             }
@@ -272,7 +290,7 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
-        text = "Saheeh International".uppercase(),
+        text = chapter.renderedBy.source.name.uppercase(),
         style = MaterialTheme.typography.labelSmall.copy(
             fontFamily = TranslationFontFamily, letterSpacing = 1.2.sp, textAlign = TextAlign.Center,
         ).forCaps(),
@@ -280,7 +298,7 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     )
     Text(
-        text = verse.translation,
+        text = verse.rendering,
         style = MaterialTheme.typography.bodyLarge.copy(
             fontFamily = TranslationFontFamily,
             fontSize = typeScale(13.sp) * damped,
@@ -295,23 +313,56 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
 @Composable
 private fun SectionHead(section: Section, first: Boolean, onToggle: () -> Unit) {
     val source = section.edition.source
+    FoldHead(source.scholar, source.about, section.open, Modifier.padding(top = if (first) 24.dp else 20.dp, bottom = 6.dp), onToggle) {
+        if (!section.open) WorkLine(section)
+    }
+}
+
+@Composable
+private fun FoldHead(
+    title: String,
+    about: String?,
+    open: Boolean,
+    modifier: Modifier,
+    onToggle: () -> Unit,
+    beneath: @Composable () -> Unit = {},
+) {
     Column(
         Modifier
             .fillMaxWidth()
             .quietClickable(role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = if (section.open) "Expanded" else "Collapsed" }
-            .padding(top = if (first) 24.dp else 20.dp, bottom = 6.dp),
+            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .then(modifier),
     ) {
-        RootSectionTitle(source.scholar, source.about) {
+        RootSectionTitle(title, about) {
             Icon(
-                if (section.open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
-        if (!section.open) WorkLine(section)
+        beneath()
     }
+}
+
+@Composable
+private fun OtherTranslation(name: String, text: String, fontScale: Float) {
+    val damped = 0.9f + 0.1f * fontScale
+    Text(
+        text = name.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(fontFamily = TranslationFontFamily, letterSpacing = 1.2.sp).forCaps(),
+        color = QuranTheme.ink.muted,
+        modifier = Modifier.padding(top = 14.dp),
+    )
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge.copy(
+            fontFamily = TranslationFontFamily, fontSize = typeScale(17.sp) * damped, lineHeight = 26.sp * damped,
+        ),
+        color = QuranTheme.ink.body,
+        modifier = Modifier.padding(top = 2.dp),
+    )
 }
 
 /** Which book this is, and which verses this part of it explains when that is more than one. */

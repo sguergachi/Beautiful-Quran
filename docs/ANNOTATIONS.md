@@ -232,11 +232,12 @@ scroll readers who want a clean leaf. Tafsir has its own switch.
 One scholar's commentary at a time, in English, under the verses, on Android and
 web: **Ibn Kathir** (abridged), **Mufti Shafi** (Ma'arif al-Quran) or **Wahiduddin
 Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers;
-`TafsirEdition` and its `source` in `:shared` list them. Settings → Customize →
-**Tafsir**, off at first, then the scholar. Choosing one downloads the whole work
-once (0.7 to 4 MB) and keeps it for offline reading; one never chosen, nor opened
-on the tafsir page, is never fetched. See
-[QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir). It is never bundled.
+`TafsirEdition` and its `source` in `:shared` list them. Off at first. Settings →
+**Translations & tafsir** lists them all, to read, download or delete; Customize → **Tafsir**
+switches it and changes scholar while reading. Choosing one downloads the whole work
+once (0.7 to 4 MB) and keeps it for offline reading; one never chosen, downloaded there,
+nor opened on the tafsir page, is never fetched. See
+[QF_CONTENT_SYNC.md](QF_CONTENT_SYNC.md#tafsir-and-translations). It is never bundled.
 
 - **Placement.** One passage often explains several verses (Ibn Kathir has 1,895
   for 6,236 verses). It is set once, under the **last** verse it explains, and its
@@ -247,9 +248,11 @@ on the tafsir page, is never fetched. See
   text, modelled on the [Root Word Viewer](ROOT_VIEWER.md): the same
   contrasting sheet, bar, prose measure and section title. Where the held word
   stands there, here is the chapter's name, ﴾2:92﴿ beneath it, the verse and its
-  translation, named as Saheeh International. On web they share
+  translation under its translator's name. On web they share
   `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
   page, beside the verse. The whole passage is there, however long.
+- **Other translations** stands folded above the scholars once more than one is on the
+  device: the verse in each of the others, under its translator's name.
 - **The scholars, one under another.** The one chosen in Customize is first and
   open; the others wait folded, each a title and its work. A tap on a title opens
   or folds it, several may be open at once, and they stay so from verse to verse.

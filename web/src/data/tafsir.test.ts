@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { TafsirCache, type StoredTafsir, type TafsirStore } from './tafsir'
+import type { StoredText, TextStore } from './qfText'
+import { TafsirCache } from './tafsir'
 
 const DAY = 24 * 60 * 60 * 1_000
 const SNAPSHOT = '/api/v4/resources/snapshots/tafsirs/169'
@@ -9,10 +10,10 @@ const row = (id: number, verse_key: string, end: number, text: string) =>
 const page = (mutations: unknown[], next_sync_token = 'token') =>
   ({ sync: { mutations, has_more: false, next_page_url: null, next_sync_token } })
 
-function setup(saved: StoredTafsir | null = null) {
+function setup(saved: StoredText | null = null) {
   let stored = saved
   let now = 100 * DAY
-  const store: TafsirStore = {
+  const store: TextStore = {
     get: async () => stored,
     put: async (value) => { stored = value },
     clear: async () => { stored = null },

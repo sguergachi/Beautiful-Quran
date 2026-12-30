@@ -9,6 +9,7 @@ import com.beautifulquran.data.AnnotationRepository
 import com.beautifulquran.data.ChapterTafsir
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TafsirRepository
+import com.beautifulquran.data.TranslationRepository
 import com.beautifulquran.data.EducationMoment
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.DevProfiling
@@ -22,6 +23,8 @@ import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahContent
+import com.beautifulquran.data.model.TranslationEdition
+import com.beautifulquran.domain.source
 import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.FastForwardPolicy
@@ -380,6 +383,7 @@ class ReaderViewModel(
     val player: PlayerController,
     private val annotations: AnnotationRepository,
     private val tafsirs: Map<TafsirEdition, TafsirRepository>,
+    private val translations: Map<TranslationEdition, TranslationRepository>,
     private val englishBookCache: EnglishBookCache,
 ) : ViewModel() {
 
@@ -590,7 +594,19 @@ class ReaderViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
 
-    fun openTafsir(edition: TafsirEdition) = tafsirs.getValue(edition).open()
+    /** The other downloaded translations of the surah on screen, by verse, for the tafsir page. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val translationsForSurah: StateFlow<Map<TranslationEdition, Map<Int, String>>> =
+        combine(loadedSurah, combine(translations.values.map { it.revision }) { it.sum() }) { surah, _ -> surah }
+            .mapLatest { surah ->
+                if (surah <= 0) emptyMap()
+                else translations.mapValues { it.value.verses(surah) }.filterValues { it.isNotEmpty() }
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
+
+    /** Opened on the tafsir page, which asks for it as plainly as Settings does. */
+    fun openTafsir(edition: TafsirEdition) = settings.update { it.copy(keptTexts = it.keptTexts + edition.source.resourceId) }
 
     /** Raw segments for seek / Timings Lab; prepared tables power the poll. */
     private var timings: Map<Int, List<Segment>> = emptyMap()
@@ -1059,6 +1075,12 @@ class ReaderViewModel(
         // The chosen reading's own English lands a moment after its chapter first opens.
         viewModelScope.launch {
             repository.readingEnglishChanged?.collect { if (it == selectedRiwaya()) rereadContent() }
+        }
+        // Another translation chosen, or the chosen one arriving or deleted.
+        viewModelScope.launch {
+            settings.settings.map { it.translationEdition }.distinctUntilChanged()
+                .flatMapLatest { edition -> translations[edition]?.revision?.map { edition to it } ?: flowOf(edition to 0) }
+                .drop(1).collect { rereadContent() }
         }
     }
 

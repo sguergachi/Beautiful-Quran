@@ -136,6 +136,7 @@ import com.beautifulquran.ui.settings.RecitersPage
 import com.beautifulquran.ui.settings.SettingsDetail
 import com.beautifulquran.ui.settings.SettingsInkPreviewState
 import com.beautifulquran.ui.settings.SettingsScreen
+import com.beautifulquran.ui.settings.TextsPage
 import com.beautifulquran.ui.settings.SettingsViewModel
 import com.beautifulquran.ui.share.ShareHost
 import com.beautifulquran.ui.share.ShareViewModel
@@ -1285,6 +1286,10 @@ private fun PaperStackApp(
                         settingsDetail = SettingsDetail.RECITERS
                         animateTo(settingsLayer + 1)
                     },
+                    onOpenTexts = {
+                        settingsDetail = SettingsDetail.TEXTS
+                        animateTo(settingsLayer + 1)
+                    },
                     onOpenPlayback = {
                         settingsDetail = SettingsDetail.PLAYBACK
                         animateTo(settingsLayer + 1)
@@ -1330,6 +1335,9 @@ private fun PaperStackApp(
                             showing = settingsDetailShowing,
                             onBack = { animateTo(settingsLayer) },
                         )
+                        SettingsDetail.TEXTS -> CompositionLocalProvider(LocalNuqtaParams provides settingsInkPreview.nuqtaParams) {
+                            TextsPage(viewModel = settingsViewModel, onBack = { animateTo(settingsLayer) })
+                        }
                         SettingsDetail.CUSTOMIZE -> CustomizeSheet(
                             viewModel = settingsViewModel,
                             inkPreview = settingsInkPreview,

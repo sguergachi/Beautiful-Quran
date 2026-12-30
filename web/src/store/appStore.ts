@@ -21,7 +21,8 @@ import {
 } from '../data/annotations'
 import { readingEnglish } from '../data/readingEnglish'
 import { runtimeMushafCache } from '../data/runtimeMushaf'
-import { tafsirs } from '../data/tafsir'
+import { texts } from '../data/texts'
+import { translationOf } from '../data/translations'
 import {
   loadBookmarks,
   loadSettings,
@@ -173,7 +174,7 @@ export interface AppState {
   /** Reader-written verse notes by `annotationKey` (Android `AnnotationRepository`). */
   annotations: AnnotationMap
   /** Moves when the stored commentary changes. */
-  tafsirRevision: number
+  textsRevision: number
   content: SurahContent | null
   player: PlayerState
   /** A verse is loaded *for listening* (not just parked by a chapter open):
@@ -314,7 +315,7 @@ class AppStore {
     settings: loadSettings(),
     bookmarks: loadBookmarks(),
     annotations: loadAnnotations(),
-    tafsirRevision: 0,
+    textsRevision: 0,
     content: null,
     player: player.getState(),
     playbackSession: false,
@@ -346,7 +347,7 @@ class AppStore {
   constructor() {
     runtimeMushafCache?.subscribe(() => {
       QuranRepository.invalidateRuntimeMushafViews()
-      if (runtimeMushafCache.status().lastError === 'revoked') tafsirs.clear()
+      if (runtimeMushafCache.status().lastError === 'revoked') texts.clear()
       const current = this.state.content
       if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
     })
@@ -375,10 +376,16 @@ class AppStore {
         })
       }
     })
-    tafsirs.subscribe(() => this.set({ tafsirRevision: this.state.tafsirRevision + 1 }))
+    texts.subscribe(() => {
+      this.set({ textsRevision: this.state.textsRevision + 1 })
+      // The chosen translation arrived, or was deleted.
+      const chosen = this.state.settings.translationEdition
+      const now = translationOf(chosen)?.downloaded ? chosen : undefined
+      if (this.state.ready && this.state.content && this.state.content.renderedBy !== now) this.renderAgain()
+    })
     window.addEventListener('online', () => {
       void runtimeMushafCache?.refreshIfNeeded()
-      tafsirs.refreshIfNeeded(this.state.settings)
+      texts.refreshIfNeeded(this.state.settings)
       readingEnglish.retry()
       this.retryTimings()
     })
@@ -556,6 +563,7 @@ class AppStore {
       const surahs = QuranRepository.surahs()
       const reciters = QuranRepository.reciters()
       QuranRepository.writeForReciter(this.state.settings.reciterId)
+      QuranRepository.renderIn(this.state.settings.translationEdition)
       this.set({
         ready: true,
         surahs,
@@ -564,7 +572,7 @@ class AppStore {
         loadLabel: '',
         loadProgress: 1,
       })
-      tafsirs.restore(this.state.settings)
+      texts.restore(this.state.settings)
       // Before the transport is chosen: a pause between verses keeps it off Gapless-5.
       void player.setVerseGap(this.state.settings.verseGapSeconds)
       player.setSkipRepeatedBasmalah(this.state.settings.skipRepeatedBasmalah)
@@ -647,7 +655,7 @@ class AppStore {
       const ayah = content.ayahs.find((item) => item.number === ref.ayah)
       return {
         arabic: ayah?.text ?? '',
-        translation: ayah?.translation ?? '',
+        translation: ayah?.rendering ?? ayah?.translation ?? '',
         surahNameTransliteration: content.surah.nameTransliteration,
         surahId: ref.surahId,
         ayah: ref.ayah,
@@ -714,6 +722,13 @@ class AppStore {
     }
   }
 
+  /** Reads the open chapter again in the chosen translation. */
+  private renderAgain() {
+    QuranRepository.renderIn(this.state.settings.translationEdition)
+    const current = this.state.content
+    if (current) this.set({ content: QuranRepository.surahContent(current.surah.id) })
+  }
+
   updateSettings(patch: Partial<Settings>) {
     const layoutChanged = patch.readingLayout != null && patch.readingLayout !== this.state.settings.readingLayout
     const settings = normalizeSettings({ ...this.state.settings, ...patch })
@@ -721,7 +736,8 @@ class AppStore {
     // The words change with the voice, in one commit.
     const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content
     this.set({ settings, ...(content ? { content: QuranRepository.surahContent(content.surah.id) } : null) })
-    if (patch.tafsirEnabled || patch.tafsirEdition) tafsirs.refreshIfNeeded(settings)
+    if (patch.tafsirEnabled || patch.tafsirEdition || patch.translationEdition || patch.keptTexts) texts.refreshIfNeeded(settings)
+    if (patch.translationEdition) this.renderAgain()
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
     if (patch.skipRepeatedBasmalah != null) player.setSkipRepeatedBasmalah(settings.skipRepeatedBasmalah)

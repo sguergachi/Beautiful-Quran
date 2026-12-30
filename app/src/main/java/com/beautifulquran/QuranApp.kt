@@ -8,6 +8,7 @@ import com.beautifulquran.assistant.AssistantAction
 import com.beautifulquran.assistant.VoiceShortcuts
 import com.beautifulquran.data.BookmarkRepository
 import com.beautifulquran.data.AnnotationRepository
+import com.beautifulquran.data.ChapterRendering
 import com.beautifulquran.data.DictionaryDatabase
 import com.beautifulquran.data.DictionaryRepository
 import com.beautifulquran.data.EnglishBookCache
@@ -15,16 +16,22 @@ import com.beautifulquran.data.LexiconDatabase
 import com.beautifulquran.data.LexiconRepository
 import com.beautifulquran.data.QfContentCacheDatabase
 import com.beautifulquran.data.QfContentSyncHttpApi
+import com.beautifulquran.data.QfResource
+import com.beautifulquran.data.QfTextRepository
 import com.beautifulquran.data.ReadingEnglishCache
 import com.beautifulquran.data.QuranDatabase
 import com.beautifulquran.data.QuranRepository
 import com.beautifulquran.data.RuntimeMushafCache
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.data.readCanonicalWords
 import com.beautifulquran.data.SearchConceptRepository
 import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TafsirRepository
+import com.beautifulquran.data.TranslationRepository
 import com.beautifulquran.data.resource
+import com.beautifulquran.domain.source
+import com.beautifulquran.domain.wantsText
 import com.beautifulquran.ornamentslab.OrnamentSeedStore
 import com.beautifulquran.playback.AudioOutputRoutes
 import com.beautifulquran.playback.PlayerController
@@ -86,6 +93,9 @@ class QuranApp : Application() {
     /** Each downloaded once chosen, after the words, and kept on the device. */
     lateinit var tafsirs: Map<TafsirEdition, TafsirRepository>
         private set
+    lateinit var translations: Map<TranslationEdition, TranslationRepository>
+        private set
+    private val texts: List<QfTextRepository> get() = tafsirs.values + translations.values
 
     override fun onCreate() {
         super.onCreate()
@@ -104,26 +114,28 @@ class QuranApp : Application() {
             canonicalWords = { readCanonicalWords(database) },
             onRevoked = {
                 readingEnglish.clear()
-                tafsirs.values.forEach { it.clear() }
+                texts.forEach { it.clear() }
             },
         )
+        val ayahCounts = suspend { repository.surahs().map { it.ayahCount } }
+        fun api(resource: QfResource) = QfContentSyncHttpApi(
+            BuildConfig.QF_CONTENT_BASE_URL, cacheDir, resources = setOf(resource), supplementVerses = emptyList(),
+        )
+        // A network callback can come before the settings are read; their own hook follows.
+        fun wanted(resourceId: Int) = { ::settings.isInitialized && settings.settings.value.wantsText(resourceId) }
         tafsirs = TafsirEdition.entries.associateWith { edition ->
             val file = if (edition == TafsirEdition.IBN_KATHIR) "qf-tafsir-cache.db"
                 else "qf-tafsir-${edition.resource.id}-cache.db"
             TafsirRepository(
-                edition,
-                QfContentSyncHttpApi(
-                    BuildConfig.QF_CONTENT_BASE_URL, cacheDir,
-                    resources = setOf(edition.resource), supplementVerses = emptyList(),
-                ),
-                QfContentCacheDatabase(this, file),
-                appScope,
-                ayahCounts = { repository.surahs().map { it.ayahCount } },
-                // A network callback can come before the settings are read; their own hook follows.
-                wanted = {
-                    ::settings.isInitialized &&
-                        settings.settings.value.let { it.tafsirEnabled && it.tafsirEdition == edition }
-                },
+                edition, api(edition.resource), QfContentCacheDatabase(this, file), appScope, ayahCounts,
+                wanted(edition.source.resourceId),
+            )
+        }
+        translations = (TranslationEdition.entries - TranslationEdition.SAHEEH).associateWith { edition ->
+            TranslationRepository(
+                edition, api(edition.resource),
+                QfContentCacheDatabase(this, "qf-translation-${edition.resource.id}-cache.db"), appScope, ayahCounts,
+                wanted(edition.source.resourceId),
             )
         }
         repository = QuranRepository(
@@ -132,6 +144,10 @@ class QuranApp : Application() {
             SearchConceptRepository(this),
             runtimeMushaf,
             readingEnglish,
+            rendering = { surahId ->
+                val edition = settings.settings.value.translationEdition
+                translations[edition]?.verses(surahId)?.takeIf { it.isNotEmpty() }?.let { ChapterRendering(edition, it) }
+            },
         )
         appScope.launch {
             runtimeMushaf?.refreshIfNeeded()
@@ -146,7 +162,7 @@ class QuranApp : Application() {
                             runtimeMushaf?.refreshIfNeeded()
                             readingEnglish.retry()
                             runtimeMushaf?.awaitSettled()
-                            tafsirs.values.forEach { it.refreshIfNeeded() }
+                            texts.forEach { it.refreshIfNeeded() }
                         }
                     }
                 },
@@ -158,8 +174,8 @@ class QuranApp : Application() {
         appScope.launch {
             // The words hold the entrance on a new install, so they download first.
             runtimeMushaf?.awaitSettled()
-            settings.settings.map { it.tafsirEnabled to it.tafsirEdition }.distinctUntilChanged()
-                .collect { tafsirs.values.forEach { it.refreshIfNeeded() } }
+            settings.settings.map { Triple(it.tafsirEnabled to it.tafsirEdition, it.translationEdition, it.keptTexts) }.distinctUntilChanged()
+                .collect { texts.forEach { it.refreshIfNeeded() } }
         }
         englishBookCache = EnglishBookCache(this)
         bookmarks = DevProfiling.trace("bookmarksInit") { BookmarkRepository(this) }

@@ -1,5 +1,7 @@
 package com.beautifulquran.data
 
+import com.beautifulquran.data.model.TranslationEdition
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK, ROYAL_GREEN }
 
 /**
@@ -134,12 +136,16 @@ data class Settings(
     val showWordGloss: Boolean = true,
     val showTransliteration: Boolean = false,
     val showTranslation: Boolean = false,
+    /** What [showTranslation] and the tafsir page show. The English Mushaf is paged and aligned to SAHEEH alone. */
+    val translationEdition: TranslationEdition = TranslationEdition.SAHEEH,
     /** Verse annotations — the reader's own ḥawāshī. Off hides every one and its entry
      * gesture; stored writing is never deleted. See docs/ANNOTATIONS.md. */
     val annotationsEnabled: Boolean = true,
     /** [tafsirEdition] under the verses it explains, on a scroll page. */
     val tafsirEnabled: Boolean = false,
     val tafsirEdition: TafsirEdition = TafsirEdition.IBN_KATHIR,
+    /** Quran Foundation ids of the translations and tafsirs asked for besides the ones in use. */
+    val keptTexts: Set<Int> = emptySet(),
     /** Page-turn and cover-open sound effects; on for every reader until turned off. */
     val soundEffectsEnabled: Boolean = true,
     /** Developer switch: top refresh-rate vote (true) or a normal-rate vote (false) while the Scroll reader follows the voice. */

@@ -341,7 +341,7 @@ function BookmarkVerse({
         <span className="bookmark-verse-ar" lang="ar" dir="rtl">
           {ayah.text}
         </span>
-        <span className="bookmark-verse-translation">{suppliedWords(ayah.translation)}</span>
+        <span className="bookmark-verse-translation">{suppliedWords(ayah.rendering ?? ayah.translation)}</span>
       </button>
       {showNote ? (
         <BookmarkNote text={note} editing={editing} onStartEdit={onEditNote} onChange={onNoteChange} onDone={onNoteDone} />

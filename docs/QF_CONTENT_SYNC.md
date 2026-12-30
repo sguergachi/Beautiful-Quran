@@ -35,7 +35,9 @@ Android / web
                          word_by_word_translations:59
                          word_by_word_transliterations:60
         -> five fixed by-verse transliteration supplements
-        -> only with Tafsir switched on, a separate Content Sync: tafsirs:169, 168 or 817
+        -> once the reader asks for one, a separate Content Sync each:
+                         tafsirs:169, 168, 817
+                         translations:19, 22, 84, 85, 95, 203
   -> atomic device cache + opaque sync checkpoint
 
 private timing backend (for app versions before quran-v81.db; the current app bundles its own timings)
@@ -126,27 +128,43 @@ phase, update/refresh/expiry times, errors, calls this launch, and calls made by
 the last successful refresh. Android shows a toast only after the atomic commit
 succeeds.
 
-## Tafsir
+## Tafsir and translations
 
 Ibn Kathir (abridged), Ma'arif al-Quran and Tazkirul Quran, in English, are Content
-Sync resources `tafsirs:169`, `168` and `817`. Each is fetched once the reader first
-chooses it with the Tafsir switch on. A copy already on the device
-keeps up to date after that, switched on or off.
+Sync resources `tafsirs:169`, `168` and `817`. The English translations are
+`translations:19` (Pickthall), `22` (Yusuf Ali), `84` (Taqi Usmani), `85` (Abdel
+Haleem), `95` (Maududi) and `203` (Hilali & Khan). That is every English one our access
+offers, beside Saheeh International, which is bundled.
+
+- **Only what is asked for.** `Settings.wantsText` (web `wantsText`) says what the reader
+  has asked for: the translation and tafsir in use, and those in `keptTexts`, which Settings →
+  Translations & tafsir, the choosers and the tafsir page add to. Both are saved, so a
+  download cut short goes on at the next launch or connection. A copy already on the
+  device keeps up to date, in use or not. Deleting one empties its file.
+- **One repository for all.** `QfTextRepository` (web `QfTextCache`) syncs, retries and
+  reports `TextStatus`; `TafsirRepository` and `TranslationRepository` read their rows.
 
 - **Its own sync and its own file.** A bootstrap empties the file it fills, so
-  each tafsir has a separate checkpoint and cache (the others' add their id): `noBackupFilesDir/qf-tafsir-cache.db`
-  on Android, IndexedDB `beautiful-quran-qf-tafsir-v1` on web. It waits for the
+  each work has a separate checkpoint and cache: `noBackupFilesDir/qf-tafsir-cache.db` and
+  `qf-translation-<id>-cache.db` on Android, IndexedDB `beautiful-quran-qf-tafsir-v1` and
+  `beautiful-quran-qf-translation-<id>-v1` on web (tafsirs after the first add their id). It waits for the
   reader's words to settle first, so it never holds the entrance.
 - **Size.** Ibn Kathir is about 3.6 MB compressed and 12.6 MB of text, Ma'arif
-  al-Quran 4 and 11.6, Tazkirul Quran 0.7 and 2.1.
+  al-Quran 4 and 11.6, Tazkirul Quran 0.7 and 2.1. A translation is under 1 MB of text.
 - **Age.** It refreshes at day six like the words. It has no non-Content-Sync
   rows, so an overdue copy stays readable offline until the next sync.
-- **Purge.** Confirmed QF access rejection, from either sync, removes it. A
-  refusal of tafsir alone removes only tafsir: the Worker never lets it reach the
+- **Purge.** Confirmed QF access rejection of the words, or of the work itself, removes it. A
+  refusal of one of these alone removes only that one: the Worker never lets it reach the
   revocation latch that empties every reader's Mushaf.
 - **Credit.** The source is named on every passage and in Acknowledgements.
 - Rows name a verse range (`start_verse_id`..`end_verse_id`); rows with no text
-  belong to a passage held by another verse and are skipped.
+  belong to a passage held by another verse and are skipped. A translation's rows are one
+  verse each. Its footnotes are not shown, so their numbers are taken out, and a space the
+  source lost between two clauses is put back (`translationText`).
+- **`Ayah.translation` stays Saheeh International.** The English Mushaf's pages, the word
+  alignment, the pause after a verse and Home search are bound to it. The reader's choice
+  is `Ayah.rendering`: under the verses, on the tafsir page, in shares and bookmarks, and
+  found by search within a surah.
 
 ## English of another reading
 

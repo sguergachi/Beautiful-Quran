@@ -23,6 +23,7 @@ const runtime = new Map([
   ['1:4:2', { translation_en: 'of the Day', transliteration: 'yawmi', ayah_page: 1 }],
 ])
 vi.mock('./runtimeMushaf', () => ({
+  QF_CONTENT_BASE_URL: 'https://worker.example',
   runtimeMushafCache: { word: (surah: number, ayah: number, position: number) => runtime.get(`${surah}:${ayah}:${position}`) ?? null },
 }))
 const own = new Map<string, string>()

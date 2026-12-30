@@ -94,7 +94,8 @@ export function ExplainedHeading({
   trailing,
 }: {
   label: string
-  explanation: string
+  /** Behind an ⓘ. */
+  explanation?: string
   kind?: 'label' | 'section'
   id?: string
   /** Optical lift for the ⓘ, in px (ROOT needs a hair more than LEMMA). */
@@ -108,17 +109,19 @@ export function ExplainedHeading({
     <div className="root-explained">
       <h2 id={id} className={kind === 'section' ? 'root-section-title' : 'root-label'}>
         <span>{label}</span>
-        <button
-          type="button"
-          className="root-info-button"
-          style={iconNudgePx ? { top: `${-iconNudgePx}px` } : undefined}
-          aria-label={`Explain ${label.toLowerCase()}`}
-          aria-expanded={open}
-          aria-controls={helpId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          ⓘ
-        </button>
+        {explanation ? (
+          <button
+            type="button"
+            className="root-info-button"
+            style={iconNudgePx ? { top: `${-iconNudgePx}px` } : undefined}
+            aria-label={`Explain ${label.toLowerCase()}`}
+            aria-expanded={open}
+            aria-controls={helpId}
+            onClick={() => setOpen((value) => !value)}
+          >
+            ⓘ
+          </button>
+        ) : null}
         {trailing}
       </h2>
       {open ? <p className="root-explanation" id={helpId}>{explanation}</p> : null}

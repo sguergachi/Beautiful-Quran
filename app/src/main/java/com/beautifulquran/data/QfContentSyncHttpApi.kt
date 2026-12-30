@@ -1,5 +1,6 @@
 package com.beautifulquran.data
 
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.source
 import com.beautifulquran.data.model.Riwaya
 import java.io.File
@@ -318,6 +319,8 @@ internal val WORD_TRANSLITERATION_RESOURCE = QfResource("word_by_word_transliter
 internal val WORD_SUPPLEMENT_RESOURCE = QfResource("word_supplements", 1)
 internal val TafsirEdition.resource get() = QfResource("tafsirs", source.resourceId.toLong())
 internal const val TAFSIR_RECORD = "tafsir"
+internal val TranslationEdition.resource get() = QfResource("translations", source.resourceId.toLong())
+internal const val TRANSLATION_RECORD = "translation"
 
 /** What a snapshot's records are, for the resources that hold one kind and do not say. */
 internal val QfResource.recordType: String?
@@ -325,6 +328,7 @@ internal val QfResource.recordType: String?
         this == WORD_TRANSLATION_RESOURCE -> "word_translation"
         this == WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
         group == "tafsirs" -> TAFSIR_RECORD
+        group == "translations" -> TRANSLATION_RECORD
         else -> null
     }
 

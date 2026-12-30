@@ -85,7 +85,7 @@ import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './readingPlaceRibbon'
 import { annotationFor } from '../../data/annotations'
-import { tafsirs } from '../../data/tafsir'
+import { tafsirOf } from '../../data/tafsir'
 import type { TafsirPassage } from '../../shared/Tafsir'
 import { TafsirPage } from './TafsirPage'
 import { HoldVerse } from './HoldVerse'
@@ -435,9 +435,9 @@ export function ReaderScreen({
   // The chapter's commentary by the verse it is set under; empty while switched off.
   const tafsir = useMemo(
     () => state.settings.tafsirEnabled && content
-      ? tafsirs.of(state.settings.tafsirEdition).passages(content.surah.id) : new Map<number, TafsirPassage>(),
+      ? tafsirOf(state.settings.tafsirEdition).passages(content.surah.id) : new Map<number, TafsirPassage>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the cache's contents
-    [state.settings.tafsirEnabled, state.settings.tafsirEdition, content?.surah.id, state.tafsirRevision],
+    [state.settings.tafsirEnabled, state.settings.tafsirEdition, content?.surah.id, state.textsRevision],
   )
 
   const onOpenTafsir = useCallback((ayah: number, at: { x: number; y: number }) => {
@@ -675,7 +675,7 @@ export function ReaderScreen({
     if (!searchContent) return [] as { number: number; translationLower: string; glossLowers: string[] }[]
     return searchContent.ayahs.map((a) => ({
       number: a.number,
-      translationLower: foldEnglish(a.translation).toLowerCase(),
+      translationLower: foldEnglish(a.rendering ? `${a.translation}\n${a.rendering}` : a.translation).toLowerCase(),
       glossLowers: a.words.map((w) => foldEnglish(w.translation).toLowerCase()),
     }))
   }, [searchContent])

@@ -11,6 +11,7 @@
       "englishLeafText",
       "favoriteReciterIds",
       "fontScale",
+      "keptTexts",
       "lastAyah",
       "lastSurah",
       "pageNumberScript",
@@ -26,6 +27,7 @@
       "tafsirEdition",
       "tafsirEnabled",
       "themeMode",
+      "translationEdition",
       "verseGapSeconds",
       "verseNumberScript"
     ],
@@ -93,6 +95,10 @@
         "type": "number",
         "default": 1
       },
+      "keptTexts": {
+        "type": "number[]",
+        "default": []
+      },
       "lastAyah": {
         "type": "number",
         "default": 1
@@ -153,6 +159,10 @@
         "type": "ThemeMode",
         "default": "system"
       },
+      "translationEdition": {
+        "type": "TranslationEdition",
+        "default": "saheeh"
+      },
       "verseGapSeconds": {
         "type": "number",
         "default": 0
@@ -209,6 +219,15 @@
         "dark",
         "royal_green"
       ],
+      "TranslationEdition": [
+        "saheeh",
+        "abdel_haleem",
+        "hilali_khan",
+        "maududi",
+        "pickthall",
+        "taqi_usmani",
+        "yusuf_ali"
+      ],
       "VerseNumberScript": [
         "arabic",
         "english"
@@ -257,6 +276,7 @@
       "Ayah": {
         "number": "number",
         "page": "number",
+        "rendering": "string",
         "surahId": "number",
         "text": "string",
         "translation": "string",
@@ -307,6 +327,7 @@
       },
       "SurahContent": {
         "ayahs": "Ayah[]",
+        "renderedBy": "TranslationEdition",
         "surah": "Surah"
       },
       "Word": {

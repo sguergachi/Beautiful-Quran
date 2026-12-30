@@ -60,9 +60,11 @@ internal val ACKNOWLEDGEMENTS = listOf(
             "Governed by the QF Developer Terms.",
     ),
     Acknowledgement(
-        title = "Tafsir",
-        body = "Tafsir Ibn Kathir (Abridged), Ma'arif al-Quran by Mufti Muhammad Shafi and Tazkirul " +
-            "Quran by Maulana Wahiduddin Khan, in English, provided by Quran Foundation through its Content API and kept on your device. Governed by the QF Developer Terms.",
+        title = "Other translations and tafsir",
+        body = "The translations of Abdel Haleem, Hilali & Khan, Maududi, Pickthall, Taqi Usmani " +
+            "and Yusuf Ali, Tafsir Ibn Kathir (Abridged), Ma'arif al-Quran by Mufti Muhammad Shafi and Tazkirul " +
+            "Quran by Maulana Wahiduddin Khan, in English, provided by Quran Foundation through " +
+            "its Content API and kept on your device. Governed by the QF Developer Terms.",
     ),
     Acknowledgement(
         title = "Roots and morphology",

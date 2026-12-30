@@ -162,6 +162,13 @@ class QfContentCacheDatabase(
         Unit
     }
 
+    /** [clear], and gives the space back to the device. */
+    fun discard() {
+        clear()
+        // Only space is at stake: a reader still on the old rows can refuse it.
+        runCatching { db.execSQL("VACUUM") }
+    }
+
     override fun deleteResource(resource: QfResource) = db.transaction {
         deleteResourceRows(resource)
         Unit
@@ -474,7 +481,7 @@ class QfContentCacheDatabase(
         positionInVerse: Int? = null,
         compareExisting: Boolean = false,
     ): Boolean {
-        val order = if (verseId == null && (row.recordType == "mushaf_word" || row.recordType == TAFSIR_RECORD)) {
+        val order = if (verseId == null && row.recordType in VERSE_RECORDS) {
             Json.parseToJsonElement(row.payload).jsonObject.let {
                 it.longOrNull("verse_id") to it.intOrNull("position_in_verse")
             }
@@ -608,3 +615,6 @@ private inline fun <T> SQLiteDatabase.transaction(block: SQLiteDatabase.() -> T)
         endTransaction()
     }
 }
+
+/** Rows read back by the verse they belong to. */
+private val VERSE_RECORDS = setOf("mushaf_word", TAFSIR_RECORD, TRANSLATION_RECORD)

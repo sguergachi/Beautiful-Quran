@@ -380,6 +380,12 @@
   outline-offset: 3px;
 }
 
+.texts-actions {
+  display: flex;
+  gap: 18px;
+  font-size: var(--type-label-medium-size);
+}
+
 .download-error {
   margin-top: 18px;
 }

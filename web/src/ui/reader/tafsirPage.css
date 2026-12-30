@@ -60,7 +60,7 @@
   text-wrap: pretty;
 }
 
-.root-opening .tafsir-translator {
+.tafsir-page .tafsir-translator {
   margin-top: 12px;
   color: var(--ink-rung-muted);
   font-size: 11px;
@@ -150,6 +150,12 @@
 
 .tafsir-section:first-child {
   margin-top: 40px;
+}
+
+/* On the rule its verse hangs from. */
+.tafsir-page .tafsir-translator--other {
+  margin: 20px 0 -8px;
+  text-align: start;
 }
 
 /* In reach however long the passage, so folding it is one tap. */

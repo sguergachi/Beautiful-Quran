@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import com.beautifulquran.domain.customizeSummary
+import com.beautifulquran.domain.textsSummary
 import com.beautifulquran.domain.themeLabel
 import com.beautifulquran.ui.theme.rememberMirroredSliderState
 import androidx.compose.material3.SliderDefaults
@@ -110,7 +111,7 @@ private const val FONT_SCALE_STOPS = 8 // intervals; nine tappable stops
 private val FONT_SCALE_STEP = (FONT_SCALE_MAX - FONT_SCALE_MIN) / FONT_SCALE_STOPS
 private val PINCH_SCALE_THRESHOLD = FONT_SCALE_STEP * 0.6f
 
-internal enum class SettingsDetail { PLAYBACK, RECITERS, CUSTOMIZE, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
+internal enum class SettingsDetail { PLAYBACK, RECITERS, TEXTS, CUSTOMIZE, STYLE_KIT, COMPONENT_KIT, ACKNOWLEDGEMENTS }
 
 /** Session-only brush lab state shared by Settings and its Customize leaf. */
 internal class SettingsInkPreviewState(initialStyle: BrushCircleStyle) {
@@ -155,6 +156,7 @@ internal fun SettingsScreen(
     inkPreview: SettingsInkPreviewState,
     onBack: () -> Unit,
     onOpenReciters: () -> Unit = {},
+    onOpenTexts: () -> Unit = {},
     onOpenPlayback: () -> Unit = {},
     onOpenCustomize: () -> Unit = {},
     onOpenAcknowledgements: () -> Unit = {},
@@ -265,6 +267,13 @@ internal fun SettingsScreen(
                 label = "Reciters",
                 note = reciters.firstOrNull { it.id == settings.reciterId }?.name ?: "…",
                 onClick = { onOpenReciters() },
+            )
+
+            Spacer(Modifier.height(20.dp))
+            NavigateRow(
+                label = "Translations & tafsir",
+                note = textsSummary(settings),
+                onClick = { onOpenTexts() },
             )
 
             Spacer(Modifier.height(20.dp))

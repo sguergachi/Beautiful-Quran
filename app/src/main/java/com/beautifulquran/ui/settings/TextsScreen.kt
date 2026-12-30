@@ -1,0 +1,210 @@
+package com.beautifulquran.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.beautifulquran.data.QfTextRepository
+import com.beautifulquran.data.TafsirEdition
+import com.beautifulquran.data.TextStatus
+import com.beautifulquran.data.model.TranslationEdition
+import com.beautifulquran.domain.source
+import com.beautifulquran.domain.wantsText
+import com.beautifulquran.domain.withTafsir
+import com.beautifulquran.domain.withTranslation
+import com.beautifulquran.ui.theme.InkNuqta
+import com.beautifulquran.ui.theme.LocalNuqtaParams
+import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.paperSelectHaptic
+import com.beautifulquran.ui.theme.quietClickable
+import com.beautifulquran.ui.theme.verticalFadingEdges
+import kotlinx.coroutines.delay
+
+/** Every English translation and tafsir: a tap on one reads it, its wheel downloads or deletes it. */
+@Composable
+internal fun TextsPage(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
+    // The one whose red bin is asking, by Quran Foundation id.
+    var asking by remember { mutableStateOf<Int?>(null) }
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(asking) {
+        if (asking == null) return@LaunchedEffect
+        delay(
+            accessibility?.calculateRecommendedTimeoutMillis(
+                ArmedMs, containsIcons = true, containsText = true, containsControls = true,
+            ) ?: ArmedMs,
+        )
+        asking = null
+    }
+
+    @Composable
+    fun row(name: String, about: String, resourceId: Int, text: QfTextRepository?, selected: Boolean, onSelect: () -> Unit) =
+        TextRow(
+            name, about, text, selected,
+            wanted = settings.wantsText(resourceId),
+            asking = asking == resourceId,
+            onSelect = { asking = null; onSelect() },
+            onDownload = { viewModel.keepText(resourceId) },
+            onAsk = { asking = resourceId },
+            onDelete = { asking = null; text?.let { viewModel.deleteText(resourceId, it) } },
+        )
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxHeight()
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .verticalFadingEdges(color = MaterialTheme.colorScheme.background, top = 20.dp, bottom = 40.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp),
+        ) {
+            Spacer(Modifier.height(20.dp))
+            BackChevron(onBack)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Translations & tafsir",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(2.dp))
+            LeafIntro("Tap one to read it under the verses. Each downloads once, then opens without a connection.")
+
+            Spacer(Modifier.height(32.dp))
+            SectionLabel("Translations")
+            Spacer(Modifier.height(6.dp))
+            TranslationEdition.entries.forEach { edition ->
+                val source = edition.source
+                row(source.name, source.about, source.resourceId, viewModel.translations[edition], edition == settings.translationEdition) {
+                    viewModel.settings.update { it.withTranslation(edition) }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+            SectionLabel("Tafsir")
+            Spacer(Modifier.height(6.dp))
+            TafsirEdition.entries.forEach { edition ->
+                val source = edition.source
+                row(
+                    source.scholar, source.work, source.resourceId, viewModel.tafsirs[edition],
+                    settings.tafsirEnabled && edition == settings.tafsirEdition,
+                ) { viewModel.settings.update { it.withTafsir(edition) } }
+            }
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
+
+@Composable
+private fun TextRow(
+    name: String,
+    about: String,
+    /** Null for the translation the app comes with. */
+    text: QfTextRepository?,
+    selected: Boolean,
+    wanted: Boolean,
+    asking: Boolean,
+    onSelect: () -> Unit,
+    onDownload: () -> Unit,
+    onAsk: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val view = LocalView.current
+    val status = text?.status?.collectAsStateWithLifecycle()?.value
+    val kept = status == TextStatus.KEPT
+    // Asked for, but the reader's own words are still downloading ahead of it.
+    val coming = text != null && wanted && !kept
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { this.selected = selected }
+                .quietClickable(role = Role.RadioButton) {
+                    if (!selected) view.paperSelectHaptic()
+                    onSelect()
+                }
+                .heightIn(min = 56.dp)
+                .padding(vertical = 8.dp),
+        ) {
+            InkNuqta(selected = selected, params = LocalNuqtaParams.current)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else QuranTheme.ink.secondary,
+                )
+                Text(
+                    text = when {
+                        asking -> "Tap again to delete"
+                        status == TextStatus.WAITING -> "Waiting for a connection"
+                        coming -> "Downloading…"
+                        else -> about
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (asking) lettingGoInk() else QuranTheme.ink.muted,
+                    // Red words that say what a tap does take the tap as well.
+                    modifier = if (asking) Modifier.pointerInput(Unit) { detectTapGestures { onDelete() } } else Modifier,
+                )
+            }
+        }
+        if (text != null) {
+            KeptWheel(
+                share = if (kept) 1f else 0f,
+                action = if (kept) "Delete" else "Download",
+                description = when {
+                    asking -> "Tap again to delete $name"
+                    kept -> "Delete $name"
+                    coming -> "Downloading $name"
+                    else -> "Download $name"
+                },
+                enabled = !coming,
+                armed = asking,
+                onClick = when {
+                    asking -> onDelete
+                    kept -> onAsk
+                    else -> onDownload
+                },
+                modifier = Modifier.width(48.dp),
+            )
+        }
+    }
+}

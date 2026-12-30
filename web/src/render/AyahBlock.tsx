@@ -242,15 +242,16 @@ function AyahBlockInner({
     query != null && foldEnglish(translation).toLowerCase().includes(query)
   const tiles = useMemo(() => wordTiles(words), [words])
   const translationRef = useRef<HTMLParagraphElement>(null)
+  const rendering = ayah.rendering ?? ayah.translation
   const translationContent = useMemo<ReactNode>(() => {
-    if (flashWordPosition !== 0) return markSearchMatches(ayah.translation, query)
-    const ranges = searchHitTextRanges(ayah.translation, searchFlashText)
-    if (!ranges.length) return suppliedWords(ayah.translation)
+    if (flashWordPosition !== 0) return markSearchMatches(rendering, query)
+    const ranges = searchHitTextRanges(rendering, searchFlashText)
+    if (!ranges.length) return suppliedWords(rendering)
     const parts: ReactNode[] = []
     let cursor = 0
     for (const [start, end] of ranges) {
-      if (start > cursor) parts.push(...suppliedWords(ayah.translation.slice(cursor, start), `p${cursor}`))
-      const match = ayah.translation.slice(start, end)
+      if (start > cursor) parts.push(...suppliedWords(rendering.slice(cursor, start), `p${cursor}`))
+      const match = rendering.slice(start, end)
       parts.push(
         <span className="translation-search-term" key={`${start}-${end}`}>
           {match}
@@ -261,9 +262,9 @@ function AyahBlockInner({
       )
       cursor = end
     }
-    if (cursor < ayah.translation.length) parts.push(...suppliedWords(ayah.translation.slice(cursor), `p${cursor}`))
+    if (cursor < rendering.length) parts.push(...suppliedWords(rendering.slice(cursor), `p${cursor}`))
     return parts
-  }, [ayah.translation, flashWordPosition, searchFlashText, query])
+  }, [rendering, flashWordPosition, searchFlashText, query])
 
   useEffect(() => {
     if (flashWordPosition !== 0) return
@@ -510,7 +511,7 @@ function AyahBlockInner({
         </div>
       )}
 
-      {showTranslation && ayah.translation ? (
+      {showTranslation && rendering ? (
         <p
           ref={translationRef}
           className="ayah-translation"

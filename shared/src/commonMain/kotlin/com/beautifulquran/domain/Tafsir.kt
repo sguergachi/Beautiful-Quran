@@ -112,7 +112,7 @@ fun tafsirBlocks(html: String): Sequence<TafsirBlock> = sequence {
 
 private fun blockOf(run: StringBuilder, heading: Boolean, tagged: Boolean): TafsirBlock? {
     if (run.isBlank()) return null
-    val text = run.toString().let { if ('&' in it) it.replace(ENTITY, ::decodeEntity) else it }.replace(SPACE, " ").trim()
+    val text = decodeEntities(run.toString()).replace(SPACE, " ").trim()
         .let { if (it.any(MISCODED::containsKey)) it.map { c -> MISCODED[c] ?: c }.joinToString("") else it }
     if (text.isEmpty()) return null
     val kind = when {
@@ -126,6 +126,8 @@ private fun blockOf(run: StringBuilder, heading: Boolean, tagged: Boolean): Tafs
 /** A short line that opens with a capital and never closes its sentence. */
 private fun looksLikeHeading(text: String): Boolean =
     text.length <= HEADING_CHARS && text.first() in 'A'..'Z' && (text.last().isLetter() || text.last() == ')')
+
+internal fun decodeEntities(text: String): String = if ('&' in text) text.replace(ENTITY, ::decodeEntity) else text
 
 private fun decodeEntity(match: MatchResult): String {
     val name = match.groupValues[1]

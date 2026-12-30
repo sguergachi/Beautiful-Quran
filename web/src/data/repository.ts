@@ -3,6 +3,8 @@ import { riwayaLatin } from '../shared/RiwayaLatin'
 import { openDatabase, queryAll, queryOne, type LoadProgress } from './database'
 import { pickLemmaGloss, type GlossVote } from './lemmaGloss'
 import { readingEnglish } from './readingEnglish'
+import { translationOf } from './translations'
+import type { TranslationEdition } from './settings'
 import { runtimeMushafCache } from './runtimeMushaf'
 import type {
   Ayah,
@@ -45,6 +47,7 @@ let wordSearchIndexPromise: Promise<WordSearchIndex> | null = null
 let searchLexicon: WordSearchLexicon | null = null
 let searchLexiconPromise: Promise<WordSearchLexicon> | null = null
 /** Per-surah content in each reading — reopening a chapter must not re-scan sql.js. */
+let renderedIn: TranslationEdition = 'saheeh'
 const surahContentCaches: Record<Riwaya, Map<number, SurahContent>> = { hafs: new Map(), duri: new Map() }
 /** The reading the book is written in: the chosen reciter's. */
 let writtenRiwaya: Riwaya = 'hafs'
@@ -225,7 +228,9 @@ export function surahContent(surahId: number): SurahContent {
     ayah.translation = typesetEnglish(ayah.translation, quoteContinuesInto(ayahs[i + 1]?.translation))
   })
 
-  const content = { surah, ayahs }
+  const verses = translationOf(renderedIn)?.verses(surahId)
+  if (verses?.size) ayahs.forEach((ayah) => { ayah.rendering = verses.get(ayah.number) })
+  const content: SurahContent = { surah, ayahs, ...(verses?.size ? { renderedBy: renderedIn } : null) }
   surahContentCache.set(surahId, content)
   return content
 }
@@ -583,6 +588,12 @@ function wordSearchIndexRows(): WordSearchIndex {
   return wordSearchIndex
 }
 
+/** The verses are read in [edition] from here on, as far as it is downloaded now. */
+export function renderIn(edition: TranslationEdition): void {
+  renderedIn = edition
+  Object.values(surahContentCaches).forEach((cache) => cache.clear())
+}
+
 /** [changed]'s own English arrived or was withdrawn; the search index and the English Mushaf do not use it. */
 export function invalidateReading(changed: Riwaya): void {
   surahContentCaches[changed].clear()
@@ -677,6 +688,7 @@ export const QuranRepository = {
   rootSummary,
   searchWords,
   searchWordsAsync,
+  renderIn,
   invalidateReading,
   invalidateRuntimeMushafViews,
   warmWordSearchIndex,

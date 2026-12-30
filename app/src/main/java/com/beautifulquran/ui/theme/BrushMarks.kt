@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -347,13 +348,14 @@ fun <T> InkCircledChoiceRow(
 ) {
     val selectedIndex = entries.indexOfFirst { it == selected }.coerceAtLeast(0)
     val circle = rememberInkBrushCircle(selectedIndex, params, paintToken)
-    Row(
+    // Words that do not fit the line go on to the next.
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             // The first word stands on the text rule; only its circle overhangs.
             .offset(x = -ChoicePad)
             .inkBrushCircleMark(circle, selectedIndex),
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
         entries.forEachIndexed { index, entry ->
