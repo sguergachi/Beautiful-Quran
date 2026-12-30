@@ -1867,6 +1867,25 @@ private fun HighlightLayeredText(
     }
 }
 
+/** One tile of the word-by-word row: a written word, and the slots it covers. */
+internal class WordTile(val slots: IntRange, val word: Word)
+
+/**
+ * A tile for every word the reading writes. Where one word covers two slots
+ * (ad-Duri's 40:26 وَأَن for أَوۡ أَن) it carries the English of both, so no
+ * gloss is left standing without its Arabic.
+ */
+internal fun wordTiles(words: List<Word>): List<WordTile> {
+    val starts = words.indices.filter { it == 0 || words[it].arabic.isNotEmpty() }
+    return starts.mapIndexed { i, start ->
+        val slots = start until (starts.getOrNull(i + 1) ?: words.size)
+        val word = words[start]
+        if (slots.first == slots.last) return@mapIndexed WordTile(slots, word)
+        fun joined(line: (Word) -> String) = slots.map { line(words[it]) }.filter(String::isNotBlank).joinToString(" ")
+        WordTile(slots, word.copy(translation = joined(Word::translation), transliteration = joined(Word::transliteration)))
+    }
+}
+
 @Composable
 private fun WordUnit(
     word: Word,
@@ -2571,7 +2590,7 @@ private fun ResponsiveEnglishAyah(
     val lyricGlosses = remember(ayah) {
         EnglishTypography.lyricize(
             glosses = ayah.words.map { it.translation },
-            arabicWords = ayah.words.map { it.arabic },
+            arabicWords = ayah.words.map { it.hafs },
         )
     }
     // A gloss folded into its neighbour's lyric line is shown by that owner.
@@ -2580,7 +2599,7 @@ private fun ResponsiveEnglishAyah(
             val requestedIndex = ayah.words.indexOfFirst { it.position == position }
             EnglishTypography.coalescedGlossOwnerIndex(
                 glosses = ayah.words.map { it.translation },
-                arabicWords = ayah.words.map { it.arabic },
+                arabicWords = ayah.words.map { it.hafs },
                 requestedIndex = requestedIndex,
             )?.let { ayah.words[it].position }
         }
@@ -2905,7 +2924,8 @@ private fun ResponsiveHafsAyah(
                 // The last word binds to its mark: Hafs' U+00A0 is its own word
                 // space, so nothing moves, but the mark can no longer open a
                 // line and read as the start of the next verse.
-                append(if (index == ayah.words.lastIndex) "\u00A0" else " ")
+                // An empty slot belongs to the word before it and takes no space.
+                if (index == ayah.words.lastIndex) append("\u00A0") else if (word.arabic.isNotEmpty()) append(" ")
             }
             val markStart = if (length > 0) length - 1 else 0
             appendAyahNumberMark(
@@ -3786,6 +3806,7 @@ fun AyahBlock(
                 }
                 WarmPaperInkAhead(motions, paperNodes)
                 WarmLightInkAhead(motions, paperNodes)
+                val tiles = remember(ayah.words) { wordTiles(ayah.words) }
                 val glossesPending = LocalContentSyncing.current.value && ayah.words.any {
                     it.translation.isBlank() || (showTransliteration && it.transliteration.isBlank())
                 }
@@ -3798,18 +3819,19 @@ fun AyahBlock(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val wordTile: @Composable (Int) -> Unit = { index ->
-                            val word = ayah.words[index]
+                        val wordTile: @Composable (WordTile) -> Unit = { tile ->
+                            val word = tile.word
+                            val index = tile.slots.first
                             val motion = motions[index]
                             val paperNode = paperNodes[index]
-                            val flashing = word.position in searchTargets
+                            val flashing = tile.slots.any { ayah.words[it].position in searchTargets }
                             WordUnit(
                                 word = word,
                                 motion = motion,
                                 fontScale = fontScale,
                                 showGloss = showGloss,
                                 showTransliteration = showTransliteration,
-                                searchHit = hits(word),
+                                searchHit = tile.slots.any { hits(ayah.words[it]) },
                                 keepInView = keepActiveWordInView && motion.isActive,
                                 listCoordinates = listCoordinates,
                                 onKeepWordInView = onKeepWordInView,
@@ -3822,12 +3844,12 @@ fun AyahBlock(
                                 glossGhostPhase = glossGhostPhase,
                             )
                         }
-                        for (index in 0 until ayah.words.lastIndex) wordTile(index)
+                        for (index in 0 until tiles.lastIndex) wordTile(tiles[index])
                         // The last word and the mark are one flow item — the
                         // tile row's no-break space — so the mark can never be
                         // left alone at the head of a row.
                         Row {
-                            if (ayah.words.isNotEmpty()) wordTile(ayah.words.lastIndex)
+                            if (tiles.isNotEmpty()) wordTile(tiles.last())
                             Box(
                                 modifier = Modifier.graphicsLayer {
                                     cachedAlpha(ayahMarkAlpha.value * if (searchTargetAyah) {

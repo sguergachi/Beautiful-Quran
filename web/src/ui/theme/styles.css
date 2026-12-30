@@ -71,6 +71,11 @@
   color-scheme: light;
 }
 
+/* The book written in ad-Duri's reading (repository.writeForReciter). */
+:root[data-riwaya='duri'] {
+  --font-quran: 'Duri Quran', 'Hafs Quran', 'Hafs Uthmanic', 'Noto Naskh Arabic', serif;
+}
+
 [data-theme='dark'],
 [data-theme='royal_green'] {
   color-scheme: dark;

@@ -49,7 +49,7 @@ object AppViewModelFactory : ViewModelProvider.Factory {
                     app.player,
                 ) as T
             modelClass.isAssignableFrom(ShareViewModel::class.java) ->
-                ShareViewModel(app.repository, app.player) as T
+                ShareViewModel(app.repository, app.player, app.settings) as T
             modelClass.isAssignableFrom(OrnamentsLabViewModel::class.java) ->
                 OrnamentsLabViewModel(app.ornamentSeeds) as T
             else -> throw IllegalArgumentException("Unknown ViewModel: $modelClass")

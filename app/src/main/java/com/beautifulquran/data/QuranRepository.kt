@@ -5,6 +5,7 @@ import com.beautifulquran.DevProfiling
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.BookmarkedAyah
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.audioSourceHost
 import com.beautifulquran.data.model.RootOccurrence
 import com.beautifulquran.data.model.RootLemmaSummary
@@ -221,7 +222,8 @@ class QuranRepository(
         recitersCache ?: queryList(
             """
             SELECT id, slug, name, style, has_timings,
-                   (SELECT source_url FROM audio_clips WHERE reciter_id = reciters.id LIMIT 1)
+                   (SELECT source_url FROM audio_clips WHERE reciter_id = reciters.id LIMIT 1),
+                   riwaya
             FROM reciters ORDER BY id
             """.trimIndent(),
         ) { c ->
@@ -230,26 +232,34 @@ class QuranRepository(
                 c.getInt(0), c.getString(1), c.getString(2), c.getString(3),
                 c.getInt(4) == 1, rangeSourced = clipSource != null,
                 sourceHost = clipSource?.let(::audioSourceHost) ?: "everyayah.com",
+                riwaya = Riwaya.of(c.getString(6)),
             )
         }.also { recitersCache = it }
     }
 
+    /** The reading [reciterId] recites. */
+    suspend fun riwayaOf(reciterId: Int): Riwaya =
+        reciters().firstOrNull { it.id == reciterId }?.riwaya ?: Riwaya.HAFS
+
     /**
-     * A chapter's verses and words. [throughAyah] stops at that verse — for a
+     * A chapter's verses and words, written in [riwaya]. [throughAyah] stops at that verse — for a
      * caller that only sets the opening of a chapter (the reader rehearsal)
      * and should not read all of Al-Baqarah to do it.
      */
     suspend fun surahContent(
         surahId: Int,
         throughAyah: Int = Int.MAX_VALUE,
+        riwaya: Riwaya = Riwaya.HAFS,
     ): SurahContent = withContext(Dispatchers.IO) {
         val surah = surahs().first { it.id == surahId }
         val runtime = runtimeMushaf?.words(surahId).orEmpty()
         val words = database.db.rawQuery(
             """
-            SELECT w.ayah_number, w.position, w.arabic, m.lemma
+            SELECT w.ayah_number, w.position, w.arabic, m.lemma, COALESCE(r.arabic, w.arabic)
             FROM words w
             LEFT JOIN word_morphology m USING (surah_id, ayah_number, position)
+            LEFT JOIN riwaya_words r ON r.riwaya = '${riwaya.key}' AND r.surah_id = w.surah_id
+                AND r.ayah_number = w.ayah_number AND r.position = w.position
             WHERE w.surah_id = ? AND w.ayah_number <= ?
             ORDER BY w.ayah_number, w.position
             """.trimIndent(),
@@ -264,7 +274,8 @@ class QuranRepository(
                     .add(
                         Word(
                             position = position,
-                            arabic = c.getString(2),
+                            arabic = c.getString(4),
+                            hafs = c.getString(2),
                             translation = EnglishTypography.typesetName(cached?.translation.orEmpty()),
                             transliteration = cached?.transliteration.orEmpty(),
                             qcfV2 = cached?.qcfV2.orEmpty(),
@@ -284,7 +295,7 @@ class QuranRepository(
         ) { c ->
             val n = c.getInt(0)
             Ayah(
-                surahId, n, c.getString(1), translation(surahId, n, c.getString(2)),
+                surahId, n, verseText(riwaya, c.getString(1), words[n].orEmpty()), translation(surahId, n, c.getString(2)),
                 runtime[n to 1]?.ayahPage ?: 0,
                 words[n].orEmpty(),
             )
@@ -293,8 +304,12 @@ class QuranRepository(
             database.englishAlignmentRecords["$surahId:${verse.number}"]?.let { verse.number to it }
         }.toMap(), ayahs.mapNotNull { verse ->
             database.aiEnglishAlignmentRecords["$surahId:${verse.number}"]?.let { verse.number to it }
-        }.toMap())
+        }.toMap(), riwaya)
     }
+
+    /** A verse in [riwaya]: the stored Hafs text, or that reading's [words] in line. */
+    private fun verseText(riwaya: Riwaya, hafs: String, words: List<Word>): String =
+        if (riwaya == Riwaya.HAFS) hafs else words.map { it.arabic }.filter { it.isNotEmpty() }.joinToString(" ")
 
     /**
      * 604 Madinah pages from the separate, expiring runtime QCF cache.
@@ -304,7 +319,19 @@ class QuranRepository(
      * number alone would interleave their words if one ever did. The check in
      * tools/verify_mushaf_lines.py orders the same way.
      */
-    suspend fun mushafCatalog(): MushafCatalog = withContext(Dispatchers.IO) {
+    suspend fun mushafCatalog(riwaya: Riwaya = Riwaya.HAFS): MushafCatalog =
+        if (riwaya == Riwaya.HAFS) hafsMushafCatalog() else withContext(Dispatchers.IO) {
+            val words = queryList(
+                "SELECT w.surah_id, w.ayah_number, w.position, COALESCE(r.arabic, w.arabic) FROM words w " +
+                    "LEFT JOIN riwaya_words r ON r.riwaya = '${riwaya.key}' AND r.surah_id = w.surah_id " +
+                    "AND r.ayah_number = w.ayah_number AND r.position = w.position",
+            ) { c -> quranWordKey(c.getInt(0), c.getInt(1), c.getInt(2)) to c.getString(3) }.toMap()
+            hafsMushafCatalog().writtenIn(riwaya) { surah, ayah, position ->
+                words[quranWordKey(surah, ayah, position)].orEmpty()
+            }
+        }
+
+    private suspend fun hafsMushafCatalog(): MushafCatalog = withContext(Dispatchers.IO) {
         if (runtimeMushaf?.allWords() == null) {
             return@withContext buildMushafCatalog(emptyList())
         }
@@ -471,9 +498,20 @@ class QuranRepository(
      * metadata. Keys are queried in bounded batches to stay below SQLite's
      * bind-argument limit even when a reader has marked hundreds of verses.
      */
-    suspend fun bookmarkedAyahs(bookmarks: List<Bookmark>): List<BookmarkedAyah> =
+    suspend fun bookmarkedAyahs(
+        bookmarks: List<Bookmark>,
+        riwaya: Riwaya = Riwaya.HAFS,
+    ): List<BookmarkedAyah> =
         withContext(Dispatchers.IO) {
             if (bookmarks.isEmpty()) return@withContext emptyList()
+            if (riwaya != Riwaya.HAFS) {
+                val chapters = bookmarks.map { it.surahId }.distinct()
+                    .associateWith { surahContent(it, riwaya = riwaya) }
+                return@withContext bookmarkedAyahs(bookmarks).map { saved ->
+                    val verse = chapters.getValue(saved.surah.id).ayahs.first { it.number == saved.ayahNumber }
+                    saved.copy(text = verse.text, riwaya = riwaya)
+                }
+            }
             val createdAtByKey = bookmarks.associate { (it.surahId to it.ayah) to it.createdAt }
             bookmarks.chunked(400).flatMap { batch ->
                 val placeholders = batch.joinToString(",") { "(?,?)" }
@@ -538,15 +576,17 @@ class QuranRepository(
 
     /** Surface form + gloss for one word — used when the Root Viewer opens
      *  before the full surah content is needed. */
-    suspend fun wordAt(surahId: Int, ayah: Int, position: Int): Word? =
+    suspend fun wordAt(surahId: Int, ayah: Int, position: Int, riwaya: Riwaya = Riwaya.HAFS): Word? =
         withContext(Dispatchers.IO) {
             database.db.rawQuery(
                 """
-                SELECT position, arabic
-                FROM words
-                WHERE surah_id = ? AND ayah_number = ? AND position = ?
+                SELECT w.position, COALESCE(NULLIF(r.arabic, ''), w.arabic)
+                FROM words w
+                LEFT JOIN riwaya_words r ON r.riwaya = ? AND r.surah_id = w.surah_id
+                    AND r.ayah_number = w.ayah_number AND r.position = w.position
+                WHERE w.surah_id = ? AND w.ayah_number = ? AND w.position = ?
                 """.trimIndent(),
-                arrayOf(surahId.toString(), ayah.toString(), position.toString()),
+                arrayOf(riwaya.key, surahId.toString(), ayah.toString(), position.toString()),
             ).use { c ->
                 if (!c.moveToFirst()) return@withContext null
                 val cached = runtimeMushaf?.word(surahId, ayah, position)

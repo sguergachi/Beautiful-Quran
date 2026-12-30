@@ -54,7 +54,7 @@ internal object MushafLeafWarmup {
         page: MushafPage,
         surahAyahCount: (Int) -> Int?,
     ) {
-        val face = MushafQcfFonts.face(context, page.page) ?: return
+        val face = MushafQcfFonts.face(context, page.page, page.riwaya) ?: return
         val setting = setting
         // The opening leaves size each row from its own set width in
         // MushafPageSheet (mushafLineSetWidthPx), a measure this does not

@@ -1088,7 +1088,10 @@ not the app's.
   roots, lemmas, the lexicon — where U+0652 *is* the sukun) stay in
   **v1.001** (`HafsFontFamily`, `--font-arabic`), which also carries the
   `﴿ ﴾` cups and precomposed آ that v2.2 lacks. A mark inside a run of words
-  takes v1.001 in its own span.
+  takes v1.001 in its own span. Words in ad-Duri's reading (a reciter's own, see
+  ARCHITECTURE "Riwayas") take the Complex's **ad-Duri v2.0**
+  (`quranTextFontFamily`), the same hand and metrics; on a Mushaf leaf it is set
+  1.1 times larger, to stand as tall as the page faces.
 - **English text face**: **Junicode 2.226** by Peter S. Baker (SIL OFL 1.1),
   set as Garamond — a Renaissance roman in Garamond's line, and not a Google
   font. Timeless was tried before it and removed. Bundled as a subset variable

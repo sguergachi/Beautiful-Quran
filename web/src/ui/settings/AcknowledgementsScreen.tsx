@@ -29,15 +29,15 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
   },
   {
     title: 'Recitation audio',
-    body: 'Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, Ahmed Al-Ajmi, Fares Abbad, Ali Al-Hudhaify and Noreen Muhammad Siddique (Naqaa Studio) from quranicaudio.com. Noreen Muhammad Siddique recites the riwaya of ad-Duri ʿan Abi ʿAmr; the text shown is Hafs. Free; all rights to the recitations belong to the respective reciters.',
+    body: 'Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, Ahmed Al-Ajmi, Fares Abbad, Ali Al-Hudhaify and Noreen Muhammad Siddique (Naqaa Studio) from quranicaudio.com. Noreen Muhammad Siddique recites the riwaya of ad-Duri ʿan Abi ʿAmr, and the text is shown in it with him. Free; all rights to the recitations belong to the respective reciters.',
   },
   {
     title: 'English typeface',
     body: 'Junicode by Peter S. Baker (SIL OFL 1.1), with EB Garamond (SIL OFL 1.1) supplying the letters it lacks. Font licenses accompany the app.',
   },
   {
-    title: 'Arabic typeface',
-    body: 'KFGQPC HAFS Uthmanic Script © King Fahd Glorious Quran Printing Complex, Madinah. Redistribution permission / official license confirmation pending.',
+    title: 'Arabic typefaces and ad-Duri text',
+    body: 'KFGQPC HAFS and Douri Uthmanic Scripts, and the text of the riwaya of ad-Duri, © King Fahd Glorious Quran Printing Complex, Madinah. Redistribution permission / official license confirmation pending.',
   },
 ]
 

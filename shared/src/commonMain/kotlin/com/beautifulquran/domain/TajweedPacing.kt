@@ -755,7 +755,10 @@ object TajweedPacing {
         base in IDGHAM_YARMALUN || base in GHUNNAH_AFTER_NOON
 
     /** One base letter plus the combining marks that ride on it. */
-    private class Event(val base: Char) {
+    private class Event(base: Char) {
+        var base = base
+            private set
+        private var marked = false
         var shadda = false
         var sukoon = false
         var maddah = false
@@ -767,6 +770,18 @@ object TajweedPacing {
         var madd = false
         var silent = false
         val haraka: Boolean get() = fatha || damma || kasra
+
+        /**
+         * Notes what ad-Duri's print writes otherwise than Hafs's. It has no ٱ:
+         * a plain alef whose first mark is a vowel is the hamzat wasl (اَ۬لۡحَمۡدُ),
+         * where an eased hamza, which is spoken, has its dot first (اَ۬وۡ). And a
+         * letter bent toward yāʾ (imālah, taqlīl) wears a dot below for its fatḥa.
+         */
+        fun mark(ch: Char) {
+            if (!marked && base == ALEF && (ch == FATHA || ch == DAMMA || ch == KASRA)) base = ALEF_WASLA
+            if ((ch == IMALAH || ch == TAQLIL) && !haraka && !tanween) fatha = true
+            marked = true
+        }
     }
 
     /**
@@ -799,6 +814,7 @@ object TajweedPacing {
                 continue
             }
             val e = events.lastOrNull() ?: continue // stray leading mark
+            e.mark(ch)
             when (ch) {
                 SHADDA -> e.shadda = true
                 // QPC Hafs writes the voiced sukūn as the small dotless khah
@@ -969,6 +985,8 @@ object TajweedPacing {
     private const val SMALL_HIGH_YEH = 'ۧ'
     private const val ROUNDED_ZERO = '۟'
     private const val RECTANGULAR_ZERO = '۠'
+    private const val IMALAH = '\u06EA'
+    private const val TAQLIL = '\u06ED'
 
     /** Qalqalah letters (ق ط ب ج د): a sākin one bounces, slightly longer. */
     private val QALQALAH = charArrayOf('ق', 'ط', 'ب', 'ج', 'د')

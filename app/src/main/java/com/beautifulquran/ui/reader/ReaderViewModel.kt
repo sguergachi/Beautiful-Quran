@@ -15,6 +15,7 @@ import com.beautifulquran.data.QuranDatabase
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.data.model.SurahContent
@@ -65,10 +66,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -423,7 +426,7 @@ class ReaderViewModel(
         val generation = ++mushafGeneration
         mushafJob?.cancel()
         mushafJob = viewModelScope.launch {
-            val catalog = repository.mushafCatalog()
+            val catalog = repository.mushafCatalog(selectedRiwaya())
             val surahs = repository.surahs().associateBy { it.id }
             val words: Map<Long, String>
             val book = if (rulerFor == null) {
@@ -488,7 +491,10 @@ class ReaderViewModel(
                 }
             }
             if (generation != mushafGeneration) return@launch
-            _mushaf.value = MushafUi(catalog, surahs, book, measured = rulerFor != null, englishText = words)
+            // The voice may have changed while the leaves were measured.
+            val written = catalog.writtenForReciter()
+            if (generation != mushafGeneration) return@launch
+            _mushaf.value = MushafUi(written, surahs, book, measured = rulerFor != null, englishText = words)
         }
     }
 
@@ -498,6 +504,7 @@ class ReaderViewModel(
         ((translation: (Int, Int) -> String) -> EnglishLeafRuler)? = null
     private var mushafCacheKey: String = ""
     private var mushafJob: Job? = null
+    private var mushafWriteJob: Job? = null
 
     /** Everything the English book's leaves depend on — see [EnglishBookCache]. */
     fun englishBookCacheKey(
@@ -1008,7 +1015,7 @@ class ReaderViewModel(
                 }
                 val gen = sessions.generation
                 val id = sessions.surahId.takeIf { it != 0 } ?: return@collect
-                val refreshed = repository.surahContent(id)
+                val refreshed = repository.surahContent(id, riwaya = selectedRiwaya())
                 if (!sessions.isCurrent(gen, id)) return@collect
                 _uiState.value = _uiState.value.copy(content = refreshed)
             }
@@ -1088,7 +1095,7 @@ class ReaderViewModel(
         val reciters = repository.reciters()
         val reciter = currentReciter(reciters)
         val loadedTimings = timingsWithBasmalahLeadIn(reciter.id, surahId)
-        val content = repository.surahContent(surahId)
+        val content = repository.surahContent(surahId, riwaya = reciter.riwaya)
         val surahs = repository.surahs()
         // NEXT is the book's next chapter, the same one Play on hands to.
         val nextId = chapterAfter(surahId, surahs.map { it.id })
@@ -1110,8 +1117,10 @@ class ReaderViewModel(
         val (reciterId, current) = readStableTimingSelection({ currentReciter(prepared.reciters).id }) {
             timingsWithBasmalahLeadIn(it, prepared.content.surah.id)
         }
+        val reciter = prepared.reciters.first { it.id == reciterId }
         return prepared.copy(
-            reciter = prepared.reciters.first { it.id == reciterId },
+            content = prepared.content.writtenFor(reciter),
+            reciter = reciter,
             timings = current,
         )
     }
@@ -1162,7 +1171,29 @@ class ReaderViewModel(
         }
     }
 
+    /** This chapter in the reading [reciter] recites. */
+    private suspend fun SurahContent.writtenFor(reciter: Reciter): SurahContent =
+        if (riwaya == reciter.riwaya) this else repository.surahContent(surah.id, riwaya = reciter.riwaya)
+
+    private suspend fun selectedRiwaya(): Riwaya = repository.riwayaOf(settings.settings.value.reciterId)
+
+    /** Rewrites the open book's leaves in the chosen reading. Its pages and the English are unmoved. */
+    private fun writeMushafForReciter() {
+        mushafWriteJob?.cancel()
+        mushafWriteJob = viewModelScope.launch {
+            val open = _mushaf.filterNotNull().first().catalog
+            val written = open.writtenForReciter()
+            if (written !== open) _mushaf.update { it?.copy(catalog = written) }
+        }
+    }
+
+    private suspend fun MushafCatalog.writtenForReciter(): MushafCatalog {
+        val chosen = selectedRiwaya()
+        return if (riwaya == chosen) this else repository.mushafCatalog(chosen)
+    }
+
     private suspend fun onReciterChanged() {
+        writeMushafForReciter()
         DevProfiling.recordEvent("reciter-selection selected=${settings.settings.value.reciterId} playing=${player.state.value.nowPlaying}")
         val gen = sessions.generation
         val id = sessions.surahId
@@ -1172,9 +1203,11 @@ class ReaderViewModel(
             timingsWithBasmalahLeadIn(it, id)
         }
         val reciter = reciters.first { it.id == reciterId }
+        val content = _uiState.value.content?.writtenFor(reciter)
         if (!sessions.isCurrent(gen, id)) return
         installTimings(refreshed, reciter.id)
         _uiState.value = _uiState.value.copy(
+            content = content,
             currentReciter = reciter,
             hasTimings = timings.isNotEmpty(),
         )

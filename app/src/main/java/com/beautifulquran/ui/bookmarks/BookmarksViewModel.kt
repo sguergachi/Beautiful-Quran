@@ -13,12 +13,10 @@ import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.model.BookmarkedAyah
 import com.beautifulquran.data.model.Surah
 import com.beautifulquran.domain.normalizeArabicForSearch
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -90,7 +88,6 @@ internal fun bookmarkSections(
         .map { (surah, verses) -> BookmarkSection(surah, verses) }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksViewModel(
     private val repository: QuranRepository,
     private val bookmarks: BookmarkRepository,
@@ -102,9 +99,10 @@ class BookmarksViewModel(
 
     /** The search pill's text; the field edits it and [query] mirrors it. */
     val queryField = TextFieldState()
-    private val resolved = bookmarks.bookmarks.flatMapLatest { saved ->
-        flow { emit(saved to repository.bookmarkedAyahs(saved)) }
-    }
+    private val resolved = combine(
+        bookmarks.bookmarks,
+        settings.settings.map { it.reciterId }.distinctUntilChanged(),
+    ) { saved, reciterId -> saved to repository.bookmarkedAyahs(saved, repository.riwayaOf(reciterId)) }
 
     /** Kept separate so typing in search never recomposes the whole paper stack. */
     val bookmarkCount = bookmarks.bookmarks
