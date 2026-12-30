@@ -52,7 +52,7 @@ looks up "now" in it.
 ```
 VerseReading   the verse's MP3, read once by the C engine (native/quiet)
    ├─ EnglishPauses    where he is silent
-   └─ TarjiVersePulse  the tarjīʿ rules over the engine's pitch and loudness
+   └─ TarjiVersePulse  the tarjīʿ rules over the engine's pitch, loudness and colour
         └─ VerseVoice  how the voice trembles, and how high it stands
              └─ lightGraph(voice, one word)  → LightGraph: level and heat
                   └─ VoiceLight              → the look-up, on the ink's clock

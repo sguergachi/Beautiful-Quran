@@ -192,6 +192,12 @@ data class NuqtaParams(
     val fringeAlpha: Float = 0.2f,
 )
 
+/** The same mark cut to [dp]: every length scales with it. */
+fun NuqtaParams.sized(dp: Float): NuqtaParams {
+    val scale = dp / sizeDp
+    return copy(sizeDp = dp, strokeDp = strokeDp * scale, originDx = originDx * scale, originDy = originDy * scale)
+}
+
 /** The shipped nuqta. Bump [SHIPPED_NUQTA_REVISION] whenever it changes. */
 val ShippedNuqtaParams = NuqtaParams()
 

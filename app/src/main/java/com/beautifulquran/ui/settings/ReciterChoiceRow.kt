@@ -55,6 +55,8 @@ import androidx.compose.ui.layout.layout
 import com.beautifulquran.ui.theme.RowChoiceMs
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.ui.theme.InkNuqta
+import com.beautifulquran.ui.theme.LocalNuqtaParams
+import com.beautifulquran.ui.theme.sized
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.PaperPhysics
 import com.beautifulquran.ui.theme.paperSelectHaptic
@@ -81,9 +83,7 @@ internal fun ReciterChoiceRow(
     onSelect: () -> Unit,
     favorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
-    /** The full list sets every voice's facts on a second line (style, audio
-     * quality, source) so all rows share one height; the player's picker
-     * stays one line. */
+    /** The voice's facts on a second line, so all rows share one height. */
     detail: AnnotatedString? = null,
     /** Where in [detail] the chosen voice's own style begins: the play mark stands
      * right before it, so of two styles it is clear which one plays. */
@@ -103,6 +103,8 @@ internal fun ReciterChoiceRow(
     portrait: (@Composable () -> Unit)? = null,
     /** Said by TalkBack with the row: what its portrait shows and no line spells out. */
     note: String? = null,
+    /** How large the nuqta is cut; the player's picker sets a smaller one. */
+    nuqtaDp: Float = LocalNuqtaParams.current.sizeDp,
     /** With a [portrait]: the page's margin on either side, which
      * the row's own tap runs out over to the edges of the sheet. */
     pageMargin: Dp = 0.dp,
@@ -129,9 +131,8 @@ internal fun ReciterChoiceRow(
         animationSpec = tween(RowChoiceMs),
         label = "reciterInk",
     )
-    // Rows keep one height (#897): on the full list every voice carries its
-    // facts on a second line, so no row is taller than another; on Settings
-    // and the player's picker no facts are shown and rows are one line.
+    // Rows keep one height (#897): every voice carries its facts on a second
+    // line, so no row is taller than another.
     // Nuqta and star centre on the measured text block.
     // A style stands a rung under the reciter's name it belongs to.
     val nameStyle = if (kind == ReciterRowKind.Style) {
@@ -173,7 +174,7 @@ internal fun ReciterChoiceRow(
                         .padding(end = ReciterPortraitGapDp.dp),
                 ) { portrait() }
             } else {
-                Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected) }
+                Box(Modifier.layoutId(NuqtaSlot)) { InkNuqta(selected = selected, params = LocalNuqtaParams.current.sized(nuqtaDp)) }
             }
             // The play mark stands right before the word that names the chosen
             // recording's style: in the facts under a reciter, or, where the row

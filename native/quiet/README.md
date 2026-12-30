@@ -12,9 +12,11 @@ trimmed; a level is heard 0.8 granule into its granule.
 Asked for the voice too (`qs_read`, `qs_hops`), it goes on from the same
 spectrum in the same pass: the subbands under 4 kHz are put back together at
 only the samples that are kept (every 4th at 44.1 kHz), and each ~20 ms hop's
-loudness and pitch are measured, the pitch as the likeliest path through the whole
-recording (docs/TARJI.md, "Recording"), which no hop-by-hop reading can do. That is
-what the words' light is made from (`docs/LIGHT_INK.md`).
+loudness, pitch and change of colour are measured, the pitch as the likeliest path through the whole
+recording (docs/TARJI.md, "Recording"), which no hop-by-hop reading can do. Each
+hop also says how far the sound's colour is changing there, read from the first
+2 ms of the same autocorrelations: the vowel, not the pitch. That is what the
+words' light is made from (`docs/LIGHT_INK.md`).
 
 One engine for the app, the web and the offline timing tools:
 
@@ -23,7 +25,7 @@ One engine for the app, the web and the offline timing tools:
 - `src/quiet.c` — the engine, on `third_party/minimp3/minimp3_quiet.h`:
   minimp3 (CC0) with `minimp3_quiet.patch` applied, which stops Huffman
   decoding at the band and skips the rest by bit length.
-- `src/hops.c` — loudness and pitch of each hop. Every product of two samples
+- `src/hops.c` — loudness, pitch and colour of each hop. Every product of two samples
   is made once, eight lags at a time.
 - `src/quiet_jni.c` — `com.beautifulquran.playback.QuietLevels`. The app
   builds it with AGP's CMake integration (NDK r30, CMake 4.4.5, 16 KB pages).

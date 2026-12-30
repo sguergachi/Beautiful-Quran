@@ -4,6 +4,7 @@ import { appStore, shallowEqual, useAppSelector } from '../../store/appStore'
 import { ForwardChevron } from '../kit/DisclosureChevron'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
 import { paperSelectHaptic } from '../kit/paperHaptics'
+import { reciterVoiceLine } from '../../data/models'
 import { openReciters } from '../settings/openReciters'
 import { PICKER_SETTLE_MS, PULL_CLOSE_PX, pullCloses, pullStep, reciterQuickPicks } from './reciterQuickPicks'
 import './reciterPicker.css'
@@ -132,7 +133,11 @@ export const ReciterPanel = memo(function ReciterPanel({ open, buttonRef, onClos
           <PaperChoiceList
             aria-label="Reciter"
             value={String(selectedId)}
-            options={shown.rows.map((reciter) => ({ value: String(reciter.id), label: reciter.name }))}
+            options={shown.rows.map((reciter) => ({
+              value: String(reciter.id),
+              label: reciter.name,
+              description: reciterVoiceLine(reciter),
+            }))}
             onChange={(id) => appStore.selectReciter(Number(id))}
           />
           <button

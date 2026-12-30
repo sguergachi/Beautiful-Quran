@@ -7,6 +7,7 @@ import kotlin.math.PI
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
@@ -73,15 +74,13 @@ import kotlinx.coroutines.Job
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.beautifulquran.data.model.Reciter
+import com.beautifulquran.data.model.reciterVoiceLine
 import com.beautifulquran.playback.PlayerUiState
 import com.beautifulquran.ui.settings.ReciterChoiceRow
 import com.beautifulquran.ui.settings.SectionLabel
@@ -564,24 +563,16 @@ private fun ReciterQuickPicker(
         height = { 0.dp..maxHeight },
         onPulledClosed = onPulledClosed,
     ) {
-        val needsStyle = remember(rows) { reciterPickerNeedsStyle(rows) }
-        val styleInk = QuranTheme.ink.muted
         rows.forEach { reciter ->
             ReciterChoiceRow(
                 reciter = reciter,
-                title = buildAnnotatedString {
-                    append(reciter.name)
-                    if (reciter.id in needsStyle) {
-                        withStyle(SpanStyle(color = styleInk, fontWeight = FontWeight.Normal)) {
-                            append(" · ${reciter.style}")
-                        }
-                    }
-                },
+                detail = AnnotatedString(reciterVoiceLine(reciter)),
+                nuqtaDp = PickerNuqtaDp,
                 selected = reciter.id == picks.selectedId,
                 onSelect = { onSelect(reciter) },
             )
         }
-        ShowAllRecitersLink(total = picks.total, onClick = onViewAll)
+        ShowAllRecitersLink(total = picks.total, markDp = PickerNuqtaDp, onClick = onViewAll)
     }
 }
 
@@ -717,6 +708,9 @@ private fun ReciterToggleRow(
 }
 
 private const val CloseLabel = "Close"
+
+/** The picker's nuqta: a rung under the full-size mark, beside two lines of text. */
+private const val PickerNuqtaDp = 16f
 
 /** Smoothstep on 0..1, clamped: the labels' overlapping cross. */
 private fun swapEase(t: Float): Float {

@@ -25,9 +25,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIB = ROOT / "build" / "quiet" / "libquiet.so"
 CLIPS = ROOT / "app" / "src" / "test" / "resources" / "tarji"
 MP3 = ROOT / "web" / "src" / "playback" / "__tests__" / "quiet"  # voice.mp3, and what is in it
-FIELDS = 5  # QS_HOP_FIELDS
-PITCH_HZ, CLARITY = 2, 3
-WAVS = ("dosari_37_8_8k", "minshawi_1_7_w9_from_6240_8820", "hani_2_14_from_12270_8820")
+FIELDS = 6  # QS_HOP_FIELDS
+PITCH_HZ, CLARITY, CHANGE = 2, 3, 5
+WAVS = ("abdulbaset_2_88_to_14000_8k", "dosari_37_8_8k", "minshawi_1_7_w9_from_6240_8820", "hani_2_14_from_12270_8820")
 # The Tarji Lab's own captures, each with the sound before it.
 CAPTURES = ("alafasy_2_51_w8", "abbad_3_7_w36", "dosari_37_8_w9", "minshawi_5_2_w14", "tawfeek_114_2_w2")
 
@@ -87,18 +87,19 @@ def write_mp3():
                    input=pcm.tobytes(), check=True)
 
 
-def voice(rate, seconds, note, seed=1):
+def voice(rate, seconds, note, seed=1, formants=lambda t: (600, 1200), loud=lambda t: 1):
     """A sung vowel whose pitch at t is note(t): harmonics under two formants, a breath of noise."""
     noise, phase, out = random.Random(seed), 0.0, []
     for i in range(int(rate * seconds)):
         hz = note(i / rate)
         phase += hz / rate
         total = 0.0
+        low, high = formants(i / rate)
         for k in range(1, int(min(3500, rate / 2 - 100) / hz) + 1):
             f = k * hz
             total += math.sin(2 * math.pi * k * phase) * (
-                1 / (1 + ((f - 600) / 120) ** 2) + 0.5 / (1 + ((f - 1200) / 150) ** 2) + 0.05 / k)
-        out.append(0.2 * total + 0.004 * noise.gauss(0, 1))
+                1 / (1 + ((f - low) / 120) ** 2) + 0.5 / (1 + ((f - high) / 150) ** 2) + 0.05 / k)
+        out.append(0.2 * loud(i / rate) * total + 0.004 * noise.gauss(0, 1))
     return out
 
 
@@ -129,6 +130,25 @@ class VoiceHops(unittest.TestCase):
                 for h in range(3, len(rows) // FIELDS - 3):
                     cents = 1200 * math.log2(max(rows[h * FIELDS + PITCH_HZ], 1) / note((h + 0.5) * hop / rate))
                     self.assertLess(abs(cents), 15, "%d Hz at %d, hop %d" % (base, rate, h))
+
+    def test_one_vowel_keeps_its_colour_and_syllables_do_not(self):
+        def shake(t):
+            return math.sin(2 * math.pi * 5.5 * t)
+        for base in (110, 220, 380):
+            for rate in (8000, 11025):
+                hop = rate // 50
+
+                def changes(**how):
+                    how.setdefault("note", lambda t: base)
+                    rows = hops_of(voice(rate, 2, **how), rate, hop)
+                    return sorted(rows[h * FIELDS + CHANGE] for h in range(10, len(rows) // FIELDS - 10))
+
+                where = "%d Hz at %d" % (base, rate)
+                held = changes(note=lambda t: base * 2 ** (0.6 * shake(t) / 12), loud=lambda t: 1 + 0.4 * shake(t))
+                self.assertLess(held[-1], 3.5, where + ": a tarjīʿ is one vowel")
+                # Four syllables a second, a to i and back.
+                said = changes(formants=lambda t: (600, 1200) if t * 4 % 1 < 0.5 else (300, 2300))
+                self.assertGreater(said[len(said) * 3 // 4], 4, where + ": syllables are not")
 
     def test_silence_and_breath_have_no_pitch(self):
         noise = random.Random(2)

@@ -49,10 +49,11 @@ enum {
     QS_PITCH_HZ,     /* 60 to 600; 0 where the voice has none */
     QS_CLARITY,      /* 0..1, how alike one period and the next are */
     QS_PITCH_LEAD,   /* hops from the centre of what the pitch was read from to the hop's (never above 0) */
+    QS_CHANGE,       /* dB the sound's colour differs 60 ms either side: low on one vowel, high between two */
     QS_HOP_FIELDS
 };
 
-/* Loudness and pitch of [n] samples at [rate], for each whole hop of [hop]
+/* Loudness, pitch and change of colour of [n] samples at [rate], for each whole hop of [hop]
  * samples: QS_HOP_FIELDS floats each. The pitch is the likeliest path through
  * the whole recording (Boersma 1993): each hop offers the lags it repeats at,
  * and leaps between hops cost. A hop judged alone hears a third of a low voice

@@ -59,10 +59,15 @@ export function reciterBitrateKbps(reciter: Reciter): number | null {
   return match ? Number(match[1]) : null
 }
 
-/** A voice's facts under its name: style, riwāya, audio quality, and its source (Android `reciterAudioLine`). */
+/** A voice's facts under its name: style and riwāya (Android `reciterVoiceLine`). */
+export function reciterVoiceLine(reciter: Reciter): string {
+  return `${reciter.style} · ${RIWAYA_LABELS[reciter.riwaya ?? 'hafs']}`
+}
+
+/** All of a voice's facts in one line: style, riwāya, audio quality, and its source (Android `reciterAudioLine`). */
 export function reciterAudioLine(reciter: Reciter): string {
   const kbps = reciterBitrateKbps(reciter)
-  return [reciter.style, RIWAYA_LABELS[reciter.riwaya ?? 'hafs'], kbps != null ? `${kbps} kbps` : null, reciter.sourceHost ?? 'everyayah.com']
+  return [reciterVoiceLine(reciter), kbps != null ? `${kbps} kbps` : null, reciter.sourceHost ?? 'everyayah.com']
     .filter(Boolean)
     .join(' · ')
 }

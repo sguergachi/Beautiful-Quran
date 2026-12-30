@@ -589,14 +589,14 @@ private fun Colophon(
  * chevron right after the words: green text would compete with the selected
  * voice's nuqta, the one thing in this section that should hold the eye. */
 @Composable
-internal fun ShowAllRecitersLink(total: Int, onClick: () -> Unit) {
+internal fun ShowAllRecitersLink(total: Int, markDp: Float, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .quietClickable(role = Role.Button, onClick = onClick)
             .padding(
-                start = LocalNuqtaParams.current.sizeDp.dp + 16.dp,
+                start = markDp.dp + 16.dp,
                 top = 12.dp,
                 bottom = 12.dp,
             ),
