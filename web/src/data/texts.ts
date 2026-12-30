@@ -1,7 +1,7 @@
 /** Every downloadable translation and tafsir at once, and what the reader has asked for — Android `Translation.kt`. */
 import type { Settings } from './settings'
 import type { QfTextCache } from './qfText'
-import { tafsirOf } from './tafsir'
+import { tafsirOf, type TafsirPlace } from './tafsir'
 import { translationOf } from './translations'
 import { TAFSIR_SOURCES, tafsirSource, type TafsirEdition } from '../shared/Tafsir'
 import { TRANSLATION_SOURCES, translationSource, type TranslationEdition } from '../shared/Translation'
@@ -55,5 +55,9 @@ export const texts = {
   subscribe: (listener: () => void) => { for (const [, cache] of all) cache.subscribe(listener) },
   restore: (choice: Choice) => { for (const [id, cache] of all) void cache.restore(wantsText(choice, id)) },
   refreshIfNeeded: (choice: Choice) => { for (const [id, cache] of all) void cache.refreshIfNeeded(wantsText(choice, id)) },
+  /** The reader has come to [place]: the tafsirs still on their way read around it. */
+  near: (choice: Choice, place: TafsirPlace | null) => {
+    for (const { edition, resourceId } of TAFSIR_SOURCES) void tafsirOf(edition).near(wantsText(choice, resourceId) ? place : null)
+  },
   clear: () => { for (const [, cache] of all) void cache.clear() },
 }

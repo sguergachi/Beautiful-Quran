@@ -129,6 +129,7 @@ class QuranApp : Application() {
             TafsirRepository(
                 edition, api(edition.resource), QfContentCacheDatabase(this, file), appScope, ayahCounts,
                 wanted(edition.source.resourceId),
+                readPage = { surahId, page -> contentApi.tafsirPage(edition, surahId, page) },
             )
         }
         translations = (TranslationEdition.entries - TranslationEdition.SAHEEH).associateWith { edition ->

@@ -141,6 +141,16 @@ offers, beside Saheeh International, which is bundled.
   Translations & tafsir, the choosers and the tafsir page add to. Both are saved, so a
   download cut short goes on at the next launch or connection. A copy already on the
   device keeps up to date, in use or not. Deleting one empties its file.
+- **The verses in hand first.** While the whole of a tafsir is on its way, the app reads the
+  ten-verse page holding the verse on screen, then the one after and the one before
+  (`TafsirStream` in `:shared`; `near` on both platforms; Worker route
+  `/api/v4/tafsirs/{id}/by_chapter/{surah}?page=N&per_page=10`), and follows the reader as they
+  move. These pages live in memory only: QF allows an offline copy through Content Sync
+  alone, so the whole download behind them is the one kept, and takes over when it lands.
+  Such a page gives no verse range. A passage runs from its verse to the verse before the next
+  one with text; this matched every passage of both full copies. Tazkirul Quran is small and is
+  not paged by verse, so it arrives whole, as translations do. A page that fails is simply
+  left to the whole download, and its refusal never revokes anything.
 - **One repository for all.** `QfTextRepository` (web `QfTextCache`) syncs, retries and
   reports `TextStatus`; `TafsirRepository` and `TranslationRepository` read their rows.
 

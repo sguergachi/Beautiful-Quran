@@ -113,3 +113,44 @@ describe('TafsirCache', () => {
     expect(stored()).toBeNull()
   })
 })
+
+describe('a tafsir still on its way', () => {
+  it('is read around the verse in hand, then gives way to the whole', async () => {
+    const paths: string[] = []
+    let whole!: () => void
+    const held = new Promise<void>((resolve) => { whole = resolve })
+    const cache = new TafsirCache('ibn_kathir', 'https://content.example', {
+      get: async () => null, put: async () => undefined, clear: async () => undefined,
+    }, (async (url: string) => {
+      const at = /by_chapter\/(\d+)\?page=(\d+)/.exec(url)
+      if (at) {
+        paths.push(url.slice(url.indexOf('/tafsirs')))
+        const first = (Number(at[2]) - 1) * 10 + 1
+        return Response.json({ tafsirs: Array.from({ length: 10 }, (_, i) => first + i).map((ayah) =>
+          ({ verse_key: `${at[1]}:${ayah}`, text: ayah % 3 === 1 ? `<p>On ${ayah}</p>` : '' })) })
+      }
+      if (url.includes('/snapshots/')) {
+        return Response.json({ schema_version: 1, ...resource, records: [row(26, '2:19', 26, '<p>All of it</p>')] })
+      }
+      await held
+      return Response.json(page([{ type: 'RESOURCE_CREATE', ...resource, snapshot_url: SNAPSHOT }]))
+    }) as unknown as typeof fetch, () => 0, 1)
+    const place = { surahId: 2, ayahCount: 286, ayah: 23 }
+
+    await cache.near(place)
+    expect(paths).toEqual([])
+    const synced = cache.restore(true)
+    await vi.waitFor(() => expect(paths).toHaveLength(3))
+    expect(paths.map((path) => /page=(\d+)/.exec(path)![1])).toEqual(['3', '4', '2'])
+    expect(cache.passages(2).get(24)).toMatchObject({ fromAyah: 22, toAyah: 24 })
+    expect(cache.passages(3).size).toBe(0)
+    expect(cache.status).toBe('downloading')
+
+    whole()
+    await synced
+    expect(cache.passages(2).get(19)?.excerpt()).toBe('All of it.')
+    expect(cache.passages(2).size).toBe(1)
+    await cache.near({ ...place, ayah: 200 })
+    expect(paths).toHaveLength(3)
+  })
+})

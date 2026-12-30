@@ -8,6 +8,10 @@ import com.beautifulquran.data.TafsirEdition
 @JsExport
 fun tafsirPassageOf(edition: String, verseKey: String, verseId: Int, startVerseId: Int, endVerseId: Int, html: String): dynamic {
     val passage = tafsirPassage(TafsirEdition.valueOf(edition.uppercase()), verseKey, verseId, startVerseId, endVerseId, html) ?: return null
+    return passageObject(passage)
+}
+
+private fun passageObject(passage: TafsirPassage): dynamic {
     val blocks by lazy(LazyThreadSafetyMode.NONE) { passage.blocks.map(::blockObject).toTypedArray() }
     val o = newObject()
     o.scholar = passage.edition.source.scholar
@@ -18,6 +22,27 @@ fun tafsirPassageOf(edition: String, verseKey: String, verseId: Int, startVerseI
     o.blocks = { blocks }
     return o
 }
+
+/** [TafsirStream] as `{surahId, next(ayah), add(page, ayahs, htmls), passages()}`; null for a work that is only read whole. */
+@JsExport
+fun tafsirStreamOf(edition: String, surahId: Int, ayahCount: Int): dynamic {
+    val work = TafsirEdition.valueOf(edition.uppercase())
+    if (!work.streams) return null
+    val stream = TafsirStream(work, surahId, ayahCount)
+    var passages = emptyArray<dynamic>()
+    val o = newObject()
+    o.surahId = surahId
+    o.next = { ayah: Int -> stream.next(ayah) }
+    o.add = { page: Int, ayahs: Array<Int>, htmls: Array<String> ->
+        stream.add(page, ayahs.zip(htmls))
+        passages = stream.passages.values.map(::passageObject).toTypedArray()
+    }
+    o.passages = { passages }
+    return o
+}
+
+@JsExport
+fun tafsirPageVerses(): Int = TAFSIR_PAGE_VERSES
 
 private fun blockObject(block: TafsirBlock): dynamic {
     val o = newObject()

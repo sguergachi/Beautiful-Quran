@@ -33,6 +33,20 @@ export interface TafsirPassage {
   blocks: () => TafsirBlock[]
 }
 
+/** One chapter as far as it has been read, outward from a verse (`TafsirStream.kt`). */
+export interface TafsirStream {
+  surahId: number
+  /** The page to read next for that verse; null when it and its surroundings are here. */
+  next: (ayah: number) => number | null | undefined
+  add: (page: number, ayahs: number[], htmls: string[]) => void
+  passages: () => TafsirPassage[]
+}
+
+export const TAFSIR_PAGE_VERSES = shared.tafsirPageVerses()
+/** Null for a work that is only read whole. */
+export const tafsirStream = (edition: TafsirEdition, surahId: number, ayahCount: number) =>
+  shared.tafsirStreamOf(edition, surahId, ayahCount) as TafsirStream | null
+
 export function tafsirPassage(edition: TafsirEdition, row: {
   verseKey: string
   verseId: number

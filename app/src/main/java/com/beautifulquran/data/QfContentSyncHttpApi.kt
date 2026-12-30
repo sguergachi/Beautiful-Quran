@@ -1,5 +1,6 @@
 package com.beautifulquran.data
 
+import com.beautifulquran.domain.TAFSIR_PAGE_VERSES
 import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.source
 import com.beautifulquran.data.model.Riwaya
@@ -90,6 +91,19 @@ class QfContentSyncHttpApi internal constructor(
     suspend fun readingEnglish(riwaya: Riwaya, part: Int): JsonElement = withContext(Dispatchers.IO) {
         transport("/api/readings/${riwaya.key}/$part")
     }
+
+    /** The text at each verse of one [TafsirStream] page. For reading now: only a synced copy may be kept. */
+    suspend fun tafsirPage(edition: TafsirEdition, surahId: Int, page: Int): List<Pair<Int, String>> =
+        withContext(Dispatchers.IO) {
+            val id = edition.source.resourceId
+            transport("/api/v4/tafsirs/$id/by_chapter/$surahId?page=$page&per_page=$TAFSIR_PAGE_VERSES")
+                .jsonObject.getValue("tafsirs").jsonArray.map { row ->
+                    val fields = row.jsonObject
+                    val (surah, ayah) = fields.requiredString("verse_key").split(":").map(String::toInt)
+                    check(surah == surahId) { "Unexpected tafsir row" }
+                    ayah to fields["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                }
+        }
 
     override suspend fun snapshot(relativePath: String): QfSnapshot = withContext(Dispatchers.IO) {
         requireRelativeApiPath(relativePath)

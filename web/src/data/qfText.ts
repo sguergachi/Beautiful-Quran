@@ -84,9 +84,9 @@ export class QfTextCache {
   constructor(
     /** As Quran Foundation names it: `tafsirs:169`. */
     readonly resource: string,
-    private readonly baseUrl: string,
+    protected readonly baseUrl: string,
     private readonly store: TextStore,
-    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+    protected readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
     private readonly now: () => number = Date.now,
     /** Fewer rows than this is not the whole work. */
     private readonly minimumRows = 1,
@@ -215,7 +215,7 @@ export class QfTextCache {
     if (`${value.resource_group}:${value.resource_id}` !== this.resource) throw new Error('Unexpected QF resource')
   }
 
-  private notify() {
+  protected notify() {
     for (const listener of this.listeners) listener()
   }
 }

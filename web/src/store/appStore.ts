@@ -736,7 +736,10 @@ class AppStore {
     // The words change with the voice, in one commit.
     const content = patch.reciterId != null && QuranRepository.writeForReciter(patch.reciterId) && this.state.content
     this.set({ settings, ...(content ? { content: QuranRepository.surahContent(content.surah.id) } : null) })
-    if (patch.tafsirEnabled || patch.tafsirEdition || patch.translationEdition || patch.keptTexts) texts.refreshIfNeeded(settings)
+    if (patch.tafsirEnabled || patch.tafsirEdition || patch.translationEdition || patch.keptTexts) {
+      texts.refreshIfNeeded(settings)
+      this.readTafsirNear()
+    }
     if (patch.translationEdition) this.renderAgain()
     if (patch.playbackSpeed != null) player.setSpeed(patch.playbackSpeed)
     if (patch.verseGapSeconds != null) void player.setVerseGap(settings.verseGapSeconds)
@@ -861,6 +864,15 @@ class AppStore {
     const previous = this.state.readingPlace
     if (previous?.surahId === place.surahId && previous.ayah === place.ayah) return
     this.set({ readingPlace: place })
+    this.readTafsirNear()
+  }
+
+  /** A tafsir still on its way is read around the verse in hand: the tafsir page's, or the reader's. */
+  private readTafsirNear() {
+    const { tafsirPage, readingPlace, surahs, settings } = this.state
+    const place = tafsirPage ? { surahId: tafsirPage.chapter.surah.id, ayah: tafsirPage.ayah } : readingPlace
+    const surah = surahs.find((item) => item.id === place?.surahId)
+    texts.near(settings, place && surah ? { ...place, ayahCount: surah.ayahCount } : null)
   }
 
   /** Queues the opened chapter's audio; null once that is done. */
@@ -929,6 +941,7 @@ class AppStore {
         tafsirPageClosing,
         pendingSearchFlash: flash,
       })
+      this.readTafsirNear()
       // Paused: Play goes on from the verse asked for (Android's parked jump).
       if (!withVoice && !this.state.player.isPlaying) void this.seekToAyah(openAyah)
       return
@@ -971,6 +984,7 @@ class AppStore {
       tafsirPageClosing,
       pendingSearchFlash: flash,
     })
+    this.readTafsirNear()
 
     // Audio and timings begin only after the content-bearing reader frame has
     // been handed to the browser. Neither can delay chapter navigation.
@@ -1421,12 +1435,14 @@ class AppStore {
     this.finishCloseRootViewer()
     const open = this.state.tafsirPageClosing ? null : this.state.tafsirPage
     this.set({ tafsirPage: { chapter, ayah, origin: open?.origin ?? origin }, tafsirPageClosing: false })
+    this.readTafsirNear()
   }
 
   stepTafsir(ayah: number) {
     const page = this.state.tafsirPage
     if (!page || this.state.tafsirPageClosing) return
     this.set({ tafsirPage: { ...page, ayah } })
+    this.readTafsirNear()
   }
 
   closeTafsir() {

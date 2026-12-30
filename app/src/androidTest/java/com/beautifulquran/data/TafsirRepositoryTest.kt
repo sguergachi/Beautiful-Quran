@@ -28,6 +28,7 @@ class TafsirRepositoryTest {
     private var wanted = true
     private var downloads = 0
     private var duringDownload: () -> Unit = {}
+    private val pagesRead = java.util.concurrent.CopyOnWriteArrayList<Pair<Int, Int>>()
     private var next: () -> QfSyncPage = { page(QfContentChange.Snapshot(RESOURCE, SNAPSHOT)) }
 
     private val repository by lazy {
@@ -48,6 +49,10 @@ class TafsirRepositoryTest {
             // One long chapter, then a short one numbered on from it.
             ayahCounts = { listOf(1_997, 3) },
             wanted = { wanted },
+            readPage = { surah, page ->
+                pagesRead += surah to page
+                ((page - 1) * 10 + 1..page * 10).map { it to if (it % 5 == 1) "<p>Page $it</p>" else "" }
+            },
         )
     }
 
@@ -129,6 +134,26 @@ class TafsirRepositoryTest {
         duringDownload = {}
         syncTo(2)
         assertEquals(1_997, repository.passages(1).size)
+    }
+
+    @Test
+    fun theVersesInHandAreReadWhileTheWholeIsOnItsWay() = runBlocking {
+        val arrive = java.util.concurrent.CountDownLatch(1)
+        duringDownload = { arrive.await() }
+        repository.near(1, 33)
+        repository.refreshIfNeeded()
+        withTimeout(10_000) { repository.revision.first { it == 3 } }
+        assertEquals(listOf(1 to 4, 1 to 5, 1 to 3), pagesRead.toList())
+        assertEquals("Page 31", repository.passages(1).getValue(35).blocks.single().text)
+        assertTrue(repository.passages(2).isEmpty())
+        assertEquals(TextStatus.DOWNLOADING, repository.status.value)
+
+        arrive.countDown()
+        withTimeout(20_000) { repository.status.first { it == TextStatus.KEPT } }
+        assertEquals(1_997, repository.passages(1).size)
+        repository.near(1, 900)
+        Thread.sleep(300)
+        assertEquals(3, pagesRead.size)
     }
 
     private companion object {

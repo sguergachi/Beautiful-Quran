@@ -605,6 +605,9 @@ class ReaderViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), emptyMap())
 
+    /** The verse at the reading line, for the tafsirs still on their way to read around. */
+    fun readTafsirNear(surahId: Int, ayah: Int) = tafsirs.values.forEach { it.near(surahId, ayah) }
+
     /** Opened on the tafsir page, which asks for it as plainly as Settings does. */
     fun openTafsir(edition: TafsirEdition) = settings.update { it.copy(keptTexts = it.keptTexts + edition.source.resourceId) }
 

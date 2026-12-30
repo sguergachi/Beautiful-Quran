@@ -63,7 +63,7 @@ open class QfTextRepository(
      * One already here keeps up to date while not in use, as its licence asks.
      */
     @Synchronized
-    fun refreshIfNeeded() {
+    open fun refreshIfNeeded() {
         if (syncing) return
         job?.cancel()
         job = scope.launch {
@@ -105,12 +105,15 @@ open class QfTextRepository(
     }
 
     /** The reader's own delete, and a withdrawal of access. */
-    fun clear() {
+    open fun clear() {
         generation++
         store.discard()
         _status.value = TextStatus.ABSENT
         _revision.update { it + 1 }
     }
+
+    /** Tells the screens to read again. */
+    protected fun changed() = _revision.update { it + 1 }
 
     suspend fun downloaded(): Boolean = store.state(filter) != null
 

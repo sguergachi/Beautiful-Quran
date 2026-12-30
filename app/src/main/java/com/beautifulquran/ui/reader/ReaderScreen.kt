@@ -1075,6 +1075,11 @@ fun ReaderScreen(
         val ayah = scrolledAyah.value
         if (ayah >= 1) viewModel.onAyahBecameActive(ayah)
     }
+    // Only once the page rests at its verse: before that the first one is under the line in passing.
+    LaunchedEffect(scrolledAyah.value, renderedSurahId, initialFocusSettled) {
+        val ayah = scrolledAyah.value
+        if (initialFocusSettled && ayah >= 1 && renderedSurahId > 0) viewModel.readTafsirNear(renderedSurahId, ayah)
+    }
 
     // While reciting, chrome recedes into the paper — the words and core
     // transport controls stay present. Read inside graphicsLayer / Canvas
