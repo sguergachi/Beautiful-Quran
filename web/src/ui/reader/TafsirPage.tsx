@@ -10,6 +10,7 @@ import { translationOf } from '../../data/translations'
 import { TAFSIR_SOURCES, tafsirExplaining, tafsirSource, type TafsirEdition } from '../../shared/Tafsir'
 import { textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES, translationSource } from '../../shared/Translation'
+import { useBackClose } from '../backStack'
 import { appStore, useAppSelector, type TafsirPageState } from '../../store/appStore'
 import { formatAyahNumberMark } from '../../util/digits'
 import { IconClose } from '../icons/PlaybackIcons'
@@ -28,6 +29,7 @@ interface Reading {
 export function TafsirPage(reading: Reading) {
   const page = useAppSelector((s) => s.tafsirPage)
   const closing = useAppSelector((s) => s.tafsirPageClosing)
+  useBackClose(page != null && !closing, () => appStore.closeTafsir())
   if (!page) return null
   return (
     <ReferenceSheet closing={closing} onClosed={finishClose}>

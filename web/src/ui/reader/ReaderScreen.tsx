@@ -8,7 +8,6 @@ import { BasmalahCalligraphy } from '../../render/BasmalahCalligraphy'
 import { getTuning, prefaceState } from './InkEngine'
 import { TRANSLITERATION_COLOR_ALPHA } from './WordHighlight'
 import {
-  isAway,
   playbackFocusTarget,
   shouldHomeOntoPlaybackTarget,
   pointUp,
@@ -95,6 +94,7 @@ import { WAY_BACK_MS } from './chapterPlace'
 import { rememberChapterPlace } from '../../data/chapterPlaces'
 import { useBackToPlaceVisible } from '../root/backToPlaceStore'
 import './readerChrome.css'
+import { useBackClose } from '../backStack'
 
 /** Touch / phone: the empty bookmark tip is always drawn, as on Android. */
 const IDLE_TIP_QUERY = '(hover: none), (pointer: coarse), (max-width: 719px)'
@@ -318,6 +318,7 @@ export function ReaderScreen({
     // finger, so that lift lands on the verse: it must not also play.
     if (editingAtPointerDown.current || editingNoteRef.current != null || appStore.getSnapshot().gathering) return
     followWasEnabled.current = false
+    setShowReturn(false)
     void appStore.playAyah(ayah)
   }, [])
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -427,6 +428,7 @@ export function ReaderScreen({
   surahIdRef.current = content?.surah.id ?? 0
   const onHoldWord = useCallback(
     (a: number, word: Word) => {
+      paperSelectHaptic()
       appStore.openRootViewer(surahIdRef.current, a, word)
     },
     [],
@@ -1089,7 +1091,7 @@ export function ReaderScreen({
         }
         if (focusTarget != null && !state.followEnabled) {
           const placement = focus.placementOf(focusTarget)
-          setShowReturn(isAway(placement))
+          setShowReturn(true)
           setReturnPointUp(pointUp(placement))
         } else {
           setShowReturn(false)
@@ -1112,7 +1114,7 @@ export function ReaderScreen({
 
       if (focusTarget != null && !state.followEnabled) {
         const placement = focus.placementOf(focusTarget)
-        setShowReturn(isAway(placement))
+        setShowReturn(true)
         setReturnPointUp(pointUp(placement))
       } else {
         setShowReturn(false)
@@ -1373,8 +1375,16 @@ export function ReaderScreen({
     else glideTo(PAGE_TOP)
   }
 
+  // The bar is always the playing chapter's (Android `voiceElsewhere`): from
+  // any other page it works that voice and leaves the page alone.
+  const voiceElsewhere = state.playbackSession && content != null && state.player.nowPlaying != null &&
+    state.player.nowPlaying.surahId !== content.surah.id
   const togglePlayback = useCallback(() => {
     if (!content) return
+    if (voiceElsewhere) {
+      void appStore.toggleVoice()
+      return
+    }
     // Mushaf: Play recites the leaf in view (Android `mushafPlayTarget`).
     if (mushaf && !state.player.isPlaying && playMushafLeaf()) return
     const thisSurahLoaded = state.player.nowPlaying?.surahId === content.surah.id
@@ -1395,7 +1405,7 @@ export function ReaderScreen({
       pendingJump: pendingJumpAyah.current != null,
       enableFollow: !state.player.isPlaying,
     })
-  }, [content, focusedAyah, state.activeAyah, state.followEnabled, state.player, mushaf])
+  }, [content, focusedAyah, state.activeAyah, state.followEnabled, state.player, mushaf, voiceElsewhere])
 
   // The reading line is the keyboard cursor. Reuse rail jumps so keys get the
   // same progressive mount, focus glide, playback parking, and follow policy.
@@ -1470,7 +1480,16 @@ export function ReaderScreen({
     return () => window.clearTimeout(timer)
   }, [recitingActive, searchActive, closeSearch])
 
+  useBackClose(isTop && searchActive, closeSearch)
+  useBackClose(isTop && repeatOpen, () => setRepeatOpen(false))
+  useBackClose(isTop && pickerOpen, closePicker)
+  useBackClose(isTop && state.gathering, () => appStore.exitGather())
+  useBackClose(isTop && railExpanded, () => railHandleRef.current?.dismiss())
+  useBackClose(isTop && editingNote != null, commitOpenAnnotation)
+
   const stepSearch = (delta: number) => {
+    // A finger's keyboard would stand over the hit (Android hides it).
+    if (window.matchMedia('(pointer: coarse)').matches) searchInputRef.current?.blur()
     if (searchMatches.length === 0) return
     setSearchIndex(
       (matchIndex + delta + searchMatches.length) % searchMatches.length,
@@ -1563,11 +1582,9 @@ export function ReaderScreen({
   const transportSurah = nowPlaying
     ? state.surahs.find((s) => s.id === nowPlaying.surahId) ?? null
     : null
-  const coverSurah = coverChrome ? transportSurah : null
+  const coverSurah = transportSurah
   const coverChapter = coverSurah?.nameTransliteration ?? ''
-  const coverAyahLabel = coverChrome
-    ? `${nowPlaying.surahId}:${Math.max(1, nowPlaying.ayah)}`
-    : ''
+  const coverAyahLabel = nowPlaying ? `${nowPlaying.surahId}:${Math.max(1, nowPlaying.ayah)}` : ''
   const openCoverVerse = () => {
     if (!nowPlaying) return
     // Android: the return pill opens the reader AT the playing verse, even
@@ -1585,10 +1602,17 @@ export function ReaderScreen({
   // stays with the actual word/media owner until the audio item hands off.
   // Fade-lead still prepares the *next* verse (Upcoming + recess lift) so the
   // first word's wash is not buried under the veil at handoff.
-  const inkAyah = recessingAyahs
-    ? readerInkAyah(state.activeWord, state.player.nowPlaying?.ayah)
-    : null
-  const leadAyah = recessingAyahs && !state.wordTapAwaitingVoice ? state.activeAyah : null
+  // A pause keeps the verse in hand as the voice left it — the words read,
+  // the one lit, the ones to come — while the rest of the page comes back to
+  // full ink (Android `policyActive`). Only a chapter that has been heard: the
+  // quiet playlist parked at open is not one.
+  const heardHere = state.playbackSession && state.player.nowPlaying?.surahId === content.surah.id
+  const holdingInk = recessingAyahs || heardHere
+  const heldAyah = holdingInk ? readerInkAyah(state.activeWord, state.player.nowPlaying?.ayah) : null
+  const heldLead = holdingInk && !state.wordTapAwaitingVoice ? state.activeAyah : null
+  // Known gap: the experimental Mushaf releases its ink on pause; Android's keeps it.
+  const inkAyah = recessingAyahs ? heldAyah : null
+  const leadAyah = recessingAyahs ? heldLead : null
   const mushafInkActiveWord =
     inkAyah != null && state.activeWord?.ayah === inkAyah ? state.activeWord : null
   // Whether the voiced verse has had a word yet: after that, no active word
@@ -1612,7 +1636,8 @@ export function ReaderScreen({
   // Pause / spinner only when *this* chapter is the one playing (Android).
   const thisSurahLoaded = nowPlaying?.surahId === content.surah.id
   const bufferingHere = thisSurahLoaded && state.player.isBuffering && !state.player.isPlaying
-  const playingHereNow = thisSurahLoaded && state.player.isPlaying
+  const playingHereNow = (thisSurahLoaded || voiceElsewhere) && state.player.isPlaying
+  const elsewherePill = voiceElsewhere && !mushaf && !coverChrome && !state.gathering
   const matchLabel =
     searchMatches.length === 0
       ? activeQuery == null
@@ -1720,6 +1745,7 @@ export function ReaderScreen({
               inputRef={searchInputRef}
               name="surah-search"
               type="search"
+              enterKeyHint="search"
               placeholder="Find an English word…"
               value={searchQuery}
               onValueChange={setSearchQuery}
@@ -1919,11 +1945,11 @@ export function ReaderScreen({
                 // dimmed stays false: global recess is CSS on
                 // `.scroll[data-reciting]`, so inactive ayahs do not reconcile
                 // on play/pause.
-                const inkOwner = inkAyah === ayah.number
+                const inkOwner = heldAyah === ayah.number
                 const policyActive = readerAyahInkPolicyActive(
                   ayah.number,
-                  inkAyah,
-                  leadAyah,
+                  heldAyah,
+                  heldLead,
                   state.wordTapAwaitingVoice,
                   recessingAyahs ? state.openingAyah : null,
                 )
@@ -2148,7 +2174,7 @@ export function ReaderScreen({
                 </button>
               ) : null}
             </div>
-            {coverChrome ? (
+            {coverChrome || elsewherePill ? (
               <button
                 type="button"
                 className="player-return"
@@ -2178,7 +2204,9 @@ export function ReaderScreen({
                 aria-pressed={repeatMode !== 'off'}
                 aria-label="Repeat"
                 aria-expanded={repeatOpen}
-                onClick={() => setRepeatOpen(true)}
+                // The sheet sets verses of the page's chapter; a voice elsewhere
+                // steps through its modes instead, as from Home.
+                onClick={() => voiceElsewhere ? appStore.cycleRepeat() : setRepeatOpen(true)}
               >
                 <RepeatGlyph shown={repeatMode === 'off' ? 'off' : repeatMode === 'ayah' || (state.player.repeatRange != null && state.player.repeatRange.first === state.player.repeatRange.last) ? 'one' : 'many'} />
               </button>
@@ -2186,8 +2214,8 @@ export function ReaderScreen({
                 type="button"
                 className="ctrl skip skip-back"
                 aria-label="Fast backward"
-                disabled={!thisSurahLoaded}
-                onClick={() => { setSkipBackTick((tick) => tick + 1); void appStore.fastBackward() }}
+                disabled={!thisSurahLoaded && !voiceElsewhere}
+                onClick={() => { setSkipBackTick((tick) => tick + 1); void (voiceElsewhere ? appStore.prev() : appStore.fastBackward()) }}
               >
                 <SkipGlyph forward={false} tick={skipBackTick} />
               </button>
@@ -2211,8 +2239,8 @@ export function ReaderScreen({
                 type="button"
                 className="ctrl skip skip-fwd"
                 aria-label="Fast forward"
-                disabled={!thisSurahLoaded}
-                onClick={() => { setSkipFwdTick((tick) => tick + 1); void appStore.fastForward() }}
+                disabled={!thisSurahLoaded && !voiceElsewhere}
+                onClick={() => { setSkipFwdTick((tick) => tick + 1); void (voiceElsewhere ? appStore.next() : appStore.fastForward()) }}
               >
                 <SkipGlyph forward tick={skipFwdTick} />
               </button>

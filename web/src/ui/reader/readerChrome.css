@@ -1,85 +1,162 @@
 /* Scroll-reader chrome ported from Android (PlayerBar, ShareRibbon, top bar). */
 
-/* —— More panel (Android ReaderHeaderPanel, #996): Pin, Share verses,
-   hairline, Customize, Playback, All settings. One line per row, an icon on
-   every row, and the panel's motion is the PaperPhysics sheet curve
-   (cubic-bezier(0.1, 0.9, 0.2, 1): most of the way in a blink, soft landing). */
+/* —— More panel (Android ReaderHeaderPanel, #996): paper the width of the
+   page sliding out from behind its bar, on the PaperPhysics sheet curve.
+   One line per row, an icon on every row, no card and no rule round it. */
 .reader-more {
-  position: relative;
-}
-.reader-more[data-anchor='above'] .reader-more-panel {
-  top: auto;
-  bottom: calc(100% + 6px);
-  transform-origin: bottom right;
-  animation-name: reader-more-in-above;
+  position: static;
 }
 .reader-more[data-receded] {
   opacity: 0.017;
   pointer-events: none;
 }
-.reader-more-panel {
+/* The window the paper slides through: it starts at the bar's edge. */
+.reader-more-window {
   position: absolute;
-  top: calc(100% + 6px);
-  inset-inline-end: 0;
+  inset-inline: 0;
+  top: 100%;
+  overflow: clip;
+  pointer-events: none;
   z-index: 8;
-  min-width: 220px;
-  padding: 6px 0;
-  background: var(--paper-surface, var(--paper));
-  border: 1px solid var(--ink-rung-hairline);
-  border-radius: 12px;
-  transform-origin: top right;
-  animation: reader-more-in 240ms cubic-bezier(0.1, 0.9, 0.2, 1) both;
 }
-@keyframes reader-more-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.98);
+.reader-more[data-anchor='above'] .reader-more-window {
+  top: auto;
+  bottom: 100%;
+}
+.reader-more-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(80dvh - 4rem);
+  padding: 4px 28px 26px;
+  background: linear-gradient(to top, transparent, var(--paper) 24px);
+  pointer-events: auto;
+  transform: translateY(-100%);
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reader-more-panel[data-open='true'] {
+  transform: none;
+  transition: transform 340ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+@starting-style {
+  .reader-more-panel[data-open='true'] {
+    transform: translateY(-100%);
   }
 }
-@keyframes reader-more-in-above {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
+.reader-more[data-anchor='above'] .reader-more-panel {
+  padding: 26px 28px 4px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 24px);
+  transform: translateY(100%);
+}
+.reader-more[data-anchor='above'] .reader-more-panel[data-open='true'] {
+  transform: none;
+}
+@starting-style {
+  .reader-more[data-anchor='above'] .reader-more-panel[data-open='true'] {
+    transform: translateY(100%);
   }
+}
+/* Customize keeps to half the screen: the page left showing is its preview. */
+.reader-more-panel[data-page='customize'] {
+  height: calc(50dvh - 3rem);
+}
+.reader-more-page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reader-more-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-family: var(--font-body);
+  font-size: calc(12px * 1.15);
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-feature-settings: var(--features-small-caps);
+  color: var(--ink-rung-secondary);
+}
+.reader-more-title svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
 }
 .reader-more-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: 0;
   background: none;
   border: none;
   color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 0.9375rem;
-  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: var(--type-body-large-size);
+  text-align: start;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.reader-more-row:hover {
-  background: rgb(from var(--ink) r g b / 0.05);
+.reader-more-row > span:not(.reader-more-aa) {
+  flex: 1;
 }
 .reader-more-row svg {
   flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--ink-rung-muted);
 }
 .reader-more-aa {
   flex: none;
-  width: 1.15em;
+  width: 22px;
   text-align: center;
   font-family: var(--font-body);
   font-size: 1.05rem;
   line-height: 1;
+  color: var(--ink-rung-muted);
+}
+.reader-more-row svg.reader-more-opens {
+  width: 18px;
+  height: 18px;
 }
 .reader-more-rule {
   height: 1px;
-  margin: 6px 16px;
+  margin: 8px 0;
   background: var(--ink-rung-hairline);
 }
+.theme-slips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.theme-slip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: var(--ink-rung-muted);
+}
+.theme-slip[aria-checked='true'] {
+  color: var(--ink);
+}
+.theme-slip[aria-checked='true'] .theme-paint {
+  outline: 1.5px solid var(--gold);
+  outline-offset: 3px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .reader-more-panel {
-    animation: none;
+  .reader-more-panel,
+  .reader-more-panel[data-open='true'] {
+    transition: none;
   }
 }
 
@@ -290,4 +367,14 @@
 /* Pinch-to-zoom belongs to the reader's text size, not the browser. */
 .sheet[data-name='reader'] .scroll {
   touch-action: pan-y;
+}
+
+/* The More panel hangs from the whole bar, not from the button's own group. */
+.reader-top:has(.reader-more-window) .reader-actions,
+.player-bar:has(.reader-more-window) :is(.player-transport, .mushaf-transport-ends) {
+  position: static;
+}
+/* A pale slip on the same paper still shows its edge. */
+.theme-slip .theme-paint {
+  box-shadow: 0 0 0 1px var(--ink-rung-hairline);
 }

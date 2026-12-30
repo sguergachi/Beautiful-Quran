@@ -12,14 +12,18 @@ export function PlaybackScreen({
   brushParams,
   paintToken,
   onBack,
+  compact,
 }: {
   settings: Settings
   brushParams: BrushCircleParams
   paintToken: number
-  onBack: () => void
+  onBack?: () => void
+  /** Inside the reader's More panel, which names the page itself. */
+  compact?: boolean
 }) {
   return (
     <div className="playback-settings">
+      {compact ? null : (<>
       <button type="button" className="back settings-back" aria-label="Back" onClick={onBack}>
         <BackChevron />
       </button>
@@ -27,6 +31,7 @@ export function PlaybackScreen({
       <p className="settings-caption reciters-caption">
         How recitation carries on between verses and chapters.
       </p>
+      </>)}
 
       <section className="settings-section">
         <PaperSwitch

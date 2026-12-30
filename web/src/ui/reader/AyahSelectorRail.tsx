@@ -72,6 +72,8 @@ const WHEEL_IDLE_MS = 180
 
 export interface AyahSelectorRailHandle {
   schedulePaint: () => void
+  /** Close the wheel (system Back). */
+  dismiss: () => void
 }
 
 type Props = {
@@ -638,7 +640,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     commitSelection(target)
   }
 
-  useImperativeHandle(ref, () => ({ schedulePaint }), [schedulePaint])
+  useImperativeHandle(ref, () => ({ schedulePaint, dismiss }), [schedulePaint, dismiss])
 
   useEffect(() => {
     if (!hitExpanded) return

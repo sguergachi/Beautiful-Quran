@@ -236,7 +236,8 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     readingMode: READING_MODES.includes(partial.readingMode as ReadingMode)
       ? (partial.readingMode as ReadingMode)
       : DEFAULTS.readingMode,
-    readingLayout: partial.readingLayout === 'mushaf' ? 'mushaf' : 'scroll',
+    // The web's mushaf is experimental and off: only developer mode opens it.
+    readingLayout: developerMode && partial.readingLayout === 'mushaf' ? 'mushaf' : 'scroll',
     verseNumberScript: VERSE_NUMBER_SCRIPTS.includes(
       partial.verseNumberScript as VerseNumberScript,
     )

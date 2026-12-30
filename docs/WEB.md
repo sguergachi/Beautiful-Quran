@@ -10,7 +10,10 @@ engines with Vitest parity, WASM SQLite over a web core derived from the
 committed `quran.db`, lazy per-reciter timing corpora,
 paper-stack UI (Bookmarks / Home / Reader / Settings), cold-start entrance cover (closed
 mushaf + isti'adha text fade-in), directional ink wash, focus follow, bookmarks, root
-viewer, and a PWA shell. It is public at
+viewer, and a PWA shell. **The Mushaf view is experimental and off:** Customize
+offers it, and a stored choice of it is honoured, only in developer mode
+(`normalizeSettings`). What this document says of the Mushaf applies there.
+It is public at
 [`/app/`](https://beautiful-quran.sguergachi.workers.dev/app/), served by
 Cloudflare beside the product page, which does not link to it. See
 `web/README.md` for run instructions. The sections
@@ -74,6 +77,7 @@ web/                          ▼ core DB + per-reciter timing JSON
   domain/          HighlightEngine / HighlightSync + domain policy
   data/            WASM SQLite + typed queries + separate IndexedDB word/QCF cache
   playback/        Gapless-5 (default) / dual-`<audio>` fallback + Media Session + Cache API LRU
+                   (Gapless-5 is patched to report the audio's clock: web/patches/)
   ui/reader/       InkEngine + focus engine/controller + reader state policy
   ui/theme/        shared fade math; DOM masks remain render adapters
   render/          mode-specific word drawing (gloss / English / Arabic-only)

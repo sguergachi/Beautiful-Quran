@@ -22,8 +22,8 @@ const layouts = {
   gloss: { readingMode: 'arabic_english' },
   arabic: { readingMode: 'arabic_only' },
   english: { readingMode: 'english_only' },
-  mushaf: { readingLayout: 'mushaf', readingMode: 'arabic_only' },
-  book: { readingLayout: 'mushaf', readingMode: 'english_only' },
+  mushaf: { developerMode: true, readingLayout: 'mushaf', readingMode: 'arabic_only' },
+  book: { developerMode: true, readingLayout: 'mushaf', readingMode: 'english_only' },
 }
 
 async function check(layout, theme, dpr) {

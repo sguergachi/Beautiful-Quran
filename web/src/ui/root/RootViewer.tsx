@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { ReferenceBleed, ReferenceSheet, useCollapsedTitle, type SheetPage } from './ReferenceSheet'
 import { appStore, useAppSelector, type RootViewerState } from '../../store/appStore'
 import { IconClose, IconVolumeUp } from '../icons/PlaybackIcons'
+import { useBackClose } from '../backStack'
 import { DisclosureChevron } from '../kit/DisclosureChevron'
 import { featureSummary, posLabel, spacedRoot } from './morphologyLabels'
 import {
@@ -137,6 +138,7 @@ export function ExplainedHeading({
 export function RootViewer() {
   const rv = useAppSelector((s) => s.rootViewer)
   const closing = useAppSelector((s) => s.rootViewerClosing)
+  useBackClose(rv != null && !closing, () => appStore.closeRootViewer())
   if (!rv) return null
   return (
     <ReferenceSheet closing={closing} onClosed={closeRoot}>

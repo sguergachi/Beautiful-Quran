@@ -32,6 +32,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
         'beautiful-quran-settings',
         JSON.stringify({
           pagePresentation: 'spread',
+          developerMode: true,
           readingLayout: 'mushaf',
           readingMode: 'english_only',
           educationGuidesEnabled: false,
@@ -168,7 +169,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
     await page.evaluate(async () => {
       const { appStore } = await window.bookImport('/src/store/appStore.ts')
       appStore.updateSettings({ readingLayout: 'scroll' })
-      appStore.updateSettings({ readingLayout: 'mushaf' })
+      appStore.updateSettings({ developerMode: true, readingLayout: 'mushaf' })
     })
     await page.waitForTimeout(800)
     assert.equal(
