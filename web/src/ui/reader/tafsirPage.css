@@ -73,8 +73,9 @@
 .root-opening .tafsir-translation {
   margin-top: 4px;
   color: var(--ink-rung-body);
-  font-size: calc(13px * var(--tafsir-scale));
-  line-height: calc(20px * var(--tafsir-scale));
+  /* The Arabic's equal: the reader's own proportion of English lyric to verse. */
+  font-size: calc(25px * 22 / 30 * var(--tafsir-scale));
+  line-height: calc(27px * var(--tafsir-scale));
   text-wrap: pretty;
 }
 

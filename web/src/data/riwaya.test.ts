@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import initSqlJs, { type Database, type SqlValue } from 'sql.js'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { wordTiles } from '../render/wordTiles'
 
 /** The shipped database, read as the app reads it. */
@@ -23,12 +23,14 @@ const runtime = new Map([
   ['1:4:2', { translation_en: 'of the Day', transliteration: 'yawmi', ayah_page: 1 }],
 ])
 vi.mock('./runtimeMushaf', () => ({
-  QF_CONTENT_BASE_URL: 'https://worker.example',
   runtimeMushafCache: { word: (surah: number, ayah: number, position: number) => runtime.get(`${surah}:${ayah}:${position}`) ?? null },
 }))
+vi.mock('./translations', () => ({ translationOf: () => undefined }))
 const own = new Map<string, string>()
 vi.mock('./readingEnglish', () => ({ readingEnglish: { words: (asked: string) => asked === 'duri' ? own : new Map() } }))
 const { glossLine, invalidateReading, reciters, riwaya, surahContent, writeForReciter } = await import('./repository')
+// The worker's other files share its modules: leave none holding these mocks.
+afterAll(() => vi.resetModules())
 
 const root = { dataset: {} as Record<string, string> }
 vi.stubGlobal('document', { documentElement: root })

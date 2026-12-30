@@ -248,7 +248,8 @@ nor opened on the tafsir page, is never fetched. See
   text, modelled on the [Root Word Viewer](ROOT_VIEWER.md): the same
   contrasting sheet, bar, prose measure and section title. Where the held word
   stands there, here is the chapter's name, ﴾2:92﴿ beneath it, the verse and its
-  translation under its translator's name. On web they share
+  translation under its translator's name, set to read as the Arabic's equal (18 to its
+  25, as the English lyric is 22 to 30). On web they share
   `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
   page, beside the verse. The whole passage is there, however long.
 - **Other translations** stands folded above the scholars once more than one is on the

@@ -53,7 +53,7 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
-  for (const name of ['../data/runtimeMushaf', '../data/tafsir', '../data/readingEnglish', '../data/repository', '../playback/player']) {
+  for (const name of ['../data/runtimeMushaf', '../data/texts', '../data/translations', '../data/readingEnglish', '../data/repository', '../playback/player']) {
     vi.doUnmock(name)
   }
   vi.unstubAllGlobals()

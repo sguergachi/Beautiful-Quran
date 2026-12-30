@@ -301,8 +301,9 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         text = verse.rendering,
         style = MaterialTheme.typography.bodyLarge.copy(
             fontFamily = TranslationFontFamily,
-            fontSize = typeScale(13.sp) * damped,
-            lineHeight = 20.sp * damped,
+            // The Arabic's equal: the reader's own proportion of English lyric to verse.
+            fontSize = typeScale(25.sp * 22f / 30f) * damped,
+            lineHeight = 27.sp * damped,
             textAlign = TextAlign.Center,
         ),
         color = QuranTheme.ink.body,
