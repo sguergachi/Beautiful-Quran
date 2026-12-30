@@ -143,8 +143,11 @@ function ScrollBody({
     return (
       <>
         <p className="reading-preview__lyric" dir="ltr">
-          {SAMPLE_ENGLISH} {mark(SAMPLE_AYAH_1, arabicMarks)}
+          {/* The lyric is the words' own English, so the translation under it says something else. */}
+          {showTranslation ? SAMPLE_WORDS.map((word) => word.gloss).join(' ') : SAMPLE_ENGLISH}{' '}
+          {mark(SAMPLE_AYAH_1, arabicMarks)}
         </p>
+        {showTranslation ? <p className="reading-preview__english">{SAMPLE_ENGLISH}</p> : null}
         {folio}
         <p className="reading-preview__lyric" dir="ltr">
           {SAMPLE_ENGLISH_2} {mark(SAMPLE_AYAH_2, arabicMarks)}
@@ -152,7 +155,6 @@ function ScrollBody({
       </>
     )
   }
-  const bilingual = mode === 'arabic_english'
   return (
     <>
       {showGloss ? (
@@ -173,14 +175,14 @@ function ScrollBody({
       {showGloss && showTransliteration ? (
         <p className="reading-preview__translit" dir="ltr">{SAMPLE_TRANSLIT}</p>
       ) : null}
-      {bilingual && showTranslation ? <p className="reading-preview__english">{SAMPLE_ENGLISH}</p> : null}
+      {showTranslation ? <p className="reading-preview__english">{SAMPLE_ENGLISH}</p> : null}
       {showNote ? (
         <p className="reading-preview__note">
           <span>{SAMPLE_NOTE}</span>
         </p>
       ) : null}
       {folio}
-      {mode === 'arabic_only' ? (
+      {mode === 'arabic_only' && !showTranslation ? (
         <p className="reading-preview__arabic" lang="ar" dir="rtl">
           {SAMPLE_ARABIC_2}{' '}{mark(SAMPLE_AYAH_2, arabicMarks)}
         </p>
