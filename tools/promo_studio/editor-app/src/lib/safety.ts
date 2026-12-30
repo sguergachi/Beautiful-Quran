@@ -59,3 +59,20 @@ export function ago(atSeconds: number, nowMs = Date.now()): string {
   if (s < 129600) return `${Math.round(s / 3600)} h ago`;
   return new Date(atSeconds * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
+
+/** Both sides' changes to `base`: an agent's edit landing while the user's was
+ *  unsaved. Objects merge field by field; a list (the cut, a property's keys) is
+ *  one value. Where both changed the same one, `mine` wins. */
+export function merge3<T>(base: T, mine: T, theirs: T): T {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  if (same(mine, base)) return theirs;
+  if (same(theirs, base) || !isObj(mine) || !isObj(theirs)) return mine;
+  const b = (isObj(base) ? base : {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const v = merge3(b[k], (mine as Record<string, unknown>)[k], (theirs as Record<string, unknown>)[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  return out as T;
+}

@@ -17,7 +17,8 @@ async function call<T>(path: string, opts: RequestInit = {}): Promise<T> {
 export class SaveConflict extends Error {
   raw: RawSpec;
   rev: string;
-  constructor(raw: RawSpec, rev: string) { super("This video was changed elsewhere (another tab or window)."); this.raw = raw; this.rev = rev; }
+  by: string | null;                  // "agent" when an agent's edit is what moved the video on
+  constructor(raw: RawSpec, rev: string, by: string | null = null) { super("This video was changed elsewhere (another tab or window)."); this.raw = raw; this.rev = rev; this.by = by; }
 }
 
 /** PUT a spec. `rev` is the revision the edit was made against (If-Match): a stale one is refused with a SaveConflict, never written. */
@@ -29,7 +30,7 @@ async function putSpec(name: string, body: string, rev: string | null, keepalive
     throw new Error("the studio server is not answering; your edits are kept in this browser and saved when it is back");
   }
   const j = await r.json().catch(() => ({}));
-  if (r.status === 409 && j.conflict) throw new SaveConflict(j.raw, j.rev);
+  if (r.status === 409 && j.conflict) throw new SaveConflict(j.raw, j.rev, j.by);
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
   return j;
 }
@@ -40,6 +41,7 @@ export const api = {
   specs: () => call<SpecStatus[]>("/api/specs"),
   spec: (name: string) => call<{ raw: RawSpec; rev: string; status: SpecStatus }>(`/api/spec/${name}`),
   save: putSpec,
+  live: (body: object) => post<{ rev: string | null; by: string | null; note: string | null }>("/api/live", body),
   history: (name: string) => call<{ versions: Version[]; rev: string | null }>(`/api/spec/${name}/history`),
   restore: (name: string, id: string) => post<{ ok: true; raw: RawSpec; rev: string; status: SpecStatus }>(`/api/spec/${name}/restore`, { id }),
   stash: (name: string, raw: RawSpec, reason: "unsaved" | "replaced" = "unsaved") => post<{ ok: true; id: string }>(`/api/spec/${name}/stash`, { raw, reason }),

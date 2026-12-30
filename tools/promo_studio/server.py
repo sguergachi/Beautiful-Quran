@@ -34,6 +34,7 @@ import gpu_env
 import service
 import spec_store
 import library
+import mcp
 import phone as phone_mod
 import preview
 import spec as S
@@ -501,6 +502,21 @@ def pick_emulator(requested=None):
     raise ValueError("no emulator with the app installed: start one and prepare it in the Emulators panel")
 
 
+def start_capture(name, opts):
+    snapshot = S.load(name)                       # freeze the submitted edit
+    serial = pick_emulator(opts.get("serial"))
+    args = ["capture", name] + (["--force"] if opts.get("force") else [])
+    return JOBS.submit("capture", name, args, serial=serial, title="Record take", snapshot=snapshot)
+
+
+def start_render(name, opts):
+    snapshot = S.load(name)
+    o = formats.options(opts)
+    return JOBS.submit("render", name, ["render", name, "--options", json.dumps(o)],
+                       title=f"Export · {formats.describe(snapshot, o)}", snapshot=snapshot,
+                       export_file=formats.filename(snapshot, o))
+
+
 # ---------------------------------------------------------------- HTTP
 
 class Handler(BaseHTTPRequestHandler):
@@ -647,7 +663,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             rev = write_spec(name, raw, expect=self.headers.get("If-Match") or None, force=self.headers.get("X-Force") == "1")
         except spec_store.SpecConflict as c:
-            return self.send_json({"error": str(c), "conflict": True, "rev": c.rev, "raw": c.raw}, 409)
+            return self.send_json({"error": str(c), "conflict": True, "rev": c.rev, "raw": c.raw,
+                                   "by": "agent" if mcp.written_by_agent(name, c.rev) else None}, 409)
         self.send_json({"ok": True, "rev": rev, "status": spec_status(name)})
 
     def route_delete(self):
@@ -669,6 +686,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         p = u.path
+        if p == "/mcp":                                   # no server-to-client stream: replies come on the POST
+            return self.send_json({"error": "POST only"}, 405)
         if not p.startswith(("/api/", "/media/")):
             return self.static(p)
         if p == "/api/meta":
@@ -770,6 +789,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def route_post(self):
         p = urllib.parse.urlparse(self.path).path
+        if p == "/mcp":
+            reply = mcp.rpc(sys.modules[__name__], self.body())
+            if reply is None:
+                self.send_response(202)
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            return self.send_json(reply)
+        if p == "/api/live":
+            return self.send_json(mcp.live(self.body()))
         if re.fullmatch(r"/api/timeline/[\w.-]+", p):
             return self.send_json(editor_timeline(S.resolve(self.body())))
         if re.fullmatch(r"/api/verse-range/[\w.-]+", p):
@@ -839,19 +867,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         m = re.fullmatch(r"/api/capture/([\w.-]+)", p)
         if m:
-            name, opts = m.group(1), self.body()
-            snapshot = S.load(name)                       # freeze the submitted edit
-            serial = pick_emulator(opts.get("serial"))
-            args = ["capture", name] + (["--force"] if opts.get("force") else [])
-            return self.send_json(JOBS.submit("capture", name, args, serial=serial, title="Record take", snapshot=snapshot))
+            return self.send_json(start_capture(m.group(1), self.body()))
         m = re.fullmatch(r"/api/render/([\w.-]+)", p)
         if m:
-            name, opts = m.group(1), self.body()
-            snapshot = S.load(name)
-            o = formats.options(opts)
-            return self.send_json(JOBS.submit("render", name, ["render", name, "--options", json.dumps(o)],
-                                              title=f"Export · {formats.describe(snapshot, o)}", snapshot=snapshot,
-                                              export_file=formats.filename(snapshot, o)))
+            return self.send_json(start_render(m.group(1), self.body()))
         m = re.fullmatch(r"/api/jobs/([\w.-]+)/cancel", p)
         if m:
             return self.send_json(JOBS.cancel(m.group(1)))
