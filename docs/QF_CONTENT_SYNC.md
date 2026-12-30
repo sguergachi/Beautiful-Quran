@@ -104,6 +104,9 @@ identity.
    obtains a fresh bootstrap, replaces cached resources inside the commit
    transaction, validates, and only then advances the checkpoint.
    Snapshot and supplement failures use ordinary backoff, not bootstrap.
+   A catch-up longer than ten pages (50 edits each) bootstraps the same way:
+   QF edited 5,500 glosses at once on 2026-12-27, 111 pages, and checkpoints
+   from before it could never finish a sync.
 8. Android derived views (Mushaf catalog, search index, English glosses and
    page translations) share an invalidation generation. Builds run outside
    the publication lock; if a refresh overtakes a build, its result is discarded
