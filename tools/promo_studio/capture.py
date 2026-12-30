@@ -141,8 +141,15 @@ def customize(theme, layout, view, text_size, log=print):
     at.tap_label(layout)
     # "Arabic"/"English" also label the VERSE NUMBERS and PAGE NUMBERS rows
     # further down: take the option nearest below the VIEW header
-    ns = at.nodes()
-    head = next((b for t, d, b in ns if t == "VIEW"), None)
+    # The preview fills the top of the sheet, so VIEW can start below the screen.
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    for _ in range(6):
+        ns = at.nodes()
+        head = next((b for t, d, b in ns if t == "VIEW"), None)
+        if head and head[3] < h * 0.75:
+            break
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.75)), str(w // 2), str(int(h * 0.62)), "500")
+        time.sleep(0.8)
     if head is None:
         raise SystemExit("Customize: VIEW row not on screen")
     opts = sorted((b for t, d, b in ns if t == view and b[1] > head[1]), key=lambda b: b[1])
