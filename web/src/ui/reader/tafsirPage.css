@@ -1,0 +1,165 @@
+/* The tafsir's page, on the word viewer's sheet. The figures are Android `TafsirPage`'s, 1px = 1dp;
+   --tafsir-scale is the reader's text size, damped. */
+.ink-bleed.tafsir-bleed {
+  /* The steps stand on the sheet's foot. */
+  padding-bottom: 0;
+}
+
+/* On the deck the ink takes the whole sheet, player and all, as Android's does. */
+#playback-pin {
+  transition: opacity 200ms ease;
+}
+
+.app-shell:not([data-spread='true']):has(.tafsir-bleed:not([data-closing])) #playback-pin {
+  opacity: 0;
+}
+
+.tafsir-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.tafsir-page > .root-prose-measure {
+  width: 100%;
+}
+
+.tafsir-page > main {
+  flex: 1;
+  margin-top: 40px;
+  padding-bottom: 48px;
+}
+
+.tafsir-turn {
+  animation: tafsir-turn 260ms ease 90ms backwards;
+}
+
+@keyframes tafsir-turn {
+  from {
+    opacity: 0;
+  }
+}
+
+.tafsir-reference {
+  color: var(--gold);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: lining-nums;
+}
+
+.root-opening .tafsir-verse {
+  --word-arabic-size: calc(30px * var(--tafsir-scale));
+  margin-top: 12px;
+  color: var(--ink);
+  font-family: var(--font-quran);
+  font-size: var(--word-arabic-size);
+  line-height: calc(58px * var(--tafsir-scale));
+  text-wrap: pretty;
+}
+
+.root-opening .tafsir-translation {
+  margin-top: 12px;
+  color: var(--ink-rung-body);
+  font-size: calc(18px * var(--tafsir-scale));
+  line-height: calc(27px * var(--tafsir-scale));
+  text-wrap: pretty;
+}
+
+.root-section .tafsir-note {
+  margin-top: 6px;
+  color: var(--ink-rung-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: lining-nums;
+}
+
+.tafsir-page h3 {
+  margin: 28px 0 0;
+  color: var(--ink-rung-strong);
+  font: 600 calc(20px * var(--tafsir-scale)) / calc(26px * var(--tafsir-scale)) var(--font-display);
+  font-feature-settings: var(--features-title);
+}
+
+.root-section .tafsir-prose {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  color: var(--ink-rung-body);
+  font-family: 'Tafsir Arabic', var(--font-body);
+  font-size: calc(17px * var(--tafsir-scale));
+  line-height: calc(28px * var(--tafsir-scale));
+  font-feature-settings: var(--features-prose);
+}
+
+.root-section .tafsir-arabic {
+  margin-top: 14px;
+  color: var(--ink-rung-strong);
+  font-family: 'Tafsir Arabic', var(--font-body);
+  font-size: calc(24px * var(--tafsir-scale));
+  line-height: calc(44px * var(--tafsir-scale));
+}
+
+.tafsir-collapsed,
+.tafsir-steps button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tafsir-collapsed {
+  max-width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tafsir-steps {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--paper);
+}
+
+/* The page's text fades into its foot. */
+.tafsir-steps::before {
+  position: absolute;
+  inset: -32px 0 100%;
+  background: linear-gradient(transparent, var(--paper));
+  pointer-events: none;
+  content: '';
+}
+
+.tafsir-steps button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.tafsir-back {
+  transform: scaleX(-1);
+}
+
+.tafsir-collapsed:focus-visible,
+.tafsir-steps button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tafsir-turn {
+    animation: none;
+  }
+}

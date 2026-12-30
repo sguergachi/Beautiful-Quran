@@ -441,7 +441,7 @@ fun RootViewerScreen(
 }
 
 @Composable
-private fun ProseMeasure(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun ProseMeasure(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = modifier
@@ -746,7 +746,7 @@ private fun RootLabel(
 }
 
 @Composable
-private fun RootSectionTitle(text: String, explanation: String? = null) {
+internal fun RootSectionTitle(text: String, explanation: String? = null) {
     ExplainedHeading(
         text = text,
         explanation = explanation,

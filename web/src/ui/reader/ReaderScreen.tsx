@@ -18,6 +18,7 @@ import { ReturnToAyahButton } from './ReturnToAyahButton'
 import { surahOpensWithBasmalahPreface } from '../../shared/Basmalah'
 import {
   appStore,
+  referencePageOpen,
   useAppState,
   COVER_LAYER,
   READER_LAYER,
@@ -86,7 +87,7 @@ import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './read
 import { annotationFor } from '../../data/annotations'
 import { tafsirCache } from '../../data/tafsir'
 import type { TafsirPassage } from '../../shared/Tafsir'
-import { FoldTafsirPill } from './FoldTafsirPill'
+import { TafsirPage } from './TafsirPage'
 import { HoldVerse } from './HoldVerse'
 import { BackToPlacePill, ReturnPill } from './ReturnPill'
 import { ReciterButton, ReciterPanel } from './ReciterPicker'
@@ -439,6 +440,12 @@ export function ReaderScreen({
     [state.settings.tafsirEnabled, content?.surah.id, state.tafsirRevision],
   )
 
+  const onOpenTafsir = useCallback((ayah: number, at: { x: number; y: number }) => {
+    const box = document.getElementById(`ayah-${ayah}`)?.closest('.sheet')?.getBoundingClientRect()
+    if (!box) return
+    appStore.openTafsir(ayah, { x: (at.x - box.left) / box.width, y: (at.y - box.top) / box.height })
+  }, [])
+
   const bookmarkedAyahs = useMemo(() => {
     const id = content?.surah.id
     if (id == null) return new Set<number>()
@@ -453,9 +460,10 @@ export function ReaderScreen({
   // Keep depth/active correct for the parked empty reader at app start.
   const depth = Math.max(0, stackLayer - READER_LAYER)
   const isTop = stackLayer === READER_LAYER
+  const referenceOpen = referencePageOpen(state)
   const ownsReaderKeyboard = readerOwnsKeyboard(
     isTop && !(spread && mushaf && state.stackLayer <= COVER_LAYER),
-    state.rootViewer != null,
+    referenceOpen,
   )
   const readingAyah = scrollReadingAyah(searchTarget?.ayah ?? state.openAyah, focusedAyah, readingScrolled.current,
     state.player.isPlaying && state.player.nowPlaying?.surahId === content?.surah.id)
@@ -837,7 +845,7 @@ export function ReaderScreen({
   useEffect(() => {
     if (
       !isTop ||
-      state.rootViewer != null ||
+      referenceOpen ||
       !initialFocusSettled ||
       !Number.isFinite(ayahRailTipCenterY) ||
       chapterAdvancing ||
@@ -861,7 +869,7 @@ export function ReaderScreen({
   }, [
     content?.surah.id,
     isTop,
-    state.rootViewer,
+    referenceOpen,
     initialFocusSettled,
     ayahRailTipCenterY,
     chapterAdvancing,
@@ -1964,6 +1972,7 @@ export function ReaderScreen({
                       }
                       annotationsHidden={recitingActive}
                       tafsir={tafsir.get(ayah.number)}
+                      onOpenTafsir={onOpenTafsir}
                       recededForAnnotationEdit={editingNote != null && editingNote.ayah !== ayah.number}
                       onAnnotationChange={onAnnotationChange}
                       onAnnotationEditDone={onAnnotationEditDone}
@@ -2070,8 +2079,6 @@ export function ReaderScreen({
             reciting={recitingActive}
             enabled={isTop && !mushaf && initialFocusSettled}
           />
-          {/* The last to ask for the foot: the others are passing offers. */}
-          {mushaf || wayBack != null || footTaken || recitingActive ? null : <FoldTafsirPill />}
 
           {showReturn &&
           recitingActive &&
@@ -2277,6 +2284,16 @@ export function ReaderScreen({
 
       {/* Ink bleed lives on this sheet — not a full-viewport layer over the deck. */}
       <RootViewer />
+      <TafsirPage
+        fontScale={state.settings.fontScale}
+        arabicDigits={state.settings.verseNumberScript === 'arabic'}
+        // The reader keeps up beneath, so closing uncovers the verse just read about.
+        onStep={(ayah) => {
+          appStore.stepTafsir(ayah)
+          readingScrolled.current = true
+          void focusAyah(ayah, { animate: spread })
+        }}
+      />
       {repeatOpen && content ? <RepeatSheet
         chapter={content.surah.nameTransliteration}
         ayahCount={content.surah.ayahCount}

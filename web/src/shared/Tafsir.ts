@@ -1,4 +1,4 @@
-/** `Tafsir.kt`: a commentary row as text to set, and how much of it is unfolded. From Kotlin/JS. */
+/** `Tafsir.kt`: a commentary row as text to set. From Kotlin/JS. */
 import * as shared from '@bq/shared'
 
 export interface TafsirBlock {
@@ -26,11 +26,8 @@ export function tafsirPassage(row: {
   return shared.tafsirPassageOf(row.verseKey, row.verseId, row.startVerseId, row.endVerseId, row.html) as TafsirPassage | null
 }
 
-/** Index of the open passage the floating Fold closes, or -1. */
-export function tafsirIndexToFold(spans: { top: number; bottom: number }[], page: { top: number; bottom: number }): number {
-  return shared.tafsirIndexToFold(spans.map((span) => span.top), spans.map((span) => span.bottom), page.top, page.bottom)
-}
-
-export function tafsirBlocksShown(blocks: TafsirBlock[], unfolds: number): number {
-  return shared.tafsirBlocksOnPage(blocks, unfolds)
+/** `tafsirExplaining`: the passage explaining [ayah]; null for the few verses none covers. */
+export function tafsirExplaining(passages: ReadonlyMap<number, TafsirPassage>, ayah: number): TafsirPassage | null {
+  const covering = [...passages.values()].filter((passage) => passage.fromAyah <= ayah && ayah <= passage.toAyah)
+  return passages.get(ayah) ?? covering.sort((a, b) => a.toAyah - b.toAyah)[0] ?? null
 }

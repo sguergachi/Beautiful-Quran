@@ -3549,11 +3549,8 @@ fun AyahBlock(
     onEditAnnotation: (() -> Unit)? = null,
     /** The commentary set under this verse: it explains this one and any before it back to its start. */
     tafsir: TafsirPassage? = null,
-    /** Taps it has been unfolded by; 0 is folded. */
-    tafsirUnfolds: Int = 0,
-    onTafsirUnfoldsChange: (Int) -> Unit = {},
-    /** Its height; it always ends the verse's block, so this also says where it starts. */
-    onTafsirHeight: (Int) -> Unit = {},
+    /** Opens its page, the ink spreading from this point of the window. */
+    onOpenTafsir: (from: Offset) -> Unit = {},
     /** True while recitation is running: annotations leave the page entirely, the
      * same rule the ribbon and rail marks follow. */
     annotationsHidden: Boolean = false,
@@ -4006,15 +4003,11 @@ fun AyahBlock(
                 lastTafsir.value?.let { passage ->
                     VerseTafsir(
                         passage = passage,
-                        unfolds = tafsirUnfolds,
-                        onUnfoldsChange = onTafsirUnfoldsChange,
                         fontScale = fontScale,
                         recess = { translationRecess.value },
                         // Gathering, the commentary is part of the verse's tap target.
-                        onGatherTap = if (gathering) onAyahClick else null,
-                        modifier = Modifier
-                            .padding(top = ScrollGrid.VOICE_GAP)
-                            .onSizeChanged { onTafsirHeight(it.height) },
+                        onTap = if (gathering) { _ -> onAyahClick() } else onOpenTafsir,
+                        modifier = Modifier.padding(top = ScrollGrid.VOICE_GAP),
                     )
                 }
             }
@@ -4851,18 +4844,6 @@ fun ScrollBackPill(
         contentDescription = "Scroll back to where you were",
         onClick = onClick,
         modifier = modifier,
-    )
-}
-
-/** Closes the open tafsir being read, however deep into it the page is. See docs/ANNOTATIONS.md. */
-@Composable
-internal fun FoldTafsirPill(onClick: () -> Unit) {
-    ReturnPill(
-        label = "Fold",
-        detail = null,
-        heading = ReturnPillHeading.Up,
-        contentDescription = "Fold the tafsir",
-        onClick = onClick,
     )
 }
 

@@ -237,15 +237,19 @@ whole work once (about 3.6 MB) and keeps it for offline reading; see
 - **Placement.** One passage often explains several verses (1,895 passages for
   6,236 verses). It is set once, under the **last** verse it explains, and its
   label names the range: *Ibn Kathir · verses 1–11*.
-- **Folded** it is the label and three lines. A tap unfolds it in place.
-- **Unfolded** it shows about 5,000 characters at a time, since the longest
-  passage runs to some 11,000 words; *Read on* adds more.
-- **Folding.** While an open passage is being read, a **Fold** pill
-  (`ReturnPill`, the reader's floating control) stands at the foot of the page,
-  however long the passage. It gives way to the other pills there, which are
-  passing offers. `tafsirToFold` in `:shared` picks the passage. A tap anywhere
-  on the open text folds it too. Folding from deep inside returns the page to the verse, not to
-  wherever the shorter page would have landed.
+- **Under the verse** it is the label and three lines, never more. Nothing
+  unfolds on the reading page; a tap opens the tafsir's own page.
+- **The page** (`TafsirPage`, Android and web) is an ink bleed from the tapped
+  text, modelled on the [Root Word Viewer](ROOT_VIEWER.md): the same
+  contrasting sheet, bar, prose measure and section title, with the verse and
+  its translation standing where the held word does. On web they share
+  `ReferenceSheet`, so on the desktop spread it is a loose sheet on the left
+  page, beside the verse. The whole passage is there, however long.
+- **Verse to verse.** *‹ Verse 11* and *Verse 13 ›* stand at the page's foot
+  (web: the arrow keys too) and go one verse at a time within the chapter. A
+  verse inside a longer passage shows that passage (`tafsirExplaining`) and
+  says *On verses 11–12*; the five verses none covers say so. The reader
+  follows underneath, so closing uncovers the verse last read about.
 - **Type.** Upright book face in secondary ink, never the maroon italic: the
   scholar's words and the reader's must not be confusable. Quoted Arabic is set
   right to left in Scheherazade, which on web is a renamed cut of its Arabic

@@ -8,7 +8,7 @@
  *
  * ```
  *  28  an information sheet — Home, Settings, Customize (Android's 28dp)
- *  24  a reference sheet — Bookmarks, the word viewer
+ *  24  a reference sheet — Bookmarks, the word viewer, the tafsir
  *  38  the scrolling chapter (reader/scrollGrid.ts)
  *  10  a Mushaf leaf, which is a printed page and keeps its own margin
  * ```

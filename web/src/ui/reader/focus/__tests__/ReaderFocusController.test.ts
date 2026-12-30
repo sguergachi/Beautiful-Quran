@@ -25,7 +25,7 @@ function page(heights: number[]) {
   return scroll
 }
 
-it('finds the verse being read after tafsir folds away in the verses above it', () => {
+it('finds the verse being read after tafsir leaves the verses above it', () => {
   const heights = Array.from({ length: 20 }, () => 400)
   const scroll = page(heights)
   const focus = new ReaderFocusController()

@@ -266,59 +266,42 @@ p.verse-annotation-text:focus-visible {
   opacity: 0;
 }
 .verse-tafsir-inner {
+  display: block;
+  width: 100%;
   min-height: 0;
   overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   font-family: 'Tafsir Arabic', var(--font-body);
   font-size: calc(15px * (0.9 + 0.1 * var(--font-scale, 1)));
   line-height: calc(22px * (0.9 + 0.1 * var(--font-scale, 1)));
   font-feature-settings: var(--features-prose);
   color: var(--ink-rung-secondary);
 }
-.verse-tafsir p {
-  margin: 6px 0 0;
-  overflow-wrap: anywhere;
+.verse-tafsir-inner:focus-visible {
+  outline: 1px dotted currentColor;
 }
 .verse-tafsir-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
   /* A tall U+FDFA on the line cut off reaches up into this one. */
   clip-path: inset(0 0 2px);
-  cursor: pointer;
-}
-.verse-tafsir p[data-kind='heading'] {
-  font-weight: 600;
-  color: var(--ink-rung-body);
-}
-.verse-tafsir p[data-kind='arabic'] {
-  font-size: 1.25em;
-  line-height: 1.8;
-}
-.verse-tafsir button {
-  border: 0;
-  background: none;
-  cursor: pointer;
-  text-align: start;
-  -webkit-tap-highlight-color: transparent;
-}
-.verse-tafsir button:focus-visible {
-  outline: 1px dotted currentColor;
 }
 .verse-tafsir-label {
   display: block;
-  width: 100%;
   /* The commentary is a different voice: the translation's gap above it. */
   padding: calc(var(--voice-gap, 12px) + 4px) 0 4px;
-  font: inherit;
   font-size: 13px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   font-feature-settings: var(--features-small-caps);
   color: var(--ink-rung-muted);
-}
-.verse-tafsir-action {
-  padding: 12px 28px 12px 0;
-  font: 500 14px/20px var(--font-ui);
-  color: var(--accent);
 }

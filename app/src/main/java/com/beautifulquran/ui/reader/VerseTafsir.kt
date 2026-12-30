@@ -7,54 +7,56 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.TafsirPassage
-import com.beautifulquran.domain.tafsirBlocksShown
 import com.beautifulquran.ui.theme.QuranTheme
-import com.beautifulquran.ui.theme.ScheherazadeFontFamily
 import com.beautifulquran.ui.theme.TranslationFontFamily
 import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.quietClickable
 
 /**
- * A scholar's ḥāshiya under the verse (docs/ANNOTATIONS.md): upright book type, where the
- * reader's own note is maroon italic. Folded it is three lines; a tap unfolds it where it
- * stands, a page's worth at a time ([tafsirBlocksShown]). A tap anywhere on it folds it, and so does
- * the [FoldTafsirPill] that floats at the page's foot while it is read.
+ * A scholar's ḥāshiya under the verse (docs/ANNOTATIONS.md): its opening three lines, in upright
+ * book type where the reader's own note is maroon italic. A tap opens the whole on [TafsirPage].
  */
 @Composable
 internal fun VerseTafsir(
     passage: TafsirPassage,
-    /** Taps so far: 0 is folded. */
-    unfolds: Int,
-    onUnfoldsChange: (Int) -> Unit,
     fontScale: Float,
     recess: () -> Float,
-    /** While gathering, every tap chooses the verse instead. */
-    onGatherTap: (() -> Unit)?,
+    /** Given where in the window it stands, as fractions of it. */
+    onTap: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val damped = 0.9f + 0.1f * fontScale
-    val prose = MaterialTheme.typography.bodyMedium.copy(
-        fontFamily = TranslationFontFamily,
-        fontSize = 15.sp * damped,
-        lineHeight = 22.sp * damped,
-        textDirection = TextDirection.Content,
-    )
     val ink = QuranTheme.ink
-    val step = onGatherTap ?: { onUnfoldsChange(unfolds + 1) }
-    val fold = onGatherTap ?: { onUnfoldsChange(0) }
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxWidth().graphicsLayer { alpha = recess() },
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = recess() }
+            .onGloballyPositioned { place[0] = it }
+            .quietClickable(role = Role.Button) {
+                val here = place[0]?.takeIf { it.isAttached }
+                val window = here?.findRootCoordinates()?.size
+                val center = here?.boundsInRoot()?.center
+                onTap(
+                    if (center == null || window == null) Offset(0.5f, 0.5f)
+                    else Offset(center.x / window.width, center.y / window.height),
+                )
+            },
     ) {
         Text(
             text = tafsirLabel(passage).uppercase(),
@@ -62,53 +64,24 @@ internal fun VerseTafsir(
                 fontFamily = TranslationFontFamily, letterSpacing = 1.2.sp,
             ).forCaps(),
             color = ink.muted,
-            modifier = Modifier.fillMaxWidth().quietClickable(
-                role = Role.Button,
-                onClick = if (unfolds == 0) step else fold,
-            ).padding(vertical = 4.dp),
+            modifier = Modifier.padding(vertical = 4.dp),
         )
-        if (unfolds == 0) {
-            Text(
-                text = passage.excerpt,
-                style = prose,
-                color = ink.secondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().quietClickable(onClick = step),
-            )
-            return@Column
-        }
-        val shown = tafsirBlocksShown(passage.blocks, unfolds)
-        passage.blocks.take(shown).forEach { block ->
-            Text(
-                text = block.text,
-                style = when (block.kind) {
-                    TafsirKind.HEADING -> prose.copy(fontWeight = FontWeight.SemiBold)
-                    TafsirKind.PARAGRAPH -> prose
-                    TafsirKind.ARABIC -> prose.copy(
-                        fontFamily = ScheherazadeFontFamily,
-                        fontSize = 20.sp * damped,
-                        lineHeight = 36.sp * damped,
-                    )
-                },
-                color = if (block.kind == TafsirKind.HEADING) ink.body else ink.secondary,
-                modifier = Modifier.fillMaxWidth().quietClickable(onClick = fold),
-            )
-        }
-        if (shown < passage.blocks.size) {
-            Text(
-                text = "Read on",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .quietClickable(role = Role.Button, onClick = step)
-                    .padding(vertical = 12.dp),
-            )
-        }
+        Text(
+            text = passage.excerpt,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = TranslationFontFamily,
+                fontSize = 15.sp * damped,
+                lineHeight = 22.sp * damped,
+                textDirection = TextDirection.Content,
+            ),
+            color = ink.secondary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 /** Whose words these are, and which verses they explain when that is more than this one. */
-internal fun tafsirLabel(passage: TafsirPassage): String =
+private fun tafsirLabel(passage: TafsirPassage): String =
     if (passage.fromAyah == passage.toAyah) "Ibn Kathir"
     else "Ibn Kathir · verses ${passage.fromAyah}–${passage.toAyah}"

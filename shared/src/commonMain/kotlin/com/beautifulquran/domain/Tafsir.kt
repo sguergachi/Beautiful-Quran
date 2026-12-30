@@ -7,10 +7,10 @@ data class TafsirBlock(val kind: TafsirKind, val text: String)
 
 /** One stretch of commentary and the verses it explains, often several at once. */
 data class TafsirPassage(val surahId: Int, val fromAyah: Int, val toAyah: Int, private val html: String) {
-    /** Read when the passage is unfolded: a chapter's together are over a megabyte. */
+    /** Read when the passage is opened: a chapter's together are over a megabyte. */
     val blocks: List<TafsirBlock> by lazy(LazyThreadSafetyMode.NONE) { tafsirBlocks(html).toList() }
 
-    /** Opening words for the folded passage: enough to fill its three lines, without the Arabic. */
+    /** Opening words to set under the verse: enough to fill three lines, without the Arabic. */
     val excerpt: String by lazy(LazyThreadSafetyMode.NONE) { tafsirExcerpt(tafsirBlocks(html)) }
 }
 
@@ -96,31 +96,10 @@ private fun tafsirExcerpt(blocks: Sequence<TafsirBlock>): String = buildString {
 }
 
 /**
- * How many of [blocks] are on the page after [unfolds] taps. The longest passages run to
- * eleven thousand words; set in one go they would hold up the page they are part of.
+ * The passage explaining [ayah], from the chapter's by the last verse each explains. Null for
+ * the few verses none covers.
  */
-fun tafsirBlocksShown(blocks: List<TafsirBlock>, unfolds: Int): Int {
-    var chars = 0
-    for ((index, block) in blocks.withIndex()) {
-        if (chars >= unfolds * UNFOLD_CHARS) return index
-        chars += block.text.length
-    }
-    return blocks.size
-}
-
-/** Where the open passage set under [ayah] stands, in the page's own pixels. */
-data class OpenTafsir(val ayah: Int, val top: Float, val bottom: Float)
-
-/**
- * The verse whose open passage the floating Fold closes: the one filling most of the page
- * between [pageTop] and [pageBottom]. Null when none is really being read, only a last line
- * or two still leaving; a passage too short to fill a quarter of the page counts once whole.
- */
-fun tafsirToFold(open: List<OpenTafsir>, pageTop: Float, pageBottom: Float): Int? {
-    fun shown(passage: OpenTafsir) = minOf(passage.bottom, pageBottom) - maxOf(passage.top, pageTop)
-    return open.filter { shown(it) > 0 && shown(it) >= minOf((pageBottom - pageTop) / 4, it.bottom - it.top) }
-        .maxByOrNull(::shown)?.ayah
-}
+fun tafsirExplaining(passages: Map<Int, TafsirPassage>, ayah: Int): TafsirPassage? =
+    passages[ayah] ?: passages.values.filter { ayah in it.fromAyah..it.toAyah }.minByOrNull { it.toAyah }
 
 private const val EXCERPT_CHARS = 400
-private const val UNFOLD_CHARS = 5_000

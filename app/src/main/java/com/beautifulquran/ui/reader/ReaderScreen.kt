@@ -74,15 +74,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -139,9 +136,8 @@ import com.beautifulquran.data.EnglishLeafText
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.RuntimeCachePhase
+import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.data.model.Surah
-import com.beautifulquran.domain.OpenTafsir
-import com.beautifulquran.domain.tafsirToFold
 import com.beautifulquran.domain.ActiveWord
 import com.beautifulquran.domain.BASMALAH_PLAYLIST_AYAH
 import com.beautifulquran.domain.EnglishVerseAlignments
@@ -1033,28 +1029,11 @@ fun ReaderScreen(
         if (recitingActive || !initialFocusSettled) return@LaunchedEffect
         focusController.holdFocusedAyah(ANNOTATION_FADE_MS + 100)
     }
-    // How far each verse's commentary is unfolded, by verse; folded ones are absent.
-    val tafsirUnfolds = rememberSaveable(renderedSurahId, saver = TafsirUnfoldsSaver) { mutableStateMapOf<Int, Int>() }
-    val tafsirHeights = remember(renderedSurahId) { mutableStateMapOf<Int, Int>() }
-    fun foldTafsir(ayah: Int) {
-        tafsirUnfolds.remove(ayah)
-        focusController.returnToTop(ayah)
-    }
-    val tafsirToFold by remember(renderedSurahId, itemIndexOfAyah) {
-        derivedStateOf {
-            // Folded, as nearly always, this must not follow the scroll.
-            if (tafsirUnfolds.isEmpty()) return@derivedStateOf null
-            val page = listState.layoutInfo
-            val open = tafsirUnfolds.keys.filter { it in tafsirForSurah.value }.mapNotNull { ayah ->
-                val height = tafsirHeights[ayah] ?: return@mapNotNull null
-                val item = page.visibleItemsInfo.firstOrNull { it.index == itemIndexOfAyah[ayah] }
-                    ?: return@mapNotNull null
-                val bottom = item.offset + item.size
-                OpenTafsir(ayah, (bottom - height).toFloat(), bottom.toFloat())
-            }
-            tafsirToFold(open, page.viewportStartOffset.toFloat(), page.viewportEndOffset.toFloat())
-        }
-    }
+    // The verse whose tafsir page lies over the reader; 0 before the first.
+    var tafsirAyah by rememberSaveable(renderedSurahId) { mutableIntStateOf(0) }
+    var showTafsir by rememberSaveable(renderedSurahId) { mutableStateOf(false) }
+    var tafsirRendered by remember { mutableStateOf(false) }
+    var tafsirOrigin by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = rememberCoroutineScope()
     // Stay in the word modifier's LaunchedEffect: advancing the word, pausing,
@@ -1122,11 +1101,14 @@ fun ReaderScreen(
         bookmarkNoteTipRendered,
         ayahRailTipVisible,
         ayahRailTipRendered,
+        showTafsir,
+        tafsirRendered,
     ) {
         onInkOverlayVisibilityChangeLatest.value(
             showRepeatDialog || repeatRendered ||
                 bookmarkNoteTipVisible || bookmarkNoteTipRendered ||
-                ayahRailTipVisible || ayahRailTipRendered,
+                ayahRailTipVisible || ayahRailTipRendered ||
+                showTafsir || tafsirRendered,
         )
     }
     DisposableEffect(Unit) {
@@ -1135,6 +1117,7 @@ fun ReaderScreen(
     // System Back must dismiss the bleed, not pop the paper stack beneath it
     // (MainActivity's stack BackHandlers fire otherwise — see overlay backs there).
     BackHandler(enabled = showRepeatDialog) { showRepeatDialog = false }
+    BackHandler(enabled = showTafsir) { showTafsir = false }
     BackHandler(enabled = bookmarkNoteTipVisible) {
         viewModel.dismissBookmarkNoteTip()
         bookmarkNoteTipOpen = false
@@ -4040,12 +4023,11 @@ fun ReaderScreen(
                                 // A chapter change lands a moment before its own commentary.
                                 tafsir = tafsirForSurah.value[ayah.number]
                                     ?.takeIf { it.surahId == ayah.surahId },
-                                tafsirUnfolds = tafsirUnfolds[ayah.number] ?: 0,
-                                onTafsirUnfoldsChange = { unfolds ->
-                                    if (unfolds == 0) foldTafsir(ayah.number)
-                                    else tafsirUnfolds[ayah.number] = unfolds
+                                onOpenTafsir = { from ->
+                                    tafsirOrigin = from
+                                    tafsirAyah = ayah.number
+                                    showTafsir = true
                                 },
-                                onTafsirHeight = { tafsirHeights[ayah.number] = it },
                                 annotationsHidden = recitingActive,
                                 reciting = recitingActive,
                                 onAnnotationDelete = {
@@ -4267,12 +4249,6 @@ fun ReaderScreen(
                     FloatingPaperControl(visible = showScrollBack) {
                         ScrollBackPill(onClick = ::scrollBackDown)
                     }
-                    // The last to ask for the foot: the others are passing offers.
-                    FloatingPaperControl(
-                        visible = tafsirToFold != null && !recitingActive && !scrollBackSlotTaken && !showScrollBack,
-                    ) {
-                        FoldTafsirPill(onClick = { tafsirToFold?.let(::foldTafsir) })
-                    }
                 }
             }
 
@@ -4338,6 +4314,32 @@ fun ReaderScreen(
         if (!mushafMode) {
             HeaderPanelSlot(header, playbackBarBodyHeight, Modifier.zIndex(1.75f)) { room ->
                 readerPanels(room, Modifier)
+            }
+        }
+
+        val tafsirChapter = uiState.content?.takeIf { it.surah.id == renderedSurahId }
+        InkRevealOverlay(
+            visible = showTafsir && tafsirChapter != null,
+            backgroundColor = contrastingOverlayColorScheme(LocalThemeMode.current).background,
+            modifier = Modifier.zIndex(1.8f),
+            originX = tafsirOrigin.x,
+            originY = tafsirOrigin.y,
+            onRenderedChange = { tafsirRendered = it },
+        ) {
+            if (tafsirChapter != null) {
+                TafsirPage(
+                    chapter = tafsirChapter,
+                    ayah = tafsirAyah,
+                    passages = tafsirForSurah.value,
+                    fontScale = settings.fontScale,
+                    useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
+                    onAyahChange = { ayah ->
+                        tafsirAyah = ayah
+                        // The reader keeps up beneath, so closing uncovers the verse just read about.
+                        scope.launch { focusController.focus(ayah, animate = false) }
+                    },
+                    onClose = { showTafsir = false },
+                )
             }
         }
 
@@ -4509,8 +4511,3 @@ private fun InkFrameRateVote(high: Boolean) {
             .then(if (advancing) Modifier.preferredFrameRate(category) else Modifier),
     )
 }
-
-private val TafsirUnfoldsSaver = listSaver<SnapshotStateMap<Int, Int>, Int>(
-    save = { unfolds -> unfolds.flatMap { (ayah, taps) -> listOf(ayah, taps) } },
-    restore = { saved -> mutableStateMapOf(*saved.chunked(2) { (ayah, taps) -> ayah to taps }.toTypedArray()) },
-)

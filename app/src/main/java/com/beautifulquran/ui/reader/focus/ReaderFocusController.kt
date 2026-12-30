@@ -231,16 +231,6 @@ class ReaderFocusController internal constructor(
         } while (nanos - startNanos < durationMs * 1_000_000L)
     }
 
-    /**
-     * Shows [ayahNumber] from its start if that has scrolled off, in the same frame its long
-     * commentary folds: the list would otherwise land some verses further on.
-     */
-    fun returnToTop(ayahNumber: Int) {
-        val itemIndex = itemIndexOfAyah[ayahNumber] ?: return
-        val top = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == itemIndex }?.offset ?: return
-        if (top < 0) listState.requestScrollToItem(itemIndex)
-    }
-
     /** Two measured passes absorb layout settling after the first glide. */
     private suspend fun keepBoundsInView(
         measureInViewport: () -> Pair<Float, Float>?,

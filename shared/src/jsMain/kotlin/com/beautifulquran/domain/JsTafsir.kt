@@ -22,15 +22,3 @@ private fun blockObject(block: TafsirBlock): dynamic {
     o.text = block.text
     return o
 }
-
-/** Index into [tops] / [bottoms] of the open passage the floating Fold closes, or -1. */
-@JsExport
-fun tafsirIndexToFold(tops: Array<Double>, bottoms: Array<Double>, pageTop: Double, pageBottom: Double): Int =
-    tafsirToFold(
-        tops.indices.map { OpenTafsir(it, tops[it].toFloat(), bottoms[it].toFloat()) },
-        pageTop.toFloat(), pageBottom.toFloat(),
-    ) ?: -1
-
-@JsExport
-fun tafsirBlocksOnPage(blocks: Array<dynamic>, unfolds: Int): Int =
-    tafsirBlocksShown(blocks.map { TafsirBlock(TafsirKind.PARAGRAPH, it.text as String) }, unfolds)

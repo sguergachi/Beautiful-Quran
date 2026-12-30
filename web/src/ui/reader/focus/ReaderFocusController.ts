@@ -320,7 +320,7 @@ export class ReaderFocusController {
   private ensureCache() {
     const el = this.scrollEl
     if (!el) return
-    // The height tells of a verse that grew or shrank in place, as a passage of tafsir unfolds.
+    // The height tells of a verse that grew or shrank in place, as commentary comes and goes.
     if (this.cacheValid && this.blockOrder.length > 0 && el.scrollHeight === this.cachedHeight) {
       // Cheap staleness check: first cached node still connected.
       const first = this.blockGeom.get(this.blockOrder[0]!)

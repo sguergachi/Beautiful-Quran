@@ -75,6 +75,7 @@ beforeEach(() => {
     player: playback as typeof app.state.player,
     activeWord: null,
     rootViewer: null,
+    tafsirPage: null,
   }
   timingState().timingSegments = new Map([[1, firstPass]])
   timingState().prepared = new Map([[1, PreparedTimings.prepare(firstPass)]])

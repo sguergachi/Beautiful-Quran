@@ -497,8 +497,7 @@ Hard rules:
   `FloatingPaperControl` (same enter / exit slide+fade and **10 dp** bottom
   inset): the reader's **return-to-ayah roundel**, and the **return pills**
   — the stack-level **Back-to** pill after a concordance jump and the
-  reader's **Back to start** (see "Chapter place") — and the open tafsir's
-  **Fold** (ANNOTATIONS.md). Return pills are
+  reader's **Back to start** (see "Chapter place"). Return pills are
   controls, not ornament: the NEXT / Open pill's opaque green wash, 44 dp
   stadium, sans `labelLarge` verb and a leading 1.6 dp chevron
   (`ReturnPill`), the destination's reference in green ink, edged with the
@@ -842,6 +841,7 @@ that use it today / by design:
 |---|---|---|
 | Repeat range | Player-bar repeat control | The repeat-mode / range question |
 | [Root Word Viewer](ROOT_VIEWER.md) | Long-pressed word | Root, form, and concordance for that word |
+| [Tafsir](ANNOTATIONS.md#tafsir) | Tapped commentary under a verse | That verse and all Ibn Kathir says of it, with the verses either side |
 | [Timings Lab](TIMINGS_LAB.md) | Long-pressed word (developer mode only) | The timing workbench |
 | Ornaments Lab | Settings → Developer (developer mode only) | The procedural ornament generator workbench — explore/design/save seeds |
 | [Share Send page](SHARE.md) | Share host / gather mode (not on player bar) | Ordered selection + text/image share (video later) |
@@ -1416,7 +1416,7 @@ vertical rules, and its margin says what kind of sheet it is:
 | Margin | Sheets |
 |---|---|
 | 28 | information: Home (its ribbon lane), Settings, Customize, Reciters, Downloads |
-| 24 | reference: Bookmarks, the word viewer |
+| 24 | reference: Bookmarks, the word viewer, the tafsir |
 | 38 | the scrolling chapter |
 | 10 | a Mushaf leaf, which is a printed page and keeps its own |
 

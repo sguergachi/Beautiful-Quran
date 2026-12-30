@@ -80,6 +80,7 @@ interface Props {
   isEditingAnnotation?: boolean
   annotationsHidden?: boolean
   tafsir?: TafsirPassage | null
+  onOpenTafsir?: (ayah: number, at: { x: number; y: number }) => void
   recededForAnnotationEdit?: boolean
   onAnnotationChange?: (text: string) => void
   onAnnotationEditDone?: (ayah: number) => void
@@ -186,6 +187,7 @@ function AyahBlockInner({
   isEditingAnnotation = false,
   annotationsHidden = false,
   tafsir = null,
+  onOpenTafsir,
   recededForAnnotationEdit = false,
   onAnnotationChange,
   onAnnotationEditDone,
@@ -547,12 +549,12 @@ function AyahBlockInner({
           passage={tafsir}
           hidden={annotationsHidden}
           // Gathering, the commentary is part of the verse's tap target.
-          onGatherTap={gathering
-            ? () => {
-                paperToggleHaptic(gatherOrdinal == null)
-                onVerseBodyTap?.()
-              }
-            : undefined}
+          onOpen={(at) => {
+            if (gathering) {
+              paperToggleHaptic(gatherOrdinal == null)
+              onVerseBodyTap?.()
+            } else onOpenTafsir?.(ayah.number, at)
+          }}
         />
       ) : null}
     </article>

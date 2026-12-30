@@ -93,6 +93,17 @@ import { opensWithVoice } from './opensWithVoice'
 
 export type Sheet = 'bookmarks' | 'home' | 'reader' | 'settings'
 
+/** The verse whose tafsir is open, and where on the sheet its ink spreads from (0–1). */
+export interface TafsirPageState {
+  chapter: SurahContent
+  ayah: number
+  origin: { x: number; y: number }
+}
+
+/** Whether a reference page, the word viewer's or the tafsir's, lies over the reader. */
+export const referencePageOpen = (state: Pick<AppState, 'rootViewer' | 'tafsirPage'>) =>
+  state.rootViewer != null || state.tafsirPage != null
+
 export interface RootViewerState {
   surahId: number
   ayah: number
@@ -186,6 +197,9 @@ export interface AppState {
   rootViewer: RootViewerState | null
   /** True while the ink-bleed exit hole is animating; data stays until it ends. */
   rootViewerClosing: boolean
+  tafsirPage: TafsirPageState | null
+  /** As [rootViewerClosing]. */
+  tafsirPageClosing: boolean
   followEnabled: boolean
   /**
    * Session-only verse the reader should settle on when a chapter opens.
@@ -314,6 +328,8 @@ class AppStore {
     hasTimings: false,
     rootViewer: null,
     rootViewerClosing: false,
+    tafsirPage: null,
+    tafsirPageClosing: false,
     followEnabled: true,
     openAyah: 1,
     readingPlace: null,
@@ -457,7 +473,7 @@ class AppStore {
     const sheet = deriveSheet(stackLayer, this.hasReader())
     // Popping Settings reveals its original paper, including an open word sheet.
     if (this.state.sheet !== 'settings' && (sheet === 'home' || sheet === 'bookmarks')) {
-      this.closeRootViewer(false)
+      this.closeReferencePage(false)
     }
     const leave = onLeaveReaderSheet(this.state.gathering && leavesReader(
       bookSpreadEnabled(window.matchMedia(BOOK_SPREAD_QUERY).matches, this.state.settings.pagePresentation),
@@ -483,6 +499,10 @@ class AppStore {
     // Match Android: only consume back while the bleed is open (not mid-exit).
     if (this.state.rootViewer && !this.state.rootViewerClosing) {
       this.closeRootViewer()
+      return
+    }
+    if (this.state.tafsirPage && !this.state.tafsirPageClosing) {
+      this.closeTafsir()
       return
     }
     if (this.state.gathering && readerVisible(
@@ -868,6 +888,8 @@ class AppStore {
       this.stopWordAudition(true)
     }
 
+    const tafsirPageClosing = this.state.tafsirPage != null
+
     // Same chapter already loaded — peel only (no remount). The CSS sheet
     // glide is the whole point of this path.
     if (this.state.content?.surah.id === surahId) {
@@ -888,6 +910,7 @@ class AppStore {
         followEnabled: withVoice,
         rootViewer: this.state.rootViewer,
         rootViewerClosing,
+        tafsirPageClosing,
         pendingSearchFlash: flash,
       })
       // Paused: Play goes on from the verse asked for (Android's parked jump).
@@ -929,6 +952,7 @@ class AppStore {
       followEnabled: true,
       rootViewer: this.state.rootViewer,
       rootViewerClosing,
+      tafsirPageClosing,
       pendingSearchFlash: flash,
     })
 
@@ -1133,7 +1157,7 @@ class AppStore {
     if (!this.state.settings.autoplayNextChapter || next > this.state.surahs.length) return
     if (this.state.content?.surah.id !== finished) return
     const readerWatching = this.state.stackLayer === READER_LAYER && !document.hidden &&
-      this.state.rootViewer == null && this.state.settings.readingLayout === 'scroll'
+      !referencePageOpen(this.state) && this.state.settings.readingLayout === 'scroll'
     if (!readerWatching) {
       this.playOnNow(next)
       return
@@ -1373,8 +1397,39 @@ class AppStore {
     this.set({ rootViewer: null, rootViewerClosing: false })
   }
 
+  /** Opens the tafsir on [ayah], or turns the open page to it. */
+  openTafsir(ayah: number, origin: TafsirPageState['origin']) {
+    const chapter = this.state.content
+    if (!chapter) return
+    // The two share one place over the reader.
+    this.finishCloseRootViewer()
+    const open = this.state.tafsirPageClosing ? null : this.state.tafsirPage
+    this.set({ tafsirPage: { chapter, ayah, origin: open?.origin ?? origin }, tafsirPageClosing: false })
+  }
+
+  stepTafsir(ayah: number) {
+    const page = this.state.tafsirPage
+    if (!page || this.state.tafsirPageClosing) return
+    this.set({ tafsirPage: { ...page, ayah } })
+  }
+
+  closeTafsir() {
+    if (this.state.tafsirPage && !this.state.tafsirPageClosing) this.set({ tafsirPageClosing: true })
+  }
+
+  finishCloseTafsir() {
+    if (this.state.tafsirPage) this.set({ tafsirPage: null, tafsirPageClosing: false })
+  }
+
+  /** Closes whichever reference page is open; [resumeReading] as for [closeRootViewer]. */
+  closeReferencePage(resumeReading = true) {
+    this.closeRootViewer(resumeReading)
+    this.closeTafsir()
+  }
+
   openRootViewer(surahId: number, ayah: number, word: Word, origin: 'recto' | 'verso' = 'recto') {
     this.stopWordAudition(true)
+    this.finishCloseTafsir()
     // Android pauseForRootViewer: capture when this chapter is on the player
     // (playing or paused) so exit can restore a full queue after word audition.
     const ps = this.state.player
