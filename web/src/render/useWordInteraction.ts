@@ -31,7 +31,13 @@ export function useWordInteraction(onPlay: () => void, onHold: () => void) {
   const start = useRef<{ x: number; y: number } | null>(null)
   const held = useRef(false)
 
+  // A second finger is a pinch: the word under the first is not being held.
+  const secondFinger = useRef((event: globalThis.PointerEvent) => {
+    if (!event.isPrimary) clearHold()
+  })
+
   const clearHold = () => {
+    window.removeEventListener('pointerdown', secondFinger.current, true)
     if (holdTimer.current == null) return
     window.clearTimeout(holdTimer.current)
     holdTimer.current = null
@@ -44,6 +50,8 @@ export function useWordInteraction(onPlay: () => void, onHold: () => void) {
     held.current = false
     start.current = { x: event.clientX, y: event.clientY }
     clearHold()
+    if (!event.isPrimary) return
+    window.addEventListener('pointerdown', secondFinger.current, true)
     holdTimer.current = window.setTimeout(() => {
       held.current = true
       holdTimer.current = null

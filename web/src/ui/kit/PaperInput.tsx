@@ -11,6 +11,7 @@ type Props = {
   'aria-label'?: string
   className?: string
   autoFocus?: boolean
+  enterKeyHint?: 'search' | 'done'
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
   onFocus?: (e: FocusEvent<HTMLInputElement>) => void
   onBlur?: (e: FocusEvent<HTMLInputElement>) => void
@@ -27,6 +28,7 @@ export function PaperInput({
   onValueChange,
   className,
   autoFocus,
+  enterKeyHint,
   onKeyDown,
   onFocus,
   onBlur,
@@ -43,6 +45,7 @@ export function PaperInput({
       value={value}
       aria-label={ariaLabel}
       autoFocus={autoFocus}
+      enterKeyHint={enterKeyHint}
       className={['paper-input', className].filter(Boolean).join(' ')}
       onValueChange={(next) => onValueChange(next)}
       onKeyDown={onKeyDown}

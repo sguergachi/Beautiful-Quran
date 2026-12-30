@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
-import { exceedsWordHoldSlop } from '../../render/useWordInteraction'
 import { appStore, shallowEqual, useAppSelector } from '../../store/appStore'
 import { ForwardChevron } from '../kit/DisclosureChevron'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
@@ -7,6 +6,7 @@ import { paperSelectHaptic } from '../kit/paperHaptics'
 import { reciterVoiceLine } from '../../data/models'
 import { openReciters } from '../settings/openReciters'
 import { PICKER_SETTLE_MS, PULL_CLOSE_PX, pullCloses, pullStep, reciterQuickPicks } from './reciterQuickPicks'
+import { swallowTap } from './swallowTap'
 import './reciterPicker.css'
 
 const PANEL_ID = 'reciter-panel'
@@ -199,38 +199,4 @@ function pullToClose(panel: HTMLElement, list: HTMLElement, onClose: () => void)
     panel.removeEventListener('touchend', onEnd)
     panel.removeEventListener('touchcancel', onEnd)
   }
-}
-
-/** The touch that folded the picker still drags the page, but as a tap or a
- * hold it does nothing more: a word under it neither plays nor opens. */
-function swallowTap(down: PointerEvent) {
-  const target = down.target as Element
-  const done = new AbortController()
-  const options = { capture: true, signal: done.signal }
-  const letGo = () => target.dispatchEvent(
-    new PointerEvent('pointercancel', { bubbles: true, pointerId: down.pointerId }),
-  )
-  const hold = window.setTimeout(letGo, 300)
-  const dragged = () => {
-    window.clearTimeout(hold)
-    done.abort()
-  }
-  window.addEventListener('pointermove', (event) => {
-    if (exceedsWordHoldSlop({ x: down.clientX, y: down.clientY }, { x: event.clientX, y: event.clientY })) dragged()
-  }, options)
-  window.addEventListener('pointercancel', (event) => { if (event.isTrusted) dragged() }, options)
-  window.addEventListener('pointerup', (event) => {
-    window.clearTimeout(hold)
-    event.stopPropagation()
-    letGo()
-  }, options)
-  window.addEventListener('click', (event) => {
-    if (event.detail > 0) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    done.abort()
-  }, options)
-  // No click came (the row moved): the next touch is its own.
-  window.setTimeout(() => window.addEventListener('pointerdown', dragged, options), 0)
 }

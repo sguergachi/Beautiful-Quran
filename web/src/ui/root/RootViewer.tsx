@@ -7,6 +7,7 @@ import { useBookSpread, useLooseSheetSlot } from '../paper/bookSpread'
 import { SHEET_LAY_SCHEDULE, playFlip } from '../paper/pageTurnSounds'
 import { appStore, useAppSelector, type RootViewerState } from '../../store/appStore'
 import { IconClose, IconVolumeUp } from '../icons/PlaybackIcons'
+import { useBackClose } from '../backStack'
 import { DisclosureChevron } from '../kit/DisclosureChevron'
 import { featureSummary, posLabel, spacedRoot } from './morphologyLabels'
 import {
@@ -143,6 +144,7 @@ export function RootViewer() {
   const slot = useLooseSheetSlot()
   const sheet = spread && slot != null
   const open = rv != null
+  useBackClose(open && !closing, () => appStore.closeRootViewer())
 
   useEffect(() => {
     if (!closing) return

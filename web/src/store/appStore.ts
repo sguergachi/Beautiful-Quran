@@ -742,9 +742,20 @@ class AppStore {
     this.prepared = new Map()
     // The new voice takes over where the old one was, in the whole chapter:
     // a repeat range set before it must still find its first verse.
-    player.loadSurah(content, reciter, 1, { warm: playing, quiet: true })
-    if (playing) void player.playLoadedFromAyah(Math.max(1, ayah))
-    else if (ayah > 1) void player.seekToAyah(ayah)
+    if (np != null && !loaded && this.state.player.isPlaying) {
+      // The voice is in another chapter: it goes on there in the new reciter,
+      // and this page's queue waits for a Play here.
+      player.loadSurah(QuranRepository.surahContent(np.surahId), reciter, 1, { warm: true, quiet: true })
+      void player.playLoadedFromAyah(Math.max(1, np.ayah))
+      this.loadOpenAudio = () => {
+        this.loadOpenAudio = null
+        player.loadSurah(content, reciter, this.state.openAyah, { warm: false, quiet: true })
+      }
+    } else {
+      player.loadSurah(content, reciter, 1, { warm: playing, quiet: true })
+      if (playing) void player.playLoadedFromAyah(Math.max(1, ayah))
+      else if (ayah > 1) void player.seekToAyah(ayah)
+    }
     this.set({ hasTimings: false })
     await this.loadTimings(reciter, surahId, Math.max(1, ayah), token)
   }
@@ -927,7 +938,14 @@ class AppStore {
     // been handed to the browser. Neither can delay chapter navigation.
     this.loadOpenAudio = () => {
       this.loadOpenAudio = null
-      if (token === this.openToken) player.loadSurah(content, reciter, ayah, { warm: false, quiet: true })
+      if (token !== this.openToken) return
+      // Back on the voice's own chapter, its queue and place are already here.
+      const held = this.state.player.nowPlaying
+      if (held != null && held.surahId === surahId && held.reciterId === reciter.id) {
+        if (!followsVoice && !this.state.player.isPlaying && held.ayah !== openAyah) void this.seekToAyah(openAyah)
+        return
+      }
+      player.loadSurah(content, reciter, ayah, { warm: false, quiet: true })
     }
     // A page in the background is given no frames, and nothing to wait for.
     const afterFrame = document.hidden
@@ -935,6 +953,10 @@ class AppStore {
       : (run: () => void) => void requestAnimationFrame(run)
     afterFrame(() => {
       const runAudio = () => {
+        // A voice reciting another chapter keeps the player (Android): this
+        // one is queued only when something here is asked to play.
+        const voice = this.state.player.nowPlaying
+        if (this.state.player.isPlaying && voice != null && voice.surahId !== surahId) return
         if (token === this.openToken) this.loadOpenAudio?.()
       }
       setTimeout(runAudio, 0)
@@ -1073,6 +1095,7 @@ class AppStore {
   async playAyah(ayah: number, includeBasmalah = ayah === 1) {
     // Not a word tap: an ordinary download wait covers the page again.
     this.endWordTapWait()
+    this.loadOpenAudio?.()
     this.noteInkRestart(ayah, 0)
     await player.playFrom(ayah, includeBasmalah && ayah === 1)
     const surahId = this.state.content?.surah.id
@@ -1086,6 +1109,7 @@ class AppStore {
    * the ayah start (no basmalah preface).
    */
   async playFromWord(ayah: number, wordPosition: number) {
+    this.loadOpenAudio?.()
     this.beginWordTapWait()
     const startMs = this.segmentStartMs(ayah, wordPosition)
     if (startMs != null) {
@@ -1181,6 +1205,17 @@ class AppStore {
     const prepared = this.ensurePrepared(ayah)
     const segment = prepared?.segments.find((s) => s.position === wordPosition)
     return segment != null ? segment.startMs : null
+  }
+
+  /** Play/Pause for a voice in another chapter than the page's. */
+  async toggleVoice() {
+    await player.toggle()
+  }
+
+  /** Repeat for a voice elsewhere (Android `nextRepeatMode`): off, verse, chapter; a range ends. */
+  cycleRepeat() {
+    const mode = this.state.player.repeatMode
+    player.setRepeatMode(mode === 'off' ? 'ayah' : mode === 'ayah' ? 'surah' : 'off', null)
   }
 
   async next() {
@@ -1365,6 +1400,11 @@ class AppStore {
   }
 
   openRootViewer(surahId: number, ayah: number, word: Word, origin: 'recto' | 'verso' = 'recto') {
+    // A touch hold can fire both the hold timer and the browser's own context
+    // menu: the second must not re-capture the voice it has just paused.
+    const open = this.state.rootViewer
+    if (open && !this.state.rootViewerClosing && open.surahId === surahId && open.ayah === ayah &&
+      open.position === word.position) return
     this.stopWordAudition(true)
     // Android pauseForRootViewer: capture when this chapter is on the player
     // (playing or paused) so exit can restore a full queue after word audition.

@@ -32,6 +32,7 @@ import {
 import { assetUrl } from '../assetUrl'
 import { useSheetFocus } from './paper/sheetFocus'
 import { useVerseRoute } from './useVerseRoute'
+import { useBackClose } from './backStack'
 import { STACK_SWIPE_AXIS_BIAS, stackDragPosition, stackDragRange, stackSwipeDestination } from './paper/stackSwipe'
 
 /** True while the URL hash routes to the Ornaments Lab (`#lab`). */
@@ -120,6 +121,8 @@ export function App() {
   const skipReader = (fromStack.current <= COVER_LAYER && stack === SETTINGS_LAYER) ||
     (fromStack.current === SETTINGS_LAYER && stack <= COVER_LAYER)
   const hasReader = hasReaderOpen(state.content, state.sheet)
+  // Android Back: Settings and Bookmarks lie over the page and peel off it.
+  useBackClose(entranceDone && (stack === SETTINGS_LAYER || stack === BOOKMARKS_LAYER), () => appStore.goBack())
   // The gather bar slides away over the reader's own player; the pinned one
   // would cover it, so it waits until the slide is done.
   const gatherBarOnPage = useLinger(useAppSelector((s) => s.gathering), GATHER_BAR_EXIT_MS)
@@ -219,6 +222,12 @@ export function App() {
 
   const beginBookmarkSwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!spread) {
+      // A second finger is a pinch, never a page turn.
+      if (!event.isPrimary) {
+        swipeStart.current = null
+        releaseStackDrag()
+        return
+      }
       // Phone: any sheet turns by a sideways stroke (Android paperStackDrag).
       // Controls that use a horizontal drag themselves claim it first.
       if (event.pointerType === 'mouse' && event.button !== 0) return
