@@ -25,7 +25,7 @@ function setup(saved: StoredTafsir | null = null) {
       row(1, '1:1', 1, '<p>Opening</p>'),
     ] }),
   }
-  const cache = new TafsirCache('https://content.example', store, (async (url: string) => {
+  const cache = new TafsirCache('ibn_kathir', 'https://content.example', store, (async (url: string) => {
     paths.push(url)
     return answers[url.includes('/snapshots/') ? 'snapshot' : 'sync']!()
   }) as unknown as typeof fetch, () => now, 1)
@@ -54,13 +54,13 @@ describe('TafsirCache', () => {
 
     later(6 * DAY + 1)
     answers.sync = () => Response.json(page([
-      { type: 'ROW_UPDATE', ...resource, record_type: 'tafsir', record_key: '1', data: row(1, '1:1', 1, '<p>Changed</p>') },
+      { type: 'ROW_UPDATE', ...resource, record_type: 'tafsir', record_key: '1', data: row(1, '1:1', 1, '<p>Changed.</p>') },
       { type: 'ROW_DELETE', ...resource, record_type: 'tafsir', record_key: '6205' },
     ], 'second'))
     await cache.refreshIfNeeded(true)
     expect(paths).toHaveLength(1)
     expect(paths[0]).toContain('sync_token=token')
-    expect(cache.passages(1).get(1)?.excerpt()).toBe('Changed')
+    expect(cache.passages(1).get(1)?.excerpt()).toBe('Changed.')
     expect(cache.passages(108).size).toBe(0)
   })
 

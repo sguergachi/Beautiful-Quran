@@ -23,6 +23,7 @@
       "showWordGloss",
       "skipRepeatedBasmalah",
       "soundEffectsEnabled",
+      "tafsirEdition",
       "tafsirEnabled",
       "themeMode",
       "verseGapSeconds",
@@ -140,6 +141,10 @@
         "type": "boolean",
         "default": true
       },
+      "tafsirEdition": {
+        "type": "TafsirEdition",
+        "default": "ibn_kathir"
+      },
       "tafsirEnabled": {
         "type": "boolean",
         "default": false
@@ -192,6 +197,11 @@
         "arabic_english",
         "english_only",
         "arabic_only"
+      ],
+      "TafsirEdition": [
+        "ibn_kathir",
+        "mufti_shafi",
+        "wahiduddin_khan"
       ],
       "ThemeMode": [
         "system",

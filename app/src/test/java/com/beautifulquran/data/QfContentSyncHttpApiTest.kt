@@ -13,7 +13,7 @@ class QfContentSyncHttpApiTest {
         val row = """{"id":9,"verse_id":6205,"verse_key":"108:1","start_verse_id":6205,"end_verse_id":6207,"text":"<p>Text</p>"}"""
         val api = QfContentSyncHttpApi(
             "https://content.example",
-            resources = setOf(TAFSIR_RESOURCE),
+            resources = setOf(TafsirEdition.IBN_KATHIR.resource),
             supplementVerses = emptyList(),
             transport = { path ->
                 paths += path
@@ -32,7 +32,7 @@ class QfContentSyncHttpApiTest {
         assertEquals(2, paths.size)
         assertTrue(paths.first().endsWith("resources=tafsirs%3A169"))
         assertEquals(TAFSIR_RECORD, saved.recordType)
-        val passage = parseTafsirRow(saved.payload)!!
+        val passage = parseTafsirRow(TafsirEdition.IBN_KATHIR, saved.payload)!!
         assertEquals(listOf(108, 1, 3), listOf(passage.surahId, passage.fromAyah, passage.toAyah))
     }
 

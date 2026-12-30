@@ -31,7 +31,7 @@ beforeAll(async () => {
   vi.doMock('../data/runtimeMushaf', () => ({ runtimeMushafCache: {
     subscribe: vi.fn(), subscribeDiagnostics: vi.fn(),
   } }))
-  vi.doMock('../data/tafsir', () => ({ tafsirCache: { subscribe: vi.fn() } }))
+  vi.doMock('../data/tafsir', () => ({ tafsirs: { subscribe: vi.fn() } }))
   vi.doMock('../data/readingEnglish', () => ({ readingEnglish: { subscribe: vi.fn() } }))
   vi.doMock('../data/repository', () => ({ QuranRepository: {
     timings: (id: number, surah: number) => corpora.get(`${id}:${surah}`) ?? new Map(),

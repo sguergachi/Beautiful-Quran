@@ -37,6 +37,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -50,11 +51,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.beautifulquran.data.ChapterTafsir
+import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.model.Ayah
 import com.beautifulquran.data.model.SurahContent
 import com.beautifulquran.domain.TafsirBlock
 import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.TafsirPassage
+import com.beautifulquran.domain.source
 import com.beautifulquran.domain.tafsirExplaining
 import com.beautifulquran.ui.rootviewer.ProseMeasure
 import com.beautifulquran.ui.rootviewer.RootSectionTitle
@@ -72,6 +76,7 @@ import com.beautifulquran.ui.theme.absorbPointerEvents
 import com.beautifulquran.ui.theme.contrastingOverlayAccents
 import com.beautifulquran.ui.theme.contrastingOverlayColorScheme
 import com.beautifulquran.ui.theme.contrastingOverlayInk
+import com.beautifulquran.ui.theme.forCaps
 import com.beautifulquran.ui.theme.lining
 import com.beautifulquran.ui.theme.quietClickable
 import com.beautifulquran.ui.theme.quranTextFontFamily
@@ -79,13 +84,8 @@ import com.beautifulquran.ui.theme.typeScale
 import com.beautifulquran.ui.theme.verticalFadingEdges
 import kotlinx.coroutines.launch
 
-private const val IBN_KATHIR_HELP =
-    "Ismail ibn Kathir of Damascus (d. 1373) explains the Quran by the Quran first, then by the " +
-        "Prophet's words and those of the first generations. This is the abridged English edition, " +
-        "from Quran Foundation."
-
 /**
- * One verse and all that Ibn Kathir says of it, revealed by the reader's ink bleed and laid out as
+ * One verse and all that one scholar says of it, revealed by the reader's ink bleed and laid out as
  * the Root Word Viewer is: the verse stands where the held word does. See docs/ANNOTATIONS.md.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,14 +93,21 @@ private const val IBN_KATHIR_HELP =
 internal fun TafsirPage(
     chapter: SurahContent,
     ayah: Int,
-    /** The chapter's, by the last verse each explains. */
-    passages: Map<Int, TafsirPassage>,
+    tafsir: ChapterTafsir,
     fontScale: Float,
     useArabicIndicDigits: Boolean,
     onAyahChange: (Int) -> Unit,
+    onEditionChange: (TafsirEdition) -> Unit,
     onClose: () -> Unit,
 ) {
-    val list = remember(ayah) { LazyListState() }
+    // Changing the scholar leaves the page where it stands.
+    val lists = remember(ayah) { mutableMapOf<TafsirEdition, LazyListState>() }
+    val list = lists.getOrPut(tafsir.edition) {
+        Snapshot.withoutReadObservation {
+            lists.values.lastOrNull()
+                ?.let { LazyListState(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) } ?: LazyListState()
+        }
+    }
     val pastOpening by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val scope = rememberCoroutineScope()
     LightStatusBarIconsWhileShown()
@@ -132,13 +139,14 @@ internal fun TafsirPage(
             bottomBar = { VerseSteps(ayah, chapter.ayahs.size, onAyahChange) },
         ) { padding ->
             AnimatedContent(
-                targetState = ayah to list,
+                targetState = Reading(ayah, tafsir, list),
+                contentKey = { it.list },
                 transitionSpec = { fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(110)) },
                 contentAlignment = Alignment.TopCenter,
                 label = "tafsir verse",
                 modifier = Modifier.fillMaxSize().padding(padding),
-            ) { (shown, shownList) ->
-                val passage = remember(shown, passages) { tafsirExplaining(passages, shown) }
+            ) { (shown, shownTafsir, shownList) ->
+                val passage = remember(shown, shownTafsir) { tafsirExplaining(shownTafsir.passages, shown) }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         state = shownList,
@@ -154,7 +162,9 @@ internal fun TafsirPage(
                             }
                         }
                         item(key = "title") {
-                            ProseMeasure(Modifier.padding(top = 40.dp, bottom = 6.dp)) { CommentaryTitle(passage) }
+                            ProseMeasure(Modifier.padding(top = 40.dp, bottom = 6.dp)) {
+                                CommentaryTitle(shownTafsir, passage, onEditionChange)
+                            }
                         }
                         items(passage?.blocks.orEmpty()) { block -> ProseMeasure { CommentaryBlock(block, fontScale) } }
                     }
@@ -163,6 +173,8 @@ internal fun TafsirPage(
         }
     }
 }
+
+private data class Reading(val ayah: Int, val tafsir: ChapterTafsir, val list: LazyListState)
 
 /** The overlay swaps the sheet out from under its content, so it swaps the ink ladder and accents too. */
 @Composable
@@ -186,6 +198,8 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
     val damped = 0.9f + 0.1f * fontScale
     val gold = LocalQuranAccents.current.gold
     val bookFace = TranslationFontFamily
+    // The reader's own proportion of mark to verse.
+    val markStyle = SpanStyle(color = gold, fontSize = 25.sp * damped * 20f / 30f)
     Text(
         text = "${chapter.surah.nameTransliteration} ${chapter.surah.id}:${verse.number}",
         style = MaterialTheme.typography.bodyMedium.lining(),
@@ -194,17 +208,17 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     )
     Text(
-        text = remember(verse, useArabicIndicDigits, gold) {
+        text = remember(verse, useArabicIndicDigits, markStyle) {
             buildAnnotatedString {
                 append(verse.text)
-                append(" ")
-                appendAyahNumberMark(verse.number, useArabicIndicDigits, SpanStyle(color = gold), bookFace, ltr = false)
+                append("\u00A0")
+                appendAyahNumberMark(verse.number, useArabicIndicDigits, markStyle, bookFace, ltr = false)
             }
         },
         style = TextStyle(
             fontFamily = quranTextFontFamily(chapter.riwaya),
-            fontSize = 30.sp * damped,
-            lineHeight = 58.sp * damped,
+            fontSize = 25.sp * damped,
+            lineHeight = 48.sp * damped,
             textDirection = TextDirection.Rtl,
             textAlign = TextAlign.Center,
         ),
@@ -212,32 +226,61 @@ private fun VerseOpening(verse: Ayah, chapter: SurahContent, fontScale: Float, u
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
+        text = "Saheeh International".uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = TranslationFontFamily, letterSpacing = 1.2.sp, textAlign = TextAlign.Center,
+        ).forCaps(),
+        color = QuranTheme.ink.muted,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+    Text(
         text = verse.translation,
         style = MaterialTheme.typography.bodyLarge.copy(
             fontFamily = TranslationFontFamily,
-            fontSize = typeScale(18.sp) * damped,
-            lineHeight = 27.sp * damped,
+            fontSize = typeScale(13.sp) * damped,
+            lineHeight = 20.sp * damped,
             textAlign = TextAlign.Center,
         ),
         color = QuranTheme.ink.body,
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     )
 }
 
 @Composable
-private fun CommentaryTitle(passage: TafsirPassage?) {
-    RootSectionTitle("Ibn Kathir", IBN_KATHIR_HELP)
-    val note = when {
-        passage == null -> "He has no separate comment on this verse."
-        passage.fromAyah == passage.toAyah -> return
-        else -> "On verses ${passage.fromAyah}–${passage.toAyah}"
-    }
+private fun CommentaryTitle(tafsir: ChapterTafsir, passage: TafsirPassage?, onEditionChange: (TafsirEdition) -> Unit) {
+    val source = tafsir.edition.source
+    RootSectionTitle(source.scholar, source.about)
     Text(
-        text = note,
+        text = when {
+            passage == null || passage.fromAyah == passage.toAyah -> source.work
+            else -> "${source.work} · on verses ${passage.fromAyah}–${passage.toAyah}"
+        },
         style = MaterialTheme.typography.bodyMedium.lining(),
         color = QuranTheme.ink.secondary,
         modifier = Modifier.padding(top = 2.dp),
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        for (other in TafsirEdition.entries) if (other != tafsir.edition) {
+            Text(
+                text = other.source.scholar,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .quietClickable(role = Role.Button) { onEditionChange(other) }
+                    .semantics { contentDescription = "Read ${other.source.scholar}" }
+                    .padding(vertical = 12.dp),
+            )
+        }
+    }
+    if (passage == null) {
+        Text(
+            text = if (tafsir.downloaded) "He has no separate comment on this verse."
+                else "Downloading for the first time. This needs a connection.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = QuranTheme.ink.secondary,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
 }
 
 /** Each run of the commentary; what it quotes in Arabic hangs on the right rule, its English close beneath. */

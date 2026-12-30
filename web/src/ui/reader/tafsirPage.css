@@ -48,20 +48,30 @@
 }
 
 .root-opening .tafsir-verse {
-  --word-arabic-size: calc(30px * var(--tafsir-scale));
+  --word-arabic-size: calc(25px * var(--tafsir-scale));
   margin-top: 12px;
   color: var(--ink);
   font-family: var(--font-quran);
   font-size: var(--word-arabic-size);
-  line-height: calc(58px * var(--tafsir-scale));
+  line-height: calc(48px * var(--tafsir-scale));
   text-wrap: pretty;
 }
 
-.root-opening .tafsir-translation {
+.root-opening .tafsir-translator {
   margin-top: 12px;
+  color: var(--ink-rung-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 16px;
+  text-transform: uppercase;
+  font-feature-settings: var(--features-small-caps);
+}
+
+.root-opening .tafsir-translation {
+  margin-top: 4px;
   color: var(--ink-rung-body);
-  font-size: calc(18px * var(--tafsir-scale));
-  line-height: calc(27px * var(--tafsir-scale));
+  font-size: calc(13px * var(--tafsir-scale));
+  line-height: calc(20px * var(--tafsir-scale));
   text-wrap: pretty;
 }
 
@@ -99,6 +109,7 @@
 }
 
 .tafsir-collapsed,
+.tafsir-others button,
 .tafsir-steps button {
   margin: 0;
   padding: 0;
@@ -130,6 +141,18 @@
   background: var(--paper);
 }
 
+.tafsir-others {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.tafsir-others button {
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 16px;
+}
+
 /* The page's text fades into its foot. */
 .tafsir-steps::before {
   position: absolute;
@@ -153,6 +176,7 @@
 }
 
 .tafsir-collapsed:focus-visible,
+.tafsir-others button:focus-visible,
 .tafsir-steps button:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;

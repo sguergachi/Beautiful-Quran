@@ -85,7 +85,9 @@ import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.VerseNumberScript
+import com.beautifulquran.domain.source
 import com.beautifulquran.domain.ENGLISH_LEAF_TEXTS
 import com.beautifulquran.domain.MUSHAF_LINE_PITCH_EM
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
@@ -439,12 +441,22 @@ internal fun CustomizeDetails(
                 checkPaintToken = checkPaintToken,
             )
             ToggleRow(
-                label = "Tafsir of Ibn Kathir",
+                label = "Tafsir",
                 checked = settings.tafsirEnabled,
                 onChange = { v -> onUpdate { it.copy(tafsirEnabled = v) } },
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
             )
+            CustomizeReveal(settings.tafsirEnabled) {
+                InkCircledChoiceRow(
+                    entries = TafsirEdition.entries,
+                    selected = settings.tafsirEdition,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { it.source.scholar },
+                    onSelect = { edition -> onUpdate { it.copy(tafsirEdition = edition) } },
+                )
+            }
         }
     }
 

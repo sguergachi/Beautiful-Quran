@@ -1023,7 +1023,7 @@ fun ReaderScreen(
     // and closes under them when switched off.
     val hadTafsir = remember { booleanArrayOf(false) }
     LaunchedEffect(tafsirForSurah.value, recitingActive, initialFocusSettled) {
-        val has = tafsirForSurah.value.isNotEmpty()
+        val has = tafsirForSurah.value.passages.isNotEmpty()
         if (!has && !hadTafsir[0]) return@LaunchedEffect
         hadTafsir[0] = has
         if (recitingActive || !initialFocusSettled) return@LaunchedEffect
@@ -4021,7 +4021,7 @@ fun ReaderScreen(
                                     }
                                 },
                                 // A chapter change lands a moment before its own commentary.
-                                tafsir = tafsirForSurah.value[ayah.number]
+                                tafsir = tafsirForSurah.value.passages[ayah.number]
                                     ?.takeIf { it.surahId == ayah.surahId },
                                 onOpenTafsir = { from ->
                                     tafsirOrigin = from
@@ -4330,7 +4330,7 @@ fun ReaderScreen(
                 TafsirPage(
                     chapter = tafsirChapter,
                     ayah = tafsirAyah,
-                    passages = tafsirForSurah.value,
+                    tafsir = tafsirForSurah.value,
                     fontScale = settings.fontScale,
                     useArabicIndicDigits = settings.verseNumberScript == VerseNumberScript.ARABIC,
                     onAyahChange = { ayah ->
@@ -4338,6 +4338,7 @@ fun ReaderScreen(
                         // The reader keeps up beneath, so closing uncovers the verse just read about.
                         scope.launch { focusController.focus(ayah, animate = false) }
                     },
+                    onEditionChange = { viewModel.setTafsirEdition(it) },
                     onClose = { showTafsir = false },
                 )
             }

@@ -841,7 +841,7 @@ that use it today / by design:
 |---|---|---|
 | Repeat range | Player-bar repeat control | The repeat-mode / range question |
 | [Root Word Viewer](ROOT_VIEWER.md) | Long-pressed word | Root, form, and concordance for that word |
-| [Tafsir](ANNOTATIONS.md#tafsir) | Tapped commentary under a verse | That verse and all Ibn Kathir says of it, with the verses either side |
+| [Tafsir](ANNOTATIONS.md#tafsir) | Tapped commentary under a verse | That verse and all one scholar says of it, with the verses either side |
 | [Timings Lab](TIMINGS_LAB.md) | Long-pressed word (developer mode only) | The timing workbench |
 | Ornaments Lab | Settings → Developer (developer mode only) | The procedural ornament generator workbench — explore/design/save seeds |
 | [Share Send page](SHARE.md) | Share host / gather mode (not on player bar) | Ordered selection + text/image share (video later) |

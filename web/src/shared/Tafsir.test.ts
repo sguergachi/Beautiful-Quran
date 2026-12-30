@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { tafsirExplaining, type TafsirPassage } from './Tafsir'
 
 const passage = (fromAyah: number, toAyah: number): TafsirPassage =>
-  ({ surahId: 2, fromAyah, toAyah, excerpt: () => '', blocks: () => [] })
+  ({ scholar: '', surahId: 2, fromAyah, toAyah, excerpt: () => '', blocks: () => [] })
 
 describe('tafsirExplaining', () => {
   it('finds the passage from every verse of it, and nothing for a verse without one', () => {

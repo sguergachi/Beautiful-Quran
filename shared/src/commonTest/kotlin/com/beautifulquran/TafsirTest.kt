@@ -1,5 +1,6 @@
 package com.beautifulquran
 
+import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.domain.TafsirBlock
 import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.tafsirBlocks
@@ -33,29 +34,47 @@ class TafsirTest {
 
     @Test
     fun excerptReadsAsProseWithoutTheArabic() {
-        assertEquals("The Meaning of Iman. He said, \"Faith & trust\" (By the forenoon.)", tafsirPassage("2:3", 10, 10, 10, html)!!.excerpt)
+        assertEquals("The Meaning of Iman. He said, \"Faith & trust\" (By the forenoon.)", tafsirPassage(TafsirEdition.IBN_KATHIR, "2:3", 10, 10, 10, html)!!.excerpt)
     }
 
     @Test
     fun passageSpansItsVersesWhicheverOneItIsFiledUnder() {
         // 108:1-3 are verses 6205-6207 of the book.
-        val first = tafsirPassage("108:1", 6205, 6205, 6207, html)!!
-        val last = tafsirPassage("108:3", 6207, 6205, 6207, html)!!
+        val first = tafsirPassage(TafsirEdition.IBN_KATHIR, "108:1", 6205, 6205, 6207, html)!!
+        val last = tafsirPassage(TafsirEdition.IBN_KATHIR, "108:3", 6207, 6205, 6207, html)!!
         assertEquals(listOf(108, 1, 3), listOf(first.surahId, first.fromAyah, first.toAyah))
         assertEquals(first, last)
     }
 
     @Test
     fun rowWithoutTextIsNoPassage() {
-        assertNull(tafsirPassage("108:2", 6206, 6206, 6206, ""))
-        assertNull(tafsirPassage("108:2", 6206, 6206, 6206, "<p>&nbsp;</p>"))
+        assertNull(tafsirPassage(TafsirEdition.IBN_KATHIR, "108:2", 6206, 6206, 6206, ""))
+        assertNull(tafsirPassage(TafsirEdition.IBN_KATHIR, "108:2", 6206, 6206, 6206, "<p>&nbsp;</p>"))
     }
 
     @Test
     fun everyVerseOfAPassageFindsIt() {
-        val three = tafsirPassage("108:1", 6205, 6205, 6207, html)!!
-        val after = tafsirPassage("108:5", 6209, 6209, 6209, html)!!
+        val three = tafsirPassage(TafsirEdition.IBN_KATHIR, "108:1", 6205, 6205, 6207, html)!!
+        val after = tafsirPassage(TafsirEdition.IBN_KATHIR, "108:5", 6209, 6209, 6209, html)!!
         val chapter = listOf(three, after).associateBy { it.toAyah }
         assertEquals(listOf(three, three, three, null, after), (1..5).map { tafsirExplaining(chapter, it) })
+    }
+
+    @Test
+    fun aWorkWithoutHeadingTagsHasItsHeadingsFound() {
+        val kinds = tafsirBlocks(
+            "<p>Commentary</p><p>Sequence of Verses</p><p>So Allah said,</p><p>He knows best.</p>" +
+                "<p>(and by those that blow)</p><p>The word kufuwan, as used in the original, means an example, " +
+                "a similar thing, one equal in rank and position</p>",
+        ).map { it.kind }.toList()
+        assertEquals(listOf(TafsirKind.HEADING, TafsirKind.HEADING) + List(4) { TafsirKind.PARAGRAPH }, kinds)
+        // Tagged, only the tags count.
+        assertEquals(TafsirKind.PARAGRAPH, tafsirBlocks("<h2>Mercy</h2><p>He said</p>").last().kind)
+        assertEquals("A river.", tafsirPassage(TafsirEdition.MUFTI_SHAFI, "1:1", 1, 1, 1, "<p>Commentary</p><p>A river.</p>")!!.excerpt)
+    }
+
+    @Test
+    fun theTypesettersPrivateCodesAreRead() {
+        assertEquals("water—dry ablution (tayammum)", tafsirBlocks("<p lang=\"en\">water\uE097dry ablution \uE028tayammum\uE029</p>").single().text)
     }
 }

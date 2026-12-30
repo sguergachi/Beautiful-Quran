@@ -17,7 +17,7 @@ export const ACKNOWLEDGEMENTS: Acknowledgement[] = [
   },
   {
     title: 'Tafsir',
-    body: 'Tafsir Ibn Kathir (Abridged), in English, provided by Quran Foundation through its Content API and kept on your device. Governed by the QF Developer Terms.',
+    body: 'Tafsir Ibn Kathir (Abridged), Ma’arif al-Quran by Mufti Muhammad Shafi and Tazkirul Quran by Maulana Wahiduddin Khan, in English, provided by Quran Foundation through its Content API and kept on your device. Governed by the QF Developer Terms.',
   },
   {
     title: 'Roots and morphology',

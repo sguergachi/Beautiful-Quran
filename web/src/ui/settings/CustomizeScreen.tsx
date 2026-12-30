@@ -1,3 +1,4 @@
+import { TAFSIR_SOURCES, type TafsirEdition } from '../../shared/Tafsir'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { appStore } from '../../store/appStore'
 import { FontSizeControl } from '../kit/FontSizeControl'
@@ -48,6 +49,8 @@ const ENGLISH_LEAF_OPTIONS: { value: EnglishLeafText; label: string }[] = [
   { value: 'translation', label: 'Translation' },
   { value: 'gloss', label: 'Word by word' },
 ]
+
+const TAFSIR_OPTIONS = TAFSIR_SOURCES.map(({ edition, scholar }) => ({ value: edition, label: scholar }))
 
 const VERSE_OPTIONS = [
   { value: 'arabic' as const, label: 'Arabic' },
@@ -286,12 +289,22 @@ export function CustomizeScreen({
               />
               <PaperSwitch
                 id="setting-tafsir"
-                label="Tafsir of Ibn Kathir"
+                label="Tafsir"
                 checked={settings.tafsirEnabled}
                 checkParams={checkParams}
                 paintToken={checkPaintToken}
                 onChange={(checked) => appStore.updateSettings({ tafsirEnabled: checked })}
               />
+              <CustomizeReveal visible={settings.tafsirEnabled}>
+                <PaperSegmented
+                  aria-label="Tafsir scholar"
+                  value={settings.tafsirEdition}
+                  brushParams={brushParams}
+                  paintToken={paintToken}
+                  options={TAFSIR_OPTIONS}
+                  onChange={(v) => appStore.updateSettings({ tafsirEdition: v as TafsirEdition })}
+                />
+              </CustomizeReveal>
             </div>
           </CustomizeReveal>
 

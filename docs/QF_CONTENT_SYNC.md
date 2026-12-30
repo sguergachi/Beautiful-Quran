@@ -35,7 +35,7 @@ Android / web
                          word_by_word_translations:59
                          word_by_word_transliterations:60
         -> five fixed by-verse transliteration supplements
-        -> only with Tafsir switched on, a separate Content Sync: tafsirs:169
+        -> only with Tafsir switched on, a separate Content Sync: tafsirs:169, 168 or 817
   -> atomic device cache + opaque sync checkpoint
 
 private timing backend (for app versions before quran-v81.db; the current app bundles its own timings)
@@ -128,15 +128,17 @@ succeeds.
 
 ## Tafsir
 
-Ibn Kathir (abridged, English) is Content Sync resource `tafsirs:169`, fetched
-once the reader's Tafsir switch is first turned on. A copy already on the device
+Ibn Kathir (abridged), Ma'arif al-Quran and Tazkirul Quran, in English, are Content
+Sync resources `tafsirs:169`, `168` and `817`. Each is fetched once the reader first
+chooses it with the Tafsir switch on. A copy already on the device
 keeps up to date after that, switched on or off.
 
 - **Its own sync and its own file.** A bootstrap empties the file it fills, so
-  tafsir has a separate checkpoint and cache: `noBackupFilesDir/qf-tafsir-cache.db`
+  each tafsir has a separate checkpoint and cache (the others' add their id): `noBackupFilesDir/qf-tafsir-cache.db`
   on Android, IndexedDB `beautiful-quran-qf-tafsir-v1` on web. It waits for the
   reader's words to settle first, so it never holds the entrance.
-- **Size.** About 3.6 MB compressed, 12.6 MB of text.
+- **Size.** Ibn Kathir is about 3.6 MB compressed and 12.6 MB of text, Ma'arif
+  al-Quran 4 and 11.6, Tazkirul Quran 0.7 and 2.1.
 - **Age.** It refreshes at day six like the words. It has no non-Content-Sync
   rows, so an overdue copy stays readable offline until the next sync.
 - **Purge.** Confirmed QF access rejection, from either sync, removes it. A

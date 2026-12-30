@@ -28,16 +28,17 @@ class TafsirRepositoryTest {
     private var wanted = true
     private var downloads = 0
     private var duringDownload: () -> Unit = {}
-    private var next: () -> QfSyncPage = { page(QfContentChange.Snapshot(TAFSIR_RESOURCE, SNAPSHOT)) }
+    private var next: () -> QfSyncPage = { page(QfContentChange.Snapshot(RESOURCE, SNAPSHOT)) }
 
     private val repository by lazy {
         TafsirRepository(
+            TafsirEdition.IBN_KATHIR,
             object : QfContentSyncApi {
                 override suspend fun sync(request: QfSyncRequest) = failure?.let { throw it } ?: next()
                 override suspend fun snapshot(relativePath: String): QfSnapshot {
                     downloads++
                     duringDownload()
-                    return QfSnapshot(TAFSIR_RESOURCE, file = snapshotFile())
+                    return QfSnapshot(RESOURCE, file = snapshotFile())
                 }
             },
             QfContentCacheDatabase(object : ContextWrapper(target) {
@@ -131,6 +132,7 @@ class TafsirRepositoryTest {
     }
 
     private companion object {
+        val RESOURCE = TafsirEdition.IBN_KATHIR.resource
         const val SNAPSHOT = "/api/v4/resources/snapshots/tafsirs/169"
     }
 }

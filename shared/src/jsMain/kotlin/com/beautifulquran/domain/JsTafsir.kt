@@ -2,12 +2,15 @@
 
 package com.beautifulquran.domain
 
-/** `{surahId, fromAyah, toAyah, excerpt(), blocks(): {kind, text}[]}`, or null for a row without text. */
+import com.beautifulquran.data.TafsirEdition
+
+/** `{scholar, surahId, fromAyah, toAyah, excerpt(), blocks(): {kind, text}[]}`, or null for a row without text. */
 @JsExport
-fun tafsirPassageOf(verseKey: String, verseId: Int, startVerseId: Int, endVerseId: Int, html: String): dynamic {
-    val passage = tafsirPassage(verseKey, verseId, startVerseId, endVerseId, html) ?: return null
+fun tafsirPassageOf(edition: String, verseKey: String, verseId: Int, startVerseId: Int, endVerseId: Int, html: String): dynamic {
+    val passage = tafsirPassage(TafsirEdition.valueOf(edition.uppercase()), verseKey, verseId, startVerseId, endVerseId, html) ?: return null
     val blocks by lazy(LazyThreadSafetyMode.NONE) { passage.blocks.map(::blockObject).toTypedArray() }
     val o = newObject()
+    o.scholar = passage.edition.source.scholar
     o.surahId = passage.surahId
     o.fromAyah = passage.fromAyah
     o.toAyah = passage.toAyah
@@ -22,3 +25,16 @@ private fun blockObject(block: TafsirBlock): dynamic {
     o.text = block.text
     return o
 }
+
+/** `{edition, resourceId, scholar, work, about}[]`, in the order they are offered. */
+@JsExport
+fun tafsirSources(): Array<dynamic> = TafsirEdition.entries.map { edition ->
+    val source = edition.source
+    val o = newObject()
+    o.edition = edition.name.lowercase()
+    o.resourceId = source.resourceId
+    o.scholar = source.scholar
+    o.work = source.work
+    o.about = source.about
+    o
+}.toTypedArray()

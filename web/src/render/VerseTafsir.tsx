@@ -24,7 +24,7 @@ export function VerseTafsir({ passage, hidden, onOpen }: {
         }}
       >
         <span className="verse-tafsir-label">
-          Ibn Kathir{passage.fromAyah === passage.toAyah ? '' : ` · verses ${passage.fromAyah}–${passage.toAyah}`}
+          {passage.scholar}{passage.fromAyah === passage.toAyah ? '' : ` · verses ${passage.fromAyah}–${passage.toAyah}`}
         </span>
         <span className="verse-tafsir-excerpt">{passage.excerpt()}</span>
       </button>

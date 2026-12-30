@@ -1,7 +1,7 @@
 /**
- * Ibn Kathir's commentary, kept in this browser through QF Content Sync — Android
- * `TafsirRepository`. Its own checkpoint and database, so neither it nor the reader's
- * words can hold up or empty the other.
+ * The scholars' commentaries, kept in this browser through QF Content Sync — Android
+ * `TafsirRepository`. Each has its own checkpoint and database, so neither another nor the
+ * reader's words can hold it up or empty it.
  */
 import {
   AccessRevoked,
@@ -17,9 +17,8 @@ import {
   relativePath,
   string,
 } from './runtimeMushaf'
-import { tafsirPassage, type TafsirPassage } from '../shared/Tafsir'
+import { TAFSIR_SOURCES, tafsirPassage, tafsirSource, type TafsirEdition, type TafsirPassage } from '../shared/Tafsir'
 
-const RESOURCE = 'tafsirs:169'
 const MIN_PASSAGES = 1_000
 
 /** A row that has text; the source also lists the verses a neighbour's text covers. */
@@ -46,6 +45,7 @@ export interface TafsirStore {
 }
 
 class IndexedTafsirStore implements TafsirStore {
+  constructor(private readonly name: string) {}
   get() {
     return this.run<StoredTafsir | null>('readonly', (store) => store.get(1)).then((value) => value ?? null)
   }
@@ -58,7 +58,7 @@ class IndexedTafsirStore implements TafsirStore {
 
   private async run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('beautiful-quran-qf-tafsir-v1', 1)
+      const request = indexedDB.open(this.name, 1)
       request.onupgradeneeded = () => request.result.createObjectStore('resources', { keyPath: 'id' })
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
@@ -85,13 +85,22 @@ export class TafsirCache {
   private generation = 0
   private readonly listeners = new Set<() => void>()
 
+  private readonly resource: string
+
   constructor(
+    readonly edition: TafsirEdition,
     private readonly baseUrl: string,
-    private readonly store: TafsirStore = new IndexedTafsirStore(),
+    private readonly store: TafsirStore,
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
     private readonly now: () => number = Date.now,
     private readonly minimumPassages = MIN_PASSAGES,
-  ) {}
+  ) {
+    this.resource = `tafsirs:${tafsirSource(edition).resourceId}`
+  }
+
+  get downloaded() {
+    return this.state != null
+  }
 
   /** Called when the stored commentary changes. */
   subscribe(listener: () => void): () => void {
@@ -99,7 +108,7 @@ export class TafsirCache {
     return () => this.listeners.delete(listener)
   }
 
-  /** [wanted]: switched on. Nothing is downloaded before that. */
+  /** [wanted]: chosen and switched on. Nothing is downloaded before that. */
   async restore(wanted: boolean): Promise<void> {
     this.state = await this.store.get().catch(() => null)
     if (this.state) this.notify()
@@ -121,7 +130,7 @@ export class TafsirCache {
     const found = new Map<number, TafsirPassage>()
     for (const row of this.state?.rows ?? []) {
       if (!row.verseKey.startsWith(`${surahId}:`)) continue
-      const passage = tafsirPassage(row)
+      const passage = tafsirPassage(this.edition, row)
       if (passage) found.set(passage.toAyah, passage)
     }
     return found
@@ -172,16 +181,16 @@ export class TafsirCache {
   private async exchange(previous: StoredTafsir | null): Promise<StoredTafsir> {
     let rows = new Map((previous?.rows ?? []).map((row) => [row.id, row]))
     const checkpoint = previous ? `sync_token=${encodeURIComponent(previous.token)}` : 'bootstrap=true'
-    let path = `/api/v4/resources/sync?${checkpoint}&resources=${encodeURIComponent(RESOURCE)}`
+    let path = `/api/v4/resources/sync?${checkpoint}&resources=${encodeURIComponent(this.resource)}`
     for (let page = 0; page < 100; page += 1) {
       if (page >= MAX_CATCH_UP_PAGES && previous) throw new ResyncRequired()
       const sync = object(object(await this.get(path)).sync)
       for (const mutation of array(sync.mutations).map(object)) {
-        requireTafsir(mutation)
+        this.requireOwn(mutation)
         const type = String(mutation.type)
         if (type === 'RESOURCE_CREATE' || type === 'RESOURCE_INVALIDATE') {
           const snapshot = object(await this.get(relativePath(mutation.snapshot_url)))
-          requireTafsir(snapshot)
+          this.requireOwn(snapshot)
           if (snapshot.schema_version !== 1) throw new Error('Unsupported QF snapshot schema')
           rows = new Map()
           for (const record of array(snapshot.records)) put(rows, object(record))
@@ -204,13 +213,13 @@ export class TafsirCache {
     return fetchContent(this.baseUrl, path, this.fetchImpl)
   }
 
+  private requireOwn(value: Record<string, unknown>) {
+    if (`${value.resource_group}:${value.resource_id}` !== this.resource) throw new Error('Unexpected QF resource')
+  }
+
   private notify() {
     for (const listener of this.listeners) listener()
   }
-}
-
-function requireTafsir(value: Record<string, unknown>) {
-  if (`${value.resource_group}:${value.resource_id}` !== RESOURCE) throw new Error('Unexpected QF resource')
 }
 
 function put(rows: Map<number, TafsirRow>, record: Record<string, unknown>) {
@@ -229,4 +238,19 @@ function put(rows: Map<number, TafsirRow>, record: Record<string, unknown>) {
   })
 }
 
-export const tafsirCache = new TafsirCache(QF_CONTENT_BASE_URL)
+const caches = TAFSIR_SOURCES.map(({ edition, resourceId }) => new TafsirCache(
+  edition, QF_CONTENT_BASE_URL,
+  new IndexedTafsirStore(`beautiful-quran-qf-tafsir-${edition === 'ibn_kathir' ? '' : `${resourceId}-`}v1`),
+))
+
+interface Choice { tafsirEnabled: boolean; tafsirEdition: TafsirEdition }
+const wanted = (cache: TafsirCache, choice: Choice) => choice.tafsirEnabled && choice.tafsirEdition === cache.edition
+
+/** Every scholar's, of which the reader's [Choice] is the one to download. */
+export const tafsirs = {
+  of: (edition: TafsirEdition) => caches.find((cache) => cache.edition === edition) ?? caches[0],
+  subscribe: (listener: () => void) => { for (const cache of caches) cache.subscribe(listener) },
+  restore: (choice: Choice) => { for (const cache of caches) void cache.restore(wanted(cache, choice)) },
+  refreshIfNeeded: (choice: Choice) => { for (const cache of caches) void cache.refreshIfNeeded(wanted(cache, choice)) },
+  clear: () => { for (const cache of caches) void cache.clear() },
+}

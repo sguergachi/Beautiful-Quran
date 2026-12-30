@@ -387,13 +387,9 @@ class QfContentCacheDatabase(
                         while (reader.hasNext()) {
                             val payload = reader.readElement() as? JsonObject
                                 ?: error("Invalid QF snapshot record")
-                            val type = when (snapshot.resource) {
-                                WORD_TRANSLATION_RESOURCE -> "word_translation"
-                                WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
-                                TAFSIR_RESOURCE -> TAFSIR_RECORD
-                                else -> payload["record_type"]?.jsonPrimitive?.contentOrNull
-                                    ?: error("QF snapshot record type is missing")
-                            }
+                            val type = snapshot.resource.recordType
+                                ?: payload["record_type"]?.jsonPrimitive?.contentOrNull
+                                ?: error("QF snapshot record type is missing")
                             val key = payload["id"]?.jsonPrimitive?.longOrNull?.toString()
                                 ?: error("QF snapshot record id is missing")
                             insertKey.clearBindings()

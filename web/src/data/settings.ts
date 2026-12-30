@@ -1,7 +1,10 @@
 import * as shared from '@bq/shared'
+import { TAFSIR_SOURCES } from '../shared/Tafsir'
 import type { BrushCircleStyle } from '../ui/kit/brushMark'
 import { BRUSH_CIRCLE_STYLE_IDS } from '../ui/kit/brushMark'
 
+/** Whose commentary is read; `shared/Tafsir.ts` says what each is. */
+export type TafsirEdition = 'ibn_kathir' | 'mufti_shafi' | 'wahiduddin_khan'
 export type ThemeMode = 'system' | 'light' | 'dark' | 'royal_green'
 export type ReadingMode = 'arabic_english' | 'english_only' | 'arabic_only'
 /** Android `ReadingLayout`. A printed leaf, or the scrolling chapter. */
@@ -68,8 +71,9 @@ export interface Settings {
    * Off hides them; stored writing is never deleted.
    */
   annotationsEnabled: boolean
-  /** Android `tafsirEnabled`: Ibn Kathir under the verses he explains. */
+  /** Android `tafsirEnabled`: [tafsirEdition] under the verses it explains. */
   tafsirEnabled: boolean
+  tafsirEdition: TafsirEdition
   /** Paper page-turn and cover-open sound effects, on until the reader turns them off. */
   soundEffectsEnabled: boolean
   themeMode: ThemeMode
@@ -201,6 +205,7 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     englishLeafText: partial.englishLeafText === 'gloss' ? 'gloss' : 'translation',
     annotationsEnabled: Boolean(partial.annotationsEnabled ?? DEFAULTS.annotationsEnabled),
     tafsirEnabled: partial.tafsirEnabled === true,
+    tafsirEdition: TAFSIR_SOURCES.find((source) => source.edition === partial.tafsirEdition)?.edition ?? DEFAULTS.tafsirEdition,
     soundEffectsEnabled: partial.soundEffectsEnabled !== false,
     // A developer toggle. The web used to default it on and saved that for
     // every reader, so a stored `true` only counts while developer mode is on.

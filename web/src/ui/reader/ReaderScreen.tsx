@@ -85,7 +85,7 @@ import { watchReaderPinch } from './readerFontScale'
 import { paperSelectHaptic } from '../kit/paperHaptics'
 import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './readingPlaceRibbon'
 import { annotationFor } from '../../data/annotations'
-import { tafsirCache } from '../../data/tafsir'
+import { tafsirs } from '../../data/tafsir'
 import type { TafsirPassage } from '../../shared/Tafsir'
 import { TafsirPage } from './TafsirPage'
 import { HoldVerse } from './HoldVerse'
@@ -435,9 +435,9 @@ export function ReaderScreen({
   // The chapter's commentary by the verse it is set under; empty while switched off.
   const tafsir = useMemo(
     () => state.settings.tafsirEnabled && content
-      ? tafsirCache.passages(content.surah.id) : new Map<number, TafsirPassage>(),
+      ? tafsirs.of(state.settings.tafsirEdition).passages(content.surah.id) : new Map<number, TafsirPassage>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision stands for the cache's contents
-    [state.settings.tafsirEnabled, content?.surah.id, state.tafsirRevision],
+    [state.settings.tafsirEnabled, state.settings.tafsirEdition, content?.surah.id, state.tafsirRevision],
   )
 
   const onOpenTafsir = useCallback((ayah: number, at: { x: number; y: number }) => {

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.domain.TafsirPassage
+import com.beautifulquran.domain.source
 import com.beautifulquran.ui.theme.QuranTheme
 import com.beautifulquran.ui.theme.TranslationFontFamily
 import com.beautifulquran.ui.theme.forCaps
@@ -83,5 +84,5 @@ internal fun VerseTafsir(
 
 /** Whose words these are, and which verses they explain when that is more than this one. */
 private fun tafsirLabel(passage: TafsirPassage): String =
-    if (passage.fromAyah == passage.toAyah) "Ibn Kathir"
-    else "Ibn Kathir · verses ${passage.fromAyah}–${passage.toAyah}"
+    if (passage.fromAyah == passage.toAyah) passage.edition.source.scholar
+    else "${passage.edition.source.scholar} · verses ${passage.fromAyah}–${passage.toAyah}"

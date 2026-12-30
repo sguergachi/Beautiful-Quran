@@ -17,20 +17,23 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Ibn Kathir's commentary, kept on the device through QF Content Sync. It has its own
+ * One scholar's commentary, kept on the device through QF Content Sync. It has its own
  * checkpoint and file, so neither it nor the reader's words can hold up or empty the other.
  * Unlike the words' verse supplements it may be read past seven days offline: the terms ask
  * only that a synced copy catch up when there is a connection.
  */
 class TafsirRepository(
+    private val edition: TafsirEdition,
     api: QfContentSyncApi,
     private val store: QfContentCacheDatabase,
     private val scope: CoroutineScope,
     /** Verses in each chapter, in order: the rows are numbered through the whole book. */
     private val ayahCounts: suspend () -> List<Int>,
-    /** Whether the reader has switched it on: nothing is downloaded before that. */
+    /** Whether the reader has it chosen and switched on: nothing is downloaded before that. */
     private val wanted: () -> Boolean,
 ) {
+    private val resource = edition.resource
+    private val filter = QfResourceFilter("${resource.group}:${resource.id}")
     private val _revision = MutableStateFlow(0)
 
     /** Moves whenever the stored commentary changes. */
@@ -39,7 +42,7 @@ class TafsirRepository(
     private val syncer = QfContentSyncer(api, store, validate = {
         // Inside the store's transaction, so a purge during the download undoes the save.
         if (syncGeneration != generation) throw CancellationException("QF tafsir was purged during its sync")
-        check(store.count(TAFSIR_RESOURCE) >= MIN_ROWS) { "QF tafsir is incomplete" }
+        check(store.count(resource) >= MIN_ROWS) { "QF tafsir is incomplete" }
     })
     private var job: Job? = null
     @Volatile private var syncing = false
@@ -56,7 +59,7 @@ class TafsirRepository(
         if (syncing) return
         job?.cancel()
         job = scope.launch {
-            val age = store.state(FILTER)?.let { System.currentTimeMillis() - it.updatedAtMs }
+            val age = store.state(filter)?.let { System.currentTimeMillis() - it.updatedAtMs }
             if (age == null && !wanted()) return@launch
             if (age != null && age in 0..QF_REVALIDATE_AFTER_MS) return@launch
             for (retryDelay in RETRY_DELAYS_MS) {
@@ -71,7 +74,7 @@ class TafsirRepository(
         syncing = true
         syncGeneration = generation
         try {
-            if (syncer.sync(FILTER)) _revision.update { it + 1 }
+            if (syncer.sync(filter)) _revision.update { it + 1 }
         } catch (error: CancellationException) {
             throw error
         } catch (error: QfAccessRevokedException) {
@@ -92,27 +95,37 @@ class TafsirRepository(
         _revision.update { it + 1 }
     }
 
+    suspend fun downloaded(): Boolean = store.state(filter) != null
+
     /** The chapter's passages by the last verse each explains, the one it is set under. */
     suspend fun passages(surahId: Int): Map<Int, TafsirPassage> {
         // An app left open for days catches up here; the first download waits its turn at launch.
-        if (store.state(FILTER) != null) refreshIfNeeded()
+        if (downloaded()) refreshIfNeeded()
         val counts = ayahCounts()
         val before = counts.take(surahId - 1).sum()
-        return store.payloads(TAFSIR_RESOURCE, before + 1..before + counts[surahId - 1])
-            .mapNotNull(::parseTafsirRow).associateBy { it.toAyah }
+        return store.payloads(resource, before + 1..before + counts[surahId - 1])
+            .mapNotNull { parseTafsirRow(edition, it) }.associateBy { it.toAyah }
     }
 
     private companion object {
-        val FILTER = QfResourceFilter("tafsirs:169")
         val RETRY_DELAYS_MS = longArrayOf(5_000, 15_000, 60_000, 5 * 60_000)
         const val MIN_ROWS = 1_500
     }
 }
 
-internal fun parseTafsirRow(payload: String): TafsirPassage? {
+/** A chapter's commentary as the reader has it: nothing in it until [downloaded]. */
+data class ChapterTafsir(
+    val edition: TafsirEdition = TafsirEdition.IBN_KATHIR,
+    /** By the last verse each explains, the one it is set under. */
+    val passages: Map<Int, TafsirPassage> = emptyMap(),
+    val downloaded: Boolean = false,
+)
+
+internal fun parseTafsirRow(edition: TafsirEdition, payload: String): TafsirPassage? {
     val row = Json.parseToJsonElement(payload).jsonObject
     fun int(name: String) = row.getValue(name).jsonPrimitive.int
     return tafsirPassage(
+        edition = edition,
         verseKey = row.getValue("verse_key").jsonPrimitive.content,
         verseId = int("verse_id"),
         startVerseId = int("start_verse_id"),
