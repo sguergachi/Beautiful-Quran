@@ -26,6 +26,11 @@ export function tafsirPassage(row: {
   return shared.tafsirPassageOf(row.verseKey, row.verseId, row.startVerseId, row.endVerseId, row.html) as TafsirPassage | null
 }
 
+/** Index of the open passage the floating Fold closes, or -1. */
+export function tafsirIndexToFold(spans: { top: number; bottom: number }[], page: { top: number; bottom: number }): number {
+  return shared.tafsirIndexToFold(spans.map((span) => span.top), spans.map((span) => span.bottom), page.top, page.bottom)
+}
+
 export function tafsirBlocksShown(blocks: TafsirBlock[], unfolds: number): number {
   return shared.tafsirBlocksOnPage(blocks, unfolds)
 }

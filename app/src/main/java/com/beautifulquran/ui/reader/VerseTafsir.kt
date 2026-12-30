@@ -2,7 +2,6 @@ package com.beautifulquran.ui.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,8 @@ import com.beautifulquran.ui.theme.quietClickable
 /**
  * A scholar's ḥāshiya under the verse (docs/ANNOTATIONS.md): upright book type, where the
  * reader's own note is maroon italic. Folded it is three lines; a tap unfolds it where it
- * stands, a page's worth at a time ([tafsirBlocksShown]), and a tap anywhere on it folds it.
+ * stands, a page's worth at a time ([tafsirBlocksShown]). A tap anywhere on it folds it, and so does
+ * the [FoldTafsirPill] that floats at the page's foot while it is read.
  */
 @Composable
 internal fun VerseTafsir(
@@ -95,23 +95,17 @@ internal fun VerseTafsir(
                 modifier = Modifier.fillMaxWidth().quietClickable(onClick = fold),
             )
         }
-        Row {
-            if (shown < passage.blocks.size) TafsirAction("Read on", step)
-            TafsirAction("Fold", fold)
+        if (shown < passage.blocks.size) {
+            Text(
+                text = "Read on",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .quietClickable(role = Role.Button, onClick = step)
+                    .padding(vertical = 12.dp),
+            )
         }
     }
-}
-
-@Composable
-private fun TafsirAction(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .quietClickable(role = Role.Button, onClick = onClick)
-            .padding(top = 12.dp, bottom = 12.dp, end = 28.dp),
-    )
 }
 
 /** Whose words these are, and which verses they explain when that is more than this one. */

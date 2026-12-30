@@ -1,9 +1,10 @@
 /**
  * A scholar's ḥāshiya under the verse — Android `VerseTafsir` (docs/ANNOTATIONS.md).
  * Folded it is three lines; a tap unfolds it where it stands, a page's worth at a time,
- * and a tap anywhere on it folds it.
+ * and a tap anywhere on it folds it, as does the pill floating at the page's foot.
  */
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { openTafsirs } from './openTafsirs'
 import { tafsirBlocksShown, type TafsirPassage } from '../shared/Tafsir'
 
 export function VerseTafsir({ passage, hidden, onGatherTap }: {
@@ -25,12 +26,17 @@ export function VerseTafsir({ passage, hidden, onGatherTap }: {
     if (!verse || !scroller) return
     if (verse.getBoundingClientRect().top < scroller.getBoundingClientRect().top) verse.scrollIntoView({ block: 'start' })
   }, [unfolds])
+  const close = () => {
+    folded.current = true
+    setUnfolds(0)
+  }
+  const isOpen = unfolds > 0
+  useEffect(() => (isOpen && root.current ? openTafsirs.add(root.current, close) : undefined), [isOpen])
   const step = onGatherTap ?? (() => setUnfolds(unfolds + 1))
   const fold = onGatherTap ?? (() => {
     // Text being selected to copy is not a tap.
     if (window.getSelection()?.toString()) return
-    folded.current = true
-    setUnfolds(0)
+    close()
   })
   const blocks = unfolds === 0 ? [] : passage.blocks()
   const shown = tafsirBlocksShown(blocks, unfolds)
@@ -69,8 +75,6 @@ export function VerseTafsir({ passage, hidden, onGatherTap }: {
                 Read on
               </button>
             ) : null}
-            {/* Its tap is the passage's own: anywhere on the text folds it. */}
-            <button type="button" className="verse-tafsir-action">Fold</button>
           </>
         )}
       </div>

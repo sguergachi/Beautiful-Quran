@@ -3,7 +3,9 @@ package com.beautifulquran
 import com.beautifulquran.domain.TafsirBlock
 import com.beautifulquran.domain.TafsirKind
 import com.beautifulquran.domain.tafsirBlocks
+import com.beautifulquran.domain.OpenTafsir
 import com.beautifulquran.domain.tafsirBlocksShown
+import com.beautifulquran.domain.tafsirToFold
 import com.beautifulquran.domain.tafsirPassage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,5 +60,23 @@ class TafsirTest {
         assertEquals(listOf(3, 5, 8), steps)
         assertEquals(1, tafsirBlocksShown(blocks.take(1), 1))
         assertEquals(1, tafsirBlocksShown(listOf(TafsirBlock(TafsirKind.PARAGRAPH, "a".repeat(20_000))), 1))
+    }
+
+    @Test
+    fun floatingFoldClosesThePassageBeingRead() {
+        fun fold(vararg open: OpenTafsir) = tafsirToFold(open.toList(), 0f, 1_000f)
+        assertNull(fold())
+        // Deep inside a long one, and at its start.
+        assertEquals(3, fold(OpenTafsir(3, -9_000f, 9_000f)))
+        assertEquals(3, fold(OpenTafsir(3, 600f, 9_000f)))
+        // Only its last lines are leaving, or its first arriving.
+        assertNull(fold(OpenTafsir(3, -9_000f, 100f)))
+        assertNull(fold(OpenTafsir(3, 900f, 9_000f)))
+        // A short one, whole on the page and then not.
+        assertEquals(4, fold(OpenTafsir(4, 500f, 650f)))
+        assertNull(fold(OpenTafsir(4, 950f, 1_100f)))
+        // Two open: the one with more of the page.
+        assertEquals(5, fold(OpenTafsir(4, -900f, 300f), OpenTafsir(5, 400f, 9_000f)))
+        assertNull(fold(OpenTafsir(4, -500f, -10f)))
     }
 }

@@ -240,8 +240,11 @@ whole work once (about 3.6 MB) and keeps it for offline reading; see
 - **Folded** it is the label and three lines. A tap unfolds it in place.
 - **Unfolded** it shows about 5,000 characters at a time, since the longest
   passage runs to some 11,000 words; *Read on* adds more.
-- **Folding.** A tap anywhere on the open text folds it, and *Fold* stands at
-  its foot. Folding from deep inside returns the page to the verse, not to
+- **Folding.** While an open passage is being read, a **Fold** pill
+  (`ReturnPill`, the reader's floating control) stands at the foot of the page,
+  however long the passage. It gives way to the other pills there, which are
+  passing offers. `tafsirToFold` in `:shared` picks the passage. A tap anywhere
+  on the open text folds it too. Folding from deep inside returns the page to the verse, not to
   wherever the shorter page would have landed.
 - **Type.** Upright book face in secondary ink, never the maroon italic: the
   scholar's words and the reader's must not be confusable. Quoted Arabic is set

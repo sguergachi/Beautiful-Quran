@@ -3550,7 +3550,11 @@ fun AyahBlock(
     onEditAnnotation: (() -> Unit)? = null,
     /** The commentary set under this verse: it explains this one and any before it back to its start. */
     tafsir: TafsirPassage? = null,
-    onTafsirFold: () -> Unit = {},
+    /** Taps it has been unfolded by; 0 is folded. */
+    tafsirUnfolds: Int = 0,
+    onTafsirUnfoldsChange: (Int) -> Unit = {},
+    /** Its height; it always ends the verse's block, so this also says where it starts. */
+    onTafsirHeight: (Int) -> Unit = {},
     /** True while recitation is running: annotations leave the page entirely, the
      * same rule the ribbon and rail marks follow. */
     annotationsHidden: Boolean = false,
@@ -3990,7 +3994,6 @@ fun AyahBlock(
                     )
                 }
             }
-            var tafsirUnfolds by rememberSaveable(ayah.surahId, ayah.number) { mutableIntStateOf(0) }
             // Kept through the fold, so switching it off closes over text rather than a blank.
             val lastTafsir = remember { mutableStateOf(tafsir) }
             if (tafsir != null) lastTafsir.value = tafsir
@@ -4005,15 +4008,14 @@ fun AyahBlock(
                     VerseTafsir(
                         passage = passage,
                         unfolds = tafsirUnfolds,
-                        onUnfoldsChange = {
-                            tafsirUnfolds = it
-                            if (it == 0) onTafsirFold()
-                        },
+                        onUnfoldsChange = onTafsirUnfoldsChange,
                         fontScale = fontScale,
                         recess = { translationRecess.value },
                         // Gathering, the commentary is part of the verse's tap target.
                         onGatherTap = if (gathering) onAyahClick else null,
-                        modifier = Modifier.padding(top = ScrollGrid.VOICE_GAP),
+                        modifier = Modifier
+                            .padding(top = ScrollGrid.VOICE_GAP)
+                            .onSizeChanged { onTafsirHeight(it.height) },
                     )
                 }
             }
@@ -4850,6 +4852,18 @@ fun ScrollBackPill(
         contentDescription = "Scroll back to where you were",
         onClick = onClick,
         modifier = modifier,
+    )
+}
+
+/** Closes the open tafsir being read, however deep into it the page is. See docs/ANNOTATIONS.md. */
+@Composable
+internal fun FoldTafsirPill(onClick: () -> Unit) {
+    ReturnPill(
+        label = "Fold",
+        detail = null,
+        heading = ReturnPillHeading.Up,
+        contentDescription = "Fold the tafsir",
+        onClick = onClick,
     )
 }
 

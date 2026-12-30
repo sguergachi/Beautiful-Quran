@@ -85,6 +85,7 @@ import { PLACE_RIBBON_PAUSE_HOLD_MS, pausedReadingPlaceRibbonAyah } from './read
 import { annotationFor } from '../../data/annotations'
 import { tafsirCache } from '../../data/tafsir'
 import type { TafsirPassage } from '../../shared/Tafsir'
+import { FoldTafsirPill } from './FoldTafsirPill'
 import { BackToPlacePill, ReturnPill } from './ReturnPill'
 import { ReciterButton, ReciterPanel } from './ReciterPicker'
 import { WAY_BACK_MS } from './chapterPlace'
@@ -2007,6 +2008,9 @@ export function ReaderScreen({
               }}
             />
           )}
+
+          {/* The last to ask for the foot: the others are passing offers. */}
+          {mushaf || wayBack != null || footTaken || recitingActive ? null : <FoldTafsirPill />}
 
           {showReturn &&
           recitingActive &&

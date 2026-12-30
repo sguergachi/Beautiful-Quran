@@ -108,5 +108,19 @@ fun tafsirBlocksShown(blocks: List<TafsirBlock>, unfolds: Int): Int {
     return blocks.size
 }
 
+/** Where the open passage set under [ayah] stands, in the page's own pixels. */
+data class OpenTafsir(val ayah: Int, val top: Float, val bottom: Float)
+
+/**
+ * The verse whose open passage the floating Fold closes: the one filling most of the page
+ * between [pageTop] and [pageBottom]. Null when none is really being read, only a last line
+ * or two still leaving; a passage too short to fill a quarter of the page counts once whole.
+ */
+fun tafsirToFold(open: List<OpenTafsir>, pageTop: Float, pageBottom: Float): Int? {
+    fun shown(passage: OpenTafsir) = minOf(passage.bottom, pageBottom) - maxOf(passage.top, pageTop)
+    return open.filter { shown(it) > 0 && shown(it) >= minOf((pageBottom - pageTop) / 4, it.bottom - it.top) }
+        .maxByOrNull(::shown)?.ayah
+}
+
 private const val EXCERPT_CHARS = 400
 private const val UNFOLD_CHARS = 5_000
