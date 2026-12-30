@@ -957,11 +957,10 @@ Below that size nothing changes. Rationale in
    or English — Android `PageBreak` parity) between ayahs that start a new Madinah page; once the
    opening surah header scrolls off, its miniature chapter medallion above
    Arabic + chapter · transliteration reappears in the top bar; ayah selector rail
-   (hover-magnified dashes with gold focal tick under the cursor; spring
-   expand from the minimized stack into the dial wheel — Android parity;
-   centered on desktop, Android-
-   style edge-flush on mobile ≤640px so bars grow from the screen edge;
-   drag uses tick-spaced wheel scrub so the visible label is the commit target);
+   (Android parity: bars flush with
+   the sheet edge at every width; tap or click opens the dial wheel, hover does
+   nothing; drag scrubs tick for tick, the mouse wheel moves one verse per
+   notch, and both settle into the 1.5s grace before committing);
    return-to-ayah roundel (gilt corolla, qalam arrow painted toward the
    active verse); bookmark ribbon.
 3. **Settings** — Android paper-settings parity: a Reciters row to the voice
@@ -1053,8 +1052,8 @@ sans.
 
 ### Phase 3 — Focus + paper stack polish
 - ✅ `ReaderFocusController` (doorstep + `homeScrollStep`, recitation-follow,
-  centered hover-magnify ayah selector rail with spring expand/collapse and
-  tick-spaced wheel scrub (edge-flush on mobile), return-to-ayah, tall-verse
+  Android-parity ayah selector rail with spring expand/collapse, drag and
+  mouse-wheel scrub, return-to-ayah, tall-verse
   word keep-in-view).
 - ✅ Recess/dim only while playing; full Plain ink when paused or idle.
 - Sheet transitions + page-turn feel (audio optional).

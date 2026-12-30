@@ -1577,7 +1577,7 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
   left: 0;
   right: 0;
   pointer-events: auto;
-  cursor: ns-resize;
+  cursor: pointer;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -5824,11 +5824,7 @@ button.ayah-mark {
      here cut the Arabic to 26px, chapter names to 18px and the title to
      26px, which is why the phone web read smaller than the app. */
 
-  /*
-   * Same drawing width as desktop. Mobile paints Android-style edge-flush
-   * ticks (data-flush) so bars grow from the screen edge; the width still
-   * needs room for inward-hanging ayah numbers.
-   */
+  /* Same drawing width as desktop: room for inward-hanging ayah numbers. */
   .ayah-rail {
     width: 5.5rem;
   }

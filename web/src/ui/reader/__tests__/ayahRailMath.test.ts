@@ -4,6 +4,7 @@ import {
   collapsedRailHitHeightPx,
   collapsedStackSpanPx,
   dialDeltaFromPointerDy,
+  dialDeltaFromWheel,
   dialFromTickY,
   dialFromTrackY,
   dialOnCollapsedActivate,
@@ -147,95 +148,61 @@ describe('isMajorAyah / focusRadiusForHeight', () => {
 })
 
 describe('railExpandedLayout', () => {
-  const edgePad = 2
-
-  function labelFits(
-    railWidth: number,
-    side: 'left' | 'right',
-    labelWidth: number,
-    growFrom: 'center' | 'edge',
-  ): boolean {
-    const layout = railExpandedLayout(railWidth, side, labelWidth, growFrom)
-    const peak = layout.maxBarLen + layout.majorBonus
-    const labelX = railTickLabelX(layout, side, peak)
-    if (side === 'left') {
-      return labelX + labelWidth <= railWidth - edgePad + 0.01
-    }
-    return labelX - labelWidth >= edgePad - 0.01
+  function labelFits(railWidth: number, side: 'left' | 'right', labelWidth: number): boolean {
+    const layout = railExpandedLayout(railWidth, side, labelWidth)
+    const labelX = railTickLabelX(layout, side, layout.maxBarLen + layout.majorBonus)
+    if (side === 'left') return labelX + labelWidth <= railWidth - 2 + 0.01
+    return labelX - labelWidth >= 2 - 0.01
   }
 
-  it('keeps the midline centered when the rail is wide enough', () => {
-    const layout = railExpandedLayout(120, 'left', 20, 'center')
-    expect(layout.growFrom).toBe('center')
-    expect(layout.originX).toBeCloseTo(60, 5)
-    expect(layout.maxBarLen).toBe(44)
-    expect(layout.majorBonus).toBe(6)
+  it('anchors flush to the screen edge (Android parity)', () => {
+    expect(railExpandedLayout(88, 'left', 22).originX).toBe(0)
+    expect(railExpandedLayout(88, 'right', 22).originX).toBe(88)
+    expect(labelFits(88, 'left', 22)).toBe(true)
+    expect(labelFits(88, 'right', 22)).toBe(true)
   })
 
-  it('biases toward the outer edge on a narrow centered rail', () => {
-    const left = railExpandedLayout(72, 'left', 20, 'center')
-    expect(left.originX).toBeLessThan(36)
-    expect(labelFits(72, 'left', 20, 'center')).toBe(true)
-
-    const right = railExpandedLayout(72, 'right', 20, 'center')
-    expect(right.originX).toBeGreaterThan(36)
-    expect(labelFits(72, 'right', 20, 'center')).toBe(true)
-  })
-
-  it('anchors flush to the screen edge in edge mode (Android parity)', () => {
-    const left = railExpandedLayout(88, 'left', 22, 'edge')
-    expect(left.growFrom).toBe('edge')
-    expect(left.originX).toBe(0)
-    expect(labelFits(88, 'left', 22, 'edge')).toBe(true)
-
-    const right = railExpandedLayout(88, 'right', 22, 'edge')
-    expect(right.originX).toBe(88)
-    expect(labelFits(88, 'right', 22, 'edge')).toBe(true)
-  })
-
-  it('hides the outer rounded cap behind the edge in edge mode', () => {
-    const left = railExpandedLayout(88, 'left', 20, 'edge')
-    const bar = railTickBarRect(left, 'left', 44, 3)
+  it('hides the outer rounded cap behind the edge', () => {
+    const bar = railTickBarRect(railExpandedLayout(88, 'left', 20), 'left', 44, 3)
     expect(bar.x).toBeLessThan(0)
     expect(bar.x + bar.width).toBeCloseTo(44, 5)
 
-    const right = railExpandedLayout(88, 'right', 20, 'edge')
-    const rightBar = railTickBarRect(right, 'right', 44, 3)
+    const rightBar = railTickBarRect(railExpandedLayout(88, 'right', 20), 'right', 44, 3)
     expect(rightBar.x + rightBar.width).toBeGreaterThan(88)
     expect(rightBar.x).toBeCloseTo(88 - 44, 5)
   })
 
-  it('shortens bars only when even edge-anchoring cannot fit the label', () => {
-    const layout = railExpandedLayout(40, 'left', 14, 'edge')
+  it('shortens bars only when the label cannot fit', () => {
+    const layout = railExpandedLayout(40, 'left', 14)
     expect(layout.maxBarLen + layout.majorBonus).toBeLessThan(50)
-    expect(labelFits(40, 'left', 14, 'edge')).toBe(true)
+    expect(labelFits(40, 'left', 14)).toBe(true)
   })
 })
 
 describe('railCollapsedBarRect', () => {
-  it('centers collapsed dashes on desktop and shrinks them on exit', () => {
-    const full = railCollapsedBarRect(80, 'left', 'center', 10, 1.5, 1)
-    expect(full.x).toBeCloseTo(35, 5)
-    expect(full.width).toBe(10)
-
-    const half = railCollapsedBarRect(80, 'left', 'center', 10, 1.5, 0.5)
-    expect(half.width).toBe(5)
-    expect(half.x).toBeCloseTo(37.5, 5)
-  })
-
-  it('flushes collapsed dashes to the screen edge on mobile', () => {
-    const left = railCollapsedBarRect(80, 'left', 'edge', 10, 1.5, 1)
+  it('flushes collapsed dashes to the screen edge', () => {
+    const left = railCollapsedBarRect(80, 'left', 10, 1.5, 1)
     expect(left.x).toBeLessThan(0)
     expect(left.x + left.width).toBeCloseTo(10, 5)
 
-    const right = railCollapsedBarRect(80, 'right', 'edge', 10, 1.5, 1)
+    const right = railCollapsedBarRect(80, 'right', 10, 1.5, 1)
     expect(right.x).toBeCloseTo(70, 5)
     expect(right.x + right.width).toBeGreaterThan(80)
   })
 
-  it('slips edge-flush dashes off-screen as they exit', () => {
-    const open = railCollapsedBarRect(80, 'left', 'edge', 10, 1.5, 1)
-    const exiting = railCollapsedBarRect(80, 'left', 'edge', 10, 1.5, 0)
-    expect(exiting.x).toBeLessThan(open.x)
+  it('slips the dashes off the edge on exit', () => {
+    expect(railCollapsedBarRect(80, 'left', 10, 1.5, 0).x).toBeCloseTo(-5.5, 5)
+  })
+})
+
+describe('dialDeltaFromWheel', () => {
+  it('moves one verse per mouse notch in either delta mode', () => {
+    expect(dialDeltaFromWheel(120, 0, 17)).toBe(1)
+    expect(dialDeltaFromWheel(-100, 0, 17)).toBe(-1)
+    expect(dialDeltaFromWheel(3, 1, 17)).toBe(1)
+  })
+
+  it('lets a trackpad travel like a drag', () => {
+    expect(dialDeltaFromWheel(8.5, 0, 17)).toBeCloseTo(0.5, 5)
   })
 })
