@@ -1,8 +1,12 @@
 package com.beautifulquran.data
 
+import com.beautifulquran.domain.partsNearest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,56 +23,67 @@ enum class TextStatus {
     KEPT,
 }
 
+/** A piece of a work, named by its content, and the first verse (1..6236) it holds. */
+data class TextPart(val hash: String, val first: Int)
+
+/** Our Worker's parts of its Content Sync copies (worker/src/texts.mjs). */
+interface TextApi {
+    suspend fun parts(resource: QfResource): List<TextPart>
+
+    /** Its rows as (verse, record). */
+    suspend fun part(resource: QfResource, hash: String): List<Pair<Int, String>>
+}
+
 /**
- * One whole work, a tafsir or a translation, kept on the device through QF Content Sync. It has
- * its own checkpoint and file, so neither it nor the reader's words can hold up or empty the
- * other. Unlike the words' verse supplements it may be read past seven days offline: the terms
- * ask only that a synced copy catch up when there is a connection.
+ * One whole work, a tafsir or a translation, downloaded in parts from the verse in hand outward and
+ * kept on the device. Every part is saved as it lands and none is asked for twice: a download cut
+ * short goes on from there, and a later copy brings only the parts that changed. It may be read
+ * past seven days offline: the terms ask only that it catch up when there is a connection.
  */
 open class QfTextRepository(
     private val resource: QfResource,
-    api: QfContentSyncApi,
-    private val store: QfContentCacheDatabase,
+    private val api: TextApi,
+    private val store: TextStore,
     private val scope: CoroutineScope,
-    /** Fewer rows than this is not the whole work. */
-    minRows: Int,
     /** Verses in each chapter, in order: the rows are numbered through the whole book. */
     private val ayahCounts: suspend () -> List<Int>,
     /** Whether the reader has asked for it: nothing is downloaded before that. */
     private val wanted: () -> Boolean,
+    /** Whether what has arrived can be read before the rest. */
+    private val readsPartly: Boolean,
 ) {
-    private val filter = QfResourceFilter("${resource.group}:${resource.id}")
     private val _revision = MutableStateFlow(0)
     private val _status = MutableStateFlow<TextStatus?>(null)
 
-    /** Moves whenever the stored text changes. */
+    /** Moves whenever the stored text changes where the reader is. */
     val revision: StateFlow<Int> = _revision
 
     /** Null until the device has been asked. */
     val status: StateFlow<TextStatus?> = _status
 
-    private val syncer = QfContentSyncer(api, store, validate = {
-        // Inside the store's transaction, so a purge during the download undoes the save.
-        check(syncGeneration == generation) { "$filter was purged during its sync" }
-        check(store.count(resource) >= minRows) { "$filter is incomplete" }
-    })
     private var job: Job? = null
     @Volatile private var syncing = false
-    /** Moves when the copy is purged. */
-    @Volatile private var generation = 0
-    @Volatile private var syncGeneration = 0
+    /** Moves when the copy is purged, so a download already running cannot bring it back. */
+    private var generation = 0
+    /** The verse being read, by surah. */
+    @Volatile private var place = 1 to 1
+
+    /** The reader has come to [ayah]: what is still to come starts from there. */
+    fun near(surahId: Int, ayah: Int) {
+        place = surahId to ayah
+    }
 
     /**
      * Launch, connectivity and settings hook: syncs a copy that is missing or six days old.
      * One already here keeps up to date while not in use, as its licence asks.
      */
     @Synchronized
-    open fun refreshIfNeeded() {
+    fun refreshIfNeeded() {
         if (syncing) return
         job?.cancel()
         job = scope.launch {
             for (retryDelay in RETRY_DELAYS_MS) {
-                val age = store.state(filter)?.let { System.currentTimeMillis() - it.updatedAtMs }
+                val age = store.updatedAtMs()?.let { System.currentTimeMillis() - it }
                 if (age != null) _status.value = TextStatus.KEPT
                 else if (!wanted()) {
                     _status.value = TextStatus.ABSENT
@@ -86,9 +101,8 @@ open class QfTextRepository(
     /** False when it is worth trying again. */
     private suspend fun sync(): Boolean {
         syncing = true
-        syncGeneration = generation
         try {
-            if (syncer.sync(filter)) _revision.update { it + 1 }
+            download()
             _status.value = TextStatus.KEPT
         } catch (error: CancellationException) {
             throw error
@@ -104,26 +118,79 @@ open class QfTextRepository(
         return true
     }
 
+    private suspend fun download() {
+        val started = synchronized(store) { generation }
+        fun whileCurrent(block: () -> Unit) = synchronized(store) {
+            check(generation == started) { "$resource was purged during its download" }
+            block()
+        }
+        repeat(3) {
+            val parts = api.parts(resource)
+            check(parts.firstOrNull()?.first == 1) { "$resource has no beginning" }
+            val hashes = parts.mapTo(mutableSetOf()) { it.hash }
+            if (!downloaded()) whileCurrent { store.keepOnly(hashes) }
+            try {
+                fetch(parts, ::whileCurrent)
+            } catch (error: QfClientErrorException) {
+                // The work moved on under us: read the list again. The parts here still count.
+                return@repeat
+            }
+            whileCurrent { store.finish(hashes, System.currentTimeMillis()) }
+            _revision.update { it + 1 }
+            return
+        }
+        error("$resource kept changing")
+    }
+
+    /** Saves each part not yet here, always those nearest the reader, who may move meanwhile. */
+    private suspend fun fetch(parts: List<TextPart>, whileCurrent: (() -> Unit) -> Unit) {
+        // The first alone, so nothing slows what is being waited for.
+        var together = 1
+        while (true) {
+            val (surahId, ayah) = place
+            val before = ayahCounts().take(surahId - 1).sum()
+            val here = store.parts()
+            val next = partsNearest(parts.map { it.first }, before + ayah).filter { parts[it].hash !in here }.take(together)
+            if (next.isEmpty()) return
+            val failures = coroutineScope {
+                next.map { index ->
+                    async {
+                        // One that fails must not take the others' work with it.
+                        runCatching {
+                            val rows = api.part(resource, parts[index].hash)
+                            whileCurrent { store.save(parts[index].hash, rows) }
+                            val chapter = before + 1..before + ayahCounts()[surahId - 1]
+                            val last = parts.getOrNull(index + 1)?.first ?: Int.MAX_VALUE
+                            if (readsPartly && parts[index].first <= chapter.last && last > chapter.first) _revision.update { it + 1 }
+                        }.exceptionOrNull()
+                    }
+                }.awaitAll()
+            }
+            failures.firstNotNullOfOrNull { it }?.let { throw it }
+            together = 3
+        }
+    }
+
     /** The reader's own delete, and a withdrawal of access. */
-    open fun clear() {
-        generation++
-        store.discard()
+    fun clear() {
+        synchronized(store) {
+            generation++
+            store.clear()
+        }
         _status.value = TextStatus.ABSENT
         _revision.update { it + 1 }
     }
 
-    /** Tells the screens to read again. */
-    protected fun changed() = _revision.update { it + 1 }
+    /** Whether the whole of it is here. */
+    suspend fun downloaded(): Boolean = store.updatedAtMs() != null
 
-    suspend fun downloaded(): Boolean = store.state(filter) != null
-
-    /** The rows filed under the chapter's verses. */
+    /** The rows here that are filed under the chapter's verses. */
     protected suspend fun payloads(surahId: Int): List<String> {
         // An app left open for days catches up here; the first download waits its turn at launch.
         if (downloaded()) refreshIfNeeded()
         val counts = ayahCounts()
         val before = counts.take(surahId - 1).sum()
-        return store.payloads(resource, before + 1..before + counts[surahId - 1])
+        return store.payloads(before + 1..before + counts[surahId - 1])
     }
 
     private companion object {

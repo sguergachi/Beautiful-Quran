@@ -1,8 +1,5 @@
 package com.beautifulquran.data
 
-import com.beautifulquran.domain.TAFSIR_PAGE_VERSES
-import com.beautifulquran.data.model.TranslationEdition
-import com.beautifulquran.domain.source
 import com.beautifulquran.data.model.Riwaya
 import java.io.File
 import java.net.HttpURLConnection
@@ -29,10 +26,8 @@ class QfContentSyncHttpApi internal constructor(
     baseUrl: String,
     private val cacheDir: File? = null,
     private val json: Json = Json { ignoreUnknownKeys = true },
-    private val resources: Set<QfResource> = READER_RESOURCES,
-    private val supplementVerses: List<String> = SUPPLEMENT_VERSES,
     transport: ((String) -> JsonElement)? = null,
-) : QfContentSyncApi, QfNetworkCallReporter, QfSyncProgressReporter {
+) : QfContentSyncApi, TextApi, QfNetworkCallReporter, QfSyncProgressReporter {
     private val baseUrl = baseUrl.removeSuffix("/").also {
         require(URI(it).scheme == "https") { "QF Content API must use HTTPS" }
     }
@@ -70,12 +65,12 @@ class QfContentSyncHttpApi internal constructor(
         }
         val finalPage = page.nextPagePath == null
         expectedCalls = 1 + page.changes.count { it is QfContentChange.Snapshot } +
-            if (finalPage) supplementVerses.size else 0
+            if (finalPage) SUPPLEMENT_VERSES.size else 0
         completedCalls = 1
         reportProgress(QfSyncProgress(completedCalls, expectedCalls))
         if (!finalPage) return@withContext page
 
-        val supplements = supplementVerses.flatMap { verseKey ->
+        val supplements = SUPPLEMENT_VERSES.flatMap { verseKey ->
             parseSupplement(verseKey, get(supplementPath(verseKey))).also {
                 completedCalls++
                 reportProgress(QfSyncProgress(completedCalls, expectedCalls))
@@ -92,18 +87,18 @@ class QfContentSyncHttpApi internal constructor(
         transport("/api/readings/${riwaya.key}/$part")
     }
 
-    /** The text at each verse of one [TafsirStream] page. For reading now: only a synced copy may be kept. */
-    suspend fun tafsirPage(edition: TafsirEdition, surahId: Int, page: Int): List<Pair<Int, String>> =
-        withContext(Dispatchers.IO) {
-            val id = edition.source.resourceId
-            transport("/api/v4/tafsirs/$id/by_chapter/$surahId?page=$page&per_page=$TAFSIR_PAGE_VERSES")
-                .jsonObject.getValue("tafsirs").jsonArray.map { row ->
-                    val fields = row.jsonObject
-                    val (surah, ayah) = fields.requiredString("verse_key").split(":").map(String::toInt)
-                    check(surah == surahId) { "Unexpected tafsir row" }
-                    ayah to fields["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                }
+    override suspend fun parts(resource: QfResource): List<TextPart> = withContext(Dispatchers.IO) {
+        transport("/api/texts/${resource.group}/${resource.id}").jsonObject.getValue("parts").jsonArray.map { element ->
+            val part = element.jsonObject
+            TextPart(part.requiredString("hash"), part.requiredLong("first").toInt())
         }
+    }
+
+    override suspend fun part(resource: QfResource, hash: String): List<Pair<Int, String>> = withContext(Dispatchers.IO) {
+        transport("/api/texts/${resource.group}/${resource.id}/$hash").jsonObject.getValue("records").jsonArray.map { element ->
+            element.jsonObject.requiredLong("verse_id").toInt() to element.toString()
+        }
+    }
 
     override suspend fun snapshot(relativePath: String): QfSnapshot = withContext(Dispatchers.IO) {
         requireRelativeApiPath(relativePath)
@@ -121,7 +116,7 @@ class QfContentSyncHttpApi internal constructor(
     private fun downloadSnapshot(path: String): QfSnapshot {
         val match = SNAPSHOT_PATH.matchEntire(path) ?: error("Unexpected QF snapshot path")
         val resource = QfResource(match.groupValues[1], match.groupValues[2].toLong())
-        check(resource in resources) { "Unexpected QF snapshot resource" }
+        check(resource in READER_RESOURCES) { "Unexpected QF snapshot resource" }
         reportNetworkCall()
         val file = File.createTempFile(SNAPSHOT_FILE_PREFIX, ".json", cacheDir)
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -235,7 +230,7 @@ class QfContentSyncHttpApi internal constructor(
 
     private fun parseMutation(value: JsonObject): QfContentChange {
         val resource = QfResource(value.requiredString("resource_group"), value.requiredLong("resource_id"))
-        check(resource in resources) { "Unexpected QF resource mutation" }
+        check(resource in READER_RESOURCES) { "Unexpected QF resource mutation" }
         return when (value.requiredString("type")) {
             "RESOURCE_CREATE", "RESOURCE_INVALIDATE" -> QfContentChange.Snapshot(
                 resource,
@@ -270,8 +265,12 @@ class QfContentSyncHttpApi internal constructor(
         val value = root.jsonObject
         check(value["schema_version"]?.jsonPrimitive?.intOrNull == 1) { "Unsupported QF snapshot schema" }
         val resource = QfResource(value.requiredString("resource_group"), value.requiredLong("resource_id"))
-        check(resource in resources) { "Unexpected QF snapshot resource" }
-        val inferredType = resource.recordType
+        check(resource in READER_RESOURCES) { "Unexpected QF snapshot resource" }
+        val inferredType = when (resource) {
+            WORD_TRANSLATION_RESOURCE -> "word_translation"
+            WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
+            else -> null
+        }
         val rows = value["records"]?.jsonArray?.map { element ->
             val row = element.jsonObject
             val type = inferredType ?: row.requiredString("record_type")
@@ -331,21 +330,6 @@ internal val QF_MUSHAF_RESOURCE = QfResource("mushafs", 1)
 internal val WORD_TRANSLATION_RESOURCE = QfResource("word_by_word_translations", 59)
 internal val WORD_TRANSLITERATION_RESOURCE = QfResource("word_by_word_transliterations", 60)
 internal val WORD_SUPPLEMENT_RESOURCE = QfResource("word_supplements", 1)
-internal val TafsirEdition.resource get() = QfResource("tafsirs", source.resourceId.toLong())
-internal const val TAFSIR_RECORD = "tafsir"
-internal val TranslationEdition.resource get() = QfResource("translations", source.resourceId.toLong())
-internal const val TRANSLATION_RECORD = "translation"
-
-/** What a snapshot's records are, for the resources that hold one kind and do not say. */
-internal val QfResource.recordType: String?
-    get() = when {
-        this == WORD_TRANSLATION_RESOURCE -> "word_translation"
-        this == WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
-        group == "tafsirs" -> TAFSIR_RECORD
-        group == "translations" -> TRANSLATION_RECORD
-        else -> null
-    }
-
 internal val QF_READER_FILTER = QfResourceFilter(
     "mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60",
 )

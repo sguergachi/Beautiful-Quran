@@ -21,16 +21,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** On-device implementation of QF's separate cache and sync-token tables. */
-class QfContentCacheDatabase(
-    context: Context,
-    /** A bootstrap empties its file, so content synced on another checkpoint keeps its own. */
-    fileName: String = "qf-content-cache.db",
-) : QfContentSyncStore, QfRuntimeMushafStore {
+class QfContentCacheDatabase(context: Context) : QfContentSyncStore, QfRuntimeMushafStore {
     private var contentChangedInApply = false
     // The first background cache read owns opening and migration, not Application.onCreate.
     private val db by lazy {
         SQLiteDatabase.openOrCreateDatabase(
-            File(context.noBackupFilesDir, fileName),
+            File(context.noBackupFilesDir, "qf-content-cache.db"),
             null,
         ).apply {
             execSQL("""
@@ -144,29 +140,11 @@ class QfContentCacheDatabase(
         }
     }
 
-    fun count(resource: QfResource): Long = android.database.DatabaseUtils.queryNumEntries(
-        db, "cached_rows", "resource_group=? AND resource_id=?", arrayOf(resource.group, "${resource.id}"),
-    )
-
-    /** Payloads of [resource]'s rows filed under the verses [verseIds] (1..6236), in order. */
-    fun payloads(resource: QfResource, verseIds: IntRange): List<String> = db.rawQuery(
-        "SELECT payload FROM cached_rows WHERE resource_group=? AND resource_id=? " +
-            "AND verse_id BETWEEN ? AND ? ORDER BY verse_id",
-        arrayOf(resource.group, "${resource.id}", "${verseIds.first}", "${verseIds.last}"),
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
-
     override fun clear() = db.transaction {
         delete("cached_rows", null, null)
         delete("sync_state", null, null)
         delete("reader_words", null, null)
         Unit
-    }
-
-    /** [clear], and gives the space back to the device. */
-    fun discard() {
-        clear()
-        // Only space is at stake: a reader still on the old rows can refuse it.
-        runCatching { db.execSQL("VACUUM") }
     }
 
     override fun deleteResource(resource: QfResource) = db.transaction {
@@ -394,9 +372,12 @@ class QfContentCacheDatabase(
                         while (reader.hasNext()) {
                             val payload = reader.readElement() as? JsonObject
                                 ?: error("Invalid QF snapshot record")
-                            val type = snapshot.resource.recordType
-                                ?: payload["record_type"]?.jsonPrimitive?.contentOrNull
-                                ?: error("QF snapshot record type is missing")
+                            val type = when (snapshot.resource) {
+                                WORD_TRANSLATION_RESOURCE -> "word_translation"
+                                WORD_TRANSLITERATION_RESOURCE -> "word_transliteration"
+                                else -> payload["record_type"]?.jsonPrimitive?.contentOrNull
+                                    ?: error("QF snapshot record type is missing")
+                            }
                             val key = payload["id"]?.jsonPrimitive?.longOrNull?.toString()
                                 ?: error("QF snapshot record id is missing")
                             insertKey.clearBindings()
@@ -481,7 +462,7 @@ class QfContentCacheDatabase(
         positionInVerse: Int? = null,
         compareExisting: Boolean = false,
     ): Boolean {
-        val order = if (verseId == null && row.recordType in VERSE_RECORDS) {
+        val order = if (row.resource == QF_MUSHAF_RESOURCE && row.recordType == "mushaf_word" && verseId == null) {
             Json.parseToJsonElement(row.payload).jsonObject.let {
                 it.longOrNull("verse_id") to it.intOrNull("position_in_verse")
             }
@@ -615,6 +596,3 @@ private inline fun <T> SQLiteDatabase.transaction(block: SQLiteDatabase.() -> T)
         endTransaction()
     }
 }
-
-/** Rows read back by the verse they belong to. */
-private val VERSE_RECORDS = setOf("mushaf_word", TAFSIR_RECORD, TRANSLATION_RECORD)

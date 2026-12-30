@@ -16,7 +16,6 @@ import com.beautifulquran.data.LexiconDatabase
 import com.beautifulquran.data.LexiconRepository
 import com.beautifulquran.data.QfContentCacheDatabase
 import com.beautifulquran.data.QfContentSyncHttpApi
-import com.beautifulquran.data.QfResource
 import com.beautifulquran.data.QfTextRepository
 import com.beautifulquran.data.ReadingEnglishCache
 import com.beautifulquran.data.QuranDatabase
@@ -28,6 +27,7 @@ import com.beautifulquran.data.SearchConceptRepository
 import com.beautifulquran.data.SettingsRepository
 import com.beautifulquran.data.TafsirEdition
 import com.beautifulquran.data.TafsirRepository
+import com.beautifulquran.data.TextStore
 import com.beautifulquran.data.TranslationRepository
 import com.beautifulquran.data.resource
 import com.beautifulquran.domain.source
@@ -118,24 +118,20 @@ class QuranApp : Application() {
             },
         )
         val ayahCounts = suspend { repository.surahs().map { it.ayahCount } }
-        fun api(resource: QfResource) = QfContentSyncHttpApi(
-            BuildConfig.QF_CONTENT_BASE_URL, cacheDir, resources = setOf(resource), supplementVerses = emptyList(),
-        )
         // A network callback can come before the settings are read; their own hook follows.
         fun wanted(resourceId: Int) = { ::settings.isInitialized && settings.settings.value.wantsText(resourceId) }
         tafsirs = TafsirEdition.entries.associateWith { edition ->
             val file = if (edition == TafsirEdition.IBN_KATHIR) "qf-tafsir-cache.db"
                 else "qf-tafsir-${edition.resource.id}-cache.db"
             TafsirRepository(
-                edition, api(edition.resource), QfContentCacheDatabase(this, file), appScope, ayahCounts,
+                edition, contentApi, TextStore(this, file), appScope, ayahCounts,
                 wanted(edition.source.resourceId),
-                readPage = { surahId, page -> contentApi.tafsirPage(edition, surahId, page) },
             )
         }
         translations = (TranslationEdition.entries - TranslationEdition.SAHEEH).associateWith { edition ->
             TranslationRepository(
-                edition, api(edition.resource),
-                QfContentCacheDatabase(this, "qf-translation-${edition.resource.id}-cache.db"), appScope, ayahCounts,
+                edition, contentApi,
+                TextStore(this, "qf-translation-${edition.resource.id}-cache.db"), appScope, ayahCounts,
                 wanted(edition.source.resourceId),
             )
         }

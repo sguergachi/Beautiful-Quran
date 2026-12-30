@@ -1,25 +1,24 @@
 /**
- * One whole work a reader can download, a tafsir or a translation, kept in this browser through
- * QF Content Sync — Android `QfTextRepository`. Each has its own checkpoint and database, so
- * neither another nor the reader's words can hold it up or empty it.
+ * One whole work a reader can download, a tafsir or a translation, kept in this browser — Android
+ * `QfTextRepository`. Our Worker cuts it into parts named by their content (worker/src/texts.mjs).
+ * They are downloaded from the verse in hand outward, each is saved as it lands, and none is asked
+ * for twice: a download cut short goes on from there, and a later copy brings only what changed.
  */
 import {
   AccessRevoked,
-  MAX_CATCH_UP_PAGES,
   RETRY_DELAYS_MS,
-  ResyncRequired,
+  ServerFailure,
   array,
   fetchContent,
   integer,
   object,
   refreshDue,
-  relativePath,
   string,
 } from './runtimeMushaf'
+import { textPartsNearest } from '../shared/TextParts'
 
 /** A row that has text; the source also lists the verses a neighbour's text covers. */
 export interface TextRow {
-  id: number
   verseKey: string
   verseId: number
   startVerseId: number
@@ -27,32 +26,47 @@ export interface TextRow {
   html: string
 }
 
-export interface StoredText {
-  id: 1
-  token: string
+/** The whole copy last completed: the parts it is made of, in order. */
+export interface TextCopy {
+  id: 'copy'
   updatedAtMs: number
+  parts: string[]
+}
+
+/** Named by its content, so it never changes. */
+export interface TextPart {
+  id: string
   rows: TextRow[]
 }
 
 export interface TextStore {
-  get(): Promise<StoredText | null>
-  put(value: StoredText): Promise<void>
+  all(): Promise<(TextCopy | TextPart)[]>
+  write(record: TextCopy | TextPart | null, drop?: IDBValidKey[]): Promise<void>
   clear(): Promise<void>
+}
+
+export interface TextPlace {
+  surahId: number
+  /** 1..6236 through the whole book. */
+  verseId: number
 }
 
 export class IndexedTextStore implements TextStore {
   constructor(private readonly name: string) {}
-  get() {
-    return this.run<StoredText | null>('readonly', (store) => store.get(1)).then((value) => value ?? null)
+  all() {
+    return this.run<(TextCopy | TextPart)[]>('readonly', (store) => store.getAll())
   }
-  async put(value: StoredText) {
-    await this.run('readwrite', (store) => store.put(value))
+  async write(record: TextCopy | TextPart | null, drop: IDBValidKey[] = []) {
+    await this.run<unknown>('readwrite', (store) => {
+      for (const id of drop) store.delete(id)
+      if (record) store.put(record)
+    })
   }
   async clear() {
-    await this.run('readwrite', (store) => store.clear())
+    await this.run<unknown>('readwrite', (store) => store.clear())
   }
 
-  private async run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T> {
+  private async run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest | void): Promise<T> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(this.name, 1)
       request.onupgradeneeded = () => request.result.createObjectStore('resources', { keyPath: 'id' })
@@ -63,7 +77,7 @@ export class IndexedTextStore implements TextStore {
       return await new Promise<T>((resolve, reject) => {
         const transaction = db.transaction('resources', mode)
         const request = action(transaction.objectStore('resources'))
-        transaction.oncomplete = () => resolve(request.result as T)
+        transaction.oncomplete = () => resolve(request?.result as T)
         transaction.onerror = () => reject(transaction.error)
         transaction.onabort = () => reject(transaction.error)
       })
@@ -74,65 +88,87 @@ export class IndexedTextStore implements TextStore {
 }
 
 export class QfTextCache {
-  private state: StoredText | null = null
+  private copy: TextCopy | null = null
+  /** Every part here, those of a newer copy still on its way included. */
+  private readonly parts = new Map<string, TextRow[]>()
+  private place: TextPlace | null = null
+  private wanted = false
   private inFlight: Promise<void> | null = null
   private retry: { timer: number | null; attempt: number } = { timer: null, attempt: 0 }
-  /** Moves when access is withdrawn, so a sync already running cannot save what was cleared. */
+  /** Moves when the copy is purged, so a download already running cannot bring it back. */
   private generation = 0
   private readonly listeners = new Set<() => void>()
 
   constructor(
-    /** As Quran Foundation names it: `tafsirs:169`. */
-    readonly resource: string,
-    protected readonly baseUrl: string,
+    /** Its group, and Quran Foundation's number for it: `tafsirs/169`. */
+    private readonly resource: string,
+    private readonly baseUrl: string,
     private readonly store: TextStore,
-    protected readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
     private readonly now: () => number = Date.now,
-    /** Fewer rows than this is not the whole work. */
-    private readonly minimumRows = 1,
   ) {}
 
+  /** Whether the whole of it is here. */
   get downloaded() {
-    return this.state != null
+    return this.copy != null
   }
 
   /** Android `TextStatus`: how the first download stands. */
   get status(): 'absent' | 'downloading' | 'waiting' | 'kept' {
-    if (this.state) return 'kept'
+    if (this.copy) return 'kept'
     return this.inFlight ? 'downloading' : this.retry.timer != null ? 'waiting' : 'absent'
   }
 
-  /** Called when the stored text or the [status] changes. */
+  /** Called when the stored text where the reader is, or the [status], changes. */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }
 
+  /** The reader has come to [place]: what is still to come starts from there. */
+  near(place: TextPlace | null) {
+    this.place = place
+  }
+
   /** [wanted]: the reader has asked for it. Nothing is downloaded before that. */
   async restore(wanted: boolean): Promise<void> {
-    this.state = await this.store.get().catch(() => null)
-    if (this.state) this.notify()
+    const generation = this.generation
+    const saved = await this.store.all().catch(() => [])
+    if (generation === this.generation) {
+      const parts = saved.filter((record): record is TextPart => 'rows' in record && typeof record.id === 'string')
+      for (const part of parts) this.parts.set(part.id, part.rows)
+      this.copy = saved.find((record): record is TextCopy => record.id === 'copy' && 'parts' in record) ?? null
+      // Before parts, one record held a whole Content Sync copy, which cannot be told apart into them.
+      const old = saved.map(({ id }) => id as IDBValidKey).filter((id) => typeof id !== 'string')
+      if (old.length) await this.store.write(null, old).catch(() => undefined)
+      if (saved.length) this.notify()
+    }
     await this.refreshIfNeeded(wanted)
   }
 
   /**
-   * Launch, connectivity and switch hook: syncs a copy that is missing or six days old.
+   * Launch, connectivity and switch hook: brings in a copy that is missing or six days old.
    * One already here keeps up to date while not in use, as its licence asks.
    */
   refreshIfNeeded(wanted: boolean): Promise<void> {
-    if (!this.state && !wanted) return Promise.resolve()
+    this.wanted = wanted
     this.retry.attempt = 0
     return this.refresh()
   }
 
-  /** The rows filed under the chapter's verses. */
+  /** The rows here that are filed under the chapter's verses. */
   protected rows(surahId: number): TextRow[] {
-    return (this.state?.rows ?? []).filter((row) => row.verseKey.startsWith(`${surahId}:`))
+    // A newer copy is read once all of it is here; a first one as it comes.
+    return (this.copy?.parts ?? [...this.parts.keys()]).flatMap((hash) => this.parts.get(hash) ?? [])
+      .filter((row) => row.verseKey.startsWith(`${surahId}:`))
+      .sort((a, b) => a.verseId - b.verseId)
   }
 
   async clear(): Promise<void> {
     this.generation += 1
-    this.state = null
+    this.copy = null
+    this.wanted = false
+    this.parts.clear()
     if (this.retry.timer != null) window.clearTimeout(this.retry.timer)
     this.retry.timer = null
     this.notify()
@@ -141,98 +177,101 @@ export class QfTextCache {
 
   private refresh(): Promise<void> {
     if (this.inFlight) return this.inFlight
-    if (this.state && !refreshDue(this.state.updatedAtMs, this.now())) return Promise.resolve()
+    if (this.copy ? !refreshDue(this.copy.updatedAtMs, this.now()) : !this.wanted) return Promise.resolve()
     if (this.retry.timer != null) window.clearTimeout(this.retry.timer)
     this.retry.timer = null
-    this.inFlight = this.sync().catch(async (error: unknown) => {
+    this.inFlight = this.download().catch(async (error: unknown) => {
       console.warn(`[${this.resource}] refresh failed`, error)
       if (error instanceof AccessRevoked) {
         await this.clear()
-      } else if (typeof window !== 'undefined' && this.retry.attempt < RETRY_DELAYS_MS.length) {
+      } else if (typeof window !== 'undefined' && (this.copy || this.wanted) && this.retry.attempt < RETRY_DELAYS_MS.length) {
         this.retry.timer = window.setTimeout(() => void this.refresh(), RETRY_DELAYS_MS[this.retry.attempt++])
       }
     }).finally(() => {
       this.inFlight = null
-      if (!this.state) this.notify()
+      if (!this.copy) this.notify()
     })
-    if (!this.state) this.notify()
+    if (!this.copy) this.notify()
     return this.inFlight
   }
 
-  private async sync(): Promise<void> {
+  private async download(): Promise<void> {
     const generation = this.generation
-    let next: StoredText
-    try {
-      next = await this.exchange(this.state)
-    } catch (error) {
-      if (!(error instanceof ResyncRequired) || !this.state) throw error
-      next = await this.exchange(null)
-    }
-    if (next.rows.length < this.minimumRows) throw new Error(`${this.resource} is incomplete`)
-    if (generation !== this.generation) return
-    await this.store.put(next)
-    if (generation !== this.generation) return void await this.store.clear()
-    this.state = next
-    this.notify()
-  }
-
-  private async exchange(previous: StoredText | null): Promise<StoredText> {
-    let rows = new Map((previous?.rows ?? []).map((row) => [row.id, row]))
-    const checkpoint = previous ? `sync_token=${encodeURIComponent(previous.token)}` : 'bootstrap=true'
-    let path = `/api/v4/resources/sync?${checkpoint}&resources=${encodeURIComponent(this.resource)}`
-    for (let page = 0; page < 100; page += 1) {
-      if (page >= MAX_CATCH_UP_PAGES && previous) throw new ResyncRequired()
-      const sync = object(object(await this.get(path)).sync)
-      for (const mutation of array(sync.mutations).map(object)) {
-        this.requireOwn(mutation)
-        const type = String(mutation.type)
-        if (type === 'RESOURCE_CREATE' || type === 'RESOURCE_INVALIDATE') {
-          const snapshot = object(await this.get(relativePath(mutation.snapshot_url)))
-          this.requireOwn(snapshot)
-          if (snapshot.schema_version !== 1) throw new Error('Unsupported QF snapshot schema')
-          rows = new Map()
-          for (const record of array(snapshot.records)) put(rows, object(record))
-        } else if (type === 'RESOURCE_DELETE') rows.clear()
-        else if (type === 'ROW_CREATE' || type === 'ROW_UPDATE') put(rows, object(mutation.data))
-        else if (type === 'ROW_DELETE') rows.delete(Number(mutation.record_key))
-        else if (type !== 'RESOURCE_UPDATE') throw new Error('Unsupported Content Sync mutation')
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const list = array(object(await this.get('')).parts).map(object)
+        .map((part) => ({ hash: string(part.hash, 'hash'), first: integer(part.first, 'first') }))
+      if (list[0]?.first !== 1) throw new Error(`${this.resource} has no beginning`)
+      const hashes = list.map(({ hash }) => hash)
+      this.requireCurrent(generation)
+      if (!this.copy) await this.write(generation, null, this.outside(hashes))
+      try {
+        await this.fetchParts(list, generation)
+      } catch (error) {
+        // The work moved on under us: read the list again. The parts here still count.
+        if (error instanceof ServerFailure && error.status === 404) continue
+        throw error
       }
-      if (sync.next_page_url == null) {
-        const token = string(sync.next_sync_token, 'next_sync_token')
-        if (!token) throw new Error('Content Sync response has no final checkpoint')
-        return { id: 1, token, updatedAtMs: this.now(), rows: [...rows.values()] }
-      }
-      path = relativePath(sync.next_page_url)
+      const copy: TextCopy = { id: 'copy', updatedAtMs: this.now(), parts: hashes }
+      await this.write(generation, copy, this.outside(hashes))
+      this.copy = copy
+      this.notify()
+      return
     }
-    throw new Error('Content Sync exceeded page limit')
+    throw new Error(`${this.resource} kept changing`)
   }
 
-  private get(path: string): Promise<unknown> {
-    return fetchContent(this.baseUrl, path, this.fetchImpl)
+  /** Saves each part not yet here, always those nearest the reader, who may move meanwhile. */
+  private async fetchParts(list: { hash: string; first: number }[], generation: number): Promise<void> {
+    const firsts = list.map(({ first }) => first)
+    // The first alone, so nothing slows what is being waited for.
+    for (let together = 1; ; together = 3) {
+      const next = textPartsNearest(firsts, this.place?.verseId ?? 1).map((index) => list[index].hash)
+        .filter((hash) => !this.parts.has(hash)).slice(0, together)
+      if (!next.length) return
+      // One that fails must not take the others' work with it.
+      const results = await Promise.allSettled(next.map(async (hash) => {
+        const rows = array(object(await this.get(`/${hash}`)).records).map((record) => textRow(object(record)))
+        await this.write(generation, { id: hash, rows })
+        this.parts.set(hash, rows)
+        if (!this.copy && rows.some((row) => row.verseKey.startsWith(`${this.place?.surahId}:`))) this.notify()
+      }))
+      const failed = results.find((result) => result.status === 'rejected')
+      if (failed) throw failed.reason
+    }
   }
 
-  private requireOwn(value: Record<string, unknown>) {
-    if (`${value.resource_group}:${value.resource_id}` !== this.resource) throw new Error('Unexpected QF resource')
+  private outside(hashes: string[]): string[] {
+    return [...this.parts.keys()].filter((hash) => !hashes.includes(hash))
   }
 
-  protected notify() {
+  private async write(generation: number, record: TextCopy | TextPart | null, drop: string[] = []): Promise<void> {
+    this.requireCurrent(generation)
+    await this.store.write(record, drop)
+    if (generation !== this.generation) await this.store.clear()
+    this.requireCurrent(generation)
+    for (const hash of drop) this.parts.delete(hash)
+  }
+
+  private requireCurrent(generation: number) {
+    if (generation !== this.generation) throw new Error('purged during its download')
+  }
+
+  private get(part: string): Promise<unknown> {
+    return fetchContent(`${this.baseUrl}/api/texts/${this.resource}${part}`, this.fetchImpl)
+  }
+
+  private notify() {
     for (const listener of this.listeners) listener()
   }
 }
 
-function put(rows: Map<number, TextRow>, record: Record<string, unknown>) {
-  const id = integer(record.id, 'id')
-  if (typeof record.text !== 'string' || !record.text.trim()) {
-    rows.delete(id)
-    return
-  }
-  rows.set(id, {
-    id,
+function textRow(record: Record<string, unknown>): TextRow {
+  return {
     verseKey: string(record.verse_key, 'verse_key'),
     verseId: integer(record.verse_id, 'verse_id'),
     // A translation's rows are one verse each and name no span.
     startVerseId: integer(record.start_verse_id ?? record.verse_id, 'start_verse_id'),
     endVerseId: integer(record.end_verse_id ?? record.verse_id, 'end_verse_id'),
-    html: record.text,
-  })
+    html: string(record.text, 'text'),
+  }
 }

@@ -27,19 +27,23 @@ class TranslationRepositoryTest {
     private val scope = CoroutineScope(Dispatchers.IO)
     private var offline = false
     private var wanted = false
-    private val resource = TranslationEdition.ABDEL_HALEEM.resource
+    private var seenPartly = 0
 
-    private val repository by lazy {
+    private val repository: TranslationRepository by lazy {
         TranslationRepository(
             TranslationEdition.ABDEL_HALEEM,
-            object : QfContentSyncApi {
-                override suspend fun sync(request: QfSyncRequest): QfSyncPage {
+            object : TextApi {
+                override suspend fun parts(resource: QfResource): List<TextPart> {
                     check(!offline) { "offline" }
-                    return QfSyncPage(listOf(QfContentChange.Snapshot(resource, "/api/v4/resources/snapshots/translations/85")), null, "token")
+                    return listOf(TextPart("a", 1), TextPart("b", 6_236))
                 }
-                override suspend fun snapshot(relativePath: String) = QfSnapshot(resource, file = snapshotFile())
+                override suspend fun part(resource: QfResource, hash: String): List<Pair<Int, String>> {
+                    // Two translators are never mixed on a page: nothing shows before all of it is here.
+                    seenPartly += repository.verses(2).size
+                    return if (hash == "a") (1..6_235).map(::row) else listOf(row(6_236))
+                }
             },
-            QfContentCacheDatabase(object : ContextWrapper(target) {
+            TextStore(object : ContextWrapper(target) {
                 override fun getNoBackupFilesDir(): File = dir
             }, "translation.db"),
             scope,
@@ -48,13 +52,10 @@ class TranslationRepositoryTest {
         )
     }
 
-    private fun snapshotFile() = File(dir, "snapshot.json").apply {
-        val rows = (1..6_236).map { id ->
-            val ayah = if (id > 6_234) id - 6_234 else id
-            val text = if (id == 6_235) "Say, 'He is God<sup foot_note=\\\"1\\\">1</sup> the One," else "Verse $id"
-            """{"id":$id,"verse_id":$id,"verse_key":"${if (id > 6_234) 2 else 1}:$ayah","verse_number":$ayah,"text":"$text","foot_notes":{}}"""
-        }
-        writeText("""{"schema_version":1,"resource_group":"translations","resource_id":85,"records":[${rows.joinToString(",")}]}""")
+    private fun row(id: Int): Pair<Int, String> {
+        val key = if (id > 6_234) "2:${id - 6_234}" else "1:$id"
+        val text = if (id == 6_235) "Say, 'He is God<sup foot_note=\\\"1\\\">1</sup> the One," else "Verse $id"
+        return id to """{"id":$id,"verse_id":$id,"verse_key":"$key","text":"$text"}"""
     }
 
     private suspend fun awaitStatus(status: TextStatus) = withTimeout(20_000) { repository.status.first { it == status } }
@@ -82,6 +83,7 @@ class TranslationRepositoryTest {
             // No footnote number, and no closing quote the translator did not write.
             assertEquals(mapOf(1 to "Say, ‘He is God the One,", 2 to "Verse 6236"), repository.verses(2))
             assertEquals(6_234, repository.verses(1).size)
+            assertEquals(0, seenPartly)
             wanted = false
             repository.clear()
             awaitStatus(TextStatus.ABSENT)

@@ -503,7 +503,7 @@ export class RuntimeMushafCache {
     this.apiCalls += 1
     this.requestsSettled = false
     this.notifyDiagnostics()
-    return fetchContent(this.baseUrl, path, this.fetchImpl)
+    return fetchContent(this.baseUrl + relativePath(path), this.fetchImpl)
   }
 
   private markRequestsSettled() {
@@ -517,8 +517,8 @@ export class RuntimeMushafCache {
 }
 
 /** One request through the Worker, its failures sorted into what the caches do about them. */
-export async function fetchContent(baseUrl: string, path: string, fetchImpl: typeof fetch): Promise<unknown> {
-  const response = await fetchImpl(baseUrl + relativePath(path), {
+export async function fetchContent(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const response = await fetchImpl(url, {
     headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(180_000),
   })
@@ -530,7 +530,7 @@ export async function fetchContent(baseUrl: string, path: string, fetchImpl: typ
   if (body.length > MAX_RESPONSE_CHARS) throw new Error('Content API response exceeded size limit')
   // Only sync checkpoint failures trigger bootstrap; snapshot/supplement
   // failures must retain the prior cache and use ordinary retry backoff.
-  const syncRequest = path.split('?')[0] === '/api/v4/resources/sync'
+  const syncRequest = url.split('?')[0].endsWith('/api/v4/resources/sync')
   if (syncRequest && [400, 404, 410].includes(response.status)) {
     throw new ResyncRequired()
   }
@@ -538,7 +538,7 @@ export async function fetchContent(baseUrl: string, path: string, fetchImpl: typ
   if (response.status === 403 && object(object(parsed).error).code === 'qf_access_revoked') {
     throw new AccessRevoked('QF content access was revoked')
   }
-  if (!response.ok) throw new ServerFailure(`Content API returned ${response.status}`)
+  if (!response.ok) throw new ServerFailure(response.status)
   return parsed
 }
 
@@ -654,9 +654,13 @@ function wordSupplements(verseKey: string, response: Record<string, unknown>) {
 /** Android `MAX_CATCH_UP_PAGES`: 50 edits a page, and QF once made 5,500 at a time. */
 export const MAX_CATCH_UP_PAGES = 10
 
-export class ResyncRequired extends Error {}
+class ResyncRequired extends Error {}
 export class AccessRevoked extends Error {}
-class ServerFailure extends Error {}
+export class ServerFailure extends Error {
+  constructor(readonly status: number) {
+    super(`Content API returned ${status}`)
+  }
+}
 
 function mushafWord(value: unknown): RuntimeMushafWord {
   const row = object(value)
@@ -735,7 +739,7 @@ export function string(value: unknown, name: string): string {
   if (typeof value !== 'string') throw new Error(`QF field ${name} is missing`)
   return value
 }
-export function relativePath(value: unknown): string {
+function relativePath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/api/v4/') || value.startsWith('//')) {
     throw new Error('Expected relative Content API path')
   }

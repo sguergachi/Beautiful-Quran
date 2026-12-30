@@ -2,11 +2,13 @@ package com.beautifulquran.data
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -17,61 +19,71 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
-/** From a sync exchange to the passages under a chapter's verses, on the real database. */
+/** From the Worker's parts to the passages under a chapter's verses, on the real database. */
 @RunWith(AndroidJUnit4::class)
 class TafsirRepositoryTest {
     private val target: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(target.cacheDir, "tafsir-test")
-    private val scope = CoroutineScope(Dispatchers.IO)
-    private var failure: Exception? = null
+    private val scopes = mutableListOf<CoroutineScope>()
     private var wanted = true
-    private var downloads = 0
-    private var duringDownload: () -> Unit = {}
-    private val pagesRead = java.util.concurrent.CopyOnWriteArrayList<Pair<Int, Int>>()
-    private var next: () -> QfSyncPage = { page(QfContentChange.Snapshot(RESOURCE, SNAPSHOT)) }
+    private val asked = CopyOnWriteArrayList<String>()
 
-    private val repository by lazy {
-        TafsirRepository(
-            TafsirEdition.IBN_KATHIR,
-            object : QfContentSyncApi {
-                override suspend fun sync(request: QfSyncRequest) = failure?.let { throw it } ?: next()
-                override suspend fun snapshot(relativePath: String): QfSnapshot {
-                    downloads++
-                    duringDownload()
-                    return QfSnapshot(RESOURCE, file = snapshotFile())
-                }
-            },
-            QfContentCacheDatabase(object : ContextWrapper(target) {
-                override fun getNoBackupFilesDir(): File = dir
-            }, "tafsir.db"),
-            scope,
-            // One long chapter, then a short one numbered on from it.
-            ayahCounts = { listOf(1_997, 3) },
-            wanted = { wanted },
-            readPage = { surah, page ->
-                pagesRead += surah to page
-                ((page - 1) * 10 + 1..page * 10).map { it to if (it % 5 == 1) "<p>Page $it</p>" else "" }
-            },
-        )
+    /** What the Worker does before it answers for "list" or a part. */
+    @Volatile private var before: (String) -> Unit = {}
+
+    /** Three verses in the first chapter's every part, then a chapter of three explained together. */
+    @Volatile private var work = listOf("a" to 1, "b" to 4, "c" to 7, "d" to 10)
+        .map { (hash, first) -> TextPart(hash, first) }
+
+    private val store by lazy {
+        TextStore(object : ContextWrapper(target) {
+            override fun getNoBackupFilesDir(): File = dir
+        }, "tafsir.db")
     }
 
-    private fun page(vararg changes: QfContentChange) = QfSyncPage(changes.toList(), null, "token")
+    private val repository by lazy { repository() }
 
-    private fun row(id: Int, key: String, end: Int, text: String) =
-        """{"id":$id,"verse_id":$id,"verse_key":"$key","start_verse_id":$id,"end_verse_id":$end,"text":"$text"}"""
+    /** Another over the same files is the app opened again. */
+    private fun repository() = TafsirRepository(
+        TafsirEdition.IBN_KATHIR,
+        object : TextApi {
+            override suspend fun parts(resource: QfResource): List<TextPart> {
+                answer("list")
+                return work
+            }
 
-    /** Shaped as the source sends it: the first verse of a group holds its text, the others none. */
-    private fun snapshotFile() = File(dir, "snapshot.json").apply {
-        val rows = (1..1_997).map { row(it, "1:$it", it, "<p>One $it</p>") } +
-            listOf(row(1_998, "2:1", 2_000, "<p>Two</p>"), row(1_999, "2:2", 1_999, ""), row(2_000, "2:3", 2_000, ""))
-        writeText("""{"schema_version":1,"resource_group":"tafsirs","resource_id":169,"records":[${rows.joinToString(",")}]}""")
+            override suspend fun part(resource: QfResource, hash: String): List<Pair<Int, String>> {
+                answer(hash)
+                val first = (work.find { it.hash == hash } ?: throw QfClientErrorException(404)).first
+                return if (first == 10) listOf(row(10, "2:1", 12, hash)) else (first..first + 2).map { row(it, "1:$it", it, hash) }
+            }
+        },
+        store,
+        CoroutineScope(Dispatchers.IO).also { scopes += it },
+        ayahCounts = { listOf(9, 3) },
+        wanted = { wanted },
+    )
+
+    private fun answer(name: String) {
+        asked += name
+        before(name)
     }
 
-    private fun syncTo(revision: Int) = runBlocking {
-        repository.refreshIfNeeded()
-        withTimeout(20_000) { repository.revision.first { it == revision } }
+    private fun row(id: Int, key: String, end: Int, text: String) = id to
+        """{"id":$id,"verse_id":$id,"verse_key":"$key","start_verse_id":$id,"end_verse_id":$end,"text":"<p>$text</p>"}"""
+
+    private suspend fun TafsirRepository.await(status: TextStatus) {
+        refreshIfNeeded()
+        withTimeout(10_000) { this@await.status.first { it == status } }
     }
+
+    private suspend fun text(surahId: Int, ayah: Int) = repository.passages(surahId)[ayah]?.blocks?.single()?.text
+
+    /** As if the copy had been completed a week ago. */
+    private fun age() = store.finish(store.parts(), System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1_000L)
 
     @Before
     fun emptyDirectory() {
@@ -81,83 +93,123 @@ class TafsirRepositoryTest {
 
     @After
     fun cleanUp() {
-        scope.cancel()
+        scopes.forEach { it.cancel() }
         dir.deleteRecursively()
     }
 
     @Test
     fun aGroupsPassageIsSetUnderItsLastVerse() = runBlocking {
-        syncTo(1)
+        repository.await(TextStatus.KEPT)
         val second = repository.passages(2)
         assertEquals(setOf(3), second.keys)
         assertEquals(1, second.getValue(3).fromAyah)
-        assertEquals("Two", second.getValue(3).blocks.single().text)
-        assertEquals(1_997, repository.passages(1).size)
+        assertEquals("d", second.getValue(3).blocks.single().text)
+        assertEquals(9, repository.passages(1).size)
     }
 
     @Test
-    fun aFailedSyncIsTriedAgainOnTheNextHook() = runBlocking {
-        failure = IllegalStateException("offline")
+    fun startsAtTheVerseInHandAndIsReadAsItArrives() = runBlocking {
+        val rest = CountDownLatch(1)
+        before = { if (it != "list" && it != "c") rest.await() }
+        repository.near(1, 8)
         repository.refreshIfNeeded()
-        Thread.sleep(500)
+        withTimeout(10_000) { while (asked.size < 5) delay(20) }
+        assertEquals(listOf("list", "c"), asked.take(2))
+        assertEquals(setOf("a", "b", "d"), asked.drop(2).toSet())
+        assertEquals(1, repository.revision.value)
+        assertEquals(setOf(7, 8, 9), repository.passages(1).keys)
         assertTrue(repository.passages(2).isEmpty())
-        failure = null
-        syncTo(1)
-        assertEquals(setOf(3), repository.passages(2).keys)
+        assertEquals(TextStatus.DOWNLOADING, repository.status.value)
+        rest.countDown()
+        repository.await(TextStatus.KEPT)
+        assertEquals(9, repository.passages(1).size)
+    }
+
+    @Test
+    fun goesOnAfterAnInterruptionWithoutAskingForAnythingTwice() = runBlocking {
+        before = { check(it != "c") { "offline" } }
+        repository.await(TextStatus.WAITING)
+        assertEquals(setOf("list", "a", "b", "c", "d"), asked.toSet())
+        assertEquals("d", text(2, 3))
+        scopes.forEach { it.cancel() }
+
+        asked.clear()
+        before = {}
+        val reopened = repository()
+        reopened.await(TextStatus.KEPT)
+        assertEquals(listOf("list", "c"), asked.toList())
+        assertEquals(9, reopened.passages(1).size)
+    }
+
+    @Test
+    fun aLaterCopyBringsOnlyWhatChangedAndIsReadOnceAllOfItIsHere() = runBlocking {
+        repository.await(TextStatus.KEPT)
+        age()
+        asked.clear()
+        work = listOf(TextPart("a2", 1), work[1], work[2], TextPart("d2", 10))
+        val failed = CountDownLatch(1)
+        before = { if (it == "d2") { failed.countDown(); error("offline") } }
+        val started = repository.revision.value
+        repository.refreshIfNeeded()
+        failed.await()
+        withTimeout(10_000) { while ("a2" !in store.parts()) delay(20) }
+        assertEquals("a", text(1, 1))
+        before = {}
+        withTimeout(15_000) { repository.revision.first { it > started } }
+        assertEquals(listOf("list", "a2", "d2", "list", "d2"), asked.toList())
+        assertEquals("a2", text(1, 1))
+        assertEquals("b", text(1, 4))
+        assertEquals("d2", text(2, 3))
+        assertEquals(setOf("a2", "b", "c", "d2"), store.parts())
+    }
+
+    @Test
+    fun readsTheListAgainWhenTheWorkMovesOn() = runBlocking {
+        before = { if (it == "a") work = work.dropLast(1) + TextPart("d2", 10) }
+        repository.await(TextStatus.KEPT)
+        assertEquals(2, asked.count { it == "list" })
+        assertEquals(asked.size - 1, asked.toSet().size)
+        assertEquals("d2", text(2, 3))
     }
 
     @Test
     fun withdrawnAccessClearsEverythingFromTheSource() = runBlocking {
-        failure = QfAccessRevokedException()
-        syncTo(1)
+        repository.await(TextStatus.KEPT)
+        age()
+        before = { throw QfAccessRevokedException() }
+        repository.await(TextStatus.ABSENT)
         assertTrue(repository.passages(1).isEmpty())
+        assertTrue(store.parts().isEmpty())
     }
 
     @Test
     fun nothingIsDownloadedUntilItIsSwitchedOn() = runBlocking {
         wanted = false
-        repository.refreshIfNeeded()
-        Thread.sleep(500)
-        assertEquals(0, downloads)
+        repository.await(TextStatus.ABSENT)
+        assertTrue(asked.isEmpty())
         wanted = true
-        syncTo(1)
-        assertEquals(1, downloads)
+        repository.await(TextStatus.KEPT)
     }
 
     @Test
     fun aPurgeDuringTheDownloadIsNotUndoneByIt() = runBlocking {
-        duringDownload = { repository.clear() }
+        before = { if (it == "c") { wanted = false; repository.clear() } }
         repository.refreshIfNeeded()
-        Thread.sleep(3_000)
-        assertEquals(1, downloads)
+        withTimeout(10_000) { while ("c" !in asked) delay(20) }
+        delay(1_000)
+        assertTrue(store.parts().isEmpty())
         assertTrue(repository.passages(1).isEmpty())
-        duringDownload = {}
-        syncTo(2)
-        assertEquals(1_997, repository.passages(1).size)
+        assertEquals(TextStatus.ABSENT, repository.status.value)
     }
 
     @Test
-    fun theVersesInHandAreReadWhileTheWholeIsOnItsWay() = runBlocking {
-        val arrive = java.util.concurrent.CountDownLatch(1)
-        duringDownload = { arrive.await() }
-        repository.near(1, 33)
-        repository.refreshIfNeeded()
-        withTimeout(10_000) { repository.revision.first { it == 3 } }
-        assertEquals(listOf(1 to 4, 1 to 5, 1 to 3), pagesRead.toList())
-        assertEquals("Page 31", repository.passages(1).getValue(35).blocks.single().text)
-        assertTrue(repository.passages(2).isEmpty())
-        assertEquals(TextStatus.DOWNLOADING, repository.status.value)
-
-        arrive.countDown()
-        withTimeout(20_000) { repository.status.first { it == TextStatus.KEPT } }
-        assertEquals(1_997, repository.passages(1).size)
-        repository.near(1, 900)
-        Thread.sleep(300)
-        assertEquals(3, pagesRead.size)
-    }
-
-    private companion object {
-        val RESOURCE = TafsirEdition.IBN_KATHIR.resource
-        const val SNAPSHOT = "/api/v4/resources/snapshots/tafsirs/169"
+    fun aCopyFromBeforePartsIsLetGoOf() = runBlocking {
+        SQLiteDatabase.openOrCreateDatabase(File(dir, "tafsir.db"), null).use {
+            it.execSQL("CREATE TABLE cached_rows (payload TEXT)")
+            it.execSQL("CREATE TABLE sync_state (token TEXT)")
+            it.version = 5
+        }
+        repository.await(TextStatus.KEPT)
+        assertEquals(9, repository.passages(1).size)
     }
 }

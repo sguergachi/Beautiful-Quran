@@ -2,32 +2,35 @@ package com.beautifulquran.data
 
 import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.domain.EnglishTypography
+import com.beautifulquran.domain.source
 import com.beautifulquran.domain.translationText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** One English translation of the verses, beside the bundled Saheeh International. */
 class TranslationRepository(
     edition: TranslationEdition,
-    api: QfContentSyncApi,
-    store: QfContentCacheDatabase,
+    api: TextApi,
+    store: TextStore,
     scope: CoroutineScope,
     ayahCounts: suspend () -> List<Int>,
     wanted: () -> Boolean,
-) : QfTextRepository(edition.resource, api, store, scope, minRows = 6_236, ayahCounts, wanted) {
+) : QfTextRepository(edition.resource, api, store, scope, ayahCounts, wanted, readsPartly = false) {
     /**
-     * The chapter's verses by number, typeset; empty until downloaded. Only Saheeh's text dropped its
+     * The chapter's verses by number, typeset; empty until all of it is here, so two
+     * translators are never mixed on a page. Only Saheeh's text dropped its
      * closing quotes, so none is restored here: every mark is the translator's.
      */
-    suspend fun verses(surahId: Int): Map<Int, String> = payloads(surahId).associate { payload ->
+    suspend fun verses(surahId: Int): Map<Int, String> = if (!downloaded()) emptyMap() else payloads(surahId).associate { payload ->
         val row = Json.parseToJsonElement(payload).jsonObject
         val text = translationText(row.getValue("text").jsonPrimitive.content)
-        row.getValue("verse_number").jsonPrimitive.int to EnglishTypography.typeset(text, quoteContinues = true)
+        row.getValue("verse_key").jsonPrimitive.content.substringAfter(':').toInt() to EnglishTypography.typeset(text, quoteContinues = true)
     }
 }
+
+internal val TranslationEdition.resource get() = QfResource("translations", source.resourceId.toLong())
 
 /** A chapter in the translation the reader chose. */
 data class ChapterRendering(val edition: TranslationEdition, val verses: Map<Int, String>)

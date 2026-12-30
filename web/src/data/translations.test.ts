@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Settings } from './settings'
-import type { StoredText } from './qfText'
+import type { TextCopy, TextPart } from './qfText'
 import { keepText, textsSummary, translationChoice, translationsKept, wantsText, withoutText } from './texts'
 import { TranslationCache } from './translations'
 import { TRANSLATION_SOURCES } from '../shared/Translation'
@@ -8,28 +8,23 @@ import { TRANSLATION_SOURCES } from '../shared/Translation'
 const DEFAULTS: Pick<Settings, 'showTranslation' | 'translationEdition' | 'tafsirEnabled' | 'tafsirEdition' | 'keptTexts'> = {
   showTranslation: false, translationEdition: 'saheeh', tafsirEnabled: false, tafsirEdition: 'ibn_kathir', keptTexts: [],
 }
-const resource = { resource_group: 'translations', resource_id: 85 }
 
 function setup() {
-  let stored: StoredText | null = null
+  const records = new Map<IDBValidKey, TextCopy | TextPart>()
   let requests = 0
-  const cache = new TranslationCache('translations:85', 'https://content.example', {
-    get: async () => stored,
-    put: async (value) => { stored = value },
-    clear: async () => { stored = null },
+  const cache = new TranslationCache('translations/85', 'https://content.example', {
+    all: async () => [...records.values()],
+    write: async (record) => { if (record) records.set(record.id, record) },
+    clear: async () => records.clear(),
   }, (async (url: string) => {
     requests += 1
-    return Response.json(url.includes('/snapshots/')
-      ? { schema_version: 1, ...resource, records: [
-          { id: 9, verse_id: 6222, verse_key: '112:1', text: 'Say, \'He is God<sup foot_note="1">1</sup> the One,' },
-          { id: 10, verse_id: 6223, verse_key: '112:2', text: 'God the eternal.\'' },
-        ] }
-      : { sync: {
-          mutations: [{ type: 'RESOURCE_CREATE', ...resource, snapshot_url: '/api/v4/resources/snapshots/translations/85' }],
-          has_more: false, next_page_url: null, next_sync_token: 'token',
-        } })
-  }) as unknown as typeof fetch, () => 0, 2)
-  return { cache, stored: () => stored, requests: () => requests }
+    const part = {
+      a: { verse_id: 6222, verse_key: '112:1', text: 'Say, \'He is God<sup foot_note="1">1</sup> the One,' },
+      b: { verse_id: 6223, verse_key: '112:2', text: 'God the eternal.\'' },
+    }[url.split('/85/')[1]]
+    return Response.json(part ? { records: [part] } : { parts: [{ hash: 'a', first: 1 }, { hash: 'b', first: 6223 }] })
+  }) as unknown as typeof fetch, () => 0)
+  return { cache, records, requests: () => requests }
 }
 
 describe('TranslationCache', () => {
@@ -43,16 +38,18 @@ describe('TranslationCache', () => {
   })
 
   it('tells how the download stands, and downloads again after being deleted', async () => {
-    const { cache, stored, requests } = setup()
+    const { cache, records, requests } = setup()
     const seen: string[] = []
-    cache.subscribe(() => seen.push(cache.status))
+    // Two translators are never mixed on a page: nothing shows before all of it is here.
+    cache.subscribe(() => { seen.push(`${cache.status} ${cache.verses(112).size}`) })
+    cache.near({ surahId: 112, verseId: 6222 })
     await cache.restore(false)
     expect(cache.status).toBe('absent')
     await cache.refreshIfNeeded(true)
-    expect(seen).toEqual(['downloading', 'kept'])
+    expect(seen).toEqual(['downloading 0', 'downloading 0', 'downloading 0', 'kept 2'])
     await cache.clear()
     expect(cache.status).toBe('absent')
-    expect(stored()).toBeNull()
+    expect(records.size).toBe(0)
     const before = requests()
     await cache.refreshIfNeeded(true)
     expect(requests()).toBeGreaterThan(before)

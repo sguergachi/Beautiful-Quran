@@ -6,19 +6,20 @@ import { TRANSLATION_SOURCES, translationText, type TranslationEdition } from '.
 
 export class TranslationCache extends QfTextCache {
   /**
-   * The chapter's verses by number, typeset; empty until downloaded. Only Saheeh's text dropped its
-   * closing quotes, so none is restored here: every mark is the translator's.
+   * The chapter's verses by number, typeset; empty until all of it is here, so two
+   * translators are never mixed on a page. Only Saheeh's text dropped its closing quotes, so none
+   * is restored here: every mark is the translator's.
    */
   verses(surahId: number): Map<number, string> {
+    if (!this.downloaded) return new Map()
     return new Map(this.rows(surahId).map((row) =>
       [Number(row.verseKey.split(':')[1]), typesetEnglish(translationText(row.html), true)]))
   }
 }
 
 const caches = new Map(TRANSLATION_SOURCES.slice(1).map(({ edition, resourceId }) => [edition, new TranslationCache(
-  `translations:${resourceId}`, QF_CONTENT_BASE_URL,
+  `translations/${resourceId}`, QF_CONTENT_BASE_URL,
   new IndexedTextStore(`beautiful-quran-qf-translation-${resourceId}-v1`),
-  undefined, undefined, 6_236,
 )]))
 
 /** Undefined for the bundled one. */
