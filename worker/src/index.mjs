@@ -1,11 +1,14 @@
-import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus } from './timings.mjs'
+import { createTimingService, qfRejectedAccess, qfRejectedClient, qfContentFailureStatus, isTafsirPath } from './timings.mjs'
 import { createReadings, readingPart } from './readings.mjs'
 
 const RESOURCES = 'mushafs:1;word_by_word_translations:59;word_by_word_transliterations:60'
+/** Ibn Kathir (Abridged), synced on its own checkpoint so it never holds up the words. */
+const TAFSIR_RESOURCES = 'tafsirs:169'
 const SNAPSHOTS = new Set([
   '/api/v4/resources/snapshots/mushafs/1',
   '/api/v4/resources/snapshots/word_by_word_translations/59',
   '/api/v4/resources/snapshots/word_by_word_transliterations/60',
+  '/api/v4/resources/snapshots/tafsirs/169',
 ])
 const WORD_SUPPLEMENT_VERSES = new Set(['1:1', '2:181', '8:6', '9:1', '36:52'])
 const ALLOWED_SYNC_KEYS = new Set(['bootstrap', 'resources', 'sync_token', 'cursor', 'per_page'])
@@ -67,7 +70,7 @@ export function createQfProxy(fetchImpl = fetch) {
         const upstream = await qfResponse(env, path)
         if (!upstream.ok) {
           if (await qfRejectedAccess(upstream)) {
-            await timings.revoke(env)
+            if (!isTafsirPath(path)) await timings.revoke(env)
             return failure(403, 'qf_access_revoked', cors)
           }
           if (upstream.status === 410) {
@@ -156,7 +159,7 @@ function allowedContentPath(url) {
     const bootstrap = url.searchParams.get('bootstrap')
     const token = url.searchParams.get('sync_token')
     if (bootstrap !== null && bootstrap !== 'true') return null
-    if (resources !== RESOURCES || (bootstrap === 'true') === Boolean(token)) return null
+    if ((resources !== RESOURCES && resources !== TAFSIR_RESOURCES) || (bootstrap === 'true') === Boolean(token)) return null
     return url.pathname + url.search
   }
   if (SNAPSHOTS.has(url.pathname) && url.searchParams.size === 0) return url.pathname
