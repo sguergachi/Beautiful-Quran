@@ -12,15 +12,6 @@ const METADATA_KEYS = ['schemaVersion', 'reciterId', 'qfReciterId', 'audioSlug',
   'sourceSha256', 'sourceSyncSequence', 'sourceSyncedAtMs', 'normalizerSha256', 'revision']
 
 /**
- * A tafsir or a further translation is an extra. Refused, it is refused to the client, which drops
- * its copy, but it must never reach the revocation latch and empty every reader's Mushaf.
- */
-export function isExtraTextPath(path) {
-  // Not `word_by_word_translations`, which the reader cannot do without.
-  return /(^|[/=]|%3B)(tafsirs|translations)(\/|:|%3A)/i.test(path)
-}
-
-/**
  * Revocation is durable and destructive (every view and cache is purged until
  * an operator regrants), so only a definite credential rejection may trigger
  * it: a 401 after the token retry, or QF's documented authorization-error 403.
@@ -82,6 +73,7 @@ export class TimingController {
   }
 
   global() { return this.control.get('global') || { generation: 0, revoked: false, purgeComplete: true } }
+  revoked() { return this.global().revoked }
   state(id) { return this.control.get(`resource:${id}`) }
   active(generation = this.global().generation) {
     const current = this.global()
@@ -103,7 +95,7 @@ export class TimingController {
       throw error
     }
     if (await qfRejectedAccess(response)) {
-      if (!isExtraTextPath(path) && this.global().generation === generation) await this.revoke()
+      if (this.global().generation === generation) await this.revoke()
       throw new TimingFailure(403, 'qf_access_revoked')
     }
     // An old response cannot revoke a later explicit operator regrant.
@@ -499,6 +491,7 @@ export function createTimingService() {
       } catch (error) { return caughtFailure(error, cors) }
     },
     content: (env, path, cors) => stub(env).content(path, cors),
+    revoked: async (env) => env.QF_TIMING_CONTROL ? stub(env).revoked() : false,
     revoke: (env) => env.QF_TIMING_CONTROL ? stub(env).revoke() : Promise.resolve(),
     refresh: (id, env) => stub(env).refresh(id),
     async scheduled(event, env) {
