@@ -65,15 +65,6 @@ internal fun reciterPickerRows(opened: List<Reciter>, current: List<Reciter>): L
 }
 
 /**
- * The voices among [rows] whose name alone would not say which they are: both
- * of a reciter's styles are listed. Everyone else stays a bare name.
- */
-internal fun reciterPickerNeedsStyle(rows: List<Reciter>): Set<Int> =
-    rows.groupBy { it.name }.values
-        .filter { it.size > 1 }
-        .flatMapTo(HashSet()) { same -> same.map { it.id } }
-
-/**
  * Whether the bar's favourite-reciter picker is raised, hoisted so the screen
  * root can fold it when a touch lands outside it.
  */

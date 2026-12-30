@@ -205,7 +205,7 @@ function InkNuqta({ selected }: { selected: boolean }) {
       className="ink-nuqta-mark"
       viewBox="0 0 20 20"
       aria-hidden="true"
-      style={{ width: `${p.sizeDp / 16}rem`, height: `${p.sizeDp / 16}rem` }}
+      style={{ width: `var(--nuqta-size, ${p.sizeDp / 16}rem)`, height: `var(--nuqta-size, ${p.sizeDp / 16}rem)` }}
     >
       {inked ? (
         <>
