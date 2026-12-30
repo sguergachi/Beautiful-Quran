@@ -23,7 +23,7 @@ describe('a next verse’s first letter, held at the end of this one', () => {
     const painted: number[][] = []
     registry.targets.set('19:6:1', { paint: (...p) => painted.push(p) })
     let at: number | null = 0
-    registry.meet('19:6:1', () => at, { wash: 0.23, letter: 0.33 }, 1.8)
+    registry.meet('19:6:1', () => at, { wash: 0.23, letter: 0.33, opening: 0.1 }, 1.8)
     expect(painted).toEqual([])
     at = 0.5
     next()
@@ -35,9 +35,9 @@ describe('a next verse’s first letter, held at the end of this one', () => {
     expect([registry.prefixes.get('19:6:1'), registry.held.get('19:6:1')]).toEqual([0.23, 0.33])
     expect(frames.length).toBe(count)
 
-    registry.meet('19:6:1', () => at, { wash: 0.23, letter: 0.33 }, 1.8)
+    registry.meet('19:6:1', () => at, { wash: 0.23, letter: 0.33, opening: 0.1 }, 1.8)
     at = null
-    registry.meet('19:7:1', () => at, { wash: 0.23, letter: 0.33 }, 1.8)
+    registry.meet('19:7:1', () => at, { wash: 0.23, letter: 0.33, opening: 0.1 }, 1.8)
     expect(registry.held.has('19:7:1')).toBe(false)
   })
 
@@ -46,7 +46,7 @@ describe('a next verse’s first letter, held at the end of this one', () => {
     const painted: number[][] = []
     registry.targets.set('19:6:1', { paint: (...p) => painted.push(p) })
     registry.enter(1)
-    registry.meet('19:6:1', () => 0.5, { wash: 0.23, letter: 0.33 }, 1.8)
+    registry.meet('19:6:1', () => 0.5, { wash: 0.23, letter: 0.33, opening: 0.1 }, 1.8)
     registry.enter(2)
     expect(painted.at(-1)).toEqual([0, 1, 0, 0])
     const count = painted.length

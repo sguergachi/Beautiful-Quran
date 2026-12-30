@@ -1,0 +1,202 @@
+/**
+ * One word's glyphs, drawn off the page exactly where the page has them, and
+ * where its picture then lies. The ink is only invisible as it takes a word
+ * over from the page, and hands it back, if the two are the same pixels.
+ */
+import { LIGHT_INK_ROOM, PAPER_INK_SHAPE, letterOffsets } from '../../shared/WordInk'
+import type { LightJob, PaperJob } from './inkFields.worker'
+
+/** A word as the page has it. All lengths are device px. */
+export interface Placed {
+  /** The word drawn: the same key is the same picture. */
+  key: string
+  text: string
+  font: string
+  letterSpacing: string
+  rtl: boolean
+  dpr: number
+  /** The glyphs' own size, and how much a widened line stretches them. */
+  fontPx: number
+  stretch: number
+  /** The word's box: its whole-pixel corner on the page, and how far past it the box really starts. */
+  left: number
+  top: number
+  phase: number
+  width: number
+  height: number
+  /** From [top] to the baseline, on a whole pixel as the page's is. */
+  baseline: number
+  /** Where each letter's middle is, from the box's left. */
+  centers: Float32Array
+}
+
+/** Phases closer than this share a picture. */
+const PHASES = 8
+
+let scratch: CanvasRenderingContext2D | null = null
+function drawing(width: number, height: number): CanvasRenderingContext2D {
+  // Read back at once: kept off the GPU, whose copy would have to be waited for.
+  scratch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+  const { canvas } = scratch
+  if (canvas.width < width) canvas.width = width
+  if (canvas.height < height) canvas.height = height
+  scratch.setTransform(1, 0, 0, 1, 0, 0)
+  scratch.clearRect(0, 0, width, height)
+  return scratch
+}
+
+function write(context: CanvasRenderingContext2D, word: Pick<Placed, 'font' | 'letterSpacing' | 'rtl'>) {
+  if (context.font !== word.font) context.font = word.font
+  if ('letterSpacing' in context) context.letterSpacing = word.letterSpacing
+  context.direction = word.rtl ? 'rtl' : 'ltr'
+  context.textAlign = 'left'
+  context.textBaseline = 'alphabetic'
+}
+
+/** What a word's place is counted from: the frame it scrolls in, and any moved box within that. */
+export interface PageOrigin {
+  /** Null for the document itself. */
+  scroller: Element | null
+  moved: Element | null
+}
+export function pageOrigin(from: Element): PageOrigin {
+  let moved: Element | null = null
+  for (let el = from.parentElement; el; el = el.parentElement) {
+    const { transform, overflowY } = getComputedStyle(el)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight) return { scroller: el, moved }
+    if (transform !== 'none') moved ??= el
+  }
+  return { scroller: null, moved }
+}
+/** Where on the screen the page of [origin] starts, scrolled as it is: CSS px. */
+export function pageStart({ scroller }: PageOrigin): { x: number; y: number } {
+  const { left, top } = (scroller ?? document.documentElement).getBoundingClientRect()
+  return { x: left - (scroller?.scrollLeft ?? 0), y: top - (scroller?.scrollTop ?? 0) }
+}
+
+const baselines = new Map<string, number>()
+/** From the top of [glyph] to its baseline, CSS px. */
+function baselineOf(glyph: HTMLElement, font: string, lineHeight: string): number {
+  const key = `${font}|${lineHeight}|${glyph.offsetHeight}`
+  let baseline = baselines.get(key)
+  if (baseline === undefined) {
+    const mark = document.createElement('i')
+    mark.style.cssText = 'display:inline-block;width:0;height:0'
+    glyph.append(mark)
+    baseline = mark.getBoundingClientRect().bottom - glyph.getBoundingClientRect().top
+    mark.remove()
+    if (baselines.size > 64) baselines.clear()
+    baselines.set(key, baseline)
+  }
+  return baseline
+}
+
+/**
+ * Where [glyph], which holds one word and nothing else, stands on the page.
+ * Null where it cannot be drawn alike: its font still loading, or set over two
+ * lines, or in letterforms a canvas has no way to ask for.
+ */
+export function place(glyph: HTMLElement, origin: PageOrigin, rtl: boolean): Placed | null {
+  const node = glyph.firstChild
+  const text = node?.nodeType === Node.TEXT_NODE ? node.nodeValue! : ''
+  if (!text.trim()) return null
+  const style = getComputedStyle(glyph)
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  if (!document.fonts.check(font, text)) return null
+  const range = document.createRange()
+  range.selectNodeContents(glyph)
+  const lines = range.getClientRects()
+  const ink = range.getBoundingClientRect()
+  const size = parseFloat(style.fontSize)
+  if (ink.width <= 0 || lines[lines.length - 1]!.top - lines[0]!.top > size / 2) return null
+  const context = drawing(1, 1)
+  const letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
+  write(context, { font, letterSpacing, rtl })
+  const box = glyph.getBoundingClientRect()
+  const stretch = glyph.offsetWidth > 0 && Math.abs(box.width - glyph.offsetWidth) > 1 ? box.width / glyph.offsetWidth : 1
+  if (Math.abs(context.measureText(text).width * stretch - ink.width) > 0.75) return null
+
+  const dpr = window.devicePixelRatio || 1
+  const from = pageStart(origin)
+  const x = (ink.left - from.x) * dpr
+  const top = Math.floor((ink.top - from.y) * dpr)
+  let left = Math.floor(x)
+  let phase = Math.round((x - left) * PHASES) / PHASES
+  if (phase === 1) {
+    left += 1
+    phase = 0
+  }
+  // The page stands its baselines on whole CSS px of the box it paints in, then on the nearest device one.
+  const painted = origin.moved ? origin.moved.getBoundingClientRect().top - from.y : 0
+  const line = box.top - from.y + baselineOf(glyph, font, style.lineHeight)
+  const baseline = Math.round((painted + Math.round(line - painted)) * dpr) - top
+  const offsets = letterOffsets(text, rtl)
+  const centers = Float32Array.from(offsets, (at, k) => {
+    range.setStart(node!, at)
+    range.setEnd(node!, offsets[k + 1] ?? text.length)
+    const letter = range.getBoundingClientRect()
+    return ((letter.left + letter.right) / 2 - ink.left) * dpr + phase
+  })
+  return {
+    key: `${text}|${font}|${letterSpacing}|${dpr}|${stretch.toFixed(4)}|${phase}|${baseline}`,
+    text, font, letterSpacing, rtl, dpr, fontPx: size * dpr, stretch,
+    left, top, phase, width: Math.ceil(ink.width * dpr + phase), height: Math.ceil(ink.height * dpr), baseline, centers,
+  }
+}
+
+/** [word] in [color] at [scale] times the page's own pixels, its box [padX] and [padY] of them in. */
+function draw(word: Placed, color: string, scale: number, padX: number, padY: number, width: number, height: number): ArrayBuffer {
+  const context = drawing(width * scale, height * scale)
+  write(context, word)
+  context.fillStyle = color
+  const zoom = word.dpr * scale
+  context.setTransform(zoom * word.stretch, 0, 0, zoom, (padX + word.phase) * scale, (padY + word.baseline) * scale)
+  context.fillText(word.text, 0, 0)
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  return context.getImageData(0, 0, width * scale, height * scale).data.buffer as ArrayBuffer
+}
+
+/** A word's drawings for the worker, and where the picture's corner lies from the word's box. */
+export type Captured<Job> = { job: Omit<Job, 'id'>; padX: number; padY: number }
+
+export function capturePaper(word: Placed, color: string): Captured<PaperJob> {
+  const { scale } = PAPER_INK_SHAPE
+  const padX = Math.ceil(word.fontPx * PAPER_INK_SHAPE.padX)
+  const padY = Math.ceil(word.fontPx * PAPER_INK_SHAPE.padY)
+  const width = word.width + padX * 2 + 1
+  const height = word.height + padY * 2 + 1
+  return {
+    padX, padY,
+    job: {
+      kind: 'paper', width, height,
+      mask: draw(word, color, scale, padX, padY, width, height),
+      coverage: draw(word, color, 1, padX, padY, width, height),
+      centers: word.centers.map((x) => (x + padX) * scale),
+      baseline: (word.baseline + padY) * scale,
+      rtl: word.rtl, fontPx: word.fontPx, letterCount: word.centers.length,
+    },
+  }
+}
+
+export function captureLight(word: Placed, color: string): Captured<LightJob> {
+  const context = drawing(1, 1)
+  write(context, word)
+  const reach = context.measureText(word.text)
+  const { dpr, stretch } = word
+  // How far marks and tails ink past the box, on whichever side is worst.
+  const over = Math.max(
+    0,
+    reach.actualBoundingBoxLeft * dpr * stretch,
+    reach.actualBoundingBoxRight * dpr * stretch - word.width,
+    reach.actualBoundingBoxAscent * dpr - word.baseline,
+    reach.actualBoundingBoxDescent * dpr + word.baseline - word.height,
+  )
+  const pad = Math.ceil(Math.min(over + LIGHT_INK_ROOM.blurRoomDp * dpr, LIGHT_INK_ROOM.coarsePadDp * dpr))
+  const width = word.width + pad * 2 + 1
+  const height = word.height + pad * 2 + 1
+  const outer = Math.ceil(LIGHT_INK_ROOM.coarsePadDp * dpr)
+  return {
+    padX: outer, padY: outer,
+    job: { kind: 'light', width, height, finePad: pad, density: dpr, mask: draw(word, color, 1, pad, pad, width, height) },
+  }
+}

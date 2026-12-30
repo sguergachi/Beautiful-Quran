@@ -2479,6 +2479,28 @@ button.ayah-mark {
   position: absolute;
 }
 
+/* A word drawn by the GPU (render/ink): its picture stands where the page's own
+   glyph and cover do, and over the words beside it, for its light reaches
+   them. */
+.word-ink-canvas {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  pointer-events: none;
+}
+
+:is(.hafs-shell, .word-stack)[data-inked] {
+  z-index: 2;
+}
+
+[data-inked] > .word-ink-slot {
+  opacity: 0;
+}
+
+[data-inked] > .ink-paper-cover {
+  visibility: hidden;
+}
+
 .ayah-translation {
   margin: var(--voice-gap) 0 0;
   /* No one-word last line under a verse. */
@@ -2735,6 +2757,7 @@ button.ayah-mark {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
   width: max-content;
   min-width: 72%;
   max-width: 100%;
