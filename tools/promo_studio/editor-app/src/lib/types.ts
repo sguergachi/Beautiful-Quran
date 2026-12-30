@@ -61,13 +61,13 @@ export interface Meta {
   apk_info: ApkInfo;
 }
 
-/** The release APK on disk: what it was built from, and what HEAD has since. */
+/** The release APK on disk: what it was built from, and where master is (head_*). */
 export interface ApkInfo {
   path: string; exists: boolean;
   version: string | null; commit: string | null; commit_message: string | null;
   built_at: number | null; size_bytes: number | null; exact: boolean;
   head_version: string | null; head_commit: string | null; head_commit_message: string | null;
-  head_dirty: boolean; up_to_date: boolean;
+  up_to_date: boolean;
 }
 
 export interface PhoneGeometry { W: number; H: number; bw: number; bh: number; body_r: number; sx0: number; sy0: number; sw: number; sh: number; screen_r: number; k: number }

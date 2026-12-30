@@ -1186,16 +1186,22 @@ class PreviewCopyTests(unittest.TestCase):
 class ApkTests(unittest.TestCase):
     """The Build Latest card: what the APK was built from, and rebuilding it."""
 
-    def _git(self, log_before="f" * 40 + "\x00abcdef123\x00an old commit", dirty=""):
+    def _git(self, log_before="f" * 40 + "\x00abcdef123\x00an old commit", behind="0"):
         def fake(*args, **kwargs):
-            if args[:2] == ("rev-parse", "HEAD"):
+            if args[0] == "-C":
+                args = args[2:]
+            if args[0] in ("fetch", "worktree", "checkout"):
+                return ""
+            if args[0] == "rev-list":
+                return behind
+            if args[0] == "show":
+                return ""
+            if args[:2] in (("rev-parse", "HEAD"), ("rev-parse", "origin/master")):
                 return "a" * 40
             if args[:2] == ("rev-parse", "--short=9"):
                 return "a" * 9
             if args[:3] == ("log", "-1", "--format=%s"):
                 return "head commit"
-            if args[0] == "status":
-                return dirty
             if args[0] == "log":
                 return log_before
             raise AssertionError(f"unexpected git call: {args}")
@@ -1230,19 +1236,18 @@ class ApkTests(unittest.TestCase):
         self.assertEqual((info["exact"], info["version"], info["commit"]), (True, "0.12 (13)", "a" * 9))
         self.assertTrue(info["up_to_date"])
 
-    def test_dirty_app_sources_mark_a_matching_build_stale(self):
+    def test_app_commits_on_master_mark_the_build_stale(self):
         with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
             apk, side = self._apk_paths(d)
             Path(apk).write_bytes(b"fake-apk")
             st = os.stat(apk)
-            Path(side).write_text(json.dumps({"version": "0.12 (13)", "commit": "a" * 9, "commit_full": "a" * 40,
-                                              "commit_message": "head commit", "built_at": st.st_mtime,
+            Path(side).write_text(json.dumps({"version": "0.12 (13)", "commit": "a" * 9, "commit_full": "c" * 40,
+                                              "commit_message": "older", "built_at": st.st_mtime,
                                               "mtime_ns": st.st_mtime_ns, "size_bytes": st.st_size}))
             with patch.object(server.emus, "DEFAULT_APK", apk), patch.object(server.emus, "APK_SIDECAR", side), \
-                    patch.object(server.emus, "_git", self._git(dirty=" M app/src/main/Foo.kt")), \
+                    patch.object(server.emus, "_git", self._git(behind="2")), \
                     patch.object(server.emus, "gradle_version", lambda: "0.12 (13)"):
                 info = server.emus.apk_info()
-        self.assertTrue(info["head_dirty"])
         self.assertFalse(info["up_to_date"])
 
     def test_hand_built_apk_is_dated_not_exact(self):
@@ -1321,10 +1326,34 @@ class ApkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
             apk, side = self._apk_paths(d)
             with patch.object(server.emus, "DEFAULT_APK", apk), patch.object(server.emus, "APK_SIDECAR", side), \
+                    patch.object(server.emus, "checkout_master", lambda: None), \
                     patch.object(server.emus, "_find_jdk21", lambda: "/fake/jdk"), \
                     patch("subprocess.Popen", self._fake_build(apk, code=1, lines=("> Task :app:kotlin", ":app: FAILED", "e: boom.kt"))):
                 with self.assertRaisesRegex(RuntimeError, "FAILED"):
                     server.emus.build_apk()
+
+
+class LatestAppTests(unittest.TestCase):
+    """Recording and preparing always use the latest master."""
+
+    def _ensure(self, commit, state):
+        prepared = []
+        with patch.object(server.emus, "fetch_master", lambda: True), \
+                patch.object(server.emus, "installed_app", lambda s: {"version": "0.13 (14)", "commit": commit}), \
+                patch.object(server.emus, "build_check", lambda b: {"state": state}), \
+                patch.object(server.emus, "prepare", lambda *a: prepared.append(a[0])):
+            server.emus.ensure_latest("emulator-5650")
+        return prepared
+
+    def test_an_emulator_behind_master_is_updated_before_recording(self):
+        self.assertEqual(self._ensure("abc", "older"), ["emulator-5650"])
+        self.assertEqual(self._ensure(None, "current"), ["emulator-5650"], "an unknown build is not trusted")
+        self.assertEqual(self._ensure("abc", "current"), [])
+
+    def test_no_build_from_a_stale_master(self):
+        with patch.object(server.emus, "fetch_master", lambda: False):
+            with self.assertRaisesRegex(RuntimeError, "could not fetch"):
+                server.emus.checkout_master()
 
 
 class InstallTests(unittest.TestCase):
