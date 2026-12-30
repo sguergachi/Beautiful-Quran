@@ -105,7 +105,7 @@ native/quiet/           C: a verse's loudness and voice, read from its MP3. Andr
                         `quiet.wasm` (rebuild: native/quiet/wasm/build.mjs)
 web/                    Browser port (Vite + React): Focus / Highlight / Ink + paper reader
 .github/workflows/build.yml   CI: release update only (master): DB check + unit tests + assembleRelease + publish APK. PR branches run nothing.
-.github/workflows/web.yml     CI: release update only (master): Vitest + web build + product-page staging check (no web deploy). PR branches run nothing.
+.github/workflows/web.yml     CI: release update only (master): Vitest + web build + product-page staging check (Cloudflare deploys the reader itself: `scripts/build_reader.mjs`). PR branches run nothing.
 ```
 
 ## Quran.ai MCP — reliable Quran reference

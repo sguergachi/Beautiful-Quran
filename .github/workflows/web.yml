@@ -11,6 +11,7 @@ on:
       - 'data/dictionary.db'
       - 'docs/**'
       - 'scripts/stage_site.mjs'
+      - 'scripts/build_reader.mjs'
       - 'wrangler.jsonc'
       - 'licenses/**'
       - '.github/workflows/web.yml'
@@ -92,7 +93,8 @@ jobs:
           test -s ../data/dictionary.db && test -s dist/dictionary.db
 
   # The product page ships from Cloudflare (wrangler.jsonc `assets`), built by
-  # Cloudflare's Git integration. This only proves the staging whitelist works.
+  # Cloudflare's Git integration, and the web reader with it (scripts/build_reader.mjs).
+  # This only proves the staging whitelist works; `test` builds the reader.
   site:
     runs-on: ubuntu-latest
     steps:
@@ -101,10 +103,9 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/stage_site.mjs
-      - name: No web reader on the site
+      - name: Nothing links to the old GitHub Pages site
         run: |
-          test ! -e _site/app
-          if grep -rIlE 'href="app/|github\.io' _site --include='*.html'; then
-            echo 'The site must not link to the web reader.'
+          if grep -rIl 'github\.io' _site --include='*.html'; then
+            echo 'The site is served by Cloudflare: the GitHub Pages copy is out of date.'
             exit 1
           fi
