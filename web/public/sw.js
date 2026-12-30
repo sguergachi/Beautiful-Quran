@@ -2,12 +2,15 @@
  * Offline shell for the GitHub Pages reader.
  *
  * Strategy:
- *   - Navigations / HTML → network-first; on success stash a copy for offline
- *     reload only. HTML is never served from cache while online (avoids a
- *     poisoned shell pointing at deleted hashed assets after a Pages deploy).
+ *   - Navigations / HTML → network-first. HTML is never served from cache
+ *     while online (avoids a poisoned shell pointing at deleted hashed assets
+ *     after a Pages deploy).
+ *   - The offline page is kept by KEEP_OFFLINE, which the page posts after
+ *     every good boot. It is stored last, once every file it needs is stored
+ *     (`offline.json`, written by the build), so what opens offline is whole.
  *   - Hashed JS/CSS, wasm, fonts, quran.db, timing JSON → cache-first
- *   - After boot, the client may postMessage WARM_ASSETS so the DB/wasm land
- *     in the Cache API even though the first fetch happened before register
+ *   - After boot, the client may postMessage WARM_ASSETS for what this reader
+ *     uses beyond that list: the chosen reciter's timings
  *   - sw.js itself is never cached through this worker
  *
  * Bump CACHE (and OFFLINE_SHELL) whenever quran.db data or this contract
@@ -20,8 +23,8 @@
  * it on every update silently deleted the reader's downloads and forced a
  * reload of every open tab. It is kept, and never counts as stale.
  */
-const CACHE = 'beautiful-quran-web-v24'
-const OFFLINE_SHELL = 'beautiful-quran-offline-shell-v24'
+const CACHE = 'beautiful-quran-web-v26'
+const OFFLINE_SHELL = 'beautiful-quran-offline-shell-v26'
 const BASE = self.registration.scope
 /** Caches this worker never deletes: reader audio, not app shell. */
 const AUDIO_CACHE_PREFIX = 'beautiful-quran-audio-'
@@ -110,12 +113,11 @@ self.addEventListener('activate', (event) => {
           type: 'window',
           includeUncontrolled: true,
         })
-        await Promise.all(
-          clients.map((client) => {
-            if ('navigate' in client) return client.navigate(client.url)
-            return undefined
-          }),
-        )
+        // Not awaited: the reload is fetched through this worker, which answers
+        // nothing until activation ends. Waiting for it here froze the tab.
+        for (const client of clients) {
+          if ('navigate' in client) void client.navigate(client.url).catch(() => undefined)
+        }
       }
     })(),
   )
@@ -123,8 +125,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   const data = event.data
-  if (!data || data.type !== 'WARM_ASSETS' || !Array.isArray(data.urls)) return
-  event.waitUntil(warmAssets(data.urls))
+  if (!data) return
+  if (data.type === 'KEEP_OFFLINE') event.waitUntil(keepOffline())
+  if (data.type === 'WARM_ASSETS' && Array.isArray(data.urls)) event.waitUntil(warmAssets(data.urls))
 })
 
 self.addEventListener('fetch', (event) => {
@@ -150,16 +153,10 @@ self.addEventListener('fetch', (event) => {
 
 async function networkFirstNavigation(req) {
   try {
-    const res = await fetch(req)
-    if (res.ok) {
-      const copy = res.clone()
-      void caches.open(OFFLINE_SHELL).then((c) => c.put(req, copy))
-    }
-    return res
+    return await fetch(req)
   } catch {
-    const cached =
-      (await caches.match(req, { cacheName: OFFLINE_SHELL })) ||
-      (await caches.match(req.url, { cacheName: OFFLINE_SHELL }))
+    // One page, whatever the query: the place in it is the hash's.
+    const cached = isHtmlRequest(new URL(req.url)) && (await caches.match(BASE, { cacheName: OFFLINE_SHELL }))
     if (cached) return cached
     return new Response(
       `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Beautiful Quran</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF3E8;color:#1C1B18;font-family:Georgia,serif;text-align:center;padding:2rem"><div><h1 style="font-weight:500;letter-spacing:.02em">Beautiful Quran</h1><p style="opacity:.7">You appear to be offline. Reconnect and reload.</p></div></body></html>`,
@@ -169,6 +166,41 @@ async function networkFirstNavigation(req) {
       },
     )
   }
+}
+
+/** Two at once (two tabs, a quick reload) would fetch everything twice. */
+let keeping = null
+function keepOffline() {
+  keeping ??= storeOfflinePage()
+    // Offline, or out of room: the copy already kept stays as it was.
+    .catch(() => undefined)
+    .finally(() => {
+      keeping = null
+    })
+  return keeping
+}
+
+async function storeOfflinePage() {
+  const [page, list] = await Promise.all([
+    fetch(BASE, { cache: 'no-store', credentials: 'same-origin' }),
+    fetch(new URL('offline.json', BASE), { cache: 'no-store', credentials: 'same-origin' }),
+  ])
+  if (!page.ok || !list.ok) return
+  const html = await page.clone().text()
+  const files = (await list.json()).map((name) => new URL(name, BASE).href)
+  // A deploy landing between the two requests: the next visit keeps the pair.
+  const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => new URL(match[1], BASE).href)
+  if (scripts.length === 0 || !scripts.every((src) => files.includes(src))) return
+
+  const cache = await caches.open(CACHE)
+  for (const file of files) {
+    if (await cache.match(file)) continue
+    const res = await fetch(file, { credentials: 'same-origin' })
+    if (!res.ok) return
+    await cache.put(file, res)
+  }
+  const shell = await caches.open(OFFLINE_SHELL)
+  await shell.put(BASE, page)
 }
 
 async function warmAssets(urls) {

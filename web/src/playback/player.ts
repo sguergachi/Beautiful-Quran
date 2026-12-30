@@ -40,7 +40,7 @@ import {
 } from './mediaElementTransport'
 import { PlaybackStallWatchdog } from './playbackStallWatchdog'
 import { peekPlaylistNextIndex } from './playlistNext'
-import { MediaSessionBridge, browserMediaSession } from './mediaSessionBridge'
+import { LOCK_SCREEN_ARTWORK, MediaSessionBridge, browserMediaSession } from './mediaSessionBridge'
 import { wantsGapless5Transport } from './gaplessPolicy'
 import { isVerseClipUrl } from './verseClips'
 import { buildPlaylist, type PlaylistItem } from './playlistPlan'
@@ -1898,6 +1898,7 @@ export class PlayerController {
       title,
       artist: this.reciter.name,
       album: 'Beautiful Quran',
+      artwork: LOCK_SCREEN_ARTWORK,
     })
   }
 }

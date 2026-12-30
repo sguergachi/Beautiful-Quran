@@ -1002,6 +1002,16 @@ sans.
   analyses, and per-chapter concordance lists truncated to five references
   until expanded.
 - PWA installability; offline shell + DB + audio + word/QCF cache.
+  - One visit is enough to open offline. After a good boot the page posts
+    `KEEP_OFFLINE`; `sw.js` stores every file in `offline.json` (written by the
+    build, `web/scripts/offline-list.mjs`) and the HTML last, so the kept page
+    is always whole. The chosen reciter's timings come with it; `lexicon.db`
+    and other reciters' timings are kept once used.
+  - The blank-page repair (`index.html`) and Retry wipe the kept copy only while
+    the server answers, and never the downloaded recitations.
+  - Settings' **Install app** row (`web/src/install.ts`) shows the browser's
+    own offer, or the Share steps on iOS; nothing where neither exists.
+  - Check with `npm run build`, then `node scripts/check-offline-browser.mjs`.
 - Optional Ink Lab (developer unlock).
 
 ### Phase 5 — Parity polish / cut line
@@ -1092,7 +1102,7 @@ A phase is done only when:
 3. Highlight is timed, animated, word-by-word (no static fallback shipped).
 4. Scroll + ink stay smooth on a mid-tier phone browser (manual or
    Playwright trace).
-5. Offline: after first load, text works without network; each reciter's
+5. Offline: after first load, the app opens and text works without network; each reciter's
    timings work offline after that corpus has been opened once, and audio
    works from cache when previously heard.
 6. Relevant docs updated (`docs/WEB.md` status, `AGENTS.md` repo map).

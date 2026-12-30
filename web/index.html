@@ -29,14 +29,17 @@
        *
        * A previous service worker could serve a cached index.html that still
        * pointed at deleted hashed JS/CSS after a Pages deploy. The module
-       * 404 left #root empty. Wipe every worker + Cache API entry and reload
-       * once so the network-only shell can take over.
+       * 404 left #root empty. Wipe every worker + the app's cached files and
+       * reload once so the network-only shell can take over.
+       *
+       * Only while the server answers: offline there is nothing to take over,
+       * and the kept copy is all the reader has. Downloaded recitations stay.
        *
        * Bump HEAL_KEY whenever the heal contract changes so phones that
        * already attempted an older heal can try again.
        */
       ;(function () {
-        var HEAL_KEY = 'bq-sw-heal-v6'
+        var HEAL_KEY = 'bq-sw-heal-v7'
         var healing = false
 
         function heal(reason) {
@@ -44,15 +47,30 @@
           if (!('serviceWorker' in navigator)) return
           try {
             if (sessionStorage.getItem(HEAL_KEY)) return
-            sessionStorage.setItem(HEAL_KEY, reason || '1')
           } catch (e) {
             /* private mode */
           }
           healing = true
-          Promise.resolve()
-            .then(function () {
-              return navigator.serviceWorker.getRegistrations()
-            })
+          // The worker never answers for its own script, so this asks the server.
+          fetch('%BASE_URL%sw.js', { cache: 'no-store' }).then(
+            function (res) {
+              if (res.ok) wipe(reason)
+              else healing = false
+            },
+            function () {
+              healing = false
+            },
+          )
+        }
+
+        function wipe(reason) {
+          try {
+            sessionStorage.setItem(HEAL_KEY, reason || '1')
+          } catch (e) {
+            /* private mode */
+          }
+          navigator.serviceWorker
+            .getRegistrations()
             .then(function (regs) {
               return Promise.all(
                 regs.map(function (r) {
@@ -65,7 +83,7 @@
               return caches.keys().then(function (keys) {
                 return Promise.all(
                   keys.map(function (k) {
-                    return caches.delete(k)
+                    return k.indexOf('beautiful-quran-audio-') === 0 || caches.delete(k)
                   }),
                 )
               })
