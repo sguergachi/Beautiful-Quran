@@ -158,7 +158,7 @@ class QuranApp : Application() {
                         appScope.launch {
                             runtimeMushaf?.refreshIfNeeded()
                             readingEnglish.retry()
-                            runtimeMushaf?.awaitSettled()
+                            runtimeMushaf?.awaitBook()
                             texts.forEach { it.refreshIfNeeded() }
                         }
                     }
@@ -170,7 +170,7 @@ class QuranApp : Application() {
         settings = DevProfiling.trace("settingsInit") { SettingsRepository(this) }
         appScope.launch {
             // The words hold the entrance on a new install, so they download first.
-            runtimeMushaf?.awaitSettled()
+            runtimeMushaf?.awaitBook()
             settings.settings.map { Triple(it.tafsirEnabled to it.tafsirEdition, it.translationEdition, it.keptTexts) }.distinctUntilChanged()
                 .collect { texts.forEach { it.refreshIfNeeded() } }
         }

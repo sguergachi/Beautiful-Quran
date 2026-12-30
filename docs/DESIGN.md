@@ -2440,7 +2440,7 @@ rail, no English under the type, and its own circled QCF marks.
   nuqta rows. The row chooses what is read under the verses and downloads it; the mark at its
   end (Android the Reciters wheel, web the word Download or Delete) downloads without
   choosing, or deletes after asking. While one is coming its second line says `38% downloaded` or
-  `Waiting for a connection · 38%` (`textProgress`), and on Android its ring fills. Customize offers the downloaded translations under Ayah translation.
+  `Interrupted, trying again · 38%` (`textProgress`), and on Android its ring fills. Customize offers the downloaded translations under Ayah translation.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it

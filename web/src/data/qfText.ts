@@ -6,7 +6,6 @@
  */
 import {
   AccessRevoked,
-  RETRY_DELAYS_MS,
   ServerFailure,
   array,
   fetchContent,
@@ -16,6 +15,9 @@ import {
   string,
 } from './runtimeMushaf'
 import { textPartsNearest } from '../shared/TextParts'
+
+/** The last again and again, for as long as the work is wanted. */
+const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000, 5 * 60_000]
 
 /** A row that has text; the source also lists the verses a neighbour's text covers. */
 export interface TextRow {
@@ -94,6 +96,7 @@ export class QfTextCache {
   private place: TextPlace | null = null
   private wanted = false
   private inFlight: Promise<void> | null = null
+  /** `attempt`: failed tries since anything last arrived. */
   private retry: { timer: number | null; attempt: number } = { timer: null, attempt: 0 }
   /** Moves when the copy is purged, so a download already running cannot bring it back. */
   private generation = 0
@@ -118,7 +121,9 @@ export class QfTextCache {
   /** Android `TextStatus`: how the first download stands. */
   get status(): 'absent' | 'downloading' | 'waiting' | 'kept' {
     if (this.copy) return 'kept'
-    return this.inFlight ? 'downloading' : this.retry.timer != null ? 'waiting' : 'absent'
+    if (!this.inFlight && this.retry.timer == null) return 'absent'
+    // A single slip is made good before anyone need hear of it.
+    return this.retry.attempt > 1 ? 'waiting' : 'downloading'
   }
 
   /** Called when the stored text where the reader is, or the [status], changes. */
@@ -136,9 +141,10 @@ export class QfTextCache {
     return () => this.watchers.delete(listener)
   }
 
-  /** The reader has come to [place]: what is still to come starts from there. */
+  /** The reader has come to [place]: what is still to come starts from there, and one held up tries again. */
   near(place: TextPlace | null) {
     this.place = place
+    if (place && this.status === 'waiting') void this.refresh()
   }
 
   /** [wanted]: the reader has asked for it. Nothing is downloaded before that. */
@@ -196,8 +202,8 @@ export class QfTextCache {
       console.warn(`[${this.resource}] refresh failed`, error)
       if (error instanceof AccessRevoked) {
         await this.clear()
-      } else if (typeof window !== 'undefined' && (this.copy || this.wanted) && this.retry.attempt < RETRY_DELAYS_MS.length) {
-        this.retry.timer = window.setTimeout(() => void this.refresh(), RETRY_DELAYS_MS[this.retry.attempt++])
+      } else if (typeof window !== 'undefined' && (this.copy || this.wanted)) {
+        this.retry.timer = window.setTimeout(() => void this.refresh(), RETRY_DELAYS_MS[Math.min(this.retry.attempt++, RETRY_DELAYS_MS.length - 1)])
       }
     }).finally(() => {
       this.inFlight = null
@@ -250,6 +256,7 @@ export class QfTextCache {
         const rows = array(object(await this.get(`/${hash}`)).records).map((record) => textRow(object(record)))
         await this.write(generation, { id: hash, rows })
         this.parts.set(hash, rows)
+        this.retry.attempt = 0
         count()
         if (!this.copy && rows.some((row) => row.verseKey.startsWith(`${this.place?.surahId}:`))) this.notify()
       }))
@@ -275,7 +282,9 @@ export class QfTextCache {
   }
 
   private get(part: string): Promise<unknown> {
-    return fetchContent(`${this.baseUrl}/api/texts/${this.resource}${part}`, this.fetchImpl)
+    return fetchContent(`${this.baseUrl}/api/texts/${this.resource}${part}`, this.fetchImpl,
+      // A connection gone silent is let go of soon; the first to ask for the list may wait while the Worker makes its copy.
+      part ? 45_000 : 60_000)
   }
 
   private notify() {

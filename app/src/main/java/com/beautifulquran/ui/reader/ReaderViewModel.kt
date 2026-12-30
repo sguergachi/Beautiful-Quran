@@ -609,7 +609,11 @@ class ReaderViewModel(
     fun readTextsNear(surahId: Int, ayah: Int) = (tafsirs.values + translations.values).forEach { it.near(surahId, ayah) }
 
     /** Opened on the tafsir page, which asks for it as plainly as Settings does. */
-    fun openTafsir(edition: TafsirEdition) = settings.update { it.copy(keptTexts = it.keptTexts + edition.source.resourceId) }
+    fun openTafsir(edition: TafsirEdition) {
+        settings.update { it.copy(keptTexts = it.keptTexts + edition.source.resourceId) }
+        // Asked for before, the setting does not change, yet its download may have been held up.
+        tafsirs.getValue(edition).refreshIfNeeded()
+    }
 
     /** Raw segments for seek / Timings Lab; prepared tables power the poll. */
     private var timings: Map<Int, List<Segment>> = emptyMap()

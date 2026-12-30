@@ -21,7 +21,7 @@ class TextPartsTest {
         assertEquals("Verse 92 is coming first · 38%", textProgress(0.389f, waiting = false, verse = 92))
         assertEquals("38% downloaded", textProgress(0.389f, waiting = false, verse = null))
         assertEquals("Downloading", textProgress(0f, waiting = false, verse = null))
-        assertEquals("Waiting for a connection · 38%", textProgress(0.389f, waiting = true, verse = 92))
+        assertEquals("Interrupted, trying again · 38%", textProgress(0.389f, waiting = true, verse = 92))
         assertEquals("99% downloaded", textProgress(0.999f, waiting = false, verse = null))
         assertEquals("Kept on this device", textProgress(1f, waiting = false, verse = null))
     }

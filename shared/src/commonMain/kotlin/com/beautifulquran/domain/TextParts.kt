@@ -19,7 +19,7 @@ fun textProgress(share: Float, waiting: Boolean, verse: Int?): String {
     val soFar = if (percent > 0) " · $percent%" else ""
     return when {
         share >= 1f -> "Kept on this device"
-        waiting -> "Waiting for a connection$soFar"
+        waiting -> "Interrupted, trying again$soFar"
         verse != null -> "Verse $verse is coming first$soFar"
         percent > 0 -> "$percent% downloaded"
         else -> "Downloading"

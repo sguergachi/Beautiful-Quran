@@ -7,7 +7,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -18,7 +20,7 @@ enum class TextStatus {
     ABSENT,
     DOWNLOADING,
 
-    /** Asked for, but the last try failed: it goes on by itself, at the latest when a connection returns. */
+    /** Asked for, but the last tries brought nothing: it goes on by itself, at once when a chapter is opened. */
     WAITING,
     KEPT,
 }
@@ -66,7 +68,10 @@ open class QfTextRepository(
     val share: StateFlow<Float> = _share
 
     private var job: Job? = null
-    @Volatile private var syncing = false
+    /** Guarded by this, together with the [_status] it goes with. */
+    private var syncing = false
+    /** Failed tries since anything last arrived. */
+    @Volatile private var failures = 0
     /** Moves when the copy is purged, so a download already running cannot bring it back. */
     private var generation = 0
     /** The verse being read, by surah. */
@@ -78,15 +83,20 @@ open class QfTextRepository(
     }
 
     /**
-     * Launch, connectivity and settings hook: syncs a copy that is missing or six days old.
-     * One already here keeps up to date while not in use, as its licence asks.
+     * Launch, connectivity, settings and reading hook: syncs a copy that is missing or six days old,
+     * and keeps trying for as long as it is wanted. One already here keeps up to date while not in
+     * use, as its licence asks.
      */
     @Synchronized
     fun refreshIfNeeded() {
-        if (syncing) return
+        if (syncing) {
+            // Asked for again while the download its delete stopped is still letting go.
+            if (_status.value == TextStatus.ABSENT && wanted()) _status.value = TextStatus.DOWNLOADING
+            return
+        }
         job?.cancel()
         job = scope.launch {
-            for (retryDelay in RETRY_DELAYS_MS) {
+            while (true) {
                 val age = store.updatedAtMs()?.let { System.currentTimeMillis() - it }
                 if (age != null) {
                     _share.value = 1f
@@ -96,20 +106,26 @@ open class QfTextRepository(
                     return@launch
                 }
                 if (age != null && age in 0..QF_REVALIDATE_AFTER_MS) return@launch
-                if (age == null) _status.value = TextStatus.DOWNLOADING
-                if (sync()) return@launch
-                if (age == null) _status.value = if (wanted()) TextStatus.WAITING else TextStatus.ABSENT
-                delay(retryDelay)
+                if (sync(first = age == null)) return@launch
+                delay(RETRY_DELAYS_MS[(failures - 1).coerceIn(RETRY_DELAYS_MS.indices)])
             }
         }
     }
 
     /** False when it is worth trying again. */
-    private suspend fun sync(): Boolean {
-        syncing = true
+    private suspend fun sync(first: Boolean): Boolean {
+        val run = currentCoroutineContext()
+        synchronized(this) {
+            // Another may have taken over since its launch.
+            run.ensureActive()
+            syncing = true
+            if (first && _status.value != TextStatus.WAITING) _status.value = TextStatus.DOWNLOADING
+        }
+        var after: TextStatus? = null
         try {
             download()
-            _status.value = TextStatus.KEPT
+            failures = 0
+            after = TextStatus.KEPT
         } catch (error: CancellationException) {
             throw error
         } catch (error: QfAccessRevokedException) {
@@ -117,9 +133,19 @@ open class QfTextRepository(
             clear()
         } catch (error: Exception) {
             android.util.Log.w("QfText", "sync failed", error)
+            failures++
+            if (first) after = when {
+                !wanted() -> TextStatus.ABSENT
+                // A single slip is made good before anyone need hear of it.
+                failures == 1 -> TextStatus.DOWNLOADING
+                else -> TextStatus.WAITING
+            }
             return false
         } finally {
-            syncing = false
+            synchronized(this) {
+                syncing = false
+                after?.let { _status.value = it }
+            }
         }
         return true
     }
@@ -159,13 +185,17 @@ open class QfTextRepository(
             if (!downloaded()) _share.value = parts.count { it.hash in here } / parts.size.toFloat()
             val next = partsNearest(parts.map { it.first }, before + ayah).filter { parts[it].hash !in here }.take(together)
             if (next.isEmpty()) return
-            val failures = coroutineScope {
+            val failed = coroutineScope {
                 next.map { index ->
                     async {
                         // One that fails must not take the others' work with it.
                         runCatching {
                             val rows = api.part(resource, parts[index].hash)
                             whileCurrent { store.save(parts[index].hash, rows) }
+                            failures = 0
+                            if (!downloaded()) synchronized(this@QfTextRepository) {
+                                if (_status.value == TextStatus.WAITING) _status.value = TextStatus.DOWNLOADING
+                            }
                             if (!downloaded()) _share.update { minOf(1f, it + 1f / parts.size) }
                             val chapter = before + 1..before + ayahCounts()[surahId - 1]
                             val last = parts.getOrNull(index + 1)?.first ?: Int.MAX_VALUE
@@ -175,7 +205,7 @@ open class QfTextRepository(
                     }
                 }.awaitAll()
             }
-            failures.firstNotNullOfOrNull { it }?.let { throw it }
+            failed.firstNotNullOfOrNull { it }?.let { throw it }
             together = 3
         }
     }
@@ -196,14 +226,15 @@ open class QfTextRepository(
 
     /** The rows here that are filed under the chapter's verses. */
     protected suspend fun payloads(surahId: Int): List<String> {
-        // An app left open for days catches up here; the first download waits its turn at launch.
-        if (downloaded()) refreshIfNeeded()
+        // An app left open for days catches up here, and opening a chapter is asking again for one held
+        // up; the first download waits its turn at launch.
+        if (downloaded() || status.value == TextStatus.WAITING) refreshIfNeeded()
         val counts = ayahCounts()
         val before = counts.take(surahId - 1).sum()
         return store.payloads(before + 1..before + counts[surahId - 1])
     }
 
     private companion object {
-        val RETRY_DELAYS_MS = longArrayOf(5_000, 15_000, 60_000, 5 * 60_000)
+        val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000, 60_000, 5 * 60_000)
     }
 }

@@ -517,10 +517,10 @@ export class RuntimeMushafCache {
 }
 
 /** One request through the Worker, its failures sorted into what the caches do about them. */
-export async function fetchContent(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+export async function fetchContent(url: string, fetchImpl: typeof fetch, timeoutMs = 180_000): Promise<unknown> {
   const response = await fetchImpl(url, {
     headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   const declared = Number(response.headers.get('content-length'))
   if (Number.isFinite(declared) && declared > MAX_RESPONSE_CHARS) {

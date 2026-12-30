@@ -88,17 +88,21 @@ class QfContentSyncHttpApi internal constructor(
     }
 
     override suspend fun parts(resource: QfResource): List<TextPart> = withContext(Dispatchers.IO) {
-        transport("/api/texts/${resource.group}/${resource.id}").jsonObject.getValue("parts").jsonArray.map { element ->
+        // The first to ask may wait while the Worker makes its own copy.
+        text("/api/texts/${resource.group}/${resource.id}", stalledAfterMs = 60_000).jsonObject.getValue("parts").jsonArray.map { element ->
             val part = element.jsonObject
             TextPart(part.requiredString("hash"), part.requiredLong("first").toInt())
         }
     }
 
     override suspend fun part(resource: QfResource, hash: String): List<Pair<Int, String>> = withContext(Dispatchers.IO) {
-        transport("/api/texts/${resource.group}/${resource.id}/$hash").jsonObject.getValue("records").jsonArray.map { element ->
+        text("/api/texts/${resource.group}/${resource.id}/$hash", stalledAfterMs = 20_000).jsonObject.getValue("records").jsonArray.map { element ->
             element.jsonObject.requiredLong("verse_id").toInt() to element.toString()
         }
     }
+
+    /** A connection gone silent is let go of soon: only one small part is lost with it. */
+    private fun text(path: String, stalledAfterMs: Int) = customTransport?.invoke(path) ?: httpGet(path, stalledAfterMs)
 
     override suspend fun snapshot(relativePath: String): QfSnapshot = withContext(Dispatchers.IO) {
         requireRelativeApiPath(relativePath)
@@ -167,12 +171,12 @@ class QfContentSyncHttpApi internal constructor(
         return transport(path)
     }
 
-    private fun httpGet(path: String): JsonElement {
+    private fun httpGet(path: String, stalledAfterMs: Int = 180_000): JsonElement {
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 15_000
-            connection.readTimeout = 180_000
+            connection.readTimeout = stalledAfterMs
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("Accept-Encoding", "gzip")

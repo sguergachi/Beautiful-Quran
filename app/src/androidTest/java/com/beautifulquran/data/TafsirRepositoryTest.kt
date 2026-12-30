@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -143,6 +144,44 @@ class TafsirRepositoryTest {
         reopened.await(TextStatus.KEPT)
         assertEquals(listOf("list", "c"), asked.toList())
         assertEquals(9, reopened.passages(1).size)
+    }
+
+    @Test
+    fun aSingleSlipIsMadeGoodUnseen() = runBlocking {
+        var slipped = false
+        before = { if (it == "c" && !slipped) { slipped = true; error("reset") } }
+        val seen = CopyOnWriteArrayList<TextStatus?>()
+        val watching = CoroutineScope(Dispatchers.IO).also { scopes += it }.launch { repository.status.collect { seen += it } }
+        repository.await(TextStatus.KEPT)
+        watching.cancel()
+        assertTrue(slipped)
+        assertTrue(TextStatus.WAITING !in seen)
+    }
+
+    @Test
+    fun openingAChapterTriesAgainAtOnce() = runBlocking {
+        before = { error("offline") }
+        repository.await(TextStatus.WAITING)
+        before = {}
+        repository.passages(1)
+        // By itself it would have waited five seconds.
+        withTimeout(2_000) { repository.status.first { it == TextStatus.KEPT } }
+        assertEquals(9, repository.passages(1).size)
+    }
+
+    @Test
+    fun deletedAndAskedForAgainWhileItDownloads() = runBlocking {
+        val held = CountDownLatch(1)
+        before = { if (it == "c") held.await() }
+        repository.refreshIfNeeded()
+        withTimeout(10_000) { while ("c" !in asked) delay(20) }
+        repository.clear()
+        repository.refreshIfNeeded()
+        assertEquals(TextStatus.DOWNLOADING, repository.status.value)
+        held.countDown()
+        repository.await(TextStatus.KEPT)
+        assertEquals(9, repository.passages(1).size)
+        assertEquals(setOf("a", "b", "c", "d"), store.parts())
     }
 
     @Test

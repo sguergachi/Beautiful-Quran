@@ -42,7 +42,7 @@ const down = () => new Response('{}', { status: 503 })
 const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
 describe('TafsirCache', () => {
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
   it('sets a group\'s passage under its last verse', async () => {
     const { cache } = setup()
@@ -88,6 +88,39 @@ describe('TafsirCache', () => {
     expect(asked).toEqual(['list', 'c'])
     expect(cache.downloaded).toBe(true)
     expect(cache.passages(108).size).toBe(1)
+  })
+
+  it('keeps trying for as long as it is wanted, and says so only after a second failure', async () => {
+    quiet()
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    try {
+      const { cache, server } = setup()
+      server.answer = async () => down()
+      await cache.restore(true)
+      expect(cache.status).toBe('downloading')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(cache.status).toBe('waiting')
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      expect(cache.status).toBe('waiting')
+      server.answer = async () => undefined
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(cache.status).toBe('kept')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tries again at once when the reader opens a verse', async () => {
+    quiet()
+    vi.stubGlobal('window', globalThis)
+    const { cache, server } = setup()
+    server.answer = async () => down()
+    await cache.restore(true)
+    await vi.waitFor(() => expect(cache.status).toBe('waiting'), 4_000)
+    server.answer = async () => undefined
+    cache.near({ surahId: 108, verseId: 6205 })
+    await vi.waitFor(() => expect(cache.status).toBe('kept'), 500)
   })
 
   it('brings only what changed after six days, and shows it once all of it is here', async () => {

@@ -255,7 +255,7 @@ nor opened on the tafsir page, is never fetched. See
   page, beside the verse. The whole passage is there, however long.
 - **A work still on its way** carries the Reciters' ring (`keptRing`, 28 dp) at the head of its
   work line, with one `labelSmall` line under the name: `Verse 92 is coming first · 38%` until its
-  passage is here, then `38% downloaded`, or `Waiting for a connection · 38%`. The ring keeps one
+  passage is here, then `38% downloaded`, or `Interrupted, trying again · 38%`. The ring keeps one
   place, folded, waited for or being read, so nothing moves when the passage soaks in beneath
   it. Whole, it closes over `Kept on this device`, stands 1.4 s and lifts, and the name goes back
   to the rule. It is a gauge, so it holds no glyph and takes no press. Rejected: a sentence where

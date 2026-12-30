@@ -129,9 +129,9 @@ class RuntimeMushafCache(
         )
     }
 
-    /** Returns once a book is saved and no refresh is running. */
-    suspend fun awaitSettled() {
-        diagnostics.first { it.resources[MUSHAF_ID]?.run { updatedAtMs != null && !refreshing } == true }
+    /** Returns once a book is saved. */
+    suspend fun awaitBook() {
+        diagnostics.first { it.resources[MUSHAF_ID]?.updatedAtMs != null }
     }
 
     /** Parse and retain the complete fresh snapshot before the reader opens. */
