@@ -170,6 +170,24 @@ class TafsirRepositoryTest {
     }
 
     @Test
+    fun aConnectionThatComesBackWhileATryIsFailingIsNotMissed() = runBlocking {
+        before = { error("offline") }
+        repository.await(TextStatus.WAITING)
+        val cut = CountDownLatch(1)
+        val busy = CountDownLatch(1)
+        before = { busy.countDown(); cut.await(); error("network changed") }
+        repository.refreshIfNeeded()
+        busy.await()
+        delay(100)
+        repository.refreshIfNeeded()
+        before = {}
+        cut.countDown()
+        // Two seconds, not the five and fifteen that would follow the failures before it.
+        withTimeout(4_000) { repository.status.first { it == TextStatus.KEPT } }
+        assertEquals(9, repository.passages(1).size)
+    }
+
+    @Test
     fun deletedAndAskedForAgainWhileItDownloads() = runBlocking {
         val held = CountDownLatch(1)
         before = { if (it == "c") held.await() }

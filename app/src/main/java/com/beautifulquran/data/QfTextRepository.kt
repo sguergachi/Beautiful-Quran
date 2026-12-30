@@ -70,7 +70,7 @@ open class QfTextRepository(
     private var job: Job? = null
     /** Guarded by this, together with the [_status] it goes with. */
     private var syncing = false
-    /** Failed tries since anything last arrived. */
+    /** Failed tries since anything last arrived, or there was new cause to try. */
     @Volatile private var failures = 0
     /** Moves when the copy is purged, so a download already running cannot bring it back. */
     private var generation = 0
@@ -89,6 +89,9 @@ open class QfTextRepository(
      */
     @Synchronized
     fun refreshIfNeeded() {
+        // Also for one under way: a phone changing networks says so just before it cuts the old one,
+        // and what fails then should not sit out a long wait.
+        failures = 0
         if (syncing) {
             // Asked for again while the download its delete stopped is still letting go.
             if (_status.value == TextStatus.ABSENT && wanted()) _status.value = TextStatus.DOWNLOADING
@@ -137,7 +140,7 @@ open class QfTextRepository(
             if (first) after = when {
                 !wanted() -> TextStatus.ABSENT
                 // A single slip is made good before anyone need hear of it.
-                failures == 1 -> TextStatus.DOWNLOADING
+                failures == 1 && _status.value != TextStatus.WAITING -> TextStatus.DOWNLOADING
                 else -> TextStatus.WAITING
             }
             return false
