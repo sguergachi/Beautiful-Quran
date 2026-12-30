@@ -1,10 +1,12 @@
 /** The words' ink as the GPU holds it: built off the thread, kept while it may be wanted again. */
 import { PAPER_INK_SHAPE, type LightInkShape } from '../../shared/WordInk'
-import { captureLight, capturePaper, type Placed } from './inkCapture'
+import { captureLight, capturePaper, capturePlain, type Placed } from './inkCapture'
 import type { InkJob } from './inkFields.worker'
 import { InkGl, type WordPicture } from './inkGl'
 
 export type InkKind = 'paper' | 'light'
+/** An ink, or the letters alone. */
+export type PictureKind = InkKind | 'plain'
 
 /** A picture, and where its corner lies from the word's box. */
 export interface Inked {
@@ -36,10 +38,10 @@ export class InkPictures {
   private readonly empty = new Set<string>()
   private paperAsked = false
 
-  constructor(private readonly onLost: () => void) {}
+  constructor(private readonly onLost: () => void, private readonly onRestored: () => void) {}
 
   /** Whether [kind] of ink can be drawn at all here, now. */
-  ready(kind: InkKind): boolean {
+  ready(kind: PictureKind): boolean {
     if (!this.opened) {
       this.opened = true
       if (typeof Worker !== 'undefined') this.gl = InkGl.open(() => this.lose())
@@ -60,6 +62,7 @@ export class InkPictures {
     this.lost?.addEventListener('webglcontextrestored', () => {
       this.opened = false
       this.lost = null
+      this.onRestored()
     }, { once: true })
     this.gl = null
     this.made.clear()
@@ -69,8 +72,22 @@ export class InkPictures {
     this.onLost()
   }
 
-  has(kind: InkKind, word: Placed): boolean {
-    return this.made.has(`${kind}|${word.key}`)
+  /** [word]'s letters alone: quick enough to make where it is asked for. */
+  plain(word: Placed, color: string, now: number): Inked | null {
+    const { gl } = this
+    if (!gl) return null
+    // The browser weighs a glyph's edge by its colour, so each ink has its own.
+    const key = `plain|${color}|${word.key}`
+    let made = this.made.get(key)
+    if (!made) {
+      const { padX, padY, width, height, mask } = capturePlain(word, color)
+      const picture: WordPicture = { kind: 'plain', width, height, mask: gl.texture(new Uint8Array(mask), width, height) }
+      this.made.set(key, made = { picture, padX, padY, bytes: width * height * 4, used: now })
+      this.bytes += made.bytes
+      this.trim()
+    }
+    made.used = now
+    return made
   }
 
   /** [word]'s ink, or null while it is made: asking starts it. */

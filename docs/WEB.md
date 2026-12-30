@@ -482,10 +482,20 @@ repeat queue and its unused context were removed in the
 
 #### GPU word ink
 
-Where the browser has WebGL2, the words the voice is at are drawn in Android's
-own inks: wet [Paper ink](PAPER_INK.md) on Paper, [Light ink](LIGHT_INK.md) on
-Nightfall and Royal Green. Everything above is the fallback, and what the word
-returns to once its ink is dry. All of it lives in `web/src/render/ink/`.
+Where the browser has WebGL2, a scrolling chapter's words (Arabic, the English
+of English-only reading, and the basmalah) are drawn by the GPU **all the
+time**, unread, read or being said. Nothing passes between two painters as the
+ink arrives, so nothing can move. The page's text stays in place, unseen, for
+layout, taps and screen readers. In a Mushaf leaf only the words the voice is
+at are the GPU's, and they return to the page once dry.
+
+While the voice is at a word it wears Android's own inks: wet [Paper
+ink](PAPER_INK.md) on Paper, [Light ink](LIGHT_INK.md) on Nightfall and Royal
+Green. At rest it is the glyph's plain coverage under a small shader of the
+web's own (`PLAIN` in `inkGl.ts`), which also paints the repeat's orange, the
+search hit's breath, and the wash of a word whose ink is still being built.
+Without WebGL2, or while the context is lost, everything above this section
+is the fallback. All of it lives in `web/src/render/ink/`.
 
 - **One source.** `scripts/agsl.mjs` turns Android's two `ink.agsl` files into
   GLSL ES 3.00 at build time and stops the build at anything it cannot
@@ -497,19 +507,21 @@ returns to once its ink is dry. All of it lives in `web/src/render/ink/`.
   once a frame. There is no second clock. The English book has one painter for
   a verse (`englishLeafInk`), which feeds the same clocks.
 - **One WebGL canvas for the page**, off screen: browsers allow few contexts.
-  Each live word copies its picture into its own small 2D canvas, which scrolls
-  with the word. Fields are built in a worker, four words ahead of the voice.
-- **No word waits for the GPU.** Until its picture is ready a word is washed by
-  CSS, and one more than 12% washed by then finishes there. The same goes for a
+  Each word copies its picture into its own small 2D canvas, which scrolls
+  with the word. A chapter's words are held while within half a screen of the
+  reader (`inkStage.hold`), placed a few milliseconds' worth to a frame. Fields are built in a worker, four words ahead of the voice.
+- **No word waits for its ink.** Until the fields are built a word is washed in
+  its plain letters, and one more than 12% washed by then finishes that way. A
   lost context, a font still loading, a word broken over two lines, a leaf's
   word with a quiet bracket, or an English word with a 1 in it (its figure
-  comes from a font feature a canvas cannot ask for).
-- **The same pixels.** A word is taken over and handed back unseen only if the
-  canvas has it exactly where the page does. The browser paints a contained box
+  comes from a font feature a canvas cannot ask for) stays with the page.
+- **The same pixels.** The canvas has a word exactly where the page does, which
+  a leaf needs to take it over and hand it back unseen. The browser paints a contained box
   from the nearest whole *device* pixel and sets baselines on one; `inkCapture`
   does the same. On a leaf's widened lines the match is to half a device pixel
   sideways, no better.
-- **Not yet:** the basmalah.
+- **Check it** with `web/scripts/check-word-ink-browser.mjs`: it fails on a
+  word that lies anywhere but on the page's glyph.
 
 #### The voice
 
