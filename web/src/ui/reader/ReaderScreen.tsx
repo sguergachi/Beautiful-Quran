@@ -10,6 +10,7 @@ import { TRANSLITERATION_COLOR_ALPHA } from './WordHighlight'
 import {
   isAway,
   playbackFocusTarget,
+  shouldHomeOntoPlaybackTarget,
   pointUp,
   startsFullAyahRepeat,
 } from './focus/FocusEngine'
@@ -252,7 +253,6 @@ export function ReaderScreen({
   }, [])
   const [showReturn, setShowReturn] = useState(false)
   const [returnPointUp, setReturnPointUp] = useState(false)
-  const [activeExceedsViewport, setActiveExceedsViewport] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -262,6 +262,10 @@ export function ReaderScreen({
   const pinnedTopNavTitle = chapterTransition?.title ?? null
   const chapterAdvancing = chapterTransition != null
   const followWasEnabled = useRef(true)
+  /** The verse follow last homed onto; only a new one homes again. */
+  const lastHomedTarget = useRef<number | null>(null)
+  /** A tapped word's verse, until the seek lands there. */
+  const pendingWordTap = useRef<number | null>(null)
   /** While a rail/search jump is in flight, pin focus UI to the commit target. */
   const pendingJumpAyah = useRef<number | null>(null)
   const [mountRequest, setMountRequest] = useState<{
@@ -293,6 +297,14 @@ export function ReaderScreen({
     focus.keepWordInView(wordEl)
   }, [])
   const onPlayWord = useCallback((ayah: number, pos: number) => {
+    // The tapped word is already under the finger: the page stays where it is,
+    // and nothing homes onto the verse still playing until the seek lands.
+    const now = appStore.getSnapshot()
+    lastHomedTarget.current = ayah
+    followWasEnabled.current = true
+    pendingWordTap.current = now.scrollAyah != null && now.scrollAyah !== ayah ? ayah : null
+    // Follow is back on at the tap, as on Android, not when the seek lands.
+    appStore.setFollowEnabled(true)
     void appStore.playFromWord(ayah, pos)
   }, [])
   /** Tap a verse off its words: play from that ayah with follow on. */
@@ -975,13 +987,73 @@ export function ReaderScreen({
     pendingFlash?.text,
   ])
 
+  // Follow pauses only on a vertical hand drag or the wheel. Touch events, not
+  // pointer events: the browser cancels a finger's pointer the moment it starts
+  // panning, often inside the slop. Bound once a chapter, so a verse changing
+  // under the finger does not forget the drag.
+  const pauseFollowRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || !content || !isTop) return
+    let start: { x: number; y: number } | null = null
+    const begin = (x: number, y: number) => {
+      focus.stopGlide()
+      start = { x, y }
+    }
+    const move = (x: number, y: number) => {
+      if (!start || !shouldPauseFollowOnDrag(x - start.x, y - start.y)) return
+      start = null
+      pauseFollowRef.current()
+    }
+    const end = () => { start = null }
+    const onTouchStart = (e: TouchEvent) => {
+      // Two fingers pinch the text; they do not drag the page.
+      if (e.touches.length > 1) end()
+      else begin(e.touches[0]!.clientX, e.touches[0]!.clientY)
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) move(e.touches[0]!.clientX, e.touches[0]!.clientY)
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' && e.button === 0) begin(e.clientX, e.clientY)
+    }
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') move(e.clientX, e.clientY)
+    }
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') end()
+    }
+    const onWheel = () => pauseFollowRef.current()
+    const passive = { passive: true }
+    el.addEventListener('touchstart', onTouchStart, passive)
+    el.addEventListener('touchmove', onTouchMove, passive)
+    el.addEventListener('touchend', end)
+    el.addEventListener('touchcancel', end)
+    el.addEventListener('pointerdown', onPointerDown)
+    el.addEventListener('pointermove', onPointerMove)
+    el.addEventListener('pointerup', onPointerUp)
+    el.addEventListener('pointercancel', onPointerUp)
+    el.addEventListener('wheel', onWheel, passive)
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', end)
+      el.removeEventListener('touchcancel', end)
+      el.removeEventListener('pointerdown', onPointerDown)
+      el.removeEventListener('pointermove', onPointerMove)
+      el.removeEventListener('pointerup', onPointerUp)
+      el.removeEventListener('pointercancel', onPointerUp)
+      el.removeEventListener('wheel', onWheel)
+    }
+  }, [content?.surah.id, isTop, focus])
+
   // Scroll readout + return-to-verse placement.
   // Follow pauses only on user vertical drag / wheel — never on FocusEngine
   // or keepWordInView scrollTop writes (Android pointerInput parity).
   useEffect(() => {
     const el = scrollRef.current
     if (!el || !content || !isTop) return
-    const focusTarget = playbackFocusTarget(state.activeAyah, state.activeBasmalah)
+    const focusTarget = playbackFocusTarget(state.scrollAyah, state.activeBasmalah)
 
     const update = () => {
       // Skip heavy DOM readout while Motion is writing scrollTop — per-frame
@@ -995,7 +1067,6 @@ export function ReaderScreen({
           focusedPositionRef.current = pinned
           bumpRail()
         }
-        setActiveExceedsViewport(focus.exceedsViewport(state.activeAyah))
         if (focusTarget != null && !state.followEnabled) {
           const placement = focus.placementOf(focusTarget)
           setShowReturn(isAway(placement))
@@ -1018,7 +1089,6 @@ export function ReaderScreen({
         bumpRail()
       }
       setFocusedAyah((prev) => (prev === next ? prev : next))
-      setActiveExceedsViewport(focus.exceedsViewport(state.activeAyah))
 
       if (focusTarget != null && !state.followEnabled) {
         const placement = focus.placementOf(focusTarget)
@@ -1039,7 +1109,7 @@ export function ReaderScreen({
       })
     }
 
-    const pauseFollowFromUser = () => {
+    pauseFollowRef.current = () => {
       setWayBack(null)
       readingScrolled.current = true
       focus.cancel()
@@ -1048,52 +1118,13 @@ export function ReaderScreen({
       update()
     }
 
-    let pointerId: number | null = null
-    let startX = 0
-    let startY = 0
-    let dragStarted = false
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      focus.stopGlide()
-      pointerId = e.pointerId
-      startX = e.clientX
-      startY = e.clientY
-      dragStarted = false
-    }
-    const onPointerMove = (e: PointerEvent) => {
-      if (pointerId !== e.pointerId || dragStarted) return
-      const dx = e.clientX - startX
-      const dy = e.clientY - startY
-      if (shouldPauseFollowOnDrag(dx, dy)) {
-        dragStarted = true
-        pauseFollowFromUser()
-      }
-    }
-    const onPointerUp = (e: PointerEvent) => {
-      if (pointerId === e.pointerId) pointerId = null
-    }
-    const onWheel = () => {
-      pauseFollowFromUser()
-    }
-
     el.addEventListener('scroll', onScroll, { passive: true })
-    el.addEventListener('pointerdown', onPointerDown)
-    el.addEventListener('pointermove', onPointerMove)
-    el.addEventListener('pointerup', onPointerUp)
-    el.addEventListener('pointercancel', onPointerUp)
-    el.addEventListener('wheel', onWheel, { passive: true })
     update()
     return () => {
       if (raf) cancelAnimationFrame(raf)
       el.removeEventListener('scroll', onScroll)
-      el.removeEventListener('pointerdown', onPointerDown)
-      el.removeEventListener('pointermove', onPointerMove)
-      el.removeEventListener('pointerup', onPointerUp)
-      el.removeEventListener('pointercancel', onPointerUp)
-      el.removeEventListener('wheel', onWheel)
     }
-  }, [content?.surah.id, state.activeAyah, state.activeBasmalah, state.followEnabled, isTop])
+  }, [content?.surah.id, state.activeAyah, state.scrollAyah, state.activeBasmalah, state.followEnabled, isTop])
 
   // Pinch the page to step the text size (Android readerFontScalePinch).
   useEffect(() => {
@@ -1147,9 +1178,13 @@ export function ReaderScreen({
   // first and the Motion scroll does not contend for the same frame budget.
   useEffect(() => {
     if (!isTop || !content) return
-    const target = playbackFocusTarget(state.activeAyah, state.activeBasmalah)
+    const target = playbackFocusTarget(state.scrollAyah, state.activeBasmalah)
     if (target == null || !state.followEnabled) {
-      if (!state.followEnabled) followWasEnabled.current = false
+      if (!state.followEnabled) {
+        followWasEnabled.current = false
+        lastHomedTarget.current = null
+        pendingWordTap.current = null
+      }
       return
     }
     // Opening a chapter primes its first clip, silent. That is not yet a
@@ -1157,16 +1192,27 @@ export function ReaderScreen({
     // starts, then the opening verse takes the reading line.
     if (recitingActive) recitedSinceOpen.current = true
     if (!recitedSinceOpen.current && target <= 1) return
+    if (pendingWordTap.current != null) {
+      if (target !== pendingWordTap.current) return
+      pendingWordTap.current = null
+    }
     const justEnabled = !followWasEnabled.current
-    followWasEnabled.current = true
+    if (!shouldHomeOntoPlaybackTarget(target, justEnabled, lastHomedTarget.current)) return
     let cancelled = false
     const raf = requestAnimationFrame(() => {
       if (cancelled) return
+      followWasEnabled.current = true
+      lastHomedTarget.current = target
+      // Play or Return inside a long verse: its word is where to go. Homing
+      // first would glide back to line one and then down again.
+      if (justEnabled && focus.exceedsViewport(state.scrollAyah)) {
+        setShowReturn(false)
+        return
+      }
       void focusAyah(target, { animate: true, preRoll: justEnabled }).then(() => {
         if (cancelled) return
         setShowReturn(false)
         setFocusedAyah(focus.focusedAyah())
-        setActiveExceedsViewport(focus.exceedsViewport(state.activeAyah))
       })
     })
     return () => {
@@ -1174,7 +1220,7 @@ export function ReaderScreen({
       cancelAnimationFrame(raf)
     }
   }, [
-    state.activeAyah,
+    state.scrollAyah,
     state.activeBasmalah,
     state.followEnabled,
     state.player.nowPlaying?.ayah,
@@ -1222,7 +1268,7 @@ export function ReaderScreen({
     }
     focus.invalidateLayout()
     dropScrollBack()
-    const focusTarget = playbackFocusTarget(state.activeAyah, state.activeBasmalah)
+    const focusTarget = playbackFocusTarget(state.scrollAyah, state.activeBasmalah)
     const pin =
       state.followEnabled && focusTarget != null
         ? focusTarget
@@ -1239,6 +1285,7 @@ export function ReaderScreen({
   ])
 
   useEffect(() => {
+    lastHomedTarget.current = null
     layoutReady.current = false
   }, [content?.surah.id])
 
@@ -1507,9 +1554,14 @@ export function ReaderScreen({
     // when its chapter is already the loaded one (openSurah only re-aims).
     appStore.openReading(nowPlaying.surahId, Math.max(1, nowPlaying.ayah), true)
   }
+  // Android `shouldKeepWordInView`: every word while the voice plays, not only
+  // in verses taller than the page.
   const keepWordInView =
-    state.followEnabled && recitingActive && activeExceedsViewport
-  // Focus leads by 500 ms to begin the glide before an ayah ends. Karaoke ink
+    state.followEnabled && state.player.isPlaying && state.activeWord != null &&
+    // A tapped word is on screen already; the one still lit may not be.
+    !state.wordTapAwaitingVoice
+  // The ink's focus leads by 500 ms so the next verse is uncovered before the
+  // handoff (the page follows [scrollAyah], 100 ms). Karaoke ink
   // stays with the actual word/media owner until the audio item hands off.
   // Fade-lead still prepares the *next* verse (Upcoming + recess lift) so the
   // first word's wash is not buried under the veil at handoff.
@@ -1838,7 +1890,8 @@ export function ReaderScreen({
                   )
                 }
                 const ayah = item.ayah
-                const isFocusTarget = state.activeAyah === ayah.number
+                // The word being said, not the verse the page has already led on to.
+                const isWordOwner = state.activeWord?.ayah === ayah.number
                 // Karaoke word ownership is ink-only. Active-ayah *policy*
                 // (Upcoming prep + recess veil) also includes fade-lead so the
                 // next verse is faint before handoff — otherwise the first
@@ -1869,7 +1922,7 @@ export function ReaderScreen({
                       isActiveAyah={policyActive}
                       dimmed={false}
                       focused={readingAyah === ayah.number}
-                      keepActiveWordInView={keepWordInView && isFocusTarget}
+                      keepActiveWordInView={keepWordInView && isWordOwner}
                       onKeepWordInView={onKeepWordInView}
                       readingMode={state.settings.readingMode}
                       verseNumberScript={state.settings.verseNumberScript}
@@ -2001,7 +2054,7 @@ export function ReaderScreen({
           recitingActive &&
           !playerNotice &&
           !backToPlaceVisible &&
-          playbackFocusTarget(state.activeAyah, state.activeBasmalah) != null ? (
+          playbackFocusTarget(state.scrollAyah, state.activeBasmalah) != null ? (
             <ReturnToAyahButton
               pointUp={returnPointUp}
               onClick={() => {

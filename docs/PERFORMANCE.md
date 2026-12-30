@@ -1076,11 +1076,11 @@ and runs karaoke ink.
 4. **Directional ink wash** — smootherstep mask on the active word (quantized
    + cached); soft faded edge is required product fidelity.
 5. **Edge fade overlays** — solid paper gradients, not alpha-mask of the list.
-6. **Focus glide** — Motion `scrollTop` only after geometry cache warm (no
-   per-frame `getBoundingClientRect`).
+6. **Focus glide** — Motion `scrollTop`, with one live `getBoundingClientRect`
+   of the target per frame (a cached top lands beside a verse that moved).
 7. **Lazy orange/search overlays** — mounted only while repeating / flashing.
-8. **`content-visibility: auto`** on ayah blocks — paint skip for offscreen
-   verses (measure target forced visible for focus).
+8. **`content-visibility: auto`** on the progressive-mount spacers only; on
+   ayah blocks its placeholder height opened gaps between verses.
 9. **Static chapter ornaments** — memoized header, footer and compact title
    retain their generated geometry across word-boundary reader updates.
 10. **Chapter animation outside the keyed reader** — `ReaderChapterHost`

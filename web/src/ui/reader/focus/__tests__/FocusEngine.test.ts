@@ -292,4 +292,18 @@ describe('FocusEngine', () => {
     expect(FocusEngine.homeScrollStep(0, 0.5, 0.2)).toBe(0)
   })
 
+
+  it('keeps the reading band above the player bar clear', () => {
+    // A verse that fits the page but not the page less its band pins to the top.
+    expect(FocusEngine.anchorOffsetPx(1000, 0, 900, 132)).toBe(Math.round(868 * 0.04))
+    expect(FocusEngine.anchorOffsetPx(1000, 0, 800, 132)).toBe(68)
+    const under = { topPx: 880, heightPx: 50, isLaidOut: true, isAboveWhenOffscreen: false }
+    expect(FocusEngine.placement(under, 1000, 0, 132).zone).toBe(FocusZone.BELOW)
+  })
+
+  it('homes a followed verse once', () => {
+    expect(FocusEngine.shouldHomeOntoPlaybackTarget(3, false, 3)).toBe(false)
+    expect(FocusEngine.shouldHomeOntoPlaybackTarget(4, false, 3)).toBe(true)
+    expect(FocusEngine.shouldHomeOntoPlaybackTarget(3, true, 3)).toBe(true)
+  })
 })
