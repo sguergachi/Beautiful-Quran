@@ -122,12 +122,20 @@ def scroll_top(anchor, max_swipes=6, exact=True):
 def set_reciter(key, log=print):
     name = RECITERS[key]["name"]
     open_settings()
-    scroll_top("RECITER")
-    xy = scroll_to(name)
+    # Settings has one "Reciters" row, naming the chosen voice; the list is its own page.
+    if not scroll_top("Reciters") and not scroll_to("Reciters"):
+        raise SystemExit("Settings: Reciters row not found")
+    at.tap_label("Reciters")
+    time.sleep(2.0)
+    scroll_top("Starred reciters show in the player.", max_swipes=10)
+    xy = scroll_to(name, max_swipes=10)
     if not xy:
         raise SystemExit(f"reciter row not found: {name}")
     at.tap(xy)
-    time.sleep(1.2)
+    time.sleep(1.5)
+    back(1)
+    if not wait_for(name, tries=4):              # a take must never carry the previous voice
+        raise SystemExit(f"the app did not choose {name}")
     back(1)
     log(f"reciter: {name}")
 
