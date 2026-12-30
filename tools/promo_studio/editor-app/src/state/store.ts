@@ -3,7 +3,7 @@
 // preview, and an ordered autosave to the server.
 import { create } from "zustand";
 import { api, SaveConflict } from "../lib/api.ts";
-import { backoff, decideDraft, draftKey, encodeDraft, fitsKeepalive, parseDraft } from "../lib/safety.ts";
+import { backoff, merge3, decideDraft, draftKey, encodeDraft, fitsKeepalive, parseDraft } from "../lib/safety.ts";
 import * as E from "../lib/edit.ts";
 import { applyVersePlan, nextVerseRange, verseRange, type VerseAction } from "../lib/verses.ts";
 import { clamp, plateLook, resolve, soundOnset, takeKey } from "../lib/model.ts";
@@ -194,6 +194,10 @@ export function save(): Promise<boolean> {
   return task.then(() => true, (e: Error) => {
     if (mine !== session) return false;
     writeDraft();
+    if (e instanceof SaveConflict && e.by === "agent" && saved) {       // the user and an agent edited at once: keep both
+      takeServer(e.raw, e.rev);
+      return save();
+    }
     if (e instanceof SaveConflict) {
       clearTimeout(retryTimer);
       set({ saveState: "conflict", conflict: { raw: e.raw, rev: e.rev }, saveError: e.message });
@@ -210,6 +214,44 @@ export function save(): Promise<boolean> {
 function scheduleRetry() {
   clearTimeout(retryTimer);
   retryTimer = window.setTimeout(() => { retryTimer = undefined; if (get().saveState === "error") void save(); }, backoff(retryAttempt++));
+}
+
+// ---- agents (server: mcp.py)
+/** Take up what the server holds, keeping any unsaved edits of mine on top, as one undo step. */
+function takeServer(serverRaw: RawSpec, rev: string) {
+  const { raw, undo: u } = get();
+  if (!raw || !saved) return;
+  const theirs = JSON.stringify(serverRaw);
+  const merged = merge3(JSON.parse(saved) as RawSpec, raw, serverRaw);
+  const before = JSON.stringify(raw), after = JSON.stringify(merged);
+  saved = theirs;
+  coalesce = null;
+  set({ rev, sel: null });
+  if (after !== before) commit(merged, [...u, before].slice(-200), []);
+  if (after === theirs) { clearTimeout(saveTimer); clearDraft(get().name!); set({ saveState: "saved", saveError: null }); }
+  void loadGeometry();
+}
+
+const TAB = Math.random().toString(36).slice(2, 10);
+let liveTimer: number | undefined;
+/** Tell the studio what this tab shows, and take up an agent's edit to the open video. */
+export async function pollLive() {
+  clearTimeout(liveTimer);
+  try {
+    const { name, rev, saveState, sel } = get(), mine = session;
+    const r = await api.live({ tab: TAB, name, sel, t: Math.round(clock.t * 1000) / 1000, playing: clock.playing,
+      dirty: saveState !== "saved", visible: document.visibilityState === "visible" });
+    // Only when idle: unsaved edits meet the agent's in save(), and a drag is never pulled from under the pointer.
+    if (name && mine === session && r.by === "agent" && r.rev !== get().rev && get().saveState === "saved" && !coalesce?.key.startsWith("drag:")) {
+      const now = await api.spec(name);
+      if (mine === session && get().rev === rev && get().saveState === "saved") {
+        takeServer(now.raw, now.rev);
+        await refreshSpecs();
+        toast(`Agent: ${r.note}`, "ok", 5000);
+      }
+    }
+  } catch { /* the server may be restarting: keep polling */ }
+  liveTimer = window.setTimeout(pollLive, 1000);
 }
 
 // ---- the browser's copy of unsaved edits
@@ -279,7 +321,7 @@ export async function init() {
     const last = localStorage.getItem("promo.last");
     const first = get().specs.find((s) => s.name === last) || get().specs[0];
     if (first) await open(first.name);
-    pollJobs(); pollEmus();
+    pollJobs(); pollEmus(); void pollLive();
   } catch (e) {
     set({ fatal: (e as Error).message });
   }
