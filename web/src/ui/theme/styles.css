@@ -3857,9 +3857,8 @@ button.ayah-mark {
   white-space: nowrap;
 }
 
-/* Every voice on the full list carries its facts on a second line, so all
-   rows share one height (Android ReciterChoiceRow detail); the player's
-   picker shows none. */
+/* Every voice carries its facts on a second line, so all rows share one
+   height (Android ReciterChoiceRow detail). */
 .reciter-choices .paper-choice-label {
   min-width: 0;
   overflow: hidden;

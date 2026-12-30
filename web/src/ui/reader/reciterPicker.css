@@ -65,6 +65,8 @@
 }
 /* Solid paper that slides and never fades; only its top edge dissolves. */
 .reciter-panel {
+  /* A nuqta a rung under the full-size mark, beside two lines of text. */
+  --nuqta-size: 1rem;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -124,7 +126,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 12px 0 12px calc(1.4375rem + 16px);
+  padding: 12px 0 12px calc(var(--nuqta-size) + 16px);
   font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 500;

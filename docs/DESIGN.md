@@ -934,8 +934,8 @@ The reciter name carries a small disclosure chevron. On Scroll's pinned bar
 (reader and cover) the chevron points up: tapping the name raises the bar's
 paper over the verses, at most half the screen tall, with the favourite voices
 as nuqta rows, by name as that leaf lists them, and a "Show all N reciters" link (which turns to the Reciters
-leaf, and counts people as that leaf does). Rows are bare names, unless two of
-one reciter's styles are listed: then each says its own (`· Mujawwad`, muted). This is the only place favourites are listed; Settings itself has a
+leaf, and counts people as that leaf does). Under each name stand its style and
+riwāya (`Murattal · Hafs`, muted), and the nuqta is cut smaller here (16 dp). This is the only place favourites are listed; Settings itself has a
 single Reciters row. While open, the name reads **Close** and the arrow turns to
 point down. Name and Close cross through a feathered window, drawn
 entirely in the draw phase on the panel's own motion, shared with the arrow's turn:
