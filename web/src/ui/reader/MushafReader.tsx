@@ -203,6 +203,14 @@ export function MushafReader({
     setFits((current) => current[page] != null && Math.abs(current[page] - fit) < 0.002
       ? current : { ...current, [page]: fit })
   }, [])
+  // Another reading's words are other widths: every leaf is measured afresh.
+  const riwaya = QuranRepository.riwaya()
+  const [fitRiwaya, setFitRiwaya] = useState(riwaya)
+  if (fitRiwaya !== riwaya) {
+    setFitRiwaya(riwaya)
+    setFits({})
+    setFitRevision((revision) => revision + 1)
+  }
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -1382,12 +1390,13 @@ function MushafLeaf({
   if (!runtimeMushafCache || !book) return null
   const blocks = book.kind && book.english?.(page)
   const rows = (blocks ? null : runtimeMushafCache.pageWords(page)) ?? []
-  const { leaf, headSurah, lastPositions, verseWords } = mushafLeafModel(page, rows, QuranRepository.surahContent)
+  const riwaya = QuranRepository.riwaya()
+  const { leaf, headSurah, lastPositions, verseWords } = mushafLeafModel(page, rows, QuranRepository.surahContent, riwaya)
   const opens = blocks ? book.pageWords(page) ?? [] : rows
   const heading = blocks && opens[0] ? QuranRepository.surahContent(opens[0].surah_id).surah : headSurah
   const peerPage = page % 2 === 1 ? page + 1 : page - 1
   const peerRows = facing && !blocks ? runtimeMushafCache.pageWords(peerPage) : null
-  const peerSlots = peerRows ? mushafLeafModel(peerPage, peerRows, QuranRepository.surahContent).leaf.lines.length : 0
+  const peerSlots = peerRows ? mushafLeafModel(peerPage, peerRows, QuranRepository.surahContent, riwaya).leaf.lines.length : 0
   // The two opening leaves carry a few short lines, set in the middle of the
   // well; every other leaf hangs its fifteen lines from the head.
   const lines = opening ? leaf.lines.filter((line) => line.tokens.length > 0 || line.chapter || line.basmalah) : leaf.lines

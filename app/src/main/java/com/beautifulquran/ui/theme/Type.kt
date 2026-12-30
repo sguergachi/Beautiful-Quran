@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.R
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.domain.ENGLISH_LEAF_CAPACITY_CHARS
 import com.beautifulquran.domain.ENGLISH_LEAF_LEADING_EM
 
@@ -44,13 +45,30 @@ val HafsFontFamily = FontFamily(Font(R.font.hafs_uthmanic))
 val QuranTextFontFamily = FontFamily(Font(R.font.uthmanic_hafs_v22))
 
 /**
+ * KFGQPC Uthmanic Script for ad-Duri v2.0: the same hand, em and alef as
+ * [QuranTextFontFamily], with the marks his print adds (the dots of hamzat wasl,
+ * imālah and the eased hamza). Unmodified, like the Hafs files.
+ */
+private val DuriTextFontFamily = FontFamily(Font(R.font.uthmanic_duri_v20))
+
+/** The face the Quran's words are set in when written in [riwaya]. */
+fun quranTextFontFamily(riwaya: Riwaya): FontFamily = when (riwaya) {
+    Riwaya.HAFS -> QuranTextFontFamily
+    Riwaya.DURI -> DuriTextFontFamily
+}
+
+/**
  * The Scroll's Arabic: a face and the multiple that sets it at Hafs's hand.
  * [sizeScale] matches the alef's height to Hafs's (0.633 em), so a face that
  * draws large in its em does not read as a size change. The verse mark keeps
  * Hafs's cups and its own size whatever face the words are in.
  */
 @androidx.compose.runtime.Immutable
-data class ScrollArabicType(val fontFamily: FontFamily, val sizeScale: Float)
+data class ScrollArabicType(val fontFamily: FontFamily, val sizeScale: Float) {
+    /** The same, for words written in [riwaya]. An auditioned face stays: it draws them all. */
+    fun writing(riwaya: Riwaya): ScrollArabicType =
+        if (fontFamily == QuranTextFontFamily) copy(fontFamily = quranTextFontFamily(riwaya)) else this
+}
 
 internal val ScheherazadeFontFamily = FontFamily(Font(R.font.scheherazade_new_regular))
 

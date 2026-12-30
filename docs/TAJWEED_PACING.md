@@ -29,7 +29,7 @@ Counting in harakāt:
 
 | Letters | Rule | Counts |
 |---|---|---|
-| `ٱ` hamzat wasl + assimilated `ل` | silent in context | 0 |
+| `ٱ` hamzat wasl + assimilated `ل` | silent in context (ad-Duri's print has no `ٱ`: there it is a plain alef whose first mark is a vowel) | 0 |
 | `ضَّ` | shadda + haraka | 2 |
 | `آ` | madd lazim (maddah, next letter mushaddad) | 6 |
 | `لِّ` | shadda + haraka | 2 |

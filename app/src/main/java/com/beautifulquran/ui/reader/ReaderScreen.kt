@@ -156,6 +156,7 @@ import com.beautifulquran.ui.theme.IslamicReturnToAyahButton
 import com.beautifulquran.ui.theme.LocalGildingTilt
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.LocalQuranInk
+import com.beautifulquran.ui.theme.LocalScrollArabicType
 import com.beautifulquran.ui.theme.LocalThemeMode
 import com.beautifulquran.ui.theme.LocalQuranTypePalette
 import com.beautifulquran.ui.theme.QuranTheme
@@ -1166,6 +1167,7 @@ fun ReaderScreen(
                 MushafQcfFonts.preload(
                     activityContext,
                     mushafFontPreloadPages(page, catalog.pageCount),
+                    catalog.riwaya,
                 )
             }
             mushafPagerState.animateScrollToPage(page)
@@ -1538,6 +1540,7 @@ fun ReaderScreen(
             MushafQcfFonts.preload(
                 activityContext,
                 mushafFontPreloadPages(page, catalog.pageCount),
+                catalog.riwaya,
             )
         }
         val handOff = chapterChanged &&
@@ -1609,6 +1612,7 @@ fun ReaderScreen(
                 MushafQcfFonts.preload(
                     activityContext,
                     mushafFontPreloadPages(page, catalog.pageCount),
+                    catalog.riwaya,
                 )
             }
             mushafPagerState.scrollToPage(page)
@@ -3262,7 +3266,7 @@ fun ReaderScreen(
                         onSeekSurah = { mushafSeekSurahId = it },
                         onWarmPage = { page ->
                             mushafCatalog?.let { catalog ->
-                                val face = MushafQcfFonts.face(activityContext.applicationContext, page)
+                                val face = MushafQcfFonts.face(activityContext.applicationContext, page, catalog.riwaya)
                                 warmMushafInkProfiles(catalog.page(page), face?.typeface)
                             }
                         },
@@ -3565,6 +3569,7 @@ fun ReaderScreen(
                 } else CompositionLocalProvider(
                     LocalMarkHoldHost provides markHoldHost,
                     LocalContentSyncing provides contentSyncing,
+                    LocalScrollArabicType provides LocalScrollArabicType.current.writing(content.riwaya),
                 ) { LazyColumn(
                     state = listState,
                     userScrollEnabled = !chapterAdvancing,

@@ -1,5 +1,6 @@
 package com.beautifulquran.domain
 
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Word
 
 /** One Hafs word on a Madinah mushaf line. */
@@ -26,6 +27,8 @@ data class MushafPage(
     val page: Int,
     val lines: List<MushafLine>,
     val surahStarts: List<MushafSurahStart>,
+    /** The reading its words are written in: the print's own page face, or that reading's. */
+    val riwaya: Riwaya = Riwaya.HAFS,
 ) {
     val primarySurahId: Int
         get() = lines.firstOrNull()?.tokens?.firstOrNull()?.surahId ?: 0
@@ -224,8 +227,33 @@ class MushafCatalog internal constructor(
     private val pageByWord: Map<Long, Int>,
     /** Each verse's last word position — its word count — by [ayahKey]. */
     private val wordsByAyah: Map<Long, Int> = emptyMap(),
+    val riwaya: Riwaya = Riwaya.HAFS,
 ) {
     val pageCount: Int = MUSHAF_PAGE_COUNT
+
+    /**
+     * The same leaves with every word written in [riwaya], for its own Unicode
+     * face instead of the print's page glyphs. The text goes where the glyphs
+     * were ([Word.qcfV2]), so a leaf is set, justified and inked the one way
+     * whatever it is written in. A slot its reading leaves empty is dropped:
+     * the word before it already says it.
+     */
+    fun writtenIn(riwaya: Riwaya, word: (surahId: Int, ayah: Int, position: Int) -> String): MushafCatalog {
+        fun rewrite(token: MushafToken): MushafToken? {
+            val own = (token.word.position..token.word.qcfSpanEnd)
+                .map { word(token.surahId, token.ayah, it) }.filter { it.isNotEmpty() }.joinToString("\u00A0")
+            if (own.isEmpty()) return null
+            val glyphs = if (token.endsAyah) "$own ${verseMark(token.ayah)}" else own
+            return token.copy(word = token.word.copy(arabic = own, hafs = token.word.arabic, qcfV2 = glyphs))
+        }
+        val pages = pagesByNumber.mapValues { (_, page) ->
+            page.copy(
+                riwaya = riwaya,
+                lines = page.lines.map { line -> line.copy(tokens = line.tokens.mapNotNull(::rewrite)) },
+            )
+        }
+        return MushafCatalog(pages, firstPageBySurah, pageByWord, wordsByAyah, riwaya)
+    }
 
     /** True until the runtime snapshot it is built from has loaded. */
     fun isEmpty(): Boolean = pagesByNumber.isEmpty()
@@ -266,6 +294,10 @@ class MushafCatalog internal constructor(
 
     companion object {
         const val MUSHAF_PAGE_COUNT = 604
+
+        /** The King Fahd text faces draw a verse's digits as its circled mark. */
+        private fun verseMark(ayah: Int): String =
+            ayah.toString().map { '\u0660' + (it - '0') }.joinToString("")
     }
 }
 

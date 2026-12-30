@@ -65,7 +65,7 @@ internal fun englishClockActiveWord(voiced: ActiveWord, ayah: Ayah, index: Int, 
 @Composable
 internal fun rememberEnglishScrollPerformance(ayah: Ayah, voiced: ActiveWord?): EnglishScrollPerformance {
     val glosses = remember(ayah) {
-        EnglishTypography.lyricize(ayah.words.map { it.translation }, ayah.words.map { it.arabic })
+        EnglishTypography.lyricize(ayah.words.map { it.translation }, ayah.words.map { it.hafs })
     }
     val glossLetters = remember(ayah, glosses) {
         ayah.words.indices.associate { ayah.words[it].position to glosses[it].count(Char::isLetter).toFloat() }
@@ -139,7 +139,7 @@ private fun rememberEnglishScrollClock(
         val segments = held ?: timings?.segments ?: return@remember null
         val words = ayah.words
         val translations = words.map { it.translation }
-        val arabic = words.map { it.arabic }
+        val arabic = words.map { it.hafs }
         EnglishScrollClock.of(
             glossLengths = IntArray(words.size) { glosses[it].length },
             positions = IntArray(words.size) { words[it].position },

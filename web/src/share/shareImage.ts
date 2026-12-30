@@ -22,7 +22,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines.length > 0 ? lines : ['']
 }
 
-function cssColor(name: string, fallback: string): string {
+function cssVar(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   return value || fallback
 }
@@ -32,14 +32,14 @@ function cssColor(name: string, fallback: string): string {
  * Android draws this as stitched strips; the browser can hold one canvas.
  */
 export async function renderShareCard(verses: readonly ShareVerse[]): Promise<Blob> {
-  await document.fonts.load("28px 'Hafs Quran'")
-  await document.fonts.load("28px 'Hafs Uthmanic'")
+  const quranFont = `28px ${cssVar('--font-quran', 'serif')}`
+  await document.fonts.load(quranFont, verses.map((verse) => verse.arabic).join(' '))
   await document.fonts.load("16px 'Junicode'")
   await document.fonts.load("16px 'EB Garamond'")
   const measure = document.createElement('canvas').getContext('2d')
   if (!measure) throw new Error('No canvas')
   const maxWidth = WIDTH - PAD_X * 2
-  measure.font = "28px 'Hafs Quran', 'Hafs Uthmanic', serif"
+  measure.font = quranFont
   const arabicLines = verses.map((verse) => wrap(measure, verse.arabic, maxWidth))
   measure.font = "16px 'Junicode', 'EB Garamond', serif"
   const englishLines = verses.map((verse) =>
@@ -65,9 +65,9 @@ export async function renderShareCard(verses: readonly ShareVerse[]): Promise<Bl
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('No canvas')
-  const paper = cssColor('--paper', '#faf3e8')
-  const ink = cssColor('--ink', '#1c1b18')
-  const gold = cssColor('--gold', '#a8831d')
+  const paper = cssVar('--paper', '#faf3e8')
+  const ink = cssVar('--ink', '#1c1b18')
+  const gold = cssVar('--gold', '#a8831d')
   ctx.fillStyle = paper
   ctx.fillRect(0, 0, WIDTH, height)
   ctx.textAlign = 'center'
@@ -75,7 +75,7 @@ export async function renderShareCard(verses: readonly ShareVerse[]): Promise<Bl
   let y = PAD_TOP
   verses.forEach((_, index) => {
     ctx.fillStyle = ink
-    ctx.font = "28px 'Hafs Quran', 'Hafs Uthmanic', serif"
+    ctx.font = quranFont
     for (const line of arabicLines[index]!) {
       y += 46
       ctx.fillText(line, WIDTH / 2, y - 12)

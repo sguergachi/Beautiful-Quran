@@ -10,6 +10,7 @@ import com.beautifulquran.data.model.DictionaryEntry
 import com.beautifulquran.data.model.LexiconEntry
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.RootOccurrence
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.RootLemmaSummary
 import com.beautifulquran.data.model.Segment
 import com.beautifulquran.data.model.Word
@@ -31,6 +32,8 @@ data class RootViewerUiState(
     /** Transliterated chapter name for the word's surah (concordance return pill). */
     val surahNameTransliteration: String = "",
     val word: Word? = null,
+    /** The reading [word] is written in: the chosen reciter's. */
+    val riwaya: Riwaya = Riwaya.HAFS,
     val morphology: WordMorphology? = null,
     val occurrenceCount: Int = 0,
     val occurrences: List<RootOccurrence> = emptyList(),
@@ -100,7 +103,8 @@ class RootViewerViewModel(
             val surah = repository.surahs().firstOrNull { it.id == surahId }
             val surahName = surah?.nameTransliteration.orEmpty()
             val ayahCount = surah?.ayahCount ?: ayah
-            val word = repository.wordAt(surahId, ayah, wordPosition)
+            val riwaya = repository.riwayaOf(settings.settings.value.reciterId)
+            val word = repository.wordAt(surahId, ayah, wordPosition, riwaya)
             val morph = repository.wordMorphology(surahId, ayah, wordPosition)
             val summary = morph?.root?.takeIf { it.isNotBlank() }?.let { repository.rootSummary(it) }
             _ui.value = RootViewerUiState(
@@ -110,6 +114,7 @@ class RootViewerViewModel(
                 ayahCount = ayahCount,
                 surahNameTransliteration = surahName,
                 word = word,
+                riwaya = riwaya,
                 morphology = morph,
                 occurrenceCount = summary?.occurrenceCount ?: 0,
                 occurrences = summary?.occurrences.orEmpty(),

@@ -233,7 +233,7 @@ def write(name, raw, expect=None, reason="save", force=False):
                 snapshot(name, old, "save")
                 _last_snapshot[name] = time.monotonic()
         atomic_write(target, data)
-        if reason == "save":
+        if reason in ("save", "agent"):
             _settle(name)
         return revision(data)
 

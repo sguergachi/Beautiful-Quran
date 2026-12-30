@@ -83,8 +83,8 @@ internal val ACKNOWLEDGEMENTS = listOf(
         title = "Recitation audio",
         body = "Streamed from everyayah.com; Tawfeek As-Sawaigh from mp3quran.net; Saad Al-Ghamdi, " +
             "Ahmed Al-Ajmi, Fares Abbad, Ali Al-Hudhaify and Noreen Muhammad Siddique (Naqaa Studio) " +
-            "from quranicaudio.com. Noreen Muhammad Siddique recites the riwaya of ad-Duri ʿan Abi ʿAmr; " +
-            "the text shown is Hafs. " +
+            "from quranicaudio.com. Noreen Muhammad Siddique recites the riwaya of ad-Duri ʿan Abi ʿAmr, " +
+            "and the text is shown in it with him. " +
             "Free; all rights to the recitations belong to the respective reciters.",
     ),
     Acknowledgement(
@@ -94,8 +94,8 @@ internal val ACKNOWLEDGEMENTS = listOf(
             "Garamond (SIL OFL 1.1). Font licenses accompany the app.",
     ),
     Acknowledgement(
-        title = "Arabic typeface",
-        body = "KFGQPC HAFS Uthmanic Script © King Fahd Glorious Quran Printing Complex, Madinah. " +
+        title = "Arabic typefaces and ad-Duri text",
+        body = "KFGQPC HAFS and Douri Uthmanic Scripts, and the text of the riwaya of ad-Duri, © King Fahd Glorious Quran Printing Complex, Madinah. " +
             "Redistribution permission / official license confirmation pending.",
     ),
     Acknowledgement(

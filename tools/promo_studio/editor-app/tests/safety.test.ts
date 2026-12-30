@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, backoff, decideDraft, describeVersion, draftKey, encodeDraft, fitsKeepalive, parseDraft, reasonLabel, RETRY_MS } from "../src/lib/safety.ts";
+import { ago, backoff, merge3, decideDraft, describeVersion, draftKey, encodeDraft, fitsKeepalive, parseDraft, reasonLabel, RETRY_MS } from "../src/lib/safety.ts";
 
 test("a failed save retries quickly at first, then every 30 s, and never gives up", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map(backoff), [1000, 2000, 5000, 10000, 30000, 30000, 30000]);
@@ -43,4 +43,13 @@ test("versions read plainly", () => {
   assert.equal(ago(now / 1000 - 30, now), "just now");
   assert.equal(ago(now / 1000 - 12 * 60, now), "12 min ago");
   assert.equal(ago(now / 1000 - 3 * 3600, now), "3 h ago");
+});
+
+test("an agent's edit and unsaved ones are both kept; mine wins the same field", () => {
+  const base = { title: "A", phone: { height: 0.8, color: "auto" }, edit: [{ in: 0, out: 5 }] };
+  const mine = { title: "A", phone: { height: 0.9, color: "auto" }, edit: [{ in: 0, out: 5 }] };
+  const theirs = { title: "B", phone: { height: 0.7, color: "obsidian" }, edit: [{ in: 0, out: 4 }], tracks: { zoom: [{ t: 0, v: 2 }] } };
+  assert.deepEqual(merge3<object>(base, mine, theirs),
+    { title: "B", phone: { height: 0.9, color: "obsidian" }, edit: [{ in: 0, out: 4 }], tracks: { zoom: [{ t: 0, v: 2 }] } });
+  assert.deepEqual(merge3<object>({ a: 1, b: 2 }, { b: 2 }, { a: 1, b: 3 }), { b: 3 }, "a field I removed stays removed");
 });

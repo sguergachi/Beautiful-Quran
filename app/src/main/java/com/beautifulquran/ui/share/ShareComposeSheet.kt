@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beautifulquran.share.AyahRef
-import com.beautifulquran.ui.theme.QuranTextFontFamily
+import com.beautifulquran.ui.theme.quranTextFontFamily
 import com.beautifulquran.ui.theme.QuietButton
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.SerifFontFamily
@@ -213,7 +213,7 @@ private fun GatheredVerseLine(
             Text(
                 text = line.arabic,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = QuranTextFontFamily,
+                    fontFamily = quranTextFontFamily(line.riwaya),
                     fontSize = 20.sp,
                     lineHeight = 30.sp,
                     textDirection = TextDirection.Rtl,

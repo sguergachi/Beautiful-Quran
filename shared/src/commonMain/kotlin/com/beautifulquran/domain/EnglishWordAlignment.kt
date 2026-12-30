@@ -1015,20 +1015,20 @@ class EnglishVerseAlignments(
             .firstOrNull { it.number == number }
             ?.let { verse ->
                 val approved = if (wordByWord) null else content.englishAlignmentRecords[number]?.let { record ->
-                    ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                    ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.translation })
                 }
                 val aiReviewed = if (wordByWord || !useAiReviewed || approved != null) null else
                     content.aiEnglishAlignmentRecords[number]?.let { record ->
-                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.arabic }, record, verse.words.map { it.translation })
+                        ReviewedEnglishAlignment.alignment(verse.translation, verse.words.map { it.hafs }, record, verse.words.map { it.translation })
                             ?.copy(usesApprovedRecord = false, usesAiReviewedRecord = true)
                     }
                 approved ?: aiReviewed ?: EnglishWordAlignment.align(
                     if (wordByWord) EnglishTypography.lyricize(
-                        verse.words.map { it.translation }, verse.words.map { it.arabic },
+                        verse.words.map { it.translation }, verse.words.map { it.hafs },
                     ).filter { it.isNotBlank() }.joinToString(" ") else verse.translation,
                     verse.words.map { it.translation },
                     verse.words.map { it.lemma },
-                    verse.words.map { it.arabic },
+                    verse.words.map { it.hafs },
                 )?.let { if (wordByWord) it.copy(phrases = null) else it }
             }
             ?: NONE

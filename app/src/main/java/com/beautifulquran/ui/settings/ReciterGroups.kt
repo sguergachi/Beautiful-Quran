@@ -2,7 +2,6 @@ package com.beautifulquran.ui.settings
 
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.model.ReciterNameOrder
-import com.beautifulquran.data.model.reciterRiwaya
 import com.beautifulquran.playback.ReciterDownloads
 
 /**
@@ -41,15 +40,15 @@ internal fun ReciterGroup.styleToChoose(favorites: Set<Int>): Reciter =
  */
 internal fun reciterGroupLine(voices: List<Reciter>): String = listOf(
     voices.map { it.style },
-    voices.mapNotNull { reciterRiwaya(it) },
-).map { it.distinct().joinToString(" & ") }.filter(String::isNotEmpty).joinToString(" · ")
+    voices.map { it.riwaya.label },
+).joinToString(" · ") { it.distinct().joinToString(" & ") }
 
 /**
  * Where [chosen] stands in its [reciterGroupLine]: its style, or its narration
  * where the styles are the same and do not tell the recordings apart.
  */
 internal fun reciterGroupPlace(voices: List<Reciter>, chosen: Reciter): IntRange? {
-    val word = chosen.style.takeIf { voices.distinctBy { it.style }.size > 1 } ?: reciterRiwaya(chosen) ?: return null
+    val word = chosen.style.takeIf { voices.distinctBy { it.style }.size > 1 } ?: chosen.riwaya.label
     val at = reciterGroupLine(voices).indexOf(word)
     return if (at < 0) null else at until at + word.length
 }

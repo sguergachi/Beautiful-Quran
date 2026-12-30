@@ -9,8 +9,26 @@ data class Surah(
     val ayahCount: Int,
 )
 
+/**
+ * A riwāya: the Quran as one transmitter passed it on. The readings share their
+ * words and word order, so each is another spelling of the same word slots
+ * ([Word.position]) and every timing, gloss, root and page serves them all.
+ * [key] names it in `quran.db` (tools/riwaya_text.py).
+ */
+enum class Riwaya(val key: String, val label: String) {
+    HAFS("hafs", "Hafs"),
+    DURI("duri", "ad-Duri"),
+    ;
+
+    companion object {
+        fun of(key: String): Riwaya = entries.first { it.key == key }
+    }
+}
+
 data class Word(
     val position: Int,
+    /** As the reading on the page writes it; empty where that reading's word
+     * before it covers this slot too (ad-Duri's 40:26 وَأَن for أَوۡ أَن). */
     val arabic: String,
     val translation: String,
     val transliteration: String,
@@ -20,6 +38,8 @@ data class Word(
     val qcfSpanEnd: Int = position,
     /** Bundled QAC head, independent of the runtime English word card. */
     val lemma: String = "",
+    /** The slot's Hafs word, which the reviewed English is bound to. */
+    val hafs: String = arabic,
 )
 
 data class Ayah(
@@ -50,6 +70,8 @@ data class Reciter(
     val rangeSourced: Boolean = false,
     /** Where the recording is published, as the reader would name the site. */
     val sourceHost: String = "everyayah.com",
+    /** What they recite, and so the text the reader shows with them. */
+    val riwaya: Riwaya = Riwaya.HAFS,
 ) {
     /** The recording's MP3 bitrate. Every catalogue slug states it, and the
      * files were measured to match (2026-12-07). */
@@ -75,32 +97,6 @@ data class Reciter(
     }
 }
 
-/** The known narration for each packaged recording, keyed to its audio folder. */
-private val RECITER_RIWAYA_BY_SLUG = mapOf(
-    "Alafasy_128kbps" to "Hafs",
-    "Husary_64kbps" to "Hafs",
-    "Abdul_Basit_Murattal_64kbps" to "Hafs",
-    "Minshawy_Murattal_128kbps" to "Hafs",
-    "Abdurrahmaan_As-Sudais_192kbps" to "Hafs",
-    "Saood_ash-Shuraym_128kbps" to "Hafs",
-    "Hani_Rifai_192kbps" to "Hafs",
-    "Yasser_Ad-Dussary_128kbps" to "Hafs",
-    "Abu_Bakr_Ash-Shaatree_128kbps" to "Hafs",
-    "Abdul_Basit_Mujawwad_128kbps" to "Hafs",
-    "Husary_Muallim_128kbps" to "Hafs",
-    "Minshawy_Mujawwad_192kbps" to "Hafs",
-    "Mohammad_al_Tablaway_128kbps" to "Hafs",
-    "Tawfeek_As-Sawaigh_128kbps" to "Hafs",
-    "Saad_Al-Ghamdi_256kbps" to "Hafs",
-    "MaherAlMuaiqly128kbps" to "Hafs",
-    "Ahmed_Al-Ajmi_160kbps" to "Hafs",
-    "Fares_Abbad_192kbps" to "Hafs",
-    "Ali_Al-Hudhaify_192kbps" to "Hafs",
-    "Noreen_Siddiq_128kbps" to "ad-Duri",
-)
-
-fun reciterRiwaya(reciter: Reciter): String? = RECITER_RIWAYA_BY_SLUG[reciter.slug]
-
 /**
  * The order reciters are listed in, on their page and in the player: by name,
  * and within a name murattal first, as the plainest reading.
@@ -109,7 +105,7 @@ val ReciterNameOrder: Comparator<Reciter> = compareBy({ it.name }, { it.style !=
 
 /** A voice's facts under its name: style and riwāya. */
 fun reciterVoiceLine(reciter: Reciter): String =
-    listOfNotNull(reciter.style, reciterRiwaya(reciter)).joinToString(" · ")
+    "${reciter.style} · ${reciter.riwaya.label}"
 
 /** The recording's facts, read with its chapters: audio quality and source. */
 fun reciterSourceLine(reciter: Reciter): String =
@@ -137,6 +133,8 @@ data class SurahContent(
     val englishAlignmentRecords: Map<Int, EnglishAlignmentRecord> = emptyMap(),
     /** AI review stays separate and is used only by the developer toggle. */
     val aiEnglishAlignmentRecords: Map<Int, EnglishAlignmentRecord> = emptyMap(),
+    /** The reading its words are written in, and so the face they are set in. */
+    val riwaya: Riwaya = Riwaya.HAFS,
 )
 
 /** Compiled review decisions; exact text/surface binding is checked before use. */
@@ -155,6 +153,7 @@ data class BookmarkedAyah(
     val text: String,
     val translation: String,
     val createdAt: Long,
+    val riwaya: Riwaya = Riwaya.HAFS,
 )
 
 /** Morphology for one reader word, from the Quranic Arabic Corpus. */

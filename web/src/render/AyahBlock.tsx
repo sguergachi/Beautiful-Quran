@@ -20,6 +20,7 @@ import { InkState } from '../ui/reader/InkEngine'
 import { ayahTranslationAlpha } from '../ui/reader/WordHighlight'
 import { formatAyahNumberMark } from '../util/digits'
 import { WordUnit } from './WordUnit'
+import { wordTiles } from './wordTiles'
 import { HafsWord } from './HafsWord'
 import { VerseBookmarkRibbon } from './VerseBookmarkRibbon'
 import { WordMotionProvider } from './WordMotionContext'
@@ -200,7 +201,7 @@ function AyahBlockInner({
   const englishWords = useMemo(
     () => lyricizeEnglishGlosses(
       words.map((word) => word.translation),
-      words.map((word) => word.arabic),
+      words.map((word) => word.hafs ?? word.arabic),
     ),
     [words],
   )
@@ -213,7 +214,7 @@ function AyahBlockInner({
   )
   const visibleEnglishFlashPositions = useMemo(() => {
     const glosses = words.map((word) => word.translation)
-    const arabic = words.map((word) => word.arabic)
+    const arabic = words.map((word) => word.hafs ?? word.arabic)
     return new Set([...searchTargets].flatMap((position) => {
       const requestedIndex = words.findIndex((word) => word.position === position)
       const owner = coalescedGlossOwnerIndex(glosses, arabic, requestedIndex)
@@ -237,6 +238,7 @@ function AyahBlockInner({
   const query = searchQuery?.toLowerCase() ?? null
   const hits = (translation: string) =>
     query != null && foldEnglish(translation).toLowerCase().includes(query)
+  const tiles = useMemo(() => wordTiles(words), [words])
   const translationRef = useRef<HTMLParagraphElement>(null)
   const translationContent = useMemo<ReactNode>(() => {
     if (flashWordPosition !== 0) return markSearchMatches(ayah.translation, query)
@@ -456,7 +458,10 @@ function AyahBlockInner({
           {words.map((w, index) => {
             const ink = inks[index]!
             const isActive = ink.state === InkState.Active
-            if (englishOnly && !englishWords[index]) return null
+            const tile = englishOnly ? { slots: [w], word: w } : tiles[index]
+            if (!tile || (englishOnly && !englishWords[index])) return null
+            const tileFlashes = tile.slots.some((slot) =>
+              (englishOnly ? visibleEnglishFlashPositions : searchTargets).has(slot.position))
             return (
               <span
                 key={w.position}
@@ -469,7 +474,7 @@ function AyahBlockInner({
                 }
               >
                 <WordUnit
-                  word={w}
+                  word={tile.word}
                   tabIndex={focused && index === (englishOnly ? englishWords.findIndex(Boolean) : 0) ? 0 : -1}
                   englishText={englishOnly ? englishWords[index] : undefined}
                   ink={ink}
@@ -481,15 +486,9 @@ function AyahBlockInner({
                   showGloss={!englishOnly && showWordGloss}
                   showTransliteration={showTransliteration}
                   englishMode={englishOnly}
-                  searchHit={hits(w.translation)}
-                  searchFlash={
-                    searchFocusActive &&
-                    (englishOnly ? visibleEnglishFlashPositions : searchTargets).has(w.position)
-                  }
-                  searchRecessed={
-                    searchTargetAyah &&
-                    !(englishOnly ? visibleEnglishFlashPositions : searchTargets).has(w.position)
-                  }
+                  searchHit={tile.slots.some((slot) => hits(slot.translation))}
+                  searchFlash={searchFocusActive && tileFlashes}
+                  searchRecessed={searchTargetAyah && !tileFlashes}
                   rootRef={isActive ? activeWordRef : undefined}
                   onPlay={() => onPlayWord(ayah.number, w.position)}
                   onHold={() =>

@@ -23,8 +23,8 @@
  * it on every update silently deleted the reader's downloads and forced a
  * reload of every open tab. It is kept, and never counts as stale.
  */
-const CACHE = 'beautiful-quran-web-v26'
-const OFFLINE_SHELL = 'beautiful-quran-offline-shell-v26'
+const CACHE = 'beautiful-quran-web-v27'
+const OFFLINE_SHELL = 'beautiful-quran-offline-shell-v27'
 const BASE = self.registration.scope
 /** Caches this worker never deletes: reader audio, not app shell. */
 const AUDIO_CACHE_PREFIX = 'beautiful-quran-audio-'

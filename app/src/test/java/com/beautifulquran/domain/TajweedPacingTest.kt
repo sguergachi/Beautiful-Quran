@@ -22,6 +22,27 @@ import org.junit.Test
  */
 class TajweedPacingTest {
 
+    /** ad-Duri's print has no ٱ: its wasl is an alef whose first mark is the vowel. */
+    @Test
+    fun `an ad-Duri word paces as the same word does in Hafs`() {
+        for ((duri, hafs) in listOf(
+            "ا\u064E\u06ECلضَّآلِّينَ" to dallin,
+            "ا\u0650\u06ECلسَّمَآءِ" to "ٱلسَّمَآءِ",
+            "جَآ\u06EAءَ" to "جَآءَ",
+        )) {
+            val a = curveOf(duri)
+            val b = curveOf(hafs)
+            for (i in 0..20) assertEquals("$duri at $i", b.at(i / 20f), a.at(i / 20f), 0.03f)
+        }
+    }
+
+    @Test
+    fun `an eased ad-Duri hamza is spoken, not a silent wasl`() {
+        // Its dot comes before the vowel; the wasl's comes after it.
+        val eased = TajweedPacing.voicedLetters("ا\u06EC\u064Eلضَّآلِّينَ")
+        assertTrue(eased > TajweedPacing.voicedLetters(dallin))
+    }
+
     // 1:7 — hamzat wasl + assimilated lam are silent, then a madd lazim.
     private val dallin = "ٱلضَّآلِّينَ"
 

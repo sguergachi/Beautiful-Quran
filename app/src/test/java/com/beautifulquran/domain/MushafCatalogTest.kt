@@ -1,5 +1,6 @@
 package com.beautifulquran.domain
 
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Word
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MushafCatalogTest {
+
+    @Test
+    fun `another reading takes the glyphs' place on the same leaves`() {
+        val hafs = buildMushafCatalog(
+            listOf(
+                source(40, 26, 12, "إِنِّيٓ", page = 470, line = 1),
+                source(40, 26, 13, "أَوۡ", page = 470, line = 1),
+                source(40, 26, 14, "أَن", page = 470, line = 1),
+                source(40, 26, 15, "ٱلۡفَسَادَ", page = 470, line = 2),
+            ),
+        )
+        val duri = hafs.writtenIn(Riwaya.DURI) { _, _, position ->
+            mapOf(12 to "إِنِّيَ", 13 to "وَأَن", 14 to "", 15 to "اَ۬لۡفَسَادَ").getValue(position)
+        }
+        assertEquals(Riwaya.HAFS, hafs.page(470)!!.riwaya)
+        assertEquals(Riwaya.DURI, duri.riwaya)
+        val page = duri.page(470)!!
+        assertEquals(Riwaya.DURI, page.riwaya)
+        assertEquals(listOf(1, 2), page.lines.map { it.number })
+        // One word over two slots stands once; the verse closes with its own mark.
+        assertEquals(listOf("إِنِّيَ", "وَأَن"), page.lines[0].tokens.map { it.word.qcfV2 })
+        assertEquals("اَ۬لۡفَسَادَ ٢٦", page.lines[1].tokens.single().word.qcfV2)
+        assertEquals("ٱلۡفَسَادَ", page.lines[1].tokens.single().word.hafs)
+        assertEquals(hafs.pageOf(40, 26, 14), duri.pageOf(40, 26, 14))
+        assertEquals(hafs.wordCountOf(40, 26), duri.wordCountOf(40, 26))
+    }
 
     @Test
     fun `word count spans a verse carried over a page`() {

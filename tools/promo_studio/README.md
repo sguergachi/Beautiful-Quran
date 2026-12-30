@@ -36,6 +36,23 @@ python3 studio.py still SPEC 12.5 f.png    # one exact frame
 python3 timeline.py SPEC                   # when each verse and repeat happens in the video
 ```
 
+## Agents (MCP)
+
+The studio server answers MCP at `http://127.0.0.1:8765/mcp` (streamable HTTP),
+so agents work on the same videos while you have the editor open:
+
+```bash
+claude mcp add --transport http promo-studio http://127.0.0.1:8765/mcp
+codex mcp add promo-studio --url http://127.0.0.1:8765/mcp
+```
+
+Agents see which video you have open, your playhead and selection; edit specs;
+look at exact frames; and start recordings and exports. An edit appears in your
+editor within a second as an undo step (Ctrl+Z takes it back), and the version
+it replaced stays in the history. If you were editing at the same moment, both
+changes are kept and yours wins where they touch the same field. Anything that
+can reach the editor can use `/mcp`, so think of that before `--host 0.0.0.0`.
+
 ## The pieces
 
 | File | Role |
@@ -49,6 +66,7 @@ python3 timeline.py SPEC                   # when each verse and repeat happens 
 | `phone.py` | Draws the Pixel 10 front (aluminium rim, glass, punch-hole, keys) at the take's resolution. |
 | `library.py`, `backgrounds.json` | Background footage (Pexels) and the blurred, seamless plates made from it. |
 | `timeline.py` | Verse and repeat times in video seconds, from the app's own timing data. |
+| `mcp.py` | The MCP tools for agents, and what they share with the open editor. |
 | `server.py`, `editor-app/` | Local Python API and the React + TypeScript + Tailwind editor. |
 | `emus.py`, `report.py` | Shared emulator launcher and structured job progress. |
 | `spec.py` | Spec defaults and validation. |

@@ -9,9 +9,20 @@ export interface Surah {
   ayahCount: number
 }
 
+/**
+ * A riwāya: the Quran as one transmitter passed it on. Each is another spelling
+ * of the same word slots, so timings, glosses, roots and pages serve them all.
+ */
+export type Riwaya = 'hafs' | 'duri'
+
+const RIWAYA_LABELS: Record<Riwaya, string> = { hafs: 'Hafs', duri: 'ad-Duri' }
+
 export interface Word {
   position: number
+  /** As the reading on the page writes it; empty where the word before covers this slot too. */
   arabic: string
+  /** The slot's Hafs word, where the reading writes it otherwise. */
+  hafs?: string
   translation: string
   transliteration: string
 }
@@ -36,6 +47,8 @@ export interface Reciter {
   rangeSourced?: boolean
   /** Where the recording is published, as the reader would name the site (default everyayah.com). */
   sourceHost?: string
+  /** What they recite, and so the text the reader shows with them (default hafs). */
+  riwaya?: Riwaya
 }
 
 /** The recording's MP3 bitrate. Every catalogue slug states it, and the files were measured to match (2026-12-07). */
@@ -44,10 +57,10 @@ export function reciterBitrateKbps(reciter: Reciter): number | null {
   return match ? Number(match[1]) : null
 }
 
-/** A voice's facts under its name: style, audio quality, and its source (Android `reciterAudioLine`). */
+/** A voice's facts under its name: style, riwāya, audio quality, and its source (Android `reciterAudioLine`). */
 export function reciterAudioLine(reciter: Reciter): string {
   const kbps = reciterBitrateKbps(reciter)
-  return [reciter.style, kbps != null ? `${kbps} kbps` : null, reciter.sourceHost ?? 'everyayah.com']
+  return [reciter.style, RIWAYA_LABELS[reciter.riwaya ?? 'hafs'], kbps != null ? `${kbps} kbps` : null, reciter.sourceHost ?? 'everyayah.com']
     .filter(Boolean)
     .join(' · ')
 }

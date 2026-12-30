@@ -16,7 +16,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.beautifulquran.ui.theme.QuranTextFontFamily
+import com.beautifulquran.ui.theme.quranTextFontFamily
 import com.beautifulquran.ui.theme.suppliedWordsText
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.TranslationFontFamily
@@ -90,7 +90,7 @@ fun ShareImageVerseStrip(
         Text(
             text = verse.arabic,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = QuranTextFontFamily,
+                fontFamily = quranTextFontFamily(verse.riwaya),
                 fontSize = 28.sp,
                 lineHeight = 46.sp,
                 textDirection = TextDirection.Rtl,

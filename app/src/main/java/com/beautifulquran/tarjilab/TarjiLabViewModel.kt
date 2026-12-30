@@ -201,7 +201,7 @@ class TarjiLabViewModel(
                 val reciter = reciters.firstOrNull { it.id == settingsRepo.settings.value.reciterId }
                     ?: reciters.first()
                 applyReciterProfile(reciter.id)
-                val content = repository.surahContent(surahId)
+                val content = repository.surahContent(surahId, riwaya = reciter.riwaya)
                 if (surahId != _ui.value.surahId || ayah != _ui.value.ayah) return@launch
                 val ayahRow = content.ayahs[(ayah - 1).coerceIn(0, content.ayahs.lastIndex)]
                 val words = ayahRow.words

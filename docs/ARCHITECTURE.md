@@ -302,7 +302,28 @@ order are the same, so the aligner places Hafs words on his reading. Where the r
 a word with other vowels or letters (imala, an eased hamza), the letter models still place
 it: his share of weak words (3,953 of 80,033) is in the Hafs reciters' range, and all
 6,236 slices verify sample-exact. Verse slices are cut at the Hafs verses the words fall
-in, whatever verse count he pauses by. The credits say which riwaya he recites.
+in, whatever verse count he pauses by.
+
+### Riwayas: the words follow the reciter
+
+`reciters.riwaya` says which reading a voice recites (`hafs`, or `duri` for Noreen), and the
+reader writes the Quran's words in it, in that reading's own face, wherever they are shown:
+scroll, Mushaf, bookmarks, sharing and the word viewer's heading. Changing the reciter
+changes the words and their timings together.
+
+- `tools/riwaya_text.py` takes the King Fahd Complex's ad-Duri text (`UthmanicDouri` 2.0,
+  pinned by SHA-256) and lays it on the app's word slots. 77,422 of his 77,426 words sit one
+  to one; the few divided otherwise are listed there. `riwaya_words` holds only the 16,326
+  slots written otherwise than in Hafs, so timings, glosses, roots and pages serve both.
+- Two of his words may share a slot (72:16 `وَأَن لَّوِ`, joined by U+00A0) and one may span two
+  (40:26, 73:20): the second slot is then an empty string and draws nothing;
+  in the word-by-word row the first carries the English of both (`wordTiles`).
+- What stays the app's own: verse numbers and divisions, the 604 pages and their lines, the
+  ۞ marks, search, the root viewer's occurrence lists, and the English.
+- `Word.hafs` keeps the Hafs spelling, which the reviewed English alignment is bound to.
+- On a Mushaf leaf the ad-Duri words are Unicode text where the print's page glyphs were
+  (`MushafCatalog.writtenIn`). Web keeps one reading for the whole book
+  (`repository.writeForReciter`, `:root[data-riwaya]`).
 
 The **canonical word segmentation** is the space-split of the Uthmani text.
 The other two sources are mapped onto it by position:
@@ -360,8 +381,9 @@ Bundled output schema (read-only at runtime):
 ```sql
 surahs   (id, name_arabic, name_transliteration, name_translation, revelation_place, ayah_count)
 ayahs    (surah_id, ayah_number, text_uthmani, translation_en)
-words    (surah_id, ayah_number, position, arabic, translation_en, transliteration)
-reciters (id, slug, name, style, has_timings)
+words    (surah_id, ayah_number, position, arabic, translation_en, transliteration)   -- Hafs
+riwaya_words (riwaya, surah_id, ayah_number, position, arabic)   -- only the words another reading writes otherwise
+reciters (id, slug, name, style, has_timings, riwaya)
 timings  (reciter_id, surah_id, ayah_number, segments)   -- segments = "[[pos,startMs,endMs],…]"
 data_provenance (key, value) -- explicitly records the timing baseline and replacement path
 word_morphology (surah_id, ayah_number, position, root, lemma, pos, features)

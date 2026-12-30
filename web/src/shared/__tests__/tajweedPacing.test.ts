@@ -140,4 +140,10 @@ describe('voiced letters (Android parity)', () => {
     expect(voicedLetters('ٱلضَّآلِّينَ')).toBe(5)
     expect(voicedLetters('قَالُوٓاْ')).toBe(4)
   })
+  it("reads ad-Duri's print: its wasl alef is silent, an eased hamza and a bent letter are not", async () => {
+    const { voicedLetters } = await import('../tajweedPacing')
+    expect(voicedLetters('ا\u064E\u06ECلضَّآلِّينَ')).toBe(voicedLetters('ٱلضَّآلِّينَ'))
+    expect(voicedLetters('ا\u06EC\u064Eلضَّآلِّينَ')).toBeGreaterThan(5)
+    expect(tajweedCurve('ا\u064E\u06ECلضَّآلِّينَ')!.at(0.4)).toBeCloseTo(tajweedCurve('ٱلضَّآلِّينَ')!.at(0.4), 3)
+  })
 })

@@ -78,6 +78,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.beautifulquran.data.model.RootLemmaSummary
 import com.beautifulquran.data.model.RootOccurrence
+import com.beautifulquran.data.model.Riwaya
 import com.beautifulquran.data.model.Word
 import com.beautifulquran.ui.theme.DisclosureChevron
 import com.beautifulquran.ui.theme.QuranTextFontFamily
@@ -90,6 +91,7 @@ import com.beautifulquran.ui.theme.DisplayFontFamily
 import com.beautifulquran.ui.theme.HafsFontFamily
 import com.beautifulquran.ui.theme.LocalQuranAccents
 import com.beautifulquran.ui.theme.SerifFontFamily
+import com.beautifulquran.ui.theme.quranTextFontFamily
 import com.beautifulquran.ui.theme.typeScale
 import com.beautifulquran.ui.theme.BookFeatures
 import com.beautifulquran.ui.theme.TitleFeatures
@@ -202,6 +204,7 @@ fun RootViewerScreen(
                         ui.word?.let {
                             CollapsedWordTitle(
                                 word = it,
+                                riwaya = ui.riwaya,
                                 isPlaying = ui.isPlayingWord,
                                 onPlay = viewModel::playCurrentWord,
                                 onScrollToTop = {
@@ -255,7 +258,7 @@ fun RootViewerScreen(
                     item(key = "word-header") {
                         ui.word?.let { word ->
                             ProseMeasure {
-                                WordHeader(word, ui.isPlayingWord, viewModel::playCurrentWord)
+                                WordHeader(word, ui.riwaya, ui.isPlayingWord, viewModel::playCurrentWord)
                             }
                         }
                     }
@@ -1474,7 +1477,7 @@ private fun TextAction(text: String, startPadding: Dp = 0.dp, onClick: () -> Uni
 }
 
 @Composable
-private fun WordHeader(word: Word, isPlaying: Boolean, onPlay: () -> Unit) {
+private fun WordHeader(word: Word, riwaya: Riwaya, isPlaying: Boolean, onPlay: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -1484,7 +1487,7 @@ private fun WordHeader(word: Word, isPlaying: Boolean, onPlay: () -> Unit) {
         Spacer(Modifier.width(32.dp))
         Text(
             text = word.arabic,
-            fontFamily = QuranTextFontFamily,
+            fontFamily = quranTextFontFamily(riwaya),
             fontSize = 48.sp,
             lineHeight = 68.sp,
             color = MaterialTheme.colorScheme.onSurface,
@@ -1524,6 +1527,7 @@ private fun WordHeader(word: Word, isPlaying: Boolean, onPlay: () -> Unit) {
 @Composable
 private fun CollapsedWordTitle(
     word: Word,
+    riwaya: Riwaya,
     isPlaying: Boolean,
     onPlay: () -> Unit,
     onScrollToTop: () -> Unit,
@@ -1536,7 +1540,7 @@ private fun CollapsedWordTitle(
             Spacer(Modifier.width(26.dp))
             Text(
                 text = word.arabic,
-                fontFamily = QuranTextFontFamily,
+                fontFamily = quranTextFontFamily(riwaya),
                 fontSize = 20.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
