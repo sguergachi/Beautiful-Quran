@@ -33,9 +33,9 @@ describe('visible paper and keyboard ownership', () => {
   })
 
   it('enlarges a single page while preserving facing pages by default', () => {
-    expect(bookSpreadEnabled(true, 'facing')).toBe(true)
+    expect(bookSpreadEnabled(true, 'spread')).toBe(true)
     expect(bookSpreadEnabled(true, 'single')).toBe(false)
-    expect(bookSpreadEnabled(false, 'facing')).toBe(false)
+    expect(bookSpreadEnabled(false, 'spread')).toBe(false)
   })
 
   it('parks Mushaf scripture while Chapters or Bookmarks faces the return page', () => {

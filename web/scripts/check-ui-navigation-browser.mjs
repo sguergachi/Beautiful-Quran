@@ -22,6 +22,7 @@ try {
       'beautiful-quran-settings',
       JSON.stringify({
         themeMode: 'system',
+        pagePresentation: 'spread',
         educationGuidesEnabled: false,
         gapless5Playback: false,
       }),

@@ -39,7 +39,10 @@ describe('favorite reciters', () => {
     expect([legacy.lastSurah, legacy.lastAyah]).toEqual([2, 255])
     expect(legacy).not.toHaveProperty('lastReadSurah')
     expect(legacy).not.toHaveProperty('lastReadAyah')
-    expect(normalizeSettings({ pagePresentation: 'broken' as never }).pagePresentation).toBe('facing')
+    expect(normalizeSettings({ pagePresentation: 'broken' as never }).pagePresentation).toBe('single')
+    // Saved for everyone while two pages was the default.
+    expect(normalizeSettings({ pagePresentation: 'facing' as never }).pagePresentation).toBe('single')
+    expect(normalizeSettings({ pagePresentation: 'spread' }).pagePresentation).toBe('spread')
   })
 
   it('migrates existing settings to Android\'s original seven without changing the selected voice', () => {
