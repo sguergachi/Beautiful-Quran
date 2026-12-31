@@ -383,7 +383,7 @@ export function SettingsScreen({
             aria-label="Beautiful Quran"
             onClick={onLogoClick}
           >
-            <img src={assetUrl('icon-192.png')} alt="" width={48} height={48} />
+            <img src={assetUrl('icons/app-192.png')} alt="" width={48} height={48} />
           </button>
           <p className="settings-colophon-name">
             <span>Beautiful Quran</span>

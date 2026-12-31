@@ -20,11 +20,8 @@ const PUBLIC_FILES = [
   'manifest.webmanifest',
   'favicon.ico',
   'favicon.svg',
-  'icon-192.png',
-  'icon-512.png',
-  'apple-touch-icon.png',
 ]
-const PUBLIC_FOLDERS = ['fonts', 'sounds']
+const PUBLIC_FOLDERS = ['fonts', 'icons', 'sounds']
 
 /** @returns {import('vite').Plugin} */
 export function offlineList() {
