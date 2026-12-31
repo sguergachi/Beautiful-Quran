@@ -37,10 +37,10 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    // The suite is pure functions in Node: one module graph per worker, not
-    // one per file, saves most of the start-up cost. A test that needs a
-    // clean module registry must reset it itself (`vi.resetModules()`).
+    // Each file gets its own module graph and globals. Sharing them was faster,
+    // but files that stub `window`/`document` or import a library with global
+    // state then passed or failed by which ran first, and the deploy build
+    // (which runs these tests) failed on Cloudflare's order alone.
     pool: 'threads',
-    isolate: false,
   },
 })
