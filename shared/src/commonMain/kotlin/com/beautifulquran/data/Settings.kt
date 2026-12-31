@@ -198,6 +198,14 @@ data class Settings(
  */
 fun Settings.withReciter(reciterId: Int): Settings = copy(reciterId = reciterId)
 
+/**
+ * The Mushaf leaf is experimental: outside developer mode the Scroll is the
+ * only layout. Persisted settings pass through here on read and update, so
+ * turning developer mode off returns the app to the Scroll.
+ */
+fun Settings.withDeveloperOnlyMushaf(): Settings =
+    if (developerModeEnabled) this else copy(readingLayout = ReadingLayout.SCROLL)
+
 /** Pins a chapter at the foot of the band, or unpins it. */
 fun Settings.togglePinned(surahId: Int): Settings = copy(
     pinnedSurahIds =

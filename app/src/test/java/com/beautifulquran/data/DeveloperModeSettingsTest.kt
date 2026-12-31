@@ -44,6 +44,23 @@ class DeveloperModeSettingsTest {
     }
 
     @Test
+    fun `mushaf layout is honored only in developer mode`() {
+        val stored = Settings(readingLayout = ReadingLayout.MUSHAF)
+        assertEquals(ReadingLayout.SCROLL, stored.withDeveloperOnlyMushaf().readingLayout)
+        assertEquals(
+            ReadingLayout.MUSHAF,
+            stored.copy(developerModeEnabled = true).withDeveloperOnlyMushaf().readingLayout,
+        )
+        assertEquals(
+            ReadingLayout.SCROLL,
+            Settings(developerModeEnabled = true, readingLayout = ReadingLayout.MUSHAF)
+                .copy(developerModeEnabled = false)
+                .withDeveloperOnlyMushaf()
+                .readingLayout,
+        )
+    }
+
+    @Test
     fun `developer mode toggles via copy`() {
         val on = Settings().copy(developerModeEnabled = true)
         assertTrue(on.developerModeEnabled)

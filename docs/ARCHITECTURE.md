@@ -766,7 +766,8 @@ horizontal page turn — draggable, fling-able, with page-turn audio
   selects a voice with a calligraphic qalam nuqta and gilds favorites; removing
   a favorite removes it only from the main Settings leaf, never from the full
   catalog.
-  Customize owns text size, translation visibility, view, layout, verse and
+  Customize owns text size, translation visibility, view, layout (the
+  experimental Mushaf choice appears only in developer mode), verse and
   page numbers, theme, annotations, ayah-selector side, word-by-word gloss,
   with a pinned faded-leaf preview, a full-bleed paper dissolve under it,
   and the collapsed ayah rail on the chosen edge;

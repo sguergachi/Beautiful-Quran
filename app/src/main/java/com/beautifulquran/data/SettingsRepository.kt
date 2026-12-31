@@ -97,7 +97,7 @@ class SettingsRepository(context: Context) {
         educationGuidesEnabled = prefs.getBoolean("educationGuidesEnabled", false),
         fpsOverlayEnabled = prefs.getBoolean("fpsOverlayEnabled", false),
         brushCircleStyle = prefs.enum("brushCircleStyle", BrushCircleStyle.BASELINE),
-    )
+    ).withDeveloperOnlyMushaf()
 
     /**
      * Shared Continue Listening / green-ribbon target, written on every audio
@@ -236,7 +236,7 @@ class SettingsRepository(context: Context) {
     }
 
     fun update(transform: (Settings) -> Settings) {
-        val next = transform(_settings.value)
+        val next = transform(_settings.value).withDeveloperOnlyMushaf()
         if (next == _settings.value) return
         _settings.value = next
         prefs.edit {

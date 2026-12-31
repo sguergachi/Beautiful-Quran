@@ -287,23 +287,26 @@ internal fun CustomizeScreen(
             )
         }
 
-        Section("Layout")
-        InkCircledChoiceRow(
-            entries = ReadingLayout.entries,
-            selected = settings.readingLayout,
-            params = brushParams,
-            paintToken = paintToken,
-            label = { layout ->
-                when (layout) {
-                    ReadingLayout.SCROLL -> "Scroll"
-                    ReadingLayout.MUSHAF -> "Mushaf"
-                }
-            },
-            onSelect = { layout -> onUpdate { applyReadingLayout(it, layout) } },
-        )
-        // Above View, with Layout: these two set the shape of the page, and
-        // the hand is read off the preview the same way the layout is. The
-        // dial sat below View and below the English choice, which put the
+        // The experimental Mushaf is offered only while developer mode is on.
+        if (settings.developerModeEnabled) {
+            Section("Layout")
+            InkCircledChoiceRow(
+                entries = ReadingLayout.entries,
+                selected = settings.readingLayout,
+                params = brushParams,
+                paintToken = paintToken,
+                label = { layout ->
+                    when (layout) {
+                        ReadingLayout.SCROLL -> "Scroll"
+                        ReadingLayout.MUSHAF -> "Mushaf (experimental)"
+                    }
+                },
+                onSelect = { layout -> onUpdate { applyReadingLayout(it, layout) } },
+            )
+        }
+        // Above View, with Layout when offered: these two set the shape of the
+        // page, and the hand is read off the preview the same way the layout
+        // is. The dial sat below View and below the English choice, which put the
         // one control the reader is most likely to reach for behind the ones
         // they set once.
         //

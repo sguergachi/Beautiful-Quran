@@ -532,13 +532,15 @@ private fun CustomizeOptions(
         },
         onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
     )
-    PanelSection("Layout", top = 10.dp)
-    InkCircledChoiceRow(
-        entries = ReadingLayout.entries,
-        selected = settings.readingLayout,
-        label = { if (it == ReadingLayout.SCROLL) "Scroll" else "Mushaf" },
-        onSelect = { layout -> if (layout != settings.readingLayout) onLayout(layout) },
-    )
+    if (settings.developerModeEnabled) {
+        PanelSection("Layout", top = 10.dp)
+        InkCircledChoiceRow(
+            entries = ReadingLayout.entries,
+            selected = settings.readingLayout,
+            label = { if (it == ReadingLayout.SCROLL) "Scroll" else "Mushaf (experimental)" },
+            onSelect = { layout -> if (layout != settings.readingLayout) onLayout(layout) },
+        )
+    }
     CustomizeDetails(
         settings = settings,
         onUpdate = onUpdate,
