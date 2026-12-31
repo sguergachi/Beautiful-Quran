@@ -205,7 +205,7 @@ export function SettingsScreen({
             onBack={back}
           />
         ) : page === 'texts' ? (
-          <TextsScreen settings={s} onBack={back} />
+          <TextsScreen settings={s} checkParams={checkParams} checkPaintToken={checkPaintToken} onBack={back} />
         ) : page === 'playback' ? (
           <PlaybackScreen
             settings={s}

@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { appStore, useAppSelector } from '../../store/appStore'
 import type { Settings } from '../../data/settings'
 import type { QfTextCache } from '../../data/qfText'
+import { applyAyahTranslation } from '../../data/customizePolicy'
 import { tafsirOf } from '../../data/tafsir'
 import { keepText, tafsirChoice, translationChoice, wantsText, withoutText } from '../../data/texts'
 import { translationOf } from '../../data/translations'
@@ -9,7 +10,9 @@ import { TAFSIR_SOURCES } from '../../shared/Tafsir'
 import { TEXT_WITHDRAWN, textProgress } from '../../shared/TextParts'
 import { TRANSLATION_SOURCES } from '../../shared/Translation'
 import { BackChevron } from '../kit/BackChevron'
+import type { BrushCheckParams } from '../kit/brushCheck'
 import { PaperChoiceList, type PaperChoiceOption } from '../kit/PaperChoiceList'
+import { PaperSwitch } from '../kit/PaperSwitch'
 
 /** Redrawn with each part that lands, without the page around it. */
 function Progress({ cache }: { cache: QfTextCache }) {
@@ -17,8 +20,18 @@ function Progress({ cache }: { cache: QfTextCache }) {
   return textProgress(share, cache.status === 'waiting', null)
 }
 
-/** Android `TextsPage`: every English translation and tafsir, to read, download or delete. */
-export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: () => void }) {
+/** Android `TextsPage`: every English translation and tafsir, to switch on, choose, download or delete. */
+export function TextsScreen({
+  settings,
+  checkParams,
+  checkPaintToken,
+  onBack,
+}: {
+  settings: Settings
+  checkParams: BrushCheckParams
+  checkPaintToken: number
+  onBack: () => void
+}) {
   // The caches' standing is read as the page draws; this redraws it when any of them moves.
   useAppSelector((s) => s.textsRevision)
   // The one whose Delete is asking, by Quran Foundation id. Left alone, it stops.
@@ -72,26 +85,46 @@ export function TextsScreen({ settings, onBack }: { settings: Settings; onBack: 
       </button>
       <h1>Translations &amp; tafsir</h1>
       <p className="settings-caption reciters-caption">
-        Choose one to read it under the verses. Each downloads once, then opens without a connection.
+        Switch on what is read under the verses. Choose a work to read it; each downloads once, then opens offline.
       </p>
       <section className="settings-section">
         <h2>Translations</h2>
+        <PaperSwitch
+          id="setting-texts-translation"
+          label="Ayah translation"
+          checked={settings.showTranslation}
+          checkParams={checkParams}
+          paintToken={checkPaintToken}
+          onChange={(checked) => appStore.updateSettings(applyAyahTranslation(settings, checked))}
+        />
         <PaperChoiceList
           aria-label="Translation"
-          value={settings.translationEdition}
+          value={settings.showTranslation ? settings.translationEdition : 'none'}
           options={TRANSLATION_SOURCES.map(({ edition, name, about, resourceId }) =>
-            option(edition, name, about, resourceId, translationOf(edition)))}
-          onChange={(edition) => appStore.updateSettings(translationChoice(settings, edition))}
+            option<typeof edition | 'none'>(edition, name, about, resourceId, translationOf(edition)))}
+          onChange={(edition) => {
+            if (edition !== 'none') appStore.updateSettings(translationChoice(settings, edition))
+          }}
         />
       </section>
       <section className="settings-section">
         <h2>Tafsir</h2>
+        <PaperSwitch
+          id="setting-texts-tafsir"
+          label="Tafsir"
+          checked={settings.tafsirEnabled}
+          checkParams={checkParams}
+          paintToken={checkPaintToken}
+          onChange={(checked) => appStore.updateSettings({ tafsirEnabled: checked })}
+        />
         <PaperChoiceList
           aria-label="Tafsir"
           value={settings.tafsirEnabled ? settings.tafsirEdition : 'none'}
           options={TAFSIR_SOURCES.map(({ edition, scholar, work, resourceId }) =>
             option<typeof edition | 'none'>(edition, scholar, work, resourceId, tafsirOf(edition)))}
-          onChange={(edition) => { if (edition !== 'none') appStore.updateSettings(tafsirChoice(settings, edition)) }}
+          onChange={(edition) => {
+            if (edition !== 'none') appStore.updateSettings(tafsirChoice(settings, edition))
+          }}
         />
       </section>
     </div>

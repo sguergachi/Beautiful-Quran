@@ -175,6 +175,49 @@
   padding-bottom: 20px;
 }
 
+/* ── Translations & tafsir (Android TextsPage) ───────────────────────── */
+
+/* Sections take the Android section rhythm: 32px above, 10px under the label. */
+.sheet[data-name='settings'] .texts-settings .settings-section {
+  margin-top: 32px;
+  margin-bottom: 0;
+}
+
+.sheet[data-name='settings'] .texts-settings .settings-section h2 {
+  margin-bottom: 10px;
+}
+
+.sheet[data-name='settings'] .texts-settings .paper-field-check {
+  padding: 0;
+  min-height: 0;
+}
+
+.sheet[data-name='settings'] .texts-settings .paper-check-row {
+  padding: 8px 0;
+  min-height: 0;
+}
+
+.sheet[data-name='settings'] .texts-settings .paper-check-label,
+.sheet[data-name='settings'] .texts-settings .paper-choice-label {
+  font-size: var(--type-body-large-size);
+  line-height: var(--type-body-large-line);
+  font-weight: 500;
+}
+
+/* Live choices sit on the secondary rung, not a 55% fade (#897). */
+.sheet[data-name='settings'] .texts-settings .paper-choice-label {
+  color: var(--ink-rung-secondary);
+}
+
+.sheet[data-name='settings'] .texts-settings .paper-choice-row.is-selected .paper-choice-label,
+.sheet[data-name='settings'] .texts-settings .paper-choice-row:has(.paper-choice-radio[data-checked]) .paper-choice-label {
+  color: var(--ink);
+}
+
+.sheet[data-name='settings'] .texts-settings .paper-choice-desc {
+  color: var(--ink-rung-muted);
+}
+
 /* ── Reciters and their downloads (Android RecitersPage, #952) ───────── */
 
 /* The storage line is a fact about the page, not more of its opening

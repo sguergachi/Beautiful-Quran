@@ -4147,7 +4147,8 @@ button.ayah-mark {
 }
 
 .settings .reciters h1,
-.settings .playback-settings h1 {
+.settings .playback-settings h1,
+.settings .texts-settings h1 {
   margin-bottom: 2px;
 }
 
@@ -5799,7 +5800,8 @@ button.ayah-mark {
 
 /* The Reciters leaf's storage line stands where an opening sentence would,
    2px under the title, in the narrow shell too. */
-.app-shell:not([data-spread='true']) .settings .reciters h1 {
+.app-shell:not([data-spread='true']) .settings .reciters h1,
+.app-shell:not([data-spread='true']) .settings .texts-settings h1 {
   margin-bottom: 2px;
 }
 

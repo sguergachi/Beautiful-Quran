@@ -63,6 +63,14 @@ describe('what the reader has asked for', () => {
     expect(translationsKept(DEFAULTS).map(({ edition }) => edition)).toEqual(['saheeh'])
   })
 
+  it('summarises only what is currently shown', () => {
+    expect(textsSummary(DEFAULTS)).toBe('Off')
+    expect(textsSummary({ ...DEFAULTS, tafsirEnabled: true })).toBe('Ibn Kathir')
+    expect(
+      textsSummary({ ...DEFAULTS, showTranslation: true, translationEdition: 'pickthall', tafsirEnabled: true }),
+    ).toBe('Pickthall · Ibn Kathir')
+  })
+
   it('keeps a chosen translation by when another is chosen after it', () => {
     const chosen = { ...DEFAULTS, ...translationChoice(DEFAULTS, 'abdel_haleem') }
     expect(chosen.showTranslation).toBe(true)

@@ -1336,7 +1336,12 @@ private fun PaperStackApp(
                             onBack = { animateTo(settingsLayer) },
                         )
                         SettingsDetail.TEXTS -> CompositionLocalProvider(LocalNuqtaParams provides settingsInkPreview.nuqtaParams) {
-                            TextsPage(viewModel = settingsViewModel, onBack = { animateTo(settingsLayer) })
+                            TextsPage(
+                                viewModel = settingsViewModel,
+                                onBack = { animateTo(settingsLayer) },
+                                checkParams = settingsInkPreview.checkParams,
+                                checkPaintToken = settingsInkPreview.checkPaintToken,
+                            )
                         }
                         SettingsDetail.CUSTOMIZE -> CustomizeSheet(
                             viewModel = settingsViewModel,

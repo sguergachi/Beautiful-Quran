@@ -52,6 +52,24 @@ class TranslationTest {
     }
 
     @Test
+    fun summaryNamesOnlyWhatIsShown() {
+        assertEquals("Off", textsSummary(Settings()))
+        assertEquals("Saheeh International", textsSummary(Settings(showTranslation = true)))
+        assertEquals("Ibn Kathir", textsSummary(Settings(tafsirEnabled = true)))
+        assertEquals(
+            "Pickthall · Mufti Shafi",
+            textsSummary(
+                Settings(
+                    showTranslation = true,
+                    translationEdition = TranslationEdition.PICKTHALL,
+                    tafsirEnabled = true,
+                    tafsirEdition = TafsirEdition.MUFTI_SHAFI,
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun nothingDeletedIsStillWanted() {
         val settings = Settings(
             translationEdition = TranslationEdition.PICKTHALL, tafsirEnabled = true, keptTexts = setOf(19, 169, 22),

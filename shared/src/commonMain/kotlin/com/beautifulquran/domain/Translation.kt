@@ -39,8 +39,13 @@ fun Settings.translationsKept(): List<TranslationEdition> =
     TranslationEdition.entries.filter { it == TranslationEdition.SAHEEH || wantsText(it.source.resourceId) }
 
 /** Settings' one line on what is read beside the verses. */
-fun textsSummary(settings: Settings): String =
-    settings.translationEdition.source.name + if (settings.tafsirEnabled) " · ${settings.tafsirEdition.source.scholar}" else ""
+fun textsSummary(settings: Settings): String {
+    val parts = buildList {
+        if (settings.showTranslation) add(settings.translationEdition.source.name)
+        if (settings.tafsirEnabled) add(settings.tafsirEdition.source.scholar)
+    }
+    return if (parts.isEmpty()) "Off" else parts.joinToString(" · ")
+}
 
 /** The settings once that work is deleted: a chosen translation gives way to the app's own, a tafsir in use is put away. */
 fun Settings.withoutText(resourceId: Int): Settings = copy(

@@ -1,5 +1,7 @@
 package com.beautifulquran.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -48,17 +50,25 @@ import com.beautifulquran.domain.source
 import com.beautifulquran.domain.wantsText
 import com.beautifulquran.domain.withTafsir
 import com.beautifulquran.domain.withTranslation
+import com.beautifulquran.ui.theme.BrushCheckParams
 import com.beautifulquran.ui.theme.InkNuqta
 import com.beautifulquran.ui.theme.LocalNuqtaParams
 import com.beautifulquran.ui.theme.QuranTheme
+import com.beautifulquran.ui.theme.RowChoiceMs
 import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.quietClickable
+import com.beautifulquran.ui.theme.shippedCheckParams
 import com.beautifulquran.ui.theme.verticalFadingEdges
 import kotlinx.coroutines.delay
 
-/** Every English translation and tafsir: a tap on one reads it, its wheel downloads or deletes it. */
+/** Every English translation and tafsir: switch each on, tap one to choose it, its wheel downloads or deletes it. */
 @Composable
-internal fun TextsPage(viewModel: SettingsViewModel, onBack: () -> Unit) {
+internal fun TextsPage(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    checkParams: BrushCheckParams = shippedCheckParams(),
+    checkPaintToken: Int = 0,
+) {
     val settings by viewModel.settings.settings.collectAsStateWithLifecycle()
     // The one whose red bin is asking, by Quran Foundation id.
     var asking by remember { mutableStateOf<Int?>(null) }
@@ -107,21 +117,34 @@ internal fun TextsPage(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(2.dp))
-            LeafIntro("Tap one to read it under the verses. Each downloads once, then opens without a connection.")
+            LeafIntro("Switch on what is read under the verses. Choose a work to read it; each downloads once, then opens offline.")
 
-            Spacer(Modifier.height(32.dp))
-            SectionLabel("Translations")
-            Spacer(Modifier.height(6.dp))
+            Section("Translations")
+            ToggleRow(
+                label = "Ayah translation",
+                checked = settings.showTranslation,
+                onChange = { value -> viewModel.settings.update { it.copy(showTranslation = value) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
             TranslationEdition.entries.forEach { edition ->
                 val source = edition.source
-                row(source.name, source.about, source.resourceId, viewModel.translations[edition], edition == settings.translationEdition) {
+                row(
+                    source.name, source.about, source.resourceId, viewModel.translations[edition],
+                    settings.showTranslation && edition == settings.translationEdition,
+                ) {
                     viewModel.settings.update { it.withTranslation(edition) }
                 }
             }
 
-            Spacer(Modifier.height(32.dp))
-            SectionLabel("Tafsir")
-            Spacer(Modifier.height(6.dp))
+            Section("Tafsir")
+            ToggleRow(
+                label = "Tafsir",
+                checked = settings.tafsirEnabled,
+                onChange = { value -> viewModel.settings.update { it.copy(tafsirEnabled = value) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
             TafsirEdition.entries.forEach { edition ->
                 val source = edition.source
                 row(
@@ -150,6 +173,11 @@ private fun TextRow(
     onDelete: () -> Unit,
 ) {
     val view = LocalView.current
+    val nameInk by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onSurface else QuranTheme.ink.secondary,
+        animationSpec = tween(RowChoiceMs),
+        label = "textSelectInk",
+    )
     val status = text?.status?.collectAsStateWithLifecycle()?.value
     val share = text?.share?.collectAsStateWithLifecycle()?.value ?: 0f
     val kept = status == TextStatus.KEPT
@@ -176,7 +204,7 @@ private fun TextRow(
                     text = name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else QuranTheme.ink.secondary,
+                    color = nameInk,
                 )
                 Text(
                     text = when {
