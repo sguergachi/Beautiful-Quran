@@ -73,6 +73,7 @@ interface Props {
   /** Passive green reading-place ribbon (Android `placeMarked`). */
   placeMarked?: boolean
   placeUnfurlSignal?: number
+  onPlaceUnfurlConsumed?: (signal: number) => void
   /** Always draw the empty bookmark tip (touch / phone, as Android). */
   idleTipAlways?: boolean
   /** Verse note shown under the translation; null hides it. */
@@ -182,6 +183,7 @@ function AyahBlockInner({
   onAyahTap,
   placeMarked = false,
   placeUnfurlSignal = 0,
+  onPlaceUnfurlConsumed,
   idleTipAlways = false,
   annotationText = null,
   isEditingAnnotation = false,
@@ -406,6 +408,7 @@ function AyahBlockInner({
           bookmarked={bookmarked}
           placeMarked={placeMarked && !gathering}
           placeUnfurlSignal={placeUnfurlSignal}
+          onPlaceUnfurlConsumed={onPlaceUnfurlConsumed}
           reservePlaceLane
           idleTipAlways={idleTipAlways}
           focused={focused}
