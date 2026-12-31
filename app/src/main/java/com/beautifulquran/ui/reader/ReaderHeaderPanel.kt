@@ -65,6 +65,7 @@ import com.beautifulquran.domain.MUSHAF_VIEW_MODES
 import com.beautifulquran.domain.applyReadingMode
 import com.beautifulquran.domain.showsScrollChrome
 import com.beautifulquran.ui.settings.CustomizeDetails
+import com.beautifulquran.ui.settings.CustomizeField
 import com.beautifulquran.ui.settings.PlaybackOptions
 import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.TextSizeControl
@@ -480,38 +481,40 @@ private fun CustomizeOptions(
     onUpdate: ((Settings) -> Settings) -> Unit,
 ) {
     val scroll = showsScrollChrome(settings.readingLayout)
-    // Size, theme and view all stand in the half without scrolling. The slider
-    // runs from a small A to a large one, so it needs no heading.
-    if (scroll) {
-        TextSizeControl(
-            scale = settings.fontScale,
-            onScale = { value -> onUpdate { it.copy(fontScale = value) } },
-        )
-    }
-    PanelSection("Theme", top = if (scroll) 8.dp else 0.dp)
+    PanelSection("Theme", top = 0.dp)
     ThemeSlips(
         // What the screen wears, so the halo crosses in the same dissolve.
         selected = LocalThemeMode.current,
         onSelect = { mode -> onUpdate { it.copy(themeMode = mode) } },
     )
-    PanelSection("View", top = 10.dp)
-    InkCircledChoiceRow(
-        entries = if (scroll) VIEW_MODES else MUSHAF_VIEW_MODES,
-        selected = settings.readingMode,
-        label = { mode ->
-            when (mode) {
-                ReadingMode.ARABIC_ONLY -> "Arabic"
-                ReadingMode.ENGLISH_ONLY -> "English"
-                ReadingMode.ARABIC_ENGLISH -> "Both"
-            }
-        },
-        onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
-    )
+    PanelSection("Reading", top = 14.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The small and large A name this dial without another heading.
+        if (scroll) {
+            TextSizeControl(
+                scale = settings.fontScale,
+                onScale = { value -> onUpdate { it.copy(fontScale = value) } },
+            )
+        }
+        CustomizeField("View") {
+            InkCircledChoiceRow(
+                entries = if (scroll) VIEW_MODES else MUSHAF_VIEW_MODES,
+                selected = settings.readingMode,
+                label = { mode ->
+                    when (mode) {
+                        ReadingMode.ARABIC_ONLY -> "Arabic"
+                        ReadingMode.ENGLISH_ONLY -> "English"
+                        ReadingMode.ARABIC_ENGLISH -> "Both"
+                    }
+                },
+                onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
+            )
+        }
+    }
     CustomizeDetails(
         settings = settings,
         onUpdate = onUpdate,
         section = { PanelSection(it, top = 14.dp) },
-        toggleLead = 16.dp,
         toggleGap = 4.dp,
     )
     // Air under the last row, before the page shows through.
@@ -520,7 +523,7 @@ private fun CustomizeOptions(
 
 /** Customize's four themes on one line: each slip of paper over its name. */
 @Composable
-private fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+internal fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val view = LocalView.current
     val gold = QuranTheme.accents.gold
     Row(Modifier.fillMaxWidth().edgeToEdge(ThemeMode.entries.size, SlipWidth).selectableGroup()) {

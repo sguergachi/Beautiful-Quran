@@ -2246,17 +2246,19 @@ repeated: its name is already a button on this screen. Customize and Playback
 open inside the panel: the ink crosses sideways, deeper or back, while the paper
 eases to the new page's height: half the window, or for Playback as much more as
 it needs, up to four fifths. Customize stops at half and scrolls inside it, because the page left showing is the
-preview of what is being changed. Text size, theme and view stand in that half
-without scrolling, so the size slider carries no heading. The page's
+preview of what is being changed. Theme, text size and view stand in that half
+without scrolling, so the size slider carries no subheading there. The page's
 heading leads back to the list, and so does the system's Back; from the list
 Back closes.
 
-**Customize** holds what is changed most while reading: text size, theme (four
-paper slips on one line, the chosen one in a gold line and soft halo standing
-off its edge), view and layout; then, below the half, every other option
-of the Customize leaf, drawn by the same code (`CustomizeDetails`) so the two
-never differ. Choosing the other layout folds the panel
-first, then changes the page, because the bar it came from is about to go.
+**Customize** holds what is changed most while reading. **Theme** is four paper
+slips on one line, the chosen one in a gold line and soft halo standing off its
+edge. **Reading** groups text size and view; **Page content** collects the
+switches, with translation and tafsir choices indented under their own switch;
+**Page details** groups the numeral scripts and ayah-selector side. Sound stands
+last. The compact panel and full leaf draw every option after view through
+`CustomizeDetails`, so the two never differ. Choosing the other layout folds the
+panel first, then changes the page, because the bar it came from is about to go.
 
 Mushaf has no header. The mark at the end of its transport is **More**, and the
 same panel rises from the transport as its reciter list does. Only one of the
