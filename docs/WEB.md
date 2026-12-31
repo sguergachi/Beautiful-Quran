@@ -1172,6 +1172,19 @@ Android stays the product of record for mobile. Web is a sibling package in
 the same monorepo; shared *truth* is `data/quran.db` + the engine algorithms +
 the design docs — not shared UI code.
 
+## Installed app (PWA)
+
+- **iOS** has no `apple-mobile-web-app-status-bar-style`: a home-screen app can no
+  longer draw under the status bar, so the bar takes the page's colour from the
+  invisible fixed strip in `styles.css` (without it iOS blurs the bar). The
+  page runs under the home indicator (`viewport-fit=cover` and safe-area insets).
+- **Android** is `standalone`, not `fullscreen`: the app shows the status bar
+  while reading, as the native app does.
+- Installed, the page is `100dvh`; in a browser tab it stays `100svh`.
+- Icons and iOS launch pages come from `node scripts/build-pwa-assets.mjs`
+  (the Android launcher mark on the splash's leather). Give changed icons new
+  names: `.png` is cache-first in `sw.js`.
+
 ## 12. CI / delivery
 
 - `.github/workflows/web.yml`: `npm ci` + Vitest + `npm run build` on every

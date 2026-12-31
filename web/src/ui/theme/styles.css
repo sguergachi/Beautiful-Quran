@@ -1346,7 +1346,8 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
 .reader-top-title {
   position: absolute;
   left: 50%;
-  top: 50%;
+  /* Centred in what a notch leaves of the bar, not in the bar. */
+  top: calc(50% + env(safe-area-inset-top, 0px) / 2);
   transform: translate(-50%, -50%);
   width: min(18rem, calc(100% - 2 * var(--title-clearance)));
   opacity: 0;
@@ -6162,7 +6163,7 @@ button.ayah-mark {
    pattern faces inward. */
 .entrance-borderband {
   position: absolute;
-  inset: 0;
+  inset: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   pointer-events: none;
 }
 
@@ -6212,7 +6213,8 @@ button.ayah-mark {
 
 .entrance-frame {
   position: absolute;
-  inset: 0;
+  /* The leather bleeds to the screen's edges; the tooling stands clear of them. */
+  inset: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   pointer-events: none;
 }
 
@@ -6476,6 +6478,40 @@ button.ayah-mark {
 html[data-entrance='true'],
 html[data-entrance='true'] body {
   background: var(--cover-leather-edge);
+}
+
+/* —— Installed: the page is the whole screen —— */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  /* No browser bars to stand clear of; the smallest viewport would leave a band. */
+  html,
+  body,
+  #root {
+    height: 100dvh;
+    max-height: 100dvh;
+    --viewport-h: 100dvh;
+  }
+}
+
+/* iOS takes the status bar's colour from a fixed element at the top, and blurs
+ * the bar where there is none. This one declares the colour and paints nothing. */
+@supports (-webkit-touch-callout: none) {
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: var(--paper);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  html[data-entrance='true'] body::before {
+    background-color: var(--cover-leather-edge);
+  }
 }
 
 .app-shell[data-booting='true'] {

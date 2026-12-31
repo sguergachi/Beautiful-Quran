@@ -18,7 +18,7 @@ const CHEVRON = {
   down: 'M4 6.8 L9 11.2 L14 6.8',
 }
 
-export function ReturnPill({ label, detail, heading, description, onClick, onDismiss }: {
+export function ReturnPill({ label, detail, heading, description, onClick, onDismiss, dismissLabel = 'Stay here' }: {
   label: string
   /** The destination's reference, in green ink. */
   detail?: string
@@ -27,6 +27,7 @@ export function ReturnPill({ label, detail, heading, description, onClick, onDis
   onClick: () => void
   /** Adds a quiet × as its own target at the end. */
   onDismiss?: () => void
+  dismissLabel?: string
 }) {
   return (
     <div className="return-pill">
@@ -38,7 +39,7 @@ export function ReturnPill({ label, detail, heading, description, onClick, onDis
         {detail ? <span className="return-pill-detail">{` · ${detail}`}</span> : null}
       </button>
       {onDismiss ? (
-        <button type="button" className="return-pill-dismiss" aria-label="Stay here" onClick={onDismiss}>
+        <button type="button" className="return-pill-dismiss" aria-label={dismissLabel} onClick={onDismiss}>
           <svg viewBox="0 0 44 44" aria-hidden="true">
             <path d="M18 18 L26 26 M18 26 L26 18" />
           </svg>
