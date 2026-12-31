@@ -566,6 +566,9 @@ export function ReaderScreen({
     return () => window.clearTimeout(timer)
   }, [playingHere, pausedPlaceAyah, renderedSurahId])
   const parkedPlaceAyah = parkedPlace?.surahId === renderedSurahId ? parkedPlace.ayah : null
+  const consumePlaceUnfurl = useCallback((token: number) => {
+    setPlaceUnfurl((current) => (current.token === token ? { ayah: 0, token } : current))
+  }, [])
 
   const idleTipAlways = useMediaQuery(IDLE_TIP_QUERY)
   const backToPlaceVisible = useBackToPlaceVisible()
@@ -1983,6 +1986,7 @@ export function ReaderScreen({
                       fontScale={state.settings.fontScale}
                       placeMarked={ayah.number === parkedPlaceAyah}
                       placeUnfurlSignal={ayah.number === placeUnfurl.ayah ? placeUnfurl.token : 0}
+                      onPlaceUnfurlConsumed={consumePlaceUnfurl}
                       idleTipAlways={idleTipAlways}
                       onAyahTap={onAyahTap}
                       annotationText={

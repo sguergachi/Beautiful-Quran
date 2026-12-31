@@ -14,7 +14,7 @@ import { INK_RELEASE } from '../../ui/motion/easing'
 import { getTuning, HELD_LETTER_FEATHER, InkState } from '../../ui/reader/InkEngine'
 import { cubicBezierEase, INK_PROFILE_STOPS, inkWashAlpha } from '../../ui/theme/Fade'
 import { glintEnabled } from '../inkWash'
-import { rewindCoversOn } from '../rewindWash'
+import { registerRewindWord, rewindCoversOn } from '../rewindWash'
 import { cornerOf, pageOrigin, place, type PageOrigin, type Placed } from './inkCapture'
 import { cssColor, litColor, REPEAT_LIGHT, restLight, veilTint } from './inkColor'
 import type { Light, LightPicture, PaperPicture, PlainPicture, Rgb, Wash } from './inkGl'
@@ -171,7 +171,7 @@ class InkStage {
   private readonly origins = new WeakMap<Element, PageOrigin>()
   private readonly byShell = new Map<Element, InkWord>()
   private readonly watchers = new Map<Element, { sight: IntersectionObserver; size: ResizeObserver }>()
-  private readonly watched = new Map<InkWord, { root: Element; unit: Element; hover: () => void }>()
+  private readonly watched = new Map<InkWord, { root: Element; unit: Element; hover: () => void; unrewind: () => void }>()
   private raf = 0
   private warming = false
   private listening = false
@@ -219,7 +219,12 @@ class InkStage {
     const hover = () => this.wake(word)
     unit.addEventListener('pointerenter', hover)
     unit.addEventListener('pointerleave', hover)
-    this.watched.set(word, { root, unit, hover })
+    // A word at rest is not drawn again until woken: a rewind passing over it must.
+    const unrewind = registerRewindWord(word.parts.verse, {
+      position: word.parts.position,
+      paint: () => { if (word.near || word.clock.drawn) this.wake(word) },
+    })
+    this.watched.set(word, { root, unit, hover, unrewind })
     const watcher = this.watcherOf(root)
     watcher.sight.observe(shell)
     watcher.size.observe(shell.closest('.ayah-block') ?? root)
@@ -287,7 +292,8 @@ class InkStage {
     this.release(word)
     const watched = this.watched.get(word)
     if (!watched) return
-    const { root, unit, hover } = watched
+    const { root, unit, hover, unrewind } = watched
+    unrewind()
     unit.removeEventListener('pointerenter', hover)
     unit.removeEventListener('pointerleave', hover)
     this.watched.delete(word)

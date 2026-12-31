@@ -76,6 +76,8 @@ type Props = {
   unfurlSignal?: number
   /** Replays the green place cloth's unfurl when this changes above zero. */
   placeUnfurlSignal?: number
+  /** The green cloth has fallen for that signal (Android `onPlaceUnfurlConsumed`). */
+  onPlaceUnfurlConsumed?: (signal: number) => void
   /** Reader-only paired lanes: green beside ruby, not overpainted by it. */
   reservePlaceLane?: boolean
   /** Draw the empty tip at rest, as Android does (touch / phone). */
@@ -140,6 +142,7 @@ export function VerseBookmarkRibbon({
   onToggle,
   unfurlSignal = 0,
   placeUnfurlSignal = 0,
+  onPlaceUnfurlConsumed,
   reservePlaceLane = false,
   idleTipAlways = false,
   onLongPress,
@@ -350,6 +353,14 @@ export function VerseBookmarkRibbon({
     }
   }, [marked, hovered, ribbonFocused, side, edgeInset, topInset, bottomGap, idleTipAlways, reservePlaceLane, placeMarked])
 
+  // What a fall draws with. Stable, so that a touch or a hover, which changes
+  // [draw], never starts a fall over again.
+  const latestDraw = useRef(draw)
+  latestDraw.current = draw
+  const redraw = useCallback(() => latestDraw.current(), [])
+  const consumed = useRef(onPlaceUnfurlConsumed)
+  consumed.current = onPlaceUnfurlConsumed
+
   // Keep bookmark and playback-ink colors in sync with theme tokens.
   useEffect(() => {
     const read = () => {
@@ -393,33 +404,35 @@ export function VerseBookmarkRibbon({
     if (!reservePlaceLane) return
     if (!placeMarked) {
       placeUnfurl.current = 0
-      draw()
+      redraw()
       return
     }
     if (placeUnfurlSignal <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       placeUnfurl.current = 1
-      draw()
+      redraw()
       return
     }
     placeUnfurl.current = 0
-    draw()
+    redraw()
     const h = wrapRef.current?.clientHeight ?? 120
     const travel = animate(0, 1, {
       duration: fallDurationMs(h) / 1000,
       ease: [...FALL_EASE] as [number, number, number, number],
       onUpdate: (v) => {
         placeUnfurl.current = v
-        draw()
+        redraw()
       },
       onComplete: () => {
         placeUnfurl.current = 1
-        draw()
+        redraw()
+        // Played once: a ribbon scrolled away and back just lies there.
+        consumed.current?.(placeUnfurlSignal)
       },
     })
     return () => {
       travel.stop()
     }
-  }, [placeMarked, placeUnfurlSignal, reservePlaceLane, draw])
+  }, [placeMarked, placeUnfurlSignal, reservePlaceLane, redraw])
 
   // Resize observer — ribbon height tracks the ayah block.
   useEffect(() => {
@@ -439,7 +452,7 @@ export function VerseBookmarkRibbon({
         animating.current = false
         falling.current = false
         userDriven.current = false
-        draw()
+        redraw()
         return
       }
       animating.current = true
@@ -469,7 +482,7 @@ export function VerseBookmarkRibbon({
         ease,
         onUpdate: (t) => {
           unfurl.current = from + (target - from) * t
-          draw()
+          redraw()
         },
         onComplete: () => {
           if (!toMarked) {
@@ -478,7 +491,7 @@ export function VerseBookmarkRibbon({
             animating.current = false
             falling.current = false
             userDriven.current = false
-            draw()
+            redraw()
             return
           }
           // A small give as the cloth lands, then still (RibbonCloth).
@@ -488,14 +501,14 @@ export function VerseBookmarkRibbon({
             ease: 'easeOut',
             onUpdate: (v) => {
               give.current = Math.sin(v * Math.PI) * 0.01
-              draw()
+              redraw()
             },
             onComplete: () => {
               give.current = 0
               animating.current = false
               falling.current = false
               userDriven.current = false
-              draw()
+              redraw()
             },
           })
           controlsRef.current = [giveAnim]
@@ -503,10 +516,10 @@ export function VerseBookmarkRibbon({
       })
       controlsRef.current = [travel]
     },
-    [draw, stopControls],
+    [redraw, stopControls],
   )
 
-  // The place cloth replays its unfurl too (Android `placeUnfurlSignal`).
+  // A ribbon asked to unfurl again (Android `unfurlSignal`).
   useEffect(() => {
     if (unfurlSignal <= 0 || !marked) return
     const frame = window.requestAnimationFrame(() => runAnimation(true))
