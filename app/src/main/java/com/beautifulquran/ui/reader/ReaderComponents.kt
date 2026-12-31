@@ -1328,7 +1328,15 @@ internal class InkMotion(
     private val newCoat: Float
         get() = if (repeat && repeatAlpha > 0f) repeatProgress else 0f
 
+    /** The gloss goes back to unread as the rewind takes its word, and returns with the orange coat. */
     private fun secondaryInkAlpha(): Float {
+        val ink = rewindInk
+        val said = saidSecondaryAlpha()
+        return if (ink < 1f) minOf(said, wordFadeAlpha(ink)) else said
+    }
+
+    /** The gloss's strength as the voice has left it, the rewind aside. */
+    private fun saidSecondaryAlpha(): Float {
         if (repeat) return lyricInk.value
         // An upcoming word has no wash of its own (its sweep reads settled), so
         // during a lead or wasl bloom over the previous word's tail only the

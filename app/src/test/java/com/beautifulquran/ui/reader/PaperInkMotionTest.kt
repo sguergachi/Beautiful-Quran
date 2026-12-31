@@ -182,6 +182,35 @@ class PaperInkMotionTest {
         assertEquals(.6f, said.paperInkFrame(style).underWet, 0f)
     }
 
+    @Test fun theEnglishUnderAWordRewindsWithIt() {
+        val shade = mutableStateOf(1f)
+        val coat = mutableStateOf(0f)
+        fun word(repeating: Boolean) = InkMotion(
+            ink = InkEngine.Word(if (repeating) InkEngine.State.Active else InkEngine.State.Recited, repeating),
+            lyricInk = mutableStateOf(1f),
+            sweep = LetterSweep(mutableStateOf(1f), mutableStateOf(null), mutableStateOf(null)),
+            repeatWash = RepeatWash(coat, mutableStateOf(if (repeating) 1f else 0f), mutableStateOf(null)),
+            glintAlpha = mutableStateOf(0f), glintIsRepeat = false,
+            glintReplacedByRepeat = false, waslPrefix = null,
+            voice = VoiceLight.Still,
+            rewindShade = { shade.value },
+        )
+        val unread = InkEngine.State.Upcoming.inkAlpha()
+        val read = word(repeating = false)
+        assertEquals(1f, read.secondaryAlpha(), 0f)
+        shade.value = .5f
+        assertEquals(glossFadeAlpha(.5f, unread, 1f), read.secondaryAlpha(), 1e-6f)
+        shade.value = 0f
+        assertEquals(unread, read.secondaryAlpha(), 1e-6f)
+        // Said again, it comes back with the orange coat.
+        val said = word(repeating = true)
+        assertEquals(unread, said.secondaryAlpha(), 1e-6f)
+        coat.value = .4f
+        assertEquals(glossFadeAlpha(.4f, unread, 1f), said.secondaryAlpha(), 1e-6f)
+        coat.value = 1f
+        assertEquals(1f, said.secondaryAlpha(), 0f)
+    }
+
     @Test fun aRewoundWordIsTakenBackOnceOnItsFirstInkFrameToo() {
         val said = InkMotion(
             ink = InkEngine.Word(InkEngine.State.Active, true),

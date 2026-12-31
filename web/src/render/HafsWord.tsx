@@ -127,6 +127,7 @@ export function HafsWord({
     motion,
     english: false,
     target: coverRef,
+    secondary: [],
     washing,
     coat,
     repaint: rewound,

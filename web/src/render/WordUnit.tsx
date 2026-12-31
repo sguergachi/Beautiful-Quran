@@ -206,6 +206,7 @@ export function WordUnit({
     motion,
     english: englishMode,
     target: englishMode ? baseRef : coverRef,
+    secondary: [glossRef, translitRef],
     washing: washingRef,
     coat,
     repaint: rewound,

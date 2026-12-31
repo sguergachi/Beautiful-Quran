@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import { getTuning, InkState, type InkWord } from '../ui/reader/InkEngine'
+import { wordFadeAlpha } from '../ui/reader/WordHighlight'
 import type { RewindCovers } from '../shared/RepeatRewind'
 import { applyMask, applyPaperCover, cachedPaperCoverMask, cachedWashMask, clearPaperCover } from './inkWash'
 import { registerRewindWord, rewindCoversOn, verseOf } from './rewindWash'
@@ -18,7 +19,7 @@ export interface RepeatCoat {
  * revealed under that coat, on the coat's own edge. Arabic is dimmed by paper,
  * never by glyph alpha; English, like its own wash, by a mask on the letters.
  */
-export function useRewindWash({ position, ink, activation, motion, english, target, washing, coat, repaint }: {
+export function useRewindWash({ position, ink, activation, motion, english, target, secondary, washing, coat, repaint }: {
   position: number
   ink: InkWord
   activation: number
@@ -26,6 +27,8 @@ export function useRewindWash({ position, ink, activation, motion, english, targ
   english: boolean
   /** The Arabic word's paper cover, or the English word's letters. */
   target: RefObject<HTMLElement | null>
+  /** The gloss and transliteration under the word: they go back with it. */
+  secondary: readonly RefObject<HTMLElement | null>[]
   /** The word's own first wash is still running: it owns the cover. */
   washing: MutableRefObject<boolean>
   coat: RepeatCoat
@@ -36,6 +39,13 @@ export function useRewindWash({ position, ink, activation, motion, english, targ
   live.current = ink
   const painted = useRef(false)
   const verse = motion ? verseOf(motion.key) : ''
+
+  // A filter, so it lies over whatever opacity the word's own wash has given them.
+  const fadeSecondary = (inked: number) => {
+    for (const { current } of secondary) {
+      if (current) current.style.filter = inked < 1 ? `opacity(${wordFadeAlpha(inked)})` : ''
+    }
+  }
 
   const paint = useRef((_covers: RewindCovers | null) => {})
   paint.current = (covers) => {
@@ -50,6 +60,7 @@ export function useRewindWash({ position, ink, activation, motion, english, targ
     if (waits || progress >= 1) {
       if (!painted.current) return
       painted.current = false
+      fadeSecondary(1)
       if (slot) applyMask(slot, 'none')
       if (waits) return
       if (english) applyMask(el, 'none')
@@ -57,6 +68,7 @@ export function useRewindWash({ position, ink, activation, motion, english, targ
       return
     }
     painted.current = true
+    fadeSecondary(progress)
     const { upcomingAlpha, rewindFeather } = getTuning()
     const feather = over ? rewindFeather : coat.feather.current
     if (slot) {
