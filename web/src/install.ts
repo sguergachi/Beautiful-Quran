@@ -44,7 +44,7 @@ export function install(): void {
 }
 
 function runsInstalled(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches ||
+  return window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 

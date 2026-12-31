@@ -1178,8 +1178,12 @@ the design docs — not shared UI code.
   longer draw under the status bar, so the bar takes the page's colour from the
   invisible fixed strip in `styles.css` (without it iOS blurs the bar). The
   page runs under the home indicator (`viewport-fit=cover` and safe-area insets).
-- **Android** is `standalone`, not `fullscreen`: the app shows the status bar
-  while reading, as the native app does.
+- **Android** is `fullscreen`: Chrome's `standalone` install reserves the system
+  navigation bar as a solid strip coloured from the manifest `theme_color` (it
+  only draws under it in an experimental rollout), so it cannot be full bleed.
+  `fullscreen` is the installed mode Chrome draws edge to edge; it also hides
+  the status bar (a swipe reveals both). Changing `display` takes effect when
+  the home-screen app is added again.
 - Installed, the page is `100dvh`; in a browser tab it stays `100svh`.
 - Icons and iOS launch pages come from `node scripts/build-pwa-assets.mjs`
   (the Android launcher mark on the splash's leather). Give changed icons new

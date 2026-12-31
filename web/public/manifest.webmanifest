@@ -4,7 +4,7 @@
   "description": "A calm, paper-simple Quran reader with word-by-word recitation highlighting.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#0A382E",
   "theme_color": "#031C15",
   "icons": [
