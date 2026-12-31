@@ -549,7 +549,9 @@ export function VerseBookmarkRibbon({
   }
 
   const style: CSSProperties = {
-    opacity: chromeAlpha,
+    // Only when dimmed: an inline opacity outranks the stylesheet, which is
+    // what hides the reader's ribbons while reciting.
+    opacity: chromeAlpha < 1 ? chromeAlpha : undefined,
     pointerEvents: interactive && chromeAlpha >= 0.1 ? 'auto' : 'none',
   }
   // A paint-only ribbon can sit inside the pill's single button.
