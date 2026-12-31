@@ -99,25 +99,6 @@ class ReaderHeaderPanelTest {
     }
 
     @Test
-    fun aLayoutChangeWaitsForThePanelToBeHomeAndRunsOnce() {
-        val state = ReaderHeaderState()
-        var changes = 0
-        state.toggle()
-        state.closeThen { changes++ }
-        assertFalse(state.isOpen)
-        assertEquals(0, changes)
-        state.onFolded()
-        state.onFolded()
-        assertEquals(1, changes)
-        // Raised again before it was home: the choice is not lost.
-        state.toggle()
-        state.closeThen { changes++ }
-        state.toggle()
-        assertEquals(2, changes)
-        assertTrue(state.isOpen)
-    }
-
-    @Test
     fun aFlickHandsItsSpeedToTheFoldAndAPushBackHandsNone() = runBlocking {
         val speeds = mutableListOf<Float>()
         fun pull() = ReciterPickerPull(400f, 72f, 1000f, {}, { speeds += it }, direction = -1f)

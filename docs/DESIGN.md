@@ -170,8 +170,9 @@ still no shadow under the book and none between sheets. The closed cover
 rests centred on the desk and slides onto the right page before its hinge
 opens, so the spine it turns on is the spread's own.
 
-In **Mushaf** layout (Settings → Reading) the Reader sheet is a full-screen
-leaf with **no frame** — iBooks, not a gilt box. The paper runs to the edges
+In **Mushaf** layout (an experimental option in developer settings) the
+Reader sheet is a full-screen leaf with **no frame** — iBooks, not a gilt box.
+The paper runs to the edges
 and the text block is the only composed thing on it: a running head, the text
 well, a chapter's title band where one opens, and a folio line of type. The
 margins are a book's, not a chrome's — a single fore-edge margin plus an edge
@@ -2438,11 +2439,17 @@ rail, no English under the type, and its own circled QCF marks.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
-- **Translations & tafsir** is a Settings page of its own, after Reciters: two lists of
-  nuqta rows. The row chooses what is read under the verses and downloads it; the mark at its
-  end (Android the Reciters wheel, web the word Download or Delete) downloads without
-  choosing, stops one that is coming, or deletes after asking. While one is coming its second line says `38% downloaded` or
-  `Interrupted, trying again · 38%` (`textProgress`), and on Android its ring fills. Customize offers the downloaded translations under Ayah translation.
+- **Translations & tafsir** is a Settings page of its own, after Reciters: two sections,
+  **Translations** and **Tafsir**, each opening with its on/off switch (Ayah translation,
+  Tafsir) and a 10 dp gap, then its list of nuqta rows. The nuqta marks the work currently
+  read; while its switch is off no row is marked, and choosing one switches that section on. Rows use
+  the Settings scale — 17 / 26 Medium names, 12 / 16 muted facts — with unselected choices
+  on the `secondary` ink rung. The row chooses what is read under the verses and downloads
+  it; the mark at its end (Android the Reciters wheel, web the word Download or Delete)
+  downloads without choosing, stops one that is coming, or deletes after asking. While one
+  is coming its second line says `38% downloaded` or `Interrupted, trying again · 38%`
+  (`textProgress`), and on Android its ring fills. Customize offers the downloaded
+  translations under Ayah translation.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it

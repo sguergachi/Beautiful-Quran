@@ -16,7 +16,6 @@ import type {
 } from '../../data/settings'
 import {
   applyAyahTranslation,
-  applyReadingLayout,
   applyReadingMode,
   applyWordGloss,
   MUSHAF_VIEW_MODES,
@@ -40,11 +39,6 @@ const VIEW_OPTIONS = [
   { value: 'arabic_only' as const, label: 'Arabic' },
   { value: 'english_only' as const, label: 'English' },
   { value: 'arabic_english' as const, label: 'Both' },
-]
-
-const LAYOUT_OPTIONS = [
-  { value: 'scroll' as const, label: 'Scroll' },
-  { value: 'mushaf' as const, label: 'Mushaf (experimental)' },
 ]
 
 const ENGLISH_LEAF_OPTIONS: { value: EnglishLeafText; label: string }[] = [
@@ -113,7 +107,6 @@ export function CustomizeScreen({
   checkPaintToken,
   onBack,
   compact,
-  onLayout,
 }: {
   settings: Settings
   brushParams: BrushCircleParams
@@ -124,8 +117,6 @@ export function CustomizeScreen({
   /** Inside the reader's More panel (Android `CustomizeOptions`): no heading
    * or preview (the page behind is the preview), and the themes in one row. */
   compact?: boolean
-  /** The layouts keep the panel on different bars: fold it, then change. */
-  onLayout?: (change: () => void) => void
 }) {
   const bookSpreadScreen = useBookSpreadScreen()
   const layout = settings.readingLayout
@@ -163,26 +154,6 @@ export function CustomizeScreen({
               }
             />
             )}
-          </section>
-  )
-  // The mushaf is experimental and off: its layout choice is a developer's.
-  const layoutSection = settings.developerMode && (
-    <section className="settings-section">
-            <h2>Layout</h2>
-            <PaperSegmented
-              aria-label="Layout"
-              value={layout}
-              brushParams={brushParams}
-              paintToken={paintToken}
-              options={LAYOUT_OPTIONS}
-              onChange={(v) => {
-                const change = () => appStore.updateSettings(
-                  applyReadingLayout(settings, v === 'mushaf' ? 'mushaf' : 'scroll'),
-                )
-                if (onLayout && v !== layout) onLayout(change)
-                else change()
-              }}
-            />
           </section>
   )
   const sizeSection = (
@@ -235,11 +206,11 @@ export function CustomizeScreen({
       )}
 
       <div className="customize-scroll">
-          {/* Android Customize: text size sits between Layout and View, and
-              only where the reader sets its own size (Scroll). The More panel
-              leads with it instead (`CustomizeOptions`). */}
-          {compact ? <>{sizeSection}{themeSection}{viewSection}{layoutSection}</>
-            : <>{themeSection}{layoutSection}{sizeSection}{viewSection}</>}
+          {/* Android Customize: text size sits above View, and only where the
+              reader sets its own size (Scroll). The More panel leads with it
+              instead (`CustomizeOptions`). */}
+          {compact ? <>{sizeSection}{themeSection}{viewSection}</>
+            : <>{themeSection}{sizeSection}{viewSection}</>}
 
           {/* Which English the leaf is set from: only the English leaf asks. */}
           <CustomizeReveal visible={showsEnglishLeafChrome(layout, settings.readingMode)}>

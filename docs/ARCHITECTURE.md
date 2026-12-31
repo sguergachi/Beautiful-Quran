@@ -766,7 +766,7 @@ horizontal page turn — draggable, fling-able, with page-turn audio
   selects a voice with a calligraphic qalam nuqta and gilds favorites; removing
   a favorite removes it only from the main Settings leaf, never from the full
   catalog.
-  Customize owns text size, translation visibility, view, layout, verse and
+  Customize owns text size, translation visibility, view, verse and
   page numbers, theme, annotations, ayah-selector side, word-by-word gloss,
   with a pinned faded-leaf preview, a full-bleed paper dissolve under it,
   and the collapsed ayah rail on the chosen edge;
@@ -774,8 +774,8 @@ horizontal page turn — draggable, fling-able, with page-turn audio
   side, word-by-word, and verse-number script — the preview is 21:91–92
   as three printed QCF lines scaled to the measure). The main Settings page
   keeps only navigation rows and attributions;
-  developer mode unlocks the Timings Lab and
-  the [Tarjīʿ Lab](TARJI_LAB.md).
+  developer mode unlocks the Timings Lab, the [Tarjīʿ Lab](TARJI_LAB.md), and
+  the experimental Mushaf layout (off by default; Customize stays Scroll-only).
 
 Ink-bleed overlays soak **the sheet they belong to**, not a full-screen
 layer above the stack: the repeat question and the

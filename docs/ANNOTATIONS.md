@@ -233,8 +233,8 @@ One scholar's commentary at a time, in English, under the verses, on Android and
 web: **Ibn Kathir** (abridged), **Mufti Shafi** (Ma'arif al-Quran) or **Wahiduddin
 Khan** (Tazkirul Quran). These are all the English works Quran Foundation offers;
 `TafsirEdition` and its `source` in `:shared` list them. Off at first. Settings →
-**Translations & tafsir** lists them all, to read, download or delete; Customize → **Tafsir**
-switches it and changes scholar while reading. Choosing one downloads the whole work
+**Translations & tafsir** switches Tafsir on or off and lists every scholar, to choose,
+download or delete; Customize → **Tafsir** also switches it and changes scholar while reading. Choosing one downloads the whole work
 once (0.7 to 4 MB) and keeps it for offline reading. It comes in parts, the one with the verse
 on screen first, so the commentary there shows within a moment; one never chosen, downloaded there,
 nor opened on the tafsir page, is never fetched. Stopping one in Settings, or switching Tafsir off,

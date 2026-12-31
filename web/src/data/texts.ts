@@ -6,7 +6,7 @@ import { translationOf } from './translations'
 import { TAFSIR_SOURCES, tafsirSource, type TafsirEdition } from '../shared/Tafsir'
 import { TRANSLATION_SOURCES, translationSource, type TranslationEdition } from '../shared/Translation'
 
-type Choice = Pick<Settings, 'translationEdition' | 'tafsirEnabled' | 'tafsirEdition' | 'keptTexts'>
+type Choice = Pick<Settings, 'showTranslation' | 'translationEdition' | 'tafsirEnabled' | 'tafsirEdition' | 'keptTexts'>
 
 /** Whether the reader has asked for the work Quran Foundation numbers [id]: nothing else is downloaded. */
 export const wantsText = (choice: Choice, id: number): boolean =>
@@ -43,8 +43,13 @@ export const translationsKept = (choice: Choice) =>
   TRANSLATION_SOURCES.filter(({ edition, resourceId }) => edition === 'saheeh' || wantsText(choice, resourceId))
 
 /** Settings' one line on what is read beside the verses. */
-export const textsSummary = (choice: Choice): string =>
-  translationSource(choice.translationEdition).name + (choice.tafsirEnabled ? ` · ${tafsirSource(choice.tafsirEdition).scholar}` : '')
+export const textsSummary = (choice: Choice): string => {
+  const parts = [
+    ...(choice.showTranslation ? [translationSource(choice.translationEdition).name] : []),
+    ...(choice.tafsirEnabled ? [tafsirSource(choice.tafsirEdition).scholar] : []),
+  ]
+  return parts.length ? parts.join(' · ') : 'Off'
+}
 
 const all: [number, QfTextCache][] = [
   ...TAFSIR_SOURCES.map(({ edition, resourceId }): [number, QfTextCache] => [resourceId, tafsirOf(edition)]),

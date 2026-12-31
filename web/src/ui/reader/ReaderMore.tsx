@@ -164,10 +164,6 @@ export function ReaderMore({
                   paintToken={0}
                   checkParams={SHIPPED_CHECK_PARAMS}
                   checkPaintToken={0}
-                  onLayout={(change) => {
-                    setOpen(false)
-                    window.setTimeout(change, FOLD_MS)
-                  }}
                 />
               ) : (
                 <PlaybackScreen

@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import com.beautifulquran.data.ReadingLayout
+import com.beautifulquran.domain.applyReadingLayout
 import com.beautifulquran.domain.customizeSummary
 import com.beautifulquran.domain.textsSummary
 import com.beautifulquran.domain.themeLabel
@@ -367,6 +369,23 @@ private fun DeveloperSection(
         note = "Text previews, fonts, banners, ink and ornaments",
         onClick = onOpenStyleKit,
     )
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
+        label = "Mushaf layout (experimental)",
+        checked = settings.readingLayout == ReadingLayout.MUSHAF,
+        onChange = { enabled ->
+            viewModel.settings.update {
+                applyReadingLayout(
+                    it,
+                    if (enabled) ReadingLayout.MUSHAF else ReadingLayout.SCROLL,
+                )
+            }
+        },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("Off by default. Switches the reader to the printed-page layout; turning developer mode off returns to Scroll.")
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
