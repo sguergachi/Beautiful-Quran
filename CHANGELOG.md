@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.14 — 2026-12-30
+
+- Read Ibn Kathir and two other English tafsirs under any verse
+- Six more English translations, downloaded in Settings
+- Five more reciters, plus Tawfeek As-Sawaigh and Noreen Siddique
+- Words follow the reciter's own reading (ad-Duri for Noreen Siddique)
+- Repeated phrases are highlighted for many more reciters, with a rewind first
+- New Reciters page with portraits and downloads
+- Words shine like light on the glow themes
+- Play on to the next chapter, pause between verses, or pause automatically
+- The play bar follows the playing chapter from any page
+- Back restarts the verse
+- Pick up each chapter where you left it
+- Arabic search by meaning
+- The web reader is online, installable, and works offline
+- Fixed: highlighting keeps better time with the voice
+- Fixed: smoother page turns and scrolling
+
 ## 0.13 — 2026-11-07
 
 - Pin chapters to the top of the list
