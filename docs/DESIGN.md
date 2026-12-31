@@ -497,7 +497,9 @@ Hard rules:
   `FloatingPaperControl` (same enter / exit slide+fade and **10 dp** bottom
   inset): the reader's **return-to-ayah roundel**, and the **return pills**
   — the stack-level **Back-to** pill after a concordance jump and the
-  reader's **Back to start** (see "Chapter place"). Return pills are
+  reader's **Back to start** (see "Chapter place"). The web adds one more in
+  the same dress, **Reload · new version**, when a newer build is published;
+  never over the cover or during a recitation. Return pills are
   controls, not ornament: the NEXT / Open pill's opaque green wash, 44 dp
   stadium, sans `labelLarge` verb and a leading 1.6 dp chevron
   (`ReturnPill`), the destination's reference in green ink, edged with the

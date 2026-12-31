@@ -34,6 +34,7 @@ import { useSheetFocus } from './paper/sheetFocus'
 import { useVerseRoute } from './useVerseRoute'
 import { useBackClose } from './backStack'
 import { STACK_SWIPE_AXIS_BIAS, stackDragPosition, stackDragRange, stackSwipeDestination } from './paper/stackSwipe'
+import { UpdatePill } from './UpdatePill'
 
 /** True while the URL hash routes to the Ornaments Lab (`#lab`). */
 function useLabRoute(): boolean {
@@ -93,6 +94,7 @@ export function App() {
       readingPlace: s.readingPlace,
       bookmarks: s.bookmarks,
       settings: s.settings,
+      reciting: s.player.isPlaying,
       wordSheetOpen: referencePageOpen(s),
     }),
     shallowEqual,
@@ -374,6 +376,8 @@ export function App() {
           <div id="playback-pin" />
         </>
       )}
+      {/* Never over the cover, never during a recitation. */}
+      {entranceDone && !state.reciting && <UpdatePill />}
       {!entranceDone && (
         <EntranceCover
           key={coverReturns}
