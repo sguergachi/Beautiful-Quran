@@ -16,6 +16,14 @@ internal fun <E : Enum<E>> enumForOrdinal(entries: List<E>, ordinal: Int, defaul
 private inline fun <reified E : Enum<E>> SharedPreferences.enum(key: String, default: E): E =
     enumForOrdinal(enumValues<E>().toList(), getInt(key, default.ordinal), default)
 
+/** The retired bilingual view lands on Arabic; its dependent aids retire with it. */
+internal fun Settings.withoutBilingualReading(): Settings =
+    if (readingMode != ReadingMode.ARABIC_ENGLISH) this else copy(
+        readingMode = ReadingMode.ARABIC_ONLY,
+        showWordGloss = false,
+        showTransliteration = false,
+    )
+
 /** Missing means a pre-favorites install; an explicitly empty set stays empty. */
 internal fun decodeFavoriteReciterIds(stored: Set<String>?): Set<Int> =
     stored?.mapNotNull(String::toIntOrNull)?.toSet() ?: DEFAULT_FAVORITE_RECITER_IDS
@@ -62,7 +70,7 @@ class SettingsRepository(context: Context) {
         verseGapSeconds = prefs.getInt("verseGapSeconds", 0).coerceIn(VERSE_GAP_AUTO, MAX_VERSE_GAP_SECONDS),
         skipRepeatedBasmalah = prefs.getBoolean("skipRepeatedBasmalah", true),
         fontScale = prefs.getFloat("fontScale", 1f),
-        readingMode = prefs.enum("readingMode", ReadingMode.ARABIC_ENGLISH),
+        readingMode = prefs.enum("readingMode", ReadingMode.ARABIC_ONLY),
         readingLayout = prefs.enum("readingLayout", ReadingLayout.SCROLL),
         verseNumberScript = prefs.enum("verseNumberScript", VerseNumberScript.ARABIC),
         pageNumberScript = prefs.enum("pageNumberScript", PageNumberScript.BOTH),
@@ -97,7 +105,7 @@ class SettingsRepository(context: Context) {
         educationGuidesEnabled = prefs.getBoolean("educationGuidesEnabled", false),
         fpsOverlayEnabled = prefs.getBoolean("fpsOverlayEnabled", false),
         brushCircleStyle = prefs.enum("brushCircleStyle", BrushCircleStyle.BASELINE),
-    ).withDeveloperOnlyMushaf()
+    ).withDeveloperOnlyMushaf().withoutBilingualReading()
 
     /**
      * Shared Continue Listening / green-ribbon target, written on every audio
@@ -236,7 +244,7 @@ class SettingsRepository(context: Context) {
     }
 
     fun update(transform: (Settings) -> Settings) {
-        val next = transform(_settings.value).withDeveloperOnlyMushaf()
+        val next = transform(_settings.value).withDeveloperOnlyMushaf().withoutBilingualReading()
         if (next == _settings.value) return
         _settings.value = next
         prefs.edit {

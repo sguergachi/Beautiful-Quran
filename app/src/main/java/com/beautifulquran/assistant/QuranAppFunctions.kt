@@ -231,7 +231,7 @@ abstract class BaseQuranAppFunctionService : AppFunctionService() {
     /**
      * Configure user-facing reader preferences; omitted values remain unchanged.
      *
-     * @param readingMode Optional "Arabic and English", "English only", or "Arabic only" mode.
+     * @param readingMode Optional "Arabic" or "English" mode.
      * @param fontScale Optional text scale from 0.8 through 1.6, rounded to the
      * nearest reader-supported 0.1 step.
      * @param showWordGloss Optional word-by-word translation visibility.
@@ -264,8 +264,7 @@ abstract class BaseQuranAppFunctionService : AppFunctionService() {
         val themeMode = theme?.let(::parseTheme)
         quranApp.settings.update { current ->
             // Through the policy, not around it: a printed leaf is one book in
-            // one language, and a bilingual mode has no leaf to be set on.
-            // See MUSHAF_VIEW_MODES.
+            // one language. See MUSHAF_VIEW_MODES.
             val viewed = mode?.let { applyReadingMode(current, it) } ?: current
             viewed.copy(
                 fontScale = scale ?: current.fontScale,
@@ -314,13 +313,9 @@ abstract class BaseQuranAppFunctionService : AppFunctionService() {
     }
 
     private fun parseReadingMode(value: String): ReadingMode = when (value.normalizedName()) {
-        "arabic and english", "arabic english", "bilingual", "arabic" ->
-            ReadingMode.ARABIC_ENGLISH
+        "arabic", "arabic only" -> ReadingMode.ARABIC_ONLY
         "english", "english only" -> ReadingMode.ENGLISH_ONLY
-        "arabic only" -> ReadingMode.ARABIC_ONLY
-        else -> throw AppFunctionInvalidArgumentException(
-            "Reading mode must be Arabic and English, English only, or Arabic only",
-        )
+        else -> throw AppFunctionInvalidArgumentException("Reading mode must be Arabic or English")
     }
 
     private fun parseSelectorSide(value: String): AyahSelectorSide = when (value.normalizedName()) {

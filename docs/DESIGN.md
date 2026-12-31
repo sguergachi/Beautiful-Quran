@@ -2253,10 +2253,14 @@ Back closes.
 
 **Customize** holds what is changed most while reading. **Theme** is four paper
 slips on one line, the chosen one in a gold line and soft halo standing off its
-edge. **Reading** groups text size and view; **Page content** collects the
-switches, with translation and tafsir choices indented under their own switch;
-**Page details** groups the numeral scripts and ayah-selector side. Sound stands
-last. The compact panel and full leaf draw every option after view through
+edge. **Reading** groups the frequently adjusted text size ahead of view, which
+determines the content controls below. View offers Arabic or English; the
+retired bilingual preference migrates to Arabic. **Page content** moves from
+meaning to commentary: ayah translation and its selector, tafsir and its
+selector, then verse annotations last. Dependent
+choices indent under their switch. **Page details** keeps the related numeral
+scripts together before the ayah-selector side. Sound stands last. The compact
+panel and full leaf draw every option after view through
 `CustomizeDetails`, so the two never differ. Choosing the other layout folds the
 panel first, then changes the page, because the bar it came from is about to go.
 
@@ -2407,10 +2411,8 @@ deleted: voices and their downloads are one list, so there is no separate
 Download manager. Favorites are the voices the player's picker offers. The
 original seven voices begin as favorites when this preference does not exist;
 an explicitly empty favorite set stays empty. Main Settings uses no section
-labels. Text size,
-transliteration, and ayah translation live in Customize with theme, view,
-layout, numeral scripts, verse annotations, the ayah-selector side, and
-word-by-word English under Arabic.
+labels. Text size and ayah translation live in Customize with theme, view,
+layout, numeral scripts, tafsir, verse annotations, and the ayah-selector side.
 On the scrolling reader, pinching the scripture changes text size through the
 same nine stops as Customize and keeps the current verse on its reading line.
 The mushaf does not respond: its hand is a property of the fixed page grid, not
@@ -2420,24 +2422,19 @@ Junicode, gold verse marks, and the folio — so each choice shows what the
 sheet will look like. The leaf stays pinned at the top while the choices
 scroll; a paper dissolve feathers the scroll edge under the leaf, edge to
 edge across the sheet, so rising rows never clip hard. With verse annotations on, it carries a sample ḥāshiya in the
-scribe's italic under the verse. Word-by-word on paints a few interlinear
-glosses under the Arabic tiles. Scroll shows the collapsed ayah-rail dashes
+scribe's italic under the verse. Scroll shows the collapsed ayah-rail dashes
 on the chosen left or right edge; Mushaf has none. The verse mark sits
 vertically centred on the Arabic line, or glued to the last English word
 in English-only — same as the reader. Arabic-only and English-only carry
 the next verse after the folio, using a real page turn (56:76 ends 536,
-56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of that Both page (with gloss
-and a note) and the mushaf miniature, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
+56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of the Arabic and English scroll pages at the largest text size
+and the mushaf miniatures, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
 translation 13) so the leaf does not wear full-page sizes. The
 hairline is the leaf's edge, not a card.
-Mushaf hides view, verse annotations, the ayah-selector side, word-by-word,
+Mushaf hides view, verse annotations, the ayah-selector side,
 and the verse-number script — a printed page has no annotation margin, no
 rail, no English under the type, and its own circled QCF marks.
 
-- **Arabic & English** — Arabic flows right-to-left, the English gloss under
-  each word; optional transliteration; the flowing translation below. With
-  word-by-word off the Arabic is set exactly as in the Arabic view: one flowing
-  line with ordinary word spaces, never spaced tiles with nothing under them.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
@@ -2450,8 +2447,8 @@ rail, no English under the type, and its own circled QCF marks.
   it; the mark at its end (Android the Reciters wheel, web the word Download or Delete)
   downloads without choosing, stops one that is coming, or deletes after asking. While one
   is coming its second line says `38% downloaded` or `Interrupted, trying again · 38%`
-  (`textProgress`), and on Android its ring fills. Customize offers the downloaded
-  translations under Ayah translation.
+  (`textProgress`), and on Android its ring fills. Whenever Ayah translation is on,
+  Customize offers every translation under it; choosing one also downloads it as needed.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it
