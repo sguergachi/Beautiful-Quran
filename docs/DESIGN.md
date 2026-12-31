@@ -170,7 +170,7 @@ still no shadow under the book and none between sheets. The closed cover
 rests centred on the desk and slides onto the right page before its hinge
 opens, so the spine it turns on is the spread's own.
 
-In **Mushaf** layout (an experimental developer-mode choice in Customize) the
+In **Mushaf** layout (an experimental option in developer settings) the
 Reader sheet is a full-screen leaf with **no frame** — iBooks, not a gilt box.
 The paper runs to the edges
 and the text block is the only composed thing on it: a running head, the text

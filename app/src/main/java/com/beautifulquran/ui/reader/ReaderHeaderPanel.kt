@@ -57,13 +57,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.togglePinned
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
-import com.beautifulquran.domain.applyReadingLayout
 import com.beautifulquran.domain.applyReadingMode
 import com.beautifulquran.domain.showsScrollChrome
 import com.beautifulquran.ui.settings.CustomizeDetails
@@ -108,13 +106,9 @@ internal class ReaderHeaderState {
     /** Window y of the element that watches for outside touches. */
     var rootTopInWindow: Float = 0f
 
-    private var afterFold: (() -> Unit)? = null
-
     /** Opens at More's list, or folds. */
     fun toggle() {
         if (isOpen) return close()
-        // Raised again before it was home: what was waiting on that waits no more.
-        onFolded()
         page = HeaderPanel.MORE
         isOpen = true
     }
@@ -131,18 +125,6 @@ internal class ReaderHeaderState {
 
     fun close() {
         isOpen = false
-    }
-
-    /** Closes, then runs [action] once the paper is wholly behind its bar. */
-    fun closeThen(action: () -> Unit) {
-        afterFold = action
-        close()
-    }
-
-    fun onFolded() {
-        val action = afterFold
-        afterFold = null
-        action?.invoke()
     }
 
     /**
@@ -315,7 +297,6 @@ internal fun ReaderHeaderPanels(
     PaperPanelSlide(
         shown = state.isOpen,
         from = from,
-        onFolded = state::onFolded,
         modifier = modifier.onGloballyPositioned {
             val bounds = it.boundsInWindow()
             state.topInWindow = bounds.top
@@ -359,11 +340,6 @@ internal fun ReaderHeaderPanels(
                 HeaderPanel.CUSTOMIZE -> CustomizeOptions(
                     settings = settings,
                     onUpdate = onUpdate,
-                    onLayout = { layout ->
-                        // The two layouts keep this panel on different bars, so
-                        // it goes home before the page changes under it.
-                        state.closeThen { onUpdate { applyReadingLayout(it, layout) } }
-                    },
                 )
             }
         }
@@ -502,7 +478,6 @@ private fun MoreOptions(
 private fun CustomizeOptions(
     settings: Settings,
     onUpdate: ((Settings) -> Settings) -> Unit,
-    onLayout: (ReadingLayout) -> Unit,
 ) {
     val scroll = showsScrollChrome(settings.readingLayout)
     // Size, theme and view all stand in the half without scrolling. The slider
@@ -532,15 +507,6 @@ private fun CustomizeOptions(
         },
         onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
     )
-    if (settings.developerModeEnabled) {
-        PanelSection("Layout", top = 10.dp)
-        InkCircledChoiceRow(
-            entries = ReadingLayout.entries,
-            selected = settings.readingLayout,
-            label = { if (it == ReadingLayout.SCROLL) "Scroll" else "Mushaf (experimental)" },
-            onSelect = { layout -> if (layout != settings.readingLayout) onLayout(layout) },
-        )
-    }
     CustomizeDetails(
         settings = settings,
         onUpdate = onUpdate,

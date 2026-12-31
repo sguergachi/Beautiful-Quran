@@ -11,7 +11,7 @@ import {
   MUSHAF_GLYPH_WIDENS,
   type MushafGlyphWiden,
 } from '../../data/settings'
-import { customizeSummary } from '../../data/customizePolicy'
+import { applyReadingLayout, customizeSummary } from '../../data/customizePolicy'
 import { CustomizeScreen } from './CustomizeScreen'
 import { AcknowledgementsScreen } from './AcknowledgementsScreen'
 import { ComponentKitScreen, type InkLabState } from './ComponentKitScreen'
@@ -332,6 +332,23 @@ export function SettingsScreen({
               </button>
               <p className="settings-caption">
                 Tune the nuqta, ink check and brush circle live, one component per page.
+              </p>
+            </div>
+
+            <div className="settings-dev-block">
+              <PaperSwitch
+                id="setting-mushaf-layout"
+                label="Mushaf layout (experimental)"
+                checked={s.readingLayout === 'mushaf'}
+                checkParams={checkParams}
+                paintToken={checkPaintToken}
+                onChange={(checked) =>
+                  appStore.updateSettings(applyReadingLayout(s, checked ? 'mushaf' : 'scroll'))
+                }
+              />
+              <p className="settings-caption">
+                Off by default. Switches the reader to the printed-page layout; turning
+                developer mode off returns to Scroll.
               </p>
             </div>
 
