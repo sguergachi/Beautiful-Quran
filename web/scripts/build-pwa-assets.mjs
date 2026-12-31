@@ -1,7 +1,8 @@
-// The installed app's icons and iOS launch pages, drawn from the Android
+// The web's icons (installed app, tab, product page) and iOS launch pages, drawn from the Android
 // launcher mark (app/src/main/res/drawable/ic_launcher_foreground.xml).
-// Run by hand when the mark changes (needs rsvg-convert): node scripts/build-pwa-assets.mjs
+// Run by hand when the mark changes (needs rsvg-convert and magick): node scripts/build-pwa-assets.mjs
 import { execFileSync } from 'node:child_process'
+import { rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const out = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url))
@@ -25,6 +26,13 @@ png(onGreen, 192, 192, 'icons/app-192.png')
 png(onGreen, 512, 512, 'icons/app-512.png')
 png(onGreen, 180, 180, 'icons/apple-touch-180.png')
 png(icon(monochrome), 512, 512, 'icons/monochrome-512.png')
+
+// The tab's icon and the product page's (scripts/stage_site.mjs copies these three).
+writeFileSync(out('favicon.svg'), onGreen.replace('<svg ', '<svg role="img" aria-label="Beautiful Quran" ') + '\n')
+png(onGreen, 180, 180, 'apple-touch-icon.png')
+const sizes = [16, 32, 48].map((size) => (png(onGreen, size, size, `favicon-${size}.png`), out(`favicon-${size}.png`)))
+execFileSync('magick', [...sizes, out('favicon.ico')])
+for (const file of sizes) rmSync(file)
 
 /** iPhone and iPad screens in points, with their pixel ratio. */
 const SCREENS = [
