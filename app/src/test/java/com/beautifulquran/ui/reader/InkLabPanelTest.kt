@@ -23,6 +23,8 @@ class InkLabPanelTest {
             paperInkLeadFade = 0.3f,
             paperInkFlowing = true,
             paperInkFibreFringe = false,
+            repeatInkSaturation = 0.7f,
+            repeatInkBrightness = 1.2f,
         )
         val text = formatTuningCopy(t)
         assertTrue(text.contains("InkEngine.Tuning("))
@@ -50,6 +52,8 @@ class InkLabPanelTest {
         assertTrue(text.contains("paperInkLeadFade = 0.3f"))
         assertTrue(text.contains("paperInkFlowing = true"))
         assertTrue(text.contains("paperInkFibreFringe = false"))
+        assertTrue(text.contains("repeatInkSaturation = 0.7f"))
+        assertTrue(text.contains("repeatInkBrightness = 1.2f"))
         // Fields without lab sliders still snapshot so nothing is lost on apply.
         assertTrue(text.contains("sweepEaseX1 ="))
         assertTrue(text.contains("sweepEaseY2 ="))

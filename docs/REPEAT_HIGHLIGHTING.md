@@ -628,9 +628,15 @@ HighlightEngine.PreparedTimings.activeInfo(positionMs)
   no hard colour swap at the repeat boundary, and the old gold stays gone while
   the orange ink dissolves after handoff to the next word. See
   [GLIMMER.md](GLIMMER.md) for the lifecycle, layer order, and artifact rules.
-- `repeatInk` is defined per theme in `QuranAccents` — `#B4551E` (light),
-  `#E06A18` (Nightfall + Royal Green). Peak overlay strength is
-  `InkEngine.Tuning.repeatInkAlpha` (default 1; Ink Lab **Repeat ink** slider).
+- `repeatInk` is defined per theme in `QuranAccents` — `#C25F3B` (light),
+  `#FF8948` (Nightfall + Royal Green; Light ink reshapes it through its own
+  Oklab dials). Peak overlay strength is `InkEngine.Tuning.repeatInkAlpha`
+  (default 1; Ink Lab **Repeat ink** slider). Ink Lab **Repeat wash
+  saturation** and **Repeat wash brightness** (`repeatInkSaturation`,
+  `repeatInkBrightness`, default 1) scale the wash colour's Oklab chroma and
+  lightness around its theme (or Light ink) colour; both at 1 leave it
+  untouched. They apply to the wash, glint and paper-ink repeat colour across
+  Android's reader paths, not to search-hit marks.
 
 Worked example (Al-Baqarah 2:14, `… 7 8 9 10 11 [7 8 9 10 11] 12 …`): the first
 pass 1–11 is normal white karaoke. On the jump back to 7 the chain opens

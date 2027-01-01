@@ -219,6 +219,14 @@ fun InkLabPanel(
                         TuningSlider("Repeat ink", t.repeatInkAlpha, 0.2f..1f) {
                             InkEngine.tuning = t.copy(repeatInkAlpha = it)
                         }
+                        TuningSlider("Repeat wash saturation", t.repeatInkSaturation, 0f..2f) {
+                            InkEngine.tuning = t.copy(repeatInkSaturation = it)
+                        }
+                        LabCaption("Scales how colourful the repeat wash is around the theme's own orange. 1 keeps it; 0 is grey.")
+                        TuningSlider("Repeat wash brightness", t.repeatInkBrightness, 0f..2f) {
+                            InkEngine.tuning = t.copy(repeatInkBrightness = it)
+                        }
+                        LabCaption("Scales how light the repeat wash is. 1 keeps the theme's own colour; 0 is black.")
                         TuningToggle("Rewind wash", t.rewindPulse) {
                             InkEngine.tuning = t.copy(rewindPulse = it)
                         }
@@ -814,6 +822,8 @@ internal fun formatTuningCopy(t: InkEngine.Tuning): String {
         appendLine("    repeatSweepMs = ${t.repeatSweepMs},")
         appendLine("    repeatFadeOutMs = ${t.repeatFadeOutMs},")
         appendLine("    repeatInkAlpha = ${f(t.repeatInkAlpha)},")
+        appendLine("    repeatInkSaturation = ${f(t.repeatInkSaturation)},")
+        appendLine("    repeatInkBrightness = ${f(t.repeatInkBrightness)},")
         appendLine("    rewindPulse = ${t.rewindPulse},")
         appendLine("    rewindFeather = ${f(t.rewindFeather)},")
         appendLine("    rewindMinWords = ${t.rewindMinWords},")

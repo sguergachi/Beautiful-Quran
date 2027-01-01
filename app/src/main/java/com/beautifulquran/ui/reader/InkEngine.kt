@@ -103,6 +103,11 @@ object InkEngine : InkPolicy() {
          *  Multiplies [com.beautifulquran.ui.theme.QuranAccents.repeatInk]
          *  so the hue stays theme-owned while visibility is live-tunable. */
         override val repeatInkAlpha: Float = InkKnobs.repeatInkAlpha,
+        /** Scales the repeat wash's chroma in Oklab around the theme's own
+         *  repeat ink: 1 is shipped, 0 greys it. */
+        val repeatInkSaturation: Float = 1f,
+        /** Scales the repeat wash's lightness in Oklab: 1 is shipped. */
+        val repeatInkBrightness: Float = 1f,
         /**
          * Experiment: in the silence before a reciter goes back several words
          * to repeat them, one soft edge washes backwards over the read words,

@@ -690,6 +690,8 @@ on by default; see [Light ink](LIGHT_INK.md).
 | Slider | `InkEngine.Tuning` | Shipped value | Range | Effect |
 |---|---|---:|---:|---|
 | Repeat ink | `repeatInkAlpha` | 1.0 | 0.2–1 | Peak strength of the orange repeat overlay (and search-hit flash). Hue stays theme-owned (`QuranAccents.repeatInk`). |
+| Repeat wash saturation | `repeatInkSaturation` | 1.0 | 0–2 | Scales the repeat wash colour's Oklab chroma around its theme colour (1 = shipped, 0 = grey). Also scales the repeat glimmer and paper-ink repeat colour. |
+| Repeat wash brightness | `repeatInkBrightness` | 1.0 | 0–2 | Scales the repeat wash colour's Oklab lightness around its theme colour (1 = shipped, 0 = black). Also scales the repeat glimmer and paper-ink repeat colour. |
 | Glitter time ms | `glintFadeMs` | 1000 ms | 100–2400 ms | How long tint and halo recede after the word stops glimmering. |
 | Glint tint | `glintTintAlpha` | 0.88 | 0–1 | Always-on wet-ink tint (must read over parchment mid-wash). |
 | Halo strength | `glintGlowAlpha` | 0.4 | 0–1 | Always-on halo, the middle of three glow layers. |
