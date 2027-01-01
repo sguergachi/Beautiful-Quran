@@ -27,11 +27,12 @@ import kotlinx.coroutines.delay
  * reciter and the transport. It is the pill Home shows there, so it stands
  * still while the paper turns between the cover and the reader. Tapping the
  * pill only takes the page back: play, pause and the verse stay exactly as
- * they are. Its × left of the pill closes the elsewhere chapter and selects
- * the verse on this page in the voice, keeping whether it was playing.
+ * they are. Its × inside the pill's left end, past a divider, closes the
+ * elsewhere chapter and selects the verse on this page in the voice, keeping
+ * whether it was playing.
  *
  * Chosen by the user on 2026-12-25, in place of a back arrow at the bar's edge
- * that showed only after a pull out of the playing chapter. The close left of
+ * that showed only after a pull out of the playing chapter. The close inside
  * the pill came on 2027-01-01.
  */
 internal object BackToPlaying {

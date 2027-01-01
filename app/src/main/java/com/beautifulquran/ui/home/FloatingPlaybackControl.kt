@@ -275,7 +275,12 @@ internal fun ReturnToAyahPill(
         horizontalArrangement = Arrangement.Center,
         // Uneven on purpose: the reciter's name is small and quiet, so
         // equal air above reads as more than the air over the transport.
-        modifier = modifier.padding(top = 2.dp, bottom = 6.dp),
+        modifier = modifier
+            .padding(top = 2.dp, bottom = 6.dp)
+            .background(
+                QuranTheme.accents.greenWash,
+                RoundedCornerShape(50),
+            ),
     ) {
         if (onDismiss != null) {
             val mark = QuranTheme.ink.quiet
@@ -287,19 +292,21 @@ internal fun ReturnToAyahPill(
             ) {
                 val arm = 4.dp.toPx()
                 val stroke = 1.6.dp.toPx()
-                val c = Offset(size.width - 14.dp.toPx(), size.height / 2)
+                val c = center
                 drawLine(mark, c + Offset(-arm, -arm), c + Offset(arm, arm), stroke, StrokeCap.Round)
                 drawLine(mark, c + Offset(-arm, arm), c + Offset(arm, -arm), stroke, StrokeCap.Round)
             }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(QuranTheme.accents.greenQuiet.copy(alpha = 0.55f)),
+            )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
-                .background(
-                    QuranTheme.accents.greenWash,
-                    RoundedCornerShape(50),
-                )
                 .quietClickable(onClick = onClick)
                 .padding(horizontal = 18.dp)
                 .centreCapsVertically(padding = 8.dp, capMiddle = capMiddle)
