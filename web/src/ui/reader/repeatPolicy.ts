@@ -3,9 +3,9 @@ import type { RepeatMode, RepeatRange } from '../../playback/playlistNext'
 export const REPEAT_CHOICES = [
   { value: 'off', label: 'Off' },
   { value: 'surah', label: 'Whole surah' },
-  { value: 'ayah', label: 'This ayah' },
   { value: 'range', label: 'A range of ayahs' },
   { value: 'from_here', label: 'From this ayah' },
+  { value: 'ayah', label: 'This ayah' },
 ] as const
 export type RepeatChoice = (typeof REPEAT_CHOICES)[number]['value']
 export interface RepeatDraft {

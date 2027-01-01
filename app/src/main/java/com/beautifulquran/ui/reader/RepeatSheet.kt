@@ -41,9 +41,9 @@ import com.beautifulquran.ui.theme.QuranTheme
 enum class RepeatChoice(val label: String) {
     OFF("Off"),
     WHOLE_SURAH("Whole surah"),
-    ONE_AYAH("This ayah"),
     AYAH_RANGE("A range of ayahs"),
     NEXT_N_AYAHS("From this ayah"),
+    ONE_AYAH("This ayah"),
 }
 
 /** Retains an explicit choice when multiple controls describe the same range. */
