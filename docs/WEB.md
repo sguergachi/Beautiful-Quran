@@ -602,12 +602,14 @@ Escape return from either sub-page to Settings before peeling the sheet away.
 Back and Escape from Settings itself return to the sheet it was opened from
 (Chapters or the reader), never one layer down.
 
-**Tablet and desktop book spread (experimental).** One page, the centred paper
-stack, is the reader everywhere. At `(min-width: 720px) and (min-height: 600px)`
-(`ui/paper/bookSpread.ts`), iPads in portrait and landscape included, Customize →
-**Pages on larger screens** → **Two pages** lays the stack open as a book. The
-preference also drives entrance, root-viewer and gather visibility policies. In
-the book, Chapters lies on the verso with Bookmarks laid over it; the recto carries
+**Tablet and desktop single page (two-page book disabled).** One page, the
+centred paper stack, is the reader everywhere. The experimental two-page book
+is disabled: Customize no longer offers **Pages on larger screens**, and a
+stored `spread` choice normalizes to `single`. The notes below record that
+spread implementation; its code remains in the tree but is not reachable from
+the app. In the single page, the reader's top bar, verse rules and More panel
+all hang on the scroll grid's 38 px text rules inside the 40 rem column.
+In the spread, Chapters lies on the verso with Bookmarks laid over it; the recto carries
 the title page, then the Reader; Settings overlays the left page in every layout.
 `App` sets `data-spread` on the shell and hands
 each page the layer it should believe it is on (`spreadLayers`), so the reader

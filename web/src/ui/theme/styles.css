@@ -53,8 +53,11 @@
   --invite-foot: 80px;
   --invite-pill-top: 24px;
   --pill-inset: 24px;
-  /* Back / settings glyph ink lands on the 38px text rules. */
+  /* Reader top bar: back-arrow and action boxes sit in these insets so their
+     ink lands on the 38px text rules; the pad is the title's clearance. */
   --top-bar-pad: 26px;
+  --top-bar-start: 24px;
+  --top-bar-end: 16px;
   --reader-max: 40rem;
   --home-max: 40rem;
   --home-start-inset: 28px;
@@ -1329,7 +1332,9 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.65rem var(--top-bar-pad) 0.25rem;
+  /* Back-arrow ink starts on the 38px text rule; Search/More ink ends on the
+     right rule (a 44px back box and a 48px action box sit in those insets). */
+  padding: 0.65rem var(--top-bar-end) 0.25rem var(--top-bar-start);
   padding-top: max(0.65rem, env(safe-area-inset-top));
   max-width: var(--reader-max);
   width: 100%;
@@ -1496,6 +1501,7 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
 .reader-search-input {
   flex: 1;
   min-width: 0;
+  min-height: 44px;
   font-size: 1rem;
   padding: 0.45rem 0.15rem;
 }
@@ -1507,6 +1513,11 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
   min-width: 2.5rem;
   text-align: end;
   flex-shrink: 0;
+}
+
+/* The next-match chevron's ink ends on the right text rule (38px in). */
+.reader-search .icon-btn:last-child svg {
+  transform: translateX(-4px);
 }
 
 @media (hover: hover) {
@@ -3176,12 +3187,16 @@ button.ayah-mark {
 
 .player-bar .reciter-btn {
   color: var(--ink-rung-quiet);
-  /* Android labelMedium. */
+  /* Android labelMedium. A 44px hit box in the layout's 32px band. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-block: -6px;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0;
   padding: 0.2rem 1rem;
-  min-height: 32px;
   max-width: min(100%, 22rem);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4424,6 +4439,7 @@ button.ayah-mark {
   font-size: 1rem;
   line-height: 1.35;
   padding: 0.5rem 0.15rem 0.7rem;
+  min-width: 44px;
   min-height: 44px;
   color: color-mix(in srgb, var(--ink) 42%, transparent);
   cursor: pointer;
@@ -4553,8 +4569,13 @@ button.ayah-mark {
 
 .font-size-glyph {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   margin: 0;
-  padding: 0.55rem 0.35rem;
+  padding: 0.55rem 0.15rem;
   border: none;
   background: transparent;
   font-family: var(--font-body);
@@ -4842,6 +4863,10 @@ button.ayah-mark {
   flex: 1;
   min-width: 0;
   width: auto;
+  /* The whole pill is the field's hit target, not only its text band. */
+  align-self: stretch;
+  height: 100%;
+  min-height: 44px;
   padding: 0;
   font-size: 17px;
   color: var(--ink);
@@ -5056,7 +5081,10 @@ button.ayah-mark {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  margin: -0.65rem;
+  min-width: 44px;
+  min-height: 44px;
+  /* The visible mark keeps its 14px line; the larger box only expands hit area. */
+  margin: -15px;
   padding: 0.65rem;
   border: 0;
   background: transparent;
@@ -8535,6 +8563,16 @@ html[data-entrance-closing]
     padding-left: var(--sb);
   }
 
+  /* Home's rows are a centred 40rem column, but the scrollport loses the
+     scrollbar lane on its right. Shift the column by half the lane so the
+     search field and rows stay under the masthead at tablet widths. */
+  @media (min-width: 641px) {
+    .app-shell:not([data-spread='true']) .sheet[data-name='home'] .home-scroll-page {
+      margin-left: calc(var(--sb) / 2);
+      margin-right: calc(-1 * var(--sb) / 2);
+    }
+  }
+
   /*
    * On the desktop book a bar runs down the fore-edge of its page, the
    * outside of the spread: the right edge of the right page and the left
@@ -8749,8 +8787,17 @@ html {
     user-select: text;
   }
 }
-/* A notch beside the page in landscape. */
-.sheet[data-name='reader'] :is(.scroll, .player-bar, .reader-top) {
+/* A notch beside the page in landscape. The top bar is centred on the page
+   below, so its safe-area inset is part of its width rather than its margin. */
+.sheet[data-name='reader'] :is(.scroll, .player-bar) {
   margin-left: env(safe-area-inset-left);
   margin-right: env(safe-area-inset-right);
+}
+.sheet[data-name='reader'] .reader-top {
+  width: min(
+    var(--reader-max),
+    calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right))
+  );
+  margin-left: auto;
+  margin-right: auto;
 }

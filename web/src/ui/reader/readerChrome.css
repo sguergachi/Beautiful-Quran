@@ -27,7 +27,7 @@
   display: flex;
   flex-direction: column;
   max-height: calc(80dvh - 4rem);
-  padding: 4px 28px 26px;
+  padding: 4px var(--scroll-margin) 26px;
   background: linear-gradient(to top, transparent, var(--paper) 24px);
   pointer-events: auto;
   transform: translateY(-100%);
@@ -43,7 +43,7 @@
   }
 }
 .reader-more[data-anchor='above'] .reader-more-panel {
-  padding: 26px 28px 4px;
+  padding: 26px var(--scroll-margin) 4px;
   background: linear-gradient(to bottom, transparent, var(--paper) 24px);
   transform: translateY(100%);
 }
@@ -121,9 +121,20 @@
   line-height: 1;
   color: var(--ink-rung-muted);
 }
+/* Each leading mark keeps its 22px box but stands its ink on the text rule. */
+.reader-more-row > :is(svg:first-child, .reader-more-aa) {
+  transform: translateX(var(--more-icon-bearing, 0px));
+}
+.reader-more-row--pin > svg:first-child { --more-icon-bearing: -4.5px; }
+.reader-more-row--share > svg:first-child { --more-icon-bearing: -2.75px; }
+.reader-more-row--customize > .reader-more-aa { --more-icon-bearing: -2.25px; }
+.reader-more-row--playback > svg:first-child { --more-icon-bearing: -7.25px; }
+.reader-more-row--settings > svg:first-child { --more-icon-bearing: -2.75px; }
 .reader-more-row svg.reader-more-opens {
   width: 18px;
   height: 18px;
+  /* Its stroke, not its box, ends on the right rule. */
+  transform: translateX(7px);
 }
 .reader-more-rule {
   height: 1px;

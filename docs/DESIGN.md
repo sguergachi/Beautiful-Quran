@@ -18,16 +18,12 @@ one at a time. Navigation glides the next sheet in from the side (a
 quarter-width slide softened with a fade, 380 ms); nothing stacks, nothing
 floats, nothing casts a shadow.
 
-**On tablets and desktop browsers the sheets lie open as a book** (web only,
-windows at least 720 × 600, including iPad mini in portrait). A phone shows
-one sheet because one sheet is all it has room for; a wide window showing
-one phone-width column in an empty field is
-not calm, it is unused. So the stack opens flat: Chapters on the left page,
-the Reader on the right, the binding's boards showing past the page block and
-the paper turning down into the gutter. Every sheet has one place in the
-book. The left page is Chapters, and Bookmarks is laid over it. The right
-page is whatever was opened from it: the title page before a chapter is
-chosen, then the chapter. **Settings is a loose sheet**, laid over the
+**The two-page book spread is disabled** in the web reader: only the single
+centred page ships. A wide window keeps its reading column on the sheet grid
+(maximum 40rem, centred), and the reader's top bar, text rules and More panel
+share that column's 38 px rules. The rest of this section records the
+disabled two-page book; its code remains in the tree, but Customize no longer
+offers it and stored choices normalize to single page. **Settings is a loose sheet**, laid over the
 left-hand page, as are repeat and the word viewer, from either leaf: it
 comes down onto the page from above the window, a step of the grid smaller
 than the page on every side, and is drawn back up off it. It is not a page
