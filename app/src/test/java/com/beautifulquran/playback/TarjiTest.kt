@@ -90,7 +90,17 @@ class TarjiTest {
             .bufferedReader().use { it.readText() })
         assertEquals(1, tuned.reciterId)
         assertEquals(tuned.knobs, com.beautifulquran.tarjilab.ALAFASY_TUNING)
-        // What the whole of 2:51 sounds like: the Lab and the reader both judge drama against it.
+        // The reader judges it against the whole of 2:51.
+        val verse = VoiceJudge.Measured(EngineVoice.of("alafasy_2_51_11025", 221 * 1000.0 / 11_025))
+        val word = tuned.firstHopMediaMs.let { it..it + tuned.hopContentDurationMs * TarjiLabCodec.toCapture(tuned).hopCount }
+        fun inWord(knobs: TarjiLabKnobs) = VoiceJudge.judge(verse, knobs, TarjiDetectorMode.Recording, reciterId = 1).track
+            .let { track -> track.gain.indices.filter { track.gain[it] > 0.2f }.partition { it * track.hopMs in word } }
+        assertEquals("plain in the reader", 0, inWord(com.beautifulquran.tarjilab.ALAFASY_TUNING).first.size)
+        // Even with the bar down, where the reader lights other words of the verse.
+        val (here, elsewhere) = inWord(com.beautifulquran.tarjilab.ALAFASY_TUNING.copy(minDrama = 0.47f))
+        assertEquals(0, here.size)
+        assertTrue("it can hear the verse, ${elsewhere.size} hops", elsewhere.size > 50)
+        // And plain by its own capture alone.
         fun lit(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.tarjilab.analyzeTarjiCapture(
             TarjiLabCodec.toCapture(tuned), knobs, TarjiDetectorMode.Recording, reciterId = 1,
             measured = EngineVoice.of("alafasy_2_51_w8", tuned.hopContentDurationMs.toDouble())).reverberating.count { it }

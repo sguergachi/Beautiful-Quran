@@ -157,6 +157,8 @@ the shipped knobs equal to it (but for that bar) and checks that its capture sti
 tunings live in `:shared` (`TarjiLabKnobs.kt`), so the web runs the same ones.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
 fixtures, its knobs join `SHIPPED_TARJI_KNOBS`, and `SHIPPED_TARJI_TUNINGS` with a new flag.
+The tuning it replaces joins `RETIRED_TARJI_KNOBS`, or an old Ink Lab save that
+still holds it would be taken for the listener's own and follow them to other reciters.
 
 - **Glint brightness** scales the tint and halo together from 0–200%.
   0% removes the sheen, 100% preserves the shipped look, and 200% brightens it
