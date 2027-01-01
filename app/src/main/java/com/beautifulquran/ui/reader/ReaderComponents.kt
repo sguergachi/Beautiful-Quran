@@ -1833,7 +1833,7 @@ private fun HighlightLayeredText(
             InkOverlayText(
                 text = text,
                 style = style,
-                color = lightInkRepeat(repeatInk, light)
+                color = InkEngine.tuning.repeatWashColor(lightInkRepeat(repeatInk, light))
                     .copy(alpha = InkEngine.tuning.repeatInkAlpha),
                 modifier = plainGlint.then(with(paperNode) { Modifier.hiddenWhilePaperInk() }).repeatInkLayer(
                     orangeWash, rtl, { motion.repeatInkProgress }, { motion.repeatInkFeather }),
@@ -2236,7 +2236,7 @@ private fun MutableList<ShapedWordBloom>.addShapedInkMotionBlooms(
                 ShapedWordBloom.ColorReveal(
                     range = range,
                     progress = minOf(frame.progress, if (motion.rewindOverInk) motion.rewindInk else 1f),
-                    color = palette.repeatInkColor,
+                    color = InkEngine.tuning.repeatWashColor(lightInkRepeat(palette.repeatInkColor, light)),
                     restingAlpha = 0f,
                     layerAlpha = frame.repeatTint * (1f - frame.evaporation),
                     feather = motion.repeatInkFeather,

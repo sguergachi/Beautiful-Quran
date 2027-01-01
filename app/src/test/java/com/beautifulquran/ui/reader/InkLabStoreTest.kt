@@ -130,6 +130,8 @@ class InkLabStoreTest {
             paperInkLeadFade = 0.3f,
             paperInkFlowing = true,
             paperInkFibreFringe = true,
+            repeatInkSaturation = 0.6f,
+            repeatInkBrightness = 1.35f,
             highlightLeadMs = 900,
             fadeLeadMs = 333,
             scrollLeadMs = 444,
@@ -233,6 +235,8 @@ class InkLabStoreTest {
         // Untouched Tuning fields still match a fresh Tuning().
         val defaults = InkEngine.Tuning()
         assertEquals(defaults.repeatInkAlpha, snap.repeatInkAlpha, 0.0001f)
+        assertEquals(1f, snap.repeatInkSaturation, 0f)
+        assertEquals(1f, snap.repeatInkBrightness, 0f)
         assertEquals(1f, snap.glintBrightness, 0f)
         assertEquals(defaults.washFeather, snap.washFeather, 0.0001f)
         assertEquals(defaults.tajweedPacing, snap.tajweedPacing)
@@ -285,6 +289,8 @@ class InkLabStoreTest {
                 inkFadeMs = 640,
                 guideBlurRadiusDp = 14f,
                 guideFeatherWidth = 0.41f,
+                repeatInkSaturation = 0.65f,
+                repeatInkBrightness = 1.25f,
                 highlightLeadMs = 1_100,
                 fadeLeadMs = 250,
                 outputLatencyOverrideMs = 90,
@@ -294,6 +300,8 @@ class InkLabStoreTest {
             assertEquals(640, InkEngine.tuning.inkFadeMs)
             assertEquals(14f, InkEngine.contextualGuideTuning.blurRadiusDp, 0.0001f)
             assertEquals(0.41f, InkEngine.contextualGuideTuning.featherWidth, 0.0001f)
+            assertEquals(0.65f, InkEngine.tuning.repeatInkSaturation, 0.0001f)
+            assertEquals(1.25f, InkEngine.tuning.repeatInkBrightness, 0.0001f)
             assertEquals(1_100, InkEngine.highlightLeadMs)
             assertEquals(250, InkEngine.fadeLeadMs)
             assertEquals(90, InkEngine.outputLatencyOverrideMs)

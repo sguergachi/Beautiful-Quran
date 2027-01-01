@@ -49,9 +49,11 @@ internal fun rememberPaperInkDeparture(enabled: Boolean, state: InkEngine.State)
 @Composable
 internal fun rememberPaperInkStyle(dryInk: Color): PaperInkStyle? {
     val accents = LocalQuranAccents.current
-    val enabled = accents.glintInk == null && PaperInk.supported && InkEngine.tuning.paperInk
-    return remember(enabled, dryInk, accents.repeatInk) {
-        if (enabled) PaperInkStyle(dryInk, accents.repeatInk) else null
+    val tuning = InkEngine.tuning
+    val enabled = accents.glintInk == null && PaperInk.supported && tuning.paperInk
+    val repeatInk = tuning.repeatWashColor(accents.repeatInk)
+    return remember(enabled, dryInk, repeatInk) {
+        if (enabled) PaperInkStyle(dryInk, repeatInk) else null
     }
 }
 

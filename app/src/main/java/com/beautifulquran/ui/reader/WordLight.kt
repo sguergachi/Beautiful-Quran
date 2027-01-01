@@ -7,6 +7,7 @@ import com.beautifulquran.ui.theme.lightink.LightInkTuning
 import com.beautifulquran.ui.theme.lightink.lightInkColor
 import com.beautifulquran.ui.theme.lightink.lightInkHotter
 import com.beautifulquran.ui.theme.lightink.lightInkRepeat
+import com.beautifulquran.ui.theme.repeatInkColor
 
 /*
  * What a lit word looks like, in one place. Tiles, shaped lines, the English
@@ -25,9 +26,14 @@ internal fun lightInkOn(glintInk: Color?): LightInkTuning? = InkEngine.tuning.ac
 internal fun InkEngine.Tuning.restLight(repeat: Boolean): Float =
     if (repeat && activeLightInk != null) 1f else glintRestLight
 
+/** The repeat wash's colour with the lab's saturation and brightness dials. */
+internal fun InkEngine.Tuning.repeatWashColor(base: Color): Color =
+    repeatInkColor(base, repeatInkSaturation, repeatInkBrightness)
+
 /** The theme's [base] (its gold, or a repeat's orange) as lit letters, at the voice's [level] and [heat]. */
 internal fun InkEngine.Tuning.litColor(base: Color, repeat: Boolean, level: Float = 1f, heat: Float = 0f): Color {
-    val light = if (repeat) lightInkRepeat(base, activeLightInk) else lightInkColor(base, activeLightInk)
+    val light = if (repeat) repeatWashColor(lightInkRepeat(base, activeLightInk))
+    else lightInkColor(base, activeLightInk)
     return lightInkHotter(glintLightColor(light, level, restLight(repeat)), heat, repeat)
 }
 
@@ -94,7 +100,7 @@ internal fun InkMotion.emberReveal(
     return ColorReveal(
         range = range,
         progress = progress,
-        color = lightInkRepeat(orange, light),
+        color = t.repeatWashColor(lightInkRepeat(orange, light)),
         layerAlpha = layer,
         feather = feather,
         colorAlpha = t.repeatInkAlpha,
