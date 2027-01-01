@@ -40,8 +40,8 @@ import com.beautifulquran.ui.theme.QuranTheme
 /** How playback should loop, chosen on the repeat sheet. */
 enum class RepeatChoice(val label: String) {
     OFF("Off"),
-    ONE_AYAH("This ayah"),
     WHOLE_SURAH("Whole surah"),
+    ONE_AYAH("This ayah"),
     AYAH_RANGE("A range of ayahs"),
     NEXT_N_AYAHS("From this ayah"),
 }

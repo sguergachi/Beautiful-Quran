@@ -2,8 +2,8 @@ import type { RepeatMode, RepeatRange } from '../../playback/playlistNext'
 
 export const REPEAT_CHOICES = [
   { value: 'off', label: 'Off' },
-  { value: 'ayah', label: 'This ayah' },
   { value: 'surah', label: 'Whole surah' },
+  { value: 'ayah', label: 'This ayah' },
   { value: 'range', label: 'A range of ayahs' },
   { value: 'from_here', label: 'From this ayah' },
 ] as const

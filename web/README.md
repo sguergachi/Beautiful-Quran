@@ -24,7 +24,7 @@ The playback repeat button spreads Android’s repeat sheet out of the play
 bar as ink on the page (no scrim): a muted Repeat label, scroll wheels for
 the range, and Done; a tap in the margin dismisses it. On a wide window it
 covers the reading page. It
-offers Android’s Off, This ayah, Whole surah, A range of ayahs, and From this ayah modes.
+offers Android’s Off, Whole surah, This ayah, A range of ayahs, and From this ayah modes.
 From this ayah counts the opening ayah in the requested number. Done applies
 the choice; a margin tap or Escape discards edits and returns focus to the button.
 An active ayah inside a new range continues uninterrupted; a range selected
