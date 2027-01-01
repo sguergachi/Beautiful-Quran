@@ -42,7 +42,8 @@ describe('favorite reciters', () => {
     expect(normalizeSettings({ pagePresentation: 'broken' as never }).pagePresentation).toBe('single')
     // Saved for everyone while two pages was the default.
     expect(normalizeSettings({ pagePresentation: 'facing' as never }).pagePresentation).toBe('single')
-    expect(normalizeSettings({ pagePresentation: 'spread' }).pagePresentation).toBe('spread')
+    // The two-page book is disabled; a stored choice falls back to single page.
+    expect(normalizeSettings({ pagePresentation: 'spread' }).pagePresentation).toBe('single')
   })
 
   it('migrates existing settings to Android\'s original seven without changing the selected voice', () => {

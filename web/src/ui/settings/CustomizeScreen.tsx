@@ -1,7 +1,7 @@
 import { TAFSIR_SOURCES, type TafsirEdition } from '../../shared/Tafsir'
 import type { TranslationEdition } from '../../shared/Translation'
 import { tafsirChoice, translationChoice, translationsKept } from '../../data/texts'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { appStore } from '../../store/appStore'
 import { FontSizeControl } from '../kit/FontSizeControl'
 import { BackChevron } from '../kit/BackChevron'
@@ -25,7 +25,6 @@ import {
   showsWordGlossChrome,
   showsWordTiles,
 } from '../../data/customizePolicy'
-import { BOOK_SPREAD_QUERY } from '../paper/bookSpread'
 import { PaperChoiceList } from '../kit/PaperChoiceList'
 import { PaperSegmented } from '../kit/PaperSegmented'
 import { PaperSwitch } from '../kit/PaperSwitch'
@@ -71,21 +70,6 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'royal_green', label: 'Royal green' },
 ]
 
-function subscribeBookSpread(onChange: () => void): () => void {
-  const query = window.matchMedia(BOOK_SPREAD_QUERY)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
-/** Facing pages only exist where the book spread can open. */
-function useBookSpreadScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeBookSpread,
-    () => window.matchMedia(BOOK_SPREAD_QUERY).matches,
-    () => false,
-  )
-}
-
 /**
  * Android `CustomizeReveal`: a control joining or leaving the sheet. The paper
  * opens first and the ink arrives into it; leaving, the ink goes first and the
@@ -118,7 +102,6 @@ export function CustomizeScreen({
    * or preview (the page behind is the preview), and the themes in one row. */
   compact?: boolean
 }) {
-  const bookSpreadScreen = useBookSpreadScreen()
   const layout = settings.readingLayout
   const scroll = showsScrollChrome(layout)
   const translations = translationsKept(settings)
@@ -378,23 +361,6 @@ export function CustomizeScreen({
               />
             </section>
           </CustomizeReveal>
-
-          {/* Web-only: two pages exist only where the book spread can open,
-              so the choice is offered there alone, after the reading controls. */}
-          {bookSpreadScreen ? (
-            <section className="settings-section">
-              <h2>Pages on larger screens</h2>
-              <PaperSegmented
-                aria-label="Pages on larger screens"
-                value={settings.pagePresentation}
-                brushParams={brushParams}
-                paintToken={paintToken}
-                options={[{ value: 'single', label: 'Single page' }, { value: 'spread', label: 'Two pages' }]}
-                onChange={(v) => appStore.updateSettings({ pagePresentation: v === 'spread' ? 'spread' : 'single' })}
-              />
-              <p className="settings-caption">Two pages opens the screen as a book. It is experimental.</p>
-            </section>
-          ) : null}
 
           <section className="settings-section">
             <h2>Sound</h2>

@@ -13,8 +13,7 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'royal_green'
 export type ReadingMode = 'arabic_english' | 'english_only' | 'arabic_only'
 /** Android `ReadingLayout`. A printed leaf, or the scrolling chapter. */
 export type ReadingLayout = 'scroll' | 'mushaf'
-/** 'spread' is the experimental two-page book. It was 'facing' while it was the default, which every
- * reader has saved, so only the new value counts as having chosen it. */
+/** Page presentation is single-only on the web; the two-page book is disabled. */
 export type PagePresentation = 'single' | 'spread'
 export type VerseNumberScript = 'arabic' | 'english'
 export type PageNumberScript = 'both' | 'arabic' | 'english'
@@ -210,7 +209,8 @@ export function normalizeSettings(partial: Partial<Settings> = {}): Settings {
     verseGapSeconds: clampVerseGap(partial.verseGapSeconds),
     autoplayNextChapter: partial.autoplayNextChapter === true,
     skipRepeatedBasmalah: partial.skipRepeatedBasmalah !== false,
-    pagePresentation: partial.pagePresentation === 'spread' ? 'spread' : 'single',
+    // One page is the reader everywhere; the experimental two-page book is disabled.
+    pagePresentation: 'single',
     developerMode,
     englishLeafText: partial.englishLeafText === 'gloss' ? 'gloss' : 'translation',
     annotationsEnabled: Boolean(partial.annotationsEnabled ?? DEFAULTS.annotationsEnabled),

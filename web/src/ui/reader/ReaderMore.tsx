@@ -106,8 +106,8 @@ export function ReaderMore({
     }
   }, [open])
 
-  const row = (label: string, icon: React.ReactNode, act: () => void, opens = false) => (
-    <button type="button" role="menuitem" className="reader-more-row" onClick={act}>
+  const row = (slug: string, label: string, icon: React.ReactNode, act: () => void, opens = false) => (
+    <button type="button" role="menuitem" className={`reader-more-row reader-more-row--${slug}`} onClick={act}>
       {icon}
       <span>{label}</span>
       {opens ? <ForwardChevron className="reader-more-opens" /> : null}
@@ -149,12 +149,12 @@ export function ReaderMore({
             <div className="reader-more-page" key={page}>
               {page === 'more' ? (
                 <div role="menu" aria-label="More">
-                  {row(pinned ? 'Unpin chapter' : 'Pin chapter', <IconPin />, leave(() => appStore.togglePinnedSurah(surahId)))}
-                  {showShare ? row('Share verses', <IconShare />, leave(() => appStore.beginGather())) : null}
+                  {row('pin', pinned ? 'Unpin chapter' : 'Pin chapter', <IconPin />, leave(() => appStore.togglePinnedSurah(surahId)))}
+                  {showShare ? row('share', 'Share verses', <IconShare />, leave(() => appStore.beginGather())) : null}
                   <div className="reader-more-rule" aria-hidden="true" />
-                  {row('Customize', <span className="reader-more-aa" aria-hidden="true">Aa</span>, () => setPage('customize'), true)}
-                  {row('Playback', <IconPlay />, () => setPage('playback'), true)}
-                  {row('All settings', <IconTune />, leave(() => openSettingsPage('main')), true)}
+                  {row('customize', 'Customize', <span className="reader-more-aa" aria-hidden="true">Aa</span>, () => setPage('customize'), true)}
+                  {row('playback', 'Playback', <IconPlay />, () => setPage('playback'), true)}
+                  {row('settings', 'All settings', <IconTune />, leave(() => openSettingsPage('main')), true)}
                 </div>
               ) : page === 'customize' ? (
                 <CustomizeScreen
