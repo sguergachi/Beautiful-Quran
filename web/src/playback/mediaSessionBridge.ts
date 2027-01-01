@@ -16,7 +16,7 @@ export interface MediaSessionTrack {
 
 /** The app's mark: without it the lock screen shows the browser's own. */
 export const LOCK_SCREEN_ARTWORK: MediaImage[] = [192, 512].map((size) => ({
-  src: assetUrl(`icon-${size}.png`),
+  src: assetUrl(`icons/app-${size}.png`),
   sizes: `${size}x${size}`,
   type: 'image/png',
 }))

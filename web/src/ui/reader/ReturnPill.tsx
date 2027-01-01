@@ -38,7 +38,14 @@ export function ReturnPill({ label, detail, heading, description, onClick, onDis
   return (
     <div className="return-pill">
       <button type="button" className="return-pill-go" aria-label={description} onClick={onClick}>
-        <svg className="return-pill-chevron" viewBox="0 0 18 18" aria-hidden="true">
+        <svg
+          className="return-pill-chevron"
+          viewBox="0 0 18 18"
+          width="18"
+          height="18"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
           {heading === 'refresh' ? (
             REFRESH_PATHS.map((d) => <path key={d} d={d} />)
           ) : (
