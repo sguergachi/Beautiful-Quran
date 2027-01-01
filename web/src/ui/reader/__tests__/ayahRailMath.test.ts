@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ayahFromTrackY,
   collapsedRailHitHeightPx,
+  COLLAPSED_RAIL_HIT_WIDTH_PX,
   collapsedStackSpanPx,
   dialDeltaFromPointerDy,
   dialDeltaFromWheel,
@@ -38,11 +39,16 @@ describe('collapsed stack hit height', () => {
     expect(collapsedStackSpanPx(286)).toBeLessThan(120)
   })
 
-  it('pads the stack and floors at 48px so short surahs stay tappable', () => {
-    expect(collapsedRailHitHeightPx(1)).toBeCloseTo(54, 5)
-    expect(collapsedRailHitHeightPx(1, 0)).toBe(48)
-    expect(collapsedRailHitHeightPx(286)).toBeLessThan(200)
+  it('pads the stack tightly and floors at 44px for touch', () => {
+    expect(collapsedRailHitHeightPx(1)).toBeCloseTo(44, 5)
+    expect(collapsedRailHitHeightPx(1, 0)).toBe(44)
+    expect(collapsedRailHitHeightPx(286)).toBeLessThan(120)
     expect(collapsedRailHitHeightPx(286)).toBeGreaterThan(collapsedRailHitHeightPx(1))
+  })
+
+  it('keeps the collapsed width inside the visible dash and a small pad', () => {
+    expect(COLLAPSED_RAIL_HIT_WIDTH_PX).toBe(24)
+    expect(COLLAPSED_RAIL_HIT_WIDTH_PX).toBeLessThan(38)
   })
 })
 

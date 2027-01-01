@@ -12,6 +12,7 @@ import {
 import { animate, type AnimationPlaybackControls } from 'motion'
 import {
   collapsedRailHitHeightPx,
+  COLLAPSED_RAIL_HIT_WIDTH_PX,
   dialDeltaFromPointerDy,
   dialDeltaFromWheel,
   dialFromTickY,
@@ -781,7 +782,12 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
       data-receded={receded}
       data-gathering={gathering || undefined}
       data-expanded={hitExpanded ? 'true' : 'false'}
-      style={{ '--rail-hit-h': `${collapsedHitHeight}px` } as CSSProperties}
+      style={
+        {
+          '--rail-hit-h': `${collapsedHitHeight}px`,
+          '--rail-hit-w': `${COLLAPSED_RAIL_HIT_WIDTH_PX}px`,
+        } as CSSProperties
+      }
     >
       <canvas ref={canvasRef} className="ayah-rail-canvas" aria-hidden="true" />
       {hitExpanded || catcherHeld ? (

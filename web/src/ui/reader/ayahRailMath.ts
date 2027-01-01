@@ -23,12 +23,16 @@ export function collapsedStackSpanPx(ayahCount: number): number {
 }
 
 /**
- * Collapsed hit-target height (px): visual stack + pad, min 48px.
- * Keeps expand-on-touch on the vertical center of the edge, not full height.
+ * Collapsed hit-target height (px): the visual stack plus a little pad, with
+ * a 44px floor for touch. Keeps the hit zone on the vertical center of the
+ * edge — not the full screen height.
  */
-export function collapsedRailHitHeightPx(ayahCount: number, padPx = 24): number {
-  return Math.max(48, collapsedStackSpanPx(ayahCount) + padPx)
+export function collapsedRailHitHeightPx(ayahCount: number, padPx = 12): number {
+  return Math.max(44, collapsedStackSpanPx(ayahCount) + padPx)
 }
+
+/** Collapsed hit-target width (px): the widest dash (11.5px) plus 12px of inward pad. */
+export const COLLAPSED_RAIL_HIT_WIDTH_PX = 24
 
 /** Soft overscroll past either end of the dial. */
 export function rubberBandDialPosition(value: number, min: number, max: number): number {

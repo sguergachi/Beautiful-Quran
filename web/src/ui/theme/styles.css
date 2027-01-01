@@ -1619,8 +1619,17 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
 
 .ayah-rail[data-expanded='false'] .ayah-rail-hit {
   top: 50%;
-  height: var(--rail-hit-h, 4rem);
+  width: var(--rail-hit-w, 24px);
+  height: var(--rail-hit-h, 2.75rem);
   transform: translateY(-50%);
+}
+.ayah-rail[data-side='left'][data-expanded='false'] .ayah-rail-hit {
+  left: 0;
+  right: auto;
+}
+.ayah-rail[data-side='right'][data-expanded='false'] .ayah-rail-hit {
+  left: auto;
+  right: 0;
 }
 
 /* While gathering, the strip stops short of the ordinals in the margin. */
