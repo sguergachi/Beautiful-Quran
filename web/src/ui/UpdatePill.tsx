@@ -11,7 +11,7 @@ export function UpdatePill() {
     <ReturnPill
       label="Reload"
       detail="new version"
-      heading="up"
+      heading="refresh"
       description="A new version is ready. Reload"
       onClick={() => location.reload()}
       onDismiss={() => setPutOff(true)}
