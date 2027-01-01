@@ -48,6 +48,12 @@ beforeAll(async () => {
       publishPlayer({ ...from, nowPlaying: { ...from.nowPlaying!, ayah }, positionMs, isBuffering: true,
         clockRevision: (from.clockRevision ?? 0) + 1, inkGeneration: (from.inkGeneration ?? 0) + 1 })
     }),
+    seekToWordAndPlay: vi.fn(async (ayah: number, positionMs: number) => {
+      const from = app.state.player
+      publishPlayer({ ...from, nowPlaying: { ...from.nowPlaying!, ayah }, positionMs,
+        isPlaying: true, isBuffering: false, advances: false,
+        clockRevision: (from.clockRevision ?? 0) + 1, inkGeneration: (from.inkGeneration ?? 0) + 1 })
+    }),
   } }))
   app = (await import('./appStore')).appStore
 })
@@ -141,6 +147,31 @@ describe('midpoint fast forward', () => {
     await app.fastForward()
     expect(app.state.wordTapAwaitingVoice).toBe(true)
     at({ isBuffering: false, positionMs: 20_050 })
+    expect(app.state.wordTapAwaitingVoice).toBe(false)
+  })
+})
+
+describe('a word tap while playing', () => {
+  const at = (state: Partial<PlayerState>) => publishPlayer({ ...app.state.player, ...state,
+    clockRevision: (app.state.player.clockRevision ?? 0) + 1 })
+
+  it('never lets the seek state before buffering engage the stream-wait cover', async () => {
+    app.state = {
+      ...app.state,
+      settings: { ...app.state.settings, lastSurah: 2, lastAyah: 1 },
+      player: { ...playback, inkGeneration: 1, advances: true } as typeof app.state.player,
+    }
+    await app.playFromWord(1, 2)
+    expect(app.state.wordTapAwaitingVoice).toBe(true)
+    // The seek's generation is published while the browser is still seeking,
+    // before its buffering event arrives: transport has not advanced yet.
+    at({ isPlaying: true, isBuffering: false, advances: false })
+    expect(app.state.wordTapAwaitingVoice).toBe(true)
+    expect(streamWaitEngages(app.state.player.isBuffering, app.state.wordTapAwaitingVoice)).toBe(false)
+    at({ isBuffering: true, advances: false })
+    expect(app.state.wordTapAwaitingVoice).toBe(true)
+    expect(streamWaitEngages(app.state.player.isBuffering, app.state.wordTapAwaitingVoice)).toBe(false)
+    at({ isPlaying: true, isBuffering: false, advances: true, positionMs: 50 })
     expect(app.state.wordTapAwaitingVoice).toBe(false)
   })
 })

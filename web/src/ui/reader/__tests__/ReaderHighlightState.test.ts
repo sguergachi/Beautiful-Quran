@@ -9,6 +9,7 @@ import {
   readerInkAyah,
   streamWaitEngages,
   StreamWaitRelease,
+  WordTapVoiceWait,
 } from '../ReaderHighlightState'
 
 function prepared(segments: Segment[]) {
@@ -213,6 +214,24 @@ describe('stream wait and word taps', () => {
     expect(streamWaitEngages(true, false)).toBe(true)
     expect(streamWaitEngages(true, true)).toBe(false)
     expect(streamWaitEngages(false, false)).toBe(false)
+  })
+
+  it("a tap's wait ends only when its own seek is actually heard", () => {
+    const wait = new WordTapVoiceWait(8)
+    // The old performance playing at the tap is not the sought word.
+    expect(wait.heard(7, true, false)).toBe(false)
+    // The seek's generation arrives while transport is still seeking; its
+    // buffering spell has not been reported yet, so releasing here let the
+    // whole-page cover flash when buffering began a beat later.
+    expect(wait.heard(8, true, false, false)).toBe(false)
+    expect(wait.heard(8, true, true, false)).toBe(false)
+    expect(wait.heard(8, true, false, true)).toBe(true)
+  })
+
+  it('a cold chapter start lands when its buffering spell has been seen', () => {
+    const wait = new WordTapVoiceWait(3)
+    expect(wait.heard(0, false, true, false)).toBe(false)
+    expect(wait.heard(0, true, false, true)).toBe(true)
   })
 })
 

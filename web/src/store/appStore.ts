@@ -66,6 +66,7 @@ import { hasPlaybackSession, nextPlaybackSession } from './playbackSession'
 import {
   readerHighlightKey,
   readerHighlightState,
+  WordTapVoiceWait,
 } from '../ui/reader/ReaderHighlightState'
 import {
   BOOKMARKS_LAYER,
@@ -405,7 +406,9 @@ class AppStore {
       this.state = { ...this.state, player: ps, playbackSession: hasPlaybackSession(this.playbackSessionSurah, ps) }
       this.recomputeActive(ps)
       // A word tap's wait ends the first time its landed seek is audible.
-      if (this.state.wordTapAwaitingVoice && this.wordTapLanded && ps.isPlaying && !ps.isBuffering) {
+      if (this.wordTapWait?.heard(
+        ps.inkGeneration ?? 0, ps.isPlaying, ps.isBuffering, ps.advances !== false,
+      )) {
         this.endWordTapWait()
       }
 
@@ -1177,12 +1180,13 @@ class AppStore {
     await player.seekToAyah(ayah)
   }
 
-  /** Whether the tapped word's seek has been issued (Android `WordTapVoiceWait`). */
-  private wordTapLanded = false
+  /** Watches the tapped word's performance until it is heard (Android `WordTapVoiceWait`). */
+  private wordTapWait: WordTapVoiceWait | null = null
   private wordTapTimer: number | null = null
 
   private beginWordTapWait() {
     this.endWordTapWait()
+    this.wordTapWait = new WordTapVoiceWait((this.state.player.inkGeneration ?? 0) + 1)
     this.set({ wordTapAwaitingVoice: true })
     // Bounded: a seek that never plays cannot hold the cover off forever.
     this.wordTapTimer = window.setTimeout(() => this.endWordTapWait(), WORD_TAP_VOICE_WAIT_MAX_MS)
@@ -1191,7 +1195,7 @@ class AppStore {
   private endWordTapWait() {
     if (this.wordTapTimer != null) window.clearTimeout(this.wordTapTimer)
     this.wordTapTimer = null
-    this.wordTapLanded = false
+    this.wordTapWait = null
     if (this.state.wordTapAwaitingVoice) this.set({ wordTapAwaitingVoice: false })
   }
 
@@ -1222,7 +1226,6 @@ class AppStore {
       this.noteInkRestart(ayah, 0)
       await player.playFrom(ayah, false)
     }
-    this.wordTapLanded = true
     const surahId = this.state.content?.surah.id
     if (surahId != null) this.rememberListened(surahId, ayah)
     this.set({ followEnabled: true })
@@ -1367,7 +1370,6 @@ class AppStore {
       if (this.state.player.isPlaying) this.beginWordTapWait()
       this.noteInkRestart(action.ayah, action.positionMs)
       await player.seekToWord(action.ayah, action.positionMs)
-      this.wordTapLanded = true
     } else if (action.kind === 'ayah') {
       await this.seekToAyah(action.ayah)
     }

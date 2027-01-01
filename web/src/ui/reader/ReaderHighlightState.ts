@@ -126,6 +126,29 @@ export class StreamWaitRelease {
 }
 
 /**
+ * A word tap's own wait, from the tap until the sought word is heard
+ * (Android `WordTapVoiceWait`).
+ *
+ * The stream-wait cover is for a wait the reader did not choose; while a word
+ * tap's own seek is loading the page keeps the ordinary recitation look. The
+ * wait ends only once playback actually advances past the seek: a buffering
+ * spell or the new ink generation lands it, and transport must be sounding
+ * (`advances` is false while the browser's seek is still in flight, before its
+ * buffering event arrives — releasing there let the cover flash on every tap).
+ */
+export class WordTapVoiceWait {
+  private landed = false
+
+  constructor(private readonly activation: number) {}
+
+  /** True once the tapped performance is audibly playing. */
+  heard(inkId: number, isPlaying: boolean, isBuffering: boolean, advances = true): boolean {
+    if (inkId >= this.activation || isBuffering) this.landed = true
+    return this.landed && isPlaying && !isBuffering && advances
+  }
+}
+
+/**
  * Whether buffering puts the page under the stream-wait cover. A word tap's
  * own download is not that wait: until its sought word is heard the page keeps
  * the ordinary recitation look (Android `streamWaitEngages`).
