@@ -99,12 +99,15 @@ class ReaderHeaderPanelTest {
     }
 
     @Test
-    fun aQuickSettingsSubpageStepsStraightBackToItsRow() {
+    fun reciterStepsBackToQuickSettingsBeforeThePanelCloses() {
         val state = ReaderHeaderState()
-        state.open(HeaderPanel.RECITERS)
+        state.toggle()
+        state.enter(HeaderPanel.RECITERS)
+        state.back()
+        assertTrue(state.isOpen)
+        assertEquals(HeaderPanel.MORE, state.page)
         state.back()
         assertFalse(state.isOpen)
-        assertEquals(HeaderPanel.RECITERS, state.page)
     }
 
     @Test

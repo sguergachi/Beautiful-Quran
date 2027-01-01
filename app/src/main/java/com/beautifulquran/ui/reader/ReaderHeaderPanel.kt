@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
@@ -97,7 +98,6 @@ internal class ReaderHeaderState {
         private set
     var isOpen by mutableStateOf(false)
         private set
-    private var rootedInMore = true
 
     /** The header's height, where the panel hangs from. */
     var barHeightPx by mutableIntStateOf(0)
@@ -112,15 +112,7 @@ internal class ReaderHeaderState {
     /** Opens at More's list, or folds. */
     fun toggle() {
         if (isOpen) return close()
-        rootedInMore = true
         page = HeaderPanel.MORE
-        isOpen = true
-    }
-
-    /** Bottom quick settings open directly on a subpage; Back returns to their row. */
-    fun open(panel: HeaderPanel) {
-        rootedInMore = false
-        page = panel
         isOpen = true
     }
 
@@ -131,7 +123,7 @@ internal class ReaderHeaderState {
 
     /** One step out: from a page to More's list, and from there away. */
     fun back() {
-        if (rootedInMore && page != HeaderPanel.MORE) page = HeaderPanel.MORE else close()
+        if (page != HeaderPanel.MORE) page = HeaderPanel.MORE else close()
     }
 
     fun close() {
@@ -461,7 +453,7 @@ private fun Modifier.touchBeyond(room: Dp) = layout { measurable, constraints ->
 
 /**
  * What can be done here, then, under a hairline, the settings worth changing
- * without leaving the page, and last the way to all of them. The reciter has its own button below.
+ * without leaving the page, and last the way to all of them. Reciter is the first of those pages.
  */
 @Composable
 private fun MoreOptions(
@@ -493,6 +485,7 @@ private fun MoreOptions(
             color = QuranTheme.ink.hairline,
         )
     }
+    PanelRow("Reciter", Icons.Outlined.Person, opens = true) { onEnter(HeaderPanel.RECITERS) }
     PanelRow("Customize", AaGlyph, opens = true) { onEnter(HeaderPanel.CUSTOMIZE) }
     PanelRow("Playback", Icons.Outlined.PlayCircle, opens = true) { onEnter(HeaderPanel.PLAYBACK) }
     PanelRow("All settings", Icons.Outlined.Settings, opens = true, onClick = onAllSettings)

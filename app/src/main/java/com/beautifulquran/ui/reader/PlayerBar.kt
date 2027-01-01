@@ -247,10 +247,6 @@ internal fun PlayerBar(
                         QuickSettingsToggle(
                             state = quickSettingsState,
                             enabled = enabled,
-                            onOpen = { page ->
-                                pickerState.open = false
-                                quickSettingsState.open(page)
-                            },
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad)

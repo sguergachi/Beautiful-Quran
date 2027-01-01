@@ -980,11 +980,11 @@ on the Mushaf's fixed bands. While reciting the name is faded and untouchable
 as before, so the picker opens only at rest.
 
 Settings → Developer → **Bottom quick settings (experimental)** replaces the
-reciter name with **Reciter / Customize / Playback** in the same fixed band.
-Each opens its subpage in the shared paper panel above the transport and turns
-the row into **Close** without moving the transport. Close, Back, or an outside
-touch restores the three buttons. Reciter keeps the same favourite rows and
-catalog link, and a choice settles before folding. The preference persists, but
+reciter name with one centered horizontal **⋯** in the same fixed band. It opens
+the quick-settings menu above the transport and draws into **×** without moving
+the transport. **Reciter** is a subpage beside Customize and Playback, with the
+same favourite rows and catalog link; a choice settles before folding. Close or
+an outside touch folds the menu, while Back steps out of a subpage first. The preference persists, but
 only counts in developer mode; switching the experiment or developer mode off
 restores the original reciter picker.
 

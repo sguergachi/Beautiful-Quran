@@ -395,7 +395,7 @@ private fun DeveloperSection(
         checkParams = checkParams,
         checkPaintToken = checkPaintToken,
     )
-    Caption("Reciter, Customize and Playback replace the reciter line; developer mode off restores it.")
+    Caption("A centered horizontal ⋯ replaces the reciter line; developer mode off restores it.")
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
