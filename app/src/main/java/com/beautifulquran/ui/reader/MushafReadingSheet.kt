@@ -227,6 +227,8 @@ internal fun MushafReadingSheet(
     playingChapterLabel: String = "",
     playingAyahLabel: String = "",
     onBackToPlaying: () -> Unit = {},
+    /** The pill's ×: leave the other chapter and select the verse on this leaf. */
+    onSelectCurrentVerse: () -> Unit = {},
     /** The reader's More panel, which this layout raises from its transport. */
     morePanel: ReaderHeaderState,
     morePanelContent: @Composable (room: ClosedRange<Dp>, modifier: Modifier) -> Unit,
@@ -458,6 +460,7 @@ internal fun MushafReadingSheet(
                             chapterLabel = playingChapterLabel,
                             ayahLabel = playingAyahLabel,
                             onClick = { if (enabled) onBackToPlaying() },
+                            onDismiss = { if (enabled) onSelectCurrentVerse() },
                         ) {
                             ReciterNameButton(
                                 name = reciterName,

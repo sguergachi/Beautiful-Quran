@@ -72,6 +72,8 @@ class PinnedPlaybackHost {
     /** The reader's page is not on the playing chapter ([BackToPlaying]). */
     var backToPlaying by mutableStateOf(false)
     var onBackToPlaying: () -> Unit = {}
+    /** The pill's ×: leave the other chapter and select the verse on this page. */
+    var onSelectCurrentVerse: () -> Unit = {}
 
     /** A verse is loaded and search is not covering the chapter list. */
     var coverSession by mutableStateOf(false)
@@ -205,6 +207,11 @@ internal fun PinnedChapterPlayback(
                             onCover -> host.onOpenNowPlaying()
                             host.enabled -> host.onBackToPlaying()
                         }
+                    },
+                    onDismiss = if (onCover) {
+                        null
+                    } else {
+                        { if (host.enabled) host.onSelectCurrentVerse() }
                     },
                 )
             },
