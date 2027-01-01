@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
@@ -60,11 +61,13 @@ import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.togglePinned
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
 import com.beautifulquran.domain.applyReadingMode
 import com.beautifulquran.domain.showsScrollChrome
 import com.beautifulquran.ui.settings.CustomizeDetails
+import com.beautifulquran.ui.settings.CustomizeField
 import com.beautifulquran.ui.settings.PlaybackOptions
 import com.beautifulquran.ui.settings.SectionLabel
 import com.beautifulquran.ui.settings.TextSizeControl
@@ -81,7 +84,7 @@ import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.quietClickable
 
 /** What the panel shows: More's list, or a page opened from it. */
-internal enum class HeaderPanel { MORE, CUSTOMIZE, PLAYBACK }
+internal enum class HeaderPanel { MORE, RECITERS, CUSTOMIZE, PLAYBACK }
 
 /**
  * The reader's one More panel, hoisted for Back and outside touches. In Scroll
@@ -269,6 +272,7 @@ internal fun MoreCloseButton(
  */
 internal fun panelRoom(page: HeaderPanel, room: ClosedRange<Dp>): ClosedRange<Dp> = when (page) {
     HeaderPanel.MORE -> minOf(ReciterPickerMinHeight, room.start)..room.start
+    HeaderPanel.RECITERS -> 0.dp..room.start
     HeaderPanel.CUSTOMIZE -> room.start..room.start
     HeaderPanel.PLAYBACK -> room
 }
@@ -288,6 +292,9 @@ internal fun ReaderHeaderPanels(
     /** Null where verses cannot be gathered. */
     onShare: (() -> Unit)?,
     onOpenSettings: () -> Unit,
+    reciterPicks: ReciterQuickPicks? = null,
+    onSelectReciter: (Reciter) -> Unit = {},
+    onViewAllReciters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     fun leave(open: () -> Unit) {
@@ -324,6 +331,14 @@ internal fun ReaderHeaderPanels(
                     onAllSettings = { leave(onOpenSettings) },
                     onEnter = state::enter,
                 )
+                HeaderPanel.RECITERS -> if (reciterPicks != null) {
+                    ReciterQuickChoices(
+                        picks = reciterPicks,
+                        shown = state.isOpen,
+                        onSelect = onSelectReciter,
+                        onViewAll = onViewAllReciters,
+                    )
+                }
                 HeaderPanel.PLAYBACK -> {
                     PlaybackOptions(
                         settings = settings,
@@ -387,6 +402,7 @@ private fun PanelHeading(page: HeaderPanel, onBack: () -> Unit) {
     val inside = page != HeaderPanel.MORE
     val title = when (page) {
         HeaderPanel.MORE -> "More"
+        HeaderPanel.RECITERS -> "Reciter"
         HeaderPanel.CUSTOMIZE -> "Customize"
         HeaderPanel.PLAYBACK -> "Playback"
     }
@@ -437,7 +453,7 @@ private fun Modifier.touchBeyond(room: Dp) = layout { measurable, constraints ->
 
 /**
  * What can be done here, then, under a hairline, the settings worth changing
- * without leaving the page, and last the way to all of them. The reciter has its own button below.
+ * without leaving the page, and last the way to all of them. Reciter is the first of those pages.
  */
 @Composable
 private fun MoreOptions(
@@ -469,6 +485,7 @@ private fun MoreOptions(
             color = QuranTheme.ink.hairline,
         )
     }
+    PanelRow("Reciter", Icons.Outlined.Person, opens = true) { onEnter(HeaderPanel.RECITERS) }
     PanelRow("Customize", AaGlyph, opens = true) { onEnter(HeaderPanel.CUSTOMIZE) }
     PanelRow("Playback", Icons.Outlined.PlayCircle, opens = true) { onEnter(HeaderPanel.PLAYBACK) }
     PanelRow("All settings", Icons.Outlined.Settings, opens = true, onClick = onAllSettings)
@@ -480,38 +497,40 @@ private fun CustomizeOptions(
     onUpdate: ((Settings) -> Settings) -> Unit,
 ) {
     val scroll = showsScrollChrome(settings.readingLayout)
-    // Size, theme and view all stand in the half without scrolling. The slider
-    // runs from a small A to a large one, so it needs no heading.
-    if (scroll) {
-        TextSizeControl(
-            scale = settings.fontScale,
-            onScale = { value -> onUpdate { it.copy(fontScale = value) } },
-        )
-    }
-    PanelSection("Theme", top = if (scroll) 8.dp else 0.dp)
+    PanelSection("Theme", top = 0.dp)
     ThemeSlips(
         // What the screen wears, so the halo crosses in the same dissolve.
         selected = LocalThemeMode.current,
         onSelect = { mode -> onUpdate { it.copy(themeMode = mode) } },
     )
-    PanelSection("View", top = 10.dp)
-    InkCircledChoiceRow(
-        entries = if (scroll) VIEW_MODES else MUSHAF_VIEW_MODES,
-        selected = settings.readingMode,
-        label = { mode ->
-            when (mode) {
-                ReadingMode.ARABIC_ONLY -> "Arabic"
-                ReadingMode.ENGLISH_ONLY -> "English"
-                ReadingMode.ARABIC_ENGLISH -> "Both"
-            }
-        },
-        onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
-    )
+    PanelSection("Reading", top = 14.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The small and large A name this dial without another heading.
+        if (scroll) {
+            TextSizeControl(
+                scale = settings.fontScale,
+                onScale = { value -> onUpdate { it.copy(fontScale = value) } },
+            )
+        }
+        CustomizeField("View") {
+            InkCircledChoiceRow(
+                entries = if (scroll) VIEW_MODES else MUSHAF_VIEW_MODES,
+                selected = settings.readingMode,
+                label = { mode ->
+                    when (mode) {
+                        ReadingMode.ARABIC_ONLY -> "Arabic"
+                        ReadingMode.ENGLISH_ONLY -> "English"
+                        ReadingMode.ARABIC_ENGLISH -> "Both"
+                    }
+                },
+                onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
+            )
+        }
+    }
     CustomizeDetails(
         settings = settings,
         onUpdate = onUpdate,
         section = { PanelSection(it, top = 14.dp) },
-        toggleLead = 16.dp,
         toggleGap = 4.dp,
     )
     // Air under the last row, before the page shows through.
@@ -520,7 +539,7 @@ private fun CustomizeOptions(
 
 /** Customize's four themes on one line: each slip of paper over its name. */
 @Composable
-private fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+internal fun ThemeSlips(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val view = LocalView.current
     val gold = QuranTheme.accents.gold
     Row(Modifier.fillMaxWidth().edgeToEdge(ThemeMode.entries.size, SlipWidth).selectableGroup()) {

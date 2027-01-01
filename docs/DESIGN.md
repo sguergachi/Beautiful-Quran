@@ -974,6 +974,17 @@ screen (the scroll bar's cap likewise counts its measured body and the whole
 panel, heading included). The leaf is never re-set for it: the English book's pagination depends
 on the Mushaf's fixed bands. While reciting the name is faded and untouchable
 as before, so the picker opens only at rest.
+
+Settings → Developer → **Bottom quick settings (experimental)** replaces the
+reciter name with one centered horizontal **⋯** in the same fixed band. It opens
+the quick-settings menu above the transport and draws into **×** without moving
+the transport. **Reciter** is a subpage beside Customize and Playback, with the
+same favourite rows and catalog link; a choice settles before folding. Close or
+an outside touch folds the menu, while Back steps out of a subpage first. Its
+control is centred with equal space on both sides, including beside Ink Lab.
+The preference persists and stays active outside developer mode; only its
+switch lives there. Turning it off restores the original reciter picker.
+
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the
 bar grows only by the panel's measured height, and the reading column clears
@@ -2242,17 +2253,23 @@ repeated: its name is already a button on this screen. Customize and Playback
 open inside the panel: the ink crosses sideways, deeper or back, while the paper
 eases to the new page's height: half the window, or for Playback as much more as
 it needs, up to four fifths. Customize stops at half and scrolls inside it, because the page left showing is the
-preview of what is being changed. Text size, theme and view stand in that half
-without scrolling, so the size slider carries no heading. The page's
+preview of what is being changed. Theme, text size and view stand in that half
+without scrolling, so the size slider carries no subheading there. The page's
 heading leads back to the list, and so does the system's Back; from the list
 Back closes.
 
-**Customize** holds what is changed most while reading: text size, theme (four
-paper slips on one line, the chosen one in a gold line and soft halo standing
-off its edge), view and layout; then, below the half, every other option
-of the Customize leaf, drawn by the same code (`CustomizeDetails`) so the two
-never differ. Choosing the other layout folds the panel
-first, then changes the page, because the bar it came from is about to go.
+**Customize** holds what is changed most while reading. **Theme** is four paper
+slips on one line, the chosen one in a gold line and soft halo standing off its
+edge. **Reading** groups the frequently adjusted text size ahead of view, which
+determines the content controls below. View offers Arabic or English; the
+retired bilingual preference migrates to Arabic. **Page content** moves from
+meaning to commentary: ayah translation and its selector, tafsir and its
+selector, then verse annotations last. Dependent
+choices indent under their switch. **Page details** keeps the related numeral
+scripts together before the ayah-selector side. Sound stands last. The compact
+panel and full leaf draw every option after view through
+`CustomizeDetails`, so the two never differ. Choosing the other layout folds the
+panel first, then changes the page, because the bar it came from is about to go.
 
 Mushaf has no header. The mark at the end of its transport is **More**, and the
 same panel rises from the transport as its reciter list does. Only one of the
@@ -2401,10 +2418,8 @@ deleted: voices and their downloads are one list, so there is no separate
 Download manager. Favorites are the voices the player's picker offers. The
 original seven voices begin as favorites when this preference does not exist;
 an explicitly empty favorite set stays empty. Main Settings uses no section
-labels. Text size,
-transliteration, and ayah translation live in Customize with theme, view,
-layout, numeral scripts, verse annotations, the ayah-selector side, and
-word-by-word English under Arabic.
+labels. Text size and ayah translation live in Customize with theme, view,
+layout, numeral scripts, tafsir, verse annotations, and the ayah-selector side.
 On the scrolling reader, pinching the scripture changes text size through the
 same nine stops as Customize and keeps the current verse on its reading line.
 The mushaf does not respond: its hand is a property of the fixed page grid, not
@@ -2414,24 +2429,19 @@ Junicode, gold verse marks, and the folio — so each choice shows what the
 sheet will look like. The leaf stays pinned at the top while the choices
 scroll; a paper dissolve feathers the scroll edge under the leaf, edge to
 edge across the sheet, so rising rows never clip hard. With verse annotations on, it carries a sample ḥāshiya in the
-scribe's italic under the verse. Word-by-word on paints a few interlinear
-glosses under the Arabic tiles. Scroll shows the collapsed ayah-rail dashes
+scribe's italic under the verse. Scroll shows the collapsed ayah-rail dashes
 on the chosen left or right edge; Mushaf has none. The verse mark sits
 vertically centred on the Arabic line, or glued to the last English word
 in English-only — same as the reader. Arabic-only and English-only carry
 the next verse after the folio, using a real page turn (56:76 ends 536,
-56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of that Both page (with gloss
-and a note) and the mushaf miniature, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
+56:77 opens 537); in Arabic-only the translation, when on, takes its place. The leaf height is the max of the Arabic and English scroll pages at the largest text size
+and the mushaf miniatures, so no setting resizes it. Type is a ~4/5 miniature of the reader (Hafs 24, lyric 18,
 translation 13) so the leaf does not wear full-page sizes. The
 hairline is the leaf's edge, not a card.
-Mushaf hides view, verse annotations, the ayah-selector side, word-by-word,
+Mushaf hides view, verse annotations, the ayah-selector side,
 and the verse-number script — a printed page has no annotation margin, no
 rail, no English under the type, and its own circled QCF marks.
 
-- **Arabic & English** — Arabic flows right-to-left, the English gloss under
-  each word; optional transliteration; the flowing translation below. With
-  word-by-word off the Arabic is set exactly as in the Arabic view: one flowing
-  line with ordinary word spaces, never spaced tiles with nothing under them.
 - **Arabic** — the Hafs line only, with the trailing verse mark.
 - **English** — the gloss becomes the lyric line itself, flowing
   left-to-right and lighting word-by-word on the same timings.
@@ -2444,8 +2454,8 @@ rail, no English under the type, and its own circled QCF marks.
   it; the mark at its end (Android the Reciters wheel, web the word Download or Delete)
   downloads without choosing, stops one that is coming, or deletes after asking. While one
   is coming its second line says `38% downloaded` or `Interrupted, trying again · 38%`
-  (`textProgress`), and on Android its ring fills. Customize offers the downloaded
-  translations under Ayah translation.
+  (`textProgress`), and on Android its ring fills. Whenever Ayah translation is on,
+  Customize offers every translation under it; choosing one also downloads it as needed.
 - **Ayah translation** is one choice for every scroll view: the flowing
   translation stands under the Arabic, or under the English lyric, 12 dp below.
 - **Mushaf** — a printed Madinah leaf in the QCF V2 page face. Choosing it

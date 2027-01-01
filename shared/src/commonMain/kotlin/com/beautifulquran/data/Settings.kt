@@ -161,6 +161,8 @@ data class Settings(
      *  repeatedly tapping the Settings logo; persisted so the reader can
      *  honour it. See docs/ROOT_VIEWER.md and docs/TIMINGS_LAB.md. */
     val developerModeEnabled: Boolean = false,
+    /** Developer experiment: replace the reciter line with bottom quick settings. */
+    val quickSettingsEnabled: Boolean = false,
     /** Opt-in to the separate AI-reviewed English prose artifact. */
     val aiEnglishAlignmentEnabled: Boolean = false,
     /** Developer A/B of the English type; readers always get [BookTypeface.JUNICODE]. */
@@ -181,6 +183,10 @@ data class Settings(
     /** Disabling developer mode also disables this experiment, retaining its preference. */
     val useAiEnglishAlignment: Boolean
         get() = developerModeEnabled && aiEnglishAlignmentEnabled
+
+    /** Once enabled, quick settings stay on until explicitly switched off. */
+    val useQuickSettings: Boolean
+        get() = quickSettingsEnabled
 
     /** The typeface actually set: the A/B choice only counts in developer mode. */
     val activeBookTypeface: BookTypeface

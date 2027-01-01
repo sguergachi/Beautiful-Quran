@@ -389,6 +389,16 @@ private fun DeveloperSection(
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(
+        label = "Bottom quick settings (experimental)",
+        checked = settings.quickSettingsEnabled,
+        onChange = { enabled -> viewModel.settings.update { it.copy(quickSettingsEnabled = enabled) } },
+        checkParams = checkParams,
+        checkPaintToken = checkPaintToken,
+    )
+    Caption("A centered horizontal ⋯ replaces the reciter line. Once enabled, it stays on until you switch it off here.")
+
+    Spacer(Modifier.height(20.dp))
+    ToggleRow(
         label = "AI-approved English mappings",
         checked = settings.aiEnglishAlignmentEnabled,
         onChange = { enabled -> viewModel.settings.update { it.copy(aiEnglishAlignmentEnabled = enabled) } },

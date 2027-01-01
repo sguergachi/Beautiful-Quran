@@ -38,6 +38,14 @@ class CustomizePolicyTest {
     }
 
     @Test
+    fun `scroll view offers Arabic or English only`() {
+        assertEquals(
+            listOf(ReadingMode.ARABIC_ONLY, ReadingMode.ENGLISH_ONLY),
+            VIEW_MODES,
+        )
+    }
+
+    @Test
     fun `entering mushaf from English keeps the reader in English`() {
         val next = applyReadingLayout(
             Settings().copy(readingMode = ReadingMode.ENGLISH_ONLY),

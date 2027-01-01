@@ -67,6 +67,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextGeometricTransform
@@ -84,11 +85,10 @@ import com.beautifulquran.data.PageNumberScript
 import com.beautifulquran.data.ReadingLayout
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
-import com.beautifulquran.data.ThemeMode
 import com.beautifulquran.data.TafsirEdition
+import com.beautifulquran.data.model.TranslationEdition
 import com.beautifulquran.data.VerseNumberScript
 import com.beautifulquran.domain.source
-import com.beautifulquran.domain.translationsKept
 import com.beautifulquran.domain.withTafsir
 import com.beautifulquran.domain.withTranslation
 import com.beautifulquran.domain.ENGLISH_LEAF_TEXTS
@@ -108,13 +108,13 @@ import com.beautifulquran.domain.showsPreviewAyahRail
 import com.beautifulquran.domain.showsPreviewWordGloss
 import com.beautifulquran.domain.showsScrollChrome
 import com.beautifulquran.domain.showsVerseNumberChrome
-import com.beautifulquran.domain.showsWordGlossChrome
 import com.beautifulquran.ui.reader.AyahNumberMark
 import com.beautifulquran.ui.reader.MushafRunningHead
 import com.beautifulquran.ui.reader.mushafHeadStyle
 import com.beautifulquran.ui.reader.MushafCell
 import com.beautifulquran.ui.reader.MushafQcfFonts
 import com.beautifulquran.ui.reader.PageBreak
+import com.beautifulquran.ui.reader.ThemeSlips
 import com.beautifulquran.ui.reader.englishProseStyle
 import com.beautifulquran.ui.reader.englishSetProse
 import com.beautifulquran.ui.reader.englishSoftWrap
@@ -192,7 +192,6 @@ private fun CustomizeReveal(
 internal val VIEW_MODES = listOf(
     ReadingMode.ARABIC_ONLY,
     ReadingMode.ENGLISH_ONLY,
-    ReadingMode.ARABIC_ENGLISH,
 )
 
 private val PAGE_SCRIPTS = listOf(
@@ -277,59 +276,52 @@ internal fun CustomizeScreen(
                 .padding(horizontal = 28.dp),
         ) {
         Section("Theme")
-        Spacer(Modifier.height(2.dp))
-        ThemeMode.entries.forEach { mode ->
-            SelectRow(
-                label = mode.label,
-                selected = LocalThemeMode.current == mode,
-                onClick = { onUpdate { it.copy(themeMode = mode) } },
-                trailing = { ThemeColorPreview(mode = mode) },
-            )
-        }
-
-        // Above View: these two set the shape of the page, and the hand is
-        // read off the preview the same way the layout is. The dial sat below
-        // View and below the English choice, which put the one control the
-        // reader is most likely to reach for behind the ones they set once.
-        //
-        // The mushaf leaf sets its own hand from the page grid — the text
-        // dial is a scroll-layout control and has nothing to turn there.
-        CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
-            Section("Text size")
-            TextSizeControl(
-                scale = settings.fontScale,
-                onScale = { value -> onUpdate { it.copy(fontScale = value) } },
-            )
-        }
-
-        // A leaf may be set in either language, but never in both — see
-        // MUSHAF_VIEW_MODES.
-        Section("View")
-        InkCircledChoiceRow(
-            entries = if (settings.readingLayout == ReadingLayout.MUSHAF) {
-                MUSHAF_VIEW_MODES
-            } else {
-                VIEW_MODES
-            },
-            selected = settings.readingMode,
-            params = brushParams,
-            paintToken = paintToken,
-            label = { mode ->
-                when (mode) {
-                    ReadingMode.ARABIC_ONLY -> "Arabic"
-                    ReadingMode.ENGLISH_ONLY -> "English"
-                    ReadingMode.ARABIC_ENGLISH -> "Both"
-                }
-            },
-            onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
+        ThemeSlips(
+            selected = LocalThemeMode.current,
+            onSelect = { mode -> onUpdate { it.copy(themeMode = mode) } },
         )
+
+        Section("Reading")
+        // Size is adjusted often; View determines which content controls apply below.
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            // The mushaf leaf's hand comes from its fixed page grid.
+            CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
+                CustomizeField("Text size") {
+                    TextSizeControl(
+                        scale = settings.fontScale,
+                        onScale = { value -> onUpdate { it.copy(fontScale = value) } },
+                    )
+                }
+            }
+
+            // A leaf may be set in either language, but never in both.
+            CustomizeField("View") {
+                InkCircledChoiceRow(
+                    entries = if (settings.readingLayout == ReadingLayout.MUSHAF) {
+                        MUSHAF_VIEW_MODES
+                    } else {
+                        VIEW_MODES
+                    },
+                    selected = settings.readingMode,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { mode ->
+                        when (mode) {
+                            ReadingMode.ARABIC_ONLY -> "Arabic"
+                            ReadingMode.ENGLISH_ONLY -> "English"
+                            ReadingMode.ARABIC_ENGLISH -> "Both"
+                        }
+                    },
+                    onSelect = { mode -> onUpdate { applyReadingMode(it, mode) } },
+                )
+            }
+        }
 
         CustomizeDetails(
             settings = settings,
             onUpdate = onUpdate,
             section = { Section(it) },
-            toggleLead = 20.dp,
-            toggleGap = 12.dp,
+            toggleGap = 4.dp,
             brushParams = brushParams,
             paintToken = paintToken,
             checkParams = checkParams,
@@ -342,18 +334,32 @@ internal fun CustomizeScreen(
     }
 }
 
+/** A named control inside a section, quieter than the section's own heading. */
+@Composable
+internal fun CustomizeField(label: String, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = QuranTheme.ink.secondary,
+        )
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
+}
+
 /**
- * Every Customize option after theme, layout, text size and view. The leaf and
- * the reader's More panel both draw it, each with its own [section] headings
- * and row spacing, so an option added here is in both.
+ * Every Customize option after theme, text size and view. The leaf and the
+ * reader's More panel both draw it, each with its own [section] headings and
+ * row spacing, so an option added here is in both.
  */
 @Composable
 internal fun CustomizeDetails(
     settings: Settings,
     onUpdate: ((Settings) -> Settings) -> Unit,
     section: @Composable (String) -> Unit,
-    /** Paper before the toggles, and between them. */
-    toggleLead: Dp,
+    /** Paper between the page-content switches. */
     toggleGap: Dp,
     brushParams: BrushCircleParams = brushCircleParams(BrushCircleStyle.BASELINE),
     paintToken: Int = 0,
@@ -367,41 +373,28 @@ internal fun CustomizeDetails(
         settings.readingLayout == ReadingLayout.MUSHAF &&
             settings.readingMode == ReadingMode.ENGLISH_ONLY,
     ) {
-        section("English")
-        InkCircledChoiceRow(
-            entries = ENGLISH_LEAF_TEXTS,
-            selected = settings.englishLeafText,
-            params = brushParams,
-            paintToken = paintToken,
-            label = { text ->
-                when (text) {
-                    EnglishLeafText.TRANSLATION -> "Translation"
-                    EnglishLeafText.GLOSS -> "Word by word"
-                }
-            },
-            onSelect = { text -> onUpdate { it.copy(englishLeafText = text) } },
-        )
+        Spacer(Modifier.height(18.dp))
+        CustomizeField("English") {
+            InkCircledChoiceRow(
+                entries = ENGLISH_LEAF_TEXTS,
+                selected = settings.englishLeafText,
+                params = brushParams,
+                paintToken = paintToken,
+                label = { text ->
+                    when (text) {
+                        EnglishLeafText.TRANSLATION -> "Translation"
+                        EnglishLeafText.GLOSS -> "Word by word"
+                    }
+                },
+                onSelect = { text -> onUpdate { it.copy(englishLeafText = text) } },
+            )
+        }
     }
 
-    // The scroll layout's toggles share one vertical rhythm: a single
-    // stand-off before the group, then one even gap between rows —
-    // the old layout gapped 20dp before some rows and nothing between
-    // Transliteration and Ayah translation.
     CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
-        Spacer(Modifier.height(toggleLead))
+        section("Page content")
         Column(verticalArrangement = Arrangement.spacedBy(toggleGap)) {
-            CustomizeReveal(
-                settings.readingLayout == ReadingLayout.SCROLL &&
-                    settings.readingMode == ReadingMode.ARABIC_ENGLISH,
-            ) {
-                ToggleRow(
-                    label = "Transliteration",
-                    checked = settings.showTransliteration,
-                    onChange = { value -> onUpdate { it.copy(showTransliteration = value) } },
-                    checkParams = checkParams,
-                    checkPaintToken = checkPaintToken,
-                )
-            }
+            // Meaning first, then commentary; marginal notes stay last.
             ToggleRow(
                 label = "Ayah translation",
                 checked = settings.showTranslation,
@@ -409,36 +402,19 @@ internal fun CustomizeDetails(
                 checkParams = checkParams,
                 checkPaintToken = checkPaintToken,
             )
-            // More are downloaded in Settings, under Translations & tafsir.
-            val translations = settings.translationsKept()
-            CustomizeReveal(settings.showTranslation && translations.size > 1) {
+            // Choosing a translation also asks for its download, as on Translations & tafsir.
+            CustomizeReveal(settings.showTranslation) {
                 InkCircledChoiceRow(
-                    entries = translations,
+                    entries = TranslationEdition.entries,
                     selected = settings.translationEdition,
+                    modifier = Modifier.padding(start = 16.dp),
                     params = brushParams,
                     paintToken = paintToken,
+                    textStyle = MaterialTheme.typography.bodyMedium,
                     label = { it.source.name },
                     onSelect = { edition -> onUpdate { it.withTranslation(edition) } },
                 )
             }
-            CustomizeReveal(
-                showsWordGlossChrome(settings.readingLayout, settings.readingMode),
-            ) {
-                ToggleRow(
-                    label = "Word-by-word translation",
-                    checked = settings.showWordGloss,
-                    onChange = { v -> onUpdate { it.copy(showWordGloss = v) } },
-                    checkParams = checkParams,
-                    checkPaintToken = checkPaintToken,
-                )
-            }
-            ToggleRow(
-                label = "Verse annotations",
-                checked = settings.annotationsEnabled,
-                onChange = { v -> onUpdate { it.copy(annotationsEnabled = v) } },
-                checkParams = checkParams,
-                checkPaintToken = checkPaintToken,
-            )
             ToggleRow(
                 label = "Tafsir",
                 checked = settings.tafsirEnabled,
@@ -450,65 +426,80 @@ internal fun CustomizeDetails(
                 InkCircledChoiceRow(
                     entries = TafsirEdition.entries,
                     selected = settings.tafsirEdition,
+                    modifier = Modifier.padding(start = 16.dp),
                     params = brushParams,
                     paintToken = paintToken,
+                    textStyle = MaterialTheme.typography.bodyMedium,
                     label = { it.source.scholar },
                     onSelect = { edition -> onUpdate { it.withTafsir(edition) } },
                 )
             }
+            ToggleRow(
+                label = "Verse annotations",
+                checked = settings.annotationsEnabled,
+                onChange = { v -> onUpdate { it.copy(annotationsEnabled = v) } },
+                checkParams = checkParams,
+                checkPaintToken = checkPaintToken,
+            )
         }
     }
 
-    CustomizeReveal(
-        showsVerseNumberChrome(settings.readingLayout, settings.readingMode),
-    ) {
-        section("Verse numbers")
-        InkCircledChoiceRow(
-            entries = VerseNumberScript.entries,
-            selected = settings.verseNumberScript,
-            params = brushParams,
-            paintToken = paintToken,
-            label = { script ->
-                when (script) {
-                    VerseNumberScript.ARABIC -> "Arabic"
-                    VerseNumberScript.ENGLISH -> "English"
-                }
-            },
-            onSelect = { script -> onUpdate { it.copy(verseNumberScript = script) } },
-        )
-    }
-
-    section("Page numbers")
-    InkCircledChoiceRow(
-        entries = PAGE_SCRIPTS,
-        selected = settings.pageNumberScript,
-        params = brushParams,
-        paintToken = paintToken,
-        label = { script ->
-            when (script) {
-                PageNumberScript.BOTH -> "Both"
-                PageNumberScript.ARABIC -> "Arabic"
-                PageNumberScript.ENGLISH -> "English"
+    section("Page details")
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        CustomizeReveal(
+            showsVerseNumberChrome(settings.readingLayout, settings.readingMode),
+        ) {
+            CustomizeField("Verse numbers") {
+                InkCircledChoiceRow(
+                    entries = VerseNumberScript.entries,
+                    selected = settings.verseNumberScript,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { script ->
+                        when (script) {
+                            VerseNumberScript.ARABIC -> "Arabic"
+                            VerseNumberScript.ENGLISH -> "English"
+                        }
+                    },
+                    onSelect = { script -> onUpdate { it.copy(verseNumberScript = script) } },
+                )
             }
-        },
-        onSelect = { script -> onUpdate { it.copy(pageNumberScript = script) } },
-    )
+        }
 
-    CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
-        section("Ayah selector")
-        InkCircledChoiceRow(
-            entries = AyahSelectorSide.entries,
-            selected = settings.ayahSelectorSide,
-            params = brushParams,
-            paintToken = paintToken,
-            label = { side ->
-                when (side) {
-                    AyahSelectorSide.LEFT -> "Left side"
-                    AyahSelectorSide.RIGHT -> "Right side"
-                }
-            },
-            onSelect = { side -> onUpdate { it.copy(ayahSelectorSide = side) } },
-        )
+        CustomizeField("Page numbers") {
+            InkCircledChoiceRow(
+                entries = PAGE_SCRIPTS,
+                selected = settings.pageNumberScript,
+                params = brushParams,
+                paintToken = paintToken,
+                label = { script ->
+                    when (script) {
+                        PageNumberScript.BOTH -> "Both"
+                        PageNumberScript.ARABIC -> "Arabic"
+                        PageNumberScript.ENGLISH -> "English"
+                    }
+                },
+                onSelect = { script -> onUpdate { it.copy(pageNumberScript = script) } },
+            )
+        }
+
+        CustomizeReveal(showsScrollChrome(settings.readingLayout)) {
+            CustomizeField("Ayah selector") {
+                InkCircledChoiceRow(
+                    entries = AyahSelectorSide.entries,
+                    selected = settings.ayahSelectorSide,
+                    params = brushParams,
+                    paintToken = paintToken,
+                    label = { side ->
+                        when (side) {
+                            AyahSelectorSide.LEFT -> "Left side"
+                            AyahSelectorSide.RIGHT -> "Right side"
+                        }
+                    },
+                    onSelect = { side -> onUpdate { it.copy(ayahSelectorSide = side) } },
+                )
+            }
+        }
     }
 
     section("Sound")
@@ -1116,22 +1107,21 @@ private fun PreviewWholeLines(modifier: Modifier, content: @Composable () -> Uni
 }
 
 /**
- * Invisible copies of the pages that decide the leaf's height: the bilingual
- * page at the base size, the Arabic page at the top of the size dial, and both
- * mushaf miniatures. The preview Box sizes to the tallest, so Layout / View /
- * gloss / notes / folio script / text size never resize it.
+ * Invisible copies of the pages that decide the leaf's height: both scroll
+ * views at the top of the size dial, and both mushaf miniatures. The preview
+ * Box sizes to the tallest, so no setting resizes it.
  */
 @Composable
 private fun PreviewHeightLock(contentPad: Modifier, mushafDensity: Density) {
-    Column(Modifier.alpha(0f).then(contentPad)) {
-        PreviewLockedScrollBody(ReadingMode.ARABIC_ENGLISH)
-    }
     val base = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(base.density, base.fontScale * FONT_SCALE_MAX),
     ) {
         Column(Modifier.alpha(0f).then(contentPad)) {
             PreviewLockedScrollBody(ReadingMode.ARABIC_ONLY)
+        }
+        Column(Modifier.alpha(0f).then(contentPad)) {
+            PreviewLockedScrollBody(ReadingMode.ENGLISH_ONLY)
         }
     }
     // Both leaves are measured at the density they are drawn at: a Mushaf
@@ -1164,8 +1154,8 @@ private fun PreviewLockedScrollBody(readingMode: ReadingMode) = PreviewScrollBod
     arabicMarks = true,
     pageNumberScript = PageNumberScript.BOTH,
     showNote = true,
-    showGloss = readingMode == ReadingMode.ARABIC_ENGLISH,
-    showTranslation = readingMode == ReadingMode.ARABIC_ENGLISH,
+    showGloss = false,
+    showTranslation = true,
     showTransliteration = false,
 )
 

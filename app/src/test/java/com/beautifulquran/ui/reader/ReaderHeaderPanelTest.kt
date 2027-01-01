@@ -99,6 +99,18 @@ class ReaderHeaderPanelTest {
     }
 
     @Test
+    fun reciterStepsBackToQuickSettingsBeforeThePanelCloses() {
+        val state = ReaderHeaderState()
+        state.toggle()
+        state.enter(HeaderPanel.RECITERS)
+        state.back()
+        assertTrue(state.isOpen)
+        assertEquals(HeaderPanel.MORE, state.page)
+        state.back()
+        assertFalse(state.isOpen)
+    }
+
+    @Test
     fun aFlickHandsItsSpeedToTheFoldAndAPushBackHandsNone() = runBlocking {
         val speeds = mutableListOf<Float>()
         fun pull() = ReciterPickerPull(400f, 72f, 1000f, {}, { speeds += it }, direction = -1f)
@@ -122,6 +134,7 @@ class ReaderHeaderPanelTest {
         // Customize stops at half, so the page can be seen changing.
         assertEquals(330.dp, panelRoom(HeaderPanel.CUSTOMIZE, room).start)
         assertEquals(330.dp, panelRoom(HeaderPanel.CUSTOMIZE, room).endInclusive)
+        assertEquals(330.dp, panelRoom(HeaderPanel.RECITERS, room).endInclusive)
         // A short split-screen window: still ranges that can be measured.
         HeaderPanel.entries.forEach { assertFalse(panelRoom(it, 40.dp..90.dp).isEmpty()) }
     }
