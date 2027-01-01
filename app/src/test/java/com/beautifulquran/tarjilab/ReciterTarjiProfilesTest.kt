@@ -46,7 +46,33 @@ class ReciterTarjiProfilesTest {
         assertEquals(TarjiLabKnobs(), live)
     }
 
+    @Test
+    fun `a reciter's replaced tuning is never taken for the listener's own`() {
+        // What the released app shipped for As-Sawaigh, and the one tuned on 19:29 in the Lab.
+        for ((capture, at) in listOf("tawfeek_114_2_w2_tuned" to 0, "tawfeek_19_29_w10_tuned" to 1)) {
+            val old = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/$capture.json")!!
+                .bufferedReader().use { it.readText() }).knobs
+            assertEquals(old, RETIRED_TARJI_KNOBS[at])
+            val prefs = MemoryPreferences()
+            // Each start brings the lab's old save back.
+            repeat(2) {
+                InkEngine.tuning = TarjiLabKnobs.applyToTuning(old, InkEngine.tuning)
+                val profiles = ReciterTarjiProfiles(prefs)
+                profiles.applyToEngine(TAWFEEK)
+                assertEquals(TAWFEEK_TUNING, live)
+                profiles.applyToEngine(SHATRI)
+                assertEquals(TarjiLabKnobs(), live)
+            }
+            // Or an earlier build kept it as his own already.
+            prefs.edit().putString("own", kotlinx.serialization.json.Json.encodeToString(TarjiLabKnobs.serializer(), old)).apply()
+            InkEngine.tuning = TarjiLabKnobs.applyToTuning(TAWFEEK_TUNING, InkEngine.tuning)
+            ReciterTarjiProfiles(prefs).applyToEngine(SHATRI)
+            assertEquals(TarjiLabKnobs(), live)
+        }
+    }
+
     private companion object {
+        const val TAWFEEK = 20
         const val SHATRI = 14
         const val HANI = 7
         const val DOSARI = 9

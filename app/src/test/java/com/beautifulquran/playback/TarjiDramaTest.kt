@@ -80,36 +80,34 @@ class TarjiDramaTest {
     }
 
     @Test
-    fun `part of a verse is judged against the whole verse, as the reader judges it`() {
+    fun `part of a verse shows what the reader found in the whole of it`() {
         // The Tarji Lab holds only a capture around one word. Judged against
         // itself, a quiet closing cadence looks ordinary and passes while the
         // reader, judging the whole verse, keeps it dark.
         val stream = Hani214.pcm()
-        val detector = Tarji()
-        detector.hopSamples = Hani214.HOP_SAMPLES
-        detector.hopContentDurationMs = Hani214.HOP_MS
-        Hani214.knobs.applyTo(detector)
-        detector.minDrama = Tarji.MIN_DRAMA
-        detector.dramaWeights = TarjiDramaWeights.forReciter(7)
-        val frames = ArrayList<TarjiFrame>()
-        val scratch = FloatArray(Hani214.HOP_SAMPLES)
-        for (hop in 0 until stream.size / Hani214.HOP_SAMPLES) {
-            stream.copyInto(scratch, 0, hop * scratch.size, (hop + 1) * scratch.size)
-            detector.onSamples8k(scratch)
-            frames += detector.measurements.copy()
-        }
-        val whole = TarjiRecordingDetector.analyze(frames, detector)
+        fun judged(pcm: FloatArray, minDrama: Float = Tarji.MIN_DRAMA) = VoiceJudge.judge(
+            com.beautifulquran.ui.reader.Decoded(pcm, Hani214.HOP_SAMPLES, Hani214.HOP_MS),
+            Hani214.knobs.copy(minDrama = minDrama), TarjiDetectorMode.Recording, reciterId = 7).track
         val word = ((Hani214.FINAL_WORD_START_MS - Hani214.START_MS) / Hani214.HOP_MS).toInt()
         val from = word - (2_000 / Hani214.HOP_MS).toInt()
-        val part = frames.subList(from, frames.size)
-        val alone = TarjiRecordingDetector.analyze(part, detector)
-        val judged = TarjiRecordingDetector.analyze(part, detector, verse = whole.reference)
+        val part = stream.copyOfRange(from * Hani214.HOP_SAMPLES, stream.size)
+        val alone = judged(part)
         fun lit(gain: FloatArray, offset: Int) = (word - offset until word - offset + 100).any { gain.getOrElse(it) { 0f } > 0.05f }
-        val reader = lit(whole.gain, 0)
-        assertEquals("the lab agrees with the reader", reader, lit(judged.gain, from))
+        val whole = judged(stream)
         // This is the case that disagreed: 2:14's closing word is a falling
         // cadence, dark in the reader, yet it passed against the capture alone.
-        assertTrue("the reader keeps the cadence dark", !reader)
+        assertTrue("the reader keeps the cadence dark", !lit(whole.gain, 0))
         assertTrue("judged against itself, the capture lit it", lit(alone.gain, from))
+        // Quieter, as the player's tap hears it, and on a clock 80 ms out.
+        val tapped = FloatArray(alone.rms.size) { alone.rms[it] * 0.94f }
+        fun shown(verse: VoiceTrack) = com.beautifulquran.tarjilab.verdictOver(
+            verse, tapped, Hani214.HOP_MS, from * Hani214.HOP_MS + 80.0)!!
+        for (verse in listOf(whole, judged(stream, minDrama = 0f))) {
+            val over = shown(verse)
+            for (hop in tapped.indices) assertEquals("hop $hop", verse.gain.getOrElse(from + hop) { 0f }, over.gain[hop], 0f)
+        }
+        // Nothing is claimed of another recording.
+        assertEquals(null, com.beautifulquran.tarjilab.verdictOver(whole, FloatArray(tapped.size) { if (it % 7 < 3) 0.2f else 0f },
+            Hani214.HOP_MS, from * Hani214.HOP_MS))
     }
 }

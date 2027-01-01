@@ -103,39 +103,31 @@ internal object TarjiVersePulse {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > limit
     }
 
-    private val references = lru<String, com.beautifulquran.playback.TarjiVoiceReference>(RESULTS_KEPT)
-
     /**
-     * The bar a whole verse sets for the Recording method's drama: what the
-     * Tarjīʿ Lab, which holds only part of the verse, must judge against so
-     * its graph and the reader's agree. Main thread; null if the verse's
-     * audio cannot be had.
+     * What the Recording method finds in a whole verse with [knobs]: the
+     * reader's own verdict, for the Tarjīʿ Lab, which holds only part of the
+     * verse, to show. Main thread; null if the verse's audio cannot be had.
      */
-    suspend fun recordingReference(
+    suspend fun recordingVerdict(
         context: Context,
         reciter: com.beautifulquran.data.model.Reciter,
         surahId: Int,
         ayah: Int,
         knobs: TarjiLabKnobs,
-    ): com.beautifulquran.playback.TarjiVoiceReference? {
-        val url = reciter.audioUrl(surahId, ayah)
-        val key = "$url|${knobs.copy(glintBrightness = 1f)}"
-        references[key]?.let { return it }
+    ): com.beautifulquran.playback.VoiceTrack? {
         val voice = try {
-            VerseReading.of(context, url, voice = true)?.voice
+            VerseReading.of(context, reciter.audioUrl(surahId, ayah), voice = true)?.voice
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failed: Throwable) {
             null
         } ?: return null
-        val reference = withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.Default) {
             val job = coroutineContext[Job]
-            VoiceJudge.judge(VoiceJudge.Measured(voice), knobs.copy(glintBrightness = 1f), TarjiDetectorMode.Recording, reciter.id) {
+            VoiceJudge.judge(VoiceJudge.Measured(voice), knobs, TarjiDetectorMode.Recording, reciter.id) {
                 job?.isActive != false
-            }.reference
-        } ?: return null
-        references[key] = reference
-        return reference
+            }.track
+        }
     }
 
     /**

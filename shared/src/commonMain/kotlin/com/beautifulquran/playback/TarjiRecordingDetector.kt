@@ -8,17 +8,6 @@ import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.max
 
-/**
- * What a whole verse sets the bar by: its typical loudness and pitch, which
- * "lifted" is measured against, and the score of the last moment its
- * allowance keeps ([TarjiDramaWeights.maxPerVerse]).
- */
-class TarjiVoiceReference(
-    val typicalRms: Float,
-    val typicalF0: Float,
-    val allowanceScore: Float,
-)
-
 /** The decisions made over a whole recording, hop by hop: where a tarjīʿ is, and how strong. */
 class TarjiRecordingResult(
     val gain: FloatArray,
@@ -27,21 +16,14 @@ class TarjiRecordingResult(
     val eventStart: IntArray,
     val volumeFloor: Float,
     val calibrated: Boolean,
-    /** The bar this analysis set, for judging part of the same verse alike. */
-    val reference: TarjiVoiceReference? = null,
 )
 
 /** Where a whole recording trembles ([VoiceTremble]), and which of it may light: held, heard over the room, and dramatic. */
 object TarjiRecordingDetector {
-    /**
-     * [verse] judges drama against a whole verse when [frames] are only
-     * part of one (the Tarjīʿ Lab's capture). Without it, [frames] are the
-     * verse, and the result carries the reference they make.
-     */
+    /** [frames] are the verse: "lifted" is measured against the voice in them. */
     fun analyze(
         frames: List<TarjiFrame>,
         knobs: Tarji,
-        verse: TarjiVoiceReference? = null,
         wanted: () -> Boolean = { true },
     ): TarjiRecordingResult {
         val n = frames.size
@@ -80,9 +62,9 @@ object TarjiRecordingDetector {
             }
             from = to
         }
-        val made = keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, returns, hopMs, verse)
+        keepDramatic(frames, knobs.minDrama, knobs.dramaWeights, gain, starts, returns, hopMs)
         ease(frames, gain, vowel, (hopMs / knobs.attackMs.coerceAtLeast(1f)).toFloat(), (hopMs / knobs.releaseMs.coerceAtLeast(1f)).toFloat())
-        return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated, made)
+        return TarjiRecordingResult(gain, trembling.rateHz, trembling.amplitude, starts, floor, calibrated)
     }
 
     /**
@@ -180,13 +162,12 @@ object TarjiRecordingDetector {
      * "lifted" means above how this reciter sounds in this verse.
      */
     private fun keepDramatic(frames: List<TarjiFrame>, minDrama: Float, weights: TarjiDramaWeights, gain: FloatArray,
-                             starts: IntArray, returns: BooleanArray, hopMs: Double,
-                             reference: TarjiVoiceReference?): TarjiVoiceReference {
+                             starts: IntArray, returns: BooleanArray, hopMs: Double) {
         val voicedRms = frames.sorted({ it.voiced }) { it.hopRms }
         val f0 = frames.sorted({ it.f0Valid }) { it.f0Hz }
-        val typicalRms = reference?.typicalRms ?: voicedRms.getOrElse(voicedRms.size / 2) { 0f }
-        val typicalF0 = reference?.typicalF0 ?: f0.getOrElse(f0.size / 2) { 0f }
-        if (minDrama <= 0f) return TarjiVoiceReference(typicalRms, typicalF0, Float.NEGATIVE_INFINITY)
+        val typicalRms = voicedRms.getOrElse(voicedRms.size / 2) { 0f }
+        val typicalF0 = f0.getOrElse(f0.size / 2) { 0f }
+        if (minDrama <= 0f) return
         val events = LinkedHashMap<Int, MutableList<Int>>()
         // A catch in the voice is no part of what is scored.
         for (i in starts.indices) if (starts[i] >= 0 && returns[i]) events.getOrPut(starts[i]) { ArrayList() } += i
@@ -211,14 +192,10 @@ object TarjiRecordingDetector {
             val strong = hops.maxOf { gain[it] } >= weights.minPeak
             scored += hops to if (strong) drama else -1f
         }
-        // The most dramatic first, up to the verse's allowance; the rest stay
-        // dark. Part of a verse is held to the bar its whole verse set.
+        // The most dramatic first, up to the verse's allowance; the rest stay dark.
         val ranked = scored.filter { it.second >= minDrama }.sortedByDescending { it.second }
-        val bar = reference?.allowanceScore
-            ?: ranked.getOrNull(weights.maxPerVerse - 1)?.second ?: Float.NEGATIVE_INFINITY
-        val kept = ranked.filter { it.second >= bar }.take(weights.maxPerVerse).map { starts[it.first[0]] }.toSet()
+        val kept = ranked.take(weights.maxPerVerse).map { starts[it.first[0]] }.toSet()
         for (i in starts.indices) if (starts[i] >= 0 && starts[i] !in kept) { gain[i] = 0f; starts[i] = -1 }
-        return TarjiVoiceReference(typicalRms, typicalF0, bar)
     }
 
     /** What [value] says of the frames [kept], in order: no boxes, a verse has thousands. */

@@ -122,10 +122,13 @@ never written into the Ink Lab snapshot by choosing him.
 - **Hani Ar-Rifai** (id 7), from `tarji_7_2_14_w16.json`: 200% brightness,
   2.7–8.3 Hz, 1,200 ms minimum hold, 0.123 minimum depth, 0.15 periodicity,
   0.3 pitch drift, 50 ms attack, 100 ms release.
-- **Tawfeek As-Sawaigh** (id 20), from `tarji_20_114_2_w2.json` (ٱلنَّاسِ,
-  tuned under Recording): 200% brightness, 2.7–8.2 Hz, 1,155 ms minimum hold,
-  0.046 minimum depth, 0.15 periodicity, 1% quietest voice, 36% drama, 0.3
-  pitch drift, 50 ms attack, 100 ms release.
+- **Tawfeek As-Sawaigh** (id 20), from `tarji_20_19_29_w10.json` (صَبِيّٗا in
+  19:29, which they keep plain; it replaces the one from 114:2): 200%
+  brightness, 2.7–8.2 Hz, 1,092 ms minimum hold, 0.032 minimum depth, 0.15
+  periodicity, 17% quietest voice, 71% drama, 0.3 pitch drift, 50 ms attack,
+  100 ms release. The export says 69%: the Lab then judged its capture alone and
+  scored the word .59, "No pulse here", while the reader scored it .69 and lit
+  it. About 2% of his words in Maryam light, where 14% did, and none in 114.
 
 - **Mohamed Siddiq El-Minshawi** (id 4), from `tarji_4_5_2_w14.json`
   (ٱلۡقَلَـٰٓئِدَ in 5:2): 200% brightness, 2.7–8.3 Hz, 1,200 ms minimum hold,
@@ -154,6 +157,8 @@ the shipped knobs equal to it (but for that bar) and checks that its capture sti
 tunings live in `:shared` (`TarjiLabKnobs.kt`), so the web runs the same ones.
 To ship a new one: the user taps **Share** in the lab, the JSON joins those
 fixtures, its knobs join `SHIPPED_TARJI_KNOBS`, and `SHIPPED_TARJI_TUNINGS` with a new flag.
+The tuning it replaces joins `RETIRED_TARJI_KNOBS`, or an old Ink Lab save that
+still holds it would be taken for the listener's own and follow them to other reciters.
 
 - **Glint brightness** scales the tint and halo together from 0–200%.
   0% removes the sheen, 100% preserves the shipped look, and 200% brightens it
@@ -178,11 +183,13 @@ fixtures, its knobs join `SHIPPED_TARJI_KNOBS`, and `SHIPPED_TARJI_TUNINGS` with
   A reciter may carry his own ranges (`TarjiDramaWeights.forReciter`); Hani's
   were fitted to all his verses — see
   [tarji-detection/hani-drama.md](tarji-detection/hani-drama.md).
-  The lab's capture is only part of a verse, so it judges drama against the
-  whole verse (`TarjiVoiceReference`: its typical loudness and pitch, and the
-  bar its two-moment allowance sets), decoded once like the reader's lines.
-  Judged against the capture alone, a quiet closing cadence such as 2:14's
-  looked ordinary and lit in the lab while staying dark in the reader.
+  The lab's capture is only part of a verse, taken from the player a little
+  quieter than the recording and at another sample rate. So under Recording the
+  graph shows the reader's own verdict on the whole verse with these knobs,
+  laid over the capture where the two agree in loudness (`verdictOver`), never
+  one of its own. Judged alone, 2:14's closing cadence lit in the lab while
+  dark in the reader, and 19:29's صَبِيّٗا was plain in the lab while it lit
+  there. Only when the verse's audio cannot be had is the capture judged alone.
 - **Quietest voice** is a volume threshold (`Tarji.minVolume`): the voice's
   smoothed level, as a fraction of full scale, that a reverberation may open
   on. "Any" (0) is no threshold and the shipped default; held notes sit around

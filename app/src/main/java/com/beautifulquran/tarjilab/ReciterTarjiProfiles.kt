@@ -51,7 +51,7 @@ class ReciterTarjiProfiles(private val prefs: SharedPreferences) {
         val live = TarjiLabKnobs.fromTuning(InkEngine.tuning)
         // Older versions saved a profile's knobs as the lab's own, so a first look compares.
         val borrowed = underProfile
-            ?: (live in book.profiles.values || SHIPPED_TARJI_TUNINGS.any { it.knobs == live })
+            ?: (live in book.profiles.values || live in RECITER_KNOBS)
         val own = if (borrowed) keptOwn() else live
         val stored = book.profiles[reciterId.toString()]
         if (stored != null && !borrowed) {
@@ -71,6 +71,7 @@ class ReciterTarjiProfiles(private val prefs: SharedPreferences) {
     /** The Ink Lab knobs a profile last covered, or the shipped ones. */
     private fun keptOwn(): TarjiLabKnobs = prefs.getString(OWN_KEY, null)
         ?.let { runCatching { Json.decodeFromString(TarjiLabKnobs.serializer(), it) }.getOrNull() }
+        ?.takeUnless { it in RECITER_KNOBS }
         ?: TarjiLabKnobs()
 
     private fun load(): ReciterTarjiProfileBook {
@@ -100,11 +101,26 @@ internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, 
 internal val SHIPPED_TARJI_TUNINGS = listOf(
     ShippedTarjiTuning(1, SHIPPED_TARJI_KNOBS.getValue(1), "alafasy_2_51_w8_tuning_applied"),
     ShippedTarjiTuning(7, SHIPPED_TARJI_KNOBS.getValue(7), "hani_2_14_w16_tuning_applied"),
-    ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_114_2_w2_tuning_applied"),
+    ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_19_29_w10_tuning_applied"),
     ShippedTarjiTuning(24, SHIPPED_TARJI_KNOBS.getValue(24), "abbad_3_7_w36_tuning_applied"),
     ShippedTarjiTuning(4, SHIPPED_TARJI_KNOBS.getValue(4), "minshawi_5_2_w14_tuning_applied"),
     ShippedTarjiTuning(9, SHIPPED_TARJI_KNOBS.getValue(9), "dosari_37_8_w9_tuning_applied_2"),
 )
+
+/**
+ * Tunings a reciter no longer has. The Ink Lab's own save may still hold one, and
+ * once its profile is replaced nothing else says whose it was. When a shipped
+ * tuning changes, the old one goes here, and the export if it did not ship as is.
+ */
+internal val RETIRED_TARJI_KNOBS = listOf(
+    // As-Sawaigh, from 114:2 w2.
+    TAWFEEK_TUNING.copy(holdMinMs = 1154.7185f, minTremoloDepth = 0.045600593f, minVolume = 0.01f, minDrama = 0.36118606f),
+    // As-Sawaigh, 19:29 w10 as exported.
+    TAWFEEK_TUNING.copy(minDrama = 0.6875132f),
+)
+
+/** Every tuning that is, or was, a reciter's and never the listener's own. */
+private val RECITER_KNOBS = SHIPPED_TARJI_TUNINGS.map { it.knobs } + RETIRED_TARJI_KNOBS
 
 @Serializable
 data class ReciterTarjiProfileBook(

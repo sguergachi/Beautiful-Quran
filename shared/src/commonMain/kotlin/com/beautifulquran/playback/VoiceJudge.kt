@@ -22,8 +22,8 @@ object VoiceJudge {
         override fun feed(detector: Tarji, hop: Int) = detector.onHop(voice, hop)
     }
 
-    /** What was found, and for a whole verse the bar it sets for drama. */
-    class Judged(val track: VoiceTrack, val reference: TarjiVoiceReference?) {
+    /** What was found. */
+    class Judged(val track: VoiceTrack) {
         val voice: VerseVoice by lazy { VerseVoice(track) }
     }
 
@@ -73,6 +73,6 @@ object VoiceJudge {
         }
         val r = if (whole) TarjiRecordingDetector.analyze(frames, detector, wanted = wanted) else null
         return Judged(VoiceTrack(heard.hopMs, heard.originMs, rms, pitch, lead, voiced, r?.rate ?: rate,
-            r?.amplitude ?: amplitude, r?.gain ?: gain, r?.eventStart ?: start), r?.reference)
+            r?.amplitude ?: amplitude, r?.gain ?: gain, r?.eventStart ?: start))
     }
 }

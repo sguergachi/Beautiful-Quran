@@ -8,11 +8,14 @@ import com.beautifulquran.playback.TarjiExperimentalDetector
 import com.beautifulquran.playback.TarjiFrame
 import com.beautifulquran.playback.TarjiLabCapture
 import com.beautifulquran.playback.TarjiRecordingDetector
+import com.beautifulquran.playback.TarjiRecordingResult
 import com.beautifulquran.playback.VoiceHops
+import com.beautifulquran.playback.VoiceTrack
 import com.beautifulquran.ui.reader.InkEngine
 import java.util.concurrent.CancellationException
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
@@ -86,8 +89,8 @@ class TarjiLabTrace internal constructor(
  *
  * The capture's lead-in is fed first and discarded: the reader's detector
  * never meets a word cold, so neither may the lab's.
- * Recording is capture-local analysis of that lead-in and capture, not a
- * whole-verse verdict. [wanted] is polled at least every 64 extraction hops.
+ * Recording shows the reader's whole-[verse] verdict; only where there is none
+ * is it an analysis of that lead-in and capture alone. [wanted] is polled at least every 64 extraction hops.
  */
 fun analyzeTarjiCapture(
     capture: TarjiLabCapture,
@@ -95,8 +98,15 @@ fun analyzeTarjiCapture(
     mode: TarjiDetectorMode = TarjiDetectorMode.Current,
     /** The reciter, for what "dramatic" means in his voice (Recording only). */
     reciterId: Int = 0,
-    /** The whole verse's bar for drama (Recording only): a capture is only part of it. */
-    reference: com.beautifulquran.playback.TarjiVoiceReference? = null,
+    /**
+     * The reader's own verdict on the whole verse (Recording only), which the
+     * trace then shows. A capture is a part of it, taken from the player a little
+     * quieter than the recording: judged by itself it can keep a word plain that
+     * the reader lights (صَبِيّٗا in 19:29 scored .59 here and .69 there).
+     */
+    verse: VoiceTrack? = null,
+    /** Where the capture's first hop is on the player's clock, to lay [verse] over it. */
+    firstHopMediaMs: Double = 0.0,
     /** The lead-in's hops, then the capture's. */
     measured: VoiceHops? = QuietLevels.measure(capture.leadInPcm + capture.pcm, capture.hopSamples,
         capture.hopContentDurationMs().toDouble()),
@@ -202,7 +212,8 @@ fun analyzeTarjiCapture(
     if (resolved < 0) resolved = DETECTOR_FRAME_HOPS - 1
     frames?.let {
         checkWanted()
-        val recording = TarjiRecordingDetector.analyze(it, detector, reference, wanted)
+        val recording = verse?.let { heard -> verdictOver(heard, voiceRms, hopDur.toDouble(), firstHopMediaMs - leadHops * hopDur) }
+            ?: TarjiRecordingDetector.analyze(it, detector, wanted)
         for (hop in voiceRate.indices) {
             if (hop and 63 == 0) checkWanted()
             voiceRate[hop] = recording.rate[hop]
@@ -256,6 +267,46 @@ fun analyzeTarjiCapture(
         eventStartHop = eventStart,
     )
 }
+
+/**
+ * What the reader found in [verse] over a capture of it, [rms] by hop from media
+ * time [fromMs]. The player's clock and the recording's differ by a few hops, so
+ * the two are laid where their loudness agrees best.
+ */
+internal fun verdictOver(verse: VoiceTrack, rms: FloatArray, hopMs: Double, fromMs: Double): TarjiRecordingResult? {
+    fun hopOf(hop: Int, shift: Int) = ((fromMs - verse.originMs + hop * hopMs) / verse.hopMs).roundToInt() + shift
+    fun agreement(shift: Int): Double {
+        var n = 0
+        var a = 0.0; var b = 0.0; var aa = 0.0; var bb = 0.0; var ab = 0.0
+        for (hop in rms.indices) {
+            val x = rms[hop].toDouble()
+            val y = (verse.rms.getOrNull(hopOf(hop, shift)) ?: continue).toDouble()
+            n++; a += x; b += y; aa += x * x; bb += y * y; ab += x * y
+        }
+        val spread = kotlin.math.sqrt((n * aa - a * a).coerceAtLeast(0.0) * (n * bb - b * b).coerceAtLeast(0.0))
+        return if (n < rms.size / 2 || spread <= 0.0) -1.0 else (n * ab - a * b) / spread
+    }
+    val shift = (-CLOCKS_APART_HOPS..CLOCKS_APART_HOPS).maxBy(::agreement)
+    // Another recording altogether: nothing it says is about this capture.
+    if (agreement(shift) < SAME_VOICE) return null
+    fun at(hop: Int) = hopOf(hop, shift)
+    return TarjiRecordingResult(
+        gain = FloatArray(rms.size) { verse.gain.getOrElse(at(it)) { 0f } },
+        rate = FloatArray(rms.size) { verse.rateHz.getOrElse(at(it)) { 0f } },
+        amplitude = BooleanArray(rms.size) { verse.usesAmplitude.getOrElse(at(it)) { false } },
+        eventStart = IntArray(rms.size) { hop ->
+            val start = verse.eventStart.getOrElse(at(hop)) { -1 }
+            if (start < 0) -1 else (start - at(0)).coerceAtLeast(0)
+        },
+        volumeFloor = 0f,
+        calibrated = true,
+    )
+}
+
+/** The most the two clocks are apart (hops: 200 ms). */
+private const val CLOCKS_APART_HOPS = 10
+/** How alike the loudness of one voice is, heard twice; 19:29's agrees to .90. */
+private const val SAME_VOICE = 0.6
 
 /** Measured pulse before the acceptance gate. Preserve a fixed scale so a
  * rejected hold remains inspectable rather than being multiplied into silence. */
