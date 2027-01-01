@@ -15,8 +15,15 @@ const mark = `${star('#C9A227')}<circle cx="54" cy="54" r="16" fill="${GREEN}"/>
 /** Alpha only, for themed icons: the ring is cut out of the star. */
 const monochrome = `<mask id="m"><rect width="108" height="108" fill="#fff"/><circle cx="54" cy="54" r="16" fill="#000"/><circle cx="54" cy="54" r="10" fill="#fff"/></mask><g mask="url(#m)">${star('#fff')}</g>`
 // The star's points stay inside the maskable safe circle (40% of the width).
-const icon = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="15 15 78 78">${body}</svg>`
+const icon = (body, viewBox = '15 15 78 78') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`
 const onGreen = icon(`<rect x="0" y="0" width="108" height="108" fill="${GREEN}"/>${mark}`)
+// Adaptive launchers crop to ~66% of the canvas; keep the star inside that
+// window even when Chrome maps the maskable icon onto an adaptive layer.
+const maskable = icon(
+  `<rect x="0" y="0" width="108" height="108" fill="${GREEN}"/>${mark}`,
+  '4.5 4.5 99 99',
+)
 
 function png(svg, width, height, file) {
   execFileSync('rsvg-convert', ['-w', String(width), '-h', String(height), '-o', out(file)], { input: svg })
@@ -24,6 +31,7 @@ function png(svg, width, height, file) {
 
 png(onGreen, 192, 192, 'icons/app-192.png')
 png(onGreen, 512, 512, 'icons/app-512.png')
+png(maskable, 512, 512, 'icons/app-maskable-512.png')
 png(onGreen, 180, 180, 'icons/apple-touch-180.png')
 png(icon(monochrome), 512, 512, 'icons/monochrome-512.png')
 

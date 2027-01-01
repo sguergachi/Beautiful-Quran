@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import {
   LOCK_SCREEN_ARTWORK,
@@ -50,6 +52,20 @@ describe('MediaSessionBridge', () => {
     expect(bound.pause).toHaveBeenCalledOnce()
     expect(bound.previous).toHaveBeenCalledOnce()
     expect(bound.next).toHaveBeenCalledOnce()
+  })
+
+  it('publishes lock-screen artwork that exists in the public icons', () => {
+    expect(LOCK_SCREEN_ARTWORK.map((image) => image.src)).toEqual([
+      '/icons/app-192.png',
+      '/icons/app-512.png',
+    ])
+    for (const image of LOCK_SCREEN_ARTWORK) {
+      expect(
+        existsSync(
+          fileURLToPath(new URL(`../../../public${image.src}`, import.meta.url)),
+        ),
+      ).toBe(true)
+    }
   })
 
   it('publishes track metadata without rebinding actions', () => {
