@@ -179,12 +179,7 @@ fun englishPlan(
     val verse = words.map(::wordOf)
     val silence = pauses.map(::silenceOf)
     val segments = rewind?.heldSegments() ?: timings.timings.segments
-    val tempo = EnglishTempoWarp.of(segments, silence) { segment ->
-        val index = verse.indexOfFirst { it.position == segment.position }
-        verse.getOrNull(index)?.let { word ->
-            ink.englishTempo(word.arabic, index == verse.lastIndex, verse.getOrNull(index - 1)?.arabic, segment.startMs, silence)
-        }
-    }
+    val tempo = EnglishTempoWarp.of(segments, silence, ink.englishTempo(verse, segments, silence))
     val stops = verse.filter { WaslByVoice.marksStop(it.arabic) }.map { it.position }.toSet()
     val voiceStartMs = segments.firstOrNull()?.startMs ?: 0L
     val plan = englishPresentationPlan(alignment.alignment, segments, voiceStartMs, silence, tempo,

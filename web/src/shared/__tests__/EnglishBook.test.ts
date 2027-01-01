@@ -63,4 +63,24 @@ describe('the English leaf from Kotlin', () => {
     }
     expect(before.every((share) => share === 1)).toBe(true)
   })
+
+  it('moves on the beat through a word that hums into the next, and slows over the hum', () => {
+    const said = (next: string) => {
+      const arabic = ['وَكَانَتِ', 'ٱمۡرَأَتِي', 'عَاقِرٗا', next, 'لِي']
+      const verse = arabic.map((word, i) => ({
+        position: i + 1, arabic: word, translation: ['and is', 'my wife', 'barren', 'so grant', 'me'][i]!, transliteration: '',
+      }))
+      const spoken = [6900, 7700, 8840, 11000, 11600, 12200]
+      const timings = verse.map((word, i) => ({ position: word.position, startMs: spoken[i]!, endMs: spoken[i + 1]! }))
+      return englishPlan(englishAlignment('and my wife is barren so grant me', verse, verse.map(() => ''), false),
+        PreparedTimings.prepare(timings), verse, [], null, policy)
+    }
+    const hummed = said('فَهَبۡ')
+    const plain = said('أَهَبۡ')
+    // Halfway through عَاقِرٗا the letters are said and the nūn has begun.
+    expect(hummed.through(9800)).toBeGreaterThan(plain.through(9800) + 0.01)
+    expect(hummed.through(10_700) - hummed.through(10_200)).toBeLessThan(plain.through(10_700) - plain.through(10_200))
+    // It never stands still on the way into the next word.
+    for (let ms = 9000; ms < 11_400; ms += 100) expect(hummed.through(ms + 100)).toBeGreaterThan(hummed.through(ms))
+  })
 })

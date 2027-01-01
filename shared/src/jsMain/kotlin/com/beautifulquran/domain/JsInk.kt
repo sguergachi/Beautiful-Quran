@@ -2,6 +2,9 @@
 
 package com.beautifulquran.domain
 
+import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word
+
 /** The web's live tuning object, read as [InkKnobs]. Knobs it does not have keep their shipped values. */
 private class JsInkKnobs(private val tuning: () -> dynamic) : InkKnobs {
     private val o: dynamic get() = tuning()
@@ -180,16 +183,21 @@ class JsInkPolicy(tuning: () -> dynamic, leadMs: () -> Double, ease: (Double) ->
         isAyahFinal: Boolean,
         prevArabic: String?,
         feather: Double,
+        nextArabic: String?,
+        voicedMs: Double,
+        beatMs: Double?,
     ): JsPacingCurve? =
-        policy.pacing(arabic, activeWordOf(activeWord)!!, isAyahFinal, prevArabic, feather = feather.toFloat())
+        policy.pacing(arabic, activeWordOf(activeWord)!!, isAyahFinal, prevArabic,
+            voice = TajweedPacing.Voice(voicedMs.toFloat(), beatMs?.toFloat()),
+            feather = feather.toFloat(), nextArabic = nextArabic)
             ?.let(::JsPacingCurve)
 
-    /** Android `InkEngine.englishSegmentTempo`: [previous] counts only where the reciter ran on from it. */
-    internal fun englishTempo(arabic: String, closes: Boolean, previous: String?, boundaryMs: Long,
-                              pauses: List<AudibleSilence>): TajweedPacing.Curve? =
-        policy.englishSegmentTempo(arabic, closes, previous?.takeUnless {
-            live.waslByVoice && WaslByVoice.stopped(boundaryMs, pauses, WaslByVoice.marksStop(it))
-        })
+    /** Null where the plain clock is soon enough ([InkPolicy.washOpening]). */
+    fun washOpening(voicedMs: Double, start: Double): JsWashOpening? =
+        policy.washOpening(voicedMs.toLong(), start.toFloat())?.let(::JsWashOpening)
+
+    internal fun englishTempo(words: List<Word>, segments: List<Segment>, pauses: List<AudibleSilence>) =
+        policy.englishTempo(words, segments, pauses)
 
     fun unseenShare(paced: Boolean): Double = policy.unseenShare(paced).toDouble()
 
@@ -207,6 +215,12 @@ class JsInkPolicy(tuning: () -> dynamic, leadMs: () -> Double, ease: (Double) ->
         policy.prefaceRampProgress(positionMs.toLong(), durationMs.toLong()).toDouble()
 
     fun prefaceFeather(): Double = policy.prefaceFeather().toDouble()
+}
+
+/** [InkPolicy.WashOpening] for the web. */
+@JsExport
+class JsWashOpening internal constructor(private val opening: InkPolicy.WashOpening) {
+    fun at(linear: Double): Double = opening.at(linear.toFloat()).toDouble()
 }
 
 @JsExport

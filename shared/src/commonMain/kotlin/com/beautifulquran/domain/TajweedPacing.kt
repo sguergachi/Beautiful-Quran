@@ -34,6 +34,9 @@ package com.beautifulquran.domain
  *   Pass the previous word as [prevArabic]. The donor keeps its ordinary
  *   sweep; the separate cross-word bloom represents the connected handoff
  *   without accelerating the word that feeds it.
+ * - **Hum into the next word** — before an iqlāb or ikhfāʾ letter the nūn is
+ *   hummed first, in the donor's own time. Pass the next word as [nextArabic]
+ *   and the donor's letters keep the reciter's beat, then hold on that nūn.
  * - **Waqf length scale** — [Hold.waqfLengthScale] ramps how much of
  *   [Hold.waqfShare] a closer may spend by letter count, so a high hold
  *   slider does not sprint the run-up on short/medium finals (e.g. عَظِيمًا)
@@ -135,7 +138,8 @@ object TajweedPacing {
         /** An ayah's closing word parks the wash on its final letter. */
         val waqf: Boolean = true,
         /** Cross-word nūn rules (idghām / iqlāb / ikhfāʾ): hold this word's
-         *  opening letter when [prevArabic] feeds the rule. */
+         *  opening letter when [prevArabic] feeds the rule, and its closing
+         *  nūn where it is hummed into [nextArabic] (iqlāb / ikhfāʾ). */
         val connect: Boolean = true,
         /** Whether this word closes its verse (drives [waqf]). */
         val isAyahFinal: Boolean = false,
@@ -391,8 +395,12 @@ object TajweedPacing {
      * [prevArabic] is the same-ayah predecessor (Hafs Uthmani) for wasl nūn
      * entry. Null means no predecessor — never looks across an ayah boundary.
      *
-     * [voice] paces a verse-closing word by the reciter instead of by
-     * [Hold.waqfShare]; other words ignore it.
+     * [voice] paces a word by the reciter's own beat where they draw out its
+     * end: a verse's closing word, instead of by [Hold.waqfShare], and a word
+     * that hums into [nextArabic] ([humsInto]). Other words ignore it.
+     *
+     * [nextArabic] is the same-ayah successor the reciter runs on to, or null
+     * at a stop.
      */
     fun curve(
         arabic: String,
@@ -400,6 +408,7 @@ object TajweedPacing {
         hold: Hold = Hold(),
         prevArabic: String? = null,
         voice: Voice? = null,
+        nextArabic: String? = null,
     ): Curve? {
         val events = tokenize(arabic)
         if (events.isEmpty()) return null
@@ -414,7 +423,10 @@ object TajweedPacing {
         var lastPronounced = counts.indexOfLast { it > 0f }
 
         // Wasl entry: previous nūn/tanwīn + this opening letter (idghām /
-        // iqlāb / ikhfāʾ) — sustain the first letter, not the nūn.
+        // iqlāb / ikhfāʾ) — sustain the first letter, not the nūn. After an
+        // iqlāb or ikhfāʾ the letter is no longer than any other ([humsInto]),
+        // but the hold is also what inks it promptly: without it, it came a
+        // median 0.25 s later against the voice.
         val waslEntry = hold.connect &&
             !prevArabic.isNullOrEmpty() &&
             endsWithNoonSakinOrTanween(prevArabic) &&
@@ -435,10 +447,17 @@ object TajweedPacing {
             counts[waqfIndex] = maxOf(counts[waqfIndex], MADD_LAZIM)
         }
 
+        // Ikhfāʾ / iqlāb into the next word: the nūn's hum is this word's own time.
+        val humIndex =
+            if (isWaqf || !hold.connect || nextArabic.isNullOrEmpty() || !humsInto(events, nextArabic)) -1
+            else lastPronounced
+        // A tanwīn's letter is said before its nūn is hummed; a written nūn is all hum.
+        if (humIndex >= 0) counts[humIndex] = (if (events[humIndex].tanween) 1f else 0f) + GHUNNAH
+
         val held = BooleanArray(n) { i ->
             counts[i] > 0f && when {
                 waslEntry && i == 0 -> true
-                i == waqfIndex -> true
+                i == waqfIndex || i == humIndex -> true
                 hold.madd && counts[i] >= MADD_MUTTASIL -> true
                 hold.ghunnah && counts[i] >= GHUNNAH && isGhunnah(events[i]) -> true
                 else -> false
@@ -449,12 +468,13 @@ object TajweedPacing {
 
         val excess = FloatArray(n) { if (held[it]) (counts[it] - 1f).coerceAtLeast(0.5f) else 0f }
         val creep = hold.creep.coerceIn(0f, MAX_CREEP)
-        val byVoice = closing?.takeIf { waqfIndex > 0 }?.let {
-            closerHoldShare(events, counts, excess, waqfIndex, lastPronounced, creep, spoken, it)
+        val drawnOut = if (humIndex >= 0) humIndex else waqfIndex
+        val byVoice = (if (humIndex >= 0) voice ?: BY_COUNT else closing)?.takeIf { drawnOut > 0 }?.let {
+            closerHoldShare(events, counts, excess, drawnOut, lastPronounced, creep, spoken, it)
         }
         if (byVoice != null) {
             // Every hold is in counts of the same beat; the closer takes the rest.
-            for (i in 0 until n) if (held[i]) excess[i] = if (i == waqfIndex) byVoice.closer else excess[i] * byVoice.count
+            for (i in 0 until n) if (held[i]) excess[i] = if (i == drawnOut) byVoice.closer else excess[i] * byVoice.count
         }
         val dwellShare = if (byVoice != null) excess.sum() else (
             if (isWaqf) effectiveWaqfShare(hold.waqfShare, letters, hold.waqfLengthScale)
@@ -662,7 +682,9 @@ object TajweedPacing {
             .coerceAtMost(1f / (runUp + MIN_CLOSER_COUNTS + after))
         // The curve cruises at one rate, so the hold is what remains once every
         // slot is crossed at the run-up's rate and every other hold is served.
-        val slotStart = (waqfIndex + 1f) / n - slotWidth(waqfIndex, n, counts, lastPronounced)
+        // Its slot runs over any silent letter after it, as the curve's does.
+        val slotEnd = if (waqfIndex == lastPronounced) 1f else (waqfIndex + 1f) / n
+        val slotStart = slotEnd - slotWidth(waqfIndex, n, counts, lastPronounced)
         var ownHolds = 0f
         var runUpWidth = slotStart
         for (i in 0 until waqfIndex) if (excess[i] > 0f) {
@@ -739,8 +761,9 @@ object TajweedPacing {
      * Whether [arabic] ends in a nūn sākinah or tanwīn that can feed a wasl
      * nūn rule into the next word. Mutaharrik nūn (has a ḥaraka) does not.
      */
-    private fun endsWithNoonSakinOrTanween(arabic: String): Boolean {
-        val events = tokenize(arabic)
+    private fun endsWithNoonSakinOrTanween(arabic: String): Boolean = endsWithNoonSakinOrTanween(tokenize(arabic))
+
+    private fun endsWithNoonSakinOrTanween(events: List<Event>): Boolean {
         val lastIndex = events.indexOfLast { !it.silent }
         if (lastIndex < 0) return false
         val last = events[lastIndex]
@@ -750,6 +773,20 @@ object TajweedPacing {
         if (last.base == ALEF && events.getOrNull(lastIndex - 1)?.tanween == true) return true
         return last.base == NOON && !last.haraka
     }
+
+    /** Whether [arabic] closes on a hum held before [nextArabic] opens: [curve] holds it there. */
+    fun hums(arabic: String, nextArabic: String): Boolean = humsInto(tokenize(arabic), nextArabic)
+
+    /**
+     * Whether the nūn or tanwīn closing [events] is hummed before [nextArabic]
+     * opens (ikhfāʾ, iqlāb), rather than merged into its first letter (idghām).
+     * The next letter is not heard until the hum is over, so the word timings
+     * give the hum to this word: a median 60 to 70 % of it over eighteen voices,
+     * where the next word's first letter is no longer than any other.
+     */
+    private fun humsInto(events: List<Event>, nextArabic: String): Boolean =
+        endsWithNoonSakinOrTanween(events) &&
+            tokenize(nextArabic).firstOrNull()?.let { it.base in GHUNNAH_AFTER_NOON } == true
 
     private fun isWaslNoonTarget(base: Char): Boolean =
         base in IDGHAM_YARMALUN || base in GHUNNAH_AFTER_NOON
@@ -910,6 +947,8 @@ object TajweedPacing {
     private const val MIN_CLOSER_COUNTS = 1f
     /** Words a verse must offer before its beat is believed. */
     private const val MIN_BEAT_WORDS = 3
+    /** No voice to go by: the word's own counts share out its time. */
+    private val BY_COUNT = Voice(voicedMs = 1f, beatMs = null)
     /** A one-count word (وَ) says too little about the beat. */
     private const val MIN_BEAT_COUNTS = 2.0
     /** Where inside its own slot the wash parks: half-way, so the held letter

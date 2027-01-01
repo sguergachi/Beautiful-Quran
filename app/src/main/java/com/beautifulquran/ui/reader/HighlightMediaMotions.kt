@@ -12,6 +12,7 @@ import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
 import com.beautifulquran.domain.HighlightWashWindow
+import com.beautifulquran.domain.InkPolicy
 
 private data class MediaEntry(
     val wash: HighlightWashState = HighlightWashState(),
@@ -21,9 +22,12 @@ private data class MediaEntry(
     val letterRevealStart: Float = 0f,
     /** Where the gloss fade already stands when this window opens: a short-word lead's share. */
     val glossStart: Float = 0f,
+    /** A long plain word's ink shows as its voice arrives ([InkEngine.washOpening]); null keeps the plain clock. */
+    val opening: InkPolicy.WashOpening? = null,
 ) {
     /** The sweep clock before any letter map: linear under a pacing curve, otherwise eased. */
-    fun clock(linear: Float): Float = if (pacing != null) linear else InkEngine.sweepEasing.transform(linear)
+    fun clock(linear: Float): Float =
+        if (pacing != null) linear else InkEngine.sweepEasing.transform(opening?.at(linear) ?: linear)
 }
 private class MediaHistory(var entry: MediaEntry = MediaEntry())
 
@@ -53,7 +57,10 @@ private fun rememberMediaEntry(
     val entry = if (next.window != prior.wash.window || next.provisional != prior.wash.provisional) {
         MediaEntry(next, pacing, pacing?.let { InkEngine.pacedFeather() },
             revealStart.coerceIn(0f, 1f), letterRevealStart.coerceIn(0f, 1f),
-            glossStart = glossStart.coerceIn(0f, 1f))
+            glossStart = glossStart.coerceIn(0f, 1f),
+            // Ink held for a rewind, or a verse's first word, skips its toe already (openShare).
+            opening = next.window?.takeIf { pacing == null && it.holdUntilMs == null }
+                ?.let { InkEngine.washOpening(it.voicedMs, revealStart.coerceIn(0f, 1f)) })
     } else prior.copy(wash = next)
     SideEffect { history.entry = entry }
     return rememberUpdatedState(entry)
@@ -102,11 +109,12 @@ internal fun closingQuiet(quiet: List<LongRange>, word: ActiveWord): List<LongRa
 private const val CLOSING_QUIET_SLACK_MS = 80L
 
 /**
- * What is heard of [verse]'s closing word ([TajweedPacing.Voice]): how long the
+ * What is heard of a word of [verse] whose end is drawn out, its closing word or
+ * one that hums into the next ([TajweedPacing.Voice]): how long the
  * voice sounds in the very window it will be inked over ([sweepMs]), and the
  * beat of the words before it. [segments] is null while the timings are unknown.
  */
-internal fun closingVoice(
+internal fun drawnOutVoice(
     verse: Ayah,
     word: ActiveWord,
     sweepMs: Int?,

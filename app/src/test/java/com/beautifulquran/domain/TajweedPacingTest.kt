@@ -533,6 +533,35 @@ class TajweedPacingTest {
     }
 
     @Test
+    fun `a nun hummed into the next word is held at the end of its own`() {
+        // 19:5 عَاقِرٗا فَهَبۡ, As-Sawaigh: 2160 ms, and the tanwīn hummed from 1120 of them
+        // until the fāʾ. The verse's beat is about 200 ms.
+        val voice = TajweedPacing.Voice(voicedMs = 2160f, beatMs = 200f)
+        val curve = requireNotNull(TajweedPacing.curve("عَاقِرٗا", 1f, Hold(), voice = voice, nextArabic = "فَهَبۡ"))
+        val hum = 1120f / 2160f
+        assertTrue("its rāʾ is reached as the hum begins, at ${curve.at(hum)}", curve.at(hum) in 0.75f..0.85f)
+        assertTrue("the hum holds, moved ${curve.at(0.85f) - curve.at(hum)}", curve.at(0.85f) - curve.at(hum) < 0.13f)
+        assertEquals(1f, curve.at(1f), 0f)
+
+        // No voice to go by: its own counts still give the hum the larger part.
+        val counted = requireNotNull(TajweedPacing.curve("عَاقِرٗا", 1f, Hold(), nextArabic = "فَهَبۡ"))
+        assertTrue("held, moved ${counted.at(0.85f) - counted.at(0.7f)}", counted.at(0.85f) - counted.at(0.7f) < 0.05f)
+    }
+
+    @Test
+    fun `only an ikhfa or iqlab is hummed in the word before`() {
+        assertTrue(TajweedPacing.hums("عَاقِرٗا", "فَهَبۡ"))
+        assertTrue(TajweedPacing.hums("مِنۢ", "بَعۡدِ"))
+        // Idghām merges, iẓhār is clear, and a vowelled nūn is no nūn sākinah.
+        assertFalse(TajweedPacing.hums("رُّسُلٗا", "مُّبَشِّرِينَ"))
+        assertFalse(TajweedPacing.hums("وَلِيّٗا", "يَرِثُنِي"))
+        assertFalse(TajweedPacing.hums("مِنۡ", "ءَالِ"))
+        assertFalse(TajweedPacing.hums("كَانَ", "تَقِيّٗا"))
+        // At a stop the caller names no next word, and nothing is hummed.
+        assertNull(TajweedPacing.curve("عَاقِرٗا", 1f, Hold()))
+    }
+
+    @Test
     fun `wasl connection leaves the donor on its ordinary sweep`() {
         val thulumat = "ظُلُمَٰتٞ"
         assertNotNull(TajweedPacing.connection(thulumat, "وَرَعۡدٞ"))

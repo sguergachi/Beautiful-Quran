@@ -124,6 +124,8 @@ fun highlightFrame(state: JsHighlightState, atNanos: Double): dynamic {
 @JsExport
 class JsWashClock internal constructor(internal val window: HighlightWashWindow) {
     fun progressAt(inkMs: Double): Double = window.progressAt(inkMs.toLong()).toDouble()
+    /** How long the reciter sounds inside the window. */
+    val voicedMs: Double get() = window.voicedMs.toDouble()
     fun glossProgressAt(inkMs: Double): Double = window.glossProgressAt(inkMs.toLong()).toDouble()
 }
 

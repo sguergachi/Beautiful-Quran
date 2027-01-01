@@ -1,5 +1,6 @@
 import { highlightFrame, type HighlightFrame, type HighlightSyncState } from '../shared/HighlightSync'
 import type { PreparedTimings } from '../shared/HighlightEngine'
+import type { ActiveWord } from '../data/models'
 import { washClock, type WashClock, type WashSpan } from '../shared/HighlightWash'
 import { stoppedBefore, type AudibleSilence } from '../shared/WaslByVoice'
 import type { Rewind, RewindCovers } from '../shared/RepeatRewind'
@@ -48,6 +49,13 @@ class HighlightTimeline {
     return { item: state.sample.item, inkGeneration: state.sample.inkGeneration,
       clock: washClock({ ...span, startMs, durationMs: Math.max(1, wallDurationMs * state.sample.speed) }) }
   }
+}
+/** How a word is sounded, for [pacing]: its voiced time over [wallDurationMs], and the verse's beat. */
+export function spokenVoice(timing: ActiveWord, wallDurationMs: number): { voicedMs: number; beatMs: number | null } | undefined {
+  const window = timing.startMs == null ? null : highlightTimeline.window(timing.startMs, wallDurationMs, {
+    quiet: highlightTimeline.quiet, voicedEndMs: timing.startMs + (timing.spokenMs ?? timing.durationMs),
+  })
+  return window ? { voicedMs: window.clock.voicedMs, beatMs: highlightTimeline.beatMs() } : undefined
 }
 export interface MediaWashWindow { item: HighlightFrame['item']; inkGeneration: number; clock: WashClock }
 

@@ -602,17 +602,6 @@ object InkEngine : InkPolicy() {
         return WaslByVoice.stopped(boundaryMs, pinned.ahead, WaslByVoice.marksStop(prevArabic))
     }
 
-    /**
-     * [prevArabic], or null if [pauses] show the reciter stopping before the
-     * word timed from [boundaryMs]: a word started afresh has no wasl entry.
-     */
-    internal fun heardPrev(prevArabic: String?, boundaryMs: Long?,
-                           pauses: List<com.beautifulquran.domain.AudibleSilence>): String? =
-        prevArabic?.takeUnless {
-            tuning.waslByVoice && boundaryMs != null &&
-                WaslByVoice.stopped(boundaryMs, pauses, WaslByVoice.marksStop(it))
-        }
-
     /** [connection] across a verse end: from the closing word the reciter joined on, to [verse]'s first. */
     internal fun verseConnection(arrival: VerseArrival, verse: com.beautifulquran.data.model.Ayah): TajweedPacing.Connection? {
         val from = arrival.word.runsOnFrom ?: return null

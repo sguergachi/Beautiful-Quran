@@ -4,12 +4,13 @@ import {
   InkState,
   pacing,
   unseenShare,
+  washOpening,
   type InkWord,
 } from '../ui/reader/InkEngine'
 import type { Word } from '../data/models'
 import type { WordMotion } from './useWordWash'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { highlightTimeline, mediaWashProgress } from '../playback/highlightTimeline'
+import { highlightTimeline, mediaWashProgress, spokenVoice } from '../playback/highlightTimeline'
 import { cubicBezierEase } from '../ui/theme/Fade'
 import { applyMask, cachedWashMask, runRepeatFadeOut } from './inkWash'
 import { rewindCoversOn, rewindTiming, verseOf } from './rewindWash'
@@ -102,6 +103,12 @@ export function useRepeatWash(
             motion.isAyahFinal,
             startMs != null && motion.previousArabic && highlightTimeline.stopped(motion.previousArabic, startMs)
               ? undefined : motion.previousArabic,
+            undefined,
+            // The nūn he hums into the next word, where he goes straight on to it.
+            startMs != null && motion.nextArabic && motion.timing.nextWordPosition === word.position + 1 &&
+              !highlightTimeline.stopped(word.arabic, startMs + motion.timing.durationMs)
+              ? motion.nextArabic : undefined,
+            spokenVoice(motion.timing, whole),
           )
         : null
     // The letters keep their time in a window a rewind cuts short.
@@ -113,6 +120,8 @@ export function useRepeatWash(
       voicedEndMs: startMs + (curve ? timing.spokenMs ?? timing.durationMs : timing.durationMs),
       ...(holdUntilMs == null ? null : { holdUntilMs, openShare: unseenShare(curve != null) }),
     }) : null
+    const opening = english || curve || holdUntilMs != null ? null
+      : washOpening(mediaWindow?.clock.voicedMs ?? duration * tarjiSignal.speed)
     const ease = english
       ? INK_RELEASE
       : ([t.sweepEaseX1, t.sweepEaseY1, t.sweepEaseX2, t.sweepEaseY2] as const)
@@ -150,7 +159,7 @@ export function useRepeatWash(
       }
       lastMedia = media
       const at = mediaWindow ? mediaWashProgress(mediaWindow, highlightTimeline.frame(now)) : Math.min(1, elapsed / duration)
-      const p = curve ? curve.at(at) : cubicBezierEase(at, ...ease)
+      const p = curve ? curve.at(at) : cubicBezierEase(opening?.at(at) ?? at, ...ease)
       progress.current = p
       lay(p, curve ? curve.atLetters(at) : p)
       if (at >= 1) {

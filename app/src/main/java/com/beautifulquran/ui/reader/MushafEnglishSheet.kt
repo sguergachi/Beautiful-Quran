@@ -685,13 +685,7 @@ internal fun rememberEnglishWashWindows(
             val words = content.ayahs.firstOrNull { it.number == key.second }?.words.orEmpty()
             val positions = words.map { it.position }
             // The reciter's tajweed tempo inside each spoken word (TajweedPacing.Curve.tempo).
-            val tempo = EnglishTempoWarp.of(segments, silence) { segment ->
-                val index = words.indexOfFirst { it.position == segment.position }
-                words.getOrNull(index)?.let { word ->
-                    InkEngine.englishSegmentTempo(word.arabic, index == words.lastIndex,
-                        InkEngine.heardPrev(words.getOrNull(index - 1)?.arabic, segment.startMs, silence))
-                }
-            }
+            val tempo = EnglishTempoWarp.of(segments, silence, InkEngine.englishTempo(words, segments, silence))
             val stopWords = words.filter { WaslByVoice.marksStop(it.arabic) }.map { it.position }.toSet()
             mapOf(key to (alignment?.let { englishPresentationPlan(it, segments, voiceStart, silence,
                 tempo, tuning.englishSmoothMs, tuning.englishLeadMs, tuning.englishEaseMs, stopWords) }
