@@ -104,7 +104,7 @@ internal val SHIPPED_TARJI_TUNINGS = listOf(
     ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_19_29_w10_tuning_applied"),
     ShippedTarjiTuning(24, SHIPPED_TARJI_KNOBS.getValue(24), "abbad_3_7_w36_tuning_applied"),
     ShippedTarjiTuning(4, SHIPPED_TARJI_KNOBS.getValue(4), "minshawi_5_2_w14_tuning_applied"),
-    ShippedTarjiTuning(9, SHIPPED_TARJI_KNOBS.getValue(9), "dosari_37_8_w9_tuning_applied_2"),
+    ShippedTarjiTuning(9, SHIPPED_TARJI_KNOBS.getValue(9), "dosari_4_142_w12_tuning_applied"),
 )
 
 /**
@@ -117,6 +117,10 @@ internal val RETIRED_TARJI_KNOBS = listOf(
     TAWFEEK_TUNING.copy(holdMinMs = 1154.7185f, minTremoloDepth = 0.045600593f, minVolume = 0.01f, minDrama = 0.36118606f),
     // As-Sawaigh, 19:29 w10 as exported.
     TAWFEEK_TUNING.copy(minDrama = 0.6875132f),
+    // Al-Dosari, from 37:8 w9 as shipped.
+    DOSARI_TUNING.copy(minVolume = 0.01f, minDrama = 0.47f),
+    // Al-Dosari, 37:8 w9 as exported.
+    DOSARI_TUNING.copy(minVolume = 0.01f, minDrama = 0.5643923f),
 )
 
 /** Every tuning that is, or was, a reciter's and never the listener's own. */

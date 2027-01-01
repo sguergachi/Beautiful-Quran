@@ -114,10 +114,8 @@ val MINSHAWI_TUNING = TarjiLabKnobs(
 )
 
 /**
- * Settings exported in tarji_9_37_8_w9.json (Yasser Al-Dosari, جَانِبٖ in
- * 37:8), but for the drama bar: his three quick turns there measure half a
- * second now that a tremble is found from where it begins to where it ends,
- * not the second around it, and score .49 where they scored .57.
+ * Exact settings exported in tarji_9_4_142_w12.json (Yasser Al-Dosari,
+ * كُسَالَىٰ in 4:142). They replace the ones tuned on 37:8 w9.
  */
 val DOSARI_TUNING = TarjiLabKnobs(
     maxTremoloHz = 8.2f,
@@ -125,8 +123,8 @@ val DOSARI_TUNING = TarjiLabKnobs(
     holdMinMs = 1041.0731f,
     minTremoloDepth = 0.045600593f,
     minPeriodicity = 0.15000004f,
-    minVolume = 0.01f,
-    minDrama = 0.47f,
+    minVolume = 0.059999995f,
+    minDrama = 0.6099999f,
     maxPitchDrift = 0.3f,
     attackMs = 50f,
     releaseMs = 100f,

@@ -9,6 +9,7 @@
 - Repeat sheet puts Whole surah first and This ayah last
 - First letter of a long word inks as it is spoken
 - Refined Tawfeek As-Sawaigh's recitation tuning
+- Refined Yasser Al-Dosari's tarji tuning
 - English reader no longer adds a full stop to each verse
 - Web: full-screen install on Android for true edge-to-edge
 - Web: brighter Nightfall ink and steadier ayah rail
