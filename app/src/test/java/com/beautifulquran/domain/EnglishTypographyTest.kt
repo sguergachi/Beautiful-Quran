@@ -5,39 +5,18 @@ import org.junit.Test
 
 class EnglishTypographyTest {
     @Test
-    fun `adds a stop only at the ayah end`() {
-        assertEquals(
-            listOf("and killed", "Dawood", "Jalut", "And if not."),
-            EnglishTypography.punctuate(
-                listOf("and killed", "Dawood", "Jalut", "And if not"),
-            ),
-        )
-    }
-
-    @Test
-    fun `does not infer internal sentence boundaries from capitals`() {
-        assertEquals(
-            listOf("that which", "He willed", "And if not", "the worlds."),
-            EnglishTypography.punctuate(
-                listOf("that which", "He willed", "And if not", "the worlds"),
-            ),
-        )
-    }
-
-    @Test
-    fun `preserves existing punctuation`() {
-        assertEquals(
-            listOf("Why?", "Then", "listen!"),
-            EnglishTypography.punctuate(
-                listOf("Why?", "Then", "listen!"),
-            ),
-        )
+    fun `adds no stop, and keeps the punctuation the source has`() {
+        // 19:40: nothing says the sentence ends with the verse.
+        val arabic = listOf("وَإِلَيۡنَا", "يُرۡجَعُونَ")
+        for (glosses in listOf(listOf("and to Us", "they will be returned"), listOf("Why?", "listen!"))) {
+            assertEquals(glosses, EnglishTypography.lyricize(glosses, arabic))
+        }
     }
 
     @Test
     fun `coalesces a shared phrase spanning different Arabic words`() {
         assertEquals(
-            listOf("guide", "the wrongdoing people.", ""),
+            listOf("guide", "the wrongdoing people", ""),
             EnglishTypography.lyricize(
                 glosses = listOf("guide", "the wrongdoing people", "the wrongdoing people"),
                 arabicWords = listOf(
@@ -52,7 +31,7 @@ class EnglishTypographyTest {
     @Test
     fun `keeps a genuine repeated Arabic word`() {
         assertEquals(
-            listOf("a saying", "Peace", "Peace."),
+            listOf("a saying", "Peace", "Peace"),
             EnglishTypography.lyricize(
                 glosses = listOf("a saying", "Peace", "Peace"),
                 arabicWords = listOf("قِيلٰا", "سَلَـٰمٰا", "سَلَـٰمٰا"),

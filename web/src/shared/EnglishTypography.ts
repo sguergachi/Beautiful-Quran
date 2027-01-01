@@ -4,11 +4,6 @@ import * as shared from '@bq/shared'
 /** [typesetEnglish] undone character for character, for matching typed queries. */
 export const foldEnglish = (text: string): string => shared.englishFold(text)
 
-/** Closes the ayah without guessing sentence boundaries from capitalization. */
-export function punctuateEnglishGlosses(glosses: readonly string[]): string[] {
-  return shared.englishPunctuate(glosses as string[])
-}
-
 /** Coalesces Quran.com's shared multi-word phrases for continuous English prose. */
 export function lyricizeEnglishGlosses(glosses: readonly string[], arabicWords: readonly string[]): string[] {
   return shared.englishLyricize(glosses as string[], arabicWords as string[])

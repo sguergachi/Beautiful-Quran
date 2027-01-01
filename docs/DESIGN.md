@@ -1170,9 +1170,10 @@ not the app's.
 - **English verse marks**: the Western digits are explicitly the book face; the
   ornamental brackets remain Hafs, which supplies their correct cups. Arabic
   verse marks remain entirely in Hafs.
-- **English gloss punctuation**: a display-only period closes each ayah.
-  Existing source punctuation is preserved, but capitalization never creates
-  an inferred sentence boundary. This policy never mutates the database text
+- **English gloss punctuation**: the source's own, and nothing added. No period
+  closes an ayah: a sentence often runs on into the next one, and the glosses do
+  not say where it ends. Capitalization never creates an inferred sentence
+  boundary either. This policy never mutates the database text
   or the timing/search identity of a word.
 - **Translations**: Junicode, Garamond's 17 sp at 0.969, 26 sp leading, at 66 % ink.
 - **Typographer's punctuation** (`EnglishTypography.typeset`, web

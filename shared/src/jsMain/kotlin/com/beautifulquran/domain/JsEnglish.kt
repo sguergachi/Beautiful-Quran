@@ -6,10 +6,6 @@ package com.beautifulquran.domain
 fun englishFold(text: String): String = EnglishTypography.fold(text)
 
 @JsExport
-fun englishPunctuate(glosses: Array<String>): Array<String> =
-    EnglishTypography.punctuate(glosses.asList()).toTypedArray()
-
-@JsExport
 fun englishLyricize(glosses: Array<String>, arabicWords: Array<String>): Array<String> =
     EnglishTypography.lyricize(glosses.asList(), arabicWords.asList()).toTypedArray()
 
