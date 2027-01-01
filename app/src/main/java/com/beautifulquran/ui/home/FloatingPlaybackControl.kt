@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,8 +98,8 @@ const val FloatingPlaybackCoverVisibleMaxPage = 0.45f
  * masks the list beneath, matching the embedded bar. Enter shares
  * [com.beautifulquran.ui.theme.FloatingPaperEnter]; exit sweeps the whole
  * sheet down ([HomeFloatExitMs]) to uncover the rows instead of dissolving
- * over them. A quiet Close dismisses
- * the session so the bar leaves with that sweep.
+ * over them. The pill's × dismisses the session so the bar leaves with that
+ * sweep.
  */
 @Composable
 fun FloatingPlaybackControl(
@@ -150,11 +149,12 @@ fun FloatingPlaybackControl(
                                 name = reciterName,
                                 notice = state.error,
                                 onDismissNotice = onDismissError,
-                                noticeDismissAtStart = true,
                                 onClick = onReciterClick,
                                 modifier = Modifier
                                     .align(Alignment.Center)
-                                    .padding(horizontal = if (state.error != null) 0.dp else 48.dp),
+                                    .padding(
+                                        horizontal = if (state.error != null || !inkLabAvailable) 0.dp else 48.dp,
+                                    ),
                             )
                         }
                         if (inkLabAvailable && state.error == null) {
@@ -169,6 +169,8 @@ fun FloatingPlaybackControl(
                         chapterLabel = chapterLabel,
                         ayahLabel = ayahLabel,
                         onClick = onOpenNowPlaying,
+                        onDismiss = onClose,
+                        dismissDescription = "Close playback",
                     )
                     // As in PlayerBar: the skips' outward reach is absorbed by
                     // the outer gaps, so the row's width stays as it was.
@@ -227,20 +229,6 @@ fun FloatingPlaybackControl(
                             )
                         }
                     }
-                }
-                QuietButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 4.dp, top = 2.dp)
-                        .size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "Close playback",
-                        tint = QuranTheme.ink.furniture,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
         }

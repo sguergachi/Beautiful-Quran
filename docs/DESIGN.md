@@ -1844,13 +1844,15 @@ one quiet rule per line.
   the pinned bar's measured body, including the return pill while that pill
   is open. On the phone web stack that same bar is drawn above the sheets;
   a desktop spread keeps the transport on the reader leaf. Landing on the chapter list expands the return
-  pill and the close into that same bar; the transport does not leave and
+  pill into that same bar; the transport does not leave and
   come back. The chapter and ayah carry
   a right arrow:
   tapping it returns to that verse in the reader. The
   enter/exit is also tied to the paper-stack page turn: returning to chapter
-  selection plays the entrance; leaving for the reader plays the exit. A
-  quiet Close in the corner stops playback immediately. The whole bar retains
+  selection plays the entrance; leaving for the reader plays the exit. Outside
+  the reader (on the cover or the chapter list), the pill's × inside its left
+  end, past the divider, stops playback and hides the bar; there is no corner
+  Close (user's call, 2027-01-01). The whole bar retains
   its chapter pill and paper while sliding a full bar-height down over 260 ms;
   only then does Home cover it. The list keeps its clearance through the exit.
   The list's soft bottom dissolve sits **just above the float** (`verticalFadingEdges` `bottomInset`), not stretched through

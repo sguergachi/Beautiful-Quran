@@ -29,7 +29,8 @@ import kotlinx.coroutines.delay
  * pill only takes the page back: play, pause and the verse stay exactly as
  * they are. Its × inside the pill's left end, past a divider, closes the
  * elsewhere chapter and selects the verse on this page in the voice, keeping
- * whether it was playing.
+ * whether it was playing. Outside the reader that same × hides the play bar
+ * and stops playback.
  *
  * Chosen by the user on 2026-12-25, in place of a back arrow at the bar's edge
  * that showed only after a pull out of the playing chapter. The close inside

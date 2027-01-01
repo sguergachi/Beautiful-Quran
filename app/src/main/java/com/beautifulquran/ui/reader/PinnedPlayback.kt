@@ -1,38 +1,22 @@
 package com.beautifulquran.ui.reader
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.playback.PlayerUiState
-import com.beautifulquran.ui.theme.QuietButton
-import com.beautifulquran.ui.theme.QuranTheme
 
 /**
  * Chapter playback published by the reader sheet and hosted beside the paper
@@ -130,11 +114,6 @@ internal fun PinnedChapterPlayback(
         }
     }
     val showCoverChrome = onCover && host.coverSession
-    val edgePad by animateDpAsState(
-        targetValue = if (showCoverChrome) 48.dp else 0.dp,
-        animationSpec = tween(200),
-        label = "playbackEdgePad",
-    )
     Box(
         modifier
             .fillMaxWidth()
@@ -168,33 +147,6 @@ internal fun PinnedChapterPlayback(
             bodyModifier = Modifier.onGloballyPositioned { coords ->
                 onHeight(with(density) { coords.size.height.toDp() })
             },
-            edgePad = edgePad,
-            edgeChrome = {
-                AnimatedVisibility(
-                    visible = showCoverChrome,
-                    enter = fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 3 },
-                    exit = fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { it / 3 },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 4.dp),
-                ) {
-                    QuietButton(
-                        onClick = {
-                            host.closing = true
-                            host.onClose()
-                        },
-                        enabled = !host.closing,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close playback",
-                            tint = QuranTheme.ink.furniture,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            },
             belowReciter = {
                 // One pill for both sheets: it holds its place through a turn
                 // to another chapter, and leaves on the way to the playing one.
@@ -209,7 +161,12 @@ internal fun PinnedChapterPlayback(
                         }
                     },
                     onDismiss = if (onCover) {
-                        null
+                        {
+                            if (!host.closing) {
+                                host.closing = true
+                                host.onClose()
+                            }
+                        }
                     } else {
                         { if (host.enabled) host.onSelectCurrentVerse() }
                     },
