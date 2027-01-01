@@ -18,6 +18,7 @@ import {
   dialFromTickY,
   dialOnCollapsedActivate,
   focusRadiusForHeight,
+  RAIL_WHEEL_WIDTH_PX,
   railAnchorY,
   railCollapsedBarRect,
   railExpandedLayout,
@@ -63,7 +64,6 @@ const SELECTED_NUMBER_PX = 15
 const MARK_PX = 10.5
 /** Clean-paper wash under the open wheel: solid, then a smoothstep feather. */
 const WASH_SOLID_PX = 125
-const WASH_PX = 170
 const WASH_STEPS = 10
 const WASH_MS = 240
 /** Pointer travel before a collapsed-stack press counts as a drag. */
@@ -233,7 +233,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     const railW = root.clientWidth
     const cssH = root.clientHeight
     if (railW <= 0 || cssH <= 0) return
-    const cssW = Math.max(railW, WASH_PX)
+    const cssW = Math.max(railW, RAIL_WHEEL_WIDTH_PX)
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr)
       canvas.height = Math.round(cssH * dpr)
@@ -257,17 +257,17 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
     const wash = washRef.current
     if (wash > 0.004) {
       const edgeX = side === 'left' ? 0 : cssW
-      const farX = side === 'left' ? WASH_PX : cssW - WASH_PX
+      const farX = side === 'left' ? RAIL_WHEEL_WIDTH_PX : cssW - RAIL_WHEEL_WIDTH_PX
       const gradient = ctx.createLinearGradient(edgeX, 0, farX, 0)
       gradient.addColorStop(0, withAlpha(paper, wash))
-      const solid = WASH_SOLID_PX / WASH_PX
+      const solid = WASH_SOLID_PX / RAIL_WHEEL_WIDTH_PX
       for (let i = 0; i <= WASH_STEPS; i++) {
         const t = i / WASH_STEPS
         const eased = 1 - t * t * (3 - 2 * t)
         gradient.addColorStop(solid + (1 - solid) * t, withAlpha(paper, wash * eased))
       }
       ctx.fillStyle = gradient
-      ctx.fillRect(Math.min(edgeX, farX), 0, WASH_PX, cssH)
+      ctx.fillRect(Math.min(edgeX, farX), 0, RAIL_WHEEL_WIDTH_PX, cssH)
     }
 
     // Bars and labels are laid out in the rail's own box; the canvas reaches
@@ -767,8 +767,8 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
       const first = p.samples[0]
       const dt = (e.timeStamp - first.t) / 1000
       if (dt > 0.005) velocity = -((e.clientY - first.y) / dt) / TICK_SPACING_PX
-    } else if (!p.openedHere && p.type === 'mouse') {
-      // Desktop click on an open wheel picks the tick under the cursor.
+    } else if (!p.openedHere && e.type !== 'pointercancel') {
+      // A no-drag tap on the open wheel picks the tick under the finger.
       setDial(tickUnderPointer(e.clientY))
     }
     scheduleReleaseCommit(dialRef.current, velocity)
@@ -786,6 +786,7 @@ export const AyahSelectorRail = forwardRef<AyahSelectorRailHandle, Props>(functi
         {
           '--rail-hit-h': `${collapsedHitHeight}px`,
           '--rail-hit-w': `${COLLAPSED_RAIL_HIT_WIDTH_PX}px`,
+          '--rail-wheel-w': `${RAIL_WHEEL_WIDTH_PX}px`,
         } as CSSProperties
       }
     >

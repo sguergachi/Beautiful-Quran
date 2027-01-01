@@ -1615,12 +1615,23 @@ button.continue { -webkit-touch-callout: none; user-select: none; }
 .ayah-rail[data-expanded='true'] .ayah-rail-hit {
   top: 0;
   bottom: 0;
+  width: max(100%, var(--rail-wheel-w, 170px));
+}
+
+.ayah-rail[data-side='left'][data-expanded='true'] .ayah-rail-hit {
+  left: 0;
+  right: auto;
+}
+
+.ayah-rail[data-side='right'][data-expanded='true'] .ayah-rail-hit {
+  left: auto;
+  right: 0;
 }
 
 .ayah-rail[data-expanded='false'] .ayah-rail-hit {
   top: 50%;
-  width: var(--rail-hit-w, 24px);
-  height: var(--rail-hit-h, 2.75rem);
+  width: var(--rail-hit-w, 44px);
+  height: var(--rail-hit-h, 3rem);
   transform: translateY(-50%);
 }
 .ayah-rail[data-side='left'][data-expanded='false'] .ayah-rail-hit {

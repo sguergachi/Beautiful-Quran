@@ -23,16 +23,23 @@ export function collapsedStackSpanPx(ayahCount: number): number {
 }
 
 /**
- * Collapsed hit-target height (px): the visual stack plus a little pad, with
- * a 44px floor for touch. Keeps the hit zone on the vertical center of the
- * edge — not the full screen height.
+ * Collapsed hit-target height (px): the visual stack plus a 12px pad above and
+ * below, with a 48px floor for touch. Keeps the hit zone on the vertical
+ * center of the edge — not the full screen height.
  */
-export function collapsedRailHitHeightPx(ayahCount: number, padPx = 12): number {
-  return Math.max(44, collapsedStackSpanPx(ayahCount) + padPx)
+export function collapsedRailHitHeightPx(ayahCount: number, padPx = 24): number {
+  return Math.max(48, collapsedStackSpanPx(ayahCount) + padPx)
 }
 
-/** Collapsed hit-target width (px): the widest dash (11.5px) plus 12px of inward pad. */
-export const COLLAPSED_RAIL_HIT_WIDTH_PX = 24
+/** Collapsed hit-target width (px): a 44px touch target from the sheet edge. */
+export const COLLAPSED_RAIL_HIT_WIDTH_PX = 44
+
+/**
+ * Width (px) of the open wheel's clean-paper wash, reach of its marks, and
+ * its tap lane. The expanded hit target must cover this same span so tapping a
+ * verse number or mark beyond the rail's narrow box selects instead of closing.
+ */
+export const RAIL_WHEEL_WIDTH_PX = 170
 
 /** Soft overscroll past either end of the dial. */
 export function rubberBandDialPosition(value: number, min: number, max: number): number {

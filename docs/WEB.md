@@ -991,9 +991,11 @@ Below that size nothing changes. Rationale in
    opening surah header scrolls off, its miniature chapter medallion above
    Arabic + chapter · transliteration reappears in the top bar; ayah selector rail
    (Android parity: bars flush with
-   the sheet edge at every width; tap or click opens the dial wheel, hover does
-   nothing; drag scrubs tick for tick, the mouse wheel moves one verse per
-   notch, and both settle into the 1.5s grace before committing);
+   the sheet edge at every width; the collapsed stack keeps a 44px touch lane,
+   while the open wheel's hit lane matches its 170px wash/label reach; tap or
+   click opens the dial wheel, hover does nothing; a tap on the open wheel picks
+   the tick under the finger; drag scrubs tick for tick, the mouse wheel moves
+   one verse per notch, and both settle into the 1.5s grace before committing);
    return-to-ayah roundel (gilt corolla, qalam arrow painted toward the
    active verse); bookmark ribbon.
 3. **Settings** — Android paper-settings parity: a Reciters row to the voice

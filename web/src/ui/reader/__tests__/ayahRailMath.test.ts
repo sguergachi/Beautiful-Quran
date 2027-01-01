@@ -4,6 +4,7 @@ import {
   collapsedRailHitHeightPx,
   COLLAPSED_RAIL_HIT_WIDTH_PX,
   collapsedStackSpanPx,
+  RAIL_WHEEL_WIDTH_PX,
   dialDeltaFromPointerDy,
   dialDeltaFromWheel,
   dialFromTickY,
@@ -39,16 +40,19 @@ describe('collapsed stack hit height', () => {
     expect(collapsedStackSpanPx(286)).toBeLessThan(120)
   })
 
-  it('pads the stack tightly and floors at 44px for touch', () => {
-    expect(collapsedRailHitHeightPx(1)).toBeCloseTo(44, 5)
-    expect(collapsedRailHitHeightPx(1, 0)).toBe(44)
-    expect(collapsedRailHitHeightPx(286)).toBeLessThan(120)
+  it('pads the stack and floors at 48px for touch', () => {
+    expect(collapsedRailHitHeightPx(1)).toBeCloseTo(54, 5)
+    expect(collapsedRailHitHeightPx(1, 0)).toBe(48)
+    expect(collapsedRailHitHeightPx(286)).toBeLessThan(200)
     expect(collapsedRailHitHeightPx(286)).toBeGreaterThan(collapsedRailHitHeightPx(1))
   })
 
-  it('keeps the collapsed width inside the visible dash and a small pad', () => {
-    expect(COLLAPSED_RAIL_HIT_WIDTH_PX).toBe(24)
-    expect(COLLAPSED_RAIL_HIT_WIDTH_PX).toBeLessThan(38)
+  it('gives the collapsed dash stack a 44px touch target', () => {
+    expect(COLLAPSED_RAIL_HIT_WIDTH_PX).toBe(44)
+  })
+
+  it('matches the open wheel tap lane to its drawn width', () => {
+    expect(RAIL_WHEEL_WIDTH_PX).toBe(170)
   })
 })
 
