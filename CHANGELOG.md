@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15 — 2027-01-01
+
+- Customize is reorganized into clear setting groups
+- Translations and tafsir turn on and off in Settings
+- Repeat wash saturation and brightness controls in Ink Lab
+- Close the other-chapter pill to select the verse on your page
+- Repeat sheet puts Whole surah first and This ayah last
+- First letter of a long word inks as it is spoken
+- Refined Tawfeek As-Sawaigh's recitation tuning
+- English reader no longer adds a full stop to each verse
+- Web: full-screen install on Android for true edge-to-edge
+- Web: brighter Nightfall ink and steadier ayah rail
+- Web: correct maskable icon and lock-screen artwork
+- Fixed: web reader hides ribbons while reciting
+- Fixed: English ink follows a long word's held hum
+
 ## 0.14 — 2026-12-30
 
 - Read Ibn Kathir and two other English tafsirs under any verse
