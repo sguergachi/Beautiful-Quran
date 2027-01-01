@@ -20,6 +20,7 @@ import type { Word } from '../data/models'
 import {
   InkState,
   getTuning,
+  upcomingAlpha,
   glinting as inkGlinting,
   type InkWord,
 } from '../ui/reader/InkEngine'
@@ -76,8 +77,7 @@ export function HafsWord({
   const [repeatMounted, setRepeatMounted] = useState(ink.repeat)
   const [glintMounted, setGlintMounted] = useState(false)
   const [flashMounted, setFlashMounted] = useState(searchFlash)
-  const tuning = getTuning()
-  const upcomingCover = 1 - tuning.upcomingAlpha
+  const upcomingCover = 1 - upcomingAlpha()
   const interaction = useWordInteraction(onPlay, onHold)
 
   if (ink.repeat && !repeatMounted) setRepeatMounted(true)

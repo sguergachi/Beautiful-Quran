@@ -5,7 +5,7 @@ import { foldEnglish } from '../../shared/EnglishTypography'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AyahBlock } from '../../render/AyahBlock'
 import { BasmalahCalligraphy } from '../../render/BasmalahCalligraphy'
-import { getTuning, prefaceState } from './InkEngine'
+import { getTuning, upcomingAlpha, prefaceState } from './InkEngine'
 import { TRANSLITERATION_COLOR_ALPHA } from './WordHighlight'
 import {
   playbackFocusTarget,
@@ -1870,8 +1870,8 @@ export function ReaderScreen({
                 editingAtPointerDown.current = editingNoteRef.current != null
               }}
               style={{
-                ['--upcoming-alpha' as string]: String(inkTuning.upcomingAlpha),
-                ['--upcoming-cover' as string]: String(1 - inkTuning.upcomingAlpha),
+                ['--upcoming-alpha' as string]: String(upcomingAlpha()),
+                ['--upcoming-cover' as string]: String(1 - upcomingAlpha()),
                 ['--ink-fade-ms' as string]: `${inkTuning.inkFadeMs}ms`,
                 ['--ayah-mark-fade-ms' as string]: `${inkTuning.ayahMarkFadeMs}ms`,
                 ['--recess-ms' as string]: `${inkTuning.recessMs}ms`,

@@ -1,4 +1,4 @@
-import { inkAlpha, InkState } from './InkEngine'
+import { upcomingAlpha } from './InkEngine'
 
 /**
  * A fade spent evenly in *perceived* ink: the eye reads it by ratio, so
@@ -12,13 +12,13 @@ export function glossFadeAlpha(progress: number, resting: number, full: number):
 
 /** Upcoming → Active ink for secondary lines that never letter-reveal. */
 export function wordFadeAlpha(progress: number): number {
-  return glossFadeAlpha(progress, inkAlpha(InkState.Upcoming), 1)
+  return glossFadeAlpha(progress, upcomingAlpha(), 1)
 }
 
 /** Combined block-translation ink strength used for diagnostics and tests. */
 export function ayahTranslationAlpha(dimmed: boolean): number {
   const base = 0.66
-  return dimmed ? base * inkAlpha(InkState.Upcoming) : base
+  return dimmed ? base * upcomingAlpha() : base
 }
 
 export const TRANSLITERATION_COLOR_ALPHA = 0.55

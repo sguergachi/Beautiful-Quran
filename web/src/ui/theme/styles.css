@@ -81,6 +81,12 @@
   color-scheme: dark;
 }
 
+/* Faded/unread ink sits higher on Nightfall so it stays readable. */
+[data-theme='dark'] {
+  --upcoming-alpha: 0.36;
+  --upcoming-cover: 0.64;
+}
+
 *,
 *::before,
 *::after {

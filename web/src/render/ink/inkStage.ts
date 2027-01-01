@@ -11,7 +11,7 @@ import {
   INK_LOOK, inkGlowAlpha, LightInkPass, PaperInkDeposits, paperFibreOffset, paperInkWeight, type PaperDeposit,
 } from '../../shared/WordInk'
 import { INK_RELEASE } from '../../ui/motion/easing'
-import { getTuning, HELD_LETTER_FEATHER, InkState } from '../../ui/reader/InkEngine'
+import { getTuning, upcomingAlpha, HELD_LETTER_FEATHER, InkState } from '../../ui/reader/InkEngine'
 import { cubicBezierEase, INK_PROFILE_STOPS, inkWashAlpha } from '../../ui/theme/Fade'
 import { glintEnabled } from '../inkWash'
 import { registerRewindWord, rewindCoversOn } from '../rewindWash'
@@ -152,8 +152,8 @@ export class InkWord {
   }
 }
 
-const whenIdle = (run: () => void) =>
-  typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 200 }) : setTimeout(run, 16)
+const whenIdle = (run: () => void, timeout = 200) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout }) : setTimeout(run, 16)
 
 const isRead = (state: InkState) => state === InkState.Active || state === InkState.Recited
 
@@ -311,11 +311,22 @@ class InkStage {
     this.warming = true
     whenIdle(() => {
       this.warming = false
-      const word = this.ahead.shift()
       const kind = this.kind()
-      if (word && this.pictures.ready(kind)) this.pictureOf(word, kind, performance.now())
-      this.warmNext()
-    })
+      const ready = this.pictures.ready(kind)
+      if (ready) {
+        while (this.ahead.length > 0) {
+          const word = this.ahead.shift()!
+          const placed = this.placeOf(word)
+          if (!placed) continue
+          // Already made or on its way: keep it warm and take the next one.
+          const known = this.pictures.has(kind, placed)
+          this.pictures.of(kind, placed, word.colors!.inkCss, performance.now())
+          if (!known) break
+        }
+      }
+      if (ready === false) this.ahead.length = 0
+      else this.warmNext()
+    }, 50)
   }
 
   /** Whether the lit words are the GPU's to draw, and so in Light Ink rather than the page's plain glimmer. */
@@ -355,20 +366,21 @@ class InkStage {
     if (!placed) return false
     const { clock, parts } = word
     const colors = word.colors!
-    const { upcomingAlpha, recessMs, rewindFeather } = getTuning()
+    const { recessMs, rewindFeather } = getTuning()
+    const upcoming = upcomingAlpha()
     const { inked } = rewindOf(word)
     const unread = clock.state === InkState.Upcoming
     // Only the recess is eased, as the page's cover was: ink comes back at once.
     // An unread English word is dimmed by its own box, and fades with it.
-    let dim = parts.rtl ? upcomingAlpha : 1
+    let dim = parts.rtl ? upcoming : 1
     if (parts.rtl && unread && word.clock.drawn && (word.dim === 1 || word.recededAt != null)) {
       word.recededAt ??= now
       const t = Math.min(1, (now - word.recededAt) / Math.max(1, recessMs))
-      dim = 1 + (upcomingAlpha - 1) * cubicBezierEase(t, 0.4, 0, 0.2, 1)
+      dim = 1 + (upcoming - 1) * cubicBezierEase(t, 0.4, 0, 0.2, 1)
       if (t >= 1) word.recededAt = null
     } else word.recededAt = null
     word.dim = unread ? dim : 1
-    if (!parts.rtl && !unread) dim = upcomingAlpha
+    if (!parts.rtl && !unread) dim = upcoming
     let read = unread ? clock.joined : clock.state === InkState.Active && !clock.repeat ? clock.wash : 1
     let feather = unread ? clock.joinedFeather : clock.feather
     if (inked < read) [read, feather] = [inked, rewindFeather]
@@ -464,7 +476,7 @@ class InkStage {
     const picture = taken.picture as PaperPicture
     const { placed, colors } = word
     const underUnread = over ? 0 : 1 - shade
-    const { upcomingAlpha } = getTuning()
+    const upcoming = upcomingAlpha()
     const washed = over && inked < 1 ? inked : 1
     const key = [
       deposit.progress, deposit.wet, deposit.repeatPass, deposit.repeatTint, deposit.underProgress, deposit.underWet,
@@ -473,7 +485,7 @@ class InkStage {
     if (same(word.shown, key)) return true
     this.pictures.gl!.drawPaper(picture, {
       ...deposit, underWet: underUnread > 0 ? 0 : deposit.underWet, underUnread, evaporation,
-      unreadAlpha: upcomingAlpha, leadEntry: parts.rtl ? 0 : 1,
+      unreadAlpha: upcoming, leadEntry: parts.rtl ? 0 : 1,
       weight: paperInkWeight(placed!.fontPx, placed!.dpr),
       dryInk: colors!.ink, repeatColor: colors!.repeat,
       origin: [(placed!.left - padX) / picture.unit, (placed!.top - padY) / picture.unit],
@@ -482,7 +494,7 @@ class InkStage {
     word.liquid = true
     word.dim = 1
     this.show(word, taken, key)
-    if (washed < 1) washBack(word, taken, washed, upcomingAlpha, feather)
+    if (washed < 1) washBack(word, taken, washed, upcoming, feather)
     return true
   }
 
@@ -538,7 +550,7 @@ class InkStage {
       })
     })
     this.pictures.gl!.drawLight(picture, {
-      page: colors!.paper, letters: colors!.ink, rest: getTuning().upcomingAlpha, rtl: parts.rtl,
+      page: colors!.paper, letters: colors!.ink, rest: upcomingAlpha(), rtl: parts.rtl,
       read: read < 1 ? box.wash(read, readFeather) : null,
       opened: clock.held > 0 && read < 1 ? box.wash(clock.held, HELD_LETTER_FEATHER) : null,
       lights: lit, density: placed!.dpr,

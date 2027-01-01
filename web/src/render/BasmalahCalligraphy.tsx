@@ -8,6 +8,7 @@ import type { Segment } from '../data/models'
 import {
   advancePrefaceWashProgress,
   getTuning,
+  upcomingAlpha,
   prefaceFeather,
   prefaceState,
   prefaceWashProgress,
@@ -56,7 +57,7 @@ export function BasmalahCalligraphy({
   const coverRef = useRef<HTMLSpanElement>(null)
   const inkState = prefaceState(active, dimmed)
   const resolvedState = dataState ?? inkState
-  const upcomingCover = 1 - getTuning().upcomingAlpha
+  const upcomingCover = 1 - upcomingAlpha()
 
   const artRef = useRef<InkArt | null>(null)
   useLayoutEffect(() => {
@@ -77,7 +78,7 @@ export function BasmalahCalligraphy({
     const cover = coverRef.current
     if (!cover) return
     const t = getTuning()
-    const resting = t.upcomingAlpha
+    const resting = upcomingAlpha()
 
     if (inkState === InkState.Upcoming) {
       clearPaperCover(cover)

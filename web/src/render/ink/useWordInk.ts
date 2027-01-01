@@ -6,10 +6,8 @@ import { verseOf } from '../rewindWash'
 import type { WordMotion } from '../useWordWash'
 import { useWordMotionRegistry } from '../WordMotionContext'
 import { InkWord, inkStage } from './inkStage'
+import { warmWords } from './warmWords'
 import { newWordClock, type WordClock } from './wordClock'
-
-/** Words past the voice whose ink is built before it gets there. */
-const WARM_AHEAD = 4
 
 export function useWordClock(): WordClock {
   const clock = useRef<WordClock>(undefined)
@@ -64,14 +62,7 @@ export function useWordInk({ word, text, ink, activation, motion, english, shell
     if (ink.state !== InkState.Active) return
     const verse = verseOf(key)
     const [surah, ayah] = verse.split(':').map(Number)
-    // Into the next verse too, whose first word may be joined to this one's last.
-    const next = Array.from({ length: WARM_AHEAD }, (_, i) =>
-      registry.inks.get(`${verse}:${position + 1 + i}`)).filter((it) => it != null)
-    for (let i = 1; next.length < WARM_AHEAD; i++) {
-      const it = registry.inks.get(`${surah}:${ayah! + 1}:${i}`)
-      if (!it) break
-      next.push(it)
-    }
-    inkStage.warm(next)
+    // Same verse ahead, then the next verse from its first word.
+    inkStage.warm(warmWords(registry.inks, surah!, ayah!, position))
   }, [ink.state, ink.repeat, activation, registry, key, position])
 }
