@@ -89,7 +89,7 @@ export function setTuning(next: Partial<InkTuning>): void {
 }
 
 /** Unread ink alpha on Nightfall: a touch above paper so faded words stay visible. */
-const NIGHT_UPCOMING_ALPHA = 0.36
+const NIGHT_UPCOMING_ALPHA = 0.45
 
 /** Upcoming (unread) ink alpha, lifted on Nightfall where faint cream dims fast. */
 export function upcomingAlpha(): number {

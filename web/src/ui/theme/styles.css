@@ -83,8 +83,8 @@
 
 /* Faded/unread ink sits higher on Nightfall so it stays readable. */
 [data-theme='dark'] {
-  --upcoming-alpha: 0.36;
-  --upcoming-cover: 0.64;
+  --upcoming-alpha: 0.45;
+  --upcoming-cover: 0.55;
 }
 
 *,
