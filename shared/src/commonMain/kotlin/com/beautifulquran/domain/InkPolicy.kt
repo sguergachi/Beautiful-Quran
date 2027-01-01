@@ -328,7 +328,9 @@ abstract class InkPolicy {
      * ink's lead over the voice is a fixed time: past about 0.7 s the lead no
      * longer covers it, and the first letter of a 2 s word stayed unread half a
      * second into its sound. So the toe takes no longer than [leadMs], and the
-     * ink shows as the voice arrives however long the word is.
+     * ink shows as the voice arrives however long the word is. What the clock
+     * leads by beyond that (off Bluetooth, [OutputLatency.routeLeadMs]) shows
+     * here as it does on every other word: a shade before the voice.
      *
      * [voicedMs] is the word's sounded length on the clock the lead runs on, and
      * [start] how far a wasl bloom or a short-word lead already brought it

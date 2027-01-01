@@ -77,4 +77,14 @@ class FirstLetterOnTimeTest {
         assertNotNull(opening)
         assertEquals(InkEngine.unseenShare(paced = false), opening!!.at(0f), 1e-3f)
     }
+
+    @Test
+    fun `English text keeps an even pace, and so does a word with an opening of its own`() = withHighlightLead(240) {
+        val window = com.beautifulquran.domain.HighlightWashWindow(19, 5, 1L, 8_840L, 2_160L, null)
+        assertNotNull(firstLetterOpening(window, paced = false, prose = false, start = 0f))
+        assertNull("no first letter to ink", firstLetterOpening(window, paced = false, prose = true, start = 0f))
+        assertNull(firstLetterOpening(window, paced = true, prose = false, start = 0f))
+        assertNull(firstLetterOpening(window.copy(holdUntilMs = 8_840L), paced = false, prose = false, start = 0f))
+        assertNull(firstLetterOpening(null, paced = false, prose = false, start = 0f))
+    }
 }

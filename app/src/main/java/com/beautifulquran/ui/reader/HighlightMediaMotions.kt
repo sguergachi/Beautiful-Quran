@@ -29,6 +29,14 @@ private data class MediaEntry(
     fun clock(linear: Float): Float =
         if (pacing != null) linear else InkEngine.sweepEasing.transform(opening?.at(linear) ?: linear)
 }
+
+/** How a word's wash opens so its first letter is inked as it is said. Null for a word that is not Arabic ink
+ * ([prose]), or runs its own curve ([paced]), or is held for a rewind or first in its verse, and so skips its
+ * toe already ([HighlightWashWindow.openShare]). */
+internal fun firstLetterOpening(window: HighlightWashWindow?, paced: Boolean, prose: Boolean, start: Float): InkPolicy.WashOpening? =
+    if (window == null || paced || prose || window.holdUntilMs != null) null
+    else InkEngine.washOpening(window.voicedMs, start)
+
 private class MediaHistory(var entry: MediaEntry = MediaEntry())
 
 /** Capture visual pacing once; transport and every residual use the shared media timeline. */
@@ -44,6 +52,8 @@ private fun rememberMediaEntry(
     repeatOccurrence: Boolean = false,
     letterRevealStart: Float = 0f,
     glossStart: Float = 0f,
+    /** English text: no first letter to ink on time, and its repeat coat keeps an even pace. */
+    prose: Boolean = false,
 ): State<MediaEntry> {
     val timeline = LocalHighlightTimeline.current
     val history = remember { MediaHistory() }
@@ -58,9 +68,7 @@ private fun rememberMediaEntry(
         MediaEntry(next, pacing, pacing?.let { InkEngine.pacedFeather() },
             revealStart.coerceIn(0f, 1f), letterRevealStart.coerceIn(0f, 1f),
             glossStart = glossStart.coerceIn(0f, 1f),
-            // Ink held for a rewind, or a verse's first word, skips its toe already (openShare).
-            opening = next.window?.takeIf { pacing == null && it.holdUntilMs == null }
-                ?.let { InkEngine.washOpening(it.voicedMs, revealStart.coerceIn(0f, 1f)) })
+            opening = firstLetterOpening(next.window, pacing != null, prose, revealStart.coerceIn(0f, 1f)))
     } else prior.copy(wash = next)
     SideEffect { history.entry = entry }
     return rememberUpdatedState(entry)
@@ -160,11 +168,12 @@ internal fun rememberMediaLetterSweep(
     glossMinMs: Long = 0L,
     /** The share of the gloss fade a short-word lead already ran ([WaslPrefix.glossShare]). */
     glossStart: Float = 0f,
+    prose: Boolean = false,
 ): LetterSweep {
     val timeline = LocalHighlightTimeline.current
     val glossed = window?.let { if (glossMinMs > 0L) it.copy(glossMinMs = glossMinMs) else it }
     val entry = rememberMediaEntry(active, retain, activation, glossed, provisional, pacing, revealStart,
-        letterRevealStart = letterRevealStart, glossStart = glossStart)
+        letterRevealStart = letterRevealStart, glossStart = glossStart, prose = prose)
     val prior = rememberUpdatedState(predecessor)
     val clock = rememberUpdatedState(verseClock)
     val raw = remember {
@@ -220,7 +229,15 @@ internal fun rememberMediaLetterSweep(
     val own = remember {
         derivedStateOf { entry.value.pacing?.at(raw.value) ?: raw.value }
     }
-    return remember { LetterSweep(progress, feather, curve, raw, letters, own, gloss) }
+    // The next word's lead-in is timed by the voice, which a quicker opening does not hurry.
+    val unopened = remember {
+        derivedStateOf {
+            val e = entry.value
+            if (e.opening == null) raw.value
+            else InkEngine.sweepEasing.transform(HighlightWash.progress(e.wash, timeline.frame()))
+        }
+    }
+    return remember { LetterSweep(progress, feather, curve, raw, letters, own, gloss, unopened) }
 }
 
 /** Re-says have independent occurrence windows; only the cosmetic tint dissolve uses wall time. */
@@ -233,10 +250,11 @@ internal fun rememberMediaRepeatWash(
     provisional: Boolean,
     pacing: TajweedPacing.Curve?,
     base: State<Float>,
+    prose: Boolean = false,
 ): RepeatWash {
     val timeline = LocalHighlightTimeline.current
     val entry = rememberMediaEntry(repeat && active, true, activation, window, provisional, pacing,
-        repeatOccurrence = true)
+        repeatOccurrence = true, prose = prose)
     val baseState = rememberUpdatedState(base)
     val raw = remember {
         derivedStateOf {
