@@ -2178,6 +2178,7 @@ fun ReaderScreen(
                     host.quickSettings.close()
                     host.onViewAllReciters()
                 },
+                showReciter = true,
                 modifier = panelModifier,
             )
         }
