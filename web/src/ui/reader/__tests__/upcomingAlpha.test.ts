@@ -10,7 +10,7 @@ describe('upcoming ink alpha on the darker themes', () => {
   it('lifts the faded ink floor on Nightfall', () => {
     theme('dark')
     expect(upcomingAlpha()).toBeGreaterThan(getTuning().upcomingAlpha)
-    expect(upcomingAlpha()).toBe(0.36)
+    expect(upcomingAlpha()).toBe(0.45)
   })
 
   it('keeps the shared paper value on Royal Green and light themes', () => {
