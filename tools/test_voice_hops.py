@@ -27,11 +27,11 @@ CLIPS = ROOT / "app" / "src" / "test" / "resources" / "tarji"
 MP3 = ROOT / "web" / "src" / "playback" / "__tests__" / "quiet"  # voice.mp3, and what is in it
 FIELDS = 6  # QS_HOP_FIELDS
 PITCH_HZ, CLARITY, CHANGE = 2, 3, 5
-WAVS = ("abdulbaset_2_88_to_14000_8k", "dosari_37_8_8k", "minshawi_1_7_w9_from_6240_8820", "hani_2_14_from_12270_8820",
-        "tawfeek_19_29_11025", "alafasy_2_51_11025")
+WAVS = ("abdulbaset_2_88_to_14000_8k", "dosari_37_8_8k", "dosari_4_142_8k", "minshawi_1_7_w9_from_6240_8820",
+        "hani_2_14_from_12270_8820", "tawfeek_19_29_11025", "alafasy_2_51_11025")
 # The Tarji Lab's own captures, each with the sound before it.
-CAPTURES = ("alafasy_2_51_w8", "abbad_3_7_w36", "dosari_37_8_w9", "minshawi_5_2_w14", "tawfeek_114_2_w2",
-            "tawfeek_19_29_w10")
+CAPTURES = ("alafasy_2_51_w8", "abbad_3_7_w36", "dosari_37_8_w9", "dosari_4_142_w12", "minshawi_5_2_w14",
+            "tawfeek_114_2_w2", "tawfeek_19_29_w10")
 
 
 def hops_of(samples, rate, hop):

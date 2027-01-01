@@ -143,14 +143,12 @@ never written into the Ink Lab snapshot by choosing him.
   hold, 0.123 minimum depth, 0.15 periodicity, 8% quietest voice, 60% drama,
   0.3 pitch drift, 50 ms attack, 100 ms release. About 7% of his words light
   (72 verses).
-- **Yasser Al-Dosari** (id 9), from `tarji_9_37_8_w9.json` (جَانِبٖ in 37:8):
-  200% brightness, 2.7–8.2 Hz, 1,041 ms minimum hold, 0.046 minimum depth, 0.15
-  periodicity, 1% quietest voice, 47% drama, 0.3 pitch drift, 50 ms attack,
-  100 ms release. The export says 56%: the three quick turns he ends on measure
-  half a second now that a tremble is found from where it begins to where it
-  ends, and score .49. Over the whole verse stock settings leave this word
-  plain and these light it (`dosari_37_8_8k`); the capture alone is too short
-  a piece of the hold to pass the drama bar.
+- **Yasser Al-Dosari** (id 9), from `tarji_9_4_142_w12.json` (كُسَالَىٰ in
+  4:142, which they keep plain; it replaces the tuning from 37:8): 200%
+  brightness, 2.7–8.2 Hz, 1,041 ms minimum hold, 0.046 minimum depth, 0.15
+  periodicity, 6% quietest voice, 61% drama, 0.3 pitch drift, 50 ms attack,
+  100 ms release. The previous tuning lit كُسَالَىٰ and the next two words in
+  the reader; the higher quietest-voice and drama bars keep them plain.
 
 Each sample is kept in `app/src/test/resources/tarji/`, and `TarjiTest` holds
 the shipped knobs equal to it (but for that bar) and checks that its capture still pulses. The

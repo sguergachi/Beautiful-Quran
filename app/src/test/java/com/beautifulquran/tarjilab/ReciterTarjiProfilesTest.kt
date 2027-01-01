@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.beautifulquran.ui.reader.InkEngine
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -69,6 +70,37 @@ class ReciterTarjiProfilesTest {
             ReciterTarjiProfiles(prefs).applyToEngine(SHATRI)
             assertEquals(TarjiLabKnobs(), live)
         }
+    }
+
+    @Test
+    fun `Al-Dosari's replaced tuning is never taken for the listener's own`() {
+        val exported = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/dosari_37_8_w9_tuned.json")!!
+            .bufferedReader().use { it.readText() }).knobs
+        val shipped = exported.copy(minDrama = 0.47f)
+        assertTrue(shipped in RETIRED_TARJI_KNOBS)
+        assertTrue(exported in RETIRED_TARJI_KNOBS)
+        for (old in listOf(shipped, exported)) {
+            val prefs = MemoryPreferences()
+            // The old knobs as the Ink Lab's own save, and live on startup.
+            prefs.edit().putString("own", kotlinx.serialization.json.Json.encodeToString(TarjiLabKnobs.serializer(), old)).apply()
+            InkEngine.tuning = TarjiLabKnobs.applyToTuning(old, InkEngine.tuning)
+            val profiles = ReciterTarjiProfiles(prefs)
+            profiles.applyToEngine(DOSARI)
+            assertEquals(DOSARI_TUNING, live)
+            profiles.applyToEngine(SHATRI)
+            assertEquals(TarjiLabKnobs(), live)
+        }
+        // And the old profile an earlier build stored for him, under its old applied flag.
+        val prefs = MemoryPreferences()
+        prefs.edit()
+            .putString("book", ReciterTarjiProfileBook.encode(ReciterTarjiProfileBook(mapOf("9" to shipped))))
+            .putBoolean("dosari_37_8_w9_tuning_applied_2", true)
+            .apply()
+        val profiles = ReciterTarjiProfiles(prefs)
+        profiles.applyToEngine(DOSARI)
+        assertEquals(DOSARI_TUNING, live)
+        profiles.applyToEngine(SHATRI)
+        assertEquals(TarjiLabKnobs(), live)
     }
 
     private companion object {

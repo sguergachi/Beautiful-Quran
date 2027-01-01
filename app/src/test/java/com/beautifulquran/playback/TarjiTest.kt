@@ -109,20 +109,27 @@ class TarjiTest {
     }
 
     @Test
-    fun `supplied Al-Dosari tuning is the exported one and pulses where stock settings do not`() {
-        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/dosari_37_8_w9_tuned.json")!!
+    fun `supplied Al-Dosari tuning is the exported one and keeps its word plain`() {
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/dosari_4_142_w12_tuned.json")!!
             .bufferedReader().use { it.readText() })
         assertEquals(9, tuned.reciterId)
-        assertEquals(tuned.knobs.copy(minDrama = 0.47f), com.beautifulquran.tarjilab.DOSARI_TUNING)
-        // Judged as the reader does, over the whole verse: the capture alone
-        // is too short a piece of the hold to pass the drama bar.
-        val audio = com.beautifulquran.playback.VoiceJudge.Measured(EngineVoice.of("dosari_37_8_8k", 20.0))
-        val word = com.beautifulquran.ui.reader.TarjiVersePulse.Window(6_958.0, 7_828.0)
+        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.DOSARI_TUNING)
+        // Judged as the reader does, over the whole verse: the previous shipped tuning lit
+        // كُسَالَىٰ and the next two words; the exported tuning keeps them plain.
+        val audio = VoiceJudge.Measured(EngineVoice.of("dosari_4_142_8k", 20.0))
+        val word = com.beautifulquran.ui.reader.TarjiVersePulse.Window(11_047.0, 12_257.0)
         fun crest(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.ui.reader
             .linesOf(audio, knobs, listOf(word), TarjiDetectorMode.Recording, reciterId = 9).single().max()
-        assertEquals("stock settings leave it plain", 0f, crest(com.beautifulquran.tarjilab.TarjiLabKnobs()), 0f)
-        val crest = crest(com.beautifulquran.tarjilab.DOSARI_TUNING)
-        assertTrue("جَانِبٖ's held note must pulse, was $crest", crest > 0.9f)
+        val previous = com.beautifulquran.tarjilab.DOSARI_TUNING.copy(minVolume = 0.01f, minDrama = 0.47f)
+        assertTrue("the replaced tuning lit it, was ${crest(previous)}", crest(previous) > 0.9f)
+        assertEquals("shipped, the word stays plain", 0f, crest(com.beautifulquran.tarjilab.DOSARI_TUNING), 0f)
+        // And plain by its own capture alone.
+        val capture = com.beautifulquran.tarjilab.analyzeTarjiCapture(
+            TarjiLabCodec.toCapture(tuned), com.beautifulquran.tarjilab.DOSARI_TUNING,
+            TarjiDetectorMode.Recording, reciterId = 9,
+            measured = EngineVoice.of("dosari_4_142_w12", tuned.hopContentDurationMs.toDouble()),
+        )
+        assertEquals(0, capture.reverberating.count { it })
     }
 
     @Test
