@@ -1189,8 +1189,11 @@ the design docs — not shared UI code.
   navigation bar as a solid strip coloured from the manifest `theme_color` (it
   only draws under it in an experimental rollout), so it cannot be full bleed.
   `fullscreen` is the installed mode Chrome draws edge to edge; it also hides
-  the status bar (a swipe reveals both). Changing `display` takes effect when
-  the home-screen app is added again.
+  the status bar (a swipe reveals both). Chrome refreshes these manifest fields
+  in an installed Android app on a later cold launch (at most once a day); on
+  iOS they are fixed when the home-screen app is added. The worker's cached
+  manifest must also be purged (bump `CACHE` in `sw.js`) or the refresh sees the
+  old copy.
 - Installed, the page is `100dvh`; in a browser tab it stays `100svh`.
 - Icons and iOS launch pages come from `node scripts/build-pwa-assets.mjs`
   (the Android launcher mark on the splash's leather). Give changed icons new
