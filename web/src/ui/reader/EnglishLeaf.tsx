@@ -9,7 +9,7 @@ import {
 } from '../../shared/EnglishBook'
 import { formatAyahNumberMark } from '../../util/digits'
 import { EnglishLeafPainter } from './englishLeafInk'
-import { getTuning } from './InkEngine'
+import { getTuning, upcomingAlpha } from './InkEngine'
 import { leafFlashWords, leafWordPosition } from './leafBook'
 import { MushafChapterBand } from './MushafChapterBand'
 import type { MushafSearchFlash } from './mushafSearchFlash'
@@ -130,7 +130,8 @@ export function EnglishLeaf({
   // Verses are memoised on their ink; the handlers reach them through one lasting object.
   const latest = useRef({ onPlayWord, onHoldWord, onPlayMark })
   latest.current = { onPlayWord, onHoldWord, onPlayMark }
-  const { recessMs, ayahMarkFadeMs, upcomingAlpha } = getTuning()
+  const { recessMs, ayahMarkFadeMs } = getTuning()
+  const upcoming = upcomingAlpha()
   return (
     <div
       className="mushaf-english"
@@ -140,7 +141,7 @@ export function EnglishLeaf({
       style={{
         ['--recess-ms' as string]: `${recessMs}ms`,
         ['--ayah-mark-fade-ms' as string]: `${ayahMarkFadeMs}ms`,
-        ['--upcoming-alpha' as string]: String(upcomingAlpha),
+        ['--upcoming-alpha' as string]: String(upcoming),
       } as CSSProperties}
     >
       <div>

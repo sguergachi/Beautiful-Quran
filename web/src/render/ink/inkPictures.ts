@@ -90,6 +90,12 @@ export class InkPictures {
     return made
   }
 
+  /** Whether [word]'s [kind] is made or being made. */
+  has(kind: InkKind, word: Placed): boolean {
+    const key = `${kind}|${word.key}`
+    return this.made.has(key) || this.pending.has(key)
+  }
+
   /** [word]'s ink, or null while it is made: asking starts it. */
   of(kind: InkKind, word: Placed, color: string, now: number): Inked | null {
     const key = `${kind}|${word.key}`

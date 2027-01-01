@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react'
-import { getTuning, InkState, type InkWord } from '../ui/reader/InkEngine'
+import { getTuning, upcomingAlpha, InkState, type InkWord } from '../ui/reader/InkEngine'
 import type { RewindCovers } from '../shared/RepeatRewind'
 import { applyMask, applyPaperCover, cachedPaperCoverMask, cachedWashMask, clearPaperCover } from './inkWash'
 import { registerRewindWord, rewindCoversOn, verseOf } from './rewindWash'
@@ -57,17 +57,18 @@ export function useRewindWash({ position, ink, activation, motion, english, targ
       return
     }
     painted.current = true
-    const { upcomingAlpha, rewindFeather } = getTuning()
+    const { rewindFeather } = getTuning()
+    const upcomingAlphaNow = upcomingAlpha()
     const feather = over ? rewindFeather : coat.feather.current
     if (slot) {
-      const mask = cachedWashMask(progress, upcomingAlpha, false, feather)
+      const mask = cachedWashMask(progress, upcomingAlphaNow, false, feather)
       applyMask(slot, over ? mask : 'none')
       applyMask(el, over ? 'none' : mask)
       return
     }
     el.style.transition = 'none'
     el.style.opacity = '1'
-    applyPaperCover(el, cachedPaperCoverMask(progress, upcomingAlpha, true, feather))
+    applyPaperCover(el, cachedPaperCoverMask(progress, upcomingAlphaNow, true, feather))
   }
   repaint.current = () => {
     const covers = rewindCoversOn(verse)

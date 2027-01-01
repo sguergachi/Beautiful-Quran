@@ -9,6 +9,7 @@ import {
 import { cubicBezierEase } from '../ui/theme/Fade'
 import {
   getTuning,
+  upcomingAlpha,
   glossFade,
   glossFadeInverse,
   glossMinWordMs,
@@ -111,7 +112,7 @@ export function useWordWash({
         el,
         cachedPaperCoverMask(
           progress,
-          getTuning().upcomingAlpha,
+          upcomingAlpha(),
           true,
           feather,
         ),
@@ -186,7 +187,7 @@ export function useWordWash({
       if (ink.state === InkState.Upcoming && !english) {
         const t = getTuning()
         el.style.transition = `opacity ${t.recessMs}ms cubic-bezier(0.4, 0, 0.2, 1)`
-        el.style.opacity = String(1 - t.upcomingAlpha)
+        el.style.opacity = String(1 - upcomingAlpha())
       }
       secondary.current?.(null)
       return
@@ -344,14 +345,14 @@ export function useWordWash({
         el.style.removeProperty('opacity')
         applyMask(
           el,
-          cachedWashMask(progress, tuning.upcomingAlpha, false, feather),
+          cachedWashMask(progress, upcomingAlpha(), false, feather),
         )
       } else {
         el.style.transition = 'none'
         el.style.opacity = '1'
         applyPaperCover(
           el,
-          cachedPaperCoverMask(progress, tuning.upcomingAlpha, true, feather),
+          cachedPaperCoverMask(progress, upcomingAlpha(), true, feather),
           held,
         )
       }

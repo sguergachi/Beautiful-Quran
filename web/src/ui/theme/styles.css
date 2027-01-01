@@ -79,6 +79,9 @@
 [data-theme='dark'],
 [data-theme='royal_green'] {
   color-scheme: dark;
+  /* Faded/unread ink sits higher on the dark sheets so it stays readable. */
+  --upcoming-alpha: 0.36;
+  --upcoming-cover: 0.64;
 }
 
 *,

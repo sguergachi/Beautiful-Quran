@@ -16,6 +16,7 @@ import { isContentSyncing, subscribeContentSyncing } from '../data/runtimeMushaf
 import {
   InkState,
   getTuning,
+  upcomingAlpha,
   glinting as inkGlinting,
   type InkWord,
 } from '../ui/reader/InkEngine'
@@ -95,7 +96,7 @@ function paintSecondary(
   // Arabic path: parent is full opacity; secondary lines carry Upcoming themselves.
   // Plain/Recited clear inline opacity so the ayah recess veil can sit on top.
   if (ink.state === InkState.Upcoming) {
-    const floor = getTuning().upcomingAlpha
+    const floor = upcomingAlpha()
     if (gloss) gloss.style.opacity = String(floor)
     if (translit)
       translit.style.opacity = String(TRANSLITERATION_COLOR_ALPHA * floor)
@@ -142,9 +143,8 @@ export function WordUnit({
   const [repeatMounted, setRepeatMounted] = useState(ink.repeat)
   const [glintMounted, setGlintMounted] = useState(false)
   const [flashMounted, setFlashMounted] = useState(searchFlash)
-  const tuning = getTuning()
   const baseClass = englishMode ? 'word-gloss' : 'word-arabic'
-  const upcomingCover = 1 - tuning.upcomingAlpha
+  const upcomingCover = 1 - upcomingAlpha()
   const interaction = useWordInteraction(onPlay, onHold)
   const contentSyncing = useSyncExternalStore(subscribeContentSyncing, isContentSyncing, isContentSyncing)
 
@@ -338,7 +338,7 @@ export function WordUnit({
 
   const rtl = !englishMode
   const style: CSSProperties = englishMode
-    ? { ['--upcoming-alpha' as string]: String(tuning.upcomingAlpha) }
+    ? { ['--upcoming-alpha' as string]: String(upcomingAlpha()) }
     : { ['--upcoming-cover' as string]: String(upcomingCover) }
 
   return (

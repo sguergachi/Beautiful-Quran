@@ -25,7 +25,7 @@ import type { RewindCovers } from '../../shared/RepeatRewind'
 import { appStore } from '../../store/appStore'
 import { INK_RELEASE } from '../motion/easing'
 import { cubicBezierEase, INK_PROFILE_STOPS, inkWashAlpha } from '../theme/Fade'
-import { getTuning, InkState, policy, unseenShare, word as wordInk } from './InkEngine'
+import { getTuning, upcomingAlpha, InkState, policy, unseenShare, word as wordInk } from './InkEngine'
 import { leafAlignment } from './leafBook'
 
 /** A word's canvas reaches past its letters by this much, for the arm of an "f" (mushaf.css). */
@@ -254,7 +254,7 @@ export class EnglishLeafPainter {
       last[i] = word
       if (word.ink <= 0) this.show(i, 'unread')
       else if (word.ink >= 1) this.show(i, 'read')
-      else this.show(i, 'washing', edgeGradient(word.ink, word.feather, getTuning().upcomingAlpha))
+      else this.show(i, 'washing', edgeGradient(word.ink, word.feather, upcomingAlpha()))
       this.tint(i, word, tintAlpha)
       if (this.still) continue
       if (word.ink > 0 && word.ink < 1) edge = i
@@ -325,7 +325,7 @@ export class EnglishLeafPainter {
       // Only a word still at rest rises or recedes softly; the edge itself is never eased.
       if (laid === 'washing' || was === 'washing') el.style.transition = 'none'
       else el.style.removeProperty('transition')
-      if (laid === 'unread') el.style.opacity = String(getTuning().upcomingAlpha)
+      if (laid === 'unread') el.style.opacity = String(upcomingAlpha())
       else if (laid === 'washing') el.style.opacity = '1'
       else el.style.removeProperty('opacity')
     }

@@ -64,7 +64,7 @@ import { BASMALAH_UTHMANI } from '../../shared/Basmalah'
 import { pileTurnSchedule, playFlip, warmPageTurnSounds } from '../paper/pageTurnSounds'
 import { clearPagePictures, hasPagePicture, warmPageTurn } from '../paper/pageTurn'
 import * as InkEngine from './InkEngine'
-import { InkState, getTuning, type InkWord } from './InkEngine'
+import { InkState, getTuning, upcomingAlpha, type InkWord } from './InkEngine'
 import { MUSHAF_STILL_INK, mushafMarkWaits, mushafTokenInk, mushafVerseInk, type MushafInk } from './mushafInk'
 import { pageReadingPlace, type MushafToken } from '../../domain/mushafPage'
 import type { AyahRef } from '../../share/gather'
@@ -1479,7 +1479,7 @@ function MushafLeaf({
             ['--mushaf-slots' as string]: String(Math.max(MUSHAF_LINES_PER_PAGE, leaf.lines.length, peerSlots)),
             ['--recess-ms' as string]: `${tuning.recessMs}ms`,
             ['--ayah-mark-fade-ms' as string]: `${tuning.ayahMarkFadeMs}ms`,
-            ['--upcoming-alpha' as string]: String(tuning.upcomingAlpha),
+            ['--upcoming-alpha' as string]: String(upcomingAlpha()),
           }}
         >
           {lines.map((line) => line.chapter ? (
@@ -1521,7 +1521,7 @@ function MushafLeaf({
                             <span className="hafs-glyph">{token.arabic}</span>
                           </span>
                           {wordInk.state === InkState.Upcoming ? (
-                            <span className="ink-paper-cover" style={{ opacity: 1 - tuning.upcomingAlpha }} />
+                            <span className="ink-paper-cover" style={{ opacity: 1 - upcomingAlpha() }} />
                           ) : null}
                         </span>
                       </span>

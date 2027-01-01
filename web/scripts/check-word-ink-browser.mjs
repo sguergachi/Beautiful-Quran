@@ -72,9 +72,10 @@ async function compare(page, name, layout, theme, dpr) {
     }
     window.shade = (state) => {
       for (const ink of window.inked) inkStage.drop(ink)
+      const coverOpacity = getComputedStyle(document.documentElement).getPropertyValue('--upcoming-cover').trim() || '0.7339'
       for (const { parts: { shell } } of window.inked) {
         const cover = shell.querySelector('.ink-paper-cover')
-        if (cover) cover.style.cssText += `;transition:none;opacity:${state === 'Upcoming' ? 0.7339 : 0}!important`
+        if (cover) cover.style.cssText += `;transition:none;opacity:${state === 'Upcoming' ? coverOpacity : 0}!important`
       }
     }
     return shells.map((shell) => { const r = shell.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, shell.textContent] })
