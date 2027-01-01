@@ -1503,6 +1503,15 @@ fun ReaderScreen(
         )
     }
 
+    // The other-chapter pill's ×: make the verse on this page the selected one
+    // in the loaded voice, keeping whether it was playing. Playback leaves the
+    // other chapter and the pill goes with it.
+    fun selectCurrentVerse() {
+        val keepPlaying = playerState.playRequested
+        dispatch(ReaderInteractionEvent.EnableFollow)
+        viewModel.playFromAyah(selectedPlaybackAyah(), autoplay = keepPlaying)
+    }
+
 
     // Lyric-style auto scroll: the focus engine keeps the active target
     // anchored — a verse's whole body if it fits, its top pinned if taller than
@@ -2080,6 +2089,7 @@ fun ReaderScreen(
                 host.onReciterClick = onOpenSettings
                 host.onDismissError = viewModel.player::clearError
                 host.onBackToPlaying = ::returnToPlaying
+                host.onSelectCurrentVerse = ::selectCurrentVerse
             }
         }
     }
@@ -2496,6 +2506,7 @@ fun ReaderScreen(
                                 chapterLabel = playbackHost?.chapterLabel.orEmpty(),
                                 ayahLabel = playbackHost?.ayahLabel.orEmpty(),
                                 onClick = { if (!contextualGuideOpen) returnToPlaying() },
+                                onDismiss = { if (!contextualGuideOpen) selectCurrentVerse() },
                             )
                         },
                     )
@@ -3362,6 +3373,7 @@ fun ReaderScreen(
                         playingChapterLabel = playbackHost?.chapterLabel.orEmpty(),
                         playingAyahLabel = playbackHost?.ayahLabel.orEmpty(),
                         onBackToPlaying = ::returnToPlaying,
+                        onSelectCurrentVerse = ::selectCurrentVerse,
                         leafFooter = {
                             val catalog = mushafCatalog
                             val word = activeWordState.value

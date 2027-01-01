@@ -1469,7 +1469,7 @@ class ReaderViewModel(
                 autoplay = autoplay,
             )
         ) {
-            rememberListened(ayah)
+            if (autoplay) rememberListened(ayah)
         }
     }
 

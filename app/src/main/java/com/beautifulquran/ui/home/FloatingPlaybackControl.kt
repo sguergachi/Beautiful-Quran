@@ -3,6 +3,7 @@ package com.beautifulquran.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
@@ -96,8 +98,8 @@ const val FloatingPlaybackCoverVisibleMaxPage = 0.45f
  * masks the list beneath, matching the embedded bar. Enter shares
  * [com.beautifulquran.ui.theme.FloatingPaperEnter]; exit sweeps the whole
  * sheet down ([HomeFloatExitMs]) to uncover the rows instead of dissolving
- * over them. A quiet Close dismisses
- * the session so the bar leaves with that sweep.
+ * over them. The pill's × dismisses the session so the bar leaves with that
+ * sweep.
  */
 @Composable
 fun FloatingPlaybackControl(
@@ -147,11 +149,12 @@ fun FloatingPlaybackControl(
                                 name = reciterName,
                                 notice = state.error,
                                 onDismissNotice = onDismissError,
-                                noticeDismissAtStart = true,
                                 onClick = onReciterClick,
                                 modifier = Modifier
                                     .align(Alignment.Center)
-                                    .padding(horizontal = if (state.error != null) 0.dp else 48.dp),
+                                    .padding(
+                                        horizontal = if (state.error != null || !inkLabAvailable) 0.dp else 48.dp,
+                                    ),
                             )
                         }
                         if (inkLabAvailable && state.error == null) {
@@ -166,6 +169,8 @@ fun FloatingPlaybackControl(
                         chapterLabel = chapterLabel,
                         ayahLabel = ayahLabel,
                         onClick = onOpenNowPlaying,
+                        onDismiss = onClose,
+                        dismissDescription = "Close playback",
                     )
                     // As in PlayerBar: the skips' outward reach is absorbed by
                     // the outer gaps, so the row's width stays as it was.
@@ -225,20 +230,6 @@ fun FloatingPlaybackControl(
                         }
                     }
                 }
-                QuietButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 4.dp, top = 2.dp)
-                        .size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "Close playback",
-                        tint = QuranTheme.ink.furniture,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
         }
     }
@@ -258,6 +249,9 @@ internal fun ReturnToAyahPill(
     ayahLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A quiet × left of the pill, for a pill that can be put away. */
+    onDismiss: (() -> Unit)? = null,
+    dismissDescription: String = "Dismiss",
 ) {
     val labelStyle = MaterialTheme.typography.titleMedium
     // The capitals' midline, above the baseline. The wash centres on it and
@@ -267,54 +261,81 @@ internal fun ReturnToAyahPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
+        // Uneven on purpose: the reciter's name is small and quiet, so
+        // equal air above reads as more than the air over the transport.
         modifier = modifier
-            // Uneven on purpose: the reciter's name is small and quiet, so
-            // equal air above reads as more than the air over the transport.
             .padding(top = 2.dp, bottom = 6.dp)
             .background(
                 QuranTheme.accents.greenWash,
                 RoundedCornerShape(50),
-            )
-            .quietClickable(onClick = onClick)
-            .padding(horizontal = 18.dp)
-            .centreCapsVertically(padding = 8.dp, capMiddle = capMiddle)
-            .semantics {
-                contentDescription = "Return to $chapterLabel · $ayahLabel"
-                role = Role.Button
-            },
+            ),
     ) {
-        Text(
-            text = chapterLabel,
-            style = labelStyle,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.alignByBaseline().widthIn(max = 200.dp),
-        )
-        Text(
-            text = "  ·  ",
-            style = labelStyle,
-            color = QuranTheme.accents.greenQuiet,
-            modifier = Modifier.alignByBaseline(),
-        )
-        // A reference like 7:35 stands on the name's baseline at cap height;
-        // the book's old-style 3, 5 and 7 sank below it.
-        Text(
-            text = ayahLabel,
-            style = labelStyle.lining(),
-            color = QuranTheme.accents.greenInk,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+        if (onDismiss != null) {
+            val mark = QuranTheme.ink.quiet
+            Canvas(
+                Modifier
+                    .size(44.dp)
+                    .quietClickable(role = Role.Button, onClick = onDismiss)
+                    .semantics { this.contentDescription = dismissDescription },
+            ) {
+                val arm = 4.dp.toPx()
+                val stroke = 1.6.dp.toPx()
+                val c = center
+                drawLine(mark, c + Offset(-arm, -arm), c + Offset(arm, arm), stroke, StrokeCap.Round)
+                drawLine(mark, c + Offset(-arm, arm), c + Offset(arm, -arm), stroke, StrokeCap.Round)
+            }
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(QuranTheme.accents.greenQuiet.copy(alpha = 0.55f)),
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier
-                .alignBy { it.measuredHeight / 2 + capMiddle }
-                .padding(start = 8.dp)
-                .size(18.dp),
-        )
+                .quietClickable(onClick = onClick)
+                .padding(horizontal = 18.dp)
+                .centreCapsVertically(padding = 8.dp, capMiddle = capMiddle)
+                .semantics {
+                    contentDescription = "Return to $chapterLabel · $ayahLabel"
+                    role = Role.Button
+                },
+        ) {
+            Text(
+                text = chapterLabel,
+                style = labelStyle,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alignByBaseline().widthIn(max = 200.dp),
+            )
+            Text(
+                text = "  ·  ",
+                style = labelStyle,
+                color = QuranTheme.accents.greenQuiet,
+                modifier = Modifier.alignByBaseline(),
+            )
+            // A reference like 7:35 stands on the name's baseline at cap height;
+            // the book's old-style 3, 5 and 7 sank below it.
+            Text(
+                text = ayahLabel,
+                style = labelStyle.lining(),
+                color = QuranTheme.accents.greenInk,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .alignBy { it.measuredHeight / 2 + capMiddle }
+                    .padding(start = 8.dp)
+                    .size(18.dp),
+            )
+        }
     }
 }
 

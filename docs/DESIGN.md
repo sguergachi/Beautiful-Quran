@@ -1830,7 +1830,10 @@ one quiet rule per line.
   playing one (pulled into, or opened from Home), the cover's green pill naming
   the playing verse stands in the same place, centred between the reciter and
   the transport. Tapping it returns the page to the playing verse. Play, pause,
-  and the verse stay as they were. The transport is the playing chapter's from
+  and the verse stay as they were. A quiet × inside the pill's left end, set
+  off by a divider, closes that elsewhere chapter instead: it selects the verse
+  on this page in the voice, keeping whether the voice was playing, and the pill
+  goes with it (user's call, 2027-01-01). The transport is the playing chapter's from
   every page: it shows that chapter's Pause or Play and acts on it, and a tap on
   a word is what starts the chapter being read. The pill goes once the page is on the voice again,
   or playback ends (user's call, 2026-12-25, replacing an edge arrow). A pulled
@@ -1842,13 +1845,15 @@ one quiet rule per line.
   the pinned bar's measured body, including the return pill while that pill
   is open. On the phone web stack that same bar is drawn above the sheets;
   a desktop spread keeps the transport on the reader leaf. Landing on the chapter list expands the return
-  pill and the close into that same bar; the transport does not leave and
+  pill into that same bar; the transport does not leave and
   come back. The chapter and ayah carry
   a right arrow:
   tapping it returns to that verse in the reader. The
   enter/exit is also tied to the paper-stack page turn: returning to chapter
-  selection plays the entrance; leaving for the reader plays the exit. A
-  quiet Close in the corner stops playback immediately. The whole bar retains
+  selection plays the entrance; leaving for the reader plays the exit. Outside
+  the reader (on the cover or the chapter list), the pill's × inside its left
+  end, past the divider, stops playback and hides the bar; there is no corner
+  Close (user's call, 2027-01-01). The whole bar retains
   its chapter pill and paper while sliding a full bar-height down over 260 ms;
   only then does Home cover it. The list keeps its clearance through the exit.
   The list's soft bottom dissolve sits **just above the float** (`verticalFadingEdges` `bottomInset`), not stretched through

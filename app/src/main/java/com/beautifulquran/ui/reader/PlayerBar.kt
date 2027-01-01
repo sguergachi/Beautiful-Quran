@@ -22,7 +22,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -146,16 +145,8 @@ internal fun PlayerBar(
     inkLabAvailable: Boolean = false,
     inkLabOpen: Boolean = false,
     onInkLabClick: () -> Unit = {},
-    /**
-     * Cover controls in the reciter row, such as Close. The scrolling play
-     * bar never puts a back arrow here. The caller aligns them. The
-     * transport underneath does not move.
-     */
-    edgeChrome: @Composable BoxScope.() -> Unit = {},
     /** The pill back to the playing verse, between the reciter and the transport. */
     belowReciter: @Composable () -> Unit = {},
-    /** Insets the name so [edgeChrome] does not paint through it. */
-    edgePad: Dp = 0.dp,
     /**
      * Puts the phone's navigation inset inside the paper, under the 4 dp
      * foot, so the transport stays above the home gesture bar. The paper
@@ -241,7 +232,7 @@ internal fun PlayerBar(
                         InkLabPanel(
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad),
+                                .padding(start = if (inkLabAvailable) 40.dp else 0.dp),
                         )
                     } else if (quickAvailable) {
                         QuickSettingsToggle(
@@ -249,18 +240,17 @@ internal fun PlayerBar(
                             enabled = enabled,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(horizontal = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp))
+                                .padding(horizontal = if (inkLabAvailable) 48.dp else 0.dp)
                                 .graphicsLayer {
                                     cachedAlpha(if (quickSettingsState.isOpen) 1f else chromeAlpha())
                                 },
                         )
                     } else {
-                        val centeredInset = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp)
+                        val centeredInset = if (inkLabAvailable) 48.dp else 0.dp
                         ReciterNameButton(
                             name = reciterName,
                             notice = state.error,
                             onDismissNotice = onDismissError,
-                            noticeDismissAtStart = edgePad > 0.dp,
                             onClick = if (reciterPicks != null && !quickAvailable) {
                                 { pickerState.open = !pickerState.open }
                             } else {
@@ -287,7 +277,6 @@ internal fun PlayerBar(
                                 .graphicsLayer { cachedAlpha(chromeAlpha()) },
                         )
                     }
-                    edgeChrome()
                 }
                 belowReciter()
                 // The skips' outward reach is absorbed by the outer gaps, so
@@ -413,8 +402,6 @@ internal fun ReciterNameButton(
     disclosure: Boolean = false,
     notice: String? = null,
     onDismissNotice: () -> Unit = {},
-    /** Cover bars keep error dismissal opposite their session Close control. */
-    noticeDismissAtStart: Boolean = false,
     /**
      * Non-null when the button raises a picker above it: the chevron points
      * up toward it, and while it is open the name reads "Close" over a
@@ -462,7 +449,6 @@ internal fun ReciterNameButton(
                     message = shown,
                     onDismiss = onDismissNotice,
                     enabled = enabled,
-                    dismissAtStart = noticeDismissAtStart,
                     // Undo the chevron offset so the notice sits on the page centre.
                     modifier = Modifier
                         .offset(x = if (disclosure) -chevronFootprint / 2 else 0.dp),
@@ -517,7 +503,6 @@ internal fun PlaybackErrorNotice(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    dismissAtStart: Boolean = false,
 ) {
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -547,7 +532,7 @@ internal fun PlaybackErrorNotice(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .align(if (dismissAtStart) Alignment.CenterStart else Alignment.CenterEnd)
+                .align(Alignment.CenterEnd)
                 .size(48.dp).quietClickable(
                 enabled = enabled,
                 role = Role.Button,

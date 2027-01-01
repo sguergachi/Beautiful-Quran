@@ -25,11 +25,16 @@ import kotlinx.coroutines.delay
  * The way back to the voice from any other chapter: the green pill naming the
  * playing verse ([ReturnToAyahPill]), centred in the play bar between the
  * reciter and the transport. It is the pill Home shows there, so it stands
- * still while the paper turns between the cover and the reader. It only takes
- * the page back: play, pause and the verse stay exactly as they are.
+ * still while the paper turns between the cover and the reader. Tapping the
+ * pill only takes the page back: play, pause and the verse stay exactly as
+ * they are. Its × inside the pill's left end, past a divider, closes the
+ * elsewhere chapter and selects the verse on this page in the voice, keeping
+ * whether it was playing. Outside the reader that same × hides the play bar
+ * and stops playback.
  *
  * Chosen by the user on 2026-12-25, in place of a back arrow at the bar's edge
- * that showed only after a pull out of the playing chapter.
+ * that showed only after a pull out of the playing chapter. The close inside
+ * the pill came on 2027-01-01.
  */
 internal object BackToPlaying {
     /**
@@ -111,6 +116,7 @@ internal fun BackToPlayingRow(
     chapterLabel: String,
     ayahLabel: String,
     onClick: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
 ) {
     val held = heldWhile(visible && chapterLabel.isNotEmpty(), chapterLabel to ayahLabel)
     AnimatedVisibility(
@@ -123,6 +129,8 @@ internal fun BackToPlayingRow(
                 chapterLabel = held.first,
                 ayahLabel = held.second,
                 onClick = { if (visible) onClick() },
+                onDismiss = onDismiss?.let { dismiss -> { if (visible) dismiss() } },
+                dismissDescription = "Close and select this verse",
             )
         }
     }
@@ -139,6 +147,7 @@ internal fun BoxScope.BackToPlayingOrName(
     chapterLabel: String,
     ayahLabel: String,
     onClick: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
     name: @Composable () -> Unit,
 ) {
     val held = heldWhile(visible && chapterLabel.isNotEmpty(), chapterLabel to ayahLabel)
@@ -158,6 +167,8 @@ internal fun BoxScope.BackToPlayingOrName(
             chapterLabel = held.first,
             ayahLabel = held.second,
             onClick = { if (visible) onClick() },
+            onDismiss = onDismiss?.let { dismiss -> { if (visible) dismiss() } },
+            dismissDescription = "Close and select this verse",
         )
     }
 }
