@@ -92,6 +92,7 @@ class SettingsRepository(context: Context) {
         lastSurah = prefs.getInt("lastSurah", 0),
         lastAyah = prefs.getInt("lastAyah", 1),
         developerModeEnabled = prefs.getBoolean("developerModeEnabled", false),
+        quickSettingsEnabled = prefs.getBoolean("quickSettingsEnabled", false),
         aiEnglishAlignmentEnabled = prefs.getBoolean("aiEnglishAlignmentEnabled", false),
         bookTypeface = bookTypefaceFor(
             storedCode = if (prefs.contains("bookTypeface")) prefs.getInt("bookTypeface", 0) else null,
@@ -280,6 +281,7 @@ class SettingsRepository(context: Context) {
             putInt("lastSurah", next.lastSurah)
             putInt("lastAyah", next.lastAyah)
             putBoolean("developerModeEnabled", next.developerModeEnabled)
+            putBoolean("quickSettingsEnabled", next.quickSettingsEnabled)
             putBoolean("aiEnglishAlignmentEnabled", next.aiEnglishAlignmentEnabled)
             putInt("bookTypeface", next.bookTypeface.code)
             remove("timelessTypographyEnabled")

@@ -104,6 +104,7 @@ import com.beautifulquran.playback.chapterAfter
 import com.beautifulquran.ui.reader.PinnedChapterPlayback
 import com.beautifulquran.ui.reader.PinnedPlaybackHost
 import com.beautifulquran.ui.reader.reciterQuickPicks
+import com.beautifulquran.ui.reader.foldQuickSettingsOnOutsideTouch
 import com.beautifulquran.ui.reader.foldReciterPickerOnOutsideTouch
 import com.beautifulquran.ui.reader.ReaderPlaybackSnapshot
 import com.beautifulquran.ui.reader.ReaderRehearsal
@@ -1191,6 +1192,7 @@ private fun PaperStackApp(
             .watchTouches(touchQuiet)
             // A touch above the raised reciter picker folds it; the page still gets the drag.
             .foldReciterPickerOnOutsideTouch(pinnedPlayback.reciterPicker)
+            .foldQuickSettingsOnOutsideTouch(pinnedPlayback.quickSettings)
             .onSizeChanged { stackHeightPx.intValue = it.height }
             .paperStackDrag(
                 gestureKey = selectedSurahId,

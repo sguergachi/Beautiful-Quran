@@ -21,6 +21,15 @@ class DeveloperModeSettingsTest {
     }
 
     @Test
+    fun `quick settings only count in developer mode`() {
+        assertFalse(Settings().useQuickSettings)
+        assertTrue(
+            Settings(developerModeEnabled = true, quickSettingsEnabled = true).useQuickSettings,
+        )
+        assertFalse(Settings(quickSettingsEnabled = true).useQuickSettings)
+    }
+
+    @Test
     fun `reading defaults to word gloss without ayah translation`() {
         val defaults = Settings()
         assertTrue(defaults.showWordGloss)

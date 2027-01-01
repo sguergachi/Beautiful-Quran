@@ -61,6 +61,10 @@ class PinnedPlaybackHost {
      * outside touch.
      */
     val reciterPicker = ReciterPickerState()
+    /** Developer quick settings, hosted by the reader but rising from this bar. */
+    var quickSettingsEnabled by mutableStateOf(false)
+    internal val quickSettings = ReaderHeaderState()
+    var quickSettingsPanel: (@Composable (ClosedRange<Dp>, Modifier) -> Unit)? by mutableStateOf(null)
     /** Favourites the reciter button raises; null until the catalog loads. */
     var reciterPicks by mutableStateOf<ReciterQuickPicks?>(null)
     var onSelectReciter: (Reciter) -> Unit = {}
@@ -153,6 +157,8 @@ internal fun PinnedChapterPlayback(
             includeNavigationPadding = true,
             reciterPicks = host.reciterPicks,
             pickerState = host.reciterPicker,
+            quickSettingsState = host.quickSettings,
+            quickSettingsPanel = if (host.quickSettingsEnabled) host.quickSettingsPanel else null,
             onSelectReciter = host.onSelectReciter,
             onViewAllReciters = host.onViewAllReciters,
             // The reader clears the bar's body only: the raised reciter

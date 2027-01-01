@@ -978,6 +978,16 @@ screen (the scroll bar's cap likewise counts its measured body and the whole
 panel, heading included). The leaf is never re-set for it: the English book's pagination depends
 on the Mushaf's fixed bands. While reciting the name is faded and untouchable
 as before, so the picker opens only at rest.
+
+Settings → Developer → **Bottom quick settings (experimental)** replaces the
+reciter name with **Reciter / Customize / Playback** in the same fixed band.
+Each opens its subpage in the shared paper panel above the transport and turns
+the row into **Close** without moving the transport. Close, Back, or an outside
+touch restores the three buttons. Reciter keeps the same favourite rows and
+catalog link, and a choice settles before folding. The preference persists, but
+only counts in developer mode; switching the experiment or developer mode off
+restores the original reciter picker.
+
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the
 bar grows only by the panel's measured height, and the reading column clears

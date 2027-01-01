@@ -124,6 +124,15 @@ fun Modifier.foldReciterPickerOnOutsideTouch(state: ReciterPickerState): Modifie
         fold = { state.open = false },
     )
 
+/** A touch above bottom quick settings folds it; the bar's own Close still answers. */
+internal fun Modifier.foldQuickSettingsOnOutsideTouch(state: ReaderHeaderState): Modifier =
+    foldOnOutsideTouch(
+        key = state,
+        onRootTop = { state.rootTopInWindow = it },
+        isOutside = { y -> state.isOutside(state.rootTopInWindow + y, PaperPanelFrom.PLAYER_BAR) },
+        fold = state::close,
+    )
+
 /** The same fold for any raised or lowered panel. [isOutside] takes a y local to this element. */
 internal fun Modifier.foldOnOutsideTouch(
     key: Any,

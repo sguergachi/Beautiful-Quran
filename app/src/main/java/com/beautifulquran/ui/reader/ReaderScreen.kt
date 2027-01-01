@@ -2111,7 +2111,10 @@ fun ReaderScreen(
     // Playback and search both take the header's chrome, so its panel goes too;
     // and a layout changed from elsewhere takes away the bar it came from. The
     // repeat sheet covers it, and must have Back to itself.
-    LaunchedEffect(recitingActive, search.active, gathering, mushafMode, showRepeatDialog) { header.close() }
+    LaunchedEffect(recitingActive, search.active, gathering, mushafMode, showRepeatDialog) {
+        header.close()
+        playbackHost?.quickSettings?.close()
+    }
     // The Mushaf cannot gather, so the mode must not go on there unseen.
     LaunchedEffect(mushafMode, gathering) { if (mushafMode && gathering) onShareCancel() }
     // Turned away from, the reader folds it, or its Back would answer on the
@@ -2139,6 +2142,54 @@ fun ReaderScreen(
             onOpenSettings = onOpenSettings,
             modifier = panelModifier,
         )
+    }
+    playbackHost?.let { host ->
+        val quickPanels: @Composable (ClosedRange<Dp>, Modifier) -> Unit = { room, panelModifier ->
+            ReaderHeaderPanels(
+                state = host.quickSettings,
+                from = PaperPanelFrom.PLAYER_BAR,
+                room = room,
+                settings = settings,
+                chapter = {
+                    (if (mushafMode) mushafLeafSurahId.value else null) ?: uiState.content?.surah?.id
+                },
+                onUpdate = viewModel.settings::update,
+                onShare = onStartGather.takeUnless { mushafMode || gathering },
+                onOpenSettings = onOpenSettings,
+                reciterPicks = host.reciterPicks,
+                onSelectReciter = { reciter ->
+                    host.onSelectReciter(reciter)
+                    scope.launch {
+                        delay(ReciterPickerSettleMs)
+                        host.quickSettings.close()
+                    }
+                },
+                onViewAllReciters = {
+                    host.quickSettings.close()
+                    host.onViewAllReciters()
+                },
+                modifier = panelModifier,
+            )
+        }
+        val quickPanelsNow = rememberUpdatedState(quickPanels)
+        val stableQuickPanels = remember(host) {
+            @Composable { room: ClosedRange<Dp>, panelModifier: Modifier ->
+                quickPanelsNow.value(room, panelModifier)
+            }
+        }
+        SideEffect {
+            host.quickSettingsEnabled = settings.useQuickSettings
+            host.quickSettingsPanel = stableQuickPanels
+        }
+        LaunchedEffect(host.quickSettings.isOpen) {
+            if (host.quickSettings.isOpen) {
+                header.close()
+                host.reciterPicker.open = false
+            }
+        }
+        LaunchedEffect(header.isOpen) {
+            if (header.isOpen) host.quickSettings.close()
+        }
     }
     val readerTopBar: @Composable () -> Unit = topBar@{
             if (mushafMode) return@topBar
@@ -2433,6 +2484,12 @@ fun ReaderScreen(
                         onSpeed = viewModel::cycleSpeed,
                         onReciterClick = onOpenSettings,
                         onDismissError = viewModel.player::clearError,
+                        quickSettingsState = playbackHost?.quickSettings,
+                        quickSettingsPanel = if (playbackHost?.quickSettingsEnabled == true) {
+                            playbackHost.quickSettingsPanel
+                        } else {
+                            null
+                        },
                         belowReciter = {
                             BackToPlayingRow(
                                 visible = offersBackToPlaying && playbackHost != null,
@@ -2470,7 +2527,13 @@ fun ReaderScreen(
     if (!mushafMode) InkFrameRateVote(high = settings.highFrameRateInk || !settings.developerModeEnabled)
     val panelFromNow by rememberUpdatedState(panelFrom)
     Scaffold(
-        modifier = Modifier.foldOnOutsideTouch(
+        modifier = Modifier.then(
+            if (playbackHost != null) {
+                Modifier.foldQuickSettingsOnOutsideTouch(playbackHost.quickSettings)
+            } else {
+                Modifier
+            },
+        ).foldOnOutsideTouch(
             key = header,
             onRootTop = { header.rootTopInWindow = it },
             isOutside = { y ->

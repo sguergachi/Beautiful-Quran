@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.beautifulquran.data.ReadingMode
 import com.beautifulquran.data.Settings
 import com.beautifulquran.data.ThemeMode
+import com.beautifulquran.data.model.Reciter
 import com.beautifulquran.data.togglePinned
 import com.beautifulquran.domain.MUSHAF_VIEW_MODES
 import com.beautifulquran.domain.applyReadingMode
@@ -82,7 +83,7 @@ import com.beautifulquran.ui.theme.paperSelectHaptic
 import com.beautifulquran.ui.theme.quietClickable
 
 /** What the panel shows: More's list, or a page opened from it. */
-internal enum class HeaderPanel { MORE, CUSTOMIZE, PLAYBACK }
+internal enum class HeaderPanel { MORE, RECITERS, CUSTOMIZE, PLAYBACK }
 
 /**
  * The reader's one More panel, hoisted for Back and outside touches. In Scroll
@@ -96,6 +97,7 @@ internal class ReaderHeaderState {
         private set
     var isOpen by mutableStateOf(false)
         private set
+    private var rootedInMore = true
 
     /** The header's height, where the panel hangs from. */
     var barHeightPx by mutableIntStateOf(0)
@@ -110,7 +112,15 @@ internal class ReaderHeaderState {
     /** Opens at More's list, or folds. */
     fun toggle() {
         if (isOpen) return close()
+        rootedInMore = true
         page = HeaderPanel.MORE
+        isOpen = true
+    }
+
+    /** Bottom quick settings open directly on a subpage; Back returns to their row. */
+    fun open(panel: HeaderPanel) {
+        rootedInMore = false
+        page = panel
         isOpen = true
     }
 
@@ -121,7 +131,7 @@ internal class ReaderHeaderState {
 
     /** One step out: from a page to More's list, and from there away. */
     fun back() {
-        if (page != HeaderPanel.MORE) page = HeaderPanel.MORE else close()
+        if (rootedInMore && page != HeaderPanel.MORE) page = HeaderPanel.MORE else close()
     }
 
     fun close() {
@@ -270,6 +280,7 @@ internal fun MoreCloseButton(
  */
 internal fun panelRoom(page: HeaderPanel, room: ClosedRange<Dp>): ClosedRange<Dp> = when (page) {
     HeaderPanel.MORE -> minOf(ReciterPickerMinHeight, room.start)..room.start
+    HeaderPanel.RECITERS -> 0.dp..room.start
     HeaderPanel.CUSTOMIZE -> room.start..room.start
     HeaderPanel.PLAYBACK -> room
 }
@@ -289,6 +300,9 @@ internal fun ReaderHeaderPanels(
     /** Null where verses cannot be gathered. */
     onShare: (() -> Unit)?,
     onOpenSettings: () -> Unit,
+    reciterPicks: ReciterQuickPicks? = null,
+    onSelectReciter: (Reciter) -> Unit = {},
+    onViewAllReciters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     fun leave(open: () -> Unit) {
@@ -325,6 +339,14 @@ internal fun ReaderHeaderPanels(
                     onAllSettings = { leave(onOpenSettings) },
                     onEnter = state::enter,
                 )
+                HeaderPanel.RECITERS -> if (reciterPicks != null) {
+                    ReciterQuickChoices(
+                        picks = reciterPicks,
+                        shown = state.isOpen,
+                        onSelect = onSelectReciter,
+                        onViewAll = onViewAllReciters,
+                    )
+                }
                 HeaderPanel.PLAYBACK -> {
                     PlaybackOptions(
                         settings = settings,
@@ -388,6 +410,7 @@ private fun PanelHeading(page: HeaderPanel, onBack: () -> Unit) {
     val inside = page != HeaderPanel.MORE
     val title = when (page) {
         HeaderPanel.MORE -> "More"
+        HeaderPanel.RECITERS -> "Reciter"
         HeaderPanel.CUSTOMIZE -> "Customize"
         HeaderPanel.PLAYBACK -> "Playback"
     }

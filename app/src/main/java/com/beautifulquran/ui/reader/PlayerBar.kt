@@ -122,7 +122,7 @@ internal val ChapterPlaybackBodyHeight = 108.dp
  * play button lands exactly on the page's center line.
  */
 @Composable
-fun PlayerBar(
+internal fun PlayerBar(
     state: PlayerUiState,
     /**
      * A verse is loaded, in this chapter or another: the bar is always the
@@ -177,12 +177,25 @@ fun PlayerBar(
     bodyModifier: Modifier = Modifier,
     /** Hoisted so the screen root can fold the picker on an outside touch. */
     pickerState: ReciterPickerState = remember { ReciterPickerState() },
+    /** Developer experiment: one bottom panel with Reciter / Customize / Playback pages. */
+    quickSettingsState: ReaderHeaderState? = null,
+    quickSettingsPanel: (@Composable (ClosedRange<Dp>, Modifier) -> Unit)? = null,
 ) {
     val compact = LocalConfiguration.current.screenWidthDp < 340
+    val quickAvailable = quickSettingsState != null && quickSettingsPanel != null
     val pickerShown = rememberReciterPickerShown(
         state = pickerState,
-        available = reciterPicks != null && enabled && state.error == null && !inkLabOpen,
+        available = reciterPicks != null && !quickAvailable && enabled && state.error == null && !inkLabOpen,
     )
+    LaunchedEffect(quickAvailable, enabled, state.error, inkLabOpen) {
+        if (quickAvailable) pickerState.open = false
+        if (!quickAvailable || !enabled || state.error != null || inkLabOpen) {
+            quickSettingsState?.close()
+        }
+    }
+    quickSettingsState?.let { quick ->
+        BackHandler(enabled = quickAvailable && quick.isOpen) { quick.back() }
+    }
     // The body as laid out (insets, the cover's return pill and all), so the
     // open bar's half-screen cap counts what is really under the picker.
     var bodyHeightPx by remember { mutableIntStateOf(0) }
@@ -196,14 +209,21 @@ fun PlayerBar(
             .fillMaxWidth()
             .onGloballyPositioned { pickerState.topInWindow = it.boundsInWindow().top },
     ) {
-        ReciterPickerRise(
-            state = pickerState,
-            shown = pickerShown,
-            picks = reciterPicks,
-            maxHeight = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp, bodyHeight),
-            onSelectReciter = onSelectReciter,
-            onViewAllReciters = onViewAllReciters,
-        )
+        val panelHalf = reciterPickerMaxHeight(LocalConfiguration.current.screenHeightDp, bodyHeight)
+        if (quickAvailable) {
+            val panelTall = ((LocalConfiguration.current.screenHeightDp * PANEL_TALL).dp - bodyHeight)
+                .coerceAtLeast(panelHalf)
+            quickSettingsPanel(panelHalf..panelTall, Modifier)
+        } else {
+            ReciterPickerRise(
+                state = pickerState,
+                shown = pickerShown,
+                picks = reciterPicks,
+                maxHeight = panelHalf,
+                onSelectReciter = onSelectReciter,
+                onViewAllReciters = onViewAllReciters,
+            )
+        }
         Surface(
             color = MaterialTheme.colorScheme.background,
             modifier = bodyModifier.onSizeChanged { bodyHeightPx = it.height },
@@ -223,6 +243,21 @@ fun PlayerBar(
                                 .align(Alignment.Center)
                                 .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad),
                         )
+                    } else if (quickAvailable) {
+                        QuickSettingsToggle(
+                            state = quickSettingsState,
+                            enabled = enabled,
+                            onOpen = { page ->
+                                pickerState.open = false
+                                quickSettingsState.open(page)
+                            },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad)
+                                .graphicsLayer {
+                                    cachedAlpha(if (quickSettingsState.isOpen) 1f else chromeAlpha())
+                                },
+                        )
                     } else {
                         val centeredInset = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp)
                         ReciterNameButton(
@@ -230,14 +265,14 @@ fun PlayerBar(
                             notice = state.error,
                             onDismissNotice = onDismissError,
                             noticeDismissAtStart = edgePad > 0.dp,
-                            onClick = if (reciterPicks != null) {
+                            onClick = if (reciterPicks != null && !quickAvailable) {
                                 { pickerState.open = !pickerState.open }
                             } else {
                                 onReciterClick
                             },
                             enabled = enabled,
                             disclosure = true,
-                            expanded = if (reciterPicks != null) pickerShown else null,
+                            expanded = if (reciterPicks != null && !quickAvailable) pickerShown else null,
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = if (state.error != null) 0.dp else centeredInset)
@@ -548,12 +583,6 @@ private fun ReciterQuickPicker(
     onViewAll: () -> Unit,
     onPulledClosed: () -> Unit,
 ) {
-    // The rows as the picker opened. Choosing a voice that drops the playing,
-    // non-favourite one from the picks must not pull its row out from under
-    // the finger while the nuqta settles and the panel folds.
-    var opened by remember { mutableStateOf(picks.favorites) }
-    LaunchedEffect(shown) { if (shown) opened = picks.favorites }
-    val rows = reciterPickerRows(opened = opened, current = picks.favorites)
     PaperPanel(
         page = Unit,
         heading = { SectionLabel("Reciter") },
@@ -563,17 +592,32 @@ private fun ReciterQuickPicker(
         height = { 0.dp..maxHeight },
         onPulledClosed = onPulledClosed,
     ) {
-        rows.forEach { reciter ->
-            ReciterChoiceRow(
-                reciter = reciter,
-                detail = AnnotatedString(reciterVoiceLine(reciter)),
-                nuqtaDp = PickerNuqtaDp,
-                selected = reciter.id == picks.selectedId,
-                onSelect = { onSelect(reciter) },
-            )
-        }
-        ShowAllRecitersLink(total = picks.total, markDp = PickerNuqtaDp, onClick = onViewAll)
+        ReciterQuickChoices(picks = picks, shown = shown, onSelect = onSelect, onViewAll = onViewAll)
     }
+}
+
+/** The favourite voices and catalog link shared by the legacy picker and quick settings. */
+@Composable
+internal fun ReciterQuickChoices(
+    picks: ReciterQuickPicks,
+    shown: Boolean,
+    onSelect: (Reciter) -> Unit,
+    onViewAll: () -> Unit,
+) {
+    // A newly dropped non-favourite stays until the choice has settled.
+    var opened by remember { mutableStateOf(picks.favorites) }
+    LaunchedEffect(shown) { if (shown) opened = picks.favorites }
+    val rows = reciterPickerRows(opened = opened, current = picks.favorites)
+    rows.forEach { reciter ->
+        ReciterChoiceRow(
+            reciter = reciter,
+            detail = AnnotatedString(reciterVoiceLine(reciter)),
+            nuqtaDp = PickerNuqtaDp,
+            selected = reciter.id == picks.selectedId,
+            onSelect = { onSelect(reciter) },
+        )
+    }
+    ShowAllRecitersLink(total = picks.total, markDp = PickerNuqtaDp, onClick = onViewAll)
 }
 
 /**
