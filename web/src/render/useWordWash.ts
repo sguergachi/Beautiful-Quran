@@ -22,10 +22,11 @@ import {
   paces,
   shortWordLead,
   visualSweepMs,
+  washOpening,
   type InkWord,
 } from '../ui/reader/InkEngine'
 import { tarjiSignal } from '../playback/tarjiSignal'
-import { highlightTimeline, mediaGlossProgress, mediaMeetingProgress, mediaWashProgress } from '../playback/highlightTimeline'
+import { highlightTimeline, mediaGlossProgress, mediaMeetingProgress, mediaWashProgress, spokenVoice } from '../playback/highlightTimeline'
 import {
   applyMask,
   applyPaperCover,
@@ -251,6 +252,9 @@ export function useWordWash({
             isAyahFinal,
             stoppedBefore ? undefined : previousArabic,
             from > 0 ? tuning.washFeather : undefined,
+            // The nūn he hums into the next word, where he goes straight on to it.
+            !stoppedAfter && motion.timing.nextWordPosition === word.position + 1 ? motion.nextArabic : undefined,
+            spokenVoice(motion.timing, whole),
           )
         : null
     // Its letters keep their time: only the rest after them goes.
@@ -321,6 +325,8 @@ export function useWordWash({
       voicedEndMs: curve ? startMs + (timing!.spokenMs ?? timing!.durationMs) : wordEndMs,
     }) : null
     const voicedWindow = startMs != null ? highlightTimeline.window(startMs, duration, { quiet, voicedEndMs: wordEndMs }) : null
+    const opening = english || curve ? null
+      : washOpening(mediaWindow?.clock.voicedMs ?? visual * tarjiSignal.speed, from)
     // English flows word to word: only a word's own edge eases in, so its
     // reading pace keeps the near-linear curve (Android paces it by verse clock).
     const ease = english
@@ -387,7 +393,7 @@ export function useWordWash({
       const voicedClock = priorIncomplete ? 0 : voicedWindow
         ? mediaWashProgress(voicedWindow, sample ?? highlightTimeline.frame(now))
         : Math.min(1, elapsed / duration)
-      const shaped = clock >= 1 ? 1 : curve ? curve.at(clock) : cubicBezierEase(clock, ...ease)
+      const shaped = clock >= 1 ? 1 : curve ? curve.at(clock) : cubicBezierEase(opening?.at(clock) ?? clock, ...ease)
       const progress = from + (1 - from) * shaped
       const glossClock = english || !secondary.current ? clock
         : mediaWindow ? mediaGlossProgress(mediaWindow, sample)

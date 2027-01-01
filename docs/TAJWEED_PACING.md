@@ -271,6 +271,31 @@ The model is therefore a **gated hint**, built from four parts:
   handoff, never a seek. Same-ayah neighbours (`Hold.connect`, default on), and
   a verse's first word where the reciter ran into it
   ([below](#join-across-a-verse-end)). Iẓhār is left alone.
+- **Hum into the next word.** An idghām merges the nūn into the next word's
+  first letter, but before an ikhfāʾ or iqlāb letter it is hummed first, and
+  the next letter is not heard until the hum is over. The word timings are our
+  own hearing of the audio, so that hum is the **donor's** time. Over eighteen
+  voices (700 verses each) the last letter of an ikhfāʾ or iqlāb donor is heard
+  with 60 to 70 % of the word still to run, against 28 % for other words. The
+  plain sweep spread the letters over all of it: As-Sawaigh's `عَاقِرٗا` before
+  `فَهَبۡ` (19:5) lasts 2.16 s with its letters said in the first 0.9, and its
+  ʿayn was half inked 0.8 s late. So `curve` takes the word the reciter runs on
+  to (`nextArabic`, null at a stop or before a repeat) and paces the donor as
+  Waqf by voice does a closer: the letters at the verse's beat, the hold on the
+  nūn for the rest (`humsInto`, `drawnOutVoice`).
+
+  | 15,764 letters of donors | first letter, median late | every letter, median error |
+  |---|---|---|
+  | plain sweep | 435 ms | 340 ms |
+  | hum held | 180 ms | 135 ms |
+
+  The **next** word keeps its entry hold after an ikhfāʾ or iqlāb, though
+  measured there its first letter is no longer than any other (240 ms against
+  224). Taking it away was tried: that word fell back to the plain sweep and its
+  first letter came 0.25 s later against the voice. A donor of two letters
+  (`مِن`) is too short to pace and keeps the plain sweep. An earlier donor curve
+  (`1a207c8bc`, removed in #590) squeezed the word to make room for the next;
+  this one runs at the reciter's own beat.
 - **Waqf length scale.** `Hold.waqfLengthScale` (Ink Lab: **Waqf length
   scale**, shipped default 1) multiplies `waqfShare` by a letter-count ramp: 0 =
   full share on every closer; 1 = linear from ~0 at 3 letters to full share
@@ -417,8 +442,8 @@ idghām / iqlāb / ikhfāʾ letter reads as a join. But a reciter may stop there
 and then nothing merges: the next word starts afresh. The same pinned pauses
 decide it (`WaslByVoice`): a silence within 120 ms of the next word's timed
 start is a **stop**, and the join is not drawn. That means no cross-word
-bloom, no wasl entry hold on the opening letter, and no wasl entry in the
-English tempo.
+bloom, no wasl entry hold on the opening letter, no hum out of the word
+before, and neither of them in the English tempo.
 
 At a waqf sign any detected pause there counts. Elsewhere it must last
 350 ms or more. Measured on 400 verses each of Alafasy, Husary, Minshawi,
@@ -497,7 +522,8 @@ shared `WordMotionRegistry`.
   **Tajweed** tab: the `tajweedPacing` master toggle, `holdMadd` /
   `holdGhunnah` / `holdWaqf` / `holdConnect`, and the `cruiseCap`,
   `waqfShare`, `waqfLengthScale`, `holdCreep` and `pacedFeather` sliders.
-  `closingVoice` gives a closing word its `TajweedPacing.Voice`.
+  `drawnOutVoice` gives a closing word, or one that hums into the next, its
+  `TajweedPacing.Voice`.
 - **`ActiveWord`** — carries `spokenMs` (segment end − start) alongside the
   karaoke-hold `durationMs`, so the curve can rest after the voice stops.
 - **Renderer** — `AyahBlock` computes the active word's curve next to
@@ -638,6 +664,13 @@ the steady clock, `strength` of the former (`Tuning.englishTajweedTempo`,
 Ink Lab "English tajweed tempo", default 0.6, 0 = steady). It slows on held
 letters (0.4x at 0.6, never zero) and quickens through short ones, keeps
 exact endpoints, and rests at the voiced end through a breath.
+
+Both joins of a word count, as they do for the Arabic
+(`InkPolicy.englishTempo`, one function for Android's scroll and leaf and the web's leaf): the wasl
+entry from the word before, and the hum into the word the reciter goes on to.
+On عَاقِرٗا فَهَبۡ (19:5) "barren" is laid on the verse's beat while the
+letters are said, then slows over the tanwīn's hum and leads into "So give". A
+heard stop or a jump back joins nothing.
 
 - **Scroll English** reads one verse clock (`EnglishScrollClock`): each gloss
   is anchored to its Arabic word (or the words it was merged across), follows

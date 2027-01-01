@@ -72,10 +72,12 @@ internal fun activeWordPacing(
     activeWord: ActiveWord?,
     /** The reciter stopped before this word ([InkEngine.stoppedBefore]): it was started afresh. */
     stoppedBefore: Boolean = false,
-    /** What is heard of the verse's closing word ([closingVoice]). */
+    /** What is heard of a word whose end is drawn out ([drawnOutVoice]). */
     voice: TajweedPacing.Voice? = null,
     /** The last word of the verse before, when the reciter joined this verse to it. */
     joinedFrom: String? = null,
+    /** The word the reciter runs on to ([nextJoined]). */
+    nextArabic: String? = null,
 ): TajweedPacing.Curve? =
     activeWord?.let { aw ->
         val idx = words.indexOfFirst { it.position == aw.wordPosition }
@@ -89,9 +91,16 @@ internal fun activeWordPacing(
                 prevArabic = (words.getOrNull(idx - 1)?.arabic ?: joinedFrom.takeIf { idx == 0 })
                     ?.takeUnless { stoppedBefore },
                 voice = voice,
+                nextArabic = nextArabic,
             )
         }
     }
+
+/** The Arabic after the active word when the reciter goes straight on to it: not at a stop, nor before a repeat. */
+internal fun nextJoined(words: List<Word>, activeIndex: Int, activeWord: ActiveWord?, stoppedAfter: Boolean): String? =
+    words.getOrNull(activeIndex + 1)?.takeIf {
+        activeIndex >= 0 && !stoppedAfter && activeWord?.nextWordPosition == it.position
+    }?.arabic
 
 /**
  * The lead a short next word takes from the active word's tail
@@ -369,13 +378,17 @@ internal fun rememberAyahWordWash(
                 ?.timing?.timings?.segments
         }
     }
-    val voice = if (activeWord == null || activeIndex != ayah.words.lastIndex || activeWord.runsOnFrom != null) null else
+    val nextArabic = nextJoined(ayah.words, activeIndex, activeWord, outgoingStopped)
+    val closes = activeIndex == ayah.words.lastIndex && activeWord?.runsOnFrom == null
+    val hums = nextArabic != null && TajweedPacing.hums(ayah.words[activeIndex].arabic, nextArabic)
+    val voice = if (activeWord == null || !closes && !hums) null else
         remember(ayah, activeWord, sweepMs, playbackSpeed, segments, EnglishPauses.pinned.value) {
-            closingVoice(ayah, activeWord, sweepMs, playbackSpeed, segments)
+            drawnOutVoice(ayah, activeWord, sweepMs, playbackSpeed, segments)
         }
     val pacing = activeWordPacing(ayah.words, activeWord, stoppedBefore = incomingStopped, voice = voice,
         // Its opening letter was already held, and inked, at the end of the verse before.
-        joinedFrom = arrived?.word?.takeIf { it.meetingMs == null }?.runsOnFrom)
+        joinedFrom = arrived?.word?.takeIf { it.meetingMs == null }?.runsOnFrom,
+        nextArabic = nextArabic)
     val incomingConnection = if (activeIndex > 0 && !incomingStopped) {
         InkEngine.connection(
             prevArabic = ayah.words[activeIndex - 1].arabic,

@@ -49,6 +49,18 @@ class PaperInkMotionTest {
         assertEquals(InkEngine.tuning.paperInkLeadFade, active.paperInkFrame(style).leadFade, 0f)
     }
 
+    @Test fun aQuickerFirstLetterDoesNotHurryTheNextWord() {
+        val hurried = mutableStateOf(.5f)
+        val before = InkMotion(
+            ink = InkEngine.Word(InkEngine.State.Active, false), lyricInk = mutableStateOf(1f),
+            sweep = LetterSweep(hurried, mutableStateOf(null), mutableStateOf(null), unopenedProgress = mutableStateOf(.3f)),
+            repeatWash = RepeatWash(mutableStateOf(0f), mutableStateOf(0f), mutableStateOf(null)),
+            glintAlpha = mutableStateOf(0f), glintIsRepeat = false, glintReplacedByRepeat = false, waslPrefix = null,
+        )
+        val next = motion(InkEngine.State.Upcoming, mutableStateOf(0f), previous = before)
+        assertEquals(.3f - 1f, next.paperAhead, 1e-6f)
+    }
+
     @Test fun connectedOpeningContinuesTheSameWetLetterEdgeAcrossHandoff() {
         val style = PaperInkStyle(Color.Black, Color.Red)
         // The reported 64:12 pair, plus short and wrapped connected openings.

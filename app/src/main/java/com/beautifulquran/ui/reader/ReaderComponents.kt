@@ -672,6 +672,9 @@ internal class LetterSweep(
      * over the voiced time (lead included), lasting at least
      * [InkEngine.Tuning.glossFadeMinMs] — never the Arabic's steep wash curve. */
     val glossProgress: State<Float> = progress,
+    /** [plainProgress] before [InkEngine.washOpening] hurries a long plain word's
+     * first letter: what the next word's lead-in is timed by ([InkMotion.paperAhead]). */
+    val unopenedProgress: State<Float> = plainProgress,
 )
 
 internal enum class SweepEntryAction { Arm, Keep, Clear }
@@ -1163,7 +1166,7 @@ internal class InkMotion(
             if (isActive || ink.state != InkEngine.State.Upcoming || !before.isActive) return -1f
             // On voice time: a short word's stretched wash still has ink to lay
             // when the voice moves on, but the next word starts on schedule.
-            return (before.plainSweepProgress * before.voicedStretch - 1f).coerceIn(-1f, 0f)
+            return (before.sweep.unopenedProgress.value * before.voicedStretch - 1f).coerceIn(-1f, 0f)
         }
     val repeat: Boolean get() = ink.repeat
 
@@ -1545,6 +1548,7 @@ internal fun rememberInkMotions(
             glossMinMs = if (isActive && englishClock == null && index != words.lastIndex) {
                 (InkEngine.glossMinWordMs(activeSweepMs, waslPrefixes[index]?.glossShare ?: 0f) * playbackSpeed).toLong()
             } else 0L,
+            prose = sequentialSweeps,
         )
         motions += InkMotion(
             ink = ink,
@@ -1568,6 +1572,7 @@ internal fun rememberInkMotions(
                 provisional = activeWord?.fromTap == true,
                 pacing = repeatPacing,
                 base = sweep.progress,
+                prose = sequentialSweeps,
             ),
             glintAlpha = rememberGlintAlpha(glinting),
             glintIsRepeat = glintIdentity.repeat,

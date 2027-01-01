@@ -1,6 +1,8 @@
 package com.beautifulquran.domain
 
 import com.beautifulquran.data.model.Segment
+import com.beautifulquran.data.model.Word as VerseWord
+import com.beautifulquran.ui.reader.verseBeatMs
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sqrt
@@ -292,16 +294,56 @@ abstract class InkPolicy {
      * has none, and read as starting late, so it opens here.
      */
     fun unseenShare(paced: Boolean): Float {
-        val feather = if (paced) pacedFeather() else knobs.washFeather
-        val drawn = UNSEEN_TOE * feather / (1f + feather)
-        if (paced) return drawn
+        val drawn = unseenTravel(if (paced) pacedFeather() else knobs.washFeather)
+        return if (paced) drawn else sweepEaseInverse(drawn)
+    }
+
+    /** How far a wash of [feather] travels before its edge can be seen. */
+    private fun unseenTravel(feather: Float): Float = UNSEEN_TOE * feather / (1f + feather)
+
+    /** The time 0..1 at which [sweepEase] reaches [v] (it is monotone). */
+    private fun sweepEaseInverse(v: Float): Float {
         var lo = 0f
         var hi = 1f
         repeat(24) {
             val mid = (lo + hi) / 2f
-            if (sweepEase(mid) < drawn) lo = mid else hi = mid
+            if (sweepEase(mid) < v) lo = mid else hi = mid
         }
         return lo
+    }
+
+    /**
+     * How a plain word's wash begins: its clock passes the unseen toe, [clock] of
+     * it, in the first [time] of the word, and runs evenly from there to its end.
+     */
+    class WashOpening(private val time: Float, private val clock: Float) {
+        fun at(linear: Float): Float {
+            val t = linear.coerceIn(0f, 1f)
+            return if (t < time) clock * t / time else clock + (1f - clock) * (t - time) / (1f - time)
+        }
+    }
+
+    /**
+     * The unseen start of a wash ([unseenShare]) is a share of its word, and the
+     * ink's lead over the voice is a fixed time: past about 0.7 s the lead no
+     * longer covers it, and the first letter of a 2 s word stayed unread half a
+     * second into its sound. So the toe takes no longer than [leadMs], and the
+     * ink shows as the voice arrives however long the word is. What the clock
+     * leads by beyond that (off Bluetooth, [OutputLatency.routeLeadMs]) shows
+     * here as it does on every other word: a shade before the voice.
+     *
+     * [voicedMs] is the word's sounded length on the clock the lead runs on, and
+     * [start] how far a wasl bloom or a short-word lead already brought it
+     * ([ShortWordLead.reach]). Null where the plain clock is soon enough, and
+     * for the caller to skip on a paced word, whose curve has its own opening.
+     */
+    fun washOpening(voicedMs: Long, start: Float): WashOpening? {
+        if (voicedMs <= 0L) return null
+        val toe = unseenTravel(knobs.washFeather) - start
+        if (toe <= 0f) return null
+        val clock = sweepEaseInverse(toe / (1f - start))
+        val time = leadMs.coerceAtLeast(0) / voicedMs.toFloat()
+        return if (time >= clock) null else WashOpening(time, clock)
     }
 
     /**
@@ -336,7 +378,9 @@ abstract class InkPolicy {
      * for a wasl entry hold on this opening letter. The voiced share comes
      * from [ActiveWord.spokenMs] vs the karaoke hold, so the ink settles
      * rather than smearing across a breath gap. [voice] is what is heard of a
-     * closing word ([InkKnobs.waqfByVoice]). [feather] is the edge it is drawn with.
+     * closing word ([InkKnobs.waqfByVoice]), or of one that hums into
+     * [nextArabic], the word the reciter runs on to (null at a stop).
+     * [feather] is the edge it is drawn with.
      */
     fun pacing(
         arabic: String,
@@ -345,16 +389,65 @@ abstract class InkPolicy {
         prevArabic: String? = null,
         voice: TajweedPacing.Voice? = null,
         feather: Float = knobs.pacedFeather,
+        nextArabic: String? = null,
     ): TajweedPacing.Curve? =
         letterPacing(arabic, spokenFraction(activeWord), isAyahFinal, prevArabic,
-            voice.takeIf { knobs.waqfByVoice })?.forWash(feather)
+            voice.takeIf { knobs.waqfByVoice || !isAyahFinal }, nextArabic)?.forWash(feather)
 
-    /** One spoken Arabic word's tempo across exactly its own voiced span, for the English leaf's clock. */
-    fun englishSegmentTempo(arabic: String, isAyahFinal: Boolean, prevArabic: String? = null): TajweedPacing.Curve? {
+    /**
+     * The reciter's tajweed tempo through each spoken word of a verse, across
+     * exactly its own voiced span: what every English view's clock moves at.
+     * It knows the joins on both sides of a word, as the Arabic does: a word
+     * held at its opening because the one before runs into it, and one that
+     * hums into the word the reciter goes on to ([TajweedPacing.hums]). There
+     * the English keeps the verse's beat through the letters and slows over the
+     * hum, which leads it into the next word. [pauses] are the verse's heard
+     * silences: across a stop nothing joins ([WaslByVoice]).
+     */
+    fun englishTempo(
+        words: List<VerseWord>,
+        segments: List<Segment>,
+        pauses: List<AudibleSilence>,
+    ): (Segment) -> TajweedPacing.Curve? {
         val strength = knobs.englishTajweedTempo
-        if (strength <= 0f) return null
-        return letterPacing(arabic, 1f, isAyahFinal, prevArabic)?.tempo(strength, 1f)
+        if (strength <= 0f) return { null }
+        val indexOf = words.withIndex().associate { (i, word) -> word.position to i }
+        val spoken = segments.sortedBy { it.startMs }
+        val beat by lazy { verseBeatMs(words, segments) }
+        return tempo@{ segment ->
+            val index = indexOf[segment.position] ?: return@tempo null
+            val word = words[index]
+            // Said straight on to: not across a stop, nor before a jump back.
+            val next = spoken.firstOrNull { it.startMs > segment.startMs }?.let { after ->
+                words.getOrNull(index + 1)
+                    ?.takeIf { it.position == after.position && heardPrev(word.arabic, after.startMs, pauses) != null }
+            }?.arabic
+            val voice = next?.takeIf { TajweedPacing.hums(word.arabic, it) }?.let {
+                val quiet = pauses.sumOf { p ->
+                    (minOf(p.endMs, segment.endMs) - maxOf(p.startMs, segment.startMs)).coerceAtLeast(0L)
+                }
+                TajweedPacing.Voice((segment.endMs - segment.startMs - quiet).coerceAtLeast(1L).toFloat(), beat)
+            }
+            letterPacing(
+                arabic = word.arabic,
+                spokenFraction = 1f,
+                isAyahFinal = index == words.lastIndex,
+                prevArabic = heardPrev(words.getOrNull(index - 1)?.arabic, segment.startMs, pauses),
+                voice = voice,
+                nextArabic = next,
+            )?.tempo(strength, 1f)
+        }
     }
+
+    /**
+     * [prevArabic], or null if [pauses] show the reciter stopping before the
+     * word timed from [boundaryMs]: a word started afresh has no wasl entry.
+     */
+    fun heardPrev(prevArabic: String?, boundaryMs: Long?, pauses: List<AudibleSilence>): String? =
+        prevArabic?.takeUnless {
+            knobs.waslByVoice && boundaryMs != null &&
+                WaslByVoice.stopped(boundaryMs, pauses, WaslByVoice.marksStop(it))
+        }
 
     private fun spokenFraction(activeWord: ActiveWord): Float =
         if (activeWord.durationMs <= 0L) 1f else activeWord.spokenMs.toFloat() / activeWord.durationMs
@@ -366,6 +459,7 @@ abstract class InkPolicy {
         isAyahFinal: Boolean,
         prevArabic: String?,
         voice: TajweedPacing.Voice? = null,
+        nextArabic: String? = null,
     ): TajweedPacing.Curve? {
         val t = knobs
         if (!t.tajweedPacing) return null
@@ -385,6 +479,7 @@ abstract class InkPolicy {
             ),
             prevArabic = prevArabic,
             voice = voice,
+            nextArabic = nextArabic,
         )
     }
 

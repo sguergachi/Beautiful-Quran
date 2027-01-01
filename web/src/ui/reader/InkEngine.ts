@@ -238,15 +238,26 @@ export function paces(arabic: string, isAyahFinal: boolean, prevArabic?: string)
   return policy.paces(arabic, isAyahFinal, prevArabic)
 }
 
-/** How the word's ink dwells on its held letters, or null for the plain sweep. */
+/**
+ * How the word's ink dwells on its held letters, or null for the plain sweep.
+ * [next] is the word the reciter runs on to, undefined at a stop; [voice] is how
+ * long he sounds this one and the verse's beat, in ms of the recording.
+ */
 export function pacing(
   arabic: string,
   activeWord: ActiveWord,
   isAyahFinal: boolean,
   prevArabic?: string,
   feather: number = tuning.pacedFeather,
+  next?: string,
+  voice: { voicedMs: number; beatMs: number | null } = { voicedMs: activeWord.durationMs, beatMs: null },
 ): PacingCurve | null {
-  return policy.pacing(arabic, activeWord, isAyahFinal, prevArabic, feather) ?? null
+  return policy.pacing(arabic, activeWord, isAyahFinal, prevArabic, feather, next ?? null, voice.voicedMs, voice.beatMs) ?? null
+}
+
+/** A long plain word's ink shows as its voice arrives: the clock its wash eases from, or null for the plain one. */
+export function washOpening(voicedMs: number, start = 0) {
+  return policy.washOpening(voicedMs, start) ?? null
 }
 
 /** The held sound a next verse's first letter is already said in. */

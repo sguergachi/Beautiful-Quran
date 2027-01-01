@@ -12,6 +12,7 @@ import com.beautifulquran.domain.TajweedPacing
 import com.beautifulquran.domain.HighlightWash
 import com.beautifulquran.domain.HighlightWashState
 import com.beautifulquran.domain.HighlightWashWindow
+import com.beautifulquran.domain.InkPolicy
 
 private data class MediaEntry(
     val wash: HighlightWashState = HighlightWashState(),
@@ -21,10 +22,21 @@ private data class MediaEntry(
     val letterRevealStart: Float = 0f,
     /** Where the gloss fade already stands when this window opens: a short-word lead's share. */
     val glossStart: Float = 0f,
+    /** A long plain word's ink shows as its voice arrives ([InkEngine.washOpening]); null keeps the plain clock. */
+    val opening: InkPolicy.WashOpening? = null,
 ) {
     /** The sweep clock before any letter map: linear under a pacing curve, otherwise eased. */
-    fun clock(linear: Float): Float = if (pacing != null) linear else InkEngine.sweepEasing.transform(linear)
+    fun clock(linear: Float): Float =
+        if (pacing != null) linear else InkEngine.sweepEasing.transform(opening?.at(linear) ?: linear)
 }
+
+/** How a word's wash opens so its first letter is inked as it is said. Null for a word that is not Arabic ink
+ * ([prose]), or runs its own curve ([paced]), or is held for a rewind or first in its verse, and so skips its
+ * toe already ([HighlightWashWindow.openShare]). */
+internal fun firstLetterOpening(window: HighlightWashWindow?, paced: Boolean, prose: Boolean, start: Float): InkPolicy.WashOpening? =
+    if (window == null || paced || prose || window.holdUntilMs != null) null
+    else InkEngine.washOpening(window.voicedMs, start)
+
 private class MediaHistory(var entry: MediaEntry = MediaEntry())
 
 /** Capture visual pacing once; transport and every residual use the shared media timeline. */
@@ -40,6 +52,8 @@ private fun rememberMediaEntry(
     repeatOccurrence: Boolean = false,
     letterRevealStart: Float = 0f,
     glossStart: Float = 0f,
+    /** English text: no first letter to ink on time, and its repeat coat keeps an even pace. */
+    prose: Boolean = false,
 ): State<MediaEntry> {
     val timeline = LocalHighlightTimeline.current
     val history = remember { MediaHistory() }
@@ -53,7 +67,8 @@ private fun rememberMediaEntry(
     val entry = if (next.window != prior.wash.window || next.provisional != prior.wash.provisional) {
         MediaEntry(next, pacing, pacing?.let { InkEngine.pacedFeather() },
             revealStart.coerceIn(0f, 1f), letterRevealStart.coerceIn(0f, 1f),
-            glossStart = glossStart.coerceIn(0f, 1f))
+            glossStart = glossStart.coerceIn(0f, 1f),
+            opening = firstLetterOpening(next.window, pacing != null, prose, revealStart.coerceIn(0f, 1f)))
     } else prior.copy(wash = next)
     SideEffect { history.entry = entry }
     return rememberUpdatedState(entry)
@@ -102,11 +117,12 @@ internal fun closingQuiet(quiet: List<LongRange>, word: ActiveWord): List<LongRa
 private const val CLOSING_QUIET_SLACK_MS = 80L
 
 /**
- * What is heard of [verse]'s closing word ([TajweedPacing.Voice]): how long the
+ * What is heard of a word of [verse] whose end is drawn out, its closing word or
+ * one that hums into the next ([TajweedPacing.Voice]): how long the
  * voice sounds in the very window it will be inked over ([sweepMs]), and the
  * beat of the words before it. [segments] is null while the timings are unknown.
  */
-internal fun closingVoice(
+internal fun drawnOutVoice(
     verse: Ayah,
     word: ActiveWord,
     sweepMs: Int?,
@@ -152,11 +168,12 @@ internal fun rememberMediaLetterSweep(
     glossMinMs: Long = 0L,
     /** The share of the gloss fade a short-word lead already ran ([WaslPrefix.glossShare]). */
     glossStart: Float = 0f,
+    prose: Boolean = false,
 ): LetterSweep {
     val timeline = LocalHighlightTimeline.current
     val glossed = window?.let { if (glossMinMs > 0L) it.copy(glossMinMs = glossMinMs) else it }
     val entry = rememberMediaEntry(active, retain, activation, glossed, provisional, pacing, revealStart,
-        letterRevealStart = letterRevealStart, glossStart = glossStart)
+        letterRevealStart = letterRevealStart, glossStart = glossStart, prose = prose)
     val prior = rememberUpdatedState(predecessor)
     val clock = rememberUpdatedState(verseClock)
     val raw = remember {
@@ -212,7 +229,15 @@ internal fun rememberMediaLetterSweep(
     val own = remember {
         derivedStateOf { entry.value.pacing?.at(raw.value) ?: raw.value }
     }
-    return remember { LetterSweep(progress, feather, curve, raw, letters, own, gloss) }
+    // The next word's lead-in is timed by the voice, which a quicker opening does not hurry.
+    val unopened = remember {
+        derivedStateOf {
+            val e = entry.value
+            if (e.opening == null) raw.value
+            else InkEngine.sweepEasing.transform(HighlightWash.progress(e.wash, timeline.frame()))
+        }
+    }
+    return remember { LetterSweep(progress, feather, curve, raw, letters, own, gloss, unopened) }
 }
 
 /** Re-says have independent occurrence windows; only the cosmetic tint dissolve uses wall time. */
@@ -225,10 +250,11 @@ internal fun rememberMediaRepeatWash(
     provisional: Boolean,
     pacing: TajweedPacing.Curve?,
     base: State<Float>,
+    prose: Boolean = false,
 ): RepeatWash {
     val timeline = LocalHighlightTimeline.current
     val entry = rememberMediaEntry(repeat && active, true, activation, window, provisional, pacing,
-        repeatOccurrence = true)
+        repeatOccurrence = true, prose = prose)
     val baseState = rememberUpdatedState(base)
     val raw = remember {
         derivedStateOf {

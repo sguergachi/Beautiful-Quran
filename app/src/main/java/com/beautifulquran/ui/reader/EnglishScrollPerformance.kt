@@ -140,6 +140,7 @@ private fun rememberEnglishScrollClock(
         val words = ayah.words
         val translations = words.map { it.translation }
         val arabic = words.map { it.hafs }
+        val tempo = InkEngine.englishTempo(words, segments, pauses)
         EnglishScrollClock.of(
             glossLengths = IntArray(words.size) { glosses[it].length },
             positions = IntArray(words.size) { words[it].position },
@@ -150,11 +151,7 @@ private fun rememberEnglishScrollClock(
             leadMs = tuning.englishLeadMs,
             easeMs = tuning.englishEaseMs,
             // Tempo 0 (Ink Lab) is a steady pace inside each word; the clock stays.
-            tempo = { index ->
-                InkEngine.englishSegmentTempo(arabic[index], index == words.lastIndex,
-                    InkEngine.heardPrev(arabic.getOrNull(index - 1),
-                        segments.firstOrNull { it.position == words[index].position }?.startMs, pauses))
-            },
+            tempo = { index -> segments.firstOrNull { it.position == words[index].position }?.let(tempo) },
         )
     }
 }

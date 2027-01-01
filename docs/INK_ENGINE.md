@@ -810,10 +810,10 @@ shared `HighlightTimeline` through that window. The replaced speech-time
   Repeat completion is observed as a structurally compared Boolean; frame
   progress itself is read in drawing, avoiding frame-driven composition.
 
-**Even pace across Arabic words: two rules.** Both answer the same
+**Even pace across Arabic words: three rules.** All answer the same
 complaint: the wash should keep the reciter's pace from word to word, never
-dash through part of a word. Both were tuned by ear on a Pixel 10 against
-Alafasy, November 2026.
+dash through part of a word. The first and last were tuned by ear on a Pixel 10
+against Alafasy, November 2026; the second was measured, January 2027.
 
 - **Paced words ease their opening in** (`TajweedPacing.Curve.forWash` →
   `openingRamp`). Centring a tajweed hold inside the soft edge shifted every
@@ -822,6 +822,19 @@ Alafasy, November 2026.
   and parked. The opening is now a straight ramp from the origin, no slower than
   the plain sweep, that rejoins the curve by 30 % of the word. Longer words get
   a longer opening fade. Details in docs/TAJWEED_PACING.md, "Opening ramp".
+- **A long plain word shows its ink as its voice arrives**
+  (`InkPolicy.washOpening`). The wash's first third is a toe too faint to see
+  (`unseenShare`), and the ink's lead over the voice covers it. But the toe is a
+  share of the word and the lead is a fixed 240 ms, so past about 0.7 s the
+  first letter showed late: half a second in a 2 s word, for 22 % of plain words
+  more than 0.3 s. The clock now passes the toe within the lead and runs evenly
+  from there. Shorter words are untouched, every word still ends where it did,
+  and a word already led in (wasl, short-word lead) only hurries what is left.
+  Paced words have their opening ramp instead, and ink held for a rewind or on a
+  verse's first word already skips the toe (`openShare`). Measured against the
+  letters two recitation models hear (18 voices), the median error over all
+  letters falls at every length. Bending the whole curve instead inked the first
+  letter a little sooner but finished the last ones up to 0.6 s early.
 - **Short words bloom at the reciter's letter pace, on time borrowed from
   the word before** (`InkEngine.tempoSweepMs` → `shortWordLead` →
   `visualSweepMs`). Each letter blooms over a fixed share of its word's sweep,
