@@ -100,7 +100,7 @@ internal class ShippedTarjiTuning(val reciterId: Int, val knobs: TarjiLabKnobs, 
 internal val SHIPPED_TARJI_TUNINGS = listOf(
     ShippedTarjiTuning(1, SHIPPED_TARJI_KNOBS.getValue(1), "alafasy_2_51_w8_tuning_applied"),
     ShippedTarjiTuning(7, SHIPPED_TARJI_KNOBS.getValue(7), "hani_2_14_w16_tuning_applied"),
-    ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_114_2_w2_tuning_applied"),
+    ShippedTarjiTuning(20, SHIPPED_TARJI_KNOBS.getValue(20), "tawfeek_19_29_w10_tuning_applied"),
     ShippedTarjiTuning(24, SHIPPED_TARJI_KNOBS.getValue(24), "abbad_3_7_w36_tuning_applied"),
     ShippedTarjiTuning(4, SHIPPED_TARJI_KNOBS.getValue(4), "minshawi_5_2_w14_tuning_applied"),
     ShippedTarjiTuning(9, SHIPPED_TARJI_KNOBS.getValue(9), "dosari_37_8_w9_tuning_applied_2"),

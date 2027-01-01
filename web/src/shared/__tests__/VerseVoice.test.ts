@@ -29,7 +29,7 @@ function levels(track: VoiceTrack, reciterId: number, ms: number, lightInk: bool
 const swing = (said: { level: number }[]) => Math.max(...said.map((s) => s.level)) - Math.min(...said.map((s) => s.level))
 
 describe("the voice as a word's light", () => {
-  it.each([['abbad_3_7_w36', 24], ['tawfeek_114_2_w2', 20]] as const)(
+  it.each([['abbad_3_7_w36', 24]] as const)(
     '%s trembles, by its own reciter', (name, reciter) => {
       const { hops, ms } = capture(name)
       const track = judgeVoice(hops, reciter)
@@ -39,7 +39,7 @@ describe("the voice as a word's light", () => {
       expect(swing(levels(track, reciter, ms, false))).toBeGreaterThan(0.1)
     })
 
-  it.each([['minshawi_5_2_w14', 4], ['alafasy_2_51_w8', 1]] as const)(
+  it.each([['minshawi_5_2_w14', 4], ['alafasy_2_51_w8', 1], ['tawfeek_114_2_w2', 20]] as const)(
     '%s keeps still, as its reciter means it to', (name, reciter) => {
       const { hops, ms } = capture(name)
       expect(swing(levels(judgeVoice(hops, reciter), reciter, ms, true))).toBe(0)

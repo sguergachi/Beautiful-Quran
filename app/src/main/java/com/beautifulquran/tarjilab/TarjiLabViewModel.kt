@@ -471,11 +471,11 @@ class TarjiLabViewModel(
             while (true) {
                 val st = _ui.value
                 val capture = st.capture ?: return@launch
-                // The capture is part of a verse; the reader judges drama
-                // against all of it, so the lab must too or the two disagree.
-                val reference = if (st.mode == TarjiDetectorMode.Recording && st.reciter != null && appContext != null) {
+                // The capture is part of a verse, and what it shows is what the
+                // reader, which has all of it, will do with these knobs.
+                val verse = if (st.mode == TarjiDetectorMode.Recording && st.reciter != null && appContext != null) {
                     runCatching {
-                        com.beautifulquran.ui.reader.TarjiVersePulse.recordingReference(
+                        com.beautifulquran.ui.reader.TarjiVersePulse.recordingVerdict(
                             appContext, st.reciter, st.surahId, st.ayah, st.knobs,
                         )
                     }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else null }
@@ -483,7 +483,7 @@ class TarjiLabViewModel(
                     null
                 }
                 val trace = withContext(Dispatchers.Default) {
-                    analyzeTarjiCapture(capture, st.knobs, st.mode, st.reciter?.id ?: 0, reference) {
+                    analyzeTarjiCapture(capture, st.knobs, st.mode, st.reciter?.id ?: 0, verse, st.firstHopMediaMs) {
                         coroutineContext.ensureActive()
                         true
                     }

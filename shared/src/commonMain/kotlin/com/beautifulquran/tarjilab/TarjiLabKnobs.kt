@@ -58,17 +58,19 @@ val HANI_TUNING = TarjiLabKnobs(
 )
 
 /**
- * Exact settings exported in tarji_20_114_2_w2.json (Tawfeek As-Sawaigh,
- * ٱلنَّاسِ in 114:2), tuned under the Recording detector.
+ * Settings exported in tarji_20_19_29_w10.json (Tawfeek As-Sawaigh, صَبِيّٗا in
+ * 19:29, which they keep plain), but for the drama bar: the Lab it was set in
+ * scored the word .59, where the reader, hearing the whole verse, scores it
+ * .69. They replace the ones tuned on 114:2 w2.
  */
 val TAWFEEK_TUNING = TarjiLabKnobs(
     maxTremoloHz = 8.2f,
     minTremoloHz = 2.6999998f,
-    holdMinMs = 1154.7185f,
-    minTremoloDepth = 0.045600593f,
+    holdMinMs = 1091.9097f,
+    minTremoloDepth = 0.03236772f,
     minPeriodicity = 0.15000004f,
-    minVolume = 0.01f,
-    minDrama = 0.36118606f,
+    minVolume = 0.16902551f,
+    minDrama = 0.71f,
     maxPitchDrift = 0.3f,
     attackMs = 50f,
     releaseMs = 100f,

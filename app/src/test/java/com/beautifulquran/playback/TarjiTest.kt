@@ -28,15 +28,29 @@ import org.junit.Test
 class TarjiTest {
 
     @Test
-    fun `supplied Tawfeek tuning is the exported one and still pulses on its capture`() {
-        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/tawfeek_114_2_w2_tuned.json")!!
+    fun `supplied Tawfeek tuning keeps its word plain in the reader, and the lab shows what the reader does`() {
+        val tuned = TarjiLabCodec.decode(javaClass.getResourceAsStream("/tarji/tawfeek_19_29_w10_tuned.json")!!
             .bufferedReader().use { it.readText() })
+        val tuning = com.beautifulquran.tarjilab.TAWFEEK_TUNING
         assertEquals(20, tuned.reciterId)
-        assertEquals(tuned.knobs, com.beautifulquran.tarjilab.TAWFEEK_TUNING)
-        val trace = com.beautifulquran.tarjilab.analyzeTarjiCapture(TarjiLabCodec.toCapture(tuned),
-            com.beautifulquran.tarjilab.TAWFEEK_TUNING, TarjiDetectorMode.Recording, reciterId = 20,
-            measured = EngineVoice.of("tawfeek_114_2_w2", tuned.hopContentDurationMs.toDouble()))
-        assertTrue("ٱلنَّاسِ's held note must pulse", trace.reverberating.count { it } >= 30)
+        assertEquals(tuned.knobs.copy(minDrama = 0.71f), tuning)
+        val verse = EngineVoice.of("tawfeek_19_29_11025", 221 * 1000.0 / 11_025)
+        val capture = EngineVoice.of("tawfeek_19_29_w10", tuned.hopContentDurationMs.toDouble())
+        fun reader(knobs: TarjiLabKnobs) = VoiceJudge.judge(
+            VoiceJudge.Measured(verse), knobs, TarjiDetectorMode.Recording, reciterId = 20).track
+        fun lab(knobs: TarjiLabKnobs, heard: VoiceTrack?) = com.beautifulquran.tarjilab.analyzeTarjiCapture(
+            TarjiLabCodec.toCapture(tuned), knobs, TarjiDetectorMode.Recording, reciterId = 20, verse = heard,
+            firstHopMediaMs = tuned.firstHopMediaMs, measured = capture)
+        // As exported the reader lit صَبِيّٗا, though the lab, judging its capture alone, had said "No pulse here".
+        assertTrue(reader(tuned.knobs).gain.max() > 0.9f)
+        assertEquals(0, lab(tuned.knobs, null).reverberating.count { it })
+        assertTrue("the lab now says so", lab(tuned.knobs, reader(tuned.knobs)).gain.max() > 0.9f)
+        for (knobs in listOf(tuning, tuned.knobs, tuning.copy(minDrama = 0.36f), TarjiLabKnobs())) {
+            val heard = reader(knobs)
+            val word = heard.gain.indices.count { heard.gain[it] > 0.2f && it * heard.hopMs >= tuned.firstHopMediaMs }
+            assertEquals("$knobs", word.toFloat(), lab(knobs, heard).gain.count { it > 0.2f }.toFloat(), 1f)
+        }
+        assertEquals("shipped, the verse stays plain", 0f, reader(tuning).gain.max(), 0f)
     }
 
     @Test
@@ -77,9 +91,8 @@ class TarjiTest {
         assertEquals(1, tuned.reciterId)
         assertEquals(tuned.knobs, com.beautifulquran.tarjilab.ALAFASY_TUNING)
         // What the whole of 2:51 sounds like: the Lab and the reader both judge drama against it.
-        val verse = TarjiVoiceReference(typicalRms = 0.1024f, typicalF0 = 189.6f, allowanceScore = Float.NEGATIVE_INFINITY)
         fun lit(knobs: com.beautifulquran.tarjilab.TarjiLabKnobs) = com.beautifulquran.tarjilab.analyzeTarjiCapture(
-            TarjiLabCodec.toCapture(tuned), knobs, TarjiDetectorMode.Recording, reciterId = 1, reference = verse,
+            TarjiLabCodec.toCapture(tuned), knobs, TarjiDetectorMode.Recording, reciterId = 1,
             measured = EngineVoice.of("alafasy_2_51_w8", tuned.hopContentDurationMs.toDouble())).reverberating.count { it }
         assertEquals(0, lit(com.beautifulquran.tarjilab.ALAFASY_TUNING))
         assertTrue("it trembles, but not dramatically", lit(com.beautifulquran.tarjilab.ALAFASY_TUNING.copy(minDrama = 0.47f)) >= 20)
