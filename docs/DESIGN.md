@@ -984,9 +984,10 @@ reciter name with one centered horizontal **⋯** in the same fixed band. It ope
 the quick-settings menu above the transport and draws into **×** without moving
 the transport. **Reciter** is a subpage beside Customize and Playback, with the
 same favourite rows and catalog link; a choice settles before folding. Close or
-an outside touch folds the menu, while Back steps out of a subpage first. The preference persists, but
-only counts in developer mode; switching the experiment or developer mode off
-restores the original reciter picker.
+an outside touch folds the menu, while Back steps out of a subpage first. Its
+control is centred with equal space on both sides, including beside Ink Lab.
+The preference persists and stays active outside developer mode; only its
+switch lives there. Turning it off restores the original reciter picker.
 
 In developer mode a quiet tuning control shares that line. Opening it replaces
 the name with the Ink Lab tabs and selected controls inside the playbar; the

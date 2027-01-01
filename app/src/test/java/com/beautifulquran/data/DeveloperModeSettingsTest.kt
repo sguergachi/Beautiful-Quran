@@ -21,12 +21,12 @@ class DeveloperModeSettingsTest {
     }
 
     @Test
-    fun `quick settings only count in developer mode`() {
+    fun `quick settings stay enabled outside developer mode`() {
         assertFalse(Settings().useQuickSettings)
         assertTrue(
             Settings(developerModeEnabled = true, quickSettingsEnabled = true).useQuickSettings,
         )
-        assertFalse(Settings(quickSettingsEnabled = true).useQuickSettings)
+        assertTrue(Settings(quickSettingsEnabled = true).useQuickSettings)
     }
 
     @Test

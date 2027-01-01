@@ -395,7 +395,7 @@ private fun DeveloperSection(
         checkParams = checkParams,
         checkPaintToken = checkPaintToken,
     )
-    Caption("A centered horizontal ⋯ replaces the reciter line; developer mode off restores it.")
+    Caption("A centered horizontal ⋯ replaces the reciter line. Once enabled, it stays on until you switch it off here.")
 
     Spacer(Modifier.height(20.dp))
     ToggleRow(

@@ -184,9 +184,9 @@ data class Settings(
     val useAiEnglishAlignment: Boolean
         get() = developerModeEnabled && aiEnglishAlignmentEnabled
 
-    /** The quick-settings experiment only counts while developer mode is on. */
+    /** Once enabled, quick settings stay on until explicitly switched off. */
     val useQuickSettings: Boolean
-        get() = developerModeEnabled && quickSettingsEnabled
+        get() = quickSettingsEnabled
 
     /** The typeface actually set: the A/B choice only counts in developer mode. */
     val activeBookTypeface: BookTypeface

@@ -249,7 +249,7 @@ internal fun PlayerBar(
                             enabled = enabled,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(start = if (inkLabAvailable) 40.dp else 0.dp, end = edgePad)
+                                .padding(horizontal = maxOf(edgePad, if (inkLabAvailable) 48.dp else 0.dp))
                                 .graphicsLayer {
                                     cachedAlpha(if (quickSettingsState.isOpen) 1f else chromeAlpha())
                                 },
