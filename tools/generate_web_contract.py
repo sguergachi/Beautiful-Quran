@@ -30,7 +30,7 @@ OUT = ROOT / "web/src/data/contract.json"
 ANDROID_ONLY_SETTINGS = {
     "mushafBannerStyle", "highFrameRateInk", "smoothInkClock",
     "aiEnglishAlignmentEnabled", "bookTypeface", "scrollArabicFace",
-    "fpsOverlayEnabled",
+    "fpsOverlayEnabled", "quickSettingsEnabled",
 }
 WEB_ONLY_SETTINGS = {"pagePresentation", "playbackSpeed", "gapless5Playback", "mushafGlyphWiden"}
 # Same concept, different name per platform: kotlin name -> web name.
