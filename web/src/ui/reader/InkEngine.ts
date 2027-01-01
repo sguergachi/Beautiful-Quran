@@ -88,14 +88,14 @@ export function setTuning(next: Partial<InkTuning>): void {
   tuning = { ...tuning, ...next }
 }
 
-/** Unread ink alpha on the darker themes: a touch above paper so faded words stay visible. */
-const DARK_UPCOMING_ALPHA = 0.36
+/** Unread ink alpha on Nightfall: a touch above paper so faded words stay visible. */
+const NIGHT_UPCOMING_ALPHA = 0.36
 
-/** Upcoming (unread) ink alpha, lifted on the darker themes where faint cream dims fast. */
+/** Upcoming (unread) ink alpha, lifted on Nightfall where faint cream dims fast. */
 export function upcomingAlpha(): number {
   const theme = typeof document === 'undefined' ? '' : document.documentElement?.getAttribute('data-theme')
   const base = getTuning().upcomingAlpha
-  return theme === 'dark' || theme === 'royal_green' ? Math.max(base, DARK_UPCOMING_ALPHA) : base
+  return theme === 'dark' ? Math.max(base, NIGHT_UPCOMING_ALPHA) : base
 }
 
 export function resetTuning(): void {

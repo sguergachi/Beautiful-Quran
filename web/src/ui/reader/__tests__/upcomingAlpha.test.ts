@@ -7,16 +7,14 @@ const theme = (name: string | null) =>
 describe('upcoming ink alpha on the darker themes', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lifts the faded ink floor on Nightfall and Royal Green', () => {
-    for (const name of ['dark', 'royal_green']) {
-      theme(name)
-      expect(upcomingAlpha()).toBeGreaterThan(getTuning().upcomingAlpha)
-      expect(upcomingAlpha()).toBe(0.36)
-    }
+  it('lifts the faded ink floor on Nightfall', () => {
+    theme('dark')
+    expect(upcomingAlpha()).toBeGreaterThan(getTuning().upcomingAlpha)
+    expect(upcomingAlpha()).toBe(0.36)
   })
 
-  it('keeps the shared paper value on light themes', () => {
-    for (const name of ['light', null]) {
+  it('keeps the shared paper value on Royal Green and light themes', () => {
+    for (const name of ['royal_green', 'light', null]) {
       theme(name)
       expect(upcomingAlpha()).toBe(getTuning().upcomingAlpha)
     }

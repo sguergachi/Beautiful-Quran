@@ -870,7 +870,7 @@ lyrics treatment, never a background block:
 | State | Ink |
 |---|---|
 | Plain (no recitation) | 100 % |
-| Upcoming (in the active ayah) | 30 % (36 % on the dark themes) |
+| Upcoming (in the active ayah) | 30 % (36 % on Nightfall) |
 | **Active (being recited)** | letters ink in one by one (below) |
 | Recited | settles to 80 % over 450 ms |
 | Non-active ayahs during playback | Scroll: word-level Upcoming ink. Mushaf: earlier visible verses keep full ink; later verses wait under Upcoming paper. |

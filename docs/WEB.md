@@ -516,9 +516,9 @@ is the fallback. All of it lives in `web/src/render/ink/`.
   with the word. A chapter's words are held while within half a screen of the
   reader (`inkStage.hold`), placed a few milliseconds' worth to a frame. Fields
   are built in a worker: four words ahead of the voice and the opening of the
-  next verse, so the hand-off never meets cold ink. On Nightfall and Royal
-  Green the faded unread ink floor sits a little higher (`0.36` rather than
-  `0.2661`) so unread words stay visible against the dark sheets.
+  next verse, so the hand-off never meets cold ink. On Nightfall the faded
+  unread ink floor sits a little higher (`0.36` rather than `0.2661`) so unread
+  words stay visible against the charcoal sheet.
 - **No word waits for its ink.** Until the fields are built a word is washed in
   its plain letters, and one more than 12% washed by then finishes that way. A
   lost context, a font still loading, a word broken over two lines, a leaf's
