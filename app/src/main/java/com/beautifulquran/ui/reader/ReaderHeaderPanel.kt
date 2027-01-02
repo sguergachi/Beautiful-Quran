@@ -295,6 +295,8 @@ internal fun ReaderHeaderPanels(
     reciterPicks: ReciterQuickPicks? = null,
     onSelectReciter: (Reciter) -> Unit = {},
     onViewAllReciters: () -> Unit = {},
+    /** Only bottom quick settings carry a Reciter subpage; the default More list names him above. */
+    showReciter: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     fun leave(open: () -> Unit) {
@@ -330,6 +332,7 @@ internal fun ReaderHeaderPanels(
                     onShare = onShare?.let { share -> { leave(share) } },
                     onAllSettings = { leave(onOpenSettings) },
                     onEnter = state::enter,
+                    showReciter = showReciter,
                 )
                 HeaderPanel.RECITERS -> if (reciterPicks != null) {
                     ReciterQuickChoices(
@@ -453,7 +456,8 @@ private fun Modifier.touchBeyond(room: Dp) = layout { measurable, constraints ->
 
 /**
  * What can be done here, then, under a hairline, the settings worth changing
- * without leaving the page, and last the way to all of them. Reciter is the first of those pages.
+ * without leaving the page, and last the way to all of them. Bottom quick
+ * settings put Reciter first; the default More list does not repeat him.
  */
 @Composable
 private fun MoreOptions(
@@ -464,6 +468,7 @@ private fun MoreOptions(
     onShare: (() -> Unit)?,
     onAllSettings: () -> Unit,
     onEnter: (HeaderPanel) -> Unit,
+    showReciter: Boolean,
 ) {
     val view = LocalView.current
     if (chapter != null) {
@@ -485,7 +490,9 @@ private fun MoreOptions(
             color = QuranTheme.ink.hairline,
         )
     }
-    PanelRow("Reciter", Icons.Outlined.Person, opens = true) { onEnter(HeaderPanel.RECITERS) }
+    if (showReciter) {
+        PanelRow("Reciter", Icons.Outlined.Person, opens = true) { onEnter(HeaderPanel.RECITERS) }
+    }
     PanelRow("Customize", AaGlyph, opens = true) { onEnter(HeaderPanel.CUSTOMIZE) }
     PanelRow("Playback", Icons.Outlined.PlayCircle, opens = true) { onEnter(HeaderPanel.PLAYBACK) }
     PanelRow("All settings", Icons.Outlined.Settings, opens = true, onClick = onAllSettings)
