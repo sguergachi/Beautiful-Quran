@@ -4,7 +4,6 @@
 
 - Customize is reorganized into clear setting groups
 - Translations and tafsir turn on and off in Settings
-- Repeat wash saturation and brightness controls in Ink Lab
 - Close the other-chapter pill to select the verse on your page
 - Repeat sheet puts Whole surah first and This ayah last
 - First letter of a long word inks as it is spoken
