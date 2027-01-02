@@ -161,7 +161,7 @@ def run_job(a):
             rep.result(emus.build_apk(rep))
     except BaseException as e:                 # SystemExit carries the user-facing errors
         rep.error(str(e) or e.__class__.__name__)
-        if not isinstance(e, SystemExit):
+        if not isinstance(e, (SystemExit, RuntimeError, ValueError)):
             import traceback
             rep.log(traceback.format_exc(limit=4))
         sys.exit(1)

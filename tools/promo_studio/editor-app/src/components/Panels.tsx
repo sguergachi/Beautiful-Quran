@@ -42,6 +42,7 @@ export function Drawer({ title, children, onClose, width = 420, right }: { title
 
 function statusOf(e: Emulator): { text: string; tone: ReturnType<typeof emulatorTone> } {
   if (e.kind === "pool") return { text: "Managed by the test pool", tone: "faint" };
+  if (e.kind === "external") return { text: "Not managed by Promo Studio", tone: "faint" };
   if (e.error) return { text: "Not responding", tone: "danger" };
   if (!e.booted) return { text: "Booting", tone: "faint" };
   if (e.job) return { text: `${e.job.title}: ${e.job.msg}`, tone: "orange" };
@@ -141,7 +142,7 @@ export function EmulatorsPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{e.serial}</span>
-                  <span className="rounded bg-raised px-1.5 text-[10.5px] text-mute">{e.kind === "pool" ? "test pool" : "capture"}</span>
+                  <span className="rounded bg-raised px-1.5 text-[10.5px] text-mute">{e.kind === "pool" ? "test pool" : e.kind === "capture" ? "capture" : "external"}</span>
                 </div>
                 <p className="mt-0.5 text-[11.5px] text-faint">{[e.cores && `${e.cores} cores`, e.size].filter(Boolean).join(" · ")}{e.kind === "pool" && " · fewer cores: ~44 fps takes"}</p>
                 <p className="mt-2 flex items-start gap-1.5 text-[12.5px] leading-5"><span className="mt-1.5"><Dot tone={st.tone} /></span><span className={`min-w-0 ${st.tone === "orange" ? "text-ink" : "text-mute"}`}>{st.text}</span></p>

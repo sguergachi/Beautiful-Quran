@@ -56,10 +56,18 @@ def port_of(serial):
     return int(serial.split("-")[1])
 
 
+def emulator_kind(port):
+    """capture for Promo Studio's own ports, pool for the shared test slots,
+    and external for anything else (such as a live device-preview emulator)."""
+    if port >= CAPTURE_BASE:
+        return "capture"
+    return "pool" if port in POOL_PORTS else "external"
+
+
 def info(serial):
     """What the editor shows for one emulator; never raises."""
     port = port_of(serial)
-    d = {"serial": serial, "port": port, "kind": "capture" if port >= CAPTURE_BASE else "pool",
+    d = {"serial": serial, "port": port, "kind": emulator_kind(port),
          "booted": False, "app": False, "cores": None, "size": None, "error": None,
          "app_version": None, "app_commit": None}
     try:
@@ -245,9 +253,32 @@ def boot(port=None, cores=6, rep=None):
         t0 = time.monotonic()
         while serial in serials():
             if time.monotonic() - t0 > 60:
-                raise RuntimeError(f"{serial} did not stop within a minute of its failed readback check")
+                raise RuntimeError("The emulator didn't stop after its screen-capture check failed. Stop it, then try again.")
             time.sleep(1)
-    raise RuntimeError(f"{serial} failed its readback check twice; refusing to record on it")
+    raise RuntimeError("The emulator failed its screen-capture check twice, so it was stopped. Try again.")
+
+
+def boot_failure(log_text, serial):
+    """A short, human reason for a failed `scripts/emu.sh capture` run."""
+    lines = [line.strip() for line in log_text.splitlines() if line.strip()]
+    raw = next((line[7:].strip() for line in reversed(lines) if line.startswith("error: ")), "")
+    m = re.search(r"only (\d+)MB RAM available, need ~(\d+)MB", raw)
+    if m:
+        have, need = (int(v) / 1024 for v in m.groups())
+        return (f"Not enough free memory: {have:.1f} GB available, {need:.1f} GB needed "
+                "so recordings stay smooth. Close another emulator or app, then try again.")
+    if re.search(r"not booted after \d+s", raw):
+        return "The emulator took too long to start. Stop it and try again."
+    if "died while booting" in raw:
+        return "The emulator stopped while starting. Try again."
+    if "no X display" in raw:
+        return "No display is available for the emulator graphics. Start Promo Studio from the desktop session."
+    m = re.match(r"port (\d+) is held by pid \d+ \(([^)]+)\), not an emulator;", raw)
+    if m:
+        return f"Port {m.group(1)} is in use by {m.group(2)}, so the emulator can't start. Close it and try again."
+    if raw:
+        return raw
+    return "The emulator did not start. Check the log for details."
 
 
 def _boot_fresh(port, cores, rep=None):
@@ -265,11 +296,13 @@ def _boot_fresh(port, cores, rep=None):
         while proc.poll() is None:
             if time.monotonic() - t0 > 300:
                 proc.terminate()
-                raise RuntimeError(f"{serial} did not boot within 5 minutes; see {log}")
+                raise RuntimeError("The emulator took too long to start (over 5 minutes). Stop it and try again.")
             rep and rep.progress(min(0.95, (time.monotonic() - t0) / BOOT_SECONDS))
             time.sleep(0.5)
         if proc.returncode:
-            raise RuntimeError(f"{serial} failed to boot:\n{open(log).read()[-1500:]}")
+            raw = open(log).read()
+            rep and rep.log(raw[-1500:])
+            raise RuntimeError(boot_failure(raw, serial))
         adb(serial, "shell", "svc", "power", "stayon", "true")
         rep and rep.progress(1.0, f"{serial} booted in {time.monotonic() - t0:.0f}s")
         return serial
@@ -287,11 +320,13 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
     if apk == DEFAULT_APK:
         latest_apk(rep)
     if not os.path.exists(apk):
-        raise RuntimeError(f"no APK at {apk}")
+        raise RuntimeError("The release APK hasn't been built yet. Build it from the Emulators panel, then try again.")
     rep and rep.stage("install", f"Installing the app on {serial}", 0.02)
     out = adb(serial, "install", "-r", apk, timeout=600)
     if "Success" not in out:
-        raise RuntimeError(f"install failed: {out.strip()[-500:]}")
+        lines = [line.strip() for line in out.splitlines() if line.strip()]
+        reason = lines[-1] if lines else "adb did not report why."
+        raise RuntimeError(f"Could not install the app on {serial}. {reason}")
     record_install(serial, apk, rep)
     rep and rep.stage("compile", "Compiling the app ahead of time (smooth playback)", 0.35)
     adb(serial, "shell", "cmd", "package", "compile", "-m", "speed", "-f", APP, timeout=600)
@@ -308,7 +343,7 @@ def prepare(serial, apk=DEFAULT_APK, rep=None):
         elif "exact phrase" in xml or "Al-Fatihah" in xml:      # home, past the cover
             rep and rep.progress(1.0, "app ready" + ("" if seen_cover else " (page data already present)"))
             return serial
-    raise RuntimeError("the app did not finish its first launch within 4 minutes")
+    raise RuntimeError("The app didn't finish preparing within 4 minutes. Try Prepare app again.")
 
 
 def stop(serial):
