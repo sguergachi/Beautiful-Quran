@@ -5,17 +5,19 @@
 #   ANDROID_SERIAL=$serial scripts/emu.sh run  # build, install, launch
 #   EMU_COLD_BOOT=1 scripts/emu.sh lease      # skip a broken snapshot restore
 #   ANDROID_SERIAL=$serial scripts/emu.sh shot /tmp/a.png
-#   scripts/emu.sh release "$serial"           # give it back; it stays booted for the next agent
+#   scripts/emu.sh release "$serial"           # give it back; stays warm briefly, then closes on idle
 #
 # Other commands: status, perf [reset], doctor, down (stops free slots to free RAM).
+# A released slot stops after EMU_IDLE_MIN minutes (default 15; 0 keeps it warm).
 # A boot short on host RAM stops unleased warm slots first; leased slots are left alone.
 # Promo studio: EMU_CORES=6 scripts/emu.sh capture 5650 (same AVD, native QHD).
 #
 # Design (why it is fast and safe to share):
 #   * One golden AVD holds a booted snapshot. Every pool slot is a -read-only
 #     instance of it, so N agents boot in ~20s (vs ~40s cold) and need no AVD of
-#     their own. Slots are rented homes: they stay booted between tenants and a
-#     new tenant gets the app's data wiped (the QF content cache is kept), not a reboot.
+#     their own. Slots are rented homes: they stay warm between tenants and a
+#     new tenant gets the app's data wiped (the QF content cache is kept), not a
+#     reboot. An idle released slot closes after EMU_IDLE_MIN minutes.
 #   * Host GPU via -gpu host (NVIDIA GLES translator); Vulkan is left off, it
 #     is the path that has crashed the renderer. -no-window still needs a live
 #     X display for the GL context, so DISPLAY/XAUTHORITY are discovered.
@@ -38,6 +40,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SCRIPT_DIR/$(basename -- "${BASH_SOURCE[0]}")"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=android_env.sh
 source "$SCRIPT_DIR/android_env.sh"
@@ -52,6 +55,9 @@ CORES="${EMU_CORES:-3}"
 LEASE_TTL="${EMU_LEASE_TTL:-7200}"
 BOOT_TIMEOUT="${EMU_BOOT_TIMEOUT:-240}"
 ADB_WAIT="${EMU_ADB_WAIT:-60}"  # s for a restarted adb server to list a running emulator again
+IDLE_MIN="${EMU_IDLE_MIN:-15}"
+[[ "$IDLE_MIN" =~ ^[0-9]+([.][0-9]+)?$ ]] || IDLE_MIN=15
+IDLE_SECONDS="$(awk -v m="$IDLE_MIN" 'BEGIN { printf "%.0f", m * 60 }')"
 STATE="${XDG_RUNTIME_DIR:-/tmp}/bq-emu"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
@@ -65,6 +71,11 @@ log() { printf '==> %s\n' "$*" >&2; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 serial_of() { echo "emulator-$((BASE_PORT + 2 * $1))"; }
 port_of() { echo "${1#emulator-}"; }
+is_pool_serial() {
+  local i
+  for ((i = 0; i < SLOTS; i++)); do [[ "$(serial_of "$i")" == "$1" ]] && return 0; done
+  return 1
+}
 # </dev/null: adb shell would otherwise eat the stdin of any `while read` loop around it
 adb_s() { "$ADB" -s "$1" "${@:2}" < /dev/null; }
 # On any exit, undo half-finished claims: a lease on a slot that never booted,
@@ -306,7 +317,11 @@ lease() {
     if is_up "$serial"; then warm="${warm:-$serial}"; else cold="${cold:-$serial}"; fi
   done
   local got="${warm:-$cold}"
-  if [[ -n "$got" ]]; then echo "$label" > "$STATE/$got.lease"; CLAIMED="$got"; fi
+  if [[ -n "$got" ]]; then
+    echo "$label" > "$STATE/$got.lease"
+    rm -f "$STATE/$got.idle"
+    CLAIMED="$got"
+  fi
   exec 8>&-
   [[ -n "$got" ]] || { status >&2; fail "all $SLOTS slots are leased; wait, or release one that is idle"; }
   if [[ "$got" == "$warm" ]]; then
@@ -335,7 +350,9 @@ status() {
     name="$(adb_s "$s" emu avd name 2>/dev/null | head -n1 | tr -d '\r')"
     rss="$(ps -o rss= -p "$(pgrep -f "qemu-system.* -port ${s#emulator-}( |\$)" | head -n1)" 2>/dev/null | awk '{printf "%dMB", $1/1024}')"
     f="$STATE/$s.lease"
-    if [[ -f "$f" ]]; then label="$(cat "$f") ($(( ($(date +%s) - $(stat -c %Y "$f")) / 60 ))m idle)"; else label=free; fi
+    if [[ -f "$f" ]]; then label="$(cat "$f") ($(( ($(date +%s) - $(stat -c %Y "$f")) / 60 ))m idle)"
+    elif [[ -f "$STATE/$s.idle" ]]; then label="free ($(( ($(date +%s) - $(stat -c %Y "$STATE/$s.idle")) / 60 ))m idle)"
+    else label=free; fi
     [[ "$name" == "$GOLD" ]] || label=external
     printf '%-15s %-26s %-6s %s\n' "$s" "${name:-?}" "${rss:-?}" "$label"
   done < <("$ADB" devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ { print $1 }')
@@ -358,10 +375,38 @@ unseen_rows() {
 }
 
 cmd_release() {
-  local serial="${1:-${ANDROID_SERIAL:-}}"
+  local serial="${1:-${ANDROID_SERIAL:-}}" stamp
   [[ -n "$serial" ]] || fail "usage: emu.sh release <serial>"
   rm -f "$STATE/$serial.lease"
-  log "released $serial (still booted for the next tenant; \`emu.sh down\` frees its RAM)"
+  if is_pool_serial "$serial" && (( IDLE_SECONDS > 0 )); then
+    stamp="$(date +%s%N)-$$"
+    printf '%s\n' "$stamp" > "$STATE/$serial.idle"
+    # Detached: must not inherit our locks or keep the caller's shell alive.
+    setsid -f bash -c 'sleep "$1"; exec "$2" _idle-stop "$3" "$4"' _ \
+      "$IDLE_SECONDS" "$SELF" "$serial" "$stamp" </dev/null >/dev/null 2>&1 7>&- 8>&-
+    log "released $serial (stops after ${IDLE_MIN}m idle; \`emu.sh down\` frees it now)"
+  else
+    rm -f "$STATE/$serial.idle"
+    log "released $serial (still booted for the next tenant; \`emu.sh down\` frees its RAM)"
+  fi
+}
+
+# Stops a released pool slot when its idle timer fires, unless someone leased
+# or released it again meanwhile. Run detached by cmd_release.
+cmd_idle_stop() {
+  local serial="$1" stamp="$2" f="$STATE/$1.lease" marker="$STATE/$1.idle"
+  is_pool_serial "$serial" || return 0
+  exec 7> "$STATE/boot.lock"; flock 7
+  exec 8> "$STATE/lease.lock"; flock 8
+  if [[ -f "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < LEASE_TTL )); then
+    return 0
+  fi
+  [[ "$(cat "$marker" 2>/dev/null || true)" == "$stamp" ]] || return 0
+  rm -f "$f" "$marker"
+  if is_up "$serial" || [[ -n "$(console_owner "$(port_of "$serial")")" ]]; then
+    log "Stopping idle $serial (${IDLE_MIN}m after release)"
+    stop_pool_slot "$serial"
+  fi
 }
 
 cmd_run() {  # [--release] [--apk FILE]
@@ -419,26 +464,31 @@ cmd_doctor() {
   (( ok )) || exit 1
 }
 
+# Stops one pool slot, whether or not adb lists it.
+stop_pool_slot() {
+  local serial="$1" pid
+  if is_up "$serial"; then
+    adb_s "$serial" emu kill >/dev/null 2>&1 || true
+  else
+    pid="$(console_owner "$(port_of "$serial")")"
+    [[ -n "$pid" ]] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qE "^[^ ]*qemu-system[^ ]* .*-avd $GOLD( |\$)" \
+      && { log "Stopping $serial (pid $pid, not listed by adb)"; stop_pids "$pid"; }
+  fi
+}
+
 # Stops free slots only (a leased one has a tenant), and every ghost. $1, if
 # set, is the slot being booted and is left alone. Caller holds boot.lock; this
 # takes lease.lock itself so a lease can't claim a slot while it is stopped.
 stop_free_slots() {
-  local keep="${1:-}" i serial f pid ghosts
+  local keep="${1:-}" i serial f ghosts
   exec 8> "$STATE/lease.lock"; flock 8   # not while a lease is picking a slot
   for ((i = 0; i < SLOTS; i++)); do
     serial="$(serial_of "$i")"; f="$STATE/$serial.lease"
     [[ "$serial" == "$keep" ]] && continue
     [[ -f "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < LEASE_TTL )) && continue
-    rm -f "$f"
-    if is_up "$serial"; then
-      log "Stopping free $serial"
-      adb_s "$serial" emu kill >/dev/null 2>&1 || true
-    else
-      # running but unlisted by adb: `emu kill` can't reach it
-      pid="$(console_owner "$(port_of "$serial")")"
-      [[ -n "$pid" ]] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qE "^[^ ]*qemu-system[^ ]* .*-avd $GOLD( |\$)" \
-        && { log "Stopping $serial (pid $pid, not listed by adb)"; stop_pids "$pid"; }
-    fi
+    rm -f "$f" "$STATE/$serial.idle"
+    if is_up "$serial"; then log "Stopping free $serial"; fi
+    stop_pool_slot "$serial"
   done
   ghosts="$(ghost_pids)"
   if [[ -n "$ghosts" ]]; then
@@ -467,6 +517,7 @@ case "${1:-}" in
   lease) shift; lease "$@" ;;
   capture) shift; cmd_capture "$@" ;;
   release) shift; cmd_release "$@" ;;
+  _idle-stop) shift; cmd_idle_stop "$@" ;;
   status) status ;;
   run) shift; cmd_run "$@" ;;
   shot) shift; need_serial; adb_s "$SERIAL" exec-out screencap -p > "${1:-/tmp/emu-$SERIAL.png}"; echo "${1:-/tmp/emu-$SERIAL.png}" ;;
