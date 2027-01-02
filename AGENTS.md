@@ -202,12 +202,13 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
   ANDROID_SERIAL=$S scripts/emu.sh run    # build, install, AOT-compile, launch (--release | --apk F)
   ANDROID_SERIAL=$S scripts/emu.sh shot /tmp/a.png   # then Read the PNG
   ANDROID_SERIAL=$S scripts/emu.sh perf   # gfxinfo summary; `perf reset` first
-  scripts/emu.sh release "$S"             # ALWAYS when done: slot stays booted for the next agent
+  scripts/emu.sh release "$S"             # ALWAYS when done: stays warm 15 min, then closes on idle
   ```
 
   `status` shows who holds what (and emulators outside the pool, which are
   not yours: never kill those); `doctor` checks KVM/X/GPU/RAM. A lease idle for
-  2h is treated as abandoned. It refuses to boot when host RAM is short — this
+  2h is treated as abandoned; a released slot stops after `EMU_IDLE_MIN` minutes
+  (default 15, 0 keeps it warm). It refuses to boot when host RAM is short — this
   box also runs gradle daemons and browsers, and a swapping emulator is what
   produced the old "2-3 fps" reports; a boot that is short first stops unleased
   slots, and only fails if leased or external emulators still hold the RAM.
