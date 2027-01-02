@@ -387,6 +387,8 @@ framebuffer cold-boots with density 560: loading the old snapshot would restore
 its 1080p framebuffer. The test pool keeps its existing snapshot behavior.
 The capture endpoint requires the SDK's local token. Each read-only boot
 needs **Prepare app** once. Stop spare instances in the panel when done.
+Emulators on other ports (such as T3 Code's device preview) are listed as
+**external**; the studio never records on or stops them.
 
 The emulator emits a frame when the screen changes. Take metadata separates
 average capture rate (including still holds), median active cadence, and

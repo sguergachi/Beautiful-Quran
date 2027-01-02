@@ -184,7 +184,8 @@ scripts/emu.sh release "$S"             # slot stays booted for the next agent
 Also `status`, `perf [reset]` (gfxinfo), `doctor` and `down` (stops free slots to free RAM). Slots are
 `EMU_SLOTS` (default 4) read-only instances of one AVD (`EMU_RAM`/`EMU_CORES`
 default 3072MB/3 cores), so disk cost is one AVD instead of one per agent.
-Booting refuses when host RAM is short rather than swapping. A single
+When host RAM is short a boot first stops unleased warm slots to make room, then
+refuses rather than swapping. A single
 interactive emulator can instead be created heavier: `ANDROID_AVD_RAM=4096
 ANDROID_AVD_CORES=6 scripts/setup_android_emulator.sh`.
 

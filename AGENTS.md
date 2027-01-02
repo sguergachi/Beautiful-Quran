@@ -209,7 +209,8 @@ python3 tools/test_build_db.py  # timing pipeline regressions (~1s, no Gradle)
   not yours: never kill those); `doctor` checks KVM/X/GPU/RAM. A lease idle for
   2h is treated as abandoned. It refuses to boot when host RAM is short — this
   box also runs gradle daemons and browsers, and a swapping emulator is what
-  produced the old "2-3 fps" reports; if it complains, `scripts/emu.sh down` stops idle slots.
+  produced the old "2-3 fps" reports; a boot that is short first stops unleased
+  slots, and only fails if leased or external emulators still hold the RAM.
   Avoid `adb kill-server`: every running emulator drops out of `adb devices` until it
   re-registers, for every agent at once. A lease then waits for its slot rather than
   booting a second emulator onto the same port (that made a 3 GB "ghost" with no adb

@@ -1461,6 +1461,37 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((d["app"], d["app_version"], d["app_commit"], d["error"]), (True, None, None, None))
 
 
+class BootErrorTests(unittest.TestCase):
+    """A failed boot explains itself in one readable sentence."""
+
+    def test_only_capture_pool_and_external_ports_are_classified(self):
+        self.assertEqual(server.emus.emulator_kind(5554), "external")
+        self.assertEqual(server.emus.emulator_kind(5600), "pool")
+        self.assertEqual(server.emus.emulator_kind(5650), "capture")
+
+    def test_ram_guard_failure_reads_as_a_sentence(self):
+        log = ("SERIAL          AVD                        RSS    LEASE\n"
+               "emulator-5554   BeautifulQuran_API_35_1    2656MB external\n"
+               "emulator-5600   BeautifulQuran_gold_35     757MB  free\n"
+               "host RAM available: 4030MB, pool: 4 slots x 3072MB\n"
+               "error: only 4030MB RAM available, need ~4096MB per emulator. Release a leased one, or EMU_FORCE=1\n")
+        self.assertEqual(server.emus.boot_failure(log, "emulator-5650"),
+                         "Not enough free memory: 3.9 GB available, 4.0 GB needed "
+                         "so recordings stay smooth. Close another emulator or app, then try again.")
+
+    def test_other_boot_errors_are_translated_or_stripped(self):
+        self.assertEqual(
+            server.emus.boot_failure("==> Booting emulator-5650\nerror: no X display for host GPU\n", "emulator-5650"),
+            "No display is available for the emulator graphics. Start Promo Studio from the desktop session.")
+        self.assertEqual(
+            server.emus.boot_failure("error: port 5650 is held by pid 42 (foo), not an emulator; emulator-5650 can't boot\n", "emulator-5650"),
+            "Port 5650 is in use by foo, so the emulator can't start. Close it and try again.")
+        self.assertEqual(server.emus.boot_failure("error: emulator-5650 took a nap\n", "emulator-5650"),
+                         "emulator-5650 took a nap")
+        self.assertEqual(server.emus.boot_failure("", "emulator-5650"),
+                         "The emulator did not start. Check the log for details.")
+
+
 class BootReadbackTests(unittest.TestCase):
     """A fresh boot proves its readback path before any take records on it."""
 

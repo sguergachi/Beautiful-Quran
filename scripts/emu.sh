@@ -8,6 +8,7 @@
 #   scripts/emu.sh release "$serial"           # give it back; it stays booted for the next agent
 #
 # Other commands: status, perf [reset], doctor, down (stops free slots to free RAM).
+# A boot short on host RAM stops unleased warm slots first; leased slots are left alone.
 # Promo studio: EMU_CORES=6 scripts/emu.sh capture 5650 (same AVD, native QHD).
 #
 # Design (why it is fast and safe to share):
@@ -239,8 +240,14 @@ boot_slot() {
   sweep_stale_temps
   local need=$((RAM + 1024))  # RSS runs ~0.7GB over the guest RAM (GPU buffers)
   if [[ -z "${EMU_FORCE:-}" ]] && (( $(mem_avail_mb) < need )); then
+    # A warm free slot is only a convenience; a boot that needs the RAM wins.
+    # Never touch a leased slot or an emulator outside the pool.
+    stop_free_slots "$serial"
+    for ((t = 0; t < 20 && $(mem_avail_mb) < need; t++)); do sleep 0.5; done
+  fi
+  if [[ -z "${EMU_FORCE:-}" ]] && (( $(mem_avail_mb) < need )); then
     status >&2
-    fail "only $(mem_avail_mb)MB RAM available, need ~${need}MB per emulator. Release an idle one, or EMU_FORCE=1"
+    fail "only $(mem_avail_mb)MB RAM available, need ~${need}MB per emulator. Release a leased one, or EMU_FORCE=1"
   fi
   build_gold
   if [[ "${EMU_CAPTURE_SIZE:-}" == "1440x3200" ]] && (( $(port_of "$serial") >= 5650 )); then
@@ -412,15 +419,19 @@ cmd_doctor() {
   (( ok )) || exit 1
 }
 
-cmd_down() {  # stops free slots only (a leased one has a tenant), and every ghost
-  local i serial f pid ghosts
+# Stops free slots only (a leased one has a tenant), and every ghost. $1, if
+# set, is the slot being booted and is left alone. Caller holds boot.lock; this
+# takes lease.lock itself so a lease can't claim a slot while it is stopped.
+stop_free_slots() {
+  local keep="${1:-}" i serial f pid ghosts
   exec 8> "$STATE/lease.lock"; flock 8   # not while a lease is picking a slot
-  exec 7> "$STATE/boot.lock"; flock 7    # nor while one is booting
   for ((i = 0; i < SLOTS; i++)); do
     serial="$(serial_of "$i")"; f="$STATE/$serial.lease"
+    [[ "$serial" == "$keep" ]] && continue
     [[ -f "$f" ]] && (( $(date +%s) - $(stat -c %Y "$f") < LEASE_TTL )) && continue
     rm -f "$f"
     if is_up "$serial"; then
+      log "Stopping free $serial"
       adb_s "$serial" emu kill >/dev/null 2>&1 || true
     else
       # running but unlisted by adb: `emu kill` can't reach it
@@ -435,6 +446,12 @@ cmd_down() {  # stops free slots only (a leased one has a tenant), and every gho
     # shellcheck disable=SC2086
     stop_pids $ghosts
   fi
+  exec 8>&-
+}
+
+cmd_down() {
+  exec 7> "$STATE/boot.lock"; flock 7    # not while one is booting
+  stop_free_slots
 }
 
 cmd_capture() {
